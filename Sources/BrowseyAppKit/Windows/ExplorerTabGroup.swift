@@ -27,6 +27,8 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     private var normalFrame: NSRect
     private var lastSelected: MainWindowController?
     private weak var host: ExplorerWindows?
+    /// Whether its windows wait to be made in the window server until shown (`ExplorerWindows.defersWindows`).
+    private var defersWindows: Bool { host?.defersWindows == true }
     private var observations: [NSKeyValueObservation] = []
 
     init(windowID: Int, recordID: String, session: TabGroupSession, frame: NSRect, host: ExplorerWindows) {
@@ -358,7 +360,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         // In the Viewer on its file where the active pane shows it, however it came there.
         snapshot.viewMode = tab.activePane.viewForNewPane
         snapshot.viewer = tab.activePane.viewerForCopy
-        let opened = MainWindowController(snapshot: snapshot, frame: tabFrame)
+        let opened = MainWindowController(snapshot: snapshot, frame: tabFrame, defersWindow: defersWindows)
         insert(opened, after: tab, select: true)
         opened.applyNewTabView()
     }
@@ -373,7 +375,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         // In the Viewer where the active pane shows it, going back to the view that pane goes back to.
         startup.viewMode = tab.activePane.viewForNewPane
         startup.viewer = tab.activePane.viewerForNewPane
-        let opened = MainWindowController(tab: startup, frame: tabFrame)
+        let opened = MainWindowController(tab: startup, frame: tabFrame, defersWindow: defersWindows)
         opened.startSidebar(like: tab)
         opened.opensAsArrival = true
         // `focusContent`, `selectPath`: an item from another app gives the list the keyboard.
@@ -389,7 +391,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         guard !session.closedTabs.isEmpty, !isBlocked, hasRoomForTab(), let closed = session.takeClosedTab() else {
             return
         }
-        let reopened = MainWindowController(snapshot: closed.snapshot, frame: tabFrame)
+        let reopened = MainWindowController(snapshot: closed.snapshot, frame: tabFrame, defersWindow: defersWindows)
         if let index = closed.index {
             insert(reopened, at: min(index, tabs.count), select: true)
         } else {
@@ -401,7 +403,9 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     /// folder with the same tree, history and view. Its search is not copied.
     func duplicateTab(_ tab: MainWindowController) {
         guard tabs.contains(where: { $0 === tab }), !isBlocked, hasRoomForTab() else { return }
-        insert(MainWindowController(snapshot: tab.snapshot, frame: tabFrame), after: tab, select: true)
+        insert(
+            MainWindowController(snapshot: tab.snapshot, frame: tabFrame, defersWindow: defersWindows), after: tab,
+            select: true)
     }
 
     /// Merge All Windows: the other windows' tabs join this window's, after them, waiting unread until they are
@@ -414,7 +418,9 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         let kept = StartupTabs.waitingTabs(startups, homePath: home) { ScreenGeometry.keepsWaitingTabs($0) }
         for startup in kept {
             guard let startup, let last = tabs.last else { continue }
-            insert(MainWindowController(tab: startup, frame: tabFrame, loadNow: false), after: last, select: false)
+            insert(
+                MainWindowController(tab: startup, frame: tabFrame, loadNow: false, defersWindow: defersWindows),
+                after: last, select: false)
         }
     }
 

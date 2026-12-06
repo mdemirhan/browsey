@@ -55,6 +55,7 @@ final class ExplorerHarness {
             filePath: folder.appending("app-state.json").path, defaultTheme: .light, timer: HeldStateTimer())
         let windows = ExplorerWindows(store: store, quit: quit)
         windows.presentsWindows = onScreen
+        windows.defersWindows = !onScreen
         // The tree starts at this folder instead of `/`: following the folders above it is most of what opening a window
         // costs. A test of the tree above it, or of Home, sets its own.
         windows.home = folder.path
@@ -84,9 +85,12 @@ final class ExplorerHarness {
         windows.home = FileManager.default.homeDirectoryForCurrentUser.path
     }
 
-    /// A harness whose windows never go on screen.
-    static func windowless() throws -> ExplorerHarness {
-        try ExplorerHarness(onScreen: false)
+    /// A harness whose windows never go on screen. `inWindowServer`: its windows are made in the window server as they
+    /// open, rather than once shown, as a sheet needs and an animation that runs its time; it costs a test a fifth more.
+    static func windowless(inWindowServer: Bool = false) throws -> ExplorerHarness {
+        let harness = try ExplorerHarness(onScreen: false)
+        harness.windows.defersWindows = !inWindowServer
+        return harness
     }
 
     func open(_ path: String? = nil) async throws -> MainWindowController {

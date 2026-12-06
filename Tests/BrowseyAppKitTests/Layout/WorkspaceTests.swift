@@ -175,7 +175,7 @@ extension ExplorerWindowlessTests {
         // Toggled again while it slides, the panel's last slide runs its whole course: the end of an earlier one going
         // the same way doesn't cut it short.
         @Test func aSlideStartedWhileAnotherRunsIsNotCutShortByItsEnd() async throws {
-            let harness = try ExplorerHarness.windowless()
+            let harness = try ExplorerHarness.windowless(inWindowServer: true)
             harness.store.update { $0.propertiesOpen = true }
             let tab = try await harness.open()
             let workspace = tab.workspace

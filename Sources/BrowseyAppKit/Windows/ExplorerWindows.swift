@@ -118,6 +118,11 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     var onTabFocused: (MainWindowController) -> Void = { _ in }
     /// Off in tests that check a window without putting it on screen: its tabs are made and read, never shown.
     var presentsWindows = true
+    /// On in tests whose windows never go on screen: a window is made in the window server only once it is shown, so
+    /// nothing is drawn for one never shown, while its views are made and laid out as ever (a fifth of what the
+    /// windowless tests cost). A sheet needs the window made, and an animation to run its time: a test of either
+    /// leaves this off.
+    var defersWindows = false
 
     /// Where a tab with nowhere else to go opens.
     var home = DiskPath.home.string
@@ -349,7 +354,9 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
             windowID: nextGroupNumber, recordID: record.id, session: TabGroupSession(preferences.windowSession),
             frame: frame, host: self)
         let controllers = tabs.enumerated().map { index, startup in
-            MainWindowController(tab: startup, frame: frame, loadNow: index == active, startsTheWindow: index == active)
+            MainWindowController(
+                tab: startup, frame: frame, loadNow: index == active, startsTheWindow: index == active,
+                defersWindow: defersWindows)
         }
         let shown = controllers[active]
         shown.onReady = { [weak group, weak shown] in

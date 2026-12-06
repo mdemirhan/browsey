@@ -82,7 +82,7 @@ extension ExplorerWindowlessTests {
         // Back to a folder that is gone tells it on the card, with no sheet to dismiss; the folder it came from is
         // still the one on screen, and the history stays with it.
         @Test func backToAGoneFolderShowsTheCard() async throws {
-            let harness = try ExplorerHarness.windowless()
+            let harness = try ExplorerHarness.windowless(inWindowServer: true)
             let tab = try await harness.open()
             let alpha = path(harness, "Alpha")
             #expect(await opening(harness, tab, alpha))

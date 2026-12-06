@@ -434,9 +434,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// A tab on `tab`'s folder, with `history` (none: just the folder). It reads its folder when it is first shown,
     /// or at once with `loadNow`. `startsTheWindow`: the tab on screen as its window opens, which falls back to Home.
+    /// `defersWindow`: its window is made in the window server only once it is shown (`ExplorerWindows.defersWindows`).
     init(
         tab: StartupTab, history: (paths: [String], index: Int)? = nil, frame: NSRect? = nil, loadNow: Bool = true,
-        startsTheWindow: Bool = false
+        startsTheWindow: Bool = false, defersWindow: Bool = false
     ) {
         windowID = Self.nextWindowID
         Self.nextWindowID += 1
@@ -446,7 +447,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let window = ExplorerTabWindow(
             contentRect: NSRect(origin: .zero, size: Self.defaultContentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView],
-            backing: .buffered, defer: false)
+            backing: .buffered, defer: defersWindow)
         window.tabbingIdentifier = "BrowseyBrowser"
         window.minSize = Self.minimumSize
         window.isReleasedWhenClosed = false
@@ -549,7 +550,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// A tab as `snapshot` kept it: its folder, tree, view and history, each pane's (Reopen Closed Tab, Duplicate Tab).
-    convenience init(snapshot: TabSnapshot, frame: NSRect?) {
+    convenience init(snapshot: TabSnapshot, frame: NSRect?, defersWindow: Bool = false) {
         // The tree's row is the active pane's: a favorite the second pane is on isn't the first pane's folder.
         let startup = StartupTab(
             path: snapshot.currentPath, rootPath: snapshot.treeRootPath,
@@ -562,7 +563,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             filterMode: snapshot.filterMode, groupBy: snapshot.groupBy, searchGroupBy: snapshot.searchGroupBy,
             groupReversed: snapshot.groupReversed, searchGroupReversed: snapshot.searchGroupReversed,
             viewer: snapshot.viewer, treeFilterMode: snapshot.treeFilterMode)
-        self.init(tab: startup, history: (snapshot.historyPaths, snapshot.historyIndex), frame: frame)
+        self.init(
+            tab: startup, history: (snapshot.historyPaths, snapshot.historyIndex), frame: frame,
+            defersWindow: defersWindow)
         if let tidy = snapshot.treeTidy { sidebar.restoreTreeState(tidy: tidy) }
         startingPane = snapshot.focusedPane
         if let view = snapshot.view { carry(view, of: snapshot) }

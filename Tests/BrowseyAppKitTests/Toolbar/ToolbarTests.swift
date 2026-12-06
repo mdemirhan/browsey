@@ -328,7 +328,7 @@ extension ExplorerWindowlessTests {
         // forward. A sheet keeps the
         // press, and the keyboard where it is.
         @Test func aPressOnTheMagnifierOpensTheOptionsAndBringsABackWindowForwardUnlessASheetIsUp() async throws {
-            let harness = try ExplorerHarness.windowless()
+            let harness = try ExplorerHarness.windowless(inWindowServer: true)
             let tab = try await harness.open()
             let window = try #require(tab.window)
             window.setContentSize(NSSize(width: 1400, height: 500))
@@ -835,7 +835,7 @@ extension ExplorerWindowlessTests {
         // AppKit routes a right press on the toolbar itself: sent to the window, it reaches Forward, whose menu
         // lists the folders ahead, and not the toolbar's own menu, whose tracking would hold the window.
         @Test func aRightPressOnForwardOpensItsHistory() async throws {
-            let harness = try ExplorerHarness.windowless()
+            let harness = try ExplorerHarness.windowless(inWindowServer: true)
             let root = harness.folder.url
             let tab = try await harness.open(root.path)
             for name in ["Alpha", "Alpha/Inner"] {
