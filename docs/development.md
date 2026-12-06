@@ -1,18 +1,18 @@
-# Building File Trail
+# Building Browsey
 
-How to build File Trail from source, check a change and make a release.
+How to build Browsey from source, check a change and make a release.
 What the app does is in the [README](../README.md) and [features.md](features.md);
 the rules for working on the code are in [CLAUDE.md](../CLAUDE.md) and [principles.md](principles.md).
 
 ## Build from source
 
-You only need this for changes that haven't been released yet, or to work on File Trail itself.
+You only need this for changes that haven't been released yet, or to work on Browsey itself.
 You need an Apple Silicon Mac and Xcode 27, and [Bun](https://bun.sh) to build the test fixtures (`bun tools/fixtures/generate.ts`; the tests that read them are skipped without them).
-There is no Xcode project: File Trail is a Swift package with no dependencies beyond the system's frameworks and the system's libarchive.
+There is no Xcode project: Browsey is a Swift package with no dependencies beyond the system's frameworks and the system's libarchive.
 
 ```bash
 scripts/build-app.sh
-open "build/File Trail.app"
+open "build/Browsey.app"
 ```
 
 `scripts/build-app.sh debug` builds without optimizations.
@@ -45,8 +45,8 @@ scripts/make-release-app.sh              # signed with your Developer ID, not no
 ```
 
 Signing uses the Developer ID Application certificate in `~/Documents/Apple Developer Certificates/developerID_application.cer` (or the one `MACOS_SIGN_CERT` names, or the keychain identity `MACOS_SIGN_IDENTITY` names), with its private key in your keychain.
-Notarizing uses the `notarytool` keychain profile `filetrail` (or the one `MACOS_NOTARY_PROFILE` names);
-create it once with `xcrun notarytool store-credentials filetrail --apple-id <email> --team-id <team ID>`.
+Notarizing uses the `notarytool` keychain profile `browsey` (or the one `MACOS_NOTARY_PROFILE` names);
+create it once with `xcrun notarytool store-credentials browsey --apple-id <email> --team-id <team ID>`.
 `scripts/make-release-app.sh --help` has the details.
 
 A version comes from git: a release is a commit tagged `vX.Y.Z`, and any other build is named after the last release before it, with how many commits it is past it (`0.1.0+dev.4`).
@@ -87,7 +87,7 @@ the demo's photos are public-domain pictures kept in `tools/capture/readme/photo
 
 ## How it is built
 
-File Trail is a native Mac app written in Swift with AppKit, with a small C layer where the filesystem work has to be done the way macOS does it.
+Browsey is a native Mac app written in Swift with AppKit, with a small C layer where the filesystem work has to be done the way macOS does it.
 
 ```text
 Sources/Browsey     The app's entry point

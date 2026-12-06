@@ -9,7 +9,7 @@ read that part against the code before starting, since the code is what is true.
 
 ## Why
 
-File Trail's rule is that a path is its exact bytes: the composed and decomposed spellings of an accent (NFC, NFD) are two names, because a disk can keep both (`docs/decisions/must-stay.md`, "Byte-exact path comparison").
+Browsey's rule is that a path is its exact bytes: the composed and decomposed spellings of an accent (NFC, NFD) are two names, because a disk can keep both (`docs/decisions/must-stay.md`, "Byte-exact path comparison").
 Two things work against the rule.
 
 1. **Swift's `String` takes the two spellings as equal.**

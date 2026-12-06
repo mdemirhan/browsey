@@ -18,7 +18,7 @@ import Testing
         var out: String { "\(root)/out" }
 
         init() throws {
-            directory = try TemporaryDirectory(prefix: "filetrail-archive")
+            directory = try TemporaryDirectory(prefix: "browsey-archive")
             try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: false)
         }
     }

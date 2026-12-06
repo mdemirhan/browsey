@@ -266,7 +266,7 @@ struct WholeFolderTests {
                 throw codedError(.errno(EIO), "EIO: input/output error")
             }
             fileSystem.rmImpl = { path, recursive, force in
-                if path.contains(".F.filetrail-") {
+                if path.contains(".F.browsey-") {
                     throw codedError(.errno(EIO), "EIO: i/o error")
                 }
                 try base.rm(path, recursive: recursive, force: force)
@@ -367,7 +367,7 @@ struct WholeFolderTests {
 
             #expect(
                 report.notices == [
-                    "\u{201C}F\u{201D} was being moved when File Trail stopped. It is in \u{201C}dst\u{201D} now, and what was left of the original is still in \u{201C}src\u{201D}, perhaps not all of it."
+                    "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and what was left of the original is still in \u{201C}src\u{201D}, perhaps not all of it."
                 ])
             #expect(file.entries().isEmpty)
         }
@@ -409,7 +409,7 @@ extension WholeFolderTests {
 
             #expect(
                 report.notices == [
-                    "\u{201C}F\u{201D} was being moved when File Trail stopped. It is in \u{201C}dst\u{201D} now, and what was left of the original is still in \u{201C}src\u{201D}, perhaps not all of it."
+                    "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and what was left of the original is still in \u{201C}src\u{201D}, perhaps not all of it."
                 ])
             #expect(file.entries().isEmpty)
             // Once the move ends, its record goes.
@@ -444,7 +444,7 @@ struct LargeFileBeingCopiedTests {
             #expect(recorded.count == 1)
             #expect(journal.writes.count == 2)
             // Under a hidden name next to its place.
-            #expect(recorded.first?.partialPath.firstMatch(of: /\/\.movie\.mov\.filetrail-[0-9a-f]{8}$/) != nil)
+            #expect(recorded.first?.partialPath.firstMatch(of: /\/\.movie\.mov\.browsey-[0-9a-f]{8}$/) != nil)
             #expect(recorded.first?.finalPath == f.dst + "/movie.mov")
             #expect(journal.entries.isEmpty)
             #expect(Disk.list(f.dst) == ["movie.mov", "small.txt"])
@@ -670,7 +670,7 @@ struct SmallerCasesTests {
 
             #expect(run.result?.status == .completed)
             #expect(writtenAs.all.count == 1)
-            #expect(writtenAs.all.first?.firstMatch(of: /\/dst\/\.report\.pdf\.filetrail-[0-9a-f]+$/) != nil)
+            #expect(writtenAs.all.first?.firstMatch(of: /\/dst\/\.report\.pdf\.browsey-[0-9a-f]+$/) != nil)
             #expect(Disk.list(f.dst) == ["report.pdf"])
             #expect(Disk.read(f.dst + "/report.pdf") == "contents")
         }

@@ -830,7 +830,7 @@ final class TabDragDrop {
         guard let tab else { return }
         tab.writeActions?.dialogs.show(
             "Couldn\u{2019}t Drop",
-            "A disk didn\u{2019}t answer in time or couldn\u{2019}t be read, so File Trail couldn\u{2019}t tell whether to move or copy the items. Nothing was moved or copied.",
+            "A disk didn\u{2019}t answer in time or couldn\u{2019}t be read, so Browsey couldn\u{2019}t tell whether to move or copy the items. Nothing was moved or copied.",
             tab.window)
         if external { Self.bringForward(tab.window) }
     }

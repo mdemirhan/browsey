@@ -452,7 +452,7 @@ extension ExplorerWindowlessTests {
             #expect(try String(contentsOfFile: renamed, encoding: .utf8) == "// top\nlet a = 1\n")
         }
 
-        // What File Trail itself renames or moves, the viewer follows by what the write says, at once and with nothing
+        // What Browsey itself renames or moves, the viewer follows by what the write says, at once and with nothing
         // asked of the disk; so too once the file was taken for gone, as on a disk that can't tell where a file went.
         @Test func aViewerFollowsWhatTheAppMovedByTheWritesWord() async throws {
             let harness = try ExplorerHarness.windowless()

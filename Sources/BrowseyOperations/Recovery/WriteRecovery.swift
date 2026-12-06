@@ -133,11 +133,11 @@ private func putBackRenamedItems(
             try journal.add(.batchRename(BatchRenameJournalEntry(id: entry.id, items: recovery.remaining)))
         }
     } catch {
-        logger.error("[filetrail] couldn't update the write journal", describeCopyPasteError(error))
+        logger.error("[browsey] couldn't update the write journal", describeCopyPasteError(error))
     }
 }
 
-/// `describePutBack`: "A rename of several items was cut short when File Trail stopped. “a.txt” is back under its
+/// `describePutBack`: "A rename of several items was cut short when Browsey stopped. “a.txt” is back under its
 /// old name; “b.txt” is named “c.txt”."
 func describePutBack(_ restored: [BatchRenameRecovery.Restored]) -> String {
     let said = restored.prefix(3).map { item in
@@ -148,7 +148,7 @@ func describePutBack(_ restored: [BatchRenameRecovery.Restored]) -> String {
     let more = restored.count - said.count
     let rest =
         more > 0 ? "; and \(FormatLocale.count(more)) more \(more == 1 ? "item was" : "items were") put back" : ""
-    return "A rename of several items was cut short when File Trail stopped. \(said.joined(separator: "; "))\(rest)."
+    return "A rename of several items was cut short when Browsey stopped. \(said.joined(separator: "; "))\(rest)."
 }
 
 /// What putting back a rename of several needs of the recovery's file system: looking items up and exclusive renames.
@@ -179,7 +179,7 @@ private func removePartialFiles(
         switch outcome.outcome {
         case .unreachable(let error), .failed(let error):
             logger.info(
-                "[filetrail] an interrupted copy wasn't removed",
+                "[browsey] an interrupted copy wasn't removed",
                 ["partialPath": outcome.entry.partialPath, "error": error])
             continue
         case .deferred:
@@ -190,7 +190,7 @@ private func removePartialFiles(
         do {
             try journal.remove(outcome.entry.id)
         } catch {
-            logger.error("[filetrail] couldn't update the write journal", describeCopyPasteError(error))
+            logger.error("[browsey] couldn't update the write journal", describeCopyPasteError(error))
         }
     }
 }
@@ -221,7 +221,7 @@ private func recoverReplaces(
         switch outcome.outcome {
         case .failed(let error):
             logger.error(
-                "[filetrail] couldn't recover an interrupted replace", "\(entry.stagingPath): \(error)")
+                "[browsey] couldn't recover an interrupted replace", "\(entry.stagingPath): \(error)")
             if !retry {
                 report.notices.append(
                     "\u{201C}\(name)\u{201D} is still under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D} in \u{201C}\(dirnameOf(entry.stagingPath))\u{201D}. \(error)"
@@ -233,28 +233,28 @@ private func recoverReplaces(
             continue
         case .unreachable(let error):
             logger.info(
-                "[filetrail] an interrupted replace can't be reached",
+                "[browsey] an interrupted replace can't be reached",
                 ["stagingPath": entry.stagingPath, "error": error])
             // A moved item there is the only copy of what was moved, kept under a hidden name: the person is told
             // once, at start, where to find it. An unfinished copy is only a copy (its original is in place) and
             // is cleared up quietly once the disk is back.
             if entry.moved && !retry {
                 report.notices.append(
-                    "\u{201C}\(name)\u{201D} was being moved onto \u{201C}\(diskName(entry.stagingPath))\u{201D}, which isn\u{2019}t connected. Connect it and File Trail puts \u{201C}\(name)\u{201D} in place; until then it is under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D} there."
+                    "\u{201C}\(name)\u{201D} was being moved onto \u{201C}\(diskName(entry.stagingPath))\u{201D}, which isn\u{2019}t connected. Connect it and Browsey puts \u{201C}\(name)\u{201D} in place; until then it is under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D} there."
                 )
             }
             continue
         case .folderGone:
             // The item was the only one, and nothing is left to wait for: said once, and the entry is let go of.
             report.notices.append(
-                "\u{201C}\(name)\u{201D} was being moved into \u{201C}\(basenameOf(dirnameOf(entry.stagingPath)))\u{201D} when File Trail stopped, and that folder is no longer where it was. If the folder was moved or renamed, \u{201C}\(name)\u{201D} is in it under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D}."
+                "\u{201C}\(name)\u{201D} was being moved into \u{201C}\(basenameOf(dirnameOf(entry.stagingPath)))\u{201D} when Browsey stopped, and that folder is no longer where it was. If the folder was moved or renamed, \u{201C}\(name)\u{201D} is in it under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D}."
             )
         case .nothingLeft, .finished, .restored, .keptVisible, .foundInPlace, .removedCopy:
             break
         }
         var details = ["outcome": outcomeName(outcome.outcome), "stagingPath": entry.stagingPath]
         details["path"] = outcome.outcome.path
-        logger.info("[filetrail] recovered an interrupted replace", details)
+        logger.info("[browsey] recovered an interrupted replace", details)
         if retry && entry.moved, let path = outcome.outcome.path {
             report.finished.append("\u{201C}\(name)\u{201D} is in place now, in \u{201C}\(dirnameOf(path))\u{201D}.")
         }
@@ -262,20 +262,20 @@ private func recoverReplaces(
         // where it was.
         if case .finished(let path) = outcome.outcome, entry.movingCopy {
             report.notices.append(
-                "\u{201C}\(name)\u{201D} was being moved when File Trail stopped. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} now, and the original is still in \u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D} too."
+                "\u{201C}\(name)\u{201D} was being moved when Browsey stopped. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} now, and the original is still in \u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D} too."
             )
         }
         // Found already in place while its originals were being removed: what is left of them may not be whole.
         if case .foundInPlace(let path) = outcome.outcome {
             report.notices.append(
-                "\u{201C}\(name)\u{201D} was being moved when File Trail stopped. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} now, and what was left of the original is still in \u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D}, perhaps not all of it."
+                "\u{201C}\(name)\u{201D} was being moved when Browsey stopped. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} now, and what was left of the original is still in \u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D}, perhaps not all of it."
             )
         }
         do {
             try journal.remove(entry.id)
         } catch {
             // The item was dealt with; the next start finds nothing left for this entry.
-            logger.error("[filetrail] couldn't update the write journal", describeCopyPasteError(error))
+            logger.error("[browsey] couldn't update the write journal", describeCopyPasteError(error))
         }
     }
 }
@@ -319,7 +319,7 @@ public typealias RecoveryTimer =
 
 /// A dispatch timer on a queue of its own.
 public let dispatchRecoveryTimer: RecoveryTimer = { intervalMs, tick in
-    let source = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "app.filetrail.recovery-retry"))
+    let source = DispatchSource.makeTimerSource(queue: DispatchQueue(label: "app.browsey.recovery-retry"))
     source.schedule(deadline: .now() + .milliseconds(intervalMs), repeating: .milliseconds(intervalMs))
     source.setEventHandler(handler: tick)
     source.resume()

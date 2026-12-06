@@ -267,7 +267,7 @@ final class UndoTest {
 func withUndoFolder(
     _ body: @MainActor (_ root: String, _ trashDir: String) async throws -> Void
 ) async throws {
-    let directory = try TemporaryDirectory(prefix: "filetrail-undo")
+    let directory = try TemporaryDirectory(prefix: "browsey-undo")
     defer { directory.remove() }
     let trashDir = directory.path + "/.Trash"
     try FileManager.default.createDirectory(atPath: trashDir, withIntermediateDirectories: false)

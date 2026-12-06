@@ -22,7 +22,7 @@ import Testing
     }
 
     @Test func refusesToReplaceAnItemThatTookTheNewNameAfterItWasChecked() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-rename-race") { root in
+        try await withTemporaryDirectory(prefix: "browsey-rename-race") { root in
             let source = root.appending("a.txt").path
             let destination = root.appending("b.txt").path
             try write(source, "renamed item")
@@ -110,7 +110,7 @@ import Testing
     }
 
     @Test func refusesANameHeldByAHardLinkToTheSameFile() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-rename-link") { root in
+        try await withTemporaryDirectory(prefix: "browsey-rename-link") { root in
             try write(root.appending("a.txt").path, "shared")
             #expect(link(root.appending("a.txt").path, root.appending("b.txt").path) == 0)
             let coordinator = WriteCoordinator.local(.real())
@@ -184,7 +184,7 @@ import Testing
     }
 
     @Test func saysPlainlyThatAnItemIsGoneInsteadOfPassingOnTheSystemsError() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-rename-gone") { root in
+        try await withTemporaryDirectory(prefix: "browsey-rename-gone") { root in
             let coordinator = WriteCoordinator.local(.real())
 
             await #expect(throws: WriteCoordinatorError("“gone.txt” no longer exists.")) {
@@ -220,7 +220,7 @@ import Testing
     }
 
     @Test func saysALockedItemIsLockedWhenItCantBeRenamed() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-locked-ops") { root in
+        try await withTemporaryDirectory(prefix: "browsey-locked-ops") { root in
             try write(root.appending("notes.txt").path, "notes")
             chflags(root.appending("notes.txt").path, UInt32(UF_IMMUTABLE))
             let coordinator = WriteCoordinator.local(.real())
@@ -237,7 +237,7 @@ import Testing
     }
 
     @Test func namesTheLockedItemInsideAFolderThatCouldntBeDeleted() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-locked-ops") { root in
+        try await withTemporaryDirectory(prefix: "browsey-locked-ops") { root in
             let trash = root.appending(".Trash").path
             try FileManager.default.createDirectory(atPath: trash + "/Folder", withIntermediateDirectories: true)
             try write(trash + "/Folder/keep.txt", "keep")

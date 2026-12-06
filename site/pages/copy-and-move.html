@@ -27,7 +27,7 @@ navTitle: Copying & Moving
 <p><kbd>⌘C</kbd> copies, <kbd>⌘X</kbd> cuts and <kbd>⌘V</kbd> pastes, across tabs and windows, as you'd expect for text. Cut items are marked with scissors until you paste them, and the Clipboard button in the toolbar counts what's waiting and lists it.</p>
 <shot name="cut-paste" alt="Four JavaScript files cut with Command-X, marked with scissors, and the toolbar's clipboard popover listing them" caption="Cut files stay marked, and the Clipboard button lists them before you paste."></shot>
 
-<aside class="note"><p><strong>Why File Trail has its own clipboard for files.</strong> The Mac's clipboard holds a plain list of files with no idea of “cut”. File Trail keeps its own, so it knows what was cut and what was copied, follows files you rename or move before pasting, and lets you gather files from many folders. To move files between File Trail and other apps, drag them.</p></aside>
+<aside class="note"><p><strong>Why Browsey has its own clipboard for files.</strong> The Mac's clipboard holds a plain list of files with no idea of “cut”. Browsey keeps its own, so it knows what was cut and what was copied, follows files you rename or move before pasting, and lets you gather files from many folders. To move files between Browsey and other apps, drag them.</p></aside>
 
 <h2 id="gather">Gather files from many folders</h2>
 <p>A normal copy or cut replaces what's on the clipboard. Add to it instead, and you can collect files from all over the disk, then paste them in one go:</p>
@@ -45,7 +45,7 @@ navTitle: Copying & Moving
 <ul>
   <li><strong>Change your mind on the way.</strong> The Clipboard button's list keeps cuts and copies apart. Click an item to switch it between the two, or take it off.</li>
   <li><strong>Move everything.</strong> <kbd>⌥⌘V</kbd> (<em>Move Items Here</em>) moves every item on the clipboard, however it was added.</li>
-  <li><strong>Same names are caught early.</strong> If you add a file with the same name as one already gathered, File Trail asks right then: keep both, replace, or leave the new one out.</li>
+  <li><strong>Same names are caught early.</strong> If you add a file with the same name as one already gathered, Browsey asks right then: keep both, replace, or leave the new one out.</li>
   <li><strong>Nothing lost by mistake.</strong> If a normal Copy or Cut replaces a gathered batch, you can bring the batch back.</li>
 </ul>
 <p>After a paste that moves files, the clipboard is cleared, apart from anything that was skipped or failed, so you can try those again.</p>
@@ -62,7 +62,7 @@ navTitle: Copying & Moving
 <p>Drag and drop works with Finder and other apps in both directions, with Finder's rules: <kbd>⌥</kbd> while dragging copies, <kbd>⌘</kbd> moves, and holding over a folder springs it open.</p>
 
 <h2 id="when-names-collide">When names collide</h2>
-<p>Before anything is overwritten, File Trail shows you every conflict and asks. Nothing is replaced unless you choose Replace.</p>
+<p>Before anything is overwritten, Browsey shows you every conflict and asks. Nothing is replaced unless you choose Replace.</p>
 <shot name="paste-conflict" alt="The paste conflict dialog for a screens folder that already exists in mobile, with For all conflicts set to Skip and the choices Add Missing, Keep All, Replace Older and Replace" caption="A folder named screens is already there. Skip is chosen until you pick something else."></shot>
 <table class="wrap">
   <thead><tr><th>Choice</th><th>What happens</th></tr></thead>
@@ -82,7 +82,7 @@ navTitle: Copying & Moving
 <ul>
   <li><strong>Steps that can't be undone</strong>, such as Empty Trash, don't block the rest: Undo says once why that step can't be undone, then goes on to the ones before it.</li>
   <li><strong>Moves to another disk are checked.</strong> Each copy is verified and written to the disk before the original is removed.</li>
-  <li><strong>A Replace cut short finishes.</strong> If File Trail quits or the Mac stops in the middle of one, it completes it the next time it opens and tells you what it did.</li>
+  <li><strong>A Replace cut short finishes.</strong> If Browsey quits or the Mac stops in the middle of one, it completes it the next time it opens and tells you what it did.</li>
 </ul>
 
 <h2>Everyday file commands</h2>

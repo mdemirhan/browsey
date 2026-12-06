@@ -197,7 +197,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// count, as one that left or came (moved to the Trash with its sidecars, brought back by Undo) has nothing on
     /// screen to draw again, and what was made of it is of the same sidecars; and a sidecar named counts only where
     /// its date or size changed, or where it has neither (a link), as a change on disk may merely name it (another
-    /// app's tags, a write of File Trail's own heard again).
+    /// app's tags, a write of Browsey's own heard again).
     static func picturesTouched(
         by changedPaths: [String]?, before: ListingSidecars, now: ListingSidecars, among: Set<DiskPath>? = nil,
         stayed: Set<DiskPath>? = nil
@@ -1337,7 +1337,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// The run-loop mode the event queue is looked at in.
-    static let peekMode = RunLoop.Mode("com.filetrail.native.filterKeyPeek")
+    static let peekMode = RunLoop.Mode("app.browsey.mac.filterKeyPeek")
 
     /// The list drawn for the filter typed, if it waits: before a key, a click, a context menu or a selection made
     /// from outside acts on what the list shows.

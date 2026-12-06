@@ -33,7 +33,7 @@ source scripts/lib/release-lib.sh
 source scripts/lib/test-lock.sh
 
 OUT_DIR="build/release"
-APP_BUNDLE="${OUT_DIR}/File Trail.app"
+APP_BUNDLE="${OUT_DIR}/Browsey.app"
 SHARE_FILES=("${OUT_DIR}/Browsey-arm64.dmg" "${OUT_DIR}/Browsey-arm64.zip")
 USAGE="Usage: scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run]
        scripts/release.sh notes X.Y.Z
@@ -92,7 +92,7 @@ if [[ "${ACTION}" != run ]]; then
     command -v gh >/dev/null || die "gh isn't installed: the release is on GitHub."
     gh auth status >/dev/null 2>&1 || die "gh isn't signed in to GitHub: run gh auth login first."
     run "Fetching main from GitHub" git fetch --quiet origin
-    NOTES_DIR="$(mktemp -d -t filetrail-release)"
+    NOTES_DIR="$(mktemp -d -t browsey-release)"
     trap 'rm -rf "${NOTES_DIR}"' EXIT
     git show "origin/main:${NOTES_FILE}" >"${NOTES_DIR}/notes.md" 2>/dev/null ||
         die "${NOTES_FILE} isn't on main on GitHub: commit it, land it on main and push main first."
@@ -155,7 +155,7 @@ else
 fi
 
 # The tests that read the fixture trees are skipped without them, which a release mustn't do quietly.
-FIXTURES="${BROWSEY_DEV_CACHE:-${HOME}/Library/Caches/filetrail-dev}/fixtures"
+FIXTURES="${BROWSEY_DEV_CACHE:-${HOME}/Library/Caches/browsey-dev}/fixtures"
 for tree in names lighthouse large diskimages; do
     if [[ ! -f "${FIXTURES}/${tree}/.fixture-version" ]]; then
         add_problem "The test fixtures aren't built (${FIXTURES}/${tree} is missing): run bun tools/fixtures/generate.ts first."
@@ -223,7 +223,7 @@ else
     AFTER=""
 fi
 COMMIT_COUNT="$(grep -c . <<<"${SUBJECTS}" || true)"
-printf '\nFile Trail %s%s, from %s, %s commits.\n' "${VERSION}" "${AFTER}" "$(git log -1 --format='%h %s')" "${COMMIT_COUNT}"
+printf '\nBrowsey %s%s, from %s, %s commits.\n' "${VERSION}" "${AFTER}" "$(git log -1 --format='%h %s')" "${COMMIT_COUNT}"
 NOTES_FILE="docs/releases/${VERSION}.md"
 if [[ -f "${NOTES_FILE}" ]] && grep -q '[^[:space:]]' "${NOTES_FILE}"; then
     printf 'The notes: %s, in this commit.\n' "${NOTES_FILE}"
@@ -297,13 +297,13 @@ trap 'exit 143' TERM HUP
 
 # The tag's message is the release's name; the draft's text is the notes this commit has, or a line saying they are
 # coming.
-NOTES_DIR="$(mktemp -d -t filetrail-release)"
+NOTES_DIR="$(mktemp -d -t browsey-release)"
 if [[ -n "${NOTES_FILE}" ]]; then
     cp "${NOTES_FILE}" "${NOTES_DIR}/notes.md" || die "${NOTES_FILE} couldn't be read."
 else
     echo "${NOTES_TO_COME}" >"${NOTES_DIR}/notes.md"
 fi
-run "Tagging ${TAG}" git tag -a -m "File Trail ${VERSION}" "${TAG}" "${CHECKED_COMMIT}"
+run "Tagging ${TAG}" git tag -a -m "Browsey ${VERSION}" "${TAG}" "${CHECKED_COMMIT}"
 TAGGED=1
 
 run "Building, signing and notarizing the app" scripts/make-release-app.sh --notarize

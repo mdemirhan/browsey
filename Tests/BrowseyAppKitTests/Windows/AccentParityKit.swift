@@ -213,7 +213,7 @@ enum AccentDisk {
     /// A zip at `path` holding one file, `inside`. It is made under a plain name and written where it goes, so the
     /// path keeps its bytes whatever `zip` would do with them.
     static func makeZip(at path: String, holding inside: String) throws {
-        let scratch = try TemporaryDirectory(prefix: "filetrail-parity-zips")
+        let scratch = try TemporaryDirectory(prefix: "browsey-parity-zips")
         defer { scratch.remove() }
         let file = scratch.path + "/" + inside
         try Data(inside.utf8).write(to: URL(fileURLWithPath: file))

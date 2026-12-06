@@ -101,7 +101,7 @@ this file keeps why.
 - **Each release's notes are a file on main** (2026-12-05): `docs/releases/X.Y.Z.md`, the one text both the GitHub release and the guide's What's New page are made from.
   `scripts/release.sh notes X.Y.Z` puts the file as GitHub's main has it on the release, and `publish` refuses a draft whose text isn't that file, so the two can't differ.
   A correction is made to the file, never on GitHub's page, then put on again and the guide published again.
-  The tag's message is "File Trail X.Y.Z" alone.
+  The tag's message is "Browsey X.Y.Z" alone.
   The notes aren't needed to start a release: the run, which takes the longest, starts at once, and the notes are written and read over meanwhile (`docs/process/releases.md`).
   What's New lists only releases with a tag, so notes committed early don't show before their release.
   Replaced each release keeping its notes in its tag's message, written before the release started and given with `--notes <file>`, outside the checkout: the tag was the only copy the repository kept, it can't be corrected once pushed, and it made the notes hold up the hour of checks.
@@ -147,8 +147,8 @@ this file keeps why.
 ## The docs
 
 - **The README shares the guide's home page** (the owner, 2026-12-04: the guide's home page reads better than the README did, and a README that only pointed to the guide was a worry).
-  `README.md` has the home page's "Start here", "What File Trail can do" and "Coming from Finder?", the same words, pictures and order, with every link going to the guide on the web; GitHub shows a README without styles or scripts, so its cards and tiles are tables.
-  Its top and bottom are its own, for people deciding whether to try the app (the owner, the same day: "Get to know File Trail" was not the README's start): an introduction of what File Trail is, "Why switch to File Trail", the FAQ, and a footer with the license, the issues, privacy and building from source.
+  `README.md` has the home page's "Start here", "What Browsey can do" and "Coming from Finder?", the same words, pictures and order, with every link going to the guide on the web; GitHub shows a README without styles or scripts, so its cards and tiles are tables.
+  Its top and bottom are its own, for people deciding whether to try the app (the owner, the same day: "Get to know Browsey" was not the README's start): an introduction of what Browsey is, "Why switch to Browsey", the FAQ, and a footer with the license, the issues, privacy and building from source.
   They say what the app does for people, not how it does it ("search that's instant and always finds what's there", not that it walks the disk).
   The shared sections change together, and `site/build.ts` fails when a guide, capability or heading of them is missing from the README, or a README link goes to a page or section the guide doesn't have.
   Replaced the long product page of the README, whose tour of features is the guide's now.

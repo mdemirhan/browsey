@@ -16,10 +16,10 @@ That leaves some folders different from Finder:
 - **Changes inside a folder**: the icon changes when the folder around it is next read, not as they happen.
 - **The tree, Info for the current folder and the clipboard list**: these don't know the count, so every plain folder has the sheet.
 
-## Copy, Cut and Paste of files stay inside File Trail
+## Copy, Cut and Paste of files stay inside Browsey
 
-File Trail keeps the files you copy or cut on a clipboard of its own, by design: the one the toolbar's clipboard button lists.
-So files copied or cut in File Trail can't be pasted in Finder or other apps, and files copied in Finder or another app can't be pasted in File Trail.
+Browsey keeps the files you copy or cut on a clipboard of its own, by design: the one the toolbar's clipboard button lists.
+So files copied or cut in Browsey can't be pasted in Finder or other apps, and files copied in Finder or another app can't be pasted in Browsey.
 Drag them between apps instead.
 Copy Path puts the paths on the system's clipboard as text, and text in fields is copied and pasted as anywhere else.
 An image or text copied in another app can be saved as a new file with Edit ▸ Paste as File (⇧⌘V), and the image or text of a file put on the system's clipboard with Edit ▸ Copy Contents (⇧⌘C).
@@ -27,8 +27,8 @@ An image or text copied in another app can be saved as a new file with Edit ▸ 
 Paste as File leaves two things for later:
 
 - **Only into the folder on screen.**
-  It isn't offered on a folder of the list or the tree, and ⌘V with nothing copied in File Trail doesn't point to it.
-- **A file stopped half written** (File Trail quit or crashed while it was being filled) stays next to where it was going, hidden, as `.<id>.filetrail-partial`.
+  It isn't offered on a folder of the list or the tree, and ⌘V with nothing copied in Browsey doesn't point to it.
+- **A file stopped half written** (Browsey quit or crashed while it was being filled) stays next to where it was going, hidden, as `.<id>.browsey-partial`.
   Nothing cleans it up at the next start.
 
 Copy Contents leaves these for later:
@@ -51,10 +51,10 @@ Two things still see only the home folder's:
 
 There is no Put Back, on any disk.
 
-### Finder's Trash can leave out what File Trail trashed on another disk
+### Finder's Trash can leave out what Browsey trashed on another disk
 
-What File Trail moves to the Trash on a disk other than the startup disk can be missing from Finder's Trash, though it is in the disk's Trash folder and File Trail's Trash lists it.
-Finder's Empty Trash, which File Trail's Empty Trash asks for, then leaves it there.
+What Browsey moves to the Trash on a disk other than the startup disk can be missing from Finder's Trash, though it is in the disk's Trash folder and Browsey's Trash lists it.
+Finder's Empty Trash, which Browsey's Empty Trash asks for, then leaves it there.
 
 To bring such a disk into Finder's Trash, do one of these once:
 
@@ -62,14 +62,14 @@ To bring such a disk into Finder's Trash, do one of these once:
 - Move something on that disk to the Trash from Finder.
 
 Finder then shows and empties everything in that disk's Trash, including what was already there.
-File Trail does neither of these for you: see the workaround below.
+Browsey does neither of these for you: see the workaround below.
 
 What we found, on macOS 27 (Finder 27.0) with APFS disk images:
 
 - Finder shows a disk's Trash only once it has taken that disk on.
   It does so when it moves something to the Trash there, or when the disk is mounted with this user's Trash folder (`.Trashes/<uid>`) already on it.
   It stayed that way across a remount.
-- `FileManager.trashItem`, which File Trail uses, doesn't make Finder take a disk on.
+- `FileManager.trashItem`, which Browsey uses, doesn't make Finder take a disk on.
   Neither do `NSWorkspace.recycle`, `NSWorkspace.noteFileSystemChanged` or Finder's `update` command.
   This explains two disks behaving differently: one taken on and one not.
   We didn't establish how the first disk in the original report was taken on.
@@ -86,7 +86,7 @@ What we found, on macOS 27 (Finder 27.0) with APFS disk images:
 It doesn't apply to later commits, so try it on that one: check it out (`git switch --detach afa0076`), then run `git show main:docs/finder-trash-workaround.diff | git apply`.
 The diff isn't in that commit, hence `git show`.
 
-Before Finder has taken a disk on, File Trail makes an empty hidden file there, has Finder trash it with AppleScript, and removes it from the Trash.
+Before Finder has taken a disk on, Browsey makes an empty hidden file there, has Finder trash it with AppleScript, and removes it from the Trash.
 People's own items still go through `trashItem`, so the symlink problem doesn't reach them.
 This runs in the background after the move, so no delete waits for Finder, and Empty Trash runs it first, for disks whose Trash holds items.
 
@@ -123,7 +123,7 @@ not fixed yet.
   After a move to another disk, the emptied original is looked at before it is removed (`tryRemoveEmptySourceDirectory`, `Execution/ExecutionMoves.swift`);
   one that can't be read just then is left where it is without a word.
 - **A new folder inside a merge that a full disk ends has no line of its own in the result**, as with a Stop: its items are listed, not the folder.
-- **Always Open With answered by macOS after File Trail stopped waiting** (10 s) says "macOS didn’t answer.", and the apps listed for that kind stay as they were until the window is next brought forward (`OpenWithCatalog`).
+- **Always Open With answered by macOS after Browsey stopped waiting** (10 s) says "macOS didn’t answer.", and the apps listed for that kind stay as they were until the window is next brought forward (`OpenWithCatalog`).
 - **Stop on a folder size just as it finishes** shows no size until the folder is asked about again: the window forgets the answer the job already has (`WindowFolderSizes.cancel`).
 - **Quick Look open while another window comes forward** keeps its panel but shows no item there.
 - **A state file that can't be written as JSON** logs the failure again at every later save (`AppStateStore`).
@@ -170,7 +170,7 @@ and what Finder does when the original folder is gone or a record is stale.
 ## Names with accents on FAT and exFAT disks
 
 Such a disk lists every name with its accents decomposed, but answers to an item by the spelling it was made or first looked up by since it was mounted, and FAT's rename and exFAT's delete find it only by that one.
-So wherever File Trail reads a folder there, it asks the disk for each name that has a letter outside ASCII ([plans/one-path-type.md](../plans/one-path-type.md), "A disk whose listing and lookup disagree").
+So wherever Browsey reads a folder there, it asks the disk for each name that has a letter outside ASCII ([plans/one-path-type.md](../plans/one-path-type.md), "A disk whose listing and lookup disagree").
 What that leaves:
 
 - **A large folder of such names opens later the first time.**
@@ -190,7 +190,7 @@ What that leaves:
 
 These disks can't keep a file's extra attributes (Finder tags, the downloaded-from-the-internet mark, a custom icon, a resource fork), so macOS keeps them in a hidden companion beside each item: `._name` beside `name`, in AppleDouble format.
 Finder neither lists nor counts these;
-File Trail does:
+Browsey does:
 
 - **Folder sizes count them**: a companion usually takes a 4 KB block, so a folder of small files measures far more than in Finder.
   A folder holding a 5-byte and a 3-byte file, with a subfolder, measured 12,296 bytes in 5 files here and 8 bytes in Finder's Info window.

@@ -45,7 +45,7 @@ final class ExplorerHarness {
         _ = NSApplication.shared
         TestServices.install()
         self.onScreen = onScreen
-        folder = try kept ?? TemporaryDirectory.shallow(prefix: onScreen ? "filetrail-gui" : "filetrail-windowless")
+        folder = try kept ?? TemporaryDirectory.shallow(prefix: onScreen ? "browsey-gui" : "browsey-windowless")
         for name in ["Alpha", "Beta", "Gamma"] {
             try FileManager.default.createDirectory(
                 at: folder.appending("\(name)/Inner"), withIntermediateDirectories: true)

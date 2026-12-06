@@ -18,7 +18,7 @@ import Testing
     }
 
     @Test func readsAnInlineFolderPath() {
-        #expect(resolve(["--folder=projects/filetrail"], cwd: "/Users/demo") == "/Users/demo/projects/filetrail")
+        #expect(resolve(["--folder=projects/browsey"], cwd: "/Users/demo") == "/Users/demo/projects/browsey")
     }
 
     @Test func usesAPositionalFolderArgumentWhenFolderIsNotProvided() {
@@ -27,7 +27,7 @@ import Testing
 
     @Test func doesNotTreatTheAppPathItselfAsAStartupFolder() {
         #expect(
-            resolve(["/Applications/File Trail.app"], cwd: "/tmp", appPath: "/Applications/File Trail.app") == nil)
+            resolve(["/Applications/Browsey.app"], cwd: "/tmp", appPath: "/Applications/Browsey.app") == nil)
     }
 
     @Test func expandsTildePrefixedFolderArguments() {

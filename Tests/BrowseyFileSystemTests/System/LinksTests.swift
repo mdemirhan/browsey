@@ -21,7 +21,7 @@ import Testing
     }
 
     @Test func anAliasIsOneAndASymbolicLinkIsNot() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
         try Links.writeAlias(of: original, at: folder.path + "/a.txt alias")
@@ -35,7 +35,7 @@ import Testing
 
     /// An alias, a link, and a link to an alias all lead to the original; anything else is its own.
     @Test func eachLeadsToItsOriginal() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
         try Links.writeAlias(of: original, at: folder.path + "/a.txt alias")
@@ -51,7 +51,7 @@ import Testing
 
     /// An alias finds its original after the original is renamed, as Finder's does.
     @Test func anAliasFollowsItsOriginalWhenItIsRenamed() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
         try Links.writeAlias(of: original, at: folder.path + "/a.txt alias")
@@ -63,7 +63,7 @@ import Testing
     /// An alias copied with its original leads to the copy beside it, as Finder's does, for a file and a folder; once
     /// that copy is gone it leads to the original again, as looking it up never writes it.
     @Test func anAliasCopiedWithItsOriginalLeadsToTheCopy() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let base = real(folder)
         let original = try file(folder, "a.txt")
@@ -86,7 +86,7 @@ import Testing
 
     /// An alias copied without its original leads to the original.
     @Test func anAliasCopiedAloneLeadsToItsOriginal() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let base = real(folder)
         let original = try file(folder, "a.txt")
@@ -99,7 +99,7 @@ import Testing
 
     /// An alias is never written over an item already there, which is left as it was.
     @Test func anAliasNeverReplacesAnItem() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
         let there = try file(folder, "a.txt alias")
@@ -112,7 +112,7 @@ import Testing
 
     /// An alias whose original isn't there isn't written, and leaves nothing behind.
     @Test func anAliasOfNothingLeavesNothing() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let aliasPath = real(folder) + "/gone alias"
 
@@ -123,7 +123,7 @@ import Testing
     /// An original in a folder whose name has a composed accent is given as the disk spells it, byte for byte, not
     /// with the accent taken apart as a URL spells it: it is how the folder's rows are named.
     @Test func anOriginalIsSpelledAsItsDiskSpellsIt() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         // Made with the system's calls, which keep the bytes as given: Foundation's would take the accents apart.
         let accented = real(folder) + "/Caf\u{E9}"
@@ -142,7 +142,7 @@ import Testing
     }
 
     @Test func aFolderIsOneToOpenInPlaceAndAMissingOriginalIsNothing() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         try FileManager.default.createDirectory(atPath: folder.path + "/Inner", withIntermediateDirectories: true)
         try Links.writeAlias(of: folder.path + "/Inner", at: folder.path + "/Inner alias")
@@ -161,7 +161,7 @@ import Testing
     /// A folder's listing marks its aliases, and lists an alias of a folder with the folders, as Finder does with
     /// Folders First; an alias of a file stays with the files.
     @Test func aListingKnowsAliasesAndPutsThoseOfFoldersWithTheFolders() async throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let base = real(folder)
         try FileManager.default.createDirectory(atPath: base + "/Zeta", withIntermediateDirectories: true)
@@ -177,7 +177,7 @@ import Testing
     /// Finder's flag tells an alias as the system's own check by its URL does: of an alias of a file and of a folder,
     /// a file, a folder, a package, a symbolic link to an alias, and what isn't there.
     @Test func theFlagTellsAnAliasAsTheSystemDoes() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
         try FileManager.default.createDirectory(atPath: folder.path + "/Inner", withIntermediateDirectories: true)
@@ -198,7 +198,7 @@ import Testing
     /// A search may ask each file it passes whether it is an alias: Finder's flag, read with one call, costs well under
     /// half of asking through the item's URL.
     @Test func anAliasIsToldWithOneCall() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let paths = try (0..<2_000).map { try file(folder, "file \($0).txt") }
         var flag = Double.infinity
@@ -213,7 +213,7 @@ import Testing
     /// A link or an alias whose original is gone is broken; one whose original is there, on a disk not connected,
     /// or anything else isn't.
     @Test func brokenIsALinkOrAnAliasLeadingNowhere() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-links")
+        let folder = try TemporaryDirectory(prefix: "browsey-links")
         defer { folder.remove() }
         let original = try file(folder, "a.txt")
         let gone = try file(folder, "gone.txt")

@@ -8,7 +8,7 @@ import Foundation
 /// What a window opens with: the launch folder for the window in front at startup, whether it opens the tabs it was
 /// given, a menu command to run once it has opened, and whether its tab is a new tab.
 public struct ExplorerLaunchContext: Equatable, Sendable {
-    /// The folder File Trail was launched with, given to the window in front at startup.
+    /// The folder Browsey was launched with, given to the window in front at startup.
     public var startupFolderPath: String?
     /// Opened while the app runs: it opens the tabs it was given, whatever the restore setting says.
     public var restoreTabs: Bool

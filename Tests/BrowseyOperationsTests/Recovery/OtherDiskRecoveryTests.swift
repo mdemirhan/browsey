@@ -20,7 +20,7 @@ struct OtherDiskRecoveryTests {
 
     private func moved(disk: String?) -> ReplaceJournalEntry {
         ReplaceJournalEntry(
-            id: "1", stagingPath: "/Volumes/NO NAME/.x.filetrail-0000abcd", finalPath: "/Volumes/NO NAME/x",
+            id: "1", stagingPath: "/Volumes/NO NAME/.x.browsey-0000abcd", finalPath: "/Volumes/NO NAME/x",
             sourcePath: "/Volumes/NO NAME/src/x", moved: true, staged: true, disk: disk)
     }
 
@@ -54,7 +54,7 @@ struct OtherDiskRecoveryTests {
     // The part of a large file, the same way: not found on another disk, it may still be on its own.
     @Test func aPartialFileNotFoundOnAnotherDiskOfTheSameNameStaysWrittenDown() {
         var entry = PartialFileJournalEntry(
-            id: "1", partialPath: "/Volumes/NO NAME/.big.mov.filetrail-0000abcd",
+            id: "1", partialPath: "/Volumes/NO NAME/.big.mov.browsey-0000abcd",
             finalPath: "/Volumes/NO NAME/big.mov", disk: "stick-1")
 
         let other = recoverPartialFiles([entry], secondStick(), options("stick-2"))
@@ -78,19 +78,19 @@ struct OtherDiskRecoveryTests {
             try journal.add(
                 .replace(
                     .init(
-                        id: "moved", stagingPath: folder + "/.a.txt.filetrail-0123abcd", finalPath: folder + "/a.txt",
+                        id: "moved", stagingPath: folder + "/.a.txt.browsey-0123abcd", finalPath: folder + "/a.txt",
                         sourcePath: folder + "/src/a.txt", moved: true, staged: true)))
             try journal.add(
                 .partialFile(
                     .init(
-                        id: "part", partialPath: folder + "/.c.bin.filetrail-0123abcd", finalPath: folder + "/c.bin")))
+                        id: "part", partialPath: folder + "/.c.bin.browsey-0123abcd", finalPath: folder + "/c.bin")))
             try journal.add(
                 .batchRename(
                     .init(
                         id: "batch",
                         items: [
                             .init(
-                                temporaryPath: folder + "/.filetrail-rename-0123456789ab",
+                                temporaryPath: folder + "/.browsey-rename-0123456789ab",
                                 originalPath: folder + "/1", newPath: folder + "/2")
                         ])))
 
@@ -101,7 +101,7 @@ struct OtherDiskRecoveryTests {
             #expect(journal.entries().map(\.disk) == Array(repeating: "the-disk-there-before", count: 3))
             #expect(
                 atStart.notices == [
-                    "“a.txt” was being moved onto “stick”, which isn’t connected. Connect it and File Trail puts “a.txt” in place; until then it is under the hidden name “.a.txt.filetrail-0123abcd” there."
+                    "“a.txt” was being moved onto “stick”, which isn’t connected. Connect it and Browsey puts “a.txt” in place; until then it is under the hidden name “.a.txt.browsey-0123abcd” there."
                 ])
             #expect(later == RecoveryReport())
             #expect(Disk.list(folder) == ["keep.txt"])

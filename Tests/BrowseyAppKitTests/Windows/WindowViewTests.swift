@@ -179,7 +179,7 @@ extension ExplorerWindowlessTests {
             #expect(alert.titleLabel.stringValue == "Too Many Tab Views")
             #expect(
                 alert.messageLabel?.stringValue
-                    == "File Trail keeps up to 20 tab views, and you have 20. To save \u{201C}One More\u{201D}, remove "
+                    == "Browsey keeps up to 20 tab views, and you have 20. To save \u{201C}One More\u{201D}, remove "
                     + "one you no longer use, or save over one by choosing its name from the list.")
             #expect(alert.buttons.map(\.title) == ["Manage Tab Views\u{2026}", "OK"])
             #expect(tab.preferences.tabViews == full)

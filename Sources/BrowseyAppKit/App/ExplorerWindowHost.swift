@@ -51,7 +51,7 @@ public protocol ExplorerWindowHost: AnyObject {
     func openNewWindowFromFront()
     /// A second launch, or the Dock icon with every window minimized.
     func bringToFront()
-    /// An item opened with File Trail from another app: the window in front takes it. False with no window to take it.
+    /// An item opened with Browsey from another app: the window in front takes it. False with no window to take it.
     func openFromOtherApp(_ request: OpenRequest) -> Bool
     /// A window on one folder (a disk image's disk, or a folder or an item's folder from another app, opened with no window
     /// open). `selectPath`, an item in the folder, is selected once it has opened.

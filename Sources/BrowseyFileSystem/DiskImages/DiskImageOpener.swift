@@ -29,7 +29,7 @@ public struct DiskImageOpenResponse: Sendable, Equatable {
     }
 }
 
-/// Opening a disk image: File Trail mounts it itself, with hdiutil, so that no Finder window opens on the disk
+/// Opening a disk image: Browsey mounts it itself, with hdiutil, so that no Finder window opens on the disk
 /// (as one does when macOS's DiskImageMounter mounts it), and the window opens the disk in a tab instead. An
 /// image that asks for something first, a password or agreeing to a licence, is handed to DiskImageMounter,
 /// which asks in its own windows: hdiutil would ask in a Terminal it doesn't have.
@@ -38,7 +38,7 @@ public actor DiskImageOpener {
     /// is answered with "no" instead of waiting.
     public typealias RunHdiutil = @Sendable ([String]) async -> HdiutilResult
     /// Opens the image with DiskImageMounter, as Finder would. It is named, not left to macOS's choice of app:
-    /// File Trail may be the one chosen for disk images.
+    /// Browsey may be the one chosen for disk images.
     public typealias OpenWithDiskImageMounter = @Sendable (String) async throws -> Void
 
     private let runHdiutil: RunHdiutil
@@ -83,7 +83,7 @@ public actor DiskImageOpener {
 
     private func mount(_ imagePath: String) async -> DiskImageOpenResponse {
         // A password is asked for before hdiutil reads anything else of the image, in a window of its own that
-        // File Trail can't tell apart from a stuck mount: it is checked first, and only this check never asks.
+        // Browsey can't tell apart from a stuck mount: it is checked first, and only this check never asks.
         let encrypted = await runHdiutil(["isencrypted", "-plist", imagePath])
         if encrypted.ok, HdiutilOutput.boolean(in: encrypted.stdout, key: "encrypted") == true {
             return await handOff(imagePath)

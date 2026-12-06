@@ -33,14 +33,14 @@ private let hangWithinMs = 50
 struct ReplaceRecoveryAtStartTests {
     @Test func leavesAnEntryForLaterUntouchedWhenItsOriginalsDiskDoesntAnswer() {
         let fileSystem = MockWriteServiceFileSystem([
-            ("/away/a.txt", .file(size: 1)), ("/target/.a.txt.filetrail-0000abcd", .file(size: 1)),
+            ("/away/a.txt", .file(size: 1)), ("/target/.a.txt.browsey-0000abcd", .file(size: 1)),
             ("/target/a.txt", .file(size: 2)),
         ])
         let hang = Hang()
         defer { hang.release() }
         hang.under(fileSystem, "/away")
         let entry = ReplaceJournalEntry(
-            id: "1", stagingPath: "/target/.a.txt.filetrail-0000abcd", finalPath: "/target/a.txt",
+            id: "1", stagingPath: "/target/.a.txt.browsey-0000abcd", finalPath: "/target/a.txt",
             sourcePath: "/away/a.txt", moved: true, staged: true)
         let started = Date()
 
@@ -49,7 +49,7 @@ struct ReplaceRecoveryAtStartTests {
 
         #expect(Date().timeIntervalSince(started) < 10)
         #expect(outcomes == [ReplaceRecovery(entry: entry, outcome: .unreachable(error: "The disk didn’t answer."))])
-        #expect(fileSystem.exists("/target/.a.txt.filetrail-0000abcd"))
+        #expect(fileSystem.exists("/target/.a.txt.browsey-0000abcd"))
         #expect(fileSystem.readNode("/target/a.txt")?.size == 2)
     }
 
@@ -57,13 +57,13 @@ struct ReplaceRecoveryAtStartTests {
     // whole, from being put in place.
     @Test func putsACopyInPlaceWhenOnlyItsOriginalsDiskDoesntAnswer() {
         let fileSystem = MockWriteServiceFileSystem([
-            ("/away/a.txt", .file(size: 1)), ("/target/.a.txt.filetrail-0000abcd", .file(size: 1)),
+            ("/away/a.txt", .file(size: 1)), ("/target/.a.txt.browsey-0000abcd", .file(size: 1)),
         ])
         let hang = Hang()
         defer { hang.release() }
         hang.under(fileSystem, "/away")
         let entry = ReplaceJournalEntry(
-            id: "1", stagingPath: "/target/.a.txt.filetrail-0000abcd", finalPath: "/target/a.txt",
+            id: "1", stagingPath: "/target/.a.txt.browsey-0000abcd", finalPath: "/target/a.txt",
             sourcePath: "/away/a.txt", moved: false, staged: true)
 
         let outcomes = recoverInterruptedReplaces(
@@ -88,7 +88,7 @@ struct ReplaceRecoveryAtStartTests {
 }
 
 struct PartialFileRemovalTests {
-    private static let part = "/target/.movie.mov.filetrail-0000abcd"
+    private static let part = "/target/.movie.mov.browsey-0000abcd"
     private static let entry = PartialFileJournalEntry(id: "p", partialPath: part, finalPath: "/target/movie.mov")
 
     @Test func leavesAPartForLaterWhenItsDiskDoesntAnswerOrAnotherWriteRuns() {

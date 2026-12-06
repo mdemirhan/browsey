@@ -10,8 +10,8 @@ struct ToolbarItemMakingTests {
     // rules, not a pair more each time.
     @Test func theSearchFieldKeepsOnePairOfWidthsWhenItsItemIsMadeAgain() throws {
         _ = NSApplication.shared
-        let explorer = ExplorerToolbar(identifier: "filetrail.test.\(UUID().uuidString)")
-        let toolbar = NSToolbar(identifier: "filetrail.test.toolbar")
+        let explorer = ExplorerToolbar(identifier: "browsey.test.\(UUID().uuidString)")
+        let toolbar = NSToolbar(identifier: "browsey.test.toolbar")
         for _ in 0..<3 {
             _ = explorer.toolbar(
                 toolbar, itemForItemIdentifier: ExplorerToolbar.identifier(.search), willBeInsertedIntoToolbar: true)

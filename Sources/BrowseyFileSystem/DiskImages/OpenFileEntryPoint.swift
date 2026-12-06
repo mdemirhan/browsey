@@ -2,11 +2,11 @@ import BrowseyFoundation
 import Foundation
 import os
 
-/// An item opened with File Trail from another app (Finder's Open With, a drop on the Dock icon,
-/// `open -a "File Trail" <path>`), as the window in front is to open it.
+/// An item opened with Browsey from another app (Finder's Open With, a drop on the Dock icon,
+/// `open -a "Browsey" <path>`), as the window in front is to open it.
 public struct OpenRequest: Equatable, Sendable {
     public enum Kind: String, Sendable {
-        /// Opened as a disk image opened in File Trail is.
+        /// Opened as a disk image opened in Browsey is.
         case diskImage
         /// Shown in a new tab.
         case folder
@@ -25,7 +25,7 @@ public struct OpenRequest: Equatable, Sendable {
     }
 }
 
-/// macOS sends the items before the app is ready when it launches File Trail to open them: they wait for the windows.
+/// macOS sends the items before the app is ready when it launches Browsey to open them: they wait for the windows.
 ///
 /// The app delegate's `application(_:open:)` hands the paths to `open(_:)` and calls `startupWindowsOpened()`
 /// once the first windows exist.

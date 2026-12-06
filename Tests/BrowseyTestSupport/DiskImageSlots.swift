@@ -58,7 +58,7 @@ public enum DiskImageSlots {
         let base =
             ProcessInfo.processInfo.environment["BROWSEY_DEV_CACHE"].map { URL(fileURLWithPath: $0) }
             ?? FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(
-                "Library/Caches/filetrail-dev")
+                "Library/Caches/browsey-dev")
         return base.appendingPathComponent("fixtures/disks/tests")
     }
 }

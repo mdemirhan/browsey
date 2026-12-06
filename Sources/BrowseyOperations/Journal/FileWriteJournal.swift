@@ -121,8 +121,8 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
     static func recoveryInfoError(_ error: any Error) -> OperationError {
         OperationError(
             errorCode(error) == .errno(ENOSPC)
-                ? "File Trail couldn\u{2019}t save its recovery information because the startup disk is full. Free some space there and try again."
-                : "File Trail couldn\u{2019}t save its recovery information.",
+                ? "Browsey couldn\u{2019}t save its recovery information because the startup disk is full. Free some space there and try again."
+                : "Browsey couldn\u{2019}t save its recovery information.",
             cause: error)
     }
 

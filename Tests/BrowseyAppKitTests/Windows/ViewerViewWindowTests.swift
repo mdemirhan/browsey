@@ -658,7 +658,7 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.selection.leadPath == real(harness, "p3.jpg"))
         }
 
-        // Compare's candidate moved by File Trail to another folder leaves Compare as one moved to the Trash does: it
+        // Compare's candidate moved by Browsey to another folder leaves Compare as one moved to the Trash does: it
         // isn't followed there, and the next picture takes its place; a rename in the folder is followed.
         @Test func aCandidateMovedElsewhereLeavesCompare() async throws {
             let harness = try ExplorerHarness.windowless()

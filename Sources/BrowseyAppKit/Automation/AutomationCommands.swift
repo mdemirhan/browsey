@@ -56,7 +56,7 @@
         static let supported: Set<String> = all.subtracting(leftToTheSystem)
 
         /// Carries out a command through the window's own command handler, as the menu bar reaches it. Keyboard
-        /// Shortcuts opens the Help window, as the menu does; File Trail Help, the guide on the web, is only reported.
+        /// Shortcuts opens the Help window, as the menu does; Browsey Help, the guide on the web, is only reported.
         static func run(_ id: String, controller: MainWindowController, window: NSWindow) -> AutomationRunner.Outcome {
             if id == openTagKeySettings {
                 controller.openTagKeySettings()
@@ -75,7 +75,7 @@
             switch command {
             case .openHelp:
                 // The guide is on the web: a scenario doesn't open the browser.
-                return .init(.ok, "File Trail Help opens \(HelpSite.address) in the browser; a scenario leaves it")
+                return .init(.ok, "Browsey Help opens \(HelpSite.address) in the browser; a scenario leaves it")
             case .openKeyboardShortcuts:
                 guard let pages = (NSApp.delegate as? AppDelegate)?.pageWindows else {
                     return .init(.failed, "no Help window")

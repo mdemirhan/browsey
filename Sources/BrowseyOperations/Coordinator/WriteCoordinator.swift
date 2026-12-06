@@ -298,7 +298,7 @@ public final class WriteCoordinator {
         do {
             return try options.diskHasTrash?(folder) ?? true
         } catch {
-            options.logError("[filetrail] couldn't tell whether a disk has a Trash", error)
+            options.logError("[browsey] couldn't tell whether a disk has a Trash", error)
             return false
         }
     }
@@ -485,8 +485,8 @@ public final class WriteCoordinator {
             return (
                 false,
                 closing
-                    ? "File Trail is quitting."
-                    : "The Trash can\u{2019}t be emptied while File Trail is still working on other items. Try again when it has finished."
+                    ? "Browsey is quitting."
+                    : "The Trash can\u{2019}t be emptied while Browsey is still working on other items. Try again when it has finished."
             )
         }
         localSequence += 1
@@ -508,7 +508,7 @@ public final class WriteCoordinator {
         return outcome
     }
 
-    /// `trashLeftAsItWas`: Finder said no before it began, so nothing was emptied: macOS doesn't let File Trail
+    /// `trashLeftAsItWas`: Finder said no before it began, so nothing was emptied: macOS doesn't let Browsey
     /// control it (-1743, or -1744 when it would first have to ask the person), or it isn't running (-600).
     public nonisolated static func trashLeftAsItWas(_ error: String?) -> Bool {
         guard let error else { return false }
@@ -519,7 +519,7 @@ public final class WriteCoordinator {
 
     /// On quitting: stops the running operation, if any, and waits until it has finished (up to `maxWaitMs`): an
     /// operation stops after the item it is on and removes any partly copied file. No new operation can start
-    /// afterwards. Finder empties the Trash and goes on after File Trail quits: there is nothing to stop or wait for.
+    /// afterwards. Finder empties the Trash and goes on after Browsey quits: there is nothing to stop or wait for.
     public func shutDown(maxWaitMs: Double = WriteCoordinator.shutdownWaitLimitMs) async {
         slot.withLock { $0.closing = true }
         // The operation is being stopped anyway; a window closing now has nothing to add. Its final event is still
@@ -534,7 +534,7 @@ public final class WriteCoordinator {
         // quitting up, and then it goes ahead anyway.
         if !emptyingTrash, await idleOrTimedOut(maxWaitMs) {
             options.logError(
-                "[filetrail] quitting without waiting longer for an operation to stop (\(operationId ?? ""))", nil)
+                "[browsey] quitting without waiting longer for an operation to stop (\(operationId ?? ""))", nil)
         }
         unsubscribe?()
         unsubscribe = nil

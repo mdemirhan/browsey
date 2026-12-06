@@ -16,7 +16,7 @@ struct AboutInfoTests {
     @Test func listsWhatABugReportNeedsOneLineEach() {
         #expect(
             AboutText.formatAboutDetails(info)
-                == ["File Trail 0.1.0 (df11088)", "macOS 27.0, Apple silicon"].joined(separator: "\n"))
+                == ["Browsey 0.1.0 (df11088)", "macOS 27.0, Apple silicon"].joined(separator: "\n"))
     }
 
     // The rows of the window

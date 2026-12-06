@@ -302,7 +302,7 @@ private struct StuckFileSystem: ReadOnlyWriteFileSystem {
     // Only one review runs at a time, in any window. Closing the window of one held by a disk that doesn't answer
     // ends it at once, and lets another window set up a copy.
     @Test func letsAnotherWindowSetUpACopyOnceTheWindowOfAStuckReviewCloses() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-windows") { root in
+        try await withTemporaryDirectory(prefix: "browsey-windows") { root in
             let release = DispatchSemaphore(value: 0)
             defer { release.signal() }
             let coordinator = WriteCoordinator(
@@ -376,7 +376,7 @@ private struct StuckFileSystem: ReadOnlyWriteFileSystem {
     }
 
     @Test func keepsAWindowsFinishedReviewWhenAnotherWindowSetsUpACopy() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-windows") { root in
+        try await withTemporaryDirectory(prefix: "browsey-windows") { root in
             let manager = FileManager.default
             for folder in ["src", "one", "two"] {
                 try manager.createDirectory(at: root.appending(folder), withIntermediateDirectories: false)
@@ -521,7 +521,7 @@ private struct StuckFileSystem: ReadOnlyWriteFileSystem {
             #expect(try await t.finish(undo).status == .completed)
             #expect(try UndoDisk.read("\(root)/a.txt") == "a")
             #expect(t.coordinator.activeOperation == nil)
-            #expect(t.log.messages.contains("[filetrail] couldn't record an Undo in the history"))
+            #expect(t.log.messages.contains("[browsey] couldn't record an Undo in the history"))
             await t.shutDown()
         }
     }

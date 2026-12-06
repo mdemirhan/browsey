@@ -95,7 +95,7 @@ private func visibleNames(_ folder: String) throws -> [String] {
 
 /// Whether the temporary folders' disk ignores case, as a Mac's startup disk does unless set up otherwise.
 private let tmpIgnoresCase: Bool = {
-    guard let folder = try? TemporaryDirectory(prefix: "filetrail-case") else { return true }
+    guard let folder = try? TemporaryDirectory(prefix: "browsey-case") else { return true }
     defer { folder.remove() }
     try? write(folder.appending("a").path, "")
     return FileManager.default.fileExists(atPath: folder.appending("A").path)
@@ -117,7 +117,7 @@ private func rename(
 @MainActor
 @Suite struct BatchRenameOperationTests {
     @Test func renamesThemReportingEachAndWhereItWent() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("IMG_1.jpg", "one"), ("IMG_2.jpg", "two"), ("notes.txt", "n")])
             let (end, window) = try await rename(root, [("IMG_1.jpg", "Lisbon 1.jpg"), ("IMG_2.jpg", "Lisbon 2.jpg")])
             #expect(try visibleNames(root) == ["Lisbon 1.jpg", "Lisbon 2.jpg", "notes.txt"])
@@ -141,7 +141,7 @@ private func rename(
     }
 
     @Test func swapsNamesAndPassesThemAroundACycleKeepingEachFilesContents() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("a", "A"), ("b", "B"), ("c", "C")])
             let (end, _) = try await rename(root, [("a", "b"), ("b", "c"), ("c", "a")])
             #expect(end.status == .completed)
@@ -151,7 +151,7 @@ private func rename(
     }
 
     @Test func renamesAFolderAndItemsInsideItTogetherAsSearchResultsCanAsk() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = directory.path
             try FileManager.default.createDirectory(atPath: "\(root)/day/inner", withIntermediateDirectories: true)
             try write("\(root)/day/x.jpg", "X")
@@ -171,7 +171,7 @@ private func rename(
 
     // Items found by a search are in several folders; on one disk they are renamed together.
     @Test func renamesItemsInSeveralFoldersOfOneDisk() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = directory.path
             for folder in ["one", "two", "two/deep"] {
                 try FileManager.default.createDirectory(atPath: "\(root)/\(folder)", withIntermediateDirectories: true)
@@ -198,7 +198,7 @@ private func rename(
     // On a disk that minds case, "Notes.txt" is simply another name: a test below covers it.
     @Test(.enabled(if: tmpIgnoresCase))
     func changesOnlyTheCaseOfNamesAndHowAnAccentedLetterIsWritten() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let decomposed = "cafe\u{301}.txt"
             let composed = "caf\u{E9}.txt"
             let root = try makeFolder(directory, [("notes.txt", "n"), (decomposed, "c")])
@@ -214,7 +214,7 @@ private func rename(
     }
 
     @Test func finishesASwapUnderWayWhenTheAppQuitsLeavingNothingUnderAHiddenName() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("a", "A"), ("b", "B")])
             let gate = RenameGate()
             let fileSystem = TestLocalFileSystem.real()
@@ -222,7 +222,7 @@ private func rename(
             let heldOnce = RenameOnceFlag()
             // The first rename to a new name waits, with both items under hidden names.
             fileSystem.renameExclusiveImpl = { from, to in
-                if !to.contains(".filetrail-rename-") && heldOnce.setOnce() {
+                if !to.contains(".browsey-rename-") && heldOnce.setOnce() {
                     gate.wait()
                 }
                 try disk.renameExclusive(from, to)
@@ -242,7 +242,7 @@ private func rename(
     }
 
     @Test func handlesANameTakenSinceTheSheetCheckedItAsTheSettingSays() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let numbered = directory.appending("numbered").path
             let skipped = directory.appending("skipped").path
             let held = directory.appending("held").path
@@ -266,7 +266,7 @@ private func rename(
     }
 
     @Test func goesOnPastALockedItemAndSaysItIsLocked() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("locked.txt", "l"), ("free.txt", "f")])
             #expect(chflags("\(root)/locked.txt", UInt32(UF_IMMUTABLE)) == 0)
             defer { chflags("\(root)/locked.txt", 0) }
@@ -281,7 +281,7 @@ private func rename(
     }
 
     @Test func failsWhatCantBeRenamedInAFolderThatCantBeWrittenTo() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let folder = directory.appending("read-only").path
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
             try write("\(folder)/a.txt", "a")
@@ -342,7 +342,7 @@ private func rename(
             #expect(try read("\(root)/b.txt") == "A")
             #expect(try read("\(root)/3.txt") == "2")
             #expect(try visibleNames(root) == ["2.txt", "3.txt", "Notes.txt", "a.txt", "b.txt"])
-            #expect(try !names(root).contains { $0.contains("filetrail") })
+            #expect(try !names(root).contains { $0.contains("browsey") })
         }
     }
 }
@@ -361,14 +361,14 @@ private func rename(
     }
 
     @Test func leavesOutItemsThatWouldKeepTheirNameAndRefusesWhenNoneIsLeft() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("a.txt", "a")])
             #expect(await refusal(request(root, [("a.txt", "a.txt")])) == "Nothing would be renamed.")
         }
     }
 
     @Test func refusesAnItemListedTwice() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("a.txt", "a")])
             #expect(
                 await refusal(request(root, [("a.txt", "b.txt"), ("a.txt", "c.txt")]))
@@ -377,7 +377,7 @@ private func rename(
     }
 
     @Test func refusesTheTrashTheStartupDisksFoldersAndTheHomeFolder() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-home") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-home") { directory in
             let home = directory.path
             try FileManager.default.createDirectory(atPath: "\(home)/.Trash", withIntermediateDirectories: false)
             try FileManager.default.createDirectory(atPath: "\(home)/Documents", withIntermediateDirectories: false)
@@ -395,7 +395,7 @@ private func rename(
     // A rename of several is of one disk. One over two is refused before anything is moved aside, written down for
     // recovery or kept for Undo.
     @Test func refusesItemsOnMoreThanOneDiskBeforeAnythingIsRenamedOrWrittenDown() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let here = directory.appending("here").path
             let there = directory.appending("there").path
             for folder in [here, there] {
@@ -443,7 +443,7 @@ private func rename(
 
     // An item whose folder is gone has its own failure. Its disk can't be read, which refuses nothing.
     @Test func leavesAnItemWhoseFolderCantBeReadToFailOnItsOwn() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("a.txt", "a")])
             let coordinator = WriteCoordinator.local(.real(), homePath: nobodyHome)
             let window = TestWindow()
@@ -462,7 +462,7 @@ private func rename(
     @Test(.tags(.diskImage), .diskImages)
     func refusesItemsOnTwoRealDisksJudgingEachByTheFolderItIsIn() async throws {
         try await DiskImage.withSharedVolume(.apfsCaseSensitive) { volume in
-            try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+            try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
                 let here = directory.path
                 let there = volume.path
                 try write("\(here)/a.txt", "a")
@@ -493,7 +493,7 @@ private func rename(
     }
 
     @Test func waitsForNoOtherWriteAndReportsTheKindOfChangeWhileItRuns() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("a.txt", "a")])
             let gate = RenameGate()
             let fileSystem = TestLocalFileSystem.real()
@@ -524,7 +524,7 @@ private func rename(
     }
 
     @Test func stillEndsFailingEveryItemWhenSomethingUnexpectedGoesWrong() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("notes.txt", "n")])
             let coordinator = WriteCoordinator.local(.real(), homePath: nobodyHome)
             coordinator.batchRenameRunner = { _, _, _, _, _ in throw OperationError("Disk gone.") }
@@ -539,7 +539,7 @@ private func rename(
     }
 
     @Test func stopsWhenAskedLeavingTheRestAsTheyWere() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("a.txt", "a"), ("b.txt", "b"), ("c.txt", "c")])
             let gate = RenameGate()
             let fileSystem = TestLocalFileSystem.real()
@@ -567,7 +567,7 @@ private func rename(
 
     // The undo record has the final names: a taken name numbered is undone from where it went.
     @Test func recordsWhereEachItemWentForUndo() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-batch-rename") { directory in
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
             let root = try makeFolder(directory, [("a.txt", "a"), ("b.txt", "b"), ("taken.txt", "t")])
             var finished: [FinishedWrite] = []
             var options = WriteCoordinatorOptions()

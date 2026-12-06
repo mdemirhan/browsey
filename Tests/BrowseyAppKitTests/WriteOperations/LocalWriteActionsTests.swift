@@ -87,7 +87,7 @@ private final class Fixture {
     private var observation: ExplorerWindowObservation?
 
     init() throws {
-        root = try TemporaryDirectory(prefix: "filetrail-local-actions")
+        root = try TemporaryDirectory(prefix: "browsey-local-actions")
         let home = root.path
         try FileManager.default.createDirectory(atPath: home + "/.Trash", withIntermediateDirectories: false)
         try FileManager.default.createDirectory(atPath: home + "/Share", withIntermediateDirectories: false)
@@ -621,7 +621,7 @@ private final class Fixture {
 
         _ = await actions.emptyTrash()
         #expect(fixture.shown.map(\.title) == ["Couldn’t Empty the Trash"])
-        #expect(fixture.shown.first?.message.hasPrefix("File Trail needs permission to control Finder.") == true)
+        #expect(fixture.shown.first?.message.hasPrefix("Browsey needs permission to control Finder.") == true)
         await fixture.close()
     }
 

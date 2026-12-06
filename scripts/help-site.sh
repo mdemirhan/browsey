@@ -1,5 +1,5 @@
 #!/bin/bash
-# File Trail's help site: build it, look at it, publish it.
+# Browsey's help site: build it, look at it, publish it.
 #   scripts/help-site.sh build     build/site, from site/ and docs/screenshots (bun site/build.ts)
 #   scripts/help-site.sh preview   builds, then serves it at http://localhost:8765; a picture not taken yet shows as a
 #                                  box naming it (publishing refuses)
@@ -8,7 +8,7 @@
 # build/help-shots (scripts/readme-screenshots.sh, and with --guide, takes them). Only the built site goes to gh-pages,
 # so main's history never holds the guide's pictures or the WebP copies. Publishing pushes
 # to GitHub: it is run by the owner, or with the owner's yes. GitHub Pages serves the gh-pages branch at
-# https://mdemirhan.github.io/filetrailnative/, the address the app's Help menu opens.
+# https://browsey.app/, the address the app's Help menu opens.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -55,7 +55,7 @@ case "${1:-build}" in
         fi
         git -C "$worktree" commit -q -m "Help site from $commit"
         git -C "$worktree" push origin gh-pages
-        echo "Published. GitHub Pages serves it at https://mdemirhan.github.io/filetrailnative/ in a minute or two."
+        echo "Published. GitHub Pages serves it at https://browsey.app/ in a minute or two."
         ;;
     *)
         echo "Usage: scripts/help-site.sh [build|preview|publish]" >&2

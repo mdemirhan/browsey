@@ -14,7 +14,7 @@ import Testing
     private static func check(_ sources: [String: [String]], allowed: [String]) throws -> (
         output: String, passed: Bool
     ) {
-        try withTemporaryDirectory(prefix: "filetrail-readbacks") { root in
+        try withTemporaryDirectory(prefix: "browsey-readbacks") { root in
             for (name, lines) in sources {
                 let file = root.appending("Sources/" + name)
                 try FileManager.default.createDirectory(

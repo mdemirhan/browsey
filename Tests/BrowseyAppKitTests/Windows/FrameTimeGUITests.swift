@@ -32,7 +32,7 @@ struct FrameTimeGUITests {
     private static let folder: URL = {
         let cache =
             ProcessInfo.processInfo.environment["BROWSEY_DEV_CACHE"]
-            ?? NSHomeDirectory() + "/Library/Caches/filetrail-dev"
+            ?? NSHomeDirectory() + "/Library/Caches/browsey-dev"
         return URL(fileURLWithPath: cache).appendingPathComponent("fixtures/large/files-3000")
     }()
 
@@ -70,7 +70,7 @@ struct FrameTimeGUITests {
     @Test func scrollingEachViewTakesTheMainThreadSoLong() async throws {
         try #require(
             FileManager.default.fileExists(atPath: Self.folder.path), "the fixture trees aren't built")
-        let state = try TemporaryDirectory.shallow(prefix: "filetrail-frame-times")
+        let state = try TemporaryDirectory.shallow(prefix: "browsey-frame-times")
         defer { state.remove() }
         _ = NSApplication.shared
         TestServices.install()

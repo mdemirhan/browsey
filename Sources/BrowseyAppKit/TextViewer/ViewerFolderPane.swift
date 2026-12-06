@@ -18,7 +18,7 @@ final class ViewerFolderPane: NSViewController, FolderPane {
     /// The files at these paths (nil: any) may have changed on disk though their entries did not, as a change on disk
     /// named them: the filmstrip checks its previews of them against the files, the old ones shown meanwhile. The
     /// pictures shown aren't read again for it: a file another app touched without changing it (its tags, its other
-    /// attributes, a write of File Trail's own heard again) would cost a picture made again and drawn again for nothing.
+    /// attributes, a write of Browsey's own heard again) would cost a picture made again and drawn again for nothing.
     var onFilesChange: (Set<DiskPath>?) -> Void = { _ in }
     /// The files at these paths changed on disk, by their date or size (another app saved or turned them): their
     /// pictures are made again.

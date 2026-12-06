@@ -50,7 +50,7 @@ final class InfoActions {
         let board = pasteboard
         board.clearContents()
         guard board.setString(text, forType: .string) else {
-            notice("Couldn’t Copy the \(what)", "File Trail couldn’t put it on the clipboard.")
+            notice("Couldn’t Copy the \(what)", "Browsey couldn’t put it on the clipboard.")
             return false
         }
         return true

@@ -32,7 +32,7 @@ final class RawFolderEvents: @unchecked Sendable {
     private let lock = NSLock()
     private var seen: [String] = []
     private var stream: FSEventStreamRef?
-    private let queue = DispatchQueue(label: "filetrail.tests.raw-folder-events")
+    private let queue = DispatchQueue(label: "browsey.tests.raw-folder-events")
 
     init?(root: String) {
         var context = FSEventStreamContext(

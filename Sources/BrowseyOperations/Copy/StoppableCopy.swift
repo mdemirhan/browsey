@@ -20,7 +20,7 @@ public struct DispatchProgressTicker: ProgressTicker {
     public init() {}
 
     public func start(every interval: Duration, _ tick: @escaping @Sendable () -> Void) -> any ProgressTicking {
-        let queue = DispatchQueue(label: "filetrail.copy-progress", qos: .utility)
+        let queue = DispatchQueue(label: "browsey.copy-progress", qos: .utility)
         let timer = DispatchSource.makeTimerSource(queue: queue)
         let nanoseconds = Int((interval / .nanoseconds(1)).rounded())
         timer.schedule(deadline: .now() + .nanoseconds(nanoseconds), repeating: .nanoseconds(nanoseconds))

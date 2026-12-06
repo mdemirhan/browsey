@@ -16,8 +16,8 @@ struct PlacesTests {
     private func places(currentPath: String = "/somewhere/else") -> [Place] {
         Places.build(
             visitedFolders: [
-                visited("/Users/demo/src/filetrail/apps/desktop", 1),
-                visited("/Users/demo/src/filetrail", 9),
+                visited("/Users/demo/src/browsey/apps/desktop", 1),
+                visited("/Users/demo/src/browsey", 9),
                 visited("/Users/demo/Downloads", 4),
                 visited("/Users/demo/Music/Old Downloads", 10),
                 visited("/Users/demo/src/render-farm", 2),
@@ -34,8 +34,8 @@ struct PlacesTests {
         let all = places()
         #expect(
             all.map(\.path) == [
-                "/Users/demo/src/filetrail/apps/desktop",
-                "/Users/demo/src/filetrail",
+                "/Users/demo/src/browsey/apps/desktop",
+                "/Users/demo/src/browsey",
                 "/Users/demo/Downloads",
                 "/Users/demo/Music/Old Downloads",
                 "/Users/demo/src/render-farm",
@@ -55,7 +55,7 @@ struct PlacesTests {
     }
 
     @Test func listsTheMostUsedPlacesFirstWhenNothingIsTyped() {
-        #expect(Array(names("").prefix(3)) == ["Old Downloads", "filetrail", "Downloads"])
+        #expect(Array(names("").prefix(3)) == ["Old Downloads", "browsey", "Downloads"])
         // Favorites never opened come last, in their own order.
         #expect(Array(names("").suffix(3)) == ["Home", "Desktop", "Trash"])
     }
@@ -76,7 +76,7 @@ struct PlacesTests {
         #expect(names("apps desk") == ["desktop"])
         #expect(names("render") == ["render-farm"])
         // A word found only in the path ranks below a name match.
-        #expect(names("src") == ["filetrail", "render-farm", "desktop"])
+        #expect(names("src") == ["browsey", "render-farm", "desktop"])
         #expect(names("farm") == ["render-farm"])
     }
 
@@ -102,7 +102,7 @@ struct PlacesTests {
     }
 
     @Test func saysWhereAPlaceIs() {
-        #expect(Places.describeLocation(name: "filetrail", displayPath: "~/src/filetrail") == "~/src")
+        #expect(Places.describeLocation(name: "browsey", displayPath: "~/src/browsey") == "~/src")
         #expect(Places.describeLocation(name: "Desktop", displayPath: "~/Desktop") == "~")
         #expect(Places.describeLocation(name: "Volumes", displayPath: "/Volumes") == "/")
         #expect(Places.describeLocation(name: "Home", displayPath: "~") == "~")

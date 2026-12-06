@@ -279,7 +279,7 @@ import Testing
 
     // The review sheet reads only part of it (what is inside a new folder isn't shown); the paste runs from all of it.
     @Test func handsTheWindowTheWholeReportItsPasteRunsFromAndCopiesEverything() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-trim") { root in
+        try await withTemporaryDirectory(prefix: "browsey-trim") { root in
             let source = root.appending("source").path
             let destination = root.appending("destination").path
             let manager = FileManager.default

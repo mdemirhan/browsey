@@ -76,7 +76,7 @@ struct LaunchPathsTests {
         }
         for flag in AppDelegate.pathFlags {
             let found = problem([flag, "build/x", "--out", "/o"])
-            #expect(found?.title == "File Trail can\u{2019}t use \u{201C}build/x\u{201D} for \(flag)")
+            #expect(found?.title == "Browsey can\u{2019}t use \u{201C}build/x\u{201D} for \(flag)")
             #expect(found?.detail.contains("\"$PWD/build/x\"") == true)
             #expect(problem([flag, "build/x", "--out", "/o"], from: "/Users/demo/src") == nil)
             #expect(problem([flag, "/tmp/x", "--out", "/o"]) == nil)

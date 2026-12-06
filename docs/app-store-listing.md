@@ -1,6 +1,6 @@
 # App Store listing
 
-The text and pictures for File Trail's page on the Mac App Store, ready to paste into App Store Connect.
+The text and pictures for Browsey's page on the Mac App Store, ready to paste into App Store Connect.
 Each field is within Apple's limit (counted below it).
 The App Store shows the description as plain text, so it uses capitals for headings and `•` for lists, not Markdown.
 
@@ -12,10 +12,10 @@ settle them there first, and change the text to match.
 
 | Field | Value |
 |---|---|
-| Name (30) | `File Trail` |
+| Name (30) | `Browsey` |
 | Subtitle (30) | `Search, Two Panes, Cut & Paste` |
-| Bundle ID | `com.filetrail.native` |
-| SKU | `filetrail-mac` |
+| Bundle ID | `app.browsey.mac` |
+| SKU | `browsey-mac` |
 | Primary language | English (U.S.) |
 | Primary category | Utilities |
 | Secondary category | Productivity |
@@ -24,16 +24,16 @@ settle them there first, and change the text to match.
 | Copyright | `2026 Mustafa Demirhan` |
 | Price | The owner's choice (see plans/app-store.md) |
 
-A name of `File Trail – File Manager` (25) would also be searched by "file manager";
+A name of `Browsey – File Manager` (25) would also be searched by "file manager";
 the subtitle and keywords below already cover it.
 
 ## URLs
 
 | Field | Value |
 |---|---|
-| Support URL (required) | `https://github.com/mdemirhan/filetrailnative/issues` |
-| Marketing URL | `https://github.com/mdemirhan/filetrailnative` |
-| Privacy Policy URL (required) | `https://github.com/mdemirhan/filetrailnative/blob/main/docs/privacy.md` |
+| Support URL (required) | `https://github.com/mdemirhan/browsey/issues` |
+| Marketing URL | `https://github.com/mdemirhan/browsey` |
+| Privacy Policy URL (required) | `https://github.com/mdemirhan/browsey/blob/main/docs/privacy.md` |
 
 ## Promotional text (170)
 
@@ -56,7 +56,7 @@ manager,browser,dual,pane,folder,tree,rename,batch,archive,unzip,rar,7z,size,dis
 ## Description (4,000)
 
 ```text
-File Trail is a file browser for people who spend their day in files. Instant search, a real folder tree, two panes side by side and true cut and paste come together in a fast, native Mac app that keeps the keyboard shortcuts you already know.
+Browsey is a file browser for people who spend their day in files. Instant search, a real folder tree, two panes side by side and true cut and paste come together in a fast, native Mac app that keeps the keyboard shortcuts you already know.
 
 SEARCH AS YOU TYPE
 • Results from the folder you are in appear as you type, each with the folder it lives in.
@@ -105,7 +105,7 @@ FAST AND PRIVATE
 • Native Swift and AppKit, in the system's look, in Light and Dark.
 • Open source under the MIT License.
 
-File Trail needs a Mac with Apple silicon and macOS 26 Tahoe or later.
+Browsey needs a Mac with Apple silicon and macOS 26 Tahoe or later.
 ```
 
 ## What's New
@@ -137,14 +137,14 @@ An App Preview video (up to 30 seconds, 1920 × 1080) is optional and can come l
 ## App Privacy
 
 In App Store Connect, App Privacy: **Data Not Collected**.
-File Trail has no analytics, no crash reporting of its own and makes no network connections ([privacy.md](privacy.md)).
+Browsey has no analytics, no crash reporting of its own and makes no network connections ([privacy.md](privacy.md)).
 
 ## Notes for App Review
 
 ```text
-File Trail is a file browser. It needs no account and makes no network connections.
+Browsey is a file browser. It needs no account and makes no network connections.
 
-The first time it opens, File Trail asks you to choose the folders it may show, as the App Sandbox requires: choose Macintosh HD (or your Home folder) in the panel and press Grant Access. It remembers the choice. Disks you connect later are granted the same way the first time they are opened.
+The first time it opens, Browsey asks you to choose the folders it may show, as the App Sandbox requires: choose Macintosh HD (or your Home folder) in the panel and press Grant Access. It remembers the choice. Disks you connect later are granted the same way the first time they are opened.
 
 Things to try:
 • Type in the search field in the toolbar: results appear as you type.
@@ -160,5 +160,5 @@ Keep it in step with what is built, and add a line for Empty Trash if the App St
 
 ## Export compliance
 
-File Trail uses no encryption of its own.
+Browsey uses no encryption of its own.
 `ITSAppUsesNonExemptEncryption` is `NO` in the App Store build's Info.plist, so App Store Connect doesn't ask with each build.

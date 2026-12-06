@@ -173,7 +173,7 @@ struct FolderWatchStreamTests {
     @Test func cannotWatchAFolderThatIsNotThere() async throws {
         let failed = Told()
         let stop = FSEventsFolderWatcher.watchFolder(
-            path: "/nonexistent-filetrail-folder", onChange: { _ in },
+            path: "/nonexistent-browsey-folder", onChange: { _ in },
             onFail: { failed.changes.append(FolderChange(path: "", changedPaths: nil)) })
         defer { stop() }
         #expect(await wait { !failed.changes.isEmpty })

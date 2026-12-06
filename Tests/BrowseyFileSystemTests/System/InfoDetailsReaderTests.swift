@@ -29,7 +29,7 @@ struct InfoDetailsReaderTests {
         }
     }
 
-    // An app updated while File Trail runs shows its new version: its Info.plist is read from the file each time,
+    // An app updated while Browsey runs shows its new version: its Info.plist is read from the file each time,
     // where `Bundle` answered what it read first for as long as the app ran.
     @Test func anAppUpdatedSaysItsNewVersion() throws {
         try withTemporaryDirectory { folder in

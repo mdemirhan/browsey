@@ -25,7 +25,7 @@ extension ExplorerWindowlessTests {
 
         @Test func aHeldKeyExtractsAnArchiveOnce() async throws {
             // A folder of its own, holding the archive before the window reads it.
-            let maker = try TemporaryDirectory(prefix: "filetrail-zip-maker")
+            let maker = try TemporaryDirectory(prefix: "browsey-zip-maker")
             defer { maker.remove() }
             try FileManager.default.createDirectory(atPath: "\(maker.path)/Box", withIntermediateDirectories: false)
             try FileManager.default.createDirectory(atPath: "\(maker.path)/Shown", withIntermediateDirectories: false)

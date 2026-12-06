@@ -113,7 +113,7 @@ enum StateTestKit {
 
     /// A folder to keep the state files in; removed when `body` ends.
     static func withFolder<T>(_ body: (String) throws -> T) throws -> T {
-        let folder = try TemporaryDirectory(prefix: "filetrail-app-state")
+        let folder = try TemporaryDirectory(prefix: "browsey-app-state")
         defer { folder.remove() }
         return try body(folder.path)
     }

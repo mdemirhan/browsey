@@ -476,7 +476,7 @@ struct ExplorerServiceTests {
     // A link to a folder typed in full, its target named otherwise and elsewhere: suggested from the folder holding
     // the link, as typed, not from the one holding its target.
     @Test func suggestsALinkToAFolderTypedInFullFromTheFolderHoldingIt() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-suggest-link") { root in
+        try await withTemporaryDirectory(prefix: "browsey-suggest-link") { root in
             let files = FileManager.default
             try files.createDirectory(atPath: root.path + "/x", withIntermediateDirectories: true)
             try files.createDirectory(atPath: root.path + "/elsewhere/Real", withIntermediateDirectories: true)

@@ -53,7 +53,7 @@ public protocol ExplorerWindowLike: AnyObject {
     var normalBounds: WindowBounds { get }
     /// The window a question about it hangs from.
     var sheetParent: NSWindow? { get }
-    /// Items opened with File Trail from another app are waiting for it.
+    /// Items opened with Browsey from another app are waiting for it.
     func openRequestsWaiting()
     /// What it says when Merge All Windows asks for its tabs.
     var mergeAnswer: WindowTabsAnswer { get }
@@ -113,7 +113,7 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
     private var stoppedOnClose: Set<Int> = []
     // The window the close question is on, from the moment closing asks until it has its answer.
     public private(set) var stopQuestionParent: W?
-    // Files opened with File Trail from another app, waiting for the window to open them, by window.
+    // Files opened with Browsey from another app, waiting for the window to open them, by window.
     private var openRequests: [Int: [OpenRequest]] = [:]
 
     public init(host: Host, quit: QuitCoordinator) {
@@ -299,7 +299,7 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
         return tabs
     }
 
-    /// `openFromOtherApp`: an item opened with File Trail from another app (Finder's Open With, `open -a`): the window in
+    /// `openFromOtherApp`: an item opened with Browsey from another app (Finder's Open With, `open -a`): the window in
     /// front opens it. False when no window is open to take it.
     public func openFromOtherApp(_ request: OpenRequest) -> Bool {
         if shuttingDown { return true }

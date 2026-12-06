@@ -25,7 +25,7 @@
       "output": {
         "after": [
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination"},
-          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.filetrail-~1"},
+          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.browsey-~1"},
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/f"},
           {
             "acl": false,
@@ -147,7 +147,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -162,7 +162,7 @@
             "moved": false,
             "sourcePath": "$ROOT/source/f",
             "staged": false,
-            "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+            "stagingPath": "$ROOT/destination/.f.browsey-~1"
           }
         ],
         "recovery": {
@@ -213,9 +213,9 @@
           "journal": [],
           "log": [
             {
-              "details": {"outcome": "removed_copy", "path": null, "stagingPath": "$ROOT/destination/.f.filetrail-~1"},
+              "details": {"outcome": "removed_copy", "path": null, "stagingPath": "$ROOT/destination/.f.browsey-~1"},
               "level": "info",
-              "message": "[filetrail] recovered an interrupted replace"
+              "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [],
@@ -251,23 +251,23 @@
       "output": {
         "after": [
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination"},
-          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.filetrail-~1"},
+          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.browsey-~1"},
           {
             "acl": false,
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "destination/.f.filetrail-~1/a.txt",
+            "path": "destination/.f.browsey-~1/a.txt",
             "sha256": "77981ea7ac834d42c8597b6879cf9e934679a54e817b2cd2ef461160026d7714",
             "size": 6
           },
-          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.filetrail-~1/sub"},
+          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.browsey-~1/sub"},
           {
             "acl": false,
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "destination/.f.filetrail-~1/sub/b.txt",
+            "path": "destination/.f.browsey-~1/sub/b.txt",
             "sha256": "ab1a29c10ccb9ceec5a9e4453f1aaf261b81869eaadbf3426e378a99347b08af",
             "size": 6
           },
@@ -392,7 +392,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -462,7 +462,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -477,7 +477,7 @@
             "moved": false,
             "sourcePath": "$ROOT/source/f",
             "staged": true,
-            "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+            "stagingPath": "$ROOT/destination/.f.browsey-~1"
           }
         ],
         "recovery": {
@@ -528,9 +528,9 @@
           "journal": [],
           "log": [
             {
-              "details": {"outcome": "removed_copy", "path": null, "stagingPath": "$ROOT/destination/.f.filetrail-~1"},
+              "details": {"outcome": "removed_copy", "path": null, "stagingPath": "$ROOT/destination/.f.browsey-~1"},
               "level": "info",
-              "message": "[filetrail] recovered an interrupted replace"
+              "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [],
@@ -688,7 +688,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -758,7 +758,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -970,7 +970,7 @@
                 "moved": true,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -985,7 +985,7 @@
             "moved": true,
             "sourcePath": "$ROOT/source/f",
             "staged": true,
-            "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+            "stagingPath": "$ROOT/destination/.f.browsey-~1"
           }
         ],
         "recovery": {
@@ -1017,9 +1017,9 @@
           "journal": [],
           "log": [
             {
-              "details": {"outcome": "nothing_left", "path": null, "stagingPath": "$ROOT/destination/.f.filetrail-~1"},
+              "details": {"outcome": "nothing_left", "path": null, "stagingPath": "$ROOT/destination/.f.browsey-~1"},
               "level": "info",
-              "message": "[filetrail] recovered an interrupted replace"
+              "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [],
@@ -1126,7 +1126,7 @@
                 "moved": true,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1286,7 +1286,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1301,7 +1301,7 @@
             "moved": false,
             "sourcePath": "$ROOT/source/a.txt",
             "staged": false,
-            "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+            "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
           }
         ],
         "recovery": {
@@ -1334,10 +1334,10 @@
               "details": {
                 "outcome": "nothing_left",
                 "path": null,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               },
               "level": "info",
-              "message": "[filetrail] recovered an interrupted replace"
+              "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [],
@@ -1376,7 +1376,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "destination/.a.txt.filetrail-~1",
+            "path": "destination/.a.txt.browsey-~1",
             "sha256": "7aa7a5359173d05b63cfd682e3c38487f3cb4f7f1d60659fe59fab1505977d4c",
             "size": 4
           },
@@ -1459,7 +1459,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1487,7 +1487,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1502,7 +1502,7 @@
             "moved": false,
             "sourcePath": "$ROOT/source/a.txt",
             "staged": true,
-            "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+            "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
           }
         ],
         "recovery": {
@@ -1535,10 +1535,10 @@
               "details": {
                 "outcome": "removed_copy",
                 "path": null,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               },
               "level": "info",
-              "message": "[filetrail] recovered an interrupted replace"
+              "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [],
@@ -1651,7 +1651,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1679,7 +1679,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1767,7 +1767,7 @@
       "output": {
         "after": [
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination"},
-          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.filetrail-~1"},
+          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.browsey-~1"},
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "source"},
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "source/f"},
           {
@@ -1851,7 +1851,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1866,7 +1866,7 @@
             "moved": false,
             "sourcePath": "$ROOT/source/f",
             "staged": false,
-            "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+            "stagingPath": "$ROOT/destination/.f.browsey-~1"
           }
         ],
         "recovery": {
@@ -1898,9 +1898,9 @@
           "journal": [],
           "log": [
             {
-              "details": {"outcome": "removed_copy", "path": null, "stagingPath": "$ROOT/destination/.f.filetrail-~1"},
+              "details": {"outcome": "removed_copy", "path": null, "stagingPath": "$ROOT/destination/.f.browsey-~1"},
               "level": "info",
-              "message": "[filetrail] recovered an interrupted replace"
+              "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [],
@@ -1935,23 +1935,23 @@
       "output": {
         "after": [
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination"},
-          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.filetrail-~1"},
+          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.browsey-~1"},
           {
             "acl": false,
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "destination/.f.filetrail-~1/a.txt",
+            "path": "destination/.f.browsey-~1/a.txt",
             "sha256": "46132af595b21b150b9e5bc2982c62cd95d11ac7103e2a5da94b7a6868ecff49",
             "size": 15
           },
-          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.filetrail-~1/sub"},
+          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.browsey-~1/sub"},
           {
             "acl": false,
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "destination/.f.filetrail-~1/sub/b.txt",
+            "path": "destination/.f.browsey-~1/sub/b.txt",
             "sha256": "ec41d5c605acb5bd0a2b15b639ed7989babdd697b3793bb9f08793af4ad221f6",
             "size": 19
           },
@@ -2038,7 +2038,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2108,7 +2108,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2123,7 +2123,7 @@
             "moved": false,
             "sourcePath": "$ROOT/source/f",
             "staged": true,
-            "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+            "stagingPath": "$ROOT/destination/.f.browsey-~1"
           }
         ],
         "recovery": {
@@ -2178,10 +2178,10 @@
               "details": {
                 "outcome": "finished",
                 "path": "$ROOT/destination/f",
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               },
               "level": "info",
-              "message": "[filetrail] recovered an interrupted replace"
+              "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [],
@@ -2319,7 +2319,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2389,7 +2389,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2479,7 +2479,7 @@
       "output": {
         "after": [
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination"},
-          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.filetrail-~1"},
+          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.browsey-~1"},
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "source"},
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "source/f"},
           {
@@ -2562,7 +2562,7 @@
                 "movingCopy": true,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2578,7 +2578,7 @@
             "movingCopy": true,
             "sourcePath": "$ROOT/source/f",
             "staged": false,
-            "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+            "stagingPath": "$ROOT/destination/.f.browsey-~1"
           }
         ],
         "recovery": {
@@ -2609,9 +2609,9 @@
           "journal": [],
           "log": [
             {
-              "details": {"outcome": "removed_copy", "path": null, "stagingPath": "$ROOT/destination/.f.filetrail-~1"},
+              "details": {"outcome": "removed_copy", "path": null, "stagingPath": "$ROOT/destination/.f.browsey-~1"},
               "level": "info",
-              "message": "[filetrail] recovered an interrupted replace"
+              "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [],
@@ -2646,13 +2646,13 @@
       "output": {
         "after": [
           {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination"},
-          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.filetrail-~1"},
+          {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/.f.browsey-~1"},
           {
             "acl": false,
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "destination/.f.filetrail-~1/a.txt",
+            "path": "destination/.f.browsey-~1/a.txt",
             "sha256": "46132af595b21b150b9e5bc2982c62cd95d11ac7103e2a5da94b7a6868ecff49",
             "size": 15
           },
@@ -2661,7 +2661,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "destination/.f.filetrail-~1/b.txt",
+            "path": "destination/.f.browsey-~1/b.txt",
             "sha256": "0ad61cf1e63ea67c655601e33160312e922e0d90d6bf8831063af79e87b80166",
             "size": 15
           },
@@ -2747,7 +2747,7 @@
                 "movingCopy": true,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2804,7 +2804,7 @@
                 "movingCopy": true,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2820,7 +2820,7 @@
             "movingCopy": true,
             "sourcePath": "$ROOT/source/f",
             "staged": true,
-            "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+            "stagingPath": "$ROOT/destination/.f.browsey-~1"
           }
         ],
         "recovery": {
@@ -2873,14 +2873,14 @@
               "details": {
                 "outcome": "finished",
                 "path": "$ROOT/destination/f",
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               },
               "level": "info",
-              "message": "[filetrail] recovered an interrupted replace"
+              "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [
-            "“f” was being moved when File Trail stopped. It is in “destination” now, and the original is still in “source” too."
+            "“f” was being moved when Browsey stopped. It is in “destination” now, and the original is still in “source” too."
           ],
           "trash": []
         },
@@ -2995,7 +2995,7 @@
                 "movingCopy": true,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -3052,7 +3052,7 @@
                 "movingCopy": true,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",

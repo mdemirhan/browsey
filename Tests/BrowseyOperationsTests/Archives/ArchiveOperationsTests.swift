@@ -51,7 +51,7 @@ import Testing
     /// "Photos.zip" in `root`, as Finder's Compress makes it, of a folder "Photos" holding a.txt (with an extended
     /// attribute) and sub/b.txt; the folder itself is made elsewhere and gone.
     static func finderZip(in root: String) throws -> String {
-        let maker = try TemporaryDirectory(prefix: "filetrail-zip-maker")
+        let maker = try TemporaryDirectory(prefix: "browsey-zip-maker")
         defer { maker.remove() }
         try FileManager.default.createDirectory(
             atPath: "\(maker.path)/Photos/sub", withIntermediateDirectories: true)
@@ -201,7 +201,7 @@ import Testing
         try await DiskImage.withVolume(kind) { volume in
             let folder = "\(volume.path)/Downloads"
             try UndoDisk.mkdir(folder)
-            let maker = try TemporaryDirectory(prefix: "filetrail-zip-maker")
+            let maker = try TemporaryDirectory(prefix: "browsey-zip-maker")
             defer { maker.remove() }
             try UndoDisk.write("\(maker.path)/Report.pdf", "report")
             try UndoDisk.mkdir("\(maker.path)/Photos")
@@ -239,7 +239,7 @@ import Testing
             let made: Set = ["Extracted", "._Extracted", "Report.pdf", "._Report.pdf", "Photos", "._Photos", "a.txt"]
             let left = everything(under: volume.path).filter {
                 !$0.hasPrefix("\(folder)/")
-                    && (made.contains(NodePath.basename($0)) || $0.hasSuffix(".filetrail-partial"))
+                    && (made.contains(NodePath.basename($0)) || $0.hasSuffix(".browsey-partial"))
             }
             #expect(left.isEmpty, "\(left)")
         }
@@ -286,7 +286,7 @@ import Testing
     /// Stop pressed while a file's data is being written: the operation ends stopped, and nothing of it is left.
     @Test func aStopInTheMiddleOfExtractingLeavesNothing() async throws {
         try await withUndoFolder { root, trashDir in
-            let source = try TemporaryDirectory(prefix: "filetrail-archive-source")
+            let source = try TemporaryDirectory(prefix: "browsey-archive-source")
             defer { source.remove() }
             try ArchivePipe.noise(2_000_000).write(to: URL(fileURLWithPath: "\(source.path)/big.bin"))
             try Self.run("/usr/bin/tar", ["-czf", "\(source.path)/big.tar.gz", "big.bin"], in: source.path)
@@ -419,7 +419,7 @@ import Testing
                 .split(separator: "\n").map(String.init)
             #expect(listed.contains("Photos/sub/b.txt"))
             #expect(listed.contains("__MACOSX/Photos/._a.txt"))
-            let out = try TemporaryDirectory(prefix: "filetrail-zip-out")
+            let out = try TemporaryDirectory(prefix: "browsey-zip-out")
             defer { out.remove() }
             try Self.run("/usr/bin/ditto", ["-x", "-k", "\(root)/Photos.zip", out.path])
             #expect(try Self.text("\(out.path)/Photos/sub/b.txt") == "b")
@@ -507,7 +507,7 @@ import Testing
             try UndoDisk.write("\(root)/Résumé ğüş/日本 😀.txt", "kanji")
             let t = UndoTest(root: root, trashDir: trashDir)
             try await Self.compress(t, ["\(root)/Résumé ğüş"])
-            let out = try TemporaryDirectory(prefix: "filetrail-zip-out")
+            let out = try TemporaryDirectory(prefix: "browsey-zip-out")
             defer { out.remove() }
             try Self.run("/usr/bin/ditto", ["-x", "-k", "\(root)/Résumé ğüş.zip", out.path])
             #expect(try Self.text("\(out.path)/Résumé ğüş/日本 😀.txt") == "kanji")

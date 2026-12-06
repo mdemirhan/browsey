@@ -62,7 +62,7 @@ extension WriteCoordinator {
             do {
                 try await execute(operation)
             } catch {
-                self?.options.logError("[filetrail] local write operation failed unexpectedly", error)
+                self?.options.logError("[browsey] local write operation failed unexpectedly", error)
                 // Normally the operation's end was sent already. Should it have stopped before, every window is told
                 // it failed: each would otherwise wait for it, refusing to start anything else.
                 if self?.localActions[operationId] != nil {

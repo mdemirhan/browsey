@@ -285,7 +285,7 @@ Data loss:
    Delete a folder holding a symlink to an outside folder on a real disk and check the target survives.
 5. `removeEmptyFolder`'s read before `rmdir` (same file, line 54, must-stay): no test names it.
 6. The staging-name guards `isStagingName` and `isTemporaryName` (must-stay) have one negative case each.
-   Add a table: 7 hex digits, uppercase hex, no leading dot, a user's file named like `x.filetrail-0000000g`.
+   Add a table: 7 hex digits, uppercase hex, no leading dot, a user's file named like `x.browsey-0000000g`.
 7. A plain folder moved to another disk with a child that fails to copy (`ExecutionNodes.swift:148`): only the package case is tested.
 8. Stop between "copy placed" and "original removed" for one file moved across disks (`ExecutionNodes.swift:279-303`).
 9. Batch-rename recovery through `recoverWrites` (`Sources/BrowseyOperations/Recovery/WriteRecovery.swift:102-134`): the entry left alone while another write runs, and the journal rewritten with only what remains after a partial put-back.
@@ -356,4 +356,4 @@ Item 18 of package 6 would bring one of them into the commit run.
   If that spread holds after packages 1 and 3, have the processes take suites from a shared queue instead of fixed groups;
   worth up to 4 s.
 - Stale comments: `Tests/BrowseyAppKitTests/InfoPanel/InfoViewsTests.swift:550` ("320 ms"; it is 250), `Settings/SettingsWindowRulesTests.swift:58` ("pinned commit"), `Tests/BrowseyFoundationTests/Commands/ShortcutPolicyTests.swift:42` and `Design/MetricsTests.swift:7` (zoom), `Tests/BrowseyOperationsTests/Execution/NativePaste.swift:266` (`failOn` takes a predicate), `Recovery/WriteRecoveryTests.swift:399` ("both kinds"; there are three).
-- `Tests/BrowseyAppKitTests/Windows/ExplorerHarness.swift:45` names every windowless test's folder `filetrail-toolbar-gui`.
+- `Tests/BrowseyAppKitTests/Windows/ExplorerHarness.swift:45` names every windowless test's folder `browsey-toolbar-gui`.

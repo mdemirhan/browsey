@@ -138,7 +138,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   The condition words are tinted in the accent as the Rename sheet's marks have it, darkened on a light ground, as a yellow or green accent as it is can't be read as text.
   Never opened counts as long ago.
   Replaced, before it was released, a + in the results bar adding chips under it, each with a popover editor: two places for one search, and nothing to type.
-  The mocks and prototypes are on the design canvas "File Trail search conditions" and the page "Search Field Prototypes".
+  The mocks and prototypes are on the design canvas "Browsey search conditions" and the page "Search Field Prototypes".
 - **How a search's words combine, and what they say** (the owner, 2026-11-24).
   A space is AND, every word must match, a condition's as much as a name's;
   a comma in a condition's value is OR (`tag:red,blue`), for kinds, categories, extensions, tags, attributes, permissions and folders skipped.

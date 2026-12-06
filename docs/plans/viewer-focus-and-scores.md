@@ -6,7 +6,7 @@ the camera's **focus point** shown (A) and zoomed to (⇧A),
 and **⇧Z going to the subject** where a picture has no face.
 It follows [photo-culling.md](photo-culling.md), which built ⇧Z (item 9) and Focus Peaking (item 11).
 Built on the branch `claude/imageio-features-file-trail-bac47d` (2026-12-05); "What changed while building" below says where it differs from this plan.
-The mock is the canvas "File Trail Culling Tools" (https://claude.ai/artifact/7KfT3s1F6y8kmgiFJ5ySZH); its filmstrip badges and its Preview Grid board are dropped (below).
+The mock is the canvas "Browsey Culling Tools" (https://claude.ai/artifact/7KfT3s1F6y8kmgiFJ5ySZH); its filmstrip badges and its Preview Grid board are dropped (below).
 
 ## Why
 

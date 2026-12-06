@@ -55,7 +55,7 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
     @Test func showsTheAppItsIconAndTheVersionsABugReportNeeds() {
         let controller = make(info, Recorder())
         let view = controller.aboutView
-        #expect(texts("about.title", in: view) == ["File Trail"])
+        #expect(texts("about.title", in: view) == ["Browsey"])
         #expect(texts("about.tagline", in: view) == ["A file browser that stays out of your way."])
         #expect(views("about.icon", in: view).count == 1)
         #expect(texts("about.row.label", in: view) == ["Version", "macOS"])
@@ -65,7 +65,7 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
             views("about.button", in: view).compactMap { ($0 as? NSButton)?.title } == [
                 "Copy Details", "GitHub", "Report an Issue",
             ])
-        #expect(controller.window?.title == "About File Trail")
+        #expect(controller.window?.title == "About Browsey")
     }
 
     // The version without a commit; the rows stay empty when the info cannot be read
@@ -75,7 +75,7 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
         #expect(texts("about.row.value", in: make(plain, Recorder()).aboutView).first == "0.1.0")
         let empty = make(nil, Recorder())
         #expect(texts("about.row.value", in: empty.aboutView).isEmpty)
-        #expect(texts("about.title", in: empty.aboutView) == ["File Trail"])
+        #expect(texts("about.title", in: empty.aboutView) == ["Browsey"])
         #expect(!empty.aboutView.copyButton.isEnabled)
     }
 
@@ -86,7 +86,7 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
         #expect(view.copyButton.title == "Copy Details")
 
         view.copyButton.perform()
-        #expect(recorder.copied == ["File Trail 0.1.0 (df11088)\nmacOS 27.0, Apple silicon"])
+        #expect(recorder.copied == ["Browsey 0.1.0 (df11088)\nmacOS 27.0, Apple silicon"])
         #expect(view.copyButton.title == "Copied")
         scheduler.advance(1499)
         #expect(view.copyButton.title == "Copied")
@@ -121,7 +121,7 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
         view.issuesButton.perform()
         #expect(
             recorder.opened.map(\.absoluteString) == [
-                "https://github.com/mdemirhan/filetrailnative", "https://github.com/mdemirhan/filetrailnative/issues",
+                "https://github.com/mdemirhan/browsey", "https://github.com/mdemirhan/browsey/issues",
             ])
     }
 

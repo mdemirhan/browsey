@@ -1,7 +1,7 @@
 import AppKit
 import BrowseyFoundation
 
-/// The window of the first launch: what File Trail is, four things to try with the keys they have, and the way to the
+/// The window of the first launch: what Browsey is, four things to try with the keys they have, and the way to the
 /// guide on the web (`HelpSite`). 500 wide and as high as what it shows, not resizable. Open the Guide (Return) opens
 /// the guide and closes it; Close or Esc closes it. It is shown once: the app opens it only while the favorites haven't
 /// been set up yet, which the first window does at once.

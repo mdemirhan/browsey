@@ -105,21 +105,21 @@ private func rows(_ items: [OpenWithMenuItem]) -> [String] {
     }
 
     @Test func listsTwoCopiesOfOneVersionOfAnAppOnceTheOneMacOSPutsFirst() {
-        func fileTrail(_ path: String, _ version: String) -> ApplicationInfo {
-            ApplicationInfo(path: path, name: "File Trail", bundleId: "com.filetrail.app", version: version)
+        func browsey(_ path: String, _ version: String) -> ApplicationInfo {
+            ApplicationInfo(path: path, name: "Browsey", bundleId: "app.browsey.mac", version: version)
         }
         let items = OpenWithMenu.menuItems(
             lookup: lookup(apps: [
-                fileTrail("/Applications/File Trail.app", "0.6.1"),
-                fileTrail("/Users/demo/src/filetrail/out/File Trail.app", "0.6.1"),
-                fileTrail("/Users/demo/Downloads/File Trail.app", "0.5.0"),
+                browsey("/Applications/Browsey.app", "0.6.1"),
+                browsey("/Users/demo/src/browsey/out/Browsey.app", "0.6.1"),
+                browsey("/Users/demo/Downloads/Browsey.app", "0.5.0"),
             ]), pinned: [])
-        #expect(rows(items) == ["File Trail (0.6.1)", "File Trail (0.5.0)", "---", "Other…"])
+        #expect(rows(items) == ["Browsey (0.6.1)", "Browsey (0.5.0)", "---", "Other…"])
         guard case .action(.application(_, _, let appPath, _, _)) = items[0] else {
             Issue.record("the first row is not an app")
             return
         }
-        #expect(appPath == "/Applications/File Trail.app")
+        #expect(appPath == "/Applications/Browsey.app")
     }
 
     @Test func offersOnlyOtherWhenThereIsNothingElse() {

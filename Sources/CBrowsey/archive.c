@@ -585,7 +585,7 @@ static int scratch_file(void) {
     char path[PATH_MAX];
     size_t length = confstr(_CS_DARWIN_USER_TEMP_DIR, path, sizeof(path));
     if (length == 0 || length + 32 > sizeof(path)) snprintf(path, sizeof(path), "/tmp/");
-    strlcat(path, "filetrail-archive.XXXXXX", sizeof(path));
+    strlcat(path, "browsey-archive.XXXXXX", sizeof(path));
     int fd = mkstemp(path);
     if (fd < 0) return -1;
     unlink(path);

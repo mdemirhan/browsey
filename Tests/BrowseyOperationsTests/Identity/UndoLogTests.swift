@@ -24,7 +24,7 @@ struct ItemIdTests {
     }
 
     @Test func isNullForAnItemThatCantBeRead() throws {
-        try withTemporaryDirectory(prefix: "filetrail-undo-ids") { root in
+        try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
             #expect(readItemId(disk.lstat, root.appending("gone").path) == nil)
         }
     }
@@ -38,7 +38,7 @@ struct ItemIdTests {
     }
 
     @Test func readsAFolderIdOncePerOperation() throws {
-        try withTemporaryDirectory(prefix: "filetrail-undo-ids") { root in
+        try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
             var ids = FolderIds()
             var reads = 0
             let stat: (String) throws -> WriteServiceStats = { path in
@@ -56,7 +56,7 @@ struct ItemIdTests {
 
 struct ReadItemStampTests {
     @Test func tellsFilesFoldersAndLinksApartAndCountsWhatAFolderHolds() throws {
-        try withTemporaryDirectory(prefix: "filetrail-undo-ids") { root in
+        try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
             try write(root.appending("a.txt"), "abc")
             try makeFolder(root.appending("Folder"))
             try write(root.appending("Folder/inside.txt"), "")
@@ -76,7 +76,7 @@ struct ReadItemStampTests {
     }
 
     @Test func doesntCountTheFilesFinderWritesIntoAFolderOnItsOwn() throws {
-        try withTemporaryDirectory(prefix: "filetrail-undo-ids") { root in
+        try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
             let folder = root.appending("Folder")
             try makeFolder(folder)
             try write(folder.appendingPathComponent(".DS_Store"), "")
@@ -92,7 +92,7 @@ struct ReadItemStampTests {
 
     // A folder whose item was renamed holds as many items, but not the same ones.
     @Test func tellsAFolderWhoseItemsWereRenamedFromOneLeftAsItWas() throws {
-        try withTemporaryDirectory(prefix: "filetrail-undo-ids") { root in
+        try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
             let folder = root.appending("Folder")
             try makeFolder(folder)
             try write(folder.appendingPathComponent("a.txt"), "")
@@ -106,7 +106,7 @@ struct ReadItemStampTests {
     }
 
     @Test func isNullForAnItemThatCantBeRead() throws {
-        try withTemporaryDirectory(prefix: "filetrail-undo-ids") { root in
+        try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
             #expect(readItemStamp(reader, root.appending("gone").path) == nil)
         }
     }
@@ -134,7 +134,7 @@ struct ReadItemStampTests {
 
 struct StampWithoutIdTests {
     @Test func keepsHowAnItemLooksOnlyWhenItHasNoIdToGoBy() throws {
-        try withTemporaryDirectory(prefix: "filetrail-undo-ids") { root in
+        try withTemporaryDirectory(prefix: "browsey-undo-ids") { root in
             try write(root.appending("a.txt"), "abc")
             let path = root.appending("a.txt").path
             #expect(stampWithoutId(reader, path, ItemId(dev: 1, ino: 2)) == nil)

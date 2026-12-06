@@ -142,7 +142,7 @@ import Testing
 
     /// `frame_timings_table` of `now` against the last record in `history` (nil: none) for `machine`.
     private static func table(_ now: String, history: String?, machine: String = "Mac16,5") throws -> Outcome {
-        try withTemporaryDirectory(prefix: "filetrail-frames") { folder throws in
+        try withTemporaryDirectory(prefix: "browsey-frames") { folder throws in
             let timings = folder.appending("now.json").path
             try now.write(toFile: timings, atomically: true, encoding: .utf8)
             let file = folder.appending("history.json").path
@@ -187,7 +187,7 @@ import Testing
 
     // scripts/ci.sh --scope and the release's tests of real windows: a run that matched no test fails.
     @Test func aTestRunThatRanNothingIsTold() throws {
-        try withTemporaryDirectory(prefix: "filetrail-runs") { folder throws in
+        try withTemporaryDirectory(prefix: "browsey-runs") { folder throws in
             let log = folder.appending("log").path
             func ran(_ text: String) throws -> Bool {
                 try text.write(toFile: log, atomically: true, encoding: .utf8)
@@ -331,7 +331,7 @@ import Testing
                 "scripts/make-release-app.sh",
                 """
                 version="$(git tag --points-at HEAD | sed 's/^v//')"
-                app="build/release/File Trail.app/Contents"
+                app="build/release/Browsey.app/Contents"
                 mkdir -p "$app"
                 plutil -create xml1 "$app/Info.plist"
                 plutil -insert CFBundleShortVersionString -string "$version" "$app/Info.plist"
@@ -357,7 +357,7 @@ import Testing
     }
 
     private func withCheckout(_ body: (Checkout) throws -> Void) throws {
-        try withTemporaryDirectory(prefix: "filetrail-release") { root throws in
+        try withTemporaryDirectory(prefix: "browsey-release") { root throws in
             try body(Checkout(root: URL(fileURLWithPath: root.path)))
         }
     }
@@ -368,7 +368,7 @@ import Testing
             let remote = try checkout.git("ls-remote", "origin")
             let exact = try checkout.release("0.3.0", "--dry-run")
             #expect(exact.succeeded)
-            #expect(exact.output.contains("File Trail 0.3.0, from "))
+            #expect(exact.output.contains("Browsey 0.3.0, from "))
             #expect(exact.output.contains("1 commits."))
             #expect(!exact.output.contains("Would stop"))
             #expect(exact.output.contains("nothing was checked, tagged, built or pushed"))
@@ -463,7 +463,7 @@ import Testing
 
     @Test func aReleaseAfterAPublishedOneCountsFromIt() throws {
         try withCheckout { checkout throws in
-            try checkout.git("tag", "-a", "v0.1.3", "-m", "File Trail 0.1.3")
+            try checkout.git("tag", "-a", "v0.1.3", "-m", "Browsey 0.1.3")
             try checkout.git("push", "-q", "origin", "v0.1.3")
             try checkout.commit("second")
             try checkout.commit("third")
@@ -474,7 +474,7 @@ import Testing
 
             let outcome = try checkout.release("patch", "--dry-run")
             #expect(outcome.succeeded)
-            #expect(outcome.output.contains("File Trail 0.1.4 (after 0.1.3), from "))
+            #expect(outcome.output.contains("Browsey 0.1.4 (after 0.1.3), from "))
             #expect(outcome.output.contains("2 commits."))
             #expect(!outcome.output.contains("Would stop"))
 
@@ -487,7 +487,7 @@ import Testing
 
     @Test func saysWhatWouldStopAnUnfinishedRelease() throws {
         try withCheckout { checkout throws in
-            try checkout.git("tag", "-a", "v0.2.0", "-m", "File Trail 0.2.0")
+            try checkout.git("tag", "-a", "v0.2.0", "-m", "Browsey 0.2.0")
             try checkout.git("push", "-q", "origin", "v0.2.0")
             let remote = try checkout.git("ls-remote", "origin")
 
@@ -511,7 +511,7 @@ import Testing
     // gh signed out can't say whether the last release is out: the release names the problem with the others instead.
     @Test func saysWhatWouldStopARunWithGhSignedOut() throws {
         try withCheckout { checkout throws in
-            try checkout.git("tag", "-a", "v0.2.0", "-m", "File Trail 0.2.0")
+            try checkout.git("tag", "-a", "v0.2.0", "-m", "Browsey 0.2.0")
             try checkout.git("push", "-q", "origin", "v0.2.0")
             try checkout.commit("second")
             try checkout.git("push", "-q", "origin", "main")
@@ -614,7 +614,7 @@ import Testing
             let outcome = try checkout.release("0.3.0", "--yes")
             #expect(outcome.succeeded, "\(outcome.output)")
             #expect(outcome.output.contains("The notes: docs/releases/0.3.0.md, not in this commit"))
-            #expect(try checkout.git("tag", "--list", "--format=%(contents)", "v0.3.0") == "File Trail 0.3.0\n\n")
+            #expect(try checkout.git("tag", "--list", "--format=%(contents)", "v0.3.0") == "Browsey 0.3.0\n\n")
             #expect(
                 try String(contentsOf: checkout.ghNotes, encoding: .utf8)
                     == "The notes for this release are being written.\n")
@@ -630,7 +630,7 @@ import Testing
             #expect(outcome.succeeded, "\(outcome.output)")
             #expect(outcome.output.contains("The notes: docs/releases/0.3.0.md, in this commit."))
             #expect(outcome.output.contains("Publish it with: scripts/release.sh publish 0.3.0"))
-            #expect(try checkout.git("tag", "--list", "--format=%(contents)", "v0.3.0") == "File Trail 0.3.0\n\n")
+            #expect(try checkout.git("tag", "--list", "--format=%(contents)", "v0.3.0") == "Browsey 0.3.0\n\n")
             #expect(try String(contentsOf: checkout.ghNotes, encoding: .utf8) == Checkout.notesText)
         }
     }

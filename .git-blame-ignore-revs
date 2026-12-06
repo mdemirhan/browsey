@@ -1,0 +1,5 @@
+# Mechanical renames, skipped by `git blame --ignore-revs-file .git-blame-ignore-revs`
+# (or `git config blame.ignoreRevsFile .git-blame-ignore-revs`).
+
+# The modules and code names are Browsey's
+38a9fa8db486c4c06e70f8655622a8dcf1d26985

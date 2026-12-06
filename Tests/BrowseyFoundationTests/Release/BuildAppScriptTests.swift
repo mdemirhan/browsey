@@ -32,19 +32,19 @@ import Testing
     }
 
     @Test func refusesAnIntelMacAtOnce() throws {
-        try withTemporaryDirectory(prefix: "filetrail-build-app") { folder throws in
+        try withTemporaryDirectory(prefix: "browsey-build-app") { folder throws in
             try Self.stub("uname", in: folder.path, "echo x86_64")
             try Self.stub("swift", in: folder.path, "echo 'swift was run' >&2; exit 1")
             let outcome = try Self.build(["debug", "--out", folder.appending("out").path], bin: folder.path)
             #expect(!outcome.succeeded)
-            #expect(outcome.output.contains("File Trail builds on Apple silicon only; this Mac is x86_64."))
+            #expect(outcome.output.contains("Browsey builds on Apple silicon only; this Mac is x86_64."))
             #expect(!outcome.output.contains("swift was run"))
         }
     }
 
     // vtool's own message is shown when it can't stamp the binary, not only written to the log.
     @Test func saysWhyVtoolFailed() throws {
-        try withTemporaryDirectory(prefix: "filetrail-build-app") { folder throws in
+        try withTemporaryDirectory(prefix: "browsey-build-app") { folder throws in
             let products = folder.appending("products").path
             try FileManager.default.createDirectory(atPath: products, withIntermediateDirectories: true)
             try "binary".write(toFile: products + "/Browsey", atomically: true, encoding: .utf8)

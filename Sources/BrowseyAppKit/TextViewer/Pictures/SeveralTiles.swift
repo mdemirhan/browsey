@@ -18,7 +18,7 @@ final class ItemTileView: NSView {
         case icon
     }
 
-    /// The item's path, followed where File Trail renames or moves it.
+    /// The item's path, followed where Browsey renames or moves it.
     private(set) var path: String
     private let image = NSImageView()
     let overlay = PlaceOverlay()
@@ -143,7 +143,7 @@ final class ItemTileView: NSView {
         onShownChange()
     }
 
-    /// File Trail renamed or moved the item: the tile is its, at `path`, its preview kept.
+    /// Browsey renamed or moved the item: the tile is its, at `path`, its preview kept.
     func moved(to path: String) {
         guard !samePath(path, self.path) else { return }
         self.path = path

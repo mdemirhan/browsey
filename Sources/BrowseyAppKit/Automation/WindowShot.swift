@@ -26,7 +26,7 @@
             let screenFile = file.deletingPathExtension().appendingPathExtension("screen.png")
             defer { try? FileManager.default.removeItem(at: screenFile) }
             // What the screen shows over the window's frame is taken whole, another app's window over it too. macOS asks
-            // whether File Trail may take the screen in a window of its own over this one, while the screen is taken: the
+            // whether Browsey may take the screen in a window of its own over this one, while the screen is taken: the
             // picture waits for the answer and is taken again.
             for attempt in 1...2 {
                 if let failure = waitUntilUncovered(window) ?? captureScreen(of: window, to: screenFile) {
@@ -117,7 +117,7 @@
             }
             process.waitUntilExit()
             return process.terminationStatus == 0 && FileManager.default.fileExists(atPath: path(of: file))
-                ? nil : "screencapture failed: allow File Trail in Privacy & Security › Screen Recording"
+                ? nil : "screencapture failed: allow Browsey in Privacy & Security › Screen Recording"
         }
 
         /// Where the window starts across its shot. The shadow takes as much room across as it does up and down, half

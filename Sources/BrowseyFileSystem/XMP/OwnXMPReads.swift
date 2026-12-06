@@ -7,7 +7,7 @@ import os
 /// A picture's own XMP, for the views that find it from the picture alone (`XMPLookup`): kept by the picture's path
 /// while its file is unchanged, and a RAW's read one RAW of a disk at a time.
 ///
-/// For a RAW, ImageIO has macOS's RAW decoder set the picture up to answer, and File Trail crashed in it with three such
+/// For a RAW, ImageIO has macOS's RAW decoder set the picture up to answer, and Browsey crashed in it with three such
 /// reads at once, the Icons view asking for the turn of every RAW on screen side by side, each several times. Kept, a
 /// picture is read once, and later asks cost a `stat`. By disk, a disk that stopped answering holds back only its own
 /// RAWs, which a read of it would hold anyway. Other pictures don't go through the RAW decoder and aren't held back.

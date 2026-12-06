@@ -385,7 +385,7 @@ final class SettingsListView: ThemedView, SettingsListBlock, NSTableViewDataSour
         case columns
     }
 
-    private static let dragType = NSPasteboard.PasteboardType("com.filetrail.native.settings-list-row")
+    private static let dragType = NSPasteboard.PasteboardType("app.browsey.mac.settings-list-row")
 
     let label: String
     let keys: Keys

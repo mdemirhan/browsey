@@ -50,7 +50,7 @@ public final class AppLogger: @unchecked Sendable {
     private let sink: any LogSink
     private let onError: @Sendable (any Error) -> Void
     private let now: @Sendable () -> Date
-    private let queue = DispatchQueue(label: "filetrail.app-log")
+    private let queue = DispatchQueue(label: "browsey.app-log")
 
     public init(
         filePath: String, maxBytes: Int = AppLogger.defaultMaxBytes, maxFiles: Int = AppLogger.defaultMaxFiles,
@@ -65,7 +65,7 @@ public final class AppLogger: @unchecked Sendable {
         self.onError =
             onError ?? { error in
                 Logger(subsystem: AppStatePaths.bundleID, category: "app-log")
-                    .error("[filetrail] app log failed \(String(describing: error), privacy: .public)")
+                    .error("[browsey] app log failed \(String(describing: error), privacy: .public)")
             }
         self.now = now
     }

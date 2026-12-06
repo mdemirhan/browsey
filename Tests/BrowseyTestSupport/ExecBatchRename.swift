@@ -55,7 +55,7 @@ public struct ExecBatchRenameScenario: Codable, Equatable, Sendable {
         return {
             count += 1
             let hex = String(count, radix: 16)
-            return ".filetrail-rename-" + String(repeating: "0", count: max(0, 12 - hex.count)) + hex
+            return ".browsey-rename-" + String(repeating: "0", count: max(0, 12 - hex.count)) + hex
         }
     }
 

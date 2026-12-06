@@ -63,7 +63,7 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   a folder that holds one further in is still offered, as the Trash takes it with the disk inside.
   With no Trash, a folder with a disk mounted further in is refused with nothing deleted and a message naming the disk, found by the locked-item look every delete for good makes after its question.
 - **What a later try of leftover work finds is told as at start.**
-  A move found in place, a rename put back, a folder put in place: shown under "Work was cut short when File Trail last stopped", in a dialog of their own.
+  A move found in place, a rename put back, a folder put in place: shown under "Work was cut short when Browsey last stopped", in a dialog of their own.
   Each message is told once, so an entry whose record can't be removed doesn't repeat itself every minute.
 
 ## Replace Older
@@ -183,7 +183,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   Each item is a rename into the folder, with no paste review;
   an item that can't be moved is told of, and when none could the empty folder is removed again.
 - **New File makes a file from a template, with its own date** (2026-11-19).
-  File ▸ New File offers an empty Text File and each plain, visible file of the Templates folder (`~/Library/Application Support/com.filetrail.native/Templates`);
+  File ▸ New File offers an empty Text File and each plain, visible file of the Templates folder (`~/Library/Application Support/app.browsey.mac/Templates`);
   Save as Template copies the selected files there, and is offered only for files whose name doesn't start with a dot, as New File lists none of those.
   Only a template's contents are copied, so the new file is dated now and takes none of its tags, permissions or quarantine mark (2026-11-20: a copy that can't run can't get past Gatekeeper).
   The new file takes the template's name, numbered when taken, and opens for naming;
@@ -204,7 +204,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     Paste's second line says what it will do ("Moves 4, copies 3"), the clipboard list is split by intent, Cut above Copied, and the toolbar button shows both counts.
     One file has one intent: put on again with the other, it switches.
   - **Each cut item follows its own rule.**
-    One renamed or moved in File Trail is followed;
+    One renamed or moved in Browsey is followed;
     one put in the Trash, deleted or moved outside the app leaves the clipboard.
     A toast names it where nothing else says it went (its disk ejected, dragged to another app, erased by Empty Trash);
     Move to Trash and Delete have their own toast, and a copied item leaves without one.
@@ -293,7 +293,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
 
 ## Tags
 
-- **Tags… puts any tag in use on the items, or takes it off** (the owner, 2026-11-26, from the mocks on the canvas "File Trail tags").
+- **Tags… puts any tag in use on the items, or takes it off** (the owner, 2026-11-26, from the mocks on the canvas "Browsey tags").
   A popover at the first selected item, or at the Info panel's Tags row when it is clicked there: a filter, the tags as a checklist (✓ on every item, – on some with how many), and Remove All Tags.
   A click, or Return on the tag the filter or the arrows highlight, writes at once, by the color row's rule: a tag on every item comes off them all, otherwise it goes on those without it, in its color.
   There is no Done: Esc or a click outside closes it.
@@ -419,11 +419,11 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     everything else acts on the alias itself**, as in Finder.
     Open, Open With, Edit in, the viewer, Quick Look, Copy Contents and Open in New Tab, New Window or Other Pane go to the original, and the viewer saves into the original.
     Rename, Duplicate, Copy, Cut, Move, Compress, Move to Trash, Get Info and dragging act on the alias.
-    An alias of a folder opens in File Trail.
-  - **An alias also holds where its original is from the alias, as Finder's does, and File Trail never writes an alias again** (the owner, 2026-11-27).
+    An alias of a folder opens in Browsey.
+  - **An alias also holds where its original is from the alias, as Finder's does, and Browsey never writes an alias again** (the owner, 2026-11-27).
     The system looks there first: an alias copied or moved with its original leads to the copy beside it, and one copied or moved alone leads to its original, or to an unrelated item of the original's name that is beside it, as Finder's does.
     Finder writes an alias again when it opens one that was found another way than it holds, so it leads to that copy for good;
-    File Trail only looks an alias up, so once the copy is gone it leads to the original again.
+    Browsey only looks an alias up, so once the copy is gone it leads to the original again.
     The system holds this only when the alias's file is there as it is asked, so `Links.writeAlias` makes the file empty first.
   - **An alias whose original is in the Trash leads to it there**, where Finder says its original can't be found (the owner, 2026-11-27).
     The system's lookup finds it there, and it is still there to be put back: opening the alias opens it in the Trash, Show Original and Get Info's Original show it there, and the alias isn't marked as broken.

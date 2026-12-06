@@ -42,7 +42,7 @@ struct TooltipsTests {
                 == "Edit in Zed")
         #expect(Tooltips.toolbarItemLabel(itemID: .editSelection) == "Edit in Text Editor")
         #expect(Tooltips.toolbarItemLabel(itemID: .back) == "Back")
-        #expect(Tooltips.toolbarItemLabel(itemID: .help) == "File Trail Help")
+        #expect(Tooltips.toolbarItemLabel(itemID: .help) == "Browsey Help")
     }
 
     @Test func writesShortcutsInTheOrderMacOSDoes() {
@@ -70,7 +70,7 @@ struct TooltipsTests {
             "copyPath": "Copy Path (⌥⌘C)", "settings": "Settings (⌘,)",
             // No key until one is chosen in Settings.
             "showInFinder": "Show in Finder", "revealInFolder": "Reveal in Folder",
-            "calculateSize": "Calculate Size", "duplicatePane": "Duplicate Pane", "help": "File Trail Help",
+            "calculateSize": "Calculate Size", "duplicatePane": "Duplicate Pane", "help": "Browsey Help",
             // Never given a key.
             "foldersFirst": "List Folders First",
         ]

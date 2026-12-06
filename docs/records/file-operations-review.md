@@ -67,7 +67,7 @@ Paths are under `Sources/BrowseyOperations/` unless they start with `Sources/`.
 - **Where:** `Replace/CopyPasteReplace.swift:57-68` (the source is renamed to the hidden name before anything shows
   the old item can leave), `:252-264`;
   `WriteServiceFileSystem.swift:135` (`canModifyFolder` is only `access(W_OK)`).
-- **What happens:** the source is gone, the item sits as `.note.txt.filetrail-xxxxxxxx`, and the message promises a
+- **What happens:** the source is gone, the item sits as `.note.txt.browsey-xxxxxxxx`, and the message promises a
   fix at the next start, which fails the same way at every start.
   Likely also on NAS shares that grant create
   without delete (not tested on one).
@@ -103,7 +103,7 @@ Paths are under `Sources/BrowseyOperations/` unless they start with `Sources/`.
   ("completed");
   with a resource fork the move fails with "A disk error occurred."
   A 244-byte name loses its tag too.
-- **Where:** `Execution/ExecutionFiles.swift:144-156` (`"." + name + ".filetrail-xxxxxxxx"`, so `_x` becomes `._x…`,
+- **Where:** `Execution/ExecutionFiles.swift:144-156` (`"." + name + ".browsey-xxxxxxxx"`, so `_x` becomes `._x…`,
   a name those disks refuse attributes on;
   and the padded name leaves no room for its own `._` companion).
 - **Fix:** a temporary name that never begins with `._` and leaves 2 bytes spare.
@@ -111,7 +111,7 @@ Paths are under `Sources/BrowseyOperations/` unless they start with `Sources/`.
   know the new form.
 
 ### M5. A copy into a folder that refuses removals leaves whole hidden copies with no record and no word
-- **Status:** reproduced in the setup of M1, copy mode: a full-size `..note.txt.filetrail-….filetrail-…` not in the
+- **Status:** reproduced in the setup of M1, copy mode: a full-size `..note.txt.browsey-….browsey-…` not in the
   journal, and an empty hidden folder named again at every start.
 - **Where:** `Execution/ExecutionFiles.swift:54-66` (the cleanup's failure is swallowed; files under 32 MB have no
   journal entry).

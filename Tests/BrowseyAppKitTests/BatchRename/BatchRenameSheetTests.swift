@@ -340,7 +340,7 @@ extension ExplorerWindowlessTests {
                 $0.addText = "x"
             }
             #expect(await waitUntil { failed.model.sheet?.inspectError != nil })
-            #expect(failed.summary == "File Trail couldn\u{2019}t read the items to check their new names.")
+            #expect(failed.summary == "Browsey couldn\u{2019}t read the items to check their new names.")
             failed.close()
         }
 

@@ -332,7 +332,7 @@ struct Staging {
             }
             try? fileSystem.rm(made, recursive: true, force: true)
         }
-        root = NodePath.join(folder, ".\(UUID().uuidString).filetrail-partial")
+        root = NodePath.join(folder, ".\(UUID().uuidString).browsey-partial")
         work = root
         try fileSystem.mkdir(root)
     }

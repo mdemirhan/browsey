@@ -379,7 +379,7 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
 - **The keys that differ from Finder's**, each for the reason beside it;
   every other key Finder has means here what it means there:
 
-  | Key | In Finder | In File Trail | Why |
+  | Key | In Finder | In Browsey | Why |
   |---|---|---|---|
   | ⌘K | Connect to Server | Go To | The app has no Connect to Server; ⇧⌘G, Finder's Go to Folder, does the same (inferred). |
   | ⌘E | Eject | Edit in Text Editor | The owner's choice, 2026-11-23; Open in Viewer's from 2026-11-20 until then, now Space alone (⇧⌘E as well until 2026-12-04). Eject has no default key. |
@@ -403,7 +403,7 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   Keys Finder has for the same command here too include ⌃⌘T (Add to Sidebar, here Add to Favorites), ⌃⌘A (Make Alias), ⌃⌘N (New Folder with Selection), ⌥⌘V (Move Items Here), ⌘J (View Options), and Go's ⇧⌘O Documents, ⇧⌘D Desktop, ⌥⌘L Downloads and ⇧⌘A Applications (the owner, 2026-12-04; none of the four had a key before).
   Keys of the app's own that Finder doesn't use: ⌥⌘1 to ⌥⌘5 Tab View 1 to 5, ⇧⌘V Paste as File, ⌘U Swap Panes, ⌘\\ Two Panes, ⌃⌘C and ⌃⌘X for the clipboard you add to, F2, F5 and F6, ⌘9 Zoom to Fit and ⌥⌘G Go to Page, Preview's keys.
 - **Keys too rarely used are left for Settings to give, and choices made once are never given one** (the owner, 2026-12-04).
-  No key to begin with, each can be given one in Settings → Shortcuts: Window View 1 to 5 (⌃⌘1 to ⌃⌘5 until then), File Trail Help (?), Duplicate Pane (⌥⌘\\), Show Clipboard (⌃⌘V), and the second keys of Open in Other Pane (⌥⌘E) and Open in Viewer (⇧⌘E).
+  No key to begin with, each can be given one in Settings → Shortcuts: Window View 1 to 5 (⌃⌘1 to ⌃⌘5 until then), Browsey Help (?), Duplicate Pane (⌥⌘\\), Show Clipboard (⌃⌘V), and the second keys of Open in Other Pane (⌥⌘E) and Open in Viewer (⇧⌘E).
   ? on its own is no command's now, so the list types it as it types any other character.
   Never given a key, and not listed in Settings → Shortcuts (`keyless` in the shortcut table): the captions, the background behind pictures, the sidecar files, the List's column toggles, four of the folder tree's options (Pin Parent Folders While Scrolling, Button Back to Your Folder, Expand Folders with a Single Click, Favorites in Their Own Section), Customize Toolbar…, Manage Folder Views…, Keyboard Shortcuts, Revert to Saved View, Update Folder View and Folders First.
   The menus and the command palette keep them, and a key saved for one before is dropped, so it goes back to the command that has it by default.
@@ -430,15 +430,15 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
 ## Help
 
 - **The guide is on the web; the app keeps the reference** (the owner, 2026-12-04: the app's Help was out of date and thin, and a guide rich in pictures, videos and things to try would make the download bigger).
-  File Trail Help (the Help menu, the toolbar's Help button, any key given it in Settings) opens the guide at `HelpSite.address` in the browser.
+  Browsey Help (the Help menu, the toolbar's Help button, any key given it in Settings) opens the guide at `HelpSite.address` in the browser.
   The guide is built from `site/` with the README's screenshots, which `scripts/readme-screenshots.sh` takes from the real app ([site/README.md](../../site/README.md)), and published to the `gh-pages` branch by `scripts/help-site.sh publish`, by the owner or with the owner's yes.
   A page opened in the browser is the browser's connection, as About's GitHub button is, not one of the app's ("No network connections" in [privacy.md](../privacy.md)).
   The Help window stays for what a web page can't do: each command with the keys the person has given it, and the lines the command palette shows.
-  Help ▸ Quick Reference (the owner, 2026-12-04; before, Keyboard Shortcuts) and the search field's Help open it, titled File Trail Quick Reference so it is told apart from the guide.
+  Help ▸ Quick Reference (the owner, 2026-12-04; before, Keyboard Shortcuts) and the search field's Help open it, titled Browsey Quick Reference so it is told apart from the guide.
   Its ten topics are the guide's ten guides, in their order, each a short line for each thing with the keys it has now, and each section has a "Guide ↗" link to its place in the guide (`HelpSection.guide`); the search syntax stays whole, as it is needed while typing a search, offline too (the owner, 2026-12-04).
   Replaced five topics of long paragraphs, which the guide now says better, with pictures.
   Each of its topics has Open in the Guide, which opens the guide's page for it (`HelpSite.topicPages`); `site/app-links.json` lists the same pages, so the site's build fails when one is gone, and a test checks that the two agree.
-  Replaced: File Trail Help opening the Help window.
+  Replaced: Browsey Help opening the Help window.
 - **The first launch shows a Welcome window** (the owner, 2026-12-04).
   It names four things to try, each with the keys its commands have, and Open the Guide (Return) opens the guide and closes it; Close or Esc closes it.
   It comes only while the favorites haven't been set up, which the first window does at once: so once, and only for a new install, never for someone updating.

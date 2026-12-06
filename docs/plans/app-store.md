@@ -1,4 +1,4 @@
-# Plan: File Trail on the Mac App Store
+# Plan: Browsey on the Mac App Store
 
 What the app needs before it can be submitted, from a review of the code and the build as of 1.7.0 (24 November 2026).
 Not started: the owner's decisions below come first.
@@ -9,7 +9,7 @@ The store page's text is in [app-store-listing.md](../app-store-listing.md).
 Most of it is paperwork and a build script. One part is real work: **the Mac App Store takes only sandboxed apps** (App Review Guideline 2.4.5(i)), and a sandboxed app sees only the files and folders the user has given it.
 A file browser has to ask for that access once and remember it, and a few features that reach outside the app (Empty Trash through Finder, mounting disk images with `hdiutil`, ejecting through Disk Arbitration) have to be tried in the sandbox and changed where it stops them.
 
-Everything else already fits: File Trail makes no network connections, has no updater, no account, no login item, no root helper, no bundled tools and no third-party frameworks: search walks the disk inside the app.
+Everything else already fits: Browsey makes no network connections, has no updater, no account, no login item, no root helper, no bundled tools and no third-party frameworks: search walks the disk inside the app.
 
 The recommendation is to keep the Developer ID download as it is and add the App Store build beside it, made from the same code with an `APP_STORE` build flag where the two differ.
 The download keeps every feature;
@@ -32,7 +32,7 @@ the App Store build gives up what the sandbox doesn't allow.
    if it is refused, the App Store build drops Empty Trash and offers to open the Trash in Finder.
 5. **Opening disk images**, if `hdiutil` doesn't work in the sandbox: open them with DiskImageMounter as the app already does for an image with a password.
    Finder may then open a window of the disk, which `docs/decisions` set out to avoid.
-6. **The same bundle ID for both channels** (`com.filetrail.native`).
+6. **The same bundle ID for both channels** (`app.browsey.mac`).
    Recommended: yes.
    The two then can't be installed side by side under one name, and the App Store build keeps its settings in its sandbox container, apart from the download's, unless they are moved there (below).
 
@@ -41,12 +41,12 @@ the App Store build gives up what the sandbox doesn't allow.
 You already have an Apple Developer Program membership (the Developer ID certificate needs one).
 Add:
 
-- [ ] **An explicit App ID** for `com.filetrail.native` in Certificates, Identifiers & Profiles.
+- [ ] **An explicit App ID** for `app.browsey.mac` in Certificates, Identifiers & Profiles.
   App Sandbox needs no capability ticked.
 - [ ] **Certificates:** *Apple Distribution* (or *3rd Party Mac Developer Application*) to sign the app, and *Mac Installer Distribution* (*3rd Party Mac Developer Installer*) to sign the installer package.
   The Developer ID certificates can't be used for the store.
 - [ ] **Provisioning profiles:** a *Mac App Store Connect* distribution profile for the upload, and a *macOS App Development* profile to run a sandboxed, store-signed build on this Mac while testing.
-- [ ] **The app record** in App Store Connect (My Apps → +): platform macOS, name "File Trail" (check it is free), bundle ID, SKU and primary language as app-store-listing.md gives.
+- [ ] **The app record** in App Store Connect (My Apps → +): platform macOS, name "Browsey" (check it is free), bundle ID, SKU and primary language as app-store-listing.md gives.
 - [ ] **An App Store Connect API key** (Users and Access → Integrations) for uploading from the command line.
 - [ ] **Agreements:** the Free Apps agreement is in place for every member;
   a paid app also needs the Paid Apps agreement, tax forms and banking.
@@ -62,7 +62,7 @@ That is done with:
 - the entitlements `com.apple.security.files.user-selected.read-write` and `com.apple.security.files.bookmarks.app-scope`;
 - **a first-launch sheet** that explains why, and an open panel aimed at Macintosh HD with a Grant Access button;
 - **an app-scoped security-scoped bookmark** for each folder or disk granted, kept in the app's state, resolved at launch with `startAccessingSecurityScopedResource()`, and made again when it reports itself stale;
-- **a folder outside the grants** showing a short "File Trail hasn't been given access to this folder" with a Grant Access… button, instead of an empty list or an error;
+- **a folder outside the grants** showing a short "Browsey hasn't been given access to this folder" with a Grant Access… button, instead of an empty list or an error;
 - **each external disk and server** granted the first time it is opened, with the same button: a grant of Macintosh HD is unlikely to reach the disks in `/Volumes` (to try).
   A list of the grants in Settings, to remove one.
 
@@ -71,9 +71,9 @@ Things to try once it is built, as these behave differently in the sandbox:
 - [ ] Search, Go To, folder sizes, the folder tree and the Info panel across the whole disk once Macintosh HD is granted.
 - [ ] Paths the app keeps and reads back at the next launch (recent folders, tabs to restore, folder views, the write journal and an interrupted Replace) reached through the bookmarks, not through access left over from the last run.
 - [ ] Following a symbolic link or alias to somewhere not granted: it should say so, not fail silently (`Sources/BrowseyFileSystem/System/Links.swift`).
-- [ ] Protected places (Mail, Safari, other apps' containers) stay closed even with Macintosh HD granted unless the user gives File Trail Full Disk Access, as today.
+- [ ] Protected places (Mail, Safari, other apps' containers) stay closed even with Macintosh HD granted unless the user gives Browsey Full Disk Access, as today.
 - [ ] Files a sandboxed app writes are marked as quarantined by macOS.
-  Copies, extracted archives and converted images will carry it, so an app or script extracted by File Trail is checked by Gatekeeper the first time it opens.
+  Copies, extracted archives and converted images will carry it, so an app or script extracted by Browsey is checked by Gatekeeper the first time it opens.
   Check that this is all it changes.
 
 ### Features to check or change
@@ -103,11 +103,11 @@ A new `Resources/Browsey-AppStore.entitlements`:
 <key>com.apple.security.temporary-exception.apple-events</key>
 <array><string>com.apple.finder</string></array>
 <!-- Filled in from the provisioning profile: -->
-<key>com.apple.application-identifier</key><string>TEAMID.com.filetrail.native</string>
+<key>com.apple.application-identifier</key><string>TEAMID.app.browsey.mac</string>
 <key>com.apple.developer.team-identifier</key><string>TEAMID</string>
 ```
 
-No network entitlement: File Trail makes no connections, and servers are reached through the file system once macOS has mounted them.
+No network entitlement: Browsey makes no connections, and servers are reached through the file system once macOS has mounted them.
 `com.apple.security.files.all` and an absolute-path exception for `/` are not asked for: App Review refuses them for a file browser.
 
 ## 3. Build, sign and upload
@@ -128,7 +128,7 @@ A new `scripts/make-appstore-app.sh`, beside `scripts/make-release-app.sh`:
 4. **Provisioning profile** copied to `Contents/embedded.provisionprofile`.
 5. **Sign** with the Apple Distribution identity: the app with `Browsey-AppStore.entitlements`.
    The hardened runtime is allowed but not required, and the app isn't notarized: Apple signs what the store ships.
-6. **Package:** `productbuild --component "build/appstore/File Trail.app" /Applications --sign "3rd Party Mac Developer Installer: … (TEAMID)" build/appstore/Browsey.pkg`.
+6. **Package:** `productbuild --component "build/appstore/Browsey.app" /Applications --sign "3rd Party Mac Developer Installer: … (TEAMID)" build/appstore/Browsey.pkg`.
 7. **Validate and upload:** `xcrun altool --validate-app -f build/appstore/Browsey.pkg -t macos --apiKey <key> --apiIssuer <issuer>`, then the same with `--upload-app`, or drop the package on the Transporter app.
 
 No Xcode project is needed: the command-line tools are Apple's (Guideline 2.4.5(ii)).
@@ -156,7 +156,7 @@ TestFlight for Mac takes the uploaded build to try before App Review, and is the
 
 ## 5. What App Review looks at
 
-| Guideline | File Trail |
+| Guideline | Browsey |
 |---|---|
 | 2.4.5(i) sandboxed | Section 2. |
 | 2.4.5(ii) built with Apple's tools, no installer of its own | The `swift` toolchain, `codesign` and `productbuild`. |

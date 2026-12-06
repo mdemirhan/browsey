@@ -16,11 +16,11 @@ public final class IconSamples: @unchecked Sendable {
 
     public init(root: URL = IconSamples.defaultRoot) {
         self.root = root
-        folder = DiskPath(urlSpelling: root) ?? DiskPath(NSTemporaryDirectory()).appending("filetrail-icon-samples")
+        folder = DiskPath(urlSpelling: root) ?? DiskPath(NSTemporaryDirectory()).appending("browsey-icon-samples")
     }
 
     public static var defaultRoot: URL {
-        DiskPath(NSTemporaryDirectory()).appending("filetrail-icon-samples").url(isDirectory: true)
+        DiskPath(NSTemporaryDirectory()).appending("browsey-icon-samples").url(isDirectory: true)
     }
 
     /// The sample item of a kind, made on first use. A failure is not remembered: the next call tries again.

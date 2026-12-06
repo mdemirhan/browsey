@@ -124,7 +124,7 @@ extension ExplorerWindowlessTests {
             model.open(targets)
             #expect(
                 await waitUntil {
-                    model.sheet?.inspectError == "File Trail couldn\u{2019}t read the items to check their new names."
+                    model.sheet?.inspectError == "Browsey couldn\u{2019}t read the items to check their new names."
                 })
             #expect(model.request == nil)
         }
@@ -322,7 +322,7 @@ extension ExplorerWindowlessTests {
 
     // An item left under another name, a number or a hidden temporary one, is tried again
     // where it is now, under the name it has now.
-    @Test(arguments: ["b 2.txt", ".filetrail-rename-abc123"])
+    @Test(arguments: ["b 2.txt", ".browsey-rename-abc123"])
     func triesAgainAnItemWhereItIsNow(_ name: String) {
         #expect(
             targets([item("/t/b.txt", "/t/\(name)", .failed)]) == [

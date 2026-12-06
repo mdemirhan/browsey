@@ -221,7 +221,7 @@ struct FolderSafetyReplaceTests {
                 .cut, [root + "/src/a.txt"], into: root + "/dst", policy: NativePaste.replaceAll,
                 fileSystem: fileSystem, writeJournal: journal)
 
-            let hidden = try #require(Disk.list(root + "/dst").first(where: { $0.hasPrefix(".a.txt.filetrail-") }))
+            let hidden = try #require(Disk.list(root + "/dst").first(where: { $0.hasPrefix(".a.txt.browsey-") }))
             #expect(Disk.read(root + "/dst/" + hidden) == "new")
             #expect(!Disk.exists(root + "/src/a.txt"))
             #expect(journal.live.map(\.moved) == [true])
@@ -248,7 +248,7 @@ struct FolderSafetyReplaceTests {
                 .cut, [root + "/src/a.txt"], into: root + "/dst", policy: NativePaste.replaceAll,
                 fileSystem: fileSystem, writeJournal: journal)
 
-            let hidden = try #require(Disk.list(root + "/dst").first(where: { $0.hasPrefix(".a.txt.filetrail-") }))
+            let hidden = try #require(Disk.list(root + "/dst").first(where: { $0.hasPrefix(".a.txt.browsey-") }))
             #expect(Disk.read(root + "/dst/" + hidden) == "new")
             #expect(Disk.read(root + "/dst/a.txt") == "old")
             #expect(Disk.read(root + "/src/a.txt") == "newcomer")
@@ -256,7 +256,7 @@ struct FolderSafetyReplaceTests {
             #expect(result.items.first?.status == .failed)
             #expect(
                 result.items.first?.error
-                    == "\u{201C}a.txt\u{201D} wasn’t replaced, and couldn’t be put back where it was, so it is under the hidden name \u{201C}\(hidden)\u{201D} in \u{201C}\(root)/dst\u{201D} until File Trail starts again. An item with this name already exists."
+                    == "\u{201C}a.txt\u{201D} wasn’t replaced, and couldn’t be put back where it was, so it is under the hidden name \u{201C}\(hidden)\u{201D} in \u{201C}\(root)/dst\u{201D} until Browsey starts again. An item with this name already exists."
             )
         }
     }

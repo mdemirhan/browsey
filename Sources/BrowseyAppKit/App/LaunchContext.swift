@@ -20,7 +20,7 @@ public enum LaunchContext {
         return isDirectory(candidate) ? candidate : nil
     }
 
-    /// `describeOpenedPath`: what File Trail does with an item macOS asks it to open: a disk image is opened, a folder is
+    /// `describeOpenedPath`: what Browsey does with an item macOS asks it to open: a disk image is opened, a folder is
     /// shown, and any other item is shown selected in its folder. Nil for one that isn't there. `isDirectory` answers nil
     /// for that too.
     public static func describeOpenedPath(

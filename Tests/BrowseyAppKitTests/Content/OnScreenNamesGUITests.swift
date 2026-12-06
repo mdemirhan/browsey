@@ -46,14 +46,14 @@ struct OnScreenNamesGUITests {
         _ view: AppCommand, size: (ContentPaneController) -> Void, scroll distance: Double,
         layersOnWholePixels: Bool = true
     ) async throws {
-        let folder = try TemporaryDirectory.shallow(prefix: "filetrail-onscreen-names")
+        let folder = try TemporaryDirectory.shallow(prefix: "browsey-onscreen-names")
         defer { folder.remove() }
         let count = 600
         for index in 0..<count {
             let name = String(format: "A name long enough to be cut short %04d.txt", index)
             try Data().write(to: folder.appending(name))
         }
-        let state = try TemporaryDirectory.shallow(prefix: "filetrail-onscreen-names-state")
+        let state = try TemporaryDirectory.shallow(prefix: "browsey-onscreen-names-state")
         defer { state.remove() }
         _ = NSApplication.shared
         TestServices.install()

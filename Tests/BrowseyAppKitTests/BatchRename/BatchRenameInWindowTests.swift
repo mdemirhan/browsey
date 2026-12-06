@@ -380,7 +380,7 @@ extension ExplorerWindowlessTests {
             #expect(opened.notices.titles == ["Couldn’t Rename"])
             #expect(
                 opened.notices.messages == [
-                    "File Trail is still working on other items. Try again when it has finished."
+                    "Browsey is still working on other items. Try again when it has finished."
                 ])
             // Every way in, Try Again too.
             tab.openBatchRenameSheet([BatchRenameTarget(path: opened.path("a.txt"), name: "a.txt", isFolder: false)])
@@ -482,7 +482,7 @@ extension ExplorerWindowlessTests {
             #expect(opened.notices.titles == ["Couldn’t Rename"])
             #expect(
                 opened.notices.messages == [
-                    "File Trail is still working on other items. Try again when it has finished."
+                    "Browsey is still working on other items. Try again when it has finished."
                 ])
             #expect(opened.requests.all.isEmpty)
             release()

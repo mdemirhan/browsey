@@ -47,7 +47,7 @@ extension ExplorerWindowlessTests {
     @Suite struct ExtractedElsewhereTests {
         /// The zips `names` in `folder`, each holding one file named after it ("a.zip" holds "a.txt").
         private func zips(_ names: [String], in folder: URL) throws -> [String] {
-            let source = try TemporaryDirectory(prefix: "filetrail-zips")
+            let source = try TemporaryDirectory(prefix: "browsey-zips")
             defer { source.remove() }
             return try names.map { name in
                 let file = "\(source.path)/\(name).txt"

@@ -996,7 +996,7 @@ extension MainWindowController {
         }
     }
 
-    /// File Trail renamed or moved items: each pane's viewer follows its file (`TextViewerController.follow`), and the
+    /// Browsey renamed or moved items: each pane's viewer follows its file (`TextViewerController.follow`), and the
     /// Viewer view's selection its items, under their new names at once: several shown and Compare go on with them, rather
     /// than losing them until the folder read again lists them anew.
     /// An item moved out of the folder a Viewer view shows (Move to…, to the other pane) isn't followed there: it

@@ -47,7 +47,7 @@ public protocol StateTimer: Sendable {
 
 /// The real timer: a one-shot on a background queue.
 public struct DispatchStateTimer: StateTimer {
-    private let queue = DispatchQueue(label: "filetrail.state-timer", qos: .utility)
+    private let queue = DispatchQueue(label: "browsey.state-timer", qos: .utility)
 
     public init() {}
 

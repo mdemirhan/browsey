@@ -499,16 +499,16 @@
           {
             "group": "navigation",
             "shortcut": "Cmd+H",
-            "description": "Hide File Trail’s windows until you come back to it"
+            "description": "Hide Browsey’s windows until you come back to it"
           },
           {"group": "navigation", "shortcut": "Cmd+Option+H", "description": "Hide other apps"},
           {"group": "navigation", "shortcut": "Cmd+Shift+P", "description": "Find any command by its name, and run it"},
           {
             "group": "navigation",
             "shortcut": "Cmd+,",
-            "description": "Change File Trail’s settings and keyboard shortcuts"
+            "description": "Change Browsey’s settings and keyboard shortcuts"
           },
-          {"group": "navigation", "shortcut": "Cmd+Q", "description": "Close every window and quit File Trail"},
+          {"group": "navigation", "shortcut": "Cmd+Q", "description": "Close every window and quit Browsey"},
           {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Help"}
         ],
         "mentions": [
@@ -1959,16 +1959,16 @@
           {
             "group": "navigation",
             "shortcut": "Cmd+H",
-            "description": "Hide File Trail’s windows until you come back to it"
+            "description": "Hide Browsey’s windows until you come back to it"
           },
           {"group": "navigation", "shortcut": "Cmd+Option+H", "description": "Hide other apps"},
           {"group": "navigation", "shortcut": "Cmd+Shift+P", "description": "Find any command by its name, and run it"},
           {
             "group": "navigation",
             "shortcut": "Cmd+,",
-            "description": "Change File Trail’s settings and keyboard shortcuts"
+            "description": "Change Browsey’s settings and keyboard shortcuts"
           },
-          {"group": "navigation", "shortcut": "Cmd+Q", "description": "Close every window and quit File Trail"},
+          {"group": "navigation", "shortcut": "Cmd+Q", "description": "Close every window and quit Browsey"},
           {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Help"}
         ],
         "mentions": [
@@ -6284,7 +6284,7 @@
               "Go > Go to Folder… finds a folder; File > Eject ejects; ↩ renames"
             ],
             ["goBack}", "{Go > Back}"],
-            ["", "File > Show in Finder File > Add to Favorites File Trail > Empty Trash… Window > Merge All Windows"]
+            ["", "File > Show in Finder File > Add to Favorites Browsey > Empty Trash… Window > Merge All Windows"]
           ]
         },
         "searches": [
@@ -8104,7 +8104,7 @@
           ],
           "$insert": [
             ["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File > Eject ejects; F2 renames"],
-            ["", "File > Show in Finder ⌃⌘T File Trail > Empty Trash… Window > Merge All Windows"]
+            ["", "File > Show in Finder ⌃⌘T Browsey > Empty Trash… Window > Merge All Windows"]
           ]
         },
         "searches": [

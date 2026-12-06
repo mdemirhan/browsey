@@ -105,7 +105,7 @@ public final class PageWindows {
         controller.present()
     }
 
-    /// File Trail Help: the guide on the web, in the browser.
+    /// Browsey Help: the guide on the web, in the browser.
     public func openOnlineHelp() {
         openURL(HelpSite.url)
     }
@@ -129,7 +129,7 @@ public final class PageWindows {
 
     // MARK: About
 
-    /// About File Trail: a small fixed window in place of the standard panel.
+    /// About Browsey: a small fixed window in place of the standard panel.
     public func openAbout() {
         if let about {
             about.present()

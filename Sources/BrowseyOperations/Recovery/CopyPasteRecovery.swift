@@ -175,12 +175,12 @@ private func removePartialFile(
     return .removedCopy
 }
 
-/// The hidden name this app builds an item under: "."+name+".filetrail-" and 8 hex digits
-/// (`/^\..*\.filetrail-[0-9a-f]{8}$/su`).
+/// The hidden name this app builds an item under: "."+name+".browsey-" and 8 hex digits
+/// (`/^\..*\.browsey-[0-9a-f]{8}$/su`).
 func isStagingName(_ name: String) -> Bool {
     let scalars = Array(name.unicodeScalars)
-    let tag = Array(".filetrail-".unicodeScalars)
-    // ".", at least nothing, ".filetrail-", 8 hex digits.
+    let tag = Array(".browsey-".unicodeScalars)
+    // ".", at least nothing, ".browsey-", 8 hex digits.
     guard scalars.count >= 1 + tag.count + 8, scalars[0] == "." else { return false }
     let hex = scalars[(scalars.count - 8)...]
     guard hex.allSatisfy({ ("0"..."9").contains($0) || ("a"..."f").contains($0) }) else { return false }

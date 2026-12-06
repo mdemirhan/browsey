@@ -165,7 +165,7 @@ private func report(
 @MainActor
 @Suite struct PasteEndsMatrixTests {
     private static let couldntPaste = "Couldn\u{2019}t Paste"
-    private static let couldntCheck = "File Trail couldn\u{2019}t check the items to paste. Nothing was changed."
+    private static let couldntCheck = "Browsey couldn\u{2019}t check the items to paste. Nothing was changed."
 
     // The review failed with its message or without one
     // or found what can't be pasted: "Couldn't Paste", nothing started, the clipboard kept, and the next paste analyzes

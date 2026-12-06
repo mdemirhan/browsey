@@ -252,7 +252,7 @@ final class ViewerPictures {
         keepWanted()
     }
 
-    /// File Trail renamed or moved files, or folders they are in, and `rename` gives where each path is now: the
+    /// Browsey renamed or moved files, or folders they are in, and `rename` gives where each path is now: the
     /// pictures shown beside the one shown (those shown together, Compare's candidate) follow
     /// their files, each its zoom, place and turn kept. The picture shown follows its own (`moved`).
     func follow(_ rename: (String) -> String) {

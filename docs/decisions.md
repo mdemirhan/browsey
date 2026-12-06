@@ -1,6 +1,6 @@
 # Decisions
 
-The owner's decisions about how File Trail behaves and how its code is kept, each with its reason.
+The owner's decisions about how Browsey behaves and how its code is kept, each with its reason.
 A change that goes against one of them needs the owner's yes first;
 [principles.md](principles.md) says how a decision is weighed, and when to ask about making an exception or relaxing one.
 Open issues are in [state/known-issues.md](state/known-issues.md), engineering work left for later in [state/tech-debt.md](state/tech-debt.md), background work in [state/battery.md](state/battery.md).
@@ -25,6 +25,11 @@ The longer story is in git.
 
 ## The standing decisions
 
+- **The app is called Browsey** (2026-12-06), and its identifier is `app.browsey.mac`.
+  It was called File Trail until 2.3.1; Filetrail, Inc. holds the FILETRAIL trademark application, allowed in 2026, for software that manages electronic records and image documents, and Browsey was clear of trademarks in software.
+  Its guide is at https://browsey.app/ and its code is `mdemirhan/browsey`.
+  Nothing carries over from File Trail on a Mac (its settings, its files in Application Support, the permissions macOS gave it): it had no users but its owner.
+  Its past releases keep the name they went out under, in their notes and on What's New.
 - **The minimum macOS is 26.**
   There are no fallbacks for macOS 14 or 15, and the Liquid Glass look is the only one built.
 - **The system's look, not the earlier app's.**
@@ -90,7 +95,7 @@ The longer story is in git.
   What it means for people is in known-issues.md.
   Copy Path puts text on the system's clipboard, and Copy Contents a file's image or text.
 - **What moves is followed by what is known, never by a guess** (the owner, 2026-11-22).
-  What File Trail itself renames or moves is followed everywhere, on every disk, by what the write says of where each item went: tabs and panes, their Back and Forward, the folders' views, the clipboard's list, the selection, search results, and the file a viewer shows.
+  What Browsey itself renames or moves is followed everywhere, on every disk, by what the write says of where each item went: tabs and panes, their Back and Forward, the folders' views, the clipboard's list, the selection, search results, and the file a viewer shows.
   What another app renames or moves is followed only where the disk itself tells which file is which: APFS and Mac OS Extended keep an id for each file, and the system finds the file by it.
   A disk that keeps none (exFAT, FAT32) is not followed, and it is never worth building: nothing is paired up from names, sizes or dates, and the file numbers macOS makes up for such disks are not relied on.
   There, what went is said to be no longer there, not deleted, as which it is isn't known.
@@ -101,7 +106,7 @@ The longer story is in git.
   Kept on 2026-11-21.
   Accessibility identifiers stay, as the tests press things through them (see must-stay.md).
 - **There is no import or upgrade path from the earlier app.**
-  The earliest release of this app is v0.8.0, and its bundle id is `com.filetrail.native`.
+  The earliest release of this app is v0.8.0, then called File Trail, and its bundle id was `com.filetrail.native`.
   Nothing reads files only the earlier app wrote.
 - **A window holds at most 25 tabs.**
   What happens at the limit is in "A tab dropped into a window that already has 25 goes back out".

@@ -248,7 +248,7 @@ final class AppWriteOperations {
     /// A warning on the first window.
     static func showStartupNotices(_ notices: [String], dialogs: WriteDialogs, window: NSWindow?) {
         guard !notices.isEmpty else { return }
-        dialogs.show("Work was cut short when File Trail last stopped", notices.joined(separator: "\n\n"), window)
+        dialogs.show("Work was cut short when Browsey last stopped", notices.joined(separator: "\n\n"), window)
     }
 
     // MARK: Quitting

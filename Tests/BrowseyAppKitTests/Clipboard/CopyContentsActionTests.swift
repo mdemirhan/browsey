@@ -13,7 +13,7 @@ import UniformTypeIdentifiers
 @Suite struct CopyContentsActionTests {
     /// A folder of its own for each test, removed after it.
     final class Folder {
-        let path = NSTemporaryDirectory() + "filetrail-copy-contents-\(UUID().uuidString)"
+        let path = NSTemporaryDirectory() + "browsey-copy-contents-\(UUID().uuidString)"
         init() { try? FileManager.default.createDirectory(atPath: path, withIntermediateDirectories: true) }
         deinit { try? FileManager.default.removeItem(atPath: path) }
 
@@ -228,7 +228,7 @@ import UniformTypeIdentifiers
     // MARK: The clipboard
 
     static func privateBoard() -> NSPasteboard {
-        NSPasteboard(name: NSPasteboard.Name("filetrail-test-\(UUID().uuidString)"))
+        NSPasteboard(name: NSPasteboard.Name("browsey-test-\(UUID().uuidString)"))
     }
 
     @Test func anImageGoesOnTheClipboardInItsOwnFormatFirstAndPasteAsFileTakesItBack() {

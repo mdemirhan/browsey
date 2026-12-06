@@ -33,7 +33,7 @@ struct NativeWindowsGUITests {
     }
 
     @Test func opensTabsMovesOneToAWindowOfItsOwnAndMergesTheWindowsBack() async throws {
-        let folder = try NativeApp.folders(prefix: "filetrail-windows-gui")
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let app = launch(folder.appending("app-state.json").path)
         app.windows.openStartupWindows(folder: folder.path)
@@ -72,7 +72,7 @@ struct NativeWindowsGUITests {
     // A tab dropped into a window that is full goes back out into a window of its own, and the notice says why in that
     // window, where the tab is. A limit of 1 stands for the 25.
     @Test func aTabDroppedIntoAFullWindowGoesBackOutAndIsToldWhy() async throws {
-        let folder = try NativeApp.folders(prefix: "filetrail-windows-gui")
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let app = launch(folder.appending("app-state.json").path)
         var notices: [(WindowNotice, NSWindow?)] = []
@@ -102,7 +102,7 @@ struct NativeWindowsGUITests {
     // While a name is edited a press on a tab does nothing and the field stays. The system's tab bar has no type to
     // ask, so this checks its class names too.
     @Test func theTabBarTakesNoPressWhileANameIsEdited() async throws {
-        let folder = try NativeApp.folders(prefix: "filetrail-windows-gui")
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let app = launch(folder.appending("app-state.json").path)
         app.windows.openStartupWindows(folder: folder.path)
@@ -156,7 +156,7 @@ struct NativeWindowsGUITests {
     }
 
     @Test func bringsBackEachWindowsPlaceTabsAndWhichWasInFrontAtTheNextLaunch() async throws {
-        let folder = try NativeApp.folders(prefix: "filetrail-windows-gui")
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let statePath = folder.appending("app-state.json").path
         let app = launch(statePath)
@@ -222,9 +222,9 @@ struct NativeWindowsGUITests {
     }
 
     @Test func namesEachWindowInTheWindowMenuAfterItsTabsLabelAndTheToolbarAfterItsFolder() async throws {
-        let folder = try NativeApp.folders(prefix: "filetrail-windows-gui")
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
-        let other = try TemporaryDirectory.shallow(prefix: "filetrail-windows-gui-other")
+        let other = try TemporaryDirectory.shallow(prefix: "browsey-windows-gui-other")
         defer { other.remove() }
         try FileManager.default.createDirectory(at: other.appending("Sub"), withIntermediateDirectories: false)
         let app = launch(folder.appending("app-state.json").path)
@@ -265,7 +265,7 @@ struct NativeWindowsGUITests {
     // MARK: Opening and closing windows
 
     @Test func opensWindowsOnTheFolderOnScreenAndBringsBackThoseOpenAtQuit() async throws {
-        let folder = try NativeApp.folders(prefix: "filetrail-windows-gui")
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let statePath = folder.appending("app-state.json").path
         let app = launch(statePath)
@@ -315,7 +315,7 @@ struct NativeWindowsGUITests {
     }
 
     @Test func staysOpenWithNoWindowAndOpensOneWhereTheLastOneClosed() async throws {
-        let folder = try NativeApp.folders(prefix: "filetrail-windows-gui")
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let statePath = folder.appending("app-state.json").path
         let app = launch(statePath)
@@ -367,7 +367,7 @@ struct NativeWindowsGUITests {
     // MARK: The tab bar
 
     @Test func showsTheTabBarWithMoreThanOneTabAndOpensTabsAfterTheOneOnScreen() async throws {
-        let folder = try NativeApp.folders(prefix: "filetrail-windows-gui")
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let app = launch(folder.appending("app-state.json").path)
         app.windows.openStartupWindows(folder: folder.path)
@@ -408,7 +408,7 @@ struct NativeWindowsGUITests {
 
     // Chosen in the system's tab bar, a tab reads its folder again.
     @Test func aTabChosenInTheTabBarReadsItsFolderAgain() async throws {
-        let folder = try NativeApp.folders(prefix: "filetrail-windows-gui")
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
         defer { folder.remove() }
         let app = launch(folder.appending("app-state.json").path)
         app.windows.openStartupWindows(folder: folder.path)

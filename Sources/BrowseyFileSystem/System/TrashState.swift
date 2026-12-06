@@ -49,7 +49,7 @@ public enum TrashState {
     // MARK: Empty Trash
 
     /// Finder empties the Trash. AppleScript gives up waiting for an answer after two minutes, which a large Trash
-    /// takes longer than: Finder would carry on while File Trail said it failed. A day is the limit instead.
+    /// takes longer than: Finder would carry on while Browsey said it failed. A day is the limit instead.
     public static let emptyTrashScript = """
         with timeout of 86400 seconds
         tell application "Finder" to empty trash
@@ -65,7 +65,7 @@ public enum TrashState {
         public init(message: String) { self.message = message }
     }
 
-    /// In-process `NSAppleScript`, so the Apple Events prompt names File Trail. Run as `BlockingWork`: the script waits
+    /// In-process `NSAppleScript`, so the Apple Events prompt names Browsey. Run as `BlockingWork`: the script waits
     /// for Finder, which may take long.
     public static let runAppleScript: ScriptRunner = { source in
         try await BlockingWork.run { () throws(AppleScriptFailure) in

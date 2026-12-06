@@ -2403,7 +2403,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         onGone()
     }
 
-    /// File Trail renamed or moved items, the file shown or a folder it is in perhaps among them: the viewer goes
+    /// Browsey renamed or moved items, the file shown or a folder it is in perhaps among them: the viewer goes
     /// along by what the write says, on any disk, with nothing asked of the disk. A file the watch already took for
     /// gone, on a disk that can't tell where it went, is shown again.
     func follow(_ moves: [PathMove]) {

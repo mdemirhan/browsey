@@ -35,7 +35,7 @@ struct BuiltApplicationMenu {
 }
 
 /// The name the menus use for the app: the bundle's is not it while the app runs unbundled.
-let applicationMenuName = "File Trail"
+let applicationMenuName = "Browsey"
 
 @MainActor
 enum ApplicationMenuBuilder {

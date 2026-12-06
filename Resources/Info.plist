@@ -5,7 +5,7 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>File Trail</string>
+	<string>Browsey</string>
 	<key>CFBundleDocumentTypes</key>
 	<array>
 		<dict>
@@ -38,11 +38,11 @@
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>
-	<string>com.filetrail.native</string>
+	<string>app.browsey.mac</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
-	<string>File Trail</string>
+	<string>Browsey</string>
 	<key>CFBundlePackageType</key>
 	<string>APPL</string>
 	<key>CFBundleShortVersionString</key>
@@ -56,17 +56,17 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>26.0</string>
 	<key>NSAppleEventsUsageDescription</key>
-	<string>File Trail asks Finder to empty the Trash.</string>
+	<string>Browsey asks Finder to empty the Trash.</string>
 	<key>NSDesktopFolderUsageDescription</key>
-	<string>File Trail shows the files in your Desktop folder.</string>
+	<string>Browsey shows the files in your Desktop folder.</string>
 	<key>NSDocumentsFolderUsageDescription</key>
-	<string>File Trail shows the files in your Documents folder.</string>
+	<string>Browsey shows the files in your Documents folder.</string>
 	<key>NSDownloadsFolderUsageDescription</key>
-	<string>File Trail shows the files in your Downloads folder.</string>
+	<string>Browsey shows the files in your Downloads folder.</string>
 	<key>NSNetworkVolumesUsageDescription</key>
-	<string>File Trail shows the files on servers you connect to.</string>
+	<string>Browsey shows the files on servers you connect to.</string>
 	<key>NSRemovableVolumesUsageDescription</key>
-	<string>File Trail shows the files on disks you connect.</string>
+	<string>Browsey shows the files on disks you connect.</string>
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSPrincipalClass</key>

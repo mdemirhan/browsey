@@ -29,7 +29,7 @@ extension MainWindowController {
         let folderPane = ViewerFolderPane(viewer: viewer)
         folderPane.onChange = { [weak self, weak pane] itemsChanged in
             guard let self, let pane else { return }
-            // Names File Trail just gave the selected items wait for the folder read again that lists them.
+            // Names Browsey just gave the selected items wait for the folder read again that lists them.
             if pane.viewerWaitsForRead {
                 guard itemsChanged else { return }
                 pane.viewerWaitsForRead = false

@@ -176,7 +176,7 @@ extension ToolbarItems {
             shortcutCommand: .settings),
         ToolbarItemDefinition(
             id: .help, label: "Help", icon: .help, commandType: .openHelp, shortcutCommand: .openHelp,
-            tooltipLabel: "File Trail Help"),
+            tooltipLabel: "Browsey Help"),
     ]
 
     /// The toolbar's items before it is customized. The Undo History button isn't one of them: it is there once it is

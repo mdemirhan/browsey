@@ -1,6 +1,6 @@
 # Principles
 
-The few rules that stand over everything else in File Trail: how its decisions are read, how safety is weighed, and how work is done with the owner.
+The few rules that stand over everything else in Browsey: how its decisions are read, how safety is weighed, and how work is done with the owner.
 Read this first.
 The decisions themselves, each with its reason, are in [decisions.md](decisions.md);
 how a review is reported is in [process/reviews.md](process/reviews.md).

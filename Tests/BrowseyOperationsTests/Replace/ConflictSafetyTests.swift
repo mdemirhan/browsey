@@ -246,7 +246,7 @@ struct ConflictSafetyTests {
 
             #expect(run.conflicts.map(\.reason) == [.sourceChanged])
             let shown = run.events.flatMap { [$0.currentDestinationPath, $0.runtimeConflict?.destinationPath] }
-            #expect(shown.compactMap { $0 }.filter { $0.contains(".filetrail-") } == [])
+            #expect(shown.compactMap { $0 }.filter { $0.contains(".browsey-") } == [])
             #expect(
                 run.events.first { $0.runtimeConflict != nil }?.runtimeConflict?.destinationPath
                     == target + "/photos/a.jpg")

@@ -55,9 +55,9 @@ private let hasFixtures = ["names", "lighthouse"].allSatisfy {
 
     @Test func hasNoKindForNothingOrAMissingFile() {
         #expect(FileKind.kind(forPath: "") == nil)
-        #expect(FileKind.kind(forPath: "/nonexistent-filetrail-path") == nil)
+        #expect(FileKind.kind(forPath: "/nonexistent-browsey-path") == nil)
         #expect(FileKind.ByContentType().kind(forPath: "") == nil)
-        #expect(FileKind.ByContentType().kind(forPath: "/nonexistent-filetrail-path") == nil)
+        #expect(FileKind.ByContentType().kind(forPath: "/nonexistent-browsey-path") == nil)
     }
 
     /// Files without an extension are typed by name, permissions and Finder's type code; asking Spotlight once per

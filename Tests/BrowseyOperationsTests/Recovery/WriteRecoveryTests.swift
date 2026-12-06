@@ -93,7 +93,7 @@ struct WriteRecoveryTests {
         moved: Bool = false, staged: Bool = true, movingCopy: Bool = false
     ) -> ReplaceJournalEntry {
         ReplaceJournalEntry(
-            id: id, stagingPath: stagingPath ?? root + "/.\(id).txt.filetrail-00000000",
+            id: id, stagingPath: stagingPath ?? root + "/.\(id).txt.browsey-00000000",
             finalPath: finalPath ?? root + "/\(id).txt", sourcePath: sourcePath ?? root + "/source/\(id).txt",
             moved: moved, staged: staged, movingCopy: movingCopy)
     }
@@ -129,7 +129,7 @@ struct WriteRecoveryTests {
             #expect(report.notices.count == 1)
             #expect(
                 report.notices.first?.contains(
-                    "\u{201C}failing.txt\u{201D} is still under the hidden name \u{201C}.failing.txt.filetrail-00000000\u{201D} in \u{201C}\(root)\u{201D}."
+                    "\u{201C}failing.txt\u{201D} is still under the hidden name \u{201C}.failing.txt.browsey-00000000\u{201D} in \u{201C}\(root)\u{201D}."
                 ) == true)
         }
     }
@@ -139,10 +139,10 @@ struct WriteRecoveryTests {
     @Test func keepsAnEntryWhoseHiddenItemCantBeReachedAndSaysWhereItWaits() throws {
         try withJournal { root, journal in
             let unreachable = createEntry(
-                root, "unreachable", stagingPath: "/Volumes/BrowseyNotConnected/.moved.filetrail-00000001",
+                root, "unreachable", stagingPath: "/Volumes/BrowseyNotConnected/.moved.browsey-00000001",
                 finalPath: "/Volumes/BrowseyNotConnected/report.txt", moved: true)
             let unfinishedCopy = createEntry(
-                root, "copy", stagingPath: "/Volumes/BrowseyNotConnected/.copy.filetrail-00000002")
+                root, "copy", stagingPath: "/Volumes/BrowseyNotConnected/.copy.browsey-00000002")
             try journal.add(.replace(unreachable))
             try journal.add(.replace(unfinishedCopy))
 
@@ -151,7 +151,7 @@ struct WriteRecoveryTests {
             // Only the moved item: an unfinished copy's original is in place.
             #expect(
                 report.notices == [
-                    "\u{201C}report.txt\u{201D} was being moved onto \u{201C}BrowseyNotConnected\u{201D}, which isn’t connected. Connect it and File Trail puts \u{201C}report.txt\u{201D} in place; until then it is under the hidden name \u{201C}.moved.filetrail-00000001\u{201D} there."
+                    "\u{201C}report.txt\u{201D} was being moved onto \u{201C}BrowseyNotConnected\u{201D}, which isn’t connected. Connect it and Browsey puts \u{201C}report.txt\u{201D} in place; until then it is under the hidden name \u{201C}.moved.browsey-00000001\u{201D} there."
                 ])
             #expect(journal.entries() == [.replace(unreachable), .replace(unfinishedCopy)])
         }
@@ -409,7 +409,7 @@ struct WriteRecoveryTests {
             try Disk.write(source + "/F/a.txt", "a")
             try Disk.write(root + "/dst/F/a.txt", "a")
             let entry = createEntry(
-                root, "move", stagingPath: root + "/dst/.F.filetrail-00000000", finalPath: root + "/dst/F",
+                root, "move", stagingPath: root + "/dst/.F.browsey-00000000", finalPath: root + "/dst/F",
                 sourcePath: source + "/F", staged: true, movingCopy: true)
             try journal.add(.replace(entry))
             let log = RecordingLogger()
@@ -431,7 +431,7 @@ struct WriteRecoveryTests {
             #expect(
                 reports.map(\.notices) == [
                     [
-                        "\u{201C}F\u{201D} was being moved when File Trail stopped. It is in \u{201C}dst\u{201D} now, and what was left of the original is still in \u{201C}src\u{201D}, perhaps not all of it."
+                        "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and what was left of the original is still in \u{201C}src\u{201D}, perhaps not all of it."
                     ]
                 ])
             #expect(journal.entries().isEmpty)
@@ -442,12 +442,12 @@ struct WriteRecoveryTests {
     @Test func aRenameOfSeveralPutBackOnARetryIsTold() throws {
         try withJournal { root, journal in
             let folder = root + "/trip"
-            try Disk.write(folder + "/.filetrail-rename-aaaaaaaaaaaa", "a")
+            try Disk.write(folder + "/.browsey-rename-aaaaaaaaaaaa", "a")
             let entry = BatchRenameJournalEntry(
                 id: "rename",
                 items: [
                     .init(
-                        temporaryPath: folder + "/.filetrail-rename-aaaaaaaaaaaa", originalPath: folder + "/a.jpg",
+                        temporaryPath: folder + "/.browsey-rename-aaaaaaaaaaaa", originalPath: folder + "/a.jpg",
                         newPath: folder + "/b.jpg")
                 ])
             try journal.add(.batchRename(entry))
@@ -468,7 +468,7 @@ struct WriteRecoveryTests {
             #expect(
                 reports.map(\.notices) == [
                     [
-                        "A rename of several items was cut short when File Trail stopped. \u{201C}a.jpg\u{201D} is back under its old name."
+                        "A rename of several items was cut short when Browsey stopped. \u{201C}a.jpg\u{201D} is back under its old name."
                     ]
                 ])
             #expect(Disk.list(folder) == ["a.jpg"])
@@ -480,7 +480,7 @@ struct WriteRecoveryTests {
     @Test func keepsAMovesEntryWhenItsPlaceCantBeRead() throws {
         try withJournal { root, journal in
             let entry = createEntry(
-                root, "move", stagingPath: root + "/.F.filetrail-00000000", finalPath: root + "/F",
+                root, "move", stagingPath: root + "/.F.browsey-00000000", finalPath: root + "/F",
                 sourcePath: root + "/src/F", staged: true, movingCopy: true)
             try journal.add(.replace(entry))
             let fileSystem = TestFileSystem()
@@ -508,7 +508,7 @@ struct WriteRecoveryTests {
 
             #expect(report == RecoveryReport())
             #expect(Disk.read(finished.finalPath) == "new contents")
-            #expect(log.errors.map(\.message) == ["[filetrail] couldn't update the write journal"])
+            #expect(log.errors.map(\.message) == ["[browsey] couldn't update the write journal"])
         }
     }
 
@@ -516,12 +516,12 @@ struct WriteRecoveryTests {
     // removed; an item of another name stays.
     @Test func removesThePartOfALargeFileLeftByACrashAndNothingElse() throws {
         try withJournal { root, journal in
-            let partial = root + "/.movie.mov.filetrail-0a1b2c3d"
+            let partial = root + "/.movie.mov.browsey-0a1b2c3d"
             try Disk.write(partial, "part of it")
             let notOurs = root + "/notes.txt"
             try Disk.write(notOurs, "someone's notes")
             for (id, partialPath) in [
-                ("partial", partial), ("not-ours", notOurs), ("gone", root + "/.gone.mov.filetrail-11111111"),
+                ("partial", partial), ("not-ours", notOurs), ("gone", root + "/.gone.mov.browsey-11111111"),
             ] {
                 try journal.add(
                     .partialFile(PartialFileJournalEntry(id: id, partialPath: partialPath, finalPath: root + "/" + id)))
@@ -533,13 +533,13 @@ struct WriteRecoveryTests {
             #expect(Disk.list(root) == ["notes.txt", "replace-journal.json"])
             #expect(journal.entries().isEmpty)
             // Kept for a later try when its disk can't be read.
-            let unreachable = root + "/gone-disk/.big.filetrail-22222222"
+            let unreachable = root + "/gone-disk/.big.browsey-22222222"
             try journal.add(.partialFile(PartialFileJournalEntry(id: "away", partialPath: unreachable, finalPath: "x")))
             _ = recoverWrites(journal, NativeWriteFileSystem(), logger: log.logger)
             #expect(ids(journal) == ["away"])
             #expect(
                 log.infos.contains {
-                    $0.message == "[filetrail] an interrupted copy wasn't removed"
+                    $0.message == "[browsey] an interrupted copy wasn't removed"
                         && $0.details["partialPath"] == unreachable
                 })
         }
@@ -548,7 +548,7 @@ struct WriteRecoveryTests {
     // A copy of a locked file is locked as it is finished, before it takes its name.
     @Test func removesALockedPartOfALargeFile() throws {
         try withJournal { root, journal in
-            let partial = root + "/.movie.mov.filetrail-0a1b2c3d"
+            let partial = root + "/.movie.mov.browsey-0a1b2c3d"
             try Disk.write(partial, "all of it")
             Disk.lock(partial)
             try journal.add(.partialFile(PartialFileJournalEntry(id: "p", partialPath: partial, finalPath: "x")))
@@ -570,7 +570,7 @@ struct WriteRecoveryTests {
             folder += ",\"stagingId\":{\"dev\":1,\"ino\":2},\"stagingBornMs\":3}"
             try Disk.write(
                 filePath,
-                "[\(folder),{\"kind\":\"partial_file\",\"id\":\"p\",\"partialPath\":\"/a/.b.filetrail-00000000\",\"finalPath\":\"/a/b\",\"folderBornMs\":3}]"
+                "[\(folder),{\"kind\":\"partial_file\",\"id\":\"p\",\"partialPath\":\"/a/.b.browsey-00000000\",\"finalPath\":\"/a/b\",\"folderBornMs\":3}]"
             )
 
             let journal = FileWriteJournal.open(filePath)
@@ -587,7 +587,7 @@ struct WriteRecoveryTests {
             let old = JournalJSON.object(WriteJournalEntry.replace(createEntry(root, "old")).jsonObject)
             try Disk.write(
                 filePath,
-                "[\(old),{\"kind\":\"partial_file\",\"id\":\"p\",\"partialPath\":\"/a/.b.filetrail-00000000\",\"finalPath\":\"/a/b\"},{\"kind\":\"partial_file\",\"id\":\"broken\"},{\"kind\":\"something_newer\",\"id\":\"n\",\"finalPath\":\"/x\"}]"
+                "[\(old),{\"kind\":\"partial_file\",\"id\":\"p\",\"partialPath\":\"/a/.b.browsey-00000000\",\"finalPath\":\"/a/b\"},{\"kind\":\"partial_file\",\"id\":\"broken\"},{\"kind\":\"something_newer\",\"id\":\"n\",\"finalPath\":\"/x\"}]"
             )
 
             #expect(ids(FileWriteJournal.open(filePath)) == ["old", "p"])

@@ -1,6 +1,6 @@
 import BrowseyFoundation
 import BrowseyTestSupport
-// Searches run by File Trail's own walk of the disk, on real folders: the golden results on the scratch tree and the
+// Searches run by Browsey's own walk of the disk, on real folders: the golden results on the scratch tree and the
 // fixtures, hidden items, Plain Text as the filters match, the limit, Stop, quitting, and what a search says when it
 // can't run.
 import Darwin
@@ -467,7 +467,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
         defer { runtime.close() }
         // Matches nothing, so the walk goes through the system library, some tenths of a second of work.
         let started = runtime.startSearch(
-            SearchRequest(rootPath: "/System/Library", query: "filetrail-stop-test-\(UUID())"))
+            SearchRequest(rootPath: "/System/Library", query: "browsey-stop-test-\(UUID())"))
         #expect(runtime.walksRunning == 1)
         runtime.cancelSearch(jobId: started.jobId)
         #expect(try runtime.getUpdate(jobId: started.jobId, cursor: 0).status == .cancelled)
@@ -480,7 +480,7 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
     @Test func quittingStopsEverySearchAndForgetsThem() async throws {
         let runtime = WalkSearchRuntime()
         let jobs = (0..<3).map { _ in
-            runtime.startSearch(SearchRequest(rootPath: "/System/Library", query: "filetrail-quit-test-\(UUID())"))
+            runtime.startSearch(SearchRequest(rootPath: "/System/Library", query: "browsey-quit-test-\(UUID())"))
         }
         #expect(runtime.walksRunning == 3)
         runtime.close()

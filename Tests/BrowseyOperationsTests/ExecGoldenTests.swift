@@ -148,7 +148,7 @@ struct ExecGoldenTests {
     @Test func normalizationMapsPlacesHiddenNamesIdsAndDates() throws {
         let places = try ExecPlaces.make(for: emptyScenario)
         defer { places.remove() }
-        let staging = places.root + "/d/.f.filetrail-0a1b2c3d"
+        let staging = places.root + "/d/.f.browsey-0a1b2c3d"
         let raw: JSONValue = .object([
             "events": .array([
                 .object([
@@ -176,18 +176,18 @@ struct ExecGoldenTests {
                     "“f” is still in “\(places.root.replacingOccurrences(of: "/private/var/", with: "/var/"))/d”."),
             ]),
             "after": .array([
-                .object(["path": .string("d/.f.filetrail-0a1b2c3d")]), .object(["path": .string("d/a")]),
+                .object(["path": .string("d/.f.browsey-0a1b2c3d")]), .object(["path": .string("d/a")]),
             ]),
         ])
         let normalized = ExecNormalize.outcome(raw, places: places.tokens)
         let expected: JSONValue = .object([
-            "after": .array([.object(["path": .string("d/.f.filetrail-~1")]), .object(["path": .string("d/a")])]),
+            "after": .array([.object(["path": .string("d/.f.browsey-~1")]), .object(["path": .string("d/a")])]),
             "events": .array([
                 .object([
                     "kind": .string("journal"),
                     "entries": .array([
                         .object([
-                            "id": .string("journal-1"), "stagingPath": .string("$ROOT/d/.f.filetrail-~1"),
+                            "id": .string("journal-1"), "stagingPath": .string("$ROOT/d/.f.browsey-~1"),
                             "finalPath": .string("$ROOT/d/f"),
                         ])
                     ]),

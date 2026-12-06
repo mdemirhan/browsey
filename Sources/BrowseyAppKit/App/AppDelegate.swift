@@ -92,7 +92,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             })
         let launchArguments = arguments.filter { !flagValues.contains($0) }
         let home = DiskPath.home.string
-        // The folder File Trail was launched with, by its path as the disk spells it, which is how the tabs kept from
+        // The folder Browsey was launched with, by its path as the disk spells it, which is how the tabs kept from
         // the last run spell theirs: it is looked for among them. The disk is asked here, where it was just asked
         // whether the folder is there, before any window is open.
         let requested = LaunchContext.resolveStartupFolderPath(
@@ -114,12 +114,12 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             let start = requested
         #endif
 
-        // The windows open as they were at quit; the folder File Trail was launched with goes to the one in front.
+        // The windows open as they were at quit; the folder Browsey was launched with goes to the one in front.
         // A scenario that starts on the home folder starts as a launch with no folder does.
         explorerWindows.openStartupWindows(
             folder: requested == nil && start.map { samePath($0, home) } == true ? nil : start)
         writeOperations?.showStartupNotices()
-        // Items File Trail was launched to open go to the window in front.
+        // Items Browsey was launched to open go to the window in front.
         openFiles.startupWindowsOpened()
         if let bundleID = Bundle.main.bundleIdentifier {
             secondInstanceObserver = SecondInstance.listen(bundleID: bundleID) { [weak self] in
@@ -156,7 +156,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         arguments.firstIndex(of: flag).flatMap { arguments.indices.contains($0 + 1) ? arguments[$0 + 1] : nil }
     }
 
-    /// One File Trail runs at a time: LaunchServices keeps it so for the bundle, and a copy started by hand hands over to
+    /// One Browsey runs at a time: LaunchServices keeps it so for the bundle, and a copy started by hand hands over to
     /// the one running. The second launch ignores its arguments and only brings a window forward, restoring or opening
     /// one if it has to (`SecondInstance`).
     private func handOverToRunningInstance(_ arguments: [String]) -> Bool {
@@ -175,11 +175,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A folder no earlier run used: a process number comes round again, and the state left under it would bring back
     /// that run's windows.
     static func drivenUserDataDirectory() -> URL {
-        FileManager.default.temporaryDirectory.appendingPathComponent("filetrail-driven-\(UUID().uuidString)")
+        FileManager.default.temporaryDirectory.appendingPathComponent("browsey-driven-\(UUID().uuidString)")
     }
 
     /// A run driven by a script (automation, a snapshot): it starts from nothing, not from the windows of
-    /// the last, and runs beside a File Trail already open instead of handing over to it.
+    /// the last, and runs beside a Browsey already open instead of handing over to it.
     static let drivenRunFlags: Set<String> = [
         "--automation", "--snapshot",
     ]
@@ -206,17 +206,17 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 LaunchContext.launchFlagPath(given, currentDirectory: currentDirectory) == nil
             else { continue }
             return LaunchPathProblem(
-                title: "File Trail can\u{2019}t use \u{201C}\(given)\u{201D} for \(flag)",
+                title: "Browsey can\u{2019}t use \u{201C}\(given)\u{201D} for \(flag)",
                 detail:
-                    "A relative path is taken from the folder File Trail was started in, and open starts it in /. "
+                    "A relative path is taken from the folder Browsey was started in, and open starts it in /. "
                     + "Give a full path, such as \"$PWD/\(given)\".")
         }
         if value(after: "--automation", in: arguments) != nil, value(after: "--out", in: arguments) == nil,
             currentDirectory == "/"
         {
             return LaunchPathProblem(
-                title: "File Trail can\u{2019}t write the report of --automation in /",
-                detail: "Give --out a full path: open starts File Trail in /, where the report would go without it.")
+                title: "Browsey can\u{2019}t write the report of --automation in /",
+                detail: "Give --out a full path: open starts Browsey in /, where the report would go without it.")
         }
         return nil
     }
@@ -262,7 +262,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             guard let folder = Self.userDataFolder(named, currentDirectory: currentDirectory) else {
                 Self.stopAtLaunch(
                     LaunchPathProblem(
-                        title: "File Trail can\u{2019}t use the data folder \u{201C}\(named)\u{201D}",
+                        title: "Browsey can\u{2019}t use the data folder \u{201C}\(named)\u{201D}",
                         detail: "It can\u{2019}t be made or written. Give --user-data-dir a folder that can be written."
                     ),
                     driven: driven)
@@ -277,7 +277,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // The full version says how far past a release a build is (macOS's own number shows only the release before).
         let info = Bundle.main.infoDictionary
         logger.info(
-            "[filetrail] app start",
+            "[browsey] app start",
             .context([
                 "pid": .number(Double(ProcessInfo.processInfo.processIdentifier)),
                 "version": .string(BuildInfo.version(from: info) ?? BuildInfo.fallbackVersion),
@@ -287,7 +287,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 "debugEnabled": .bool(logger.isDebugEnabled),
             ]))
         store = AppStateStore(filePath: AppStatePaths.appState(in: userData).path)
-        quit.hooks.log = { [weak logger] message in logger?.info(.text("[filetrail] \(message)")) }
+        quit.hooks.log = { [weak logger] message in logger?.info(.text("[browsey] \(message)")) }
     }
 
     private func startServices() {
@@ -365,7 +365,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.folderWatches?.stopAll()
             // No search goes on walking the disk while the app quits.
             SearchRuntime.shared.close()
-            self?.logger?.info("[filetrail] app stop", .context(["phase": .string("before-quit")]))
+            self?.logger?.info("[browsey] app stop", .context(["phase": .string("before-quit")]))
             self?.logger?.flush()
         }
         quit.hooks.showStopQuestion = { question, parent in await StopQuestionAlert.show(question, parent: parent) }
@@ -458,7 +458,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// window minimized the one in front comes back, even into the app's icon, where AppKit counts it as visible.
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         logger?.info(
-            "[filetrail] app activate",
+            "[browsey] app activate",
             .context([
                 "explorerWindowCount": .number(Double(host.windows.count)),
                 "explorerWindowOnScreen": .bool(host.windows.hasOneOnScreen), "hasVisibleWindows": .bool(flag),
@@ -493,16 +493,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     // MARK: Files from Finder
 
-    /// An item opened with File Trail from Finder (Open With), a drop on the Dock icon or `open -a "File Trail" <path>`: a
-    /// disk image opens as one opened in File Trail does, a folder opens in a new tab, and any other item is selected in
-    /// its folder in a new tab. macOS sends it before the windows are open when it launches File Trail to open it: it
+    /// An item opened with Browsey from Finder (Open With), a drop on the Dock icon or `open -a "Browsey" <path>`: a
+    /// disk image opens as one opened in Browsey does, a folder opens in a new tab, and any other item is selected in
+    /// its folder in a new tab. macOS sends it before the windows are open when it launches Browsey to open it: it
     /// waits for them.
     public func application(_ application: NSApplication, open urls: [URL]) {
         let taken = openFiles.open(Self.paths(ofOpened: urls))
         Task { [weak self] in
             for request in await taken.value {
                 self?.logger?.info(
-                    "[filetrail] open file",
+                    "[browsey] open file",
                     .context(["path": .string(request.path), "kind": .string(request.kind.rawValue)]))
             }
         }
@@ -514,7 +514,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         urls.compactMap { DiskPath(urlSpelling: $0)?.string }
     }
 
-    /// What File Trail does with the item another app opens, or it was launched to open, at `path`; nil for one that
+    /// What Browsey does with the item another app opens, or it was launched to open, at `path`; nil for one that
     /// isn't there. The item is named as its disk has it (`DiskPath.itemAsOnDisk`), a link not followed: the system's
     /// URL may spell an accent the other way, and the item is found among its folder's rows, and opened or written to
     /// from there, byte for byte. It looks at the disk, so it is asked off the main thread (`OpenFileEntryPoint`).

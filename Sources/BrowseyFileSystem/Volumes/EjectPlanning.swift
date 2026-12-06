@@ -110,7 +110,7 @@ public enum EjectPlanning {
             return EjectNotice(
                 title: title, message: "The \(kind) didn\u{2019}t answer in time. Try again in a moment.")
         case EPERM, EACCES:
-            return EjectNotice(title: title, message: "macOS didn\u{2019}t allow File Trail to eject it.")
+            return EjectNotice(title: title, message: "macOS didn\u{2019}t allow Browsey to eject it.")
         case let errnum?:
             return EjectNotice(
                 title: title, message: "An unexpected error occurred (\(Errno.nameOrUnknown(of: errnum))).")

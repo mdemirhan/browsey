@@ -98,7 +98,7 @@
                 #expect(await waitUntil { NodePath.basename(other.folderPath) == "Gamma" })
                 #expect(NSApp.keyWindow == nil)
                 #expect(harness.windows.front === other)
-                let scratch = try TemporaryDirectory.shallow(prefix: "filetrail-steps")
+                let scratch = try TemporaryDirectory.shallow(prefix: "browsey-steps")
                 defer { scratch.remove() }
                 let steps = try runner("", tab: tab, in: scratch)
 
@@ -158,7 +158,7 @@
                 harness.layout(tab)
                 #expect(await waitUntil { tab.content.isReadingDetails })
                 let shown = try #require(tab.content.entries.first?.path)
-                let scratch = try TemporaryDirectory.shallow(prefix: "filetrail-steps")
+                let scratch = try TemporaryDirectory.shallow(prefix: "browsey-steps")
                 defer { scratch.remove() }
                 let steps = try runner("", tab: tab, in: scratch)
                 var settled = false
@@ -215,7 +215,7 @@
                 #expect(tab.content.container(for: .empty(text: ContentStateText.noFolder)))
                 #expect(tab.shownFolderPath.isEmpty)
                 #expect(ExplorerToolbar.title(of: tab).isEmpty)
-                #expect(tab.window?.title == "File Trail")
+                #expect(tab.window?.title == "Browsey")
                 let bar = tab.content.contentShell.pathBarRow
                 #expect(bar.pathBar.segments.map(\.label) == ["No folder selected"])
                 tab.reload()
@@ -292,7 +292,7 @@
                 tab.go(to: URL(fileURLWithPath: tab.folderPath).appendingPathComponent("folder-59").path)
                 #expect(await waitUntil { sidebar.model.selected?.filesystemPath?.hasSuffix("folder-59") == true })
                 harness.layout(tab)
-                let scratch = try TemporaryDirectory.shallow(prefix: "filetrail-steps")
+                let scratch = try TemporaryDirectory.shallow(prefix: "browsey-steps")
                 defer { scratch.remove() }
                 let steps = try runner(
                     #"{"step": "window", "width": 760, "height": 520}, "#

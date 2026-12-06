@@ -1,6 +1,6 @@
 # Folder sizes
 
-The plan, now built, for how File Trail measures folders: what asks for a measurement, in what order measurements run, what stops one, what each view shows while it waits, runs, ends or fails, and how long a size stays true.
+The plan, now built, for how Browsey measures folders: what asks for a measurement, in what order measurements run, what stops one, what each view shows while it waits, runs, ends or fails, and how long a size stays true.
 Today's behavior grew one fix at a time;
 this puts it in one place, says where it falls short, and proposes one set of rules.
 The owner answered its questions on 2026-11-16 and 2026-11-17 ("Decisions" below);

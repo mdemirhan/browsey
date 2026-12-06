@@ -177,7 +177,7 @@ public enum ShortcutSettingsText {
         case .needsModifier: return "The list already uses \(keys). Add ⌘, ⌃ or ⌥ to use it as a shortcut."
         case .fixedCommand(let command): return "\(keys) is always \(label(command)). Choose another key."
         case .cancelsDialogs: return "\(keys) cancels dialogs, as Esc does. Choose another key."
-        case .macOS: return "macOS uses \(keys) itself, so File Trail never sees it. Choose another key."
+        case .macOS: return "macOS uses \(keys) itself, so Browsey never sees it. Choose another key."
         }
     }
 

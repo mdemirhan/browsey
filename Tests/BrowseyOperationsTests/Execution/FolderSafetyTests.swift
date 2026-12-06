@@ -46,7 +46,7 @@ struct FolderSafetyTests {
 
     @Test func removesAStagedCopyEvenWhenFoldersInsideItAreReadOnly() throws {
         try withTemporaryDirectory { root in
-            let staged = root.path + "/.module.filetrail-0000"
+            let staged = root.path + "/.module.browsey-0000"
             try Disk.write(staged + "/inner/f.txt", "f")
             Disk.chmod(staged + "/inner", 0o555)
             Disk.chmod(staged, 0o555)

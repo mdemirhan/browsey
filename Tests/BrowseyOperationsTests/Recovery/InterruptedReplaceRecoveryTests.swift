@@ -10,7 +10,7 @@ struct RecoveringInterruptedReplacesTests {
     private func withPlaces(_ body: (String) throws -> Void) throws {
         try withTemporaryDirectory { root in
             defer {
-                Disk.chmod(root.path + "/dst/.module.filetrail-00001234/inner", 0o755)
+                Disk.chmod(root.path + "/dst/.module.browsey-00001234/inner", 0o755)
             }
             try Disk.makeDirectories(root.path + "/src")
             try Disk.makeDirectories(root.path + "/dst")
@@ -23,7 +23,7 @@ struct RecoveringInterruptedReplacesTests {
         moved: Bool = false, staged: Bool = false
     ) -> ReplaceJournalEntry {
         ReplaceJournalEntry(
-            id: id, stagingPath: stagingPath ?? root + "/dst/.report.txt.filetrail-00001234",
+            id: id, stagingPath: stagingPath ?? root + "/dst/.report.txt.browsey-00001234",
             finalPath: finalPath ?? root + "/dst/report.txt", sourcePath: root + "/src/report.txt", moved: moved,
             staged: staged)
     }
@@ -124,7 +124,7 @@ struct RecoveringInterruptedReplacesTests {
     @Test func removesAnUnfinishedCopyAndLeavesTheOldItemAlone() throws {
         try withPlaces { root in
             let interrupted = entry(
-                root, stagingPath: root + "/dst/.module.filetrail-00001234", finalPath: root + "/dst/module")
+                root, stagingPath: root + "/dst/.module.browsey-00001234", finalPath: root + "/dst/module")
             try Disk.makeDirectories(interrupted.stagingPath + "/inner")
             Disk.chmod(interrupted.stagingPath + "/inner", 0o555)
             try Disk.makeDirectories(interrupted.finalPath)
@@ -164,7 +164,7 @@ struct RecoveringInterruptedReplacesTests {
             let stuck = entry(root, id: "stuck", moved: true, staged: true)
             try Disk.write(stuck.stagingPath, "moved")
             let fine = entry(
-                root, id: "fine", stagingPath: root + "/dst/.other.txt.filetrail-00001234",
+                root, id: "fine", stagingPath: root + "/dst/.other.txt.browsey-00001234",
                 finalPath: root + "/dst/other.txt")
             let fileSystem = TestFileSystem()
             fileSystem.renameExclusiveImpl = { _, _ in

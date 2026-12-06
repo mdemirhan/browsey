@@ -649,7 +649,7 @@ struct SidebarTreeOptionsTests {
 
     @Test @MainActor func aTrailTooLongKeepsTheFolderItOpensWhole() {
         let trail = SidebarTrailView()
-        trail.names = ["Developer", "filetrail", "Sources", "BrowseyAppKit", "Sidebar"]
+        trail.names = ["Developer", "browsey", "Sources", "BrowseyAppKit", "Sidebar"]
         #expect(trail.shownText(in: 1000) == "\u{203A} \u{2026} \u{203A} BrowseyAppKit \u{203A} Sidebar")
         // Short of room, only the last name follows "…", before it is cut short.
         #expect(trail.shownText(in: 60) == "\u{203A} \u{2026} \u{203A} Sidebar")

@@ -66,7 +66,7 @@ final class UndoHistoryView: NSView {
         title.set("Undo History", font: ChromeColors.font(size: DesignTokens.typeScale.body, weight: 600))
         title.textColor = NSColor(palette.contextMenuText)
         subtitle.set(
-            "In every window, until File Trail quits", font: ChromeColors.font(size: DesignTokens.typeScale.small))
+            "In every window, until Browsey quits", font: ChromeColors.font(size: DesignTokens.typeScale.small))
         subtitle.textColor = NSColor(palette.contextMenuShortcut)
         fillList()
         needsLayout = true

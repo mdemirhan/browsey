@@ -148,7 +148,7 @@ struct ToolbarItemsTests {
         #expect(ToolbarItems.definition(.undo).shortcutCommand == .undo)
         #expect(ToolbarItems.definition(.redo).commandType == .redo)
         #expect(ToolbarItems.definition(.editSelection).tooltipLabel == "Edit in Text Editor")
-        #expect(ToolbarItems.definition(.help).tooltipLabel == "File Trail Help")
+        #expect(ToolbarItems.definition(.help).tooltipLabel == "Browsey Help")
         #expect(ToolbarItems.definition(.trashSelection).shortcutCommand == .trashSelection)
         #expect(ToolbarItems.definition(.copySelection).shortcutCommand == .copy)
     }

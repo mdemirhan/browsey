@@ -51,7 +51,7 @@ import Testing
             let accented = try place.file("na\u{EF}ve.txt")
             let plain = try place.file("plain.txt")
             let other = try place.file("other.txt")
-            let pasteboard = NSPasteboard(name: NSPasteboard.Name("filetrail-test-\(UUID().uuidString)"))
+            let pasteboard = NSPasteboard(name: NSPasteboard.Name("browsey-test-\(UUID().uuidString)"))
             defer { pasteboard.releaseGlobally() }
             pasteboard.clearContents()
             // The other app spells every path its own way, and names one file twice, once in each spelling.

@@ -37,7 +37,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     On one that doesn't, it is refused when the disk hasn't room for it, and otherwise written a piece at a time, so Stop ends it.
   - **Protected archives are refused for now**, with Archive Utility named.
   - **Opening an archive extracts it here**, several in one run, rather than handing it to Archive Utility;
-    only Open With hands it to an app, and File Trail doesn't list itself in Finder's Open With for archives.
+    only Open With hands it to an app, and Browsey doesn't list itself in Finder's Open With for archives.
     A folder or a package named as an archive is, opened with other items, is handed to the system like them.
     A link to an archive gives its items beside the link.
   - **A key held down extracts once**, as it mounts a disk image once.

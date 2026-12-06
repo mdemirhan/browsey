@@ -5,7 +5,7 @@ The + in the results bar, the chips and their editors this plan describes were r
 the walk and the condition model stand.
 Picture Size and Date Taken, which this plan lists, were taken out before release (2026-11-25, the same entry says why).
 A search can have **conditions** (kind, size, dates, tags, attributes, folders left out) beside the text typed.
-The mocks the owner agreed to are on the design canvas "File Trail search conditions" (https://claude.ai/artifact/8P6aB3jDuBnPG8ip4VunaS, private to the owner).
+The mocks the owner agreed to are on the design canvas "Browsey search conditions" (https://claude.ai/artifact/8P6aB3jDuBnPG8ip4VunaS, private to the owner).
 
 It is built on the search's own walk of the disk (done, 2026-11-24: "Search walks the disk itself" in [names-and-search.md](../decisions/names-and-search.md)).
 The walk reads a folder's entries with `readdir`, and an item's flag only once it matched, so a condition on what the entries don't hold (size, dates, tags, attributes) is a read of each item the text and the other conditions kept.

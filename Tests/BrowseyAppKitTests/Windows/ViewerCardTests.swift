@@ -45,7 +45,7 @@ extension ExplorerWindowlessTests {
                 fromPropertyList: [
                     "CFBundleShortVersionString": "3.2", "CFBundlePackageType": "APPL",
                     "CFBundleIdentifier":
-                        "com.example.filetrail-test-tool",
+                        "com.example.browsey-test-tool",
                 ], format: .xml, options: 0)
             try info.write(to: folder.appending("Tool.app/Contents/Info.plist"))
             try FileManager.default.createSymbolicLink(
@@ -256,7 +256,7 @@ extension ExplorerWindowlessTests {
 
         // Extract on an archive's card takes it apart beside it, as File ▸ Extract does.
         @Test func extractTakesTheArchiveApart() async throws {
-            let maker = try TemporaryDirectory(prefix: "filetrail-card-zip")
+            let maker = try TemporaryDirectory(prefix: "browsey-card-zip")
             defer { maker.remove() }
             try FileManager.default.createDirectory(atPath: "\(maker.path)/Box", withIntermediateDirectories: false)
             try FileManager.default.createDirectory(atPath: "\(maker.path)/Shown", withIntermediateDirectories: false)

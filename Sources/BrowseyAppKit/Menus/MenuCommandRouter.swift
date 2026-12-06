@@ -35,7 +35,7 @@ final class MenuCommandRouter: NSObject, NSMenuItemValidation {
     var onOpenSettings: (() -> Void)?
     /// Help's window, on a topic, opened from whichever window has the focus (Quick Reference).
     var onOpenHelp: ((HelpTopicID?) -> Void)?
-    /// File Trail Help: the guide on the web, in the browser.
+    /// Browsey Help: the guide on the web, in the browser.
     var onOpenOnlineHelp: (() -> Void)?
     /// A command chosen with no explorer window open (`ApplicationMenu.commandsWithoutExplorerWindow`).
     var onCommandWithoutExplorerWindow: ((AppCommand) -> Void)?

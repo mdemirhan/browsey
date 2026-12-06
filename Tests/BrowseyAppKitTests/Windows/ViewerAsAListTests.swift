@@ -37,7 +37,7 @@ extension ExplorerWindowlessTests {
             let info = try PropertyListSerialization.data(
                 fromPropertyList: [
                     "CFBundleShortVersionString": "3.2", "CFBundlePackageType": "APPL",
-                    "CFBundleIdentifier": "com.example.filetrail-test-tool",
+                    "CFBundleIdentifier": "com.example.browsey-test-tool",
                 ], format: .xml, options: 0)
             try info.write(to: folder.appending("Tool.app/Contents/Info.plist"))
             try FileManager.default.createSymbolicLink(

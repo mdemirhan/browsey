@@ -270,7 +270,7 @@ struct MovedFilesWrittenOutTests {
         }
         fileSystem.rmImpl = { path, recursive, force in
             // Nothing of the hidden copy can be removed.
-            if path.contains(".filetrail-") { throw MockWriteServiceFileSystem.error(EIO, path) }
+            if path.contains(".browsey-") { throw MockWriteServiceFileSystem.error(EIO, path) }
             try fileSystem.removeDirectly(path, recursive: recursive, force: force)
         }
 
@@ -286,7 +286,7 @@ struct MovedFilesWrittenOutTests {
         // What failed is where it was, in its folder; what was moved is only in its new place.
         #expect(list(fileSystem, "/source/dir") == ["new"])
         #expect(list(fileSystem, "/source/dir/new") == ["x.txt"])
-        #expect(list(fileSystem, "/target/dir").filter { !$0.contains(".filetrail-") }.sorted() == ["a.txt", "sub"])
+        #expect(list(fileSystem, "/target/dir").filter { !$0.contains(".browsey-") }.sorted() == ["a.txt", "sub"])
         #expect(list(fileSystem, "/target/dir/sub").sorted() == ["b.txt", "c.txt", "there.txt"])
     }
 

@@ -143,7 +143,7 @@ final class SettingsPageView: NSView {
 
         let behavior = section("Behavior")
         toggle(
-            behavior, "Reopen the last folder and tabs", "Otherwise File Trail opens one tab in your home folder.",
+            behavior, "Reopen the last folder and tabs", "Otherwise Browsey opens one tab in your home folder.",
             \.restoreSessionOnStartup)
         toggle(
             behavior, "Show notifications",

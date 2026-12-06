@@ -105,8 +105,8 @@ import Testing
 
     @Test func keepsAHandPickedTreeRootWhenTheLastVisitedFolderIsInsideIt() {
         let tab = single(
-            restore: true, last: "/Users/demo/projects/filetrail", favorite: nil, root: "/Users/demo/projects")
-        expect(tab, path: "/Users/demo/projects/filetrail", root: "/Users/demo/projects", favorite: nil)
+            restore: true, last: "/Users/demo/projects/browsey", favorite: nil, root: "/Users/demo/projects")
+        expect(tab, path: "/Users/demo/projects/browsey", root: "/Users/demo/projects", favorite: nil)
     }
 
     @Test func keepsAHandPickedTreeRootThatIsTheLastVisitedFolderItself() {
@@ -132,7 +132,7 @@ import Testing
 
     @Test func usesTheExplicitStartupFolderInsteadOfTheLastVisitedFolder() {
         let tab = single(
-            restore: true, last: "/Users/demo/projects/filetrail", favorite: "/Users/demo/projects/filetrail",
+            restore: true, last: "/Users/demo/projects/browsey", favorite: "/Users/demo/projects/browsey",
             root: "/Users/demo/projects", startupFolder: "/Applications")
         expect(tab, path: "/Applications", root: "/", favorite: nil)
     }
@@ -140,13 +140,13 @@ import Testing
     @Test func usesHomeAsTheTreeRootWhenTheExplicitStartupFolderIsInsideHome() {
         let tab = single(
             restore: false, last: nil, favorite: nil, root: "/Users/demo/projects",
-            startupFolder: "/Users/demo/src/filetrail")
-        expect(tab, path: "/Users/demo/src/filetrail", root: "/Users/demo", favorite: nil)
+            startupFolder: "/Users/demo/src/browsey")
+        expect(tab, path: "/Users/demo/src/browsey", root: "/Users/demo", favorite: nil)
     }
 
     @Test func startsAtHomeWhenTheLastSessionIsNotReopened() {
         let tab = single(
-            restore: false, last: "/Users/demo/projects/filetrail", favorite: "/Users/demo/projects/filetrail",
+            restore: false, last: "/Users/demo/projects/browsey", favorite: "/Users/demo/projects/browsey",
             root: "/Users/demo/projects")
         expect(tab, path: "/Users/demo", root: "/Users/demo", favorite: nil)
     }

@@ -83,7 +83,7 @@ import os
         }
     }
 
-    // What the app reads is forgotten when a window comes forward, so an app installed while File Trail was in the
+    // What the app reads is forgotten when a window comes forward, so an app installed while Browsey was in the
     // background shows.
     // Its own center: AppKit's views listen on the default one, and a test isn't on the main thread (a bundle crash).
     @Test func theAppsCatalogForgetsWhenAWindowComesForward() throws {
@@ -118,7 +118,7 @@ import os
 
     // Only refusals are tried, each with an app that isn't there: a change would reach every app on the Mac
     // running the tests.
-    private let missingApp = "/Applications/File Trail Test Missing.app"
+    private let missingApp = "/Applications/Browsey Test Missing.app"
 
     @Test func refusesToChangeWhatOpensFolders() async {
         let error = await #expect(throws: OpenWithCatalog.SetDefaultFailure.self) {

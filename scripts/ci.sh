@@ -10,6 +10,8 @@ cd "$(dirname "$0")/.."
 source scripts/lib/test-runs.sh
 # shellcheck source=lib/path-readbacks.sh
 source scripts/lib/path-readbacks.sh
+# shellcheck source=lib/old-name.sh
+source scripts/lib/old-name.sh
 # shellcheck source=lib/test-lock.sh
 source scripts/lib/test-lock.sh
 
@@ -390,6 +392,8 @@ format_out="$logs/.ci-format-summary"
     # No new path read back from a file URL (scripts/lib/path-readbacks.sh). Over all of Sources/ in every run, a
     # scoped or affected one too: it takes a tenth of a second, and its allow-list is checked whole.
     step url-paths '.' path_readbacks Sources scripts/lib/url-path-readbacks.txt
+    # The app's old name only in its history (scripts/lib/old-name.sh), over the whole repository in every run.
+    step old-name '.' old_name_check scripts/lib/old-name-allowed.txt
     if { [ -n "$scope" ] || [ "$affected" = 1 ]; } && ! changed_files | grep -qx '.swift-format'; then
         # A scoped or affected run lints only the Swift files the last commit changed and those changed since, new ones
         # included (`changed_files`); a full run, or a change to the lint's rules in .swift-format, lints everything.
@@ -485,7 +489,7 @@ passed="$(echo "$clean_log" | grep -E '^✔ Test run with' | grep -oE 'with [0-9
 failed_tests="$(echo "$clean_log" | grep -E '^✘ Test run with' | grep -oE 'with [0-9]+' | awk '{s += $2} END {print s + 0}')"
 echo "tests: $passed in passing runs, $failed_tests in failing runs" >>"$out"
 # Without the fixture trees the tests that read them are skipped, which a passing run would not show.
-fixtures="${BROWSEY_DEV_CACHE:-$HOME/Library/Caches/filetrail-dev}/fixtures"
+fixtures="${BROWSEY_DEV_CACHE:-$HOME/Library/Caches/browsey-dev}/fixtures"
 for tree in names lighthouse large; do
     if [ ! -f "$fixtures/$tree/.fixture-version" ]; then
         echo "note: the fixture trees aren't built ($fixtures/$tree is missing), so the tests that read them were skipped: run bun tools/fixtures/generate.ts" >>"$out"
@@ -501,7 +505,7 @@ rm -f "$format_out"
 if [ "$full" = 1 ]; then
     # The release build's output is in build-app.sh's own log: a warning there fails the step.
     app_check() {
-        scripts/build-app.sh release && test -d "build/File Trail.app/Contents/MacOS" || return 1
+        scripts/build-app.sh release && test -d "build/Browsey.app/Contents/MacOS" || return 1
         if grep -q 'warning:' build/logs/build-app.log; then
             sed $'s/\x1b\\[[0-9;]*m//g' build/logs/build-app.log | grep 'warning:'
             return 1

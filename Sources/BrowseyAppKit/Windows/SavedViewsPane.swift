@@ -35,7 +35,7 @@ final class SavedViewsPane: NSView, NSTableViewDataSource, NSTableViewDelegate, 
     private let removeAll = NSButton(title: "Remove All\u{2026}", target: nil, action: nil)
     private let newTabs = NSPopUpButton(frame: .zero, pullsDown: false)
     private(set) var rows: [Row] = []
-    private static let dragType = NSPasteboard.PasteboardType("com.filetrail.saved-view-row")
+    private static let dragType = NSPasteboard.PasteboardType("app.browsey.mac.saved-view-row")
 
     init(kind: Kind, host: ViewsWindowController) {
         self.kind = kind

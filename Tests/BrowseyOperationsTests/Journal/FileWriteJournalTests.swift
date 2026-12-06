@@ -10,7 +10,7 @@ struct FileWriteJournalTests {
     private func entry(_ directory: TemporaryDirectory, _ id: String, staged: Bool = true) -> WriteJournalEntry {
         .replace(
             ReplaceJournalEntry(
-                id: id, stagingPath: directory.path + "/.\(id).txt.filetrail-00000000",
+                id: id, stagingPath: directory.path + "/.\(id).txt.browsey-00000000",
                 finalPath: directory.path + "/\(id).txt", sourcePath: directory.path + "/source/\(id).txt",
                 moved: false, staged: staged))
     }
@@ -114,7 +114,7 @@ struct FileWriteJournalTests {
                 run.result?.items.map { [$0.status.rawValue, $0.error ?? ""] } == [
                     [
                         "failed",
-                        "File Trail couldn’t save its recovery information because the startup disk is full. Free some space there and try again.",
+                        "Browsey couldn’t save its recovery information because the startup disk is full. Free some space there and try again.",
                     ]
                 ])
             #expect(Disk.list(destination) == [])
@@ -134,7 +134,7 @@ struct FileWriteJournalTests {
             do {
                 try journal.add(entry(directory, "a"))
             } catch {
-                #expect(errorMessage(error) == "File Trail couldn’t save its recovery information.")
+                #expect(errorMessage(error) == "Browsey couldn’t save its recovery information.")
             }
             // A temporary file that can't be made is the disk's own failure, said the same way.
             try Disk.makeDirectories(filePath + ".tmp")
@@ -142,7 +142,7 @@ struct FileWriteJournalTests {
                 try FileWriteJournal.open(filePath).add(entry(directory, "b"))
                 Issue.record("the write should have failed")
             } catch {
-                #expect(errorMessage(error) == "File Trail couldn’t save its recovery information.")
+                #expect(errorMessage(error) == "Browsey couldn’t save its recovery information.")
             }
         }
     }
@@ -179,14 +179,14 @@ struct FileWriteJournalTests {
             try journal.add(
                 .replace(
                     ReplaceJournalEntry(
-                        id: "0011223344556677", stagingPath: "/d/.f.filetrail-0a1b2c3d", finalPath: "/d/f",
+                        id: "0011223344556677", stagingPath: "/d/.f.browsey-0a1b2c3d", finalPath: "/d/f",
                         sourcePath: "/s/f", moved: false, staged: false, movingCopy: true)))
             try journal.add(
                 .partialFile(PartialFileJournalEntry(id: "8899aabbccddeeff", partialPath: "/d/.b", finalPath: "/d/b")))
 
             #expect(
                 Disk.read(filePath)
-                    == #"[{"id":"0011223344556677","stagingPath":"/d/.f.filetrail-0a1b2c3d","finalPath":"/d/f","sourcePath":"/s/f","moved":false,"staged":false,"movingCopy":true},{"kind":"partial_file","id":"8899aabbccddeeff","partialPath":"/d/.b","finalPath":"/d/b"}]"#
+                    == #"[{"id":"0011223344556677","stagingPath":"/d/.f.browsey-0a1b2c3d","finalPath":"/d/f","sourcePath":"/s/f","moved":false,"staged":false,"movingCopy":true},{"kind":"partial_file","id":"8899aabbccddeeff","partialPath":"/d/.b","finalPath":"/d/b"}]"#
             )
             #expect(FileWriteJournal.open(filePath).entries() == journal.entries())
         }
@@ -203,16 +203,16 @@ struct FileWriteJournalTests {
                         id: "0123456789abcdef",
                         items: [
                             .init(
-                                temporaryPath: "/d/.filetrail-rename-0a1b2c3d4e5f", originalPath: "/d/a",
+                                temporaryPath: "/d/.browsey-rename-0a1b2c3d4e5f", originalPath: "/d/a",
                                 newPath: "/d/b"),
                             .init(
-                                temporaryPath: "/d/.filetrail-rename-a0b1c2d3e4f5", originalPath: "/d/b",
+                                temporaryPath: "/d/.browsey-rename-a0b1c2d3e4f5", originalPath: "/d/b",
                                 newPath: "/d/a"),
                         ])))
 
             #expect(
                 Disk.read(filePath)
-                    == #"[{"kind":"batch_rename","id":"0123456789abcdef","items":[{"temporaryPath":"/d/.filetrail-rename-0a1b2c3d4e5f","originalPath":"/d/a","newPath":"/d/b"},{"temporaryPath":"/d/.filetrail-rename-a0b1c2d3e4f5","originalPath":"/d/b","newPath":"/d/a"}]}]"#
+                    == #"[{"kind":"batch_rename","id":"0123456789abcdef","items":[{"temporaryPath":"/d/.browsey-rename-0a1b2c3d4e5f","originalPath":"/d/a","newPath":"/d/b"},{"temporaryPath":"/d/.browsey-rename-a0b1c2d3e4f5","originalPath":"/d/b","newPath":"/d/a"}]}]"#
             )
             #expect(FileWriteJournal.open(filePath).entries() == journal.entries())
         }
@@ -227,7 +227,7 @@ struct FileWriteJournalTests {
             let name = "q\"b\\n\nr\rt\tc\u{01}u\u{1F}d\u{7F}e\u{301}\u{1F600}"
             let written = WriteJournalEntry.replace(
                 ReplaceJournalEntry(
-                    id: "1", stagingPath: "/d/.\(name).filetrail-0a1b2c3d", finalPath: "/d/\(name)",
+                    id: "1", stagingPath: "/d/.\(name).browsey-0a1b2c3d", finalPath: "/d/\(name)",
                     sourcePath: "/s/\(name)", moved: true, staged: true))
             let journal = FileWriteJournal.open(filePath)
             try journal.add(written)
@@ -242,7 +242,7 @@ struct FileWriteJournalTests {
                 return
             }
             for (back, path) in [
-                (entry.stagingPath, "/d/.\(name).filetrail-0a1b2c3d"), (entry.finalPath, "/d/\(name)"),
+                (entry.stagingPath, "/d/.\(name).browsey-0a1b2c3d"), (entry.finalPath, "/d/\(name)"),
                 (entry.sourcePath, "/s/\(name)"),
             ] {
                 #expect(Array(back.unicodeScalars) == Array(path.unicodeScalars))

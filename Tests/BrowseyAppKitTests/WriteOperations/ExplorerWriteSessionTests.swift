@@ -281,7 +281,7 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
         #expect(fixture.actions.refuseWhileBusy(.operation(.trash)))
         #expect(fixture.shown.map(\.0) == ["Couldn’t Move to Trash"])
         #expect(
-            fixture.shown.map(\.1) == ["File Trail is still working on other items. Try again when it has finished."])
+            fixture.shown.map(\.1) == ["Browsey is still working on other items. Try again when it has finished."])
         #expect(fixture.session.isWriteLocked)
 
         fixture.service.emit(pasteEvent(operationId, .completed))

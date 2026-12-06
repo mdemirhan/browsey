@@ -32,15 +32,15 @@ struct AppLoggerTests {
         try withLogFolder { _, path in
             let sink = RecordingSink()
             let logger = AppLogger(filePath: path, debugEnabled: false, sink: sink)
-            logger.info("[filetrail] app start", .context(["pid": .number(1234), "platform": .string("darwin")]))
-            logger.error("[filetrail] ipc directory:getSnapshot failed")
-            logger.warn("[filetrail] window stopped answering", .context(["windowId": .number(1)]))
+            logger.info("[browsey] app start", .context(["pid": .number(1234), "platform": .string("darwin")]))
+            logger.error("[browsey] ipc directory:getSnapshot failed")
+            logger.warn("[browsey] window stopped answering", .context(["windowId": .number(1)]))
             logger.flush()
 
             let raw = read(path)
-            #expect(raw.contains("INFO [filetrail] app start { pid: 1234, platform: 'darwin' }"))
-            #expect(raw.contains("ERROR [filetrail] ipc directory:getSnapshot failed"))
-            #expect(raw.contains("WARN [filetrail] window stopped answering { windowId: 1 }"))
+            #expect(raw.contains("INFO [browsey] app start { pid: 1234, platform: 'darwin' }"))
+            #expect(raw.contains("ERROR [browsey] ipc directory:getSnapshot failed"))
+            #expect(raw.contains("WARN [browsey] window stopped answering { windowId: 1 }"))
             #expect(sink.count(.info) == 1)
             #expect(sink.count(.error) == 1)
             #expect(sink.count(.warn) == 1)
@@ -51,12 +51,12 @@ struct AppLoggerTests {
         try withLogFolder { _, path in
             let sink = RecordingSink()
             let logger = AppLogger(filePath: path, debugEnabled: false, sink: sink)
-            logger.debug("[filetrail] tree:getChildren /Users/demo 180ms")
-            logger.info("[filetrail] app start")
+            logger.debug("[browsey] tree:getChildren /Users/demo 180ms")
+            logger.info("[browsey] app start")
             logger.flush()
 
             let raw = read(path)
-            #expect(raw.contains("INFO [filetrail] app start"))
+            #expect(raw.contains("INFO [browsey] app start"))
             #expect(!raw.contains("DEBUG"))
             #expect(sink.count(.debug) == 0)
         }
@@ -66,10 +66,10 @@ struct AppLoggerTests {
         try withLogFolder { _, path in
             let sink = RecordingSink()
             let logger = AppLogger(filePath: path, debugEnabled: true, sink: sink)
-            logger.debug("[filetrail] tree:getChildren /Users/demo 180ms")
+            logger.debug("[browsey] tree:getChildren /Users/demo 180ms")
             logger.flush()
 
-            #expect(read(path).contains("DEBUG [filetrail] tree:getChildren /Users/demo 180ms"))
+            #expect(read(path).contains("DEBUG [browsey] tree:getChildren /Users/demo 180ms"))
             #expect(sink.count(.debug) == 1)
         }
     }
@@ -77,9 +77,9 @@ struct AppLoggerTests {
     @Test func rotatesThePersistedAppLogWhenTheFileExceedsTheSizeLimit() throws {
         try withLogFolder { folder, path in
             let logger = AppLogger(filePath: path, maxBytes: 140, maxFiles: 3, sink: RecordingSink())
-            logger.info("[filetrail] first entry", .context(["path": .string("/Users/demo/first-long-path.txt")]))
-            logger.info("[filetrail] second entry", .context(["path": .string("/Users/demo/second-long-path.txt")]))
-            logger.info("[filetrail] third entry", .context(["path": .string("/Users/demo/third-long-path.txt")]))
+            logger.info("[browsey] first entry", .context(["path": .string("/Users/demo/first-long-path.txt")]))
+            logger.info("[browsey] second entry", .context(["path": .string("/Users/demo/second-long-path.txt")]))
+            logger.info("[browsey] third entry", .context(["path": .string("/Users/demo/third-long-path.txt")]))
             logger.flush()
 
             #expect(read(path).contains("third entry"))

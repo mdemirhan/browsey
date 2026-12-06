@@ -18,7 +18,7 @@ struct GoToBoxStateTests {
     }
 
     static let places: [Place] = [
-        place("/Users/demo/src/filetrail", "filetrail", 9),
+        place("/Users/demo/src/browsey", "browsey", 9),
         place("/Users/demo/Downloads", "Downloads", 4, favorite: true),
         place("/Users/demo/src/render-farm", "render-farm", 2),
         place("/Users/demo/Desktop", "Desktop", 0, favorite: true, visited: false),
@@ -31,10 +31,10 @@ struct GoToBoxStateTests {
         let state = GoToBoxState(places: Self.places)
         #expect(state.text.isEmpty)
         #expect(state.label == "Recent and favorite folders")
-        #expect(names(state) == ["filetrail", "Downloads", "render-farm", "Desktop"])
-        #expect(selected(state) == "filetrail")
+        #expect(names(state) == ["browsey", "Downloads", "render-farm", "Desktop"])
+        #expect(selected(state) == "browsey")
         #expect(state.rows.map(\.detail) == ["~/src", "~", "~/src", "~"])
-        #expect(state.submitValue == "/Users/demo/src/filetrail")
+        #expect(state.submitValue == "/Users/demo/src/browsey")
         #expect(state.hint == "⌘⌫ Removes from List")
     }
 
@@ -72,7 +72,7 @@ struct GoToBoxStateTests {
     // The folders in the folder on screen are found by name after the places, each once, said to be in this folder,
     // and can't be forgotten; none is listed before something is typed, and the folder they are in matches none.
     @Test func findsTheFoldersOfTheFolderOnScreenAfterThePlaces() {
-        let here = "/Users/demo/src/filetrail"
+        let here = "/Users/demo/src/browsey"
         var state = GoToBoxState(
             places: Self.places,
             subfolders: [
@@ -80,7 +80,7 @@ struct GoToBoxStateTests {
                 GoToCompletion(path: "\(here)/Sources", name: "Sources"),
                 GoToCompletion(path: "/Users/demo/Downloads", name: "Downloads"),
             ])
-        #expect(names(state) == ["filetrail", "Downloads", "render-farm", "Desktop"])
+        #expect(names(state) == ["browsey", "Downloads", "render-farm", "Desktop"])
         _ = state.setText("do")
         #expect(names(state) == ["Downloads", "Desktop", "Docs"])
         #expect(state.rows.last?.detail == GoToBoxState.inThisFolder)
@@ -89,15 +89,15 @@ struct GoToBoxStateTests {
         state.moveSelection(1)
         state.moveSelection(1)
         #expect(state.submitValue == "\(here)/Docs")
-        _ = state.setText("filetrail")
-        #expect(names(state) == ["filetrail"])
+        _ = state.setText("browsey")
+        #expect(names(state) == ["browsey"])
     }
 
     // ⌘⌫ forgets an opened folder, never a favorite that was never opened.
     @Test func forgetsTheSelectedOpenedFolderOnly() {
         var state = GoToBoxState(places: Self.places)
-        #expect(state.forgetKey() == .forget("/Users/demo/src/filetrail"))
-        state.forgetPlace("/Users/demo/src/filetrail")
+        #expect(state.forgetKey() == .forget("/Users/demo/src/browsey"))
+        state.forgetPlace("/Users/demo/src/browsey")
         #expect(names(state) == ["Downloads", "render-farm", "Desktop"])
         #expect(selected(state) == "Downloads")
         _ = state.setText("desk")
@@ -153,7 +153,7 @@ struct GoToBoxStateTests {
     // place in Move To starts one move, not two.
     @Test func doesNothingMoreWhileSubmitting() {
         var state = GoToBoxState(places: Self.places)
-        #expect(state.click(0) == .submit("/Users/demo/src/filetrail"))
+        #expect(state.click(0) == .submit("/Users/demo/src/browsey"))
         state.submitting = true
         #expect(state.click(0) == .none)
         #expect(state.pressReturn() == .none)
@@ -215,12 +215,12 @@ struct GoToBoxStateTests {
         state.moveSelection(1)
         #expect(state.text == "~/src/render-farm/")
         // Another place going leaves the row shown where it is.
-        state.setPlaces(Self.places.filter { $0.name != "filetrail" })
+        state.setPlaces(Self.places.filter { $0.name != "browsey" })
         #expect(state.isShowingRow)
         #expect(selected(state) == "render-farm")
         #expect(state.submitValue == "/Users/demo/src/render-farm")
         // Its own going lets go of it.
-        state.setPlaces(Self.places.filter { $0.name != "filetrail" && $0.name != "render-farm" })
+        state.setPlaces(Self.places.filter { $0.name != "browsey" && $0.name != "render-farm" })
         #expect(!state.isShowingRow)
         #expect(state.text.isEmpty)
         #expect(selected(state) == "Downloads")
@@ -241,7 +241,7 @@ struct GoToBoxStateTests {
     // Choosing a folder selects nothing until something is typed or ↓ is pressed.
     @Test func moveToSelectsNothingUntilTyped() {
         var state = GoToBoxState(places: Self.places, purpose: .chooseFolder)
-        #expect(names(state) == ["filetrail", "Downloads", "render-farm", "Desktop"])
+        #expect(names(state) == ["browsey", "Downloads", "render-farm", "Desktop"])
         #expect(state.selectedRow == nil)
         #expect(!state.canSubmit)
         #expect(state.pressReturn() == .none)
@@ -258,13 +258,13 @@ struct GoToBoxStateTests {
     @Test func typingGoesOnFromTheRowInTheField() {
         var state = GoToBoxState(places: Self.places, homePath: Self.home)
         _ = state.setText("src")
-        #expect(names(state) == ["filetrail", "render-farm"])
+        #expect(names(state) == ["browsey", "render-farm"])
         state.moveSelection(1)
         #expect(selected(state) == "render-farm")
         #expect(state.text == "~/src/render-farm/")
         #expect(state.isShowingRow)
         // The list stays as typed while the field shows the row.
-        #expect(names(state) == ["filetrail", "render-farm"])
+        #expect(names(state) == ["browsey", "render-farm"])
         #expect(state.setText("~/src/render-farm/sh") == .requestCompletions("~/src/render-farm/sh"))
         #expect(state.isPathMode)
         #expect(!state.isShowingRow)
@@ -358,10 +358,10 @@ struct GoToBoxStateTests {
     // ".", "..", "./…" and "../…" are paths from the folder on screen; "~" and "." and ".." are followed.
     @Test func resolvesPathsFromTheFolderOnScreen() {
         let home = Self.home
-        let here = "/Users/demo/src/filetrail"
+        let here = "/Users/demo/src/browsey"
         #expect(GoToBoxState.resolve("../", homePath: home, currentPath: here) == "/Users/demo/src/")
         #expect(
-            GoToBoxState.resolve("./Sources", homePath: home, currentPath: here) == "/Users/demo/src/filetrail/Sources")
+            GoToBoxState.resolve("./Sources", homePath: home, currentPath: here) == "/Users/demo/src/browsey/Sources")
         #expect(GoToBoxState.resolve(" .. ", homePath: home, currentPath: here) == "/Users/demo/src")
         #expect(GoToBoxState.resolve("~/a/../b/", homePath: home, currentPath: here) == "/Users/demo/b/")
         #expect(GoToBoxState.resolve("/../..", homePath: home, currentPath: here) == "/")
@@ -374,9 +374,9 @@ struct GoToBoxStateTests {
     @Test func aPointerSelectsOnlyOnceItMoved() {
         var state = GoToBoxState(places: Self.places)
         state.pointerMoved(over: 2, at: CGPoint(x: 10, y: 10))
-        #expect(selected(state) == "filetrail")
+        #expect(selected(state) == "browsey")
         state.pointerMoved(over: 2, at: CGPoint(x: 10, y: 10))
-        #expect(selected(state) == "filetrail")
+        #expect(selected(state) == "browsey")
         state.pointerMoved(over: 2, at: CGPoint(x: 11, y: 10))
         #expect(selected(state) == "render-farm")
     }

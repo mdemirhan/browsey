@@ -69,7 +69,7 @@ func node<T: Encodable>(_ value: T) -> JSONNode {
 
 /// A store on a file of its own, whose writes wait for flush().
 func makeStore(_ contents: String = #"{"preferences":{},"windows":[]}"#) throws -> AppStateStore {
-    let folder = try TemporaryDirectory.shallow(prefix: "filetrail-windows")
+    let folder = try TemporaryDirectory.shallow(prefix: "browsey-windows")
     let path = folder.appending("app-state.json").path
     try contents.write(toFile: path, atomically: true, encoding: .utf8)
     return AppStateStore(filePath: path, defaultTheme: .dark, timer: HeldStateTimer())

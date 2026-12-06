@@ -36,7 +36,7 @@ struct LargeFileJournalTests {
 
         #expect(seen.count == 1)
         let destination = try #require(seen.first?.destination)
-        #expect(destination.wholeMatch(of: /\/target\/\.movie\.mov\.filetrail-[0-9a-f]{8}/) != nil)
+        #expect(destination.wholeMatch(of: /\/target\/\.movie\.mov\.browsey-[0-9a-f]{8}/) != nil)
         #expect(seen.first?.entries.count == 1)
         if case .partialFile(let entry)? = seen.first?.entries.first {
             #expect(entry.id.wholeMatch(of: /[0-9a-f]{16}/) != nil)

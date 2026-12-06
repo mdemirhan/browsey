@@ -96,7 +96,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // Help opens from its commands: File Trail Help the guide on the web, Keyboard Shortcuts the Help window on its
+        // Help opens from its commands: Browsey Help the guide on the web, Keyboard Shortcuts the Help window on its
         // page. ? on its own is no command's key: in the list or the tree it is typed, as any other character is.
         @Test func helpOpensFromItsCommandsAndQuestionMarkIsTyped() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -506,7 +506,7 @@ extension ExplorerWindowlessTests {
         @Test(.restoresWindowSeams) func aTemplatesMenuItemMakesAFileFromIt() async throws {
             let window = try await WritingWindow.open()
             let tab = window.tab
-            let home = try TemporaryDirectory(prefix: "filetrail-templates")
+            let home = try TemporaryDirectory(prefix: "browsey-templates")
             let folder = home.path + "/Templates"
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: false)
             try "Dear reader".write(toFile: folder + "/Letter.txt", atomically: true, encoding: .utf8)

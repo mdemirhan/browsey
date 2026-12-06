@@ -5,7 +5,7 @@
 #   the README's: tools/capture/readme/*.json, into docs/screenshots (committed)
 #   --guide: the guide on the web's own, tools/capture/help/*.json, into build/help-shots, which isn't committed: only
 #   the site published to gh-pages holds them (scripts/help-site.sh), so main's history stays small
-# The app needs Screen Recording once: macOS asks, or allow "File Trail" in Privacy & Security. A scene with a sheet or a
+# The app needs Screen Recording once: macOS asks, or allow "Browsey" in Privacy & Security. A scene with a sheet or a
 # popover takes the screen as well, and macOS may ask again over the window: answer Allow and the picture is taken
 # again; a window still over it after two minutes fails the scene. Leave the Mac alone otherwise while it runs (about 2
 # minutes): the windows have to stay in front. A disk other than the startup disk shows in the
@@ -30,11 +30,11 @@ if [ "${1:-}" = --guide ]; then
 fi
 
 project=/Users/Shared/Lighthouse
-cache="${BROWSEY_DEV_CACHE:-$HOME/Library/Caches/filetrail-dev}"
+cache="${BROWSEY_DEV_CACHE:-$HOME/Library/Caches/browsey-dev}"
 fixture="$cache/fixtures/lighthouse/Lighthouse"
 out=build/readme-shots
 folder=build/readme-app
-app="$PWD/$folder/File Trail.app"
+app="$PWD/$folder/Browsey.app"
 home_root="$cache/readme-home"
 
 others="$(find /Volumes -mindepth 1 -maxdepth 1 ! -lname / 2>/dev/null || true)"
@@ -123,7 +123,7 @@ for scene in "${scenes[@]}"; do
     home="$home_root/demo"
     rm -rf "$home_root" "$out/$scene"
     mkdir -p "$out/$scene" "$home/Desktop" "$home/Documents" "$home/Downloads"
-    data="$home/Library/Application Support/com.filetrail.native"
+    data="$home/Library/Application Support/app.browsey.mac"
     mkdir -p "$data"
     python3 - "$project" "$data/visited-folders.json" tools/capture/readme/visited-folders.json "$scene" <<'PY'
 import datetime, json, sys

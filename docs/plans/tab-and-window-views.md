@@ -1,6 +1,6 @@
 # Tab Views and Window Views
 
-The plan for saved views of a tab and of a window, beside the folder's view File Trail already has.
+The plan for saved views of a tab and of a window, beside the folder's view Browsey already has.
 Workspaces are removed and rebuilt as window views.
 The design was worked out with the owner on 2026-11-21, with a mock of the menus, the sheets and the Views window;
 the decisions below are written into [decisions/windows-and-panes.md](../decisions/windows-and-panes.md) and [decisions/views.md](../decisions/views.md) in phase 0.
@@ -228,7 +228,7 @@ When an override ends (each one is a test):
 What doesn't end it: Refresh;
 Hidden Files;
 search results shown and closed again in the same folder (the folder's view comes back after search today, and so does the override);
-the folder renamed or moved in File Trail (the pane follows it, and so does the override);
+the folder renamed or moved in Browsey (the pane follows it, and so does the override);
 the folder's view saved, changed or removed from another tab (the override keeps covering what it covers, and the rest follows the new view).
 
 What doesn't carry it: Duplicate Pane, Duplicate Tab, Reopen Closed Tab, Move Tab to New Window, and a session saved at quit.
@@ -479,7 +479,7 @@ C2.
 - Tab view first into a folder covered from above (Apply to Subfolders): as with its own view.
 - Not used: the folder's view is ignored, and the status bar's symbol shows its new state with its tooltip.
 - Each way an override ends, one test each: a click into a folder, Back, Forward, Enclosing Folder, Go to Folder, a favorite, the tree, the folder moved to the Trash, each of the five Folder View commands, a hand change of a covered setting (that setting only ends; the others stay covered), another tab view applied.
-- Each way it doesn't end, one test each: Refresh, Hidden Files, search shown and closed, the folder renamed in File Trail, the folder moved in File Trail, the folder's view saved from another tab, removed from another tab, changed from another window.
+- Each way it doesn't end, one test each: Refresh, Hidden Files, search shown and closed, the folder renamed in Browsey, the folder moved in Browsey, the folder's view saved from another tab, removed from another tab, changed from another window.
 - Back into the folder after leaving: the folder's view shows (the override doesn't come back).
 - Into a folder inside it: that folder's own rules, no override.
 - Not carried: Duplicate Pane, Duplicate Tab, Reopen Closed Tab, Move Tab to New Window, and a quit and launch.

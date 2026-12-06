@@ -52,7 +52,7 @@ enum PreviewThumbnails {
         }
         let temporary =
             DiskPath(urlSpelling: FileManager.default.temporaryDirectory) ?? DiskPath(NSTemporaryDirectory())
-        return temporary.appending("filetrail-preview-facts-\(ProcessInfo.processInfo.processIdentifier)")
+        return temporary.appending("browsey-preview-facts-\(ProcessInfo.processInfo.processIdentifier)")
     }
 
     private static var diskCacheDirectory: DiskPath {
@@ -62,7 +62,7 @@ enum PreviewThumbnails {
         if Bundle.main.bundleIdentifier == AppStatePaths.bundleID { return AppStatePaths.previewsCache() }
         let temporary =
             DiskPath(urlSpelling: FileManager.default.temporaryDirectory) ?? DiskPath(NSTemporaryDirectory())
-        return temporary.appending("filetrail-previews-\(ProcessInfo.processInfo.processIdentifier)")
+        return temporary.appending("browsey-previews-\(ProcessInfo.processInfo.processIdentifier)")
     }
 
     /// The memory the previews may take now.

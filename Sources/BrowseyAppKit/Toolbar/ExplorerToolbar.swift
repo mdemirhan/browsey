@@ -132,13 +132,13 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
     /// The system's space is `topSeparator`: it ends one group of items and starts the next. A search item has the
     /// form it rests in: Search the field, Compact Search the magnifier button.
     static func identifier(_ id: ToolbarItemID) -> NSToolbarItem.Identifier {
-        id == .topSeparator ? .space : NSToolbarItem.Identifier("filetrail.toolbar.\(id.rawValue)")
+        id == .topSeparator ? .space : NSToolbarItem.Identifier("browsey.toolbar.\(id.rawValue)")
     }
 
     /// The other form of a search item, which the toolbar holds while it isn't resting: Search folded, Compact Search
     /// open.
     static func otherFormIdentifier(_ id: ToolbarItemID) -> NSToolbarItem.Identifier {
-        NSToolbarItem.Identifier("filetrail.toolbar.\(id.rawValue)\(id == .search ? foldedSuffix : openSuffix)")
+        NSToolbarItem.Identifier("browsey.toolbar.\(id.rawValue)\(id == .search ? foldedSuffix : openSuffix)")
     }
 
     private static let foldedSuffix = ".folded"
@@ -146,7 +146,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
 
     static func itemID(_ identifier: NSToolbarItem.Identifier) -> ToolbarItemID? {
         if identifier == .space { return .topSeparator }
-        let prefix = "filetrail.toolbar."
+        let prefix = "browsey.toolbar."
         guard identifier.rawValue.hasPrefix(prefix) else { return nil }
         var name = String(identifier.rawValue.dropFirst(prefix.count))
         for suffix in [foldedSuffix, openSuffix] where name.hasSuffix(suffix) { name.removeLast(suffix.count) }

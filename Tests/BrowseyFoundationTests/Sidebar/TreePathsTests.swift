@@ -55,7 +55,7 @@ struct TreePathsTests {
 
     @Test func rootsTheTreeAtHomeForPathsInsideHome() {
         #expect(
-            TreePaths.resolveRootPath(for: "/Users/demo/projects/filetrail", homePath: "/Users/demo") == "/Users/demo")
+            TreePaths.resolveRootPath(for: "/Users/demo/projects/browsey", homePath: "/Users/demo") == "/Users/demo")
         #expect(TreePaths.resolveRootPath(for: "/Users/demo", homePath: "/Users/demo") == "/Users/demo")
     }
 

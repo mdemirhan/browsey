@@ -7,13 +7,13 @@ if [[ "$(uname -s)" != "Darwin" ]]; then
 fi
 
 DEFAULT_SIGN_CERT="${HOME}/Documents/Apple Developer Certificates/developerID_application.cer"
-DEFAULT_NOTARY_PROFILE="filetrail"
+DEFAULT_NOTARY_PROFILE="browsey"
 
 usage() {
     cat <<USAGE
 Usage: make-release-app.sh [--notarize]
 
-Builds File Trail.app for Apple Silicon under build/release/ and signs it with the Developer ID
+Builds Browsey.app for Apple Silicon under build/release/ and signs it with the Developer ID
 Application certificate.
 
   --notarize  Also have Apple notarize the app, and make a ZIP and a disk image of it to share; the
@@ -52,11 +52,11 @@ for arg in "$@"; do
 done
 NOTARY_PROFILE="${MACOS_NOTARY_PROFILE:-${DEFAULT_NOTARY_PROFILE}}"
 
-# File Trail ships for Apple Silicon only, and the build makes what the machine runs. A shell under Rosetta reports x86_64
+# Browsey ships for Apple Silicon only, and the build makes what the machine runs. A shell under Rosetta reports x86_64
 # here as well.
 ARCH="arm64"
 if [[ "$(uname -m)" != "${ARCH}" ]]; then
-    echo "File Trail builds for Apple Silicon only. Build on an Apple Silicon Mac, outside Rosetta." >&2
+    echo "Browsey builds for Apple Silicon only. Build on an Apple Silicon Mac, outside Rosetta." >&2
     exit 1
 fi
 
@@ -105,7 +105,7 @@ else
 fi
 
 OUT_DIR="${ROOT_DIR}/build/release"
-APP_NAME="File Trail"
+APP_NAME="Browsey"
 APP_SLUG="Browsey"
 APP_BUNDLE="${OUT_DIR}/${APP_NAME}.app"
 ZIP_PATH="${OUT_DIR}/${APP_SLUG}-${ARCH}.zip"

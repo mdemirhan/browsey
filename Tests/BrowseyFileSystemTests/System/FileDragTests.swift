@@ -145,7 +145,7 @@ struct FileDragTests {
         let view = FlippedView(frame: content.bounds)
         content.addSubview(view)
         window.contentView = content
-        let folder = try TemporaryDirectory(prefix: "filetrail-drag-many")
+        let folder = try TemporaryDirectory(prefix: "browsey-drag-many")
         defer { folder.remove() }
         let paths = (0..<2000).map { folder.appending("\($0)").path }
         let drag = RealDrag()
@@ -250,7 +250,7 @@ struct FileDragTests {
     }
 
     @Test func leavesTheCachesAloneWhenEverythingIsStillThere() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-dragged-away")
+        let folder = try TemporaryDirectory(prefix: "browsey-dragged-away")
         defer { folder.remove() }
         let file = folder.appending("a.txt")
         try "a".write(to: file, atomically: true, encoding: .utf8)
@@ -311,13 +311,13 @@ struct FileDragTests {
     }
 
     @Test func readsTheFilesAnotherAppsDragCarriesFileReferencesAsPaths() throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-drag-pasteboard")
+        let folder = try TemporaryDirectory(prefix: "browsey-drag-pasteboard")
         defer { folder.remove() }
         let file = folder.appending("a b.txt")
         let inner = folder.appending("Folder")
         try "a".write(to: file, atomically: true, encoding: .utf8)
         try FileManager.default.createDirectory(at: inner, withIntermediateDirectories: true)
-        let pasteboard = NSPasteboard(name: NSPasteboard.Name("filetrail-test-\(UUID().uuidString)"))
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("browsey-test-\(UUID().uuidString)"))
         defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         let reference = (file as NSURL).fileReferenceURL() ?? file
@@ -333,7 +333,7 @@ struct FileDragTests {
     }
 
     @Test func findsNoFilesInADragOfText() {
-        let pasteboard = NSPasteboard(name: NSPasteboard.Name("filetrail-test-\(UUID().uuidString)"))
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("browsey-test-\(UUID().uuidString)"))
         defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         pasteboard.setString("some text", forType: .string)
@@ -342,7 +342,7 @@ struct FileDragTests {
     }
 
     @Test func tellsWhichDragIsGoingOnByItsChangeCount() {
-        let pasteboard = NSPasteboard(name: NSPasteboard.Name("filetrail-test-\(UUID().uuidString)"))
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("browsey-test-\(UUID().uuidString)"))
         defer { pasteboard.releaseGlobally() }
         pasteboard.clearContents()
         pasteboard.setString("some text", forType: .string)

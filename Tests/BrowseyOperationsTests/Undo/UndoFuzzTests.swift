@@ -99,7 +99,7 @@ final class UndoFuzzCase {
 
     init(seed: Int) throws {
         random = FuzzRandom(seed: UInt32(seed))
-        directory = try TemporaryDirectory(prefix: "filetrail-undo-fuzz")
+        directory = try TemporaryDirectory(prefix: "browsey-undo-fuzz")
         root = directory.path
         trashDir = root + "/.Trash"
         pasteTrashDir = root + "/.PasteTrash"
@@ -155,7 +155,7 @@ final class UndoFuzzCase {
         let random = random
         return { [weak self] path, write in
             let now = failures.value
-            if let now, !NodePath.basename(path).hasPrefix(".filetrail"), random.chance(now.chance) {
+            if let now, !NodePath.basename(path).hasPrefix(".browsey"), random.chance(now.chance) {
                 let code = random.pick(now.codes)
                 throw codedError(.errno(code), "\(Errno.nameOrUnknown(of: code)): failed on purpose")
             }
@@ -215,7 +215,7 @@ final class UndoFuzzCase {
         var found: [String] = []
         for name in UndoDisk.names(folder ?? root) {
             let path = "\(folder ?? root)/\(name)"
-            if name.hasPrefix(".filetrail") { found.append(relative(path)) }
+            if name.hasPrefix(".browsey") { found.append(relative(path)) }
             if UndoDisk.isDirectory(path) { found += hiddenLeftovers(path) }
         }
         return found

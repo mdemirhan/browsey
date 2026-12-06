@@ -22,10 +22,10 @@ struct NameMatcherTests {
 
     @Test func marksTheLettersAFuzzyMatchFitsBest() {
         // The letters starting words, not the first t and s along the way.
-        #expect(marks("fts", "BrowseySettings.swift") == ["F", "T", "S"])
+        #expect(marks("fts", "FileTableSettings.swift") == ["F", "T", "S"])
         #expect(marks("rpt", "report.pdf") == ["r", "p", "t"])
         // Letters side by side are marked as one.
-        #expect(marks("filset", "BrowseySettings.swift") == ["Fil", "Set"])
+        #expect(marks("filset", "FileTableSettings.swift") == ["Fil", "Set"])
         #expect(marks("tpr", "report.pdf") == [])
     }
 
@@ -64,7 +64,7 @@ struct NameMatcherTests {
 
     @Test func fuzzyScoresLettersSideBySideAndAtWordStartsHigher() throws {
         let matcher = try #require(NameMatcher("fts", mode: .fuzzy))
-        let wordStarts = try #require(matcher.score("BrowseySettings.swift"))
+        let wordStarts = try #require(matcher.score("FileTableSettings.swift"))
         let scattered = try #require(matcher.score("afterthoughts.txt"))
         #expect(wordStarts > scattered)
         #expect(matcher.score("nothing here") == nil)
@@ -211,7 +211,7 @@ struct NameMatcherTests {
         }
         // Long and short names, ASCII and beyond, through one cache: the room kept between names is not read stale.
         let names = [
-            String(repeating: "x", count: 600) + "f-t-s", "f t s", "BrowseySettings.swift", "afterthoughts.txt",
+            String(repeating: "x", count: 600) + "f-t-s", "f t s", "FileTableSettings.swift", "afterthoughts.txt",
             "Fe\u{301}te du Soleil.txt", "\u{FB01}tness.txt", "fits", "f-t-s", "\u{C9}f_ts",
         ]
         let matcher = try #require(NameMatcher("fts", mode: .fuzzy))

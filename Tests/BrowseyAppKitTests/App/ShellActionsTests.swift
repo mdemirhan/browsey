@@ -51,7 +51,7 @@ import Testing
         let host = FakeWindowHost()
         SecondInstance.arrived(shutdownInProgress: true, host: host)
         #expect(host.calls.isEmpty)
-        let bundleID = "com.filetrail.tests.\(UUID().uuidString)"
+        let bundleID = "app.browsey.mac.tests.\(UUID().uuidString)"
         let observer = SecondInstance.listen(bundleID: bundleID) {
             SecondInstance.arrived(shutdownInProgress: false, host: host)
         }

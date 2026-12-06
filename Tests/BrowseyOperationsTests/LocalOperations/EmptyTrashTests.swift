@@ -53,7 +53,7 @@ import Testing
         #expect(refused.ok == false)
         #expect(
             refused.error
-                == "The Trash can’t be emptied while File Trail is still working on other items. Try again when it has finished."
+                == "The Trash can’t be emptied while Browsey is still working on other items. Try again when it has finished."
         )
         #expect(emptied == 0)
 
@@ -102,7 +102,7 @@ import Testing
         await coordinator.shutDown(maxWaitMs: 0)
     }
 
-    // Finder goes on emptying it after File Trail quits. The emptying here lasts until the test ends it: a quit that
+    // Finder goes on emptying it after Browsey quits. The emptying here lasts until the test ends it: a quit that
     // waited for it is caught by the time limit, and one that waited a while by the clock, which is loose enough for a
     // busy Mac and well under the quit's own 15 s.
     @Test(.timeLimit(.minutes(1))) func doesntHoldQuittingUpWhileFinderEmptiesTheTrash() async throws {

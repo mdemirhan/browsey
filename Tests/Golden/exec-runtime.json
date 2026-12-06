@@ -195,7 +195,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -223,7 +223,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1526,7 +1526,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1582,7 +1582,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -1945,7 +1945,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f copy.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f copy.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2001,7 +2001,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f copy.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f copy.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2952,7 +2952,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -2994,7 +2994,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.f.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.f.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -3460,7 +3460,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -3488,7 +3488,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -3991,7 +3991,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f/b.txt",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/f/.b.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/f/.b.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -4019,7 +4019,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f/b.txt",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/f/.b.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/f/.b.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -4673,7 +4673,7 @@
                 "moved": true,
                 "sourcePath": "$ROOT/source/a.txt",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -5885,7 +5885,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f/a.txt",
                 "staged": false,
-                "stagingPath": "$ROOT/destination/f/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/f/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",
@@ -5913,7 +5913,7 @@
                 "moved": false,
                 "sourcePath": "$ROOT/source/f/a.txt",
                 "staged": true,
-                "stagingPath": "$ROOT/destination/f/.a.txt.filetrail-~1"
+                "stagingPath": "$ROOT/destination/f/.a.txt.browsey-~1"
               }
             ],
             "kind": "journal",

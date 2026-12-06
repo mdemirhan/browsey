@@ -18,11 +18,11 @@ import Testing
         let main = built.menu
 
         #expect(
-            main.items.map(\.title) == ["File Trail", "File", "Edit", "View", "Layout", "Go", "Window", "Help"])
+            main.items.map(\.title) == ["Browsey", "File", "Edit", "View", "Layout", "Go", "Window", "Help"])
         #expect(
-            titles(submenu(main, "File Trail")) == [
-                "About File Trail", "-", "Settings…", "-", "Empty Trash…", "-", "Services", "-", "Hide File Trail",
-                "Hide Others", "Show All", "-", "Quit File Trail",
+            titles(submenu(main, "Browsey")) == [
+                "About Browsey", "-", "Settings…", "-", "Empty Trash…", "-", "Services", "-", "Hide Browsey",
+                "Hide Others", "Show All", "-", "Quit Browsey",
             ])
         #expect(
             titles(submenu(main, "File")) == [
@@ -91,11 +91,11 @@ import Testing
                 "Minimize", "Zoom", "-", "Show Previous Tab", "Show Next Tab", "Move Tab to New Window",
                 "Merge All Windows", "-", "Switch to Other Pane", "-", "Bring All to Front",
             ])
-        #expect(titles(submenu(main, "Help")) == ["File Trail Help", "Quick Reference"])
+        #expect(titles(submenu(main, "Help")) == ["Browsey Help", "Quick Reference"])
         // The system's own menus are the ones AppKit adds the services, the windows and the search field to.
         #expect(built.windowsMenu === submenu(main, "Window"))
         #expect(built.helpMenu === submenu(main, "Help"))
-        #expect(built.servicesMenu === item(submenu(main, "File Trail"), "Services").submenu)
+        #expect(built.servicesMenu === item(submenu(main, "Browsey"), "Services").submenu)
     }
 
     // The first five tab views, the ones that can have keys, are in the menu; the rest in More Tab Views.
@@ -278,16 +278,16 @@ import Testing
 
     @Test func namesTheAppItselfRatherThanItsPackage() {
         let (built, _) = build()
-        let appMenu = submenu(built.menu, "File Trail")
+        let appMenu = submenu(built.menu, "Browsey")
 
-        #expect(item(appMenu, "About File Trail").title == "About File Trail")
-        #expect(item(appMenu, "Hide File Trail").action == #selector(NSApplication.hide(_:)))
+        #expect(item(appMenu, "About Browsey").title == "About Browsey")
+        #expect(item(appMenu, "Hide Browsey").action == #selector(NSApplication.hide(_:)))
         #expect(item(appMenu, "Hide Others").action == #selector(NSApplication.hideOtherApplications(_:)))
         #expect(item(appMenu, "Show All").action == #selector(NSApplication.unhideAllApplications(_:)))
-        #expect(item(appMenu, "Quit File Trail").action == #selector(NSApplication.terminate(_:)))
-        #expect(accelerator(item(appMenu, "Hide File Trail")) == "Command+H")
+        #expect(item(appMenu, "Quit Browsey").action == #selector(NSApplication.terminate(_:)))
+        #expect(accelerator(item(appMenu, "Hide Browsey")) == "Command+H")
         #expect(accelerator(item(appMenu, "Hide Others")) == "Command+Alt+H")
-        #expect(accelerator(item(appMenu, "Quit File Trail")) == "Command+Q")
+        #expect(accelerator(item(appMenu, "Quit Browsey")) == "Command+Q")
         #expect(accelerator(item(appMenu, "Settings…")) == "Command+,")
         #expect(accelerator(item(appMenu, "Empty Trash…")) == "Command+Shift+Backspace")
     }
@@ -373,7 +373,7 @@ import Testing
             ("Window", "Show Next Tab", "Control+Tab", .selectNextTab),
             ("Window", "Move Tab to New Window", nil, .moveTabToNewWindow),
             ("Window", "Merge All Windows", nil, .mergeAllWindows),
-            ("Help", "File Trail Help", nil, .openHelp),
+            ("Help", "Browsey Help", nil, .openHelp),
             ("Help", "Quick Reference", nil, .openKeyboardShortcuts),
         ]
         for (menu, title, key, command) in expected {

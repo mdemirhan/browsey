@@ -84,7 +84,7 @@ extension MainWindowController {
                     }
                 }
             },
-            log: { NSLog("filetrail.batchRename: %@", $0) })
+            log: { NSLog("browsey.batchRename: %@", $0) })
         model.open(targets)
         let sheet = BatchRenameSheetView(model: model)
         let scrim = DialogScrim(panel: sheet, placement: .sheet)

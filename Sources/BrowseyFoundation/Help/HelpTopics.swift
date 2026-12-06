@@ -372,7 +372,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Copy, cut, paste",
                             description:
-                                "Paste and New Folder go into the folder on screen; right-click another folder to paste into it. The clipboard for files is File Trail’s own: drag files to other apps."
+                                "Paste and New Folder go into the folder on screen; right-click another folder to paste into it. The clipboard for files is Browsey’s own: drag files to other apps."
                         ),
                         HelpRow(
                             label: "Gather from several folders",
@@ -483,7 +483,7 @@ extension HelpContent {
                         HelpRow(
                             label: "When you quit",
                             description:
-                                "File Trail remembers what you did while it is open; after a relaunch there is nothing to undo."
+                                "Browsey remembers what you did while it is open; after a relaunch there is nothing to undo."
                         ),
                     ]
                 ),
@@ -573,15 +573,15 @@ extension HelpContent {
                         ),
                         HelpRow(
                             label: "Closing",
-                            description: "{closeWindow} closes the window; File Trail stays open, as Finder does."),
+                            description: "{closeWindow} closes the window; Browsey stays open, as Finder does."),
                         HelpRow(
                             label: "Next launch",
                             description:
-                                "File Trail reopens your windows, tabs and panes; Settings → General → Reopen the last folder and tabs turns that off."
+                                "Browsey reopens your windows, tabs and panes; Settings → General → Reopen the last folder and tabs turns that off."
                         ),
                     ],
                     note:
-                        "Only one copy, move or delete runs at a time, in all the windows together; the rest of File Trail stays free to use."
+                        "Only one copy, move or delete runs at a time, in all the windows together; the rest of Browsey stays free to use."
                 ),
                 HelpSection(
                     title: "Saved views", guide: "tabs.html#save-a-layout-bring-it-back-with-a-key",
@@ -830,7 +830,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Ratings",
                             description:
-                                "Stars and rejections from Lightroom and other apps show on the pictures, and the Filter Bar’s Rating narrows by them. File Trail never changes them."
+                                "Stars and rejections from Lightroom and other apps show on the pictures, and the Filter Bar’s Rating narrows by them. Browsey never changes them."
                         ),
                         HelpRow(
                             label: "Rejects",
@@ -885,7 +885,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Edit",
                             description:
-                                "Switch to Edit in the bar; {saveViewerFile} saves, and File Trail asks before leaving unsaved changes."
+                                "Switch to Edit in the bar; {saveViewerFile} saves, and Browsey asks before leaving unsaved changes."
                         ),
                         HelpRow(label: "Find", description: "{focusFileSearch} finds text in the file shown."),
                         HelpRow(
@@ -1579,18 +1579,18 @@ extension HelpContent {
             "List every folder with a view of its own in the Folder Views window"),
         HelpShortcutItem(group: .navigation, .command(.fullScreen), "Enter or leave full screen"),
         HelpShortcutItem(group: .navigation, .command(.minimize), "Minimize the window into the Dock"),
-        HelpShortcutItem(group: .navigation, .command(.hide), "Hide File Trail’s windows until you come back to it"),
+        HelpShortcutItem(group: .navigation, .command(.hide), "Hide Browsey’s windows until you come back to it"),
         HelpShortcutItem(group: .navigation, .command(.hideOthers), "Hide other apps"),
         HelpShortcutItem(group: .navigation, .command(.customizeToolbar), "Add, remove or move the toolbar’s buttons"),
         HelpShortcutItem(
             group: .navigation, .command(.showCommandPalette), "Find any command by its name, and run it"),
         HelpShortcutItem(
-            group: .navigation, .command(.settings), "Change File Trail’s settings and keyboard shortcuts"),
-        HelpShortcutItem(group: .navigation, .command(.openHelp), "Open File Trail’s guide on the web, with pictures"),
+            group: .navigation, .command(.settings), "Change Browsey’s settings and keyboard shortcuts"),
+        HelpShortcutItem(group: .navigation, .command(.openHelp), "Open Browsey’s guide on the web, with pictures"),
         HelpShortcutItem(
             group: .navigation, .command(.openKeyboardShortcuts),
             "Open the Quick Reference, with every key you have, in the app"),
-        HelpShortcutItem(group: .navigation, .command(.quit), "Close every window and quit File Trail"),
+        HelpShortcutItem(group: .navigation, .command(.quit), "Close every window and quit Browsey"),
         HelpShortcutItem(group: .navigation, .fixed("Esc"), "Clear the search in Help"),
     ]
 }

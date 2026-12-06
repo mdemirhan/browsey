@@ -94,7 +94,7 @@ private final class EjectJob {
         guard let session = DASessionCreate(kCFAllocatorDefault) else {
             throw EjectError(errnum: EIO, path: path)
         }
-        let queue = DispatchQueue(label: "filetrail.eject")
+        let queue = DispatchQueue(label: "browsey.eject")
         DASessionSetDispatchQueue(session, queue)
         defer { DASessionSetDispatchQueue(session, nil) }
         try eject(session)

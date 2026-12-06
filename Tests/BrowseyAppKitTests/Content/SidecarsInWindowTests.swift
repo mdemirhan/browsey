@@ -1357,7 +1357,7 @@ extension ExplorerWindowlessTests {
         @Test func saveAsTemplateTakesThePictureAlone() async throws {
             let window = try await open()
             let tab = window.tab
-            let home = try TemporaryDirectory(prefix: "filetrail-templates")
+            let home = try TemporaryDirectory(prefix: "browsey-templates")
             let templates = home.path + "/Templates"
             MainWindowController.templatesFolderPath = templates
             await fold(window)

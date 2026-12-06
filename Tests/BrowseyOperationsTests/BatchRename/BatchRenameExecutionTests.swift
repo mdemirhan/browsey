@@ -529,7 +529,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
 
 @Suite struct BatchRenameCrashPutBackTests {
     private func hidden(_ name: String) -> String {
-        "/trip/.filetrail-rename-\(String(String(repeating: name, count: 12).prefix(12)))"
+        "/trip/.browsey-rename-\(String(String(repeating: name, count: 12).prefix(12)))"
     }
 
     @Test func putsEachItemUnderItsOldNameElseItsNewOneElseItsOldOneNumbered() {
@@ -568,7 +568,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         disk.folderPaths = ["/trip"]
         disk.failures["renameExclusive:\(hidden("a"))->/trip/p.txt"] = errno(EACCES)
         let away = BatchRenameJournalEntry.Item(
-            temporaryPath: "/gone/.filetrail-rename-bbbbbbbbbbbb", originalPath: "/gone/q", newPath: "/gone/r")
+            temporaryPath: "/gone/.browsey-rename-bbbbbbbbbbbb", originalPath: "/gone/q", newPath: "/gone/r")
         let stuck = BatchRenameJournalEntry.Item(
             temporaryPath: hidden("a"), originalPath: "/trip/p.txt", newPath: "/trip/o.txt")
         let recovery = BatchRenameExecution.recover(BatchRenameJournalEntry(id: "1", items: [stuck, away]), disk)
@@ -603,7 +603,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         let first = BatchRenameJournalEntry.Item(
             temporaryPath: hidden("a"), originalPath: "/trip/p.txt", newPath: "/trip/q.txt")
         let elsewhere = BatchRenameJournalEntry.Item(
-            temporaryPath: "/other/.filetrail-rename-bbbbbbbbbbbb", originalPath: "/other/r", newPath: "/other/s")
+            temporaryPath: "/other/.browsey-rename-bbbbbbbbbbbb", originalPath: "/other/r", newPath: "/other/s")
         let entry = BatchRenameJournalEntry(id: "1", items: [first, elsewhere], disk: "disk-1")
 
         let recovery = BatchRenameExecution.recover(

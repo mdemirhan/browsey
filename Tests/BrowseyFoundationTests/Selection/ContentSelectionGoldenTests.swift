@@ -105,7 +105,7 @@ struct ContentSelectionGoldenTests {
             })
     }
 
-    /// The icon layout the golden recorded: ours, compared token by token, or its compact grid, which File Trail no
+    /// The icon layout the golden recorded: ours, compared token by token, or its compact grid, which Browsey no
     /// longer has and is taken as recorded.
     private static func iconLayout(_ recorded: [String: Double]) -> IconGridLayout {
         var layout = DesignTokens.iconGrid

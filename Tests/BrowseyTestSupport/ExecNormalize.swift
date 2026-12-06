@@ -158,9 +158,9 @@ public enum ExecNormalize {
             return out
         }
 
-        /// `.filetrail-` and 8 hex digits not followed by another: the digits become "~<n>".
+        /// `.browsey-` and 8 hex digits not followed by another: the digits become "~<n>".
         private mutating func renameHidden(_ bytes: [UInt8]) -> [UInt8] {
-            let marker = Array(".filetrail-".utf8)
+            let marker = Array(".browsey-".utf8)
             var out: [UInt8] = []
             var index = 0
             while index < bytes.count {

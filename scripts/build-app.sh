@@ -1,5 +1,5 @@
 #!/bin/bash
-# Builds "build/File Trail.app" from the Swift package, signed ad hoc. Says each step; the build log goes to build/logs/build-app.log.
+# Builds "build/Browsey.app" from the Swift package, signed ad hoc. Says each step; the build log goes to build/logs/build-app.log.
 # Usage: scripts/build-app.sh [release|debug] [--out <folder>] [--verbose]
 # --out names the folder the app goes in (scripts/make-release-app.sh).
 # --verbose shows the build's output as it comes.
@@ -26,7 +26,7 @@ while [ $# -gt 0 ]; do
 done
 # The app is built for Apple silicon only.
 if [ "$(uname -m)" != arm64 ]; then
-    echo "File Trail builds on Apple silicon only; this Mac is $(uname -m)." >&2
+    echo "Browsey builds on Apple silicon only; this Mac is $(uname -m)." >&2
     exit 1
 fi
 mkdir -p build/logs "$out"
@@ -51,7 +51,7 @@ fi
 echo "Compiled in ${SECONDS}s. Assembling and signing..."
 binary="$(swift build -c "$config" --show-bin-path)/Browsey"
 
-app="$out/File Trail.app"
+app="$out/Browsey.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp "$binary" "$app/Contents/MacOS/Browsey"

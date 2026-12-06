@@ -564,7 +564,7 @@ extension AccentScenario {
 
     // MARK: An item another app opens
 
-    /// An item opened from another app, or File Trail launched to open it, comes as a URL the system made: a tab
+    /// An item opened from another app, or Browsey launched to open it, comes as a URL the system made: a tab
     /// opens on its folder with the item selected.
     func opensAnItemFromAnotherApp() async {
         begin("opened from another app")

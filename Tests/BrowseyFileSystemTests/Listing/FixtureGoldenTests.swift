@@ -4,13 +4,13 @@ import Testing
 
 @testable import BrowseyFileSystem
 
-/// The goldens recorded on the fixture trees (`~/Library/Caches/filetrail-dev/fixtures`): skipped where
+/// The goldens recorded on the fixture trees (`~/Library/Caches/browsey-dev/fixtures`): skipped where
 /// they aren't.
 enum Fixtures {
     static var root: String {
         let cache =
             ProcessInfo.processInfo.environment["BROWSEY_DEV_CACHE"]
-            ?? NSHomeDirectory() + "/Library/Caches/filetrail-dev"
+            ?? NSHomeDirectory() + "/Library/Caches/browsey-dev"
         return cache + "/fixtures"
     }
 

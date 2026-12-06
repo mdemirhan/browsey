@@ -64,7 +64,7 @@ When it comes back, it comes on top of the conditions: the model's job is to fil
 A first design had the model fill every filter of a search from the sentence.
 On 32 sentences it guessed kinds ("document" for "files"), dropped dates, invented a picture kind for "files larger than 1 MB", called ordinary words unsearchable, and warned about contents for "documents larger than …".
 A schema phrase by phrase and one of slots did no better.
-What worked: File Trail's own parser reads everything a list of words can know (sizes, dates and which date, kinds, extensions, tags, attributes, names after "named" or in quotes, folders to leave out), and only the phrases it leaves go to the model, with the whole sentence for context, to be labelled.
+What worked: Browsey's own parser reads everything a list of words can know (sizes, dates and which date, kinds, extensions, tags, attributes, names after "named" or in quotes, folders to leave out), and only the phrases it leaves go to the model, with the whole sentence for context, to be labelled.
 That read all 32 sentences right.
 A sentence the parser reads whole never reaches the model, and is searched at once.
 
@@ -89,7 +89,7 @@ The search field widens to 380 pt while it has the keyboard and scrolls with the
 The instructions (each sentence's session is new, with greedy sampling):
 
 ```text
-File Trail searches a Mac's files by: words in the name, kind (PDF, picture, video, audio, document, spreadsheet,
+Browsey searches a Mac's files by: words in the name, kind (PDF, picture, video, audio, document, spreadsheet,
 presentation, archive, code, text, folder, application), extension, size, date (modified, created, added, last
 opened, taken), Finder tags, attributes (hidden, executable, read-only, writable, locked, empty, alias, symbolic link)
 and folders to leave out. It has already read those parts of the request. You get the phrases it couldn't read, with

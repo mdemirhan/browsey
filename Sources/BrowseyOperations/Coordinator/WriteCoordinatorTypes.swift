@@ -157,7 +157,7 @@ public struct WriteCoordinatorError: Error, Equatable, Sendable, CustomStringCon
 
     /// Another write holds the slot: one write runs at a time (`ensureNoWriteOperationInFlight`).
     public static let busy = WriteCoordinatorError(WriteServiceMessages.writeOperationBusy)
-    public static let quitting = WriteCoordinatorError("File Trail is quitting.")
+    public static let quitting = WriteCoordinatorError("Browsey is quitting.")
     /// One paste is reviewed at a time.
     public static let reviewing = WriteCoordinatorError(WriteServiceMessages.analysisBusy)
 }

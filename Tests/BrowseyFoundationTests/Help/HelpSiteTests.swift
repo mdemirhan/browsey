@@ -26,10 +26,10 @@ import Testing
     @Test func aTopicsAddressIsTheGuidesWithItsPage() {
         #expect(
             HelpSite.url(for: .search).absoluteString
-                == "https://mdemirhan.github.io/filetrailnative/finding-files.html")
+                == "https://browsey.app/finding-files.html")
         #expect(
             HelpSite.url(forSection: "photos.html#culling").absoluteString
-                == "https://mdemirhan.github.io/filetrailnative/photos.html#culling")
-        #expect(HelpSite.url(for: .shortcuts).absoluteString == "https://mdemirhan.github.io/filetrailnative/keys.html")
+                == "https://browsey.app/photos.html#culling")
+        #expect(HelpSite.url(for: .shortcuts).absoluteString == "https://browsey.app/keys.html")
     }
 }

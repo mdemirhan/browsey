@@ -73,7 +73,7 @@ struct CommandPaletteTests {
         #expect(Self.entry("openLocationSheet")?.keys == ["⌘", "K"])
         #expect(Self.entry("emptyTrash")?.keys == ["⇧", "⌘", "⌫"])
         #expect(Self.entry("halfPageDown")?.place == nil)
-        #expect(Self.entry("quit")?.place == "File Trail")
+        #expect(Self.entry("quit")?.place == "Browsey")
         #expect(Self.entry("copy")?.place == "Edit")
         #expect(Self.entry("halfPageDown")?.keys == ["⌃", "D"])
         // A key changed in Settings is the one shown.

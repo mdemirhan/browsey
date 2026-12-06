@@ -20,10 +20,10 @@ public struct AboutInfo: Equatable, Sendable {
 }
 
 public enum AboutText {
-    public static let appName = "File Trail"
+    public static let appName = "Browsey"
     public static let tagline = "A file browser that stays out of your way."
     public static let copyright = "© 2026 Mustafa Demirhan"
-    public static let repositoryURL = "https://github.com/mdemirhan/filetrailnative"
+    public static let repositoryURL = "https://github.com/mdemirhan/browsey"
     public static let issuesURL = repositoryURL + "/issues"
 
     /// The version as the About window shows it: "0.1.0 (df11088)", or "0.1.0" when the build does not know its commit.

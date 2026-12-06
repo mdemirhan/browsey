@@ -92,7 +92,7 @@ public enum ClipboardTexts {
     /// told together.
     public static func issueMessage(_ issues: [Issue], destinationDirectoryPath: String, cut: Bool) -> String {
         guard let issue = issues.first else {
-            return "File Trail couldn\u{2019}t finish checking the items. Nothing was changed."
+            return "Browsey couldn\u{2019}t finish checking the items. Nothing was changed."
         }
         let sources = issues.filter { $0.code == issue.code }.compactMap(\.sourcePath)
         let names = quotedNames(sources)

@@ -50,7 +50,7 @@ struct MarkdownLinkTests {
     // the same text again is named with -1, then -2.
     @Test func headingsAreNamedAsGitHubNamesThem() {
         let markdown = """
-            # File Trail
+            # Browsey Guide
 
             ## Getting Started!
 
@@ -72,7 +72,7 @@ struct MarkdownLinkTests {
         let headings = MarkdownLink.headings(in: markdown)
         #expect(
             headings.map(\.name) == [
-                "file-trail", "getting-started", "use-ls-fast--or-not", "faq", "faq-1", "setext-heading",
+                "browsey-guide", "getting-started", "use-ls-fast--or-not", "faq", "faq-1", "setext-heading",
                 "été-2026--co_op", "faq-2",
             ])
         #expect(headings.map(\.line) == [1, 3, 7, 9, 11, 13, 16, 18])

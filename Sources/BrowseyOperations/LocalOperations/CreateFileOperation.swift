@@ -72,7 +72,7 @@ extension WriteCoordinator {
 
     /// The hidden name a file is filled under, next to where it goes.
     nonisolated static func partialFilePath(for destinationPath: String) -> String {
-        NodePath.join(NodePath.dirname(destinationPath), ".\(UUID().uuidString).filetrail-partial")
+        NodePath.join(NodePath.dirname(destinationPath), ".\(UUID().uuidString).browsey-partial")
     }
 
     static func executeCreateFile(

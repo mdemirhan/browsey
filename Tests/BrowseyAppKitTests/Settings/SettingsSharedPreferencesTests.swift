@@ -49,7 +49,7 @@ private final class CountingFileSystem: StateFileSystem, @unchecked Sendable {
 @Suite struct SettingsSharedPreferencesTests {
     @Test func aColorDraggedInThePanelIsWrittenOnceAndHeardOncePerColor() throws {
         _ = NSApplication.shared
-        let folder = try TemporaryDirectory(prefix: "filetrail-settings-shared")
+        let folder = try TemporaryDirectory(prefix: "browsey-settings-shared")
         defer { folder.remove() }
         let path = folder.path + "/app-state.json"
         let timer = HandStateTimer()

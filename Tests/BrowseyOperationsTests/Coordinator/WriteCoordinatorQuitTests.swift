@@ -119,7 +119,7 @@ import Testing
     // MARK: starting a paste
 
     @Test func doesntHoldTheWriteSlotForAPasteThatEndedBeforeItsStartReturned() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-early-end") { root in
+        try await withTemporaryDirectory(prefix: "browsey-early-end") { root in
             try Data("a".utf8).write(to: root.appending("a.txt"))
             try FileManager.default.createDirectory(at: root.appending("target"), withIntermediateDirectories: false)
             // A paste that fails as soon as it runs.

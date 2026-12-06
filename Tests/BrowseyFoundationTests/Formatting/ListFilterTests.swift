@@ -125,9 +125,9 @@ struct ListFilterTests {
     }
 
     @Test func selectsTheNameTheLettersFitBestWhenNoneContainsThem() {
-        let names = ["a-very-long-name-with-f-t-s.txt", "BrowseySettings.swift", "fortunes.txt"]
+        let names = ["a-very-long-name-with-f-t-s.txt", "FileTableSettings.swift", "fortunes.txt"]
         let entries = names.enumerated().map { Entry(id: $0.offset, name: $0.element, relativeParentPath: "") }
-        // None contains "fts"; the letters start words in BrowseySettings.
+        // None contains "fts"; the letters start words in FileTableSettings.
         #expect(ListFilter.selection(in: entries, query: "fts", mode: .fuzzy)?.id == 1)
         // A name that contains the text still comes before one the letters fit well.
         let withRun = entries + [Entry(id: 3, name: "gifts.txt", relativeParentPath: "")]

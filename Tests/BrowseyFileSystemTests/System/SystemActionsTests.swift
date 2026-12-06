@@ -167,7 +167,7 @@ private final class FakeSystem: @unchecked Sendable {
     // Revealing an item that is gone fails without showing anything, and names the item, with no command line: no
     // command runs. It stops before Finder is reached.
     @Test func revealingAnItemThatIsGoneFailsNamingIt() async {
-        let name = "filetrail-gone-\(UUID().uuidString)"
+        let name = "browsey-gone-\(UUID().uuidString)"
         let result = await SystemActions.openPaths(
             ["/tmp", "/nonexistent/" + name], withApplication: ApplicationPaths.finderAppPath, opener: .workspace)
         #expect(!result.ok)
@@ -176,7 +176,7 @@ private final class FakeSystem: @unchecked Sendable {
 
     // A broken link is there to be shown: only the link itself is looked for.
     @Test func aBrokenLinkCanBeRevealed() throws {
-        try withTemporaryDirectory(prefix: "filetrail-reveal-link") { root in
+        try withTemporaryDirectory(prefix: "browsey-reveal-link") { root in
             let link = root.path + "/link"
             try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: root.path + "/gone")
             #expect(SystemOpener.revealFailure([link]) == nil)

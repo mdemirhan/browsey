@@ -9,7 +9,7 @@ import WebKit
 @MainActor
 enum QuickLookPageScript {
     /// The name the page tells the app the page or slide shown by, as it scrolls.
-    static let pagesMessage = "fileTrailPages"
+    static let pagesMessage = "browseyPages"
 
     /// Puts the script in the frames the page loads from now on, once per web view.
     static func install(in webView: WKWebView) {
@@ -30,20 +30,20 @@ enum QuickLookPageScript {
     /// Finding and the pages, set up once in each frame.
     static let engine = """
         (() => {
-          if (window.__fileTrail) return;
+          if (window.__browsey) return;
           const fold = (s) => s.normalize('NFD').replace(/\\p{M}+/gu, '').toLowerCase();
           const blocks = 'p,li,td,th,tr,div,h1,h2,h3,h4,h5,h6,dt,dd,pre,blockquote,section,article,table,body';
           let ranges = [];
           let index = -1;
           const style = (colors) => {
-            let sheet = document.getElementById('__fileTrailFindStyle');
+            let sheet = document.getElementById('__browseyFindStyle');
             if (!sheet) {
               sheet = document.createElement('style');
-              sheet.id = '__fileTrailFindStyle';
+              sheet.id = '__browseyFindStyle';
               (document.head || document.documentElement).appendChild(sheet);
             }
-            sheet.textContent = `::highlight(file-trail-find) { background-color: ${colors[0]}; }
-              ::highlight(file-trail-find-shown) { background-color: ${colors[1]}; }`;
+            sheet.textContent = `::highlight(browsey-find) { background-color: ${colors[0]}; }
+              ::highlight(browsey-find-shown) { background-color: ${colors[1]}; }`;
           };
           const visible = (node) => {
             const element = node.parentElement;
@@ -76,17 +76,17 @@ enum QuickLookPageScript {
           };
           const mark = () => {
             if (ranges.length) {
-              CSS.highlights.set('file-trail-find', new Highlight(...ranges));
+              CSS.highlights.set('browsey-find', new Highlight(...ranges));
             } else {
-              CSS.highlights.delete('file-trail-find');
+              CSS.highlights.delete('browsey-find');
             }
             if (index >= 0) {
               const shown = new Highlight(ranges[index]);
               shown.priority = 1;
-              CSS.highlights.set('file-trail-find-shown', shown);
+              CSS.highlights.set('browsey-find-shown', shown);
               reveal(ranges[index]);
             } else {
-              CSS.highlights.delete('file-trail-find-shown');
+              CSS.highlights.delete('browsey-find-shown');
             }
           };
           const find = (query, colors) => {
@@ -140,7 +140,7 @@ enum QuickLookPageScript {
           // A frame answers the page it is in.
           if (window !== window.top) {
             addEventListener('message', (event) => {
-              const request = event.data && event.data.fileTrailFind;
+              const request = event.data && event.data.browseyFind;
               if (!request || event.source !== window.parent) return;
               let count = 0;
               if (request.action === 'find') {
@@ -150,7 +150,7 @@ enum QuickLookPageScript {
               } else {
                 stop();
               }
-              window.parent.postMessage({ fileTrailFound: { id: request.id, count } }, '*');
+              window.parent.postMessage({ browseyFound: { id: request.id, count } }, '*');
             });
           }
           // A document Quick Look shows as one picture after another: each child of the page holds a picture and no
@@ -172,7 +172,7 @@ enum QuickLookPageScript {
           let watching = false;
           const watchPages = () => {
             const pages = pageElements();
-            const handler = window.webkit && webkit.messageHandlers && webkit.messageHandlers.fileTrailPages;
+            const handler = window.webkit && webkit.messageHandlers && webkit.messageHandlers.browseyPages;
             if (pages.length && handler && !watching) {
               watching = true;
               let last = -1, queued = false;
@@ -197,13 +197,13 @@ enum QuickLookPageScript {
             window.scrollBy({ top: page.getBoundingClientRect().top, behavior: 'instant' });
             return true;
           };
-          window.__fileTrail = { find, show, stop, watchPages, goToPage, parts: [], index: -1, asked: 0 };
+          window.__browsey = { find, show, stop, watchPages, goToPage, parts: [], index: -1, asked: 0 };
         })();
         """
 
     /// One request in the page, the body of an async function with `action` and what it takes as its arguments.
     static let request = """
-        const page = window.__fileTrail;
+        const page = window.__browsey;
         const frames = () => Array.from(document.querySelectorAll('iframe'))
           .filter((frame) => frame.contentWindow && frame.getClientRects().length > 0);
         const ask = (frame, message, wait) => new Promise((done) => {
@@ -213,13 +213,13 @@ enum QuickLookPageScript {
           }
           const id = ++page.asked;
           const answer = (event) => {
-            const found = event.data && event.data.fileTrailFound;
+            const found = event.data && event.data.browseyFound;
             if (!found || found.id !== id) return;
             removeEventListener('message', answer);
             done(found);
           };
           addEventListener('message', answer);
-          frame.contentWindow.postMessage({ fileTrailFind: Object.assign({}, message, { id }) }, '*');
+          frame.contentWindow.postMessage({ browseyFind: Object.assign({}, message, { id }) }, '*');
           setTimeout(() => {
             removeEventListener('message', answer);
             done(null);

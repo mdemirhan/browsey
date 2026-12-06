@@ -805,7 +805,7 @@ enum SidebarPasteboard {
     /// A favorite dragged to a new place carries this type alone, no files, so the file drops of the sidebar and the
     /// window take no notice of it. The name has to be a valid UTI: under anything else (a MIME type, say) AppKit logs
     /// an error and writes nothing, and the drag reaches no destination.
-    static let favoriteType = NSPasteboard.PasteboardType("com.filetrail.native.favorite")
+    static let favoriteType = NSPasteboard.PasteboardType("app.browsey.mac.favorite")
 
     /// What a favorite's drag carries.
     static func item(favorite path: String) -> NSPasteboardItem {

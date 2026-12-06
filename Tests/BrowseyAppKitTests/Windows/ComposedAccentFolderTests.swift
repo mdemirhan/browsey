@@ -45,7 +45,7 @@ extension ExplorerWindowlessTests {
 
         /// A zip in `folder` holding one file, "inside.txt".
         private func zip(named name: String, in folder: String) throws -> String {
-            let source = try TemporaryDirectory(prefix: "filetrail-zips")
+            let source = try TemporaryDirectory(prefix: "browsey-zips")
             defer { source.remove() }
             let file = source.path + "/inside.txt"
             try Data("inside".utf8).write(to: URL(fileURLWithPath: file))

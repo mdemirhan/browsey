@@ -107,7 +107,7 @@ private final class Shown {
         withExtendedLifetime(observation) {}
         #expect(actions == [.moveTo])
         #expect(shown.titles == ["Couldn\u{2019}t Move"])
-        #expect(shown.messages == ["File Trail couldn\u{2019}t check the items to move. Nothing was changed."])
+        #expect(shown.messages == ["Browsey couldn\u{2019}t check the items to move. Nothing was changed."])
     }
 
     // A copy pasted stays a paste.
@@ -126,7 +126,7 @@ private final class Shown {
         let shown = Shown()
         AppWriteOperations.showStartupNotices(["One.", "Two."], dialogs: shown.dialogs, window: nil)
         AppWriteOperations.showStartupNotices([], dialogs: shown.dialogs, window: nil)
-        #expect(shown.titles == ["Work was cut short when File Trail last stopped"])
+        #expect(shown.titles == ["Work was cut short when Browsey last stopped"])
         #expect(shown.messages == ["One.\n\nTwo."])
         #expect(shown.infos.isEmpty)
     }
@@ -152,7 +152,7 @@ private final class Shown {
         AppWriteOperations.showRetryReport(
             RecoveryReport(notices: ["Put back."], finished: ["In place."]), dialogs: shown.dialogs, window: nil)
         AppWriteOperations.showRetryReport(RecoveryReport(notices: ["Only this."]), dialogs: shown.dialogs, window: nil)
-        #expect(shown.titles == Array(repeating: "Work was cut short when File Trail last stopped", count: 2))
+        #expect(shown.titles == Array(repeating: "Work was cut short when Browsey last stopped", count: 2))
         #expect(shown.infos == ["An item waiting for its disk is in place now"])
         #expect(shown.messages == ["Put back.", "In place.", "Only this."])
     }

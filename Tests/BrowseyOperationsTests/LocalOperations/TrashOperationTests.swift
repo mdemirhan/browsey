@@ -177,7 +177,7 @@ import Testing
             #expect(error?.message.contains("can’t be deleted") == true, "\(path)")
         }
         // An ordinary folder is fine, however it is reached.
-        try withTemporaryDirectory(prefix: "filetrail-guard") { folder in
+        try withTemporaryDirectory(prefix: "browsey-guard") { folder in
             try WriteGuards.assertNotSystemLocation([folder.path], verb: "deleted", fileSystem: disk, homePath: home)
         }
     }
@@ -438,7 +438,7 @@ import Testing
     // While the question is open, another window (or another Mac on the share) puts a different item at that path:
     // confirming deletes nothing it wasn't asked about.
     @Test func doesntDeleteAnotherItemPutAtThePathWhileTheNoTrashQuestionWasOpen() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-no-trash-swap") { root in
+        try await withTemporaryDirectory(prefix: "browsey-no-trash-swap") { root in
             try write(root.appending("a.txt").path, "asked about")
             try write(root.appending("b.txt").path, "asked about too")
             let fileSystem = TestLocalFileSystem.real()
@@ -496,7 +496,7 @@ import Testing
 
     // A symlink inside the Trash to a folder elsewhere: what is "in" it through the link is really outside the Trash.
     @Test func doesntDeleteThroughALinkInTheTrashThatLeadsOutOfIt() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-trash-link") { root in
+        try await withTemporaryDirectory(prefix: "browsey-trash-link") { root in
             try FileManager.default.createDirectory(
                 atPath: root.appending(".Trash").path, withIntermediateDirectories: false)
             try FileManager.default.createDirectory(
@@ -519,7 +519,7 @@ import Testing
 
     // The window suggests a free name from what it lists, which may be out of date.
     @Test func takesTheNextFreeNameWhenTheOneSuggestedWasTakenMeanwhile() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-new-folder") { root in
+        try await withTemporaryDirectory(prefix: "browsey-new-folder") { root in
             for name in ["New Folder", "New Folder 2", "Untitled 3"] {
                 try FileManager.default.createDirectory(
                     atPath: root.appending(name).path, withIntermediateDirectories: false)

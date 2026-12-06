@@ -531,7 +531,7 @@ extension ShortcutCommands {
             id: .ejectVolume, label: "Eject", group: .files, defaults: [], menuPath: "File > Eject"),
         ShortcutCommandDefinition(
             id: .emptyTrash, label: "Empty Trash…", group: .files, defaults: ["Cmd+Shift+Backspace"],
-            menuPath: "File Trail > Empty Trash…"),
+            menuPath: "Browsey > Empty Trash…"),
         ShortcutCommandDefinition(
             id: .copyPath, label: "Copy Path", group: .files, defaults: ["Cmd+Option+C"], menuPath: "Edit > Copy Path"),
         ShortcutCommandDefinition(
@@ -832,7 +832,7 @@ extension ShortcutCommands {
             id: .showCommandPalette, label: "Command Palette…", group: .view, defaults: ["Cmd+Shift+P"],
             menuPath: "View > Command Palette…"),
         ShortcutCommandDefinition(
-            id: .openHelp, label: "File Trail Help", group: .view, defaults: [], menuPath: "Help > File Trail Help"),
+            id: .openHelp, label: "Browsey Help", group: .view, defaults: [], menuPath: "Help > Browsey Help"),
         ShortcutCommandDefinition(
             id: .openKeyboardShortcuts, label: "Quick Reference", group: .view, defaults: [],
             menuPath: "Help > Quick Reference", keyless: true),
@@ -946,10 +946,10 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .fullScreen, label: "Enter Full Screen", group: .standard, defaults: ["Ctrl+Cmd+F"], fixed: true),
         ShortcutCommandDefinition(
-            id: .hide, label: "Hide File Trail", group: .standard, defaults: ["Cmd+H"], fixed: true),
+            id: .hide, label: "Hide Browsey", group: .standard, defaults: ["Cmd+H"], fixed: true),
         ShortcutCommandDefinition(
             id: .hideOthers, label: "Hide Others", group: .standard, defaults: ["Cmd+Option+H"], fixed: true),
         ShortcutCommandDefinition(
-            id: .quit, label: "Quit File Trail", group: .standard, defaults: ["Cmd+Q"], fixed: true),
+            id: .quit, label: "Quit Browsey", group: .standard, defaults: ["Cmd+Q"], fixed: true),
     ]
 }

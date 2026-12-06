@@ -13,7 +13,7 @@
 test_lock_path() {
     local dir
     dir="$(git rev-parse --path-format=absolute --git-common-dir 2>/dev/null)" || return 1
-    echo "${dir}/filetrail-tests.lock"
+    echo "${dir}/browsey-tests.lock"
 }
 
 # test_lock_held <lock>: whether this process runs under that lock already.

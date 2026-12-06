@@ -32,6 +32,6 @@ enum StandInTrash {
     static let folder =
         ((try? ShallowTestFolders.root())
         ?? FileManager.default.temporaryDirectory.resolvingSymlinksInPath()
-        .appendingPathComponent("filetrail-test-trash-\(getpid())"))
+        .appendingPathComponent("browsey-test-trash-\(getpid())"))
         .appendingPathComponent("trash/.Trash")
 }

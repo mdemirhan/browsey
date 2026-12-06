@@ -47,7 +47,7 @@
         private(set) var elements: AutomationElements?
         /// The window steps act on: the front explorer window until a step picks another.
         weak var current: NSWindow?
-        private let watchdog = DispatchQueue(label: "filetrail.automation.watchdog")
+        private let watchdog = DispatchQueue(label: "browsey.automation.watchdog")
         private var hardTimer: DispatchSourceTimer?
         /// Seconds a step may hold the main thread before the process gives up (injectable for tests).
         var hardTimeout = stepTimeout + 5

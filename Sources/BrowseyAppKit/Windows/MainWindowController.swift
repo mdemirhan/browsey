@@ -412,7 +412,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var folderViewPopover: FolderViewPopover?
     /// Opens the Help window on a topic (Quick Reference): the app's, unless a test puts its own.
     var openHelp: ((HelpTopicID?) -> Void)?
-    /// Opens the guide on the web (File Trail Help, the toolbar's Help): the app's, unless a test puts its own.
+    /// Opens the guide on the web (Browsey Help, the toolbar's Help): the app's, unless a test puts its own.
     var openOnlineHelp: (() -> Void)?
     /// Previews an item: the system's Quick Look panel, unless a test puts its own, so nothing comes on screen.
     var showQuickLook: ((String) -> Void)?
@@ -455,7 +455,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             panes: PaneWidths(
                 treeWidth: layout.defaultTreeWidth, inspectorWidth: layout.defaultInspectorWidth, layout: layout))
         // A toolbar of its own per tab: toolbars that share an identifier share their items.
-        explorerToolbar = ExplorerToolbar(identifier: "filetrail.explorer.\(windowID)")
+        explorerToolbar = ExplorerToolbar(identifier: "browsey.explorer.\(windowID)")
         WindowChrome.configure(window, toolbar: explorerToolbar.toolbar)
         super.init(window: window)
         for pane in panes {
@@ -992,7 +992,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         // tab's label (ExplorerTabGroup.refreshTitles).
         let name = ExplorerTabs.folderDisplayName(
             shownFolderPath, homePath: trashHomePath, startupDiskName: services.startupDisk.name)
-        window?.title = name.isEmpty ? "File Trail" : name
+        window?.title = name.isEmpty ? "Browsey" : name
         window?.representedURL = folderLetGo ? nil : DiskPath(folderPath).url(isDirectory: true)
     }
 
@@ -2654,7 +2654,7 @@ extension MainWindowController: ExplorerWindowHandle {
                 (NSApp.delegate as? AppDelegate)?.pageWindows?.openSettings()
             }
         case .openHelp:
-            // File Trail Help is the guide on the web.
+            // Browsey Help is the guide on the web.
             if let openOnlineHelp {
                 openOnlineHelp()
             } else {

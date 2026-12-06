@@ -26,7 +26,7 @@ extension ExplorerWindowlessTests {
 
             init() async throws {
                 window = try await WritingWindow.open()
-                home = try TemporaryDirectory(prefix: "filetrail-templates")
+                home = try TemporaryDirectory(prefix: "browsey-templates")
                 folder = home.path + "/Templates"
                 MainWindowController.templatesFolderPath = folder
                 MainWindowController.templatesFolderOpened = { [weak self] in self?.opened += 1 }

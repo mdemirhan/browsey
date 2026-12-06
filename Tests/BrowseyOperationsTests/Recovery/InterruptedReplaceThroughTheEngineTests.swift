@@ -107,7 +107,7 @@ struct InterruptedReplaceThroughTheEngineTests {
                 destination == older || inTrash.contains(older),
                 "\(shape) after write \(write): the replaced item is kept, or whole in the Trash")
             #expect(
-                !(after + recovery.trash).contains { $0.path.contains(".filetrail-") },
+                !(after + recovery.trash).contains { $0.path.contains(".browsey-") },
                 "\(shape) after write \(write): no copy under a hidden name is left")
             write += 1
         }

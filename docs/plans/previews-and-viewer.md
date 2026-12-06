@@ -2,7 +2,7 @@
 
 The Previews view becomes a browser that scrolls like any other view, and the viewer gets what judging a picture needs: RAWs shown at once from their embedded preview and then rendered, zoom to a point, a histogram, exposure warnings, info over the picture and Compare.
 The Info panel shows a picture's EXIF after its dates.
-The mocks are on the page "File Trail Previews and Viewer" (revision 2), `docs/mocks/previews-and-viewer.html`; this plan follows them.
+The mocks are on the page "Browsey Previews and Viewer" (revision 2), `docs/mocks/previews-and-viewer.html`; this plan follows them.
 It goes with [quick-filters.md](quick-filters.md): culling is tag keys and the filter bar in this view and the viewer.
 Video stays out, and XMP sidecars wait.
 

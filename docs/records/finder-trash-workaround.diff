@@ -6,10 +6,10 @@ index 284bd87..2b99f44 100644
  	<key>LSMinimumSystemVersion</key>
  	<string>14.0</string>
  	<key>NSAppleEventsUsageDescription</key>
--	<string>File Trail asks Finder to empty the Trash.</string>
-+	<string>File Trail asks Finder to empty the Trash and to show what is in the Trash of other disks.</string>
+-	<string>Browsey asks Finder to empty the Trash.</string>
++	<string>Browsey asks Finder to empty the Trash and to show what is in the Trash of other disks.</string>
  	<key>NSDesktopFolderUsageDescription</key>
- 	<string>File Trail shows the files in your Desktop folder.</string>
+ 	<string>Browsey shows the files in your Desktop folder.</string>
  	<key>NSDocumentsFolderUsageDescription</key>
 diff --git a/Sources/BrowseyAppKit/App/AppDelegate.swift b/Sources/BrowseyAppKit/App/AppDelegate.swift
 index b73e9fb..905f82f 100644
@@ -121,7 +121,7 @@ index 0000000..76f4f1e
 +    private func introduce(_ disk: String, in folder: String) {
 +        let trash = trash(on: disk)
 +        guard !lock.withLock({ refused.contains(disk) }), !Self.isHidden(trash) else { return }
-+        let name = ".File Trail \(UUID().uuidString)"
++        let name = ".Browsey \(UUID().uuidString)"
 +        let file = "\(folder)/\(name)"
 +        guard FileManager.default.createFile(atPath: file, contents: nil) else { return }
 +        do {
@@ -164,7 +164,7 @@ index 4f36d2a..5a41619 100644
 --- a/Sources/BrowseyFileSystem/System/TrashState.swift
 +++ b/Sources/BrowseyFileSystem/System/TrashState.swift
 @@ -66,23 +66,30 @@ public enum TrashState {
-     /// In-process `NSAppleScript`, so the Apple Events prompt names File Trail. Run off the main thread: Finder may
+     /// In-process `NSAppleScript`, so the Apple Events prompt names Browsey. Run off the main thread: Finder may
      /// take long.
      public static let runAppleScript: ScriptRunner = { source in
 -        try await Task.detached {
@@ -393,7 +393,7 @@ index 0000000..8d3010f
 +                })
 +
 +            #expect(finder.asked.count == 1)
-+            #expect(finder.asked[0].contains(disk + "/.File Trail "))
++            #expect(finder.asked[0].contains(disk + "/.Browsey "))
 +            #expect(try names(disk) == [".Trashes"])
 +        }
 +    }

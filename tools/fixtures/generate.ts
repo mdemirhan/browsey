@@ -1,4 +1,4 @@
-// Deterministic fixture trees under $BROWSEY_DEV_CACHE/fixtures (default ~/Library/Caches/filetrail-dev).
+// Deterministic fixture trees under $BROWSEY_DEV_CACHE/fixtures (default ~/Library/Caches/browsey-dev).
 // Usage: bun tools/fixtures/generate.ts [lighthouse|large|names|diskimages ...]
 // Each tree is rebuilt only when its version stamp is missing or differs.
 
@@ -20,7 +20,7 @@ import { homedir, tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { deflateSync } from "node:zlib";
 
-const CACHE = process.env.BROWSEY_DEV_CACHE ?? join(homedir(), "Library/Caches/filetrail-dev");
+const CACHE = process.env.BROWSEY_DEV_CACHE ?? join(homedir(), "Library/Caches/browsey-dev");
 const ROOT = join(CACHE, "fixtures");
 
 // Recent items' times are counted back from this local time (minutesAgo); older ones are fixed dates. The
@@ -408,7 +408,7 @@ function names(): void {
 
   // Packages: a minimal .app bundle and a .key-style document package.
   f("packages/Sample.app/Contents/Info.plist",
-    '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleName</key><string>Sample</string><key>CFBundleIdentifier</key><string>test.filetrail.sample</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>\n');
+    '<?xml version="1.0" encoding="UTF-8"?>\n<plist version="1.0"><dict><key>CFBundleName</key><string>Sample</string><key>CFBundleIdentifier</key><string>test.browsey.sample</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>\n');
   f("packages/Sample.app/Contents/MacOS/Sample", "#!/bin/sh\n");
   f("packages/Sample.app/Contents/Resources/readme.txt");
   f("packages/Slides.key/Index/Document.iwa", "x".repeat(2048));

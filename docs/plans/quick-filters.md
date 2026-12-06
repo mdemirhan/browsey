@@ -2,8 +2,8 @@
 
 One bar at the top of a pane, for the typed name filter and filters chosen from menus (Tags, Kind, Date, Extension), and keys that put the user's own tags on and off.
 It replaces the filter bar at the foot of the list and Pin Filter.
-The mocks are on the page "File Trail Quick Filters" (revision 4), `docs/mocks/quick-filters.html`; this plan follows them.
-It came out of making File Trail a good picture browser without a mode for it: culling is tag keys plus these filters, and both serve any folder.
+The mocks are on the page "Browsey Quick Filters" (revision 4), `docs/mocks/quick-filters.html`; this plan follows them.
+It came out of making Browsey a good picture browser without a mode for it: culling is tag keys plus these filters, and both serve any folder.
 
 ## What it is
 

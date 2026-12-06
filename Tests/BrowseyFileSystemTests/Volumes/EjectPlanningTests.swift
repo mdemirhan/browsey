@@ -113,8 +113,8 @@ private func volume(_ name: String, isLocal: Bool = true, canEject: Bool = true,
             EjectPlanning.describeEjectFailure(all, path: "/Volumes/USB", failedPath: nil, errnum: errnum, reason: nil)
                 .message
         }
-        #expect(message(EPERM) == "macOS didn\u{2019}t allow File Trail to eject it.")
-        #expect(message(EACCES) == "macOS didn\u{2019}t allow File Trail to eject it.")
+        #expect(message(EPERM) == "macOS didn\u{2019}t allow Browsey to eject it.")
+        #expect(message(EACCES) == "macOS didn\u{2019}t allow Browsey to eject it.")
         #expect(message(EIO) == "An unexpected error occurred (EIO).")
         #expect(message(nil) == "An unexpected error occurred.")
     }

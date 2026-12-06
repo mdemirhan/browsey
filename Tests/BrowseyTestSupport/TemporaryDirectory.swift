@@ -48,7 +48,7 @@ public struct TemporaryDirectory: Sendable {
     }
 }
 
-/// The folders of window tests, in a folder of this process's own under /private/tmp (`filetrail-tests/pid<pid>`),
+/// The folders of window tests, in a folder of this process's own under /private/tmp (`browsey-tests/pid<pid>`),
 /// removed when the process exits.
 ///
 /// Not in the system's temporary folder: a window's sidebar lists every folder above the one on screen, and the
@@ -56,7 +56,7 @@ public struct TemporaryDirectory: Sendable {
 /// of the sidebar take seconds, and some window tests minutes.
 public enum ShallowTestFolders {
     private static let made: Result<URL, any Error> = Result {
-        let parent = URL(fileURLWithPath: "/private/tmp/filetrail-tests", isDirectory: true)
+        let parent = URL(fileURLWithPath: "/private/tmp/browsey-tests", isDirectory: true)
         try FileManager.default.createDirectory(at: parent, withIntermediateDirectories: true)
         removeLeftovers(in: parent)
         let root = parent.appendingPathComponent("pid\(getpid())", isDirectory: true)

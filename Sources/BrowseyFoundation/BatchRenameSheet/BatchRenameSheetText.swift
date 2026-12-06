@@ -121,7 +121,7 @@ public enum BatchRenameSheetText {
     public static let noChange = "No change"
     public static let becomes = ", becomes "
     public static let notRenamed = ", not renamed"
-    public static let inspectFailure = "File Trail couldn\u{2019}t read the items to check their new names."
+    public static let inspectFailure = "Browsey couldn\u{2019}t read the items to check their new names."
 
     // MARK: Rows
 

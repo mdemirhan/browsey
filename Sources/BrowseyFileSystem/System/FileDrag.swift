@@ -41,7 +41,7 @@ public final class FileDragSource: NSObject, NSDraggingSource {
         FileDrag.sourceOperationMask(context)
     }
 
-    /// Over File Trail the keys don't narrow the drag (⌘ would narrow it to Generic, which a drop would refuse): the
+    /// Over Browsey the keys don't narrow the drag (⌘ would narrow it to Generic, which a drop would refuse): the
     /// window reads ⌥ and ⌘ itself. Asked again as the drag moves.
     public nonisolated func ignoreModifierKeys(for session: NSDraggingSession) -> Bool {
         MainActor.assumeIsolated { isAppWindow(windowNumberAt(mouseLocation())) }

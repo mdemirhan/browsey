@@ -41,7 +41,7 @@ struct CopyPasteAnalysisRealFSTests {
     // given.
     @Test(.enabled(if: FileManager.default.fileExists(atPath: "/System/Volumes/Data")))
     func refusesToPasteAFolderIntoItsOwnInsideSpelledThroughTheDataVolume() throws {
-        try withTemporaryDirectory(prefix: "filetrail-analysis") { directory in
+        try withTemporaryDirectory(prefix: "browsey-analysis") { directory in
             guard FileManager.default.fileExists(atPath: Self.dataVolume + directory.path) else { return }
             try makeFolder(directory.path + "/A/sub")
             let destination = Self.dataVolume + directory.path + "/A/sub"
@@ -67,7 +67,7 @@ struct CopyPasteReviewDataTests {
     }
 
     private func withPlaces(_ body: (Places) throws -> Void) throws {
-        try withTemporaryDirectory(prefix: "filetrail-review-data") { directory in
+        try withTemporaryDirectory(prefix: "browsey-review-data") { directory in
             let places = Places(source: directory.path + "/source", target: directory.path + "/target")
             try makeFolder(places.source)
             try makeFolder(places.target)
@@ -177,7 +177,7 @@ struct CopyPastePackageReviewTests {
     }
 
     @Test func aPackageThatClashesWithOneAlreadyThereIsReviewedAsOneItem() throws {
-        try withTemporaryDirectory(prefix: "filetrail-packages") { directory in
+        try withTemporaryDirectory(prefix: "browsey-packages") { directory in
             let source = directory.path + "/src"
             let destination = directory.path + "/dst"
             try makeApp(source, "v2", "new.png")
@@ -193,7 +193,7 @@ struct CopyPastePackageReviewTests {
     }
 
     @Test func isPackageFolderAsksMacOSAndKnowsAFolderWithoutAPackageExtensionIsntOne() throws {
-        try withTemporaryDirectory(prefix: "filetrail-packages") { directory in
+        try withTemporaryDirectory(prefix: "browsey-packages") { directory in
             try makeFolder(directory.path + "/Foo.app")
             try makeFolder(directory.path + "/plain.d")
 
@@ -228,7 +228,7 @@ struct CopyPastePackageReviewTests {
     }
 
     @Test func isPackageFolderGoesByTheExtensionWhenMacOSCantBeAskedOrDoesntKnow() throws {
-        try withTemporaryDirectory(prefix: "filetrail-packages") { directory in
+        try withTemporaryDirectory(prefix: "browsey-packages") { directory in
             for fileSystem in [PackageAnswer(.none), PackageAnswer(.unknown), PackageAnswer(.failing)] {
                 #expect(isPackageFolder(fileSystem, directory.path + "/Talk.key"))
                 #expect(!isPackageFolder(fileSystem, directory.path + "/Notes"))

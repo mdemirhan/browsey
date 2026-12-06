@@ -1,6 +1,6 @@
 # Archives
 
-The plan for archives in File Trail.
+The plan for archives in Browsey.
 The owner's decisions behind it are in [decisions/archives.md](../decisions/archives.md) ("Archives are made and taken apart with the system's libarchive", "Archives will be browsed as read-only folders", and "Search doesn't look inside archives" in [decisions/names-and-search.md](../decisions/names-and-search.md)).
 
 ## Phase 1: Compress and Extract (done)
@@ -11,7 +11,7 @@ What they do is in decisions/archives.md and in Help (Working with files › Arc
 How Extract writes what it reads (`Sources/CBrowsey/archive.c`):
 
 - libarchive reads the archive;
-  the items are written by File Trail itself, not by libarchive's writer to disk.
+  the items are written by Browsey itself, not by libarchive's writer to disk.
   That writer clears the process's umask around every item, so a file or folder made anywhere else in the app at that moment would be open to everyone.
   Compress walks the folders itself for the same kind of reason: libarchive's walk makes each folder the process's working directory while it reads it.
 - Each item is reached from the hidden folder one part of its path at a time, no part followed when it is a link, and made with a call that fails when the name is taken.
@@ -122,7 +122,7 @@ Archive Utility's formats are the document types in its `Info.plist`.
   one item out as itself, several in a folder named after the archive, the next number when taken;
   the archive's quarantine on everything that comes out, read-only items included;
   the archive left where it is.
-- Opening an archive (double-click and the rest) extracts it in File Trail;
+- Opening an archive (double-click and the rest) extracts it in Browsey;
   what it gives is selected where it went, or opens in a new window or tab when that folder isn't on screen, where Archive Utility shows it in Finder.
 - More than Finder: RAR and xar;
   Extract To…;

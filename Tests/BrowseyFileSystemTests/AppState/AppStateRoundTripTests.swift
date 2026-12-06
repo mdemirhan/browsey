@@ -275,7 +275,7 @@ struct AppStateRoundTripTests {
     @Test func theUserDataFolderIsNamedForTheBundleID() {
         let base = URL(fileURLWithPath: "/Users/demo/Library/Application Support")
         let userData = AppStatePaths.userDataDirectory(applicationSupport: base)
-        #expect(userData.path == "/Users/demo/Library/Application Support/com.filetrail.native")
+        #expect(userData.path == "/Users/demo/Library/Application Support/app.browsey.mac")
         #expect(AppStatePaths.appState(in: userData).lastPathComponent == "app-state.json")
         #expect(
             AppStatePaths.visitedFolders(besideAppState: AppStatePaths.appState(in: userData)).path

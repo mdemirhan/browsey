@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* VOICE: a proposal to the owner, plain and exact, like the other File Trail mocks.
+/* VOICE: a proposal to the owner, plain and exact, like the other Browsey mocks.
    IDEA: the app window itself; the tree is the thing being changed.
    PICTURE: a live window, today's type-to-select and the proposed filter switchable on the same tree.
    COLOUR and TYPE: the system's look inside the window; IBM Plex around it, as docs/mocks do.
@@ -142,7 +142,7 @@ tr:last-child td{border-bottom:0}
 <body>
 <div class="wrap">
   <header class="col">
-    <p class="meta">File Trail · proposal · 3 Dec 2026 · revision 2</p>
+    <p class="meta">Browsey · proposal · 3 Dec 2026 · revision 2</p>
     <h1>Type to filter in the folder tree</h1>
     <p class="lede">Yes, I'd change it. Shorten Long Folders now hides folders the tree already knows, and today's jump gets to them one hidden match at a time. The filter opens every "N more", searches it, and shows each match with the folders above it, Fuzzy or Contains, as in the list. Folded rows stay folded, and nothing opens until you choose.</p>
   </header>
@@ -160,7 +160,7 @@ tr:last-child td{border-bottom:0}
       <button class="try" data-q="xyz">Type <code>&nbsp;xyz</code></button>
       <button class="try" id="reset">Reset the tree</button>
     </div>
-    <div class="stage"><div class="win" id="win" tabindex="0" aria-label="File Trail window mock. Click in the tree and type."></div></div>
+    <div class="stage"><div class="win" id="win" tabindex="0" aria-label="Browsey window mock. Click in the tree and type."></div></div>
     <div class="log" id="log" aria-live="polite"></div>
     <p class="meta">A live mock with made-up folders. Fold Folders You've Left and Shorten Long Folders are on. <b>Documents</b> and <b>infra</b> are folded, and <b>src</b> is cut down to the folders near your path. Click in the tree and type. The menu in the field switches between Fuzzy and Contains. <kbd>↑</kbd> <kbd>↓</kbd> go through every row shown, <kbd>Space</kbd> opens the selected folder and keeps the filter, <kbd>Return</kbd> goes there and ends the filter, and <kbd>Esc</kbd> ends it where you are.</p>
   </div>
@@ -225,7 +225,7 @@ const norm=s=>s.normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
 
 // N(name, kids, state): kids null = has subfolders, never listed; [] = none.
 const N=(name,kids=null,st='closed',extra={})=>Object.assign({name,kids,st},extra);
-const SRC=['ansible-roles','api-gateway','app-icons','aurora','billing','blog','chat-bot','cli-tools','design-kit','dotfiles','filetrail','ftp-sync','games','homelab','infra','kiosk','landing','mapper','notes-app','photo-sorter','scratch','sidecar','terraform-old','weather'];
+const SRC=['ansible-roles','api-gateway','app-icons','aurora','billing','blog','chat-bot','cli-tools','design-kit','dotfiles','browsey','ftp-sync','games','homelab','infra','kiosk','landing','mapper','notes-app','photo-sorter','scratch','sidecar','terraform-old','weather'];
 let root, byPath, cur, treeCur, sel, move;
 function build(){
   root=N('Home',[
@@ -234,7 +234,7 @@ function build(){
     N('Documents',[N('Contracts',[]),N('Letters',[]),N('Manuals',[]),N('Taxes',[N('2024',[]),N('2025',[]),N('Receipts',[])],'open',{used:6,last:'2025'})],'folded',{used:6,last:'Taxes/2025'}),
     N('Downloads'),N('Movies'),N('Music'),N('Pictures'),
     N('src',SRC.map(n=>{
-      if(n==='filetrail')return N(n,[N('build'),N('docs'),N('scripts'),N('Sources',[N('BrowseyAppKit',[N('Search',[]),N('Sidebar',[]),N('Toolbar',[]),N('Viewer',[])],'open'),N('BrowseyFoundation')],'open'),N('Tests'),N('tools')],'open');
+      if(n==='browsey')return N(n,[N('build'),N('docs'),N('scripts'),N('Sources',[N('BrowseyAppKit',[N('Search',[]),N('Sidebar',[]),N('Toolbar',[]),N('Viewer',[])],'open'),N('BrowseyFoundation')],'open'),N('Tests'),N('tools')],'open');
       if(n==='infra')return N(n,[N('ansible',[]),N('k8s',[N('prod',[]),N('staging',[])],'open',{used:7,last:'staging'}),N('terraform',[N('envs',[]),N('modules',[])],'open',{used:5})],'folded',{used:7,last:'k8s/staging'});
       if(n==='terraform-old')return N(n,[N('modules',[])]);
       return N(n);
@@ -242,7 +242,7 @@ function build(){
   ],'open');
   byPath={};
   (function idx(n,parent,path){n.parent=parent;n.path=path;byPath[path]=n;(n.kids||[]).forEach(k=>idx(k,n,path+'/'+k.name))})(root,null,'Home');
-  cur=treeCur=sel='Home/src/filetrail/Sources/BrowseyAppKit/Sidebar';move=10;
+  cur=treeCur=sel='Home/src/browsey/Sources/BrowseyAppKit/Sidebar';move=10;
   for(const p of chain(cur))byPath[p].used=move;
 }
 function chain(path){const out=[];let n=byPath[path];while(n){out.unshift(n.path);n=n.parent}return out}

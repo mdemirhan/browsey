@@ -160,7 +160,7 @@ public enum PasteAsFile {
 
     /// Nothing on the clipboard can be written.
     public static let nothingTitle = "The clipboard has no image or text"
-    /// Files copied in another app, which File Trail can't paste.
+    /// Files copied in another app, which Browsey can't paste.
     public static let filesTitle = "Can\u{2019}t paste files from another app"
     public static let filesMessage = "Drag them in instead"
     /// Before a password manager's private text is written to a file.

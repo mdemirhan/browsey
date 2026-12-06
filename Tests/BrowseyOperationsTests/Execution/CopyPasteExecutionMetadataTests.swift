@@ -168,7 +168,7 @@ struct CopyPasteExecutionMetadataTests {
         #expect(destinations.all.count == 1)
         #expect(
             destinations.all.allSatisfy {
-                $0.wholeMatch(of: /\/target\/\.a copy\.txt\.filetrail-[0-9a-f]{8}/) != nil
+                $0.wholeMatch(of: /\/target\/\.a copy\.txt\.browsey-[0-9a-f]{8}/) != nil
             })
         #expect(fileSystem.readNode("/target/a.txt")?.size == 2)
         #expect(fileSystem.readNode("/target/a copy.txt")?.size == 8)

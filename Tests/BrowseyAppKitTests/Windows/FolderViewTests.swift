@@ -1742,7 +1742,7 @@ extension ExplorerWindowlessTests {
         // A view is found by its folder's real path: a folder moved into a folder named through a link has its view
         // under where it really is, and every view inside it too.
         @Test func aFolderMovedIntoAFolderNamedThroughALinkKeepsItsView() throws {
-            let folder = try TemporaryDirectory(prefix: "filetrail-folder-views")
+            let folder = try TemporaryDirectory(prefix: "browsey-folder-views")
             defer { folder.remove() }
             let root = FolderIdentity.realPath(folder.path)
             let files = FileManager.default

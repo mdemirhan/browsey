@@ -96,7 +96,7 @@ struct BatchRenameRecoveryTests {
             #expect(try String(contentsOfFile: "\(folder)/1.jpg", encoding: .utf8) == "1.jpg")
             #expect(
                 report.notices == [
-                    "A rename of several items was cut short when File Trail stopped. “2.jpg” is back under its old name; “3.jpg” is back under its old name."
+                    "A rename of several items was cut short when Browsey stopped. “2.jpg” is back under its old name; “3.jpg” is back under its old name."
                 ])
             #expect(reopened.entries().isEmpty)
         }
@@ -107,16 +107,16 @@ struct BatchRenameRecoveryTests {
         for folder in ["trip", "away"] {
             try FileManager.default.createDirectory(atPath: "\(root)/\(folder)", withIntermediateDirectories: false)
         }
-        try "a".write(toFile: "\(root)/trip/.filetrail-rename-aaaaaaaaaaaa", atomically: false, encoding: .utf8)
-        try "b".write(toFile: "\(root)/away/.filetrail-rename-bbbbbbbbbbbb", atomically: false, encoding: .utf8)
+        try "a".write(toFile: "\(root)/trip/.browsey-rename-aaaaaaaaaaaa", atomically: false, encoding: .utf8)
+        try "b".write(toFile: "\(root)/away/.browsey-rename-bbbbbbbbbbbb", atomically: false, encoding: .utf8)
         return BatchRenameJournalEntry(
             id: "rename",
             items: [
                 .init(
-                    temporaryPath: "\(root)/trip/.filetrail-rename-aaaaaaaaaaaa", originalPath: "\(root)/trip/a.jpg",
+                    temporaryPath: "\(root)/trip/.browsey-rename-aaaaaaaaaaaa", originalPath: "\(root)/trip/a.jpg",
                     newPath: "\(root)/trip/b.jpg"),
                 .init(
-                    temporaryPath: "\(root)/away/.filetrail-rename-bbbbbbbbbbbb", originalPath: "\(root)/away/c.jpg",
+                    temporaryPath: "\(root)/away/.browsey-rename-bbbbbbbbbbbb", originalPath: "\(root)/away/c.jpg",
                     newPath: "\(root)/away/d.jpg"),
             ])
     }
@@ -134,8 +134,8 @@ struct BatchRenameRecoveryTests {
 
             #expect(report.notices.isEmpty)
             #expect(journal.entries() == [.batchRename(entry)])
-            #expect(Disk.list(directory.path + "/trip") == [".filetrail-rename-aaaaaaaaaaaa"])
-            #expect(Disk.list(directory.path + "/away") == [".filetrail-rename-bbbbbbbbbbbb"])
+            #expect(Disk.list(directory.path + "/trip") == [".browsey-rename-aaaaaaaaaaaa"])
+            #expect(Disk.list(directory.path + "/away") == [".browsey-rename-bbbbbbbbbbbb"])
         }
     }
 
@@ -158,7 +158,7 @@ struct BatchRenameRecoveryTests {
             #expect(journal.entries() == [left])
             #expect(FileWriteJournal.open(journalPath).entries() == [left])
             Darwin.chmod(away, 0o755)
-            #expect(Disk.list(away) == [".filetrail-rename-bbbbbbbbbbbb"])
+            #expect(Disk.list(away) == [".browsey-rename-bbbbbbbbbbbb"])
         }
     }
 
@@ -172,16 +172,16 @@ struct BatchRenameRecoveryTests {
                     id: "rename",
                     items: [
                         .init(
-                            temporaryPath: "/Users/me/Photos/.filetrail-rename-aaaaaaaaaaaa",
+                            temporaryPath: "/Users/me/Photos/.browsey-rename-aaaaaaaaaaaa",
                             originalPath: "/Users/me/Photos/a.jpg", newPath: "/Users/me/Photos/b.jpg"),
                         .init(
-                            temporaryPath: "/Volumes/Share/Photos/.filetrail-rename-bbbbbbbbbbbb",
+                            temporaryPath: "/Volumes/Share/Photos/.browsey-rename-bbbbbbbbbbbb",
                             originalPath: "/Volumes/Share/Photos/c.jpg", newPath: "/Volumes/Share/Photos/d.jpg"),
                     ]))
             try journal.add(entry)
             let fileSystem = MockWriteServiceFileSystem([
-                ("/Users/me/Photos/.filetrail-rename-aaaaaaaaaaaa", .file(size: 1)),
-                ("/Volumes/Share/Photos/.filetrail-rename-bbbbbbbbbbbb", .file(size: 1)),
+                ("/Users/me/Photos/.browsey-rename-aaaaaaaaaaaa", .file(size: 1)),
+                ("/Volumes/Share/Photos/.browsey-rename-bbbbbbbbbbbb", .file(size: 1)),
             ])
             let renames = Locked(0)
             fileSystem.renameImpl = { _, _ in renames.mutate { $0 += 1 } }
@@ -196,7 +196,7 @@ struct BatchRenameRecoveryTests {
             #expect(Date().timeIntervalSince(started) < 10)
             #expect(report.notices.isEmpty)
             #expect(renames.value == 0)
-            #expect(fileSystem.exists("/Users/me/Photos/.filetrail-rename-aaaaaaaaaaaa"))
+            #expect(fileSystem.exists("/Users/me/Photos/.browsey-rename-aaaaaaaaaaaa"))
             #expect(journal.entries() == [entry])
         }
     }

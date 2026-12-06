@@ -146,10 +146,10 @@ public enum CommandPalette {
     /// menu gives it none.
     public static let menuItems: [MenuItem] = [
         MenuItem(
-            id: "about", title: "About File Trail", place: "File Trail", group: .standard, run: .menuItem("about"),
-            help: "Show File Trail’s version"),
+            id: "about", title: "About Browsey", place: "Browsey", group: .standard, run: .menuItem("about"),
+            help: "Show Browsey’s version"),
         MenuItem(
-            id: "Show All", title: "Show All", place: "File Trail", group: .standard, run: .system(.showAll),
+            id: "Show All", title: "Show All", place: "Browsey", group: .standard, run: .system(.showAll),
             help: "Show the windows of every app that was hidden"),
         MenuItem(
             id: "Zoom", title: "Zoom", place: "Window", group: .standard, run: .system(.zoom),
@@ -164,7 +164,7 @@ public enum CommandPalette {
             help: "Rename, edit, remove or reorder the window views, in the Views window"),
         MenuItem(
             id: "Bring All to Front", title: "Bring All to Front", place: "Window", group: .standard,
-            run: .system(.bringAllToFront), help: "Bring every File Trail window in front of other apps’ windows"),
+            run: .system(.bringAllToFront), help: "Bring every Browsey window in front of other apps’ windows"),
     ]
 
     /// How a row of the table runs from the palette; nil for one it leaves out.
@@ -212,7 +212,7 @@ public enum CommandPalette {
     /// app).
     public static let standardPlaces: [ShortcutCommandID: String] = [
         .undo: "Edit", .redo: "Edit", .cut: "Edit", .copy: "Edit", .paste: "Edit", .selectAll: "Edit",
-        .settings: "File Trail", .hide: "File Trail", .hideOthers: "File Trail", .quit: "File Trail",
+        .settings: "Browsey", .hide: "Browsey", .hideOthers: "Browsey", .quit: "Browsey",
         .closeWindow: "File", .minimize: "Window", .fullScreen: "View",
     ]
 

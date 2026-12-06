@@ -8,7 +8,7 @@
     struct Scenario: Equatable, Sendable {
         var name: String
         /// The folder relative paths in `open` steps start from: absolute, `~/…`, or relative to the fixtures
-        /// folder (`$BROWSEY_DEV_CACHE/fixtures`, by default `~/Library/Caches/filetrail-dev/fixtures`).
+        /// folder (`$BROWSEY_DEV_CACHE/fixtures`, by default `~/Library/Caches/browsey-dev/fixtures`).
         var root: String?
         var steps: [Step]
 
@@ -367,7 +367,7 @@
                 if text.hasPrefix("~/") { return home + text.dropFirst() }
                 return text
             }
-            let cache = expand(environment["BROWSEY_DEV_CACHE"] ?? "~/Library/Caches/filetrail-dev")
+            let cache = expand(environment["BROWSEY_DEV_CACHE"] ?? "~/Library/Caches/browsey-dev")
             let fixtures = (cache as NSString).appendingPathComponent("fixtures")
             var base = expand(root ?? "")
             if !base.hasPrefix("/") { base = (fixtures as NSString).appendingPathComponent(base) }

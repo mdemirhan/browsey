@@ -98,11 +98,11 @@ public enum QuitWhileBusy {
                 "\(stops) The images already converted stay; the rest aren\u{2019}t converted."
             )
         case .emptyTrash:
-            // Finder empties the Trash and goes on after File Trail quits; closing a window has nothing to do with it.
+            // Finder empties the Trash and goes on after Browsey quits; closing a window has nothing to do with it.
             return trigger == .quit
                 ? (
                     "The Trash is still being emptied.",
-                    "Finder goes on emptying it after File Trail quits."
+                    "Finder goes on emptying it after Browsey quits."
                 ) : nil
         case .compress, .extract:
             // Nothing half made is left: the zip, or what an archive held, is put in place only once it is whole.

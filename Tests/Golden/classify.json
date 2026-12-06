@@ -1423,7 +1423,7 @@
             "kind": "file",
             "isHidden": false,
             "isSymlink": false,
-            "sizeBytes": 246
+            "sizeBytes": 244
           }
         ],
         "tree": [
@@ -1473,7 +1473,7 @@
             "kindLabel": "PLIST File",
             "isHidden": false,
             "isSymlink": false,
-            "sizeBytes": 246,
+            "sizeBytes": 244,
             "sizeStatus": "ready"
           }
         ]

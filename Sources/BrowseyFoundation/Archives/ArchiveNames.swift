@@ -1,6 +1,6 @@
 import Foundation
 
-/// Which files are archives File Trail takes apart, and what Extract and Compress name what they make.
+/// Which files are archives Browsey takes apart, and what Extract and Compress name what they make.
 public enum ArchiveNames {
     /// What an archive holds, as Extract reads it.
     public enum Kind: Equatable, Sendable {

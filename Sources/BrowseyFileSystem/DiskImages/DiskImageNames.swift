@@ -1,7 +1,7 @@
 import BrowseyFoundation
 import Foundation
 
-/// The disk images macOS mounts when one is opened: the extensions DiskImageMounter opens. File Trail mounts
+/// The disk images macOS mounts when one is opened: the extensions DiskImageMounter opens. Browsey mounts
 /// them itself and opens the disk in a tab, where macOS would open a Finder window on it.
 public enum DiskImageNames {
     public static let extensions = DiskImageTypes.extensions

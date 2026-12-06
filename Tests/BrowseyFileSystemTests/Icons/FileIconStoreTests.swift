@@ -372,13 +372,13 @@ private func entry(
 @Suite struct IconSamplesTests {
     @Test func samplesAreAFolderWithAnItemAnEmptyFolderAPlainFileAndAnExecutable() throws {
         try withTemporaryDirectory { directory in
-            let samples = IconSamples(root: directory.appending("filetrail-icon-samples"))
+            let samples = IconSamples(root: directory.appending("browsey-icon-samples"))
             let folder = try samples.path(for: .folder)
             let emptyFolder = try samples.path(for: .emptyFolder)
             let document = try samples.path(for: .file)
             let executable = try samples.path(for: .executable)
             #expect(Set([folder, emptyFolder, document, executable]).count == 4)
-            #expect(folder.contains("filetrail-icon-samples"))
+            #expect(folder.contains("browsey-icon-samples"))
 
             var isFolder: ObjCBool = false
             #expect(FileManager.default.fileExists(atPath: folder, isDirectory: &isFolder) && isFolder.boolValue)

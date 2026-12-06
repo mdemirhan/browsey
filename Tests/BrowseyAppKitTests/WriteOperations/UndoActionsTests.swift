@@ -66,7 +66,7 @@ private final class UndoFixture {
     private var observation: ExplorerWindowObservation?
 
     init() throws {
-        root = try TemporaryDirectory(prefix: "filetrail-undo-actions")
+        root = try TemporaryDirectory(prefix: "browsey-undo-actions")
         let home = root.path
         try FileManager.default.createDirectory(atPath: home + "/.Trash", withIntermediateDirectories: false)
         let count = Counted()

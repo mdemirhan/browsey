@@ -237,7 +237,7 @@ extension WriteCoordinator {
         } catch {
             // Nothing expected gets here. What it did is unknown, so nothing can be redone; all of it stays to be
             // tried again (each step is checked on disk first, so one done already is then skipped).
-            options.logError("[filetrail] an Undo stopped unexpectedly", error)
+            options.logError("[browsey] an Undo stopped unexpectedly", error)
             run = UndoRun()
             run.leftover = units
             run.items = [
@@ -252,7 +252,7 @@ extension WriteCoordinator {
             try history.finish(
                 direction, entryId: entry.id, done: run.done, leftover: run.leftover, remade: run.remadeFolders)
         } catch {
-            options.logError("[filetrail] couldn't record an Undo in the history", error)
+            options.logError("[browsey] couldn't record an Undo in the history", error)
         }
         let problems = run.items.filter { item -> Bool in
             item.status == .failed || (item.status == .skipped && item.error != nil)
@@ -363,7 +363,7 @@ extension WriteCoordinator {
 
     /// Where the wait on a look runs: a queue of its own, so that it gives up in time however many threads of the
     /// shared pool are kept by disks that don't answer.
-    private nonisolated static let lookWaits = DispatchQueue(label: "filetrail.undo-look-wait", qos: .userInitiated)
+    private nonisolated static let lookWaits = DispatchQueue(label: "browsey.undo-look-wait", qos: .userInitiated)
 
     /// Gives up (`giveUp`) once `milliseconds` pass without an answer: the time runs from the last one, so a look at
     /// many items on a slow disk that answers each read is never given up on, and one that stops answering is.

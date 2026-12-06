@@ -129,7 +129,7 @@ public enum FSEventsFolderWatcher {
         /// The folder watched, as `realpath` spells it, which is how the events spell it: both are the names the
         /// system holds for the items.
         let root: DiskPath
-        let queue = DispatchQueue(label: "filetrail.folder-watch")
+        let queue = DispatchQueue(label: "browsey.folder-watch")
         private let onChange: @MainActor (String?) -> Void
         private let onFail: @MainActor () -> Void
         private let lock = NSLock()

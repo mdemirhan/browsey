@@ -1,4 +1,4 @@
-// Builds File Trail's help site from site/pages, docs/features.md (All Features) and docs/releases (What's New) into
+// Builds Browsey's help site from site/pages, docs/features.md (All Features) and docs/releases (What's New) into
 // build/site (or the folder given): each page wrapped in site/template.html, its screenshots taken from docs/screenshots
 // (the README's, committed) or build/help-shots (the guide's own, which only the published site keeps) and made into
 // WebP for the web, its links checked.
@@ -26,8 +26,8 @@ const out = resolve(args.find((arg) => !arg.startsWith("--")) ?? join(root, "bui
 const shotsDirs = [join(root, "docs/screenshots"), join(root, "build/help-shots")];
 const cacheDir = join(root, "build/site-cache");
 /// Where the site is published; the pages' share previews name it in full.
-const siteURL = "https://mdemirhan.github.io/filetrailnative/";
-const repoURL = "https://github.com/mdemirhan/filetrailnative";
+const siteURL = "https://browsey.app/";
+const repoURL = "https://github.com/mdemirhan/browsey";
 /// The widest a screenshot is served: twice the 1000 points the widest figure is shown at.
 const maxShotWidth = 2000;
 
@@ -283,7 +283,7 @@ function featuresPage(): Page {
   return {
     file: "docs/features.md",
     out: "features.html",
-    title: "Everything File Trail does",
+    title: "Everything Browsey does",
     description: "The complete reference, area by area, a line or two for each capability.",
     layout: "guide",
     body: html,
@@ -314,6 +314,11 @@ const releasesShownWhole = 2;
 /// with --allow-missing, to read them over. A link in the notes to the guide is written in full, so it works on GitHub
 /// too, and goes to the page here, where it is checked. The releases are grouped by their first number, each group
 /// under a short overview of it, docs/releases/series/N.md, which only this page shows.
+/// The name a release went out under: the app was called File Trail until 3.0, when it became Browsey.
+function releaseName(major: string): string {
+  return Number(major) < 3 ? "File Trail" : "Browsey";
+}
+
 function whatsNewPage(): Page {
   const days = releaseDays();
   const versionOrder = (a: string, b: string) => {
@@ -337,7 +342,7 @@ function whatsNewPage(): Page {
       .replace(/<h4>([\s\S]*?)<\/h4>/g, (_all, text) => `<h4 id="${id}-${slug(text)}">${text}</h4>`)
       .replaceAll(`href="${siteURL}"`, 'href="./"')
       .replaceAll(`href="${siteURL}`, 'href="');
-    const heading = `<h3 id="${id}">File Trail ${version} <span class="release-day">${when}</span></h3>`;
+    const heading = `<h3 id="${id}">${releaseName(version.split(".")[0])} ${version} <span class="release-day">${when}</span></h3>`;
     return index < releasesShownWhole
       ? `<section class="release">${heading}${notes}</section>`
       : `<details class="release"><summary>${heading}</summary>${notes}</details>`;
@@ -345,8 +350,8 @@ function whatsNewPage(): Page {
   const series = [...new Set(versions.map((version) => version.split(".")[0]))];
   const sections = series.map((major) => {
     const overviewFile = join(root, "docs/releases/series", `${major}.md`);
-    if (!existsSync(overviewFile)) throw new Error(`What's New has no overview of File Trail ${major}: write docs/releases/series/${major}.md`);
-    const title = major === "0" ? "Before 1.0" : `File Trail ${major}`;
+    if (!existsSync(overviewFile)) throw new Error(`What's New has no overview of ${releaseName(major)} ${major}: write docs/releases/series/${major}.md`);
+    const title = major === "0" ? "Before 1.0" : `${releaseName(major)} ${major}`;
     const releases = versions
       .map((version, index) => ({ version, index }))
       .filter(({ version }) => version.split(".")[0] === major)
@@ -358,7 +363,7 @@ function whatsNewPage(): Page {
     out: "whats-new.html",
     title: "What's new",
     navTitle: "What's New",
-    description: "Every release of File Trail, newest first, and what each one brought.",
+    description: "Every release of Browsey, newest first, and what each one brought.",
     layout: "guide",
     body: sections.join("\n"),
   };
@@ -465,7 +470,7 @@ for (const page of pages) {
       ? `<a class="next-page" href="${next.out}"><span>Next</span>${next.navTitle ?? next.title} →</a>`
       : "";
   const html = template
-    .replaceAll("{{title}}", escapeHTML(page.layout === "home" ? "File Trail Help" : `${page.title} · File Trail Help`))
+    .replaceAll("{{title}}", escapeHTML(page.layout === "home" ? "Browsey Help" : `${page.title} · Browsey Help`))
     .replaceAll("{{heading}}", page.title)
     .replaceAll("{{description}}", escapeHTML(page.description))
     .replaceAll("{{lead}}", page.description)
@@ -546,6 +551,8 @@ writeFileSync(join(out, "search.json"), JSON.stringify(searchIndex));
 for (const name of readdirSync(join(siteDir, "assets"))) copyFileSync(join(siteDir, "assets", name), join(out, name));
 copyFileSync(join(root, "Resources/AppIcon.svg"), join(out, "icon.svg"));
 writeFileSync(join(out, ".nojekyll"), "");
+// GitHub Pages serves the site at its own address.
+writeFileSync(join(out, "CNAME"), `${new URL(siteURL).host}\n`);
 mkdirSync(join(cacheDir, "img"), { recursive: true });
 for (const [name, png] of usedShots) {
   if (fromPublished.has(name)) {

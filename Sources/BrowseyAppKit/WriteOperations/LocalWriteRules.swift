@@ -51,14 +51,14 @@ enum LocalWriteRules {
         return target
     }
 
-    /// `describeEmptyTrashFailure`: a failure is told in a dialog; the usual one is that macOS has not let File Trail
+    /// `describeEmptyTrashFailure`: a failure is told in a dialog; the usual one is that macOS has not let Browsey
     /// control Finder.
     static func describeEmptyTrashFailure(_ detail: String) -> (title: String, message: String) {
         let title = "Couldn’t Empty the Trash"
         if matches(detail, #"not authori[sz]ed|-1743"#) {
             return (
                 title,
-                "File Trail needs permission to control Finder. Turn it on in System Settings > Privacy & Security > Automation, then try again."
+                "Browsey needs permission to control Finder. Turn it on in System Settings > Privacy & Security > Automation, then try again."
             )
         }
         if matches(detail, #"-1712\b|timed out"#) {

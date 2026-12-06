@@ -1,7 +1,7 @@
 # The help site
 
-File Trail's guide on the web, published with GitHub Pages at <https://mdemirhan.github.io/filetrailnative/>.
-The app's Help ▸ File Trail Help opens it, and the window shown at the first launch points to it.
+Browsey's guide on the web, published with GitHub Pages at <https://browsey.app/>.
+The app's Help ▸ Browsey Help opens it, and the window shown at the first launch points to it.
 It is kept out of the app so the download stays small; the app keeps its own Help window for the keys and commands, which knows the keys each person has given them.
 
 - `pages/*.html`: one file a page, HTML with a header comment (`title`, `description`, `nav` for its place in the bar, `navTitle`, `layout: home` for the home page).
@@ -40,8 +40,8 @@ The elements of the site's own keep pages short (`build.ts` says how each is wri
 
 ## The README
 
-`README.md` shares three sections with the home page (`pages/index.html`): "Start here", "What File Trail can do" and "Coming from Finder?", its links going to the guide on the web; a change to them in one is made to the other in the same commit (`CLAUDE.md`).
-Its introduction, "Why switch to File Trail", FAQ and footer are its own, as the home page's hero is the guide's.
+`README.md` shares three sections with the home page (`pages/index.html`): "Start here", "What Browsey can do" and "Coming from Finder?", its links going to the guide on the web; a change to them in one is made to the other in the same commit (`CLAUDE.md`).
+Its introduction, "Why switch to Browsey", FAQ and footer are its own, as the home page's hero is the guide's.
 GitHub shows it without styles or scripts, so its cards and tiles are tables, and its pictures are the README's own from `docs/screenshots`.
 The build fails when a guide, capability or heading of the shared sections is missing from the README, or when a link of the README goes to a page or section the site doesn't have.
 

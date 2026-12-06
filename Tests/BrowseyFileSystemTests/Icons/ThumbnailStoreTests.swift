@@ -101,7 +101,7 @@ private func request(
     /// The Previews view's store shows an alias's original, looked up off the main thread; any other store keeps an
     /// alias's icon, as Finder's icons and lists do.
     @Test func onlyThePreviewsStoreShowsAnAliassOriginal() async throws {
-        let folder = try TemporaryDirectory(prefix: "filetrail-alias-preview")
+        let folder = try TemporaryDirectory(prefix: "browsey-alias-preview")
         defer { folder.remove() }
         let original = folder.path + "/photo.png"
         try Data([1]).write(to: URL(fileURLWithPath: original))

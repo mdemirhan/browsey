@@ -1,4 +1,4 @@
-<title>File Trail Quick Filters</title>
+<title>Browsey Quick Filters</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
@@ -156,8 +156,8 @@ table.doc tr:last-child td{border-bottom:0}
 
 <div class="wrap">
   <header class="col">
-    <div class="eyebrow">File Trail · proposal · 29 Nov 2026 · revision 4</div>
-    <h1>File Trail Quick Filters</h1>
+    <div class="eyebrow">Browsey · proposal · 29 Nov 2026 · revision 4</div>
+    <h1>Browsey Quick Filters</h1>
     <p class="lede">One bar at the top of the pane, for the typed name and the chosen filters, opened with <kbd>⇧⌘F</kbd>. Every group is a menu filled from the folder on screen. The chosen filters stay as you move between folders; the typed name ends with its folder unless you add it to the filters. Tag keys are set in Settings, for any tag.</p>
   </header>
 
@@ -204,7 +204,7 @@ table.doc tr:last-child td{border-bottom:0}
       <li><b>Folders show whatever Tags, Date and Extension say</b>, so you can walk the tree; only a name, typed or added, and Kind chosen without Folders hide them. With Kind ▸ Folders chosen, folders are filtered by Tags and Date too (to find the green folders).</li>
     </ul>
     <h3>A folder where nothing matches</h3>
-    <p>The strip doesn't let go by itself: a filter that switches off on its own is worse than one that shows nothing. The pane shows the folders (still walkable) and a note in the list's place, "Nothing in Invoices 2026 matches the filters. 9 items are hidden.", with Clear Filters. A chosen value missing here has a dashed border. The status bar says "0 of 9 shown · filtered". Try Tags ▸ Green, then open filetrail in the mock.</p>
+    <p>The strip doesn't let go by itself: a filter that switches off on its own is worse than one that shows nothing. The pane shows the folders (still walkable) and a note in the list's place, "Nothing in Invoices 2026 matches the filters. 9 items are hidden.", with Clear Filters. A chosen value missing here has a dashed border. The status bar says "0 of 9 shown · filtered". Try Tags ▸ Green, then open browsey in the mock.</p>
     <h3>Camera and Lens: later, with the EXIF work</h3>
     <p>Leave them out of this first cut. They come with Date Taken, the EXIF rows in Info and the viewer's RAW work, because they need what that work reads. When they come, they show only where the folder has pictures (known from the extensions, which costs nothing) or where one is already chosen. They are read when their menu first opens, a spinner in the menu while it reads. Files kept only in iCloud are skipped and counted as "Not downloaded", never downloaded by a filter.</p>
   </section>
@@ -293,7 +293,7 @@ const FOLDERS={};
  a.push(mk({name:'itinerary.pdf',kind:'PDFs',ext:'PDF',day:'October',tags:['Orange']}),mk({name:'visa-scan.pdf',kind:'PDFs',ext:'PDF',day:'October',tags:['Red']}),mk({name:'budget.xlsx',kind:'Spreadsheets',ext:'XLSX',day:'Previous 30 Days'}),mk({name:'notes.md',kind:'Text',ext:'MD',day:'Previous 7 Days',tags:['Print']}),mk({name:'route.gpx',kind:'Everything else',ext:'GPX',day:'October'}));
  FOLDERS['2026-10 Cappadocia']=a;
  FOLDERS['Invoices 2026']=[mk({name:'Q3',kind:'Folders',ext:null,day:'September'}),mk({name:'INV-2026-031.pdf',kind:'PDFs',ext:'PDF',day:'Previous 7 Days',tags:['To Do']}),mk({name:'INV-2026-030.pdf',kind:'PDFs',ext:'PDF',day:'Previous 30 Days',tags:['Paid','Tax']}),mk({name:'INV-2026-029.pdf',kind:'PDFs',ext:'PDF',day:'October',tags:['Paid']}),mk({name:'INV-2026-028.pdf',kind:'PDFs',ext:'PDF',day:'October',tags:['Paid','Tax']}),mk({name:'hours.xlsx',kind:'Spreadsheets',ext:'XLSX',day:'Today',tags:['To Do']}),mk({name:'rates.numbers',kind:'Spreadsheets',ext:'NUMBERS',day:'August'}),mk({name:'contract-acme.docx',kind:'Documents',ext:'DOCX',day:'2025',tags:['Red']}),mk({name:'contract-globex.pdf',kind:'PDFs',ext:'PDF',day:'2025'}),mk({name:'receipt-scan.heic',kind:'Pictures',ext:'HEIC',day:'Yesterday',src:photo(911,3,false)})];
- FOLDERS['filetrail']=[mk({name:'Sources',kind:'Folders',ext:null,day:'Today'}),mk({name:'Tests',kind:'Folders',ext:null,day:'Today'}),mk({name:'docs',kind:'Folders',ext:null,day:'Yesterday'}),mk({name:'scripts',kind:'Folders',ext:null,day:'Previous 7 Days'}),mk({name:'Package.swift',kind:'Source code',ext:'SWIFT',day:'Previous 7 Days'}),mk({name:'Package.resolved',kind:'Everything else',ext:'RESOLVED',day:'Previous 7 Days'}),mk({name:'README.md',kind:'Text',ext:'MD',day:'Yesterday'}),mk({name:'CLAUDE.md',kind:'Text',ext:'MD',day:'Today'}),mk({name:'LICENSE',kind:'Text',ext:'(none)',day:'2025'})];
+ FOLDERS['browsey']=[mk({name:'Sources',kind:'Folders',ext:null,day:'Today'}),mk({name:'Tests',kind:'Folders',ext:null,day:'Today'}),mk({name:'docs',kind:'Folders',ext:null,day:'Yesterday'}),mk({name:'scripts',kind:'Folders',ext:null,day:'Previous 7 Days'}),mk({name:'Package.swift',kind:'Source code',ext:'SWIFT',day:'Previous 7 Days'}),mk({name:'Package.resolved',kind:'Everything else',ext:'RESOLVED',day:'Previous 7 Days'}),mk({name:'README.md',kind:'Text',ext:'MD',day:'Yesterday'}),mk({name:'CLAUDE.md',kind:'Text',ext:'MD',day:'Today'}),mk({name:'LICENSE',kind:'Text',ext:'(none)',day:'2025'})];
 })();
 const allTags=()=>{const s=new Set(COLORS);Object.values(FOLDERS).forEach(f=>f.forEach(i=>i.tags.forEach(t=>s.add(t))));return[...s]};
 

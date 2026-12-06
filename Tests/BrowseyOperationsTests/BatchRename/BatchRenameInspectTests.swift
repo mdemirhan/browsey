@@ -169,7 +169,7 @@ private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRe
     }
 
     @Test func readsNamesDatesAndTheDateAPhotoWasTaken() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-inspect") { root in
+        try await withTemporaryDirectory(prefix: "browsey-inspect") { root in
             try takenJpeg.write(to: root.appending("photo.jpg"))
             try "n".write(to: root.appending("notes.txt"), atomically: false, encoding: .utf8)
             try "h".write(to: root.appending(".hidden"), atomically: false, encoding: .utf8)
@@ -198,7 +198,7 @@ private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRe
     @Test(.tags(.diskImage), .diskImages)
     func findsItemsOnMoreThanOneDiskJudgingEachByTheFolderItIsIn() async throws {
         try await DiskImage.withSharedVolume(.apfsCaseSensitive) { volume in
-            try await withTemporaryDirectory(prefix: "filetrail-inspect") { root in
+            try await withTemporaryDirectory(prefix: "browsey-inspect") { root in
                 let here = root.path
                 let there = volume.path
                 try "a".write(toFile: "\(here)/a.txt", atomically: false, encoding: .utf8)
@@ -220,7 +220,7 @@ private func inspect(_ paths: [String], dateTaken: Bool = false, _ deps: BatchRe
     }
 
     @Test func findsLockedItemsAndFoldersThatCantBeWrittenTo() async throws {
-        try await withTemporaryDirectory(prefix: "filetrail-inspect") { root in
+        try await withTemporaryDirectory(prefix: "browsey-inspect") { root in
             let locked = root.appending("locked.txt").path
             let readOnly = root.appending("read-only").path
             try "l".write(toFile: locked, atomically: false, encoding: .utf8)

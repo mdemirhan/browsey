@@ -76,7 +76,7 @@ final class FilmstripView: NSView {
     var onBeginDrag: (_ index: Int, _ event: NSEvent, _ selected: Bool) -> Bool = { _, _, _ in false }
     /// The places on screen, and a screen's width either side, as they come into view: their tags are asked for.
     var onShown: (Range<Int>) -> Void = { _ in }
-    /// The item at a path cut or copied to File Trail's clipboard, which its place shows as a list's item does.
+    /// The item at a path cut or copied to Browsey's clipboard, which its place shows as a list's item does.
     var clipboardMark: (String) -> ContentClipboardMark? {
         get { strip.clipboardMark }
         set { strip.clipboardMark = newValue }

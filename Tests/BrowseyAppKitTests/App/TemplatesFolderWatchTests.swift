@@ -18,7 +18,7 @@ import Testing
 
         /// `files`: the folder's files when the watch starts; nil starts it with no folder.
         init(files: [String]?) throws {
-            home = try TemporaryDirectory(prefix: "filetrail-templates-watch")
+            home = try TemporaryDirectory(prefix: "browsey-templates-watch")
             folder = home.path + "/Templates"
             watch = TemplatesFolderWatch(path: "/nonexistent-\(UUID().uuidString)")
             if let files { try make(files) }

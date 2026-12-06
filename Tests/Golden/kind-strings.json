@@ -4,7 +4,7 @@
     {"name": "/Applications", "input": {"path": "/Applications"}, "output": "Folder"},
     {"name": "/System/Library", "input": {"path": "/System/Library"}, "output": "Folder"},
     {"name": "/etc/hosts", "input": {"path": "/etc/hosts"}, "output": "Document"},
-    {"name": "/nonexistent-filetrail-path", "input": {"path": "/nonexistent-filetrail-path"}, "output": null},
+    {"name": "/nonexistent-browsey-path", "input": {"path": "/nonexistent-browsey-path"}, "output": null},
     {"name": "lighthouse", "input": {"path": "lighthouse"}, "output": "Folder"},
     {"name": "lighthouse/.fixture-version", "input": {"path": "lighthouse/.fixture-version"}, "output": "Document"},
     {"name": "lighthouse/Lighthouse", "input": {"path": "lighthouse/Lighthouse"}, "output": "Folder"},

@@ -25,7 +25,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.openSettings)
             let settings = try #require(pages.settingsWindow)
             #expect(settings.activeTab == .general)
-            // File Trail › Settings… is ⌘, and opens the same window; Help opens in a window of its own.
+            // Browsey › Settings… is ⌘, and opens the same window; Help opens in a window of its own.
             let router = MenuCommandRouter()
             let built = ApplicationMenuBuilder.build(target: router)
             let item = built.menu.items.compactMap(\.submenu).flatMap(\.items).first {

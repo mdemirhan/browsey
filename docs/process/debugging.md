@@ -97,12 +97,12 @@ Eight causes found so far, worth a look first:
 
 ## A Desktop, Documents or Downloads permission question
 
-A debug build signed with the Developer ID (as `scripts/readme-screenshots.sh` signs it) has File Trail's own permissions: macOS takes it for the same app.
+A debug build signed with the Developer ID (as `scripts/readme-screenshots.sh` signs it) has Browsey's own permissions: macOS takes it for the same app.
 So a question that was answered once doesn't come again until the answers are reset.
 
-- `tccutil reset SystemPolicyDesktopFolder com.filetrail.native` (and `SystemPolicyDocumentsFolder`, `SystemPolicyDownloadsFolder`).
+- `tccutil reset SystemPolicyDesktopFolder app.browsey.mac` (and `SystemPolicyDocumentsFolder`, `SystemPolicyDownloadsFolder`).
   This resets every copy of the app on the Mac, the installed one too: say so before doing it.
-- Start the app with `open -n`, so that macOS takes File Trail for the one asking, not the shell.
+- Start the app with `open -n`, so that macOS takes Browsey for the one asking, not the shell.
 - While the question waits, `sample <pid>`: the thread waiting in the kernel is the read that asked.
 - The question's words can't be read without screen recording;
   ask the owner what it says.

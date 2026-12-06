@@ -145,7 +145,7 @@ import Testing
         #expect(note.textColor == NSColor(AppearanceModel.shared.theme.palette.dangerText))
         // ⌘Q goes to the recorder too, and is Quit's for good.
         press(Kit.letter("q", .command, window: controller.window), in: controller)
-        #expect(notes(view) == ["⌘Q is always Quit File Trail. Choose another key."])
+        #expect(notes(view) == ["⌘Q is always Quit Browsey. Choose another key."])
         press(Kit.letter(".", .command, window: controller.window), in: controller)
         #expect(notes(view) == ["⌘. cancels dialogs, as Esc does. Choose another key."])
         press(Kit.key(Kit.space.0, code: Kit.space.1, window: controller.window), in: controller)

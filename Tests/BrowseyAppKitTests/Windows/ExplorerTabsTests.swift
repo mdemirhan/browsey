@@ -130,7 +130,7 @@ import Testing
             TabLabel(label: label, kind: kind, path: path)
         }
         let items = [
-            tab("src", "/Users/demo/filetrail/src"),
+            tab("src", "/Users/demo/browsey/src"),
             tab("src", "/Users/demo/codetrail/src"),
             tab("Documents", "/Users/demo/Documents"),
             // Two tabs on the same folder are the same place.
@@ -144,7 +144,7 @@ import Testing
         let labels = ExplorerTabs.disambiguate(items, homePath: "/Users/demo").map(\.label)
         #expect(
             labels == [
-                "src — filetrail", "src — codetrail", "Documents", "Downloads", "Downloads", "“src” in demo",
+                "src — browsey", "src — codetrail", "Documents", "Downloads", "Downloads", "“src” in demo",
                 "notes — demo", "notes — Trash",
             ])
     }

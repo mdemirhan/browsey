@@ -22,7 +22,7 @@ public enum OpenItems {
         /// A folder or a package named as an archive is ("backup.tar", "site.zip"): the system opens it, as it opens
         /// any other; it isn't one to take apart.
         case handToSystem(String)
-        /// Archives: File Trail takes them apart, all in one run, rather than handing them to Archive Utility.
+        /// Archives: Browsey takes them apart, all in one run, rather than handing them to Archive Utility.
         case extract([String])
     }
 
@@ -39,7 +39,7 @@ public enum OpenItems {
     public static func limitMessage(action: Action, selected: Int, limit: Int) -> String {
         let verb = action == .open ? "opens" : "edits"
         return
-            "File Trail \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. You can change this in Settings."
+            "Browsey \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. You can change this in Settings."
     }
 
     /// The notice's title.

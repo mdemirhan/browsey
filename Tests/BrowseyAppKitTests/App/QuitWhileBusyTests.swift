@@ -60,7 +60,7 @@ import Testing
     @Test func asksBeforeQuittingWhileTheTrashIsEmptiedWithoutOfferingToStopIt() {
         let question = QuitWhileBusy.describe(.emptyTrash)
         #expect(question?.message == "The Trash is still being emptied.")
-        #expect(question?.detail == "Finder goes on emptying it after File Trail quits.")
+        #expect(question?.detail == "Finder goes on emptying it after Browsey quits.")
         #expect(QuitWhileBusy.buttons(.quit, kind: .emptyTrash) == ["Keep Working", "Quit"])
         #expect(QuitWhileBusy.describe(.emptyTrash, trigger: .close) == nil)
     }

@@ -120,7 +120,7 @@ final class BrowserPane {
     var followedSourceLead: String?
     /// The selection in the list's order, as the Viewer view shows several items: kept while neither changes.
     let severalOrder = SeveralOrder()
-    /// The Viewer view's selection names items File Trail just renamed or moved, not listed under those names until
+    /// The Viewer view's selection names items Browsey just renamed or moved, not listed under those names until
     /// the folder is read again: what the selection shows waits for that read (`viewersFollow`).
     var viewerWaitsForRead = false
     /// The Viewer view's pane and viewer, kept from the pane's first Viewer view for the next ones, by the window that

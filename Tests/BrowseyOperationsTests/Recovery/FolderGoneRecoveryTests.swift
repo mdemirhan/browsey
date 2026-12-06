@@ -16,7 +16,7 @@ struct FolderGoneRecoveryTests {
         }
     }
 
-    private let hidden = "/Volumes/Stick/Photos/Trip/.a.txt.filetrail-0123abcd"
+    private let hidden = "/Volumes/Stick/Photos/Trip/.a.txt.browsey-0123abcd"
 
     @Test func aFolderGoneFromItsOwnDiskIsGoneForGood() {
         let disk: (String) -> String? = { $0.hasPrefix("/Volumes/Stick") ? "stick-1" : "startup" }
@@ -51,20 +51,20 @@ struct FolderGoneRecoveryTests {
                 return "disk-of-\(NodePath.basename(folder))"
             }
             var replace = ReplaceJournalEntry(
-                id: "r", stagingPath: "/a/dst/.x.filetrail-00000000", finalPath: "/a/dst/x", sourcePath: "/a/src/x",
+                id: "r", stagingPath: "/a/dst/.x.browsey-00000000", finalPath: "/a/dst/x", sourcePath: "/a/src/x",
                 moved: true, staged: false)
             try journal.add(.replace(replace))
             replace.staged = true
             try journal.addFlushed(.replace(replace))
             try journal.add(
-                .partialFile(.init(id: "p", partialPath: "/b/big/.y.filetrail-00000000", finalPath: "/b/big/y")))
+                .partialFile(.init(id: "p", partialPath: "/b/big/.y.browsey-00000000", finalPath: "/b/big/y")))
             try journal.add(
                 .batchRename(
                     .init(
                         id: "b",
                         items: [
                             .init(
-                                temporaryPath: "/c/pics/.filetrail-rename-000000000000", originalPath: "/c/pics/1",
+                                temporaryPath: "/c/pics/.browsey-rename-000000000000", originalPath: "/c/pics/1",
                                 newPath: "/c/pics/2")
                         ])))
             // Read once for each entry.
@@ -89,7 +89,7 @@ struct FolderGoneRecoveryTests {
             let journal = FileWriteJournal.open(root.path + "/journal.json")
             let disk = try #require(NativeFS.diskId(of: root.path))
             let gone = root.path + "/removed-folder"
-            let hidden = gone + "/.a.txt.filetrail-0123abcd"
+            let hidden = gone + "/.a.txt.browsey-0123abcd"
             try journal.add(
                 .replace(
                     .init(
@@ -98,12 +98,12 @@ struct FolderGoneRecoveryTests {
             try journal.add(
                 .replace(
                     .init(
-                        id: "copied", stagingPath: gone + "/.b.txt.filetrail-0123abcd", finalPath: gone + "/b.txt",
+                        id: "copied", stagingPath: gone + "/.b.txt.browsey-0123abcd", finalPath: gone + "/b.txt",
                         sourcePath: root.path + "/src/b.txt", moved: false, staged: false, disk: disk)))
             try journal.add(
                 .partialFile(
                     .init(
-                        id: "part", partialPath: gone + "/.c.bin.filetrail-0123abcd", finalPath: gone + "/c.bin",
+                        id: "part", partialPath: gone + "/.c.bin.browsey-0123abcd", finalPath: gone + "/c.bin",
                         disk: disk)))
             try journal.add(
                 .batchRename(
@@ -111,14 +111,14 @@ struct FolderGoneRecoveryTests {
                         id: "batch",
                         items: [
                             .init(
-                                temporaryPath: gone + "/.filetrail-rename-0123456789ab", originalPath: gone + "/1",
+                                temporaryPath: gone + "/.browsey-rename-0123456789ab", originalPath: gone + "/1",
                                 newPath: gone + "/2")
                         ], disk: disk)))
             // The same, written before the disk was kept: it may be a disk that is away, and stays.
             try journal.add(
                 .replace(
                     .init(
-                        id: "old", stagingPath: gone + "/.d.txt.filetrail-0123abcd", finalPath: gone + "/d.txt",
+                        id: "old", stagingPath: gone + "/.d.txt.browsey-0123abcd", finalPath: gone + "/d.txt",
                         sourcePath: root.path + "/src/d.txt", moved: true, staged: true)))
 
             let report = recoverWrites(journal, NativeWriteFileSystem(), logger: RecordingLogger().logger)
@@ -127,7 +127,7 @@ struct FolderGoneRecoveryTests {
             #expect(report.notices.count == 2)
             #expect(
                 report.notices.contains(
-                    "“a.txt” was being moved into “removed-folder” when File Trail stopped, and that folder is no longer where it was. If the folder was moved or renamed, “a.txt” is in it under the hidden name “.a.txt.filetrail-0123abcd”."
+                    "“a.txt” was being moved into “removed-folder” when Browsey stopped, and that folder is no longer where it was. If the folder was moved or renamed, “a.txt” is in it under the hidden name “.a.txt.browsey-0123abcd”."
                 ))
             // The next start says nothing more of them.
             let again = recoverWrites(journal, NativeWriteFileSystem(), logger: RecordingLogger().logger)

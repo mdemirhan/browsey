@@ -128,7 +128,7 @@ import Testing
     }
 
     @Test func theDiskWritesANewFileAndNeverOverOne() throws {
-        let folder = NSTemporaryDirectory() + "filetrail-new-file-\(UUID().uuidString)"
+        let folder = NSTemporaryDirectory() + "browsey-new-file-\(UUID().uuidString)"
         try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         defer { try? FileManager.default.removeItem(atPath: folder) }
         let disk = NativeWriteFileSystem()

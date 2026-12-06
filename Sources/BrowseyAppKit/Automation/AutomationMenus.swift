@@ -24,7 +24,7 @@
                 menu.delegate?.menuNeedsUpdate?(menu)
                 var item = menu.items.first { matches($0, title) }
                 // The application menu's title is the app's name, whatever the scenario calls it.
-                if item == nil, depth == 0, appMenuFirst, title == "File Trail" { item = menu.items.first }
+                if item == nil, depth == 0, appMenuFirst, title == "Browsey" { item = menu.items.first }
                 guard let item, !item.isHidden else {
                     return .failure(.init("no menu item \(path[...depth].joined(separator: " › "))"))
                 }

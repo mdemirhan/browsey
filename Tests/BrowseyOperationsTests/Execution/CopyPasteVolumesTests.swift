@@ -179,7 +179,7 @@ struct EmptyFilesOnFATTests {
             try await DiskImage.withSharedVolume(.fat32) { stick in
                 let folder = stick.path + "/pkg"
                 try Disk.write(folder + "/a.py", "print()")
-                try Attributes.write(folder + "/a.py", "com.filetrail.test", "kept")
+                try Attributes.write(folder + "/a.py", "app.browsey.mac.test", "kept")
                 #expect(Disk.list(folder).contains("._a.py"))
 
                 let run = try await runPaste(mode: .copy, sources: [folder], into: root.path)
@@ -187,7 +187,7 @@ struct EmptyFilesOnFATTests {
                 #expect(run.report.summary.totalNodeCount == 2)
                 #expect(run.result?.status == .completed)
                 #expect(Disk.list(root.path + "/pkg") == ["a.py"])
-                #expect(Attributes.read(root.path + "/pkg/a.py", "com.filetrail.test") == "kept")
+                #expect(Attributes.read(root.path + "/pkg/a.py", "app.browsey.mac.test") == "kept")
             }
         }
     }
@@ -200,8 +200,8 @@ struct EmptyFilesOnFATTests {
             try await DiskImage.withSharedVolume(.exfat) { stick in
                 try Disk.write(stick.path + "/foo.txt", "foo")
                 try Disk.write(stick.path + "/bar.txt", "bar")
-                try Attributes.write(stick.path + "/foo.txt", "com.filetrail.test", "kept")
-                try Attributes.write(stick.path + "/bar.txt", "com.filetrail.test", "too")
+                try Attributes.write(stick.path + "/foo.txt", "app.browsey.mac.test", "kept")
+                try Attributes.write(stick.path + "/bar.txt", "app.browsey.mac.test", "too")
                 // A "._" file with no item beside it is an item like any other.
                 try Disk.write(stick.path + "/._alone", "someone's")
                 let picked = ["._alone", "._bar.txt", "._foo.txt", "bar.txt", "foo.txt"]
@@ -213,8 +213,8 @@ struct EmptyFilesOnFATTests {
                 #expect(run.report.summary.totalNodeCount == 3)
                 #expect(run.result?.status == .completed)
                 #expect(Disk.list(root.path) == ["._alone", "bar.txt", "foo.txt"])
-                #expect(Attributes.read(root.path + "/foo.txt", "com.filetrail.test") == "kept")
-                #expect(Attributes.read(root.path + "/bar.txt", "com.filetrail.test") == "too")
+                #expect(Attributes.read(root.path + "/foo.txt", "app.browsey.mac.test") == "kept")
+                #expect(Attributes.read(root.path + "/bar.txt", "app.browsey.mac.test") == "too")
                 if mode == .cut {
                     #expect(Disk.list(stick.path).filter { !$0.hasPrefix(".") || $0.hasPrefix("._") } == [])
                 }
@@ -231,28 +231,28 @@ struct EmptyFilesOnFATTests {
                 let long = String(repeating: "n", count: 240) + ".txt"
                 for name in ["_config.yml", "plain.txt", long] {
                     try Disk.write(root.path + "/" + name, name)
-                    try Attributes.write(root.path + "/" + name, "com.filetrail.test", "kept")
+                    try Attributes.write(root.path + "/" + name, "app.browsey.mac.test", "kept")
                 }
                 let run = try await runPaste(
                     mode: .copy, sources: ["_config.yml", "plain.txt", long].map { root.path + "/" + $0 },
                     into: stick.path)
                 #expect(run.result?.status == .completed)
                 for name in ["_config.yml", "plain.txt", long] {
-                    #expect(Attributes.read(stick.path + "/" + name, "com.filetrail.test") == "kept")
+                    #expect(Attributes.read(stick.path + "/" + name, "app.browsey.mac.test") == "kept")
                 }
-                #expect(Disk.list(stick.path).filter { $0.contains(".filetrail-") } == [])
+                #expect(Disk.list(stick.path).filter { $0.contains(".browsey-") } == [])
             }
         }
     }
 }
 
 struct TemporaryNameTests {
-    private let tag = ".filetrail-0123abcd"
+    private let tag = ".browsey-0123abcd"
 
     @Test func isHiddenIsKnownAsTheAppsOwnAndNeverAnAppleDoubleName() {
-        #expect(temporaryName(for: "notes.txt", tag: tag) == ".notes.txt.filetrail-0123abcd")
-        #expect(temporaryName(for: "_config.yml", tag: tag) == ".~_config.yml.filetrail-0123abcd")
-        #expect(temporaryName(for: "__init__.py", tag: tag) == ".~__init__.py.filetrail-0123abcd")
+        #expect(temporaryName(for: "notes.txt", tag: tag) == ".notes.txt.browsey-0123abcd")
+        #expect(temporaryName(for: "_config.yml", tag: tag) == ".~_config.yml.browsey-0123abcd")
+        #expect(temporaryName(for: "__init__.py", tag: tag) == ".~__init__.py.browsey-0123abcd")
         for name in ["notes.txt", "_config.yml", "_", String(repeating: "\u{65E5}", count: 85)] {
             let temporary = temporaryName(for: name, tag: tag)
             #expect(isStagingName(temporary))

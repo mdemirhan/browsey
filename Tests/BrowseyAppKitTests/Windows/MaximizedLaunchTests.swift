@@ -28,7 +28,7 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func aWindowKeptMaximizedIsZoomedBeforeItsFolderIsLaidOut() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-maximized")
+            let folder = try NativeApp.folders(prefix: "browsey-maximized")
             defer { folder.remove() }
             let app = launch(folder, bounds: StoredWindowState(x: 40, y: 60, width: 900, height: 600, maximized: true))
             let tab = try #require(app.frontTab)
@@ -55,7 +55,7 @@ extension ExplorerWindowlessTests {
         // Un-maximize from a tab AppKit didn't zoom itself (one given the zoomed frame as it joined the tab group) goes
         // to the window's normal size, not to a size of AppKit's own.
         @Test func unMaximizeGoesToTheNormalSizeWhereAppKitWouldGoElsewhere() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-maximized")
+            let folder = try NativeApp.folders(prefix: "browsey-maximized")
             defer { folder.remove() }
             let app = launch(folder, bounds: StoredWindowState(x: 40, y: 60, width: 900, height: 600, maximized: true))
             let tab = try #require(app.frontTab)
@@ -72,7 +72,7 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func aWindowNotKeptMaximizedKeepsItsSize() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-maximized")
+            let folder = try NativeApp.folders(prefix: "browsey-maximized")
             defer { folder.remove() }
             let app = launch(folder, bounds: StoredWindowState(x: 40, y: 60, width: 900, height: 600, maximized: false))
             let tab = try #require(app.frontTab)

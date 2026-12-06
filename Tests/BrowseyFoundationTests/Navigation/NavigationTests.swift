@@ -105,13 +105,13 @@ struct OpenItemsTests {
         #expect(OpenItems.limitTitle(action: .open) == "Too Many Items to Open")
         #expect(
             OpenItems.limitMessage(action: .open, selected: 6, limit: 5)
-                == "File Trail opens up to 5 items at a time, and 6 are selected. You can change this in Settings.")
+                == "Browsey opens up to 5 items at a time, and 6 are selected. You can change this in Settings.")
         #expect(
             OpenItems.limitMessage(action: .edit, selected: 3, limit: 1)
-                == "File Trail edits up to 1 item at a time, and 3 are selected. You can change this in Settings.")
+                == "Browsey edits up to 1 item at a time, and 3 are selected. You can change this in Settings.")
     }
 
-    // Archives are taken apart by File Trail, several in one run, after the other items are handed on; a folder named
+    // Archives are taken apart by Browsey, several in one run, after the other items are handed on; a folder named
     // like an archive is a folder, and a link to an archive is followed first.
     @Test func archivesAreExtractedTogether() {
         let zip = CommandEntry(path: "/f/Photos.zip", kind: .file)

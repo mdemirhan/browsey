@@ -18,7 +18,7 @@ and the patterns (curly apostrophes and quotes, "operation", Stop rather than ca
 
 | # | Where | Now | Proposed | Why |
 |---|---|---|---|---|
-| 1 | Folder tree row, folder error card — `BrowseyFileSystem/Listing/ListingTypes.swift:214` (via `SidebarCells.swift:295`, `ContentModel.swift:73`) ✔ | "EPERM: operation not permitted, scandir '/Users/me/Desktop'" | EACCES: "You don't have permission to open “{name}”." EPERM: "File Trail isn't allowed to open “{name}”. Allow it in System Settings ▸ Privacy & Security ▸ Files and Folders." ENOENT: "“{name}” is no longer there." Else: "“{name}” couldn't be read." + the system's sentence | Node-style errno text, in red, is the first thing a fresh install shows on Desktop and Documents. |
+| 1 | Folder tree row, folder error card — `BrowseyFileSystem/Listing/ListingTypes.swift:214` (via `SidebarCells.swift:295`, `ContentModel.swift:73`) ✔ | "EPERM: operation not permitted, scandir '/Users/me/Desktop'" | EACCES: "You don't have permission to open “{name}”." EPERM: "Browsey isn't allowed to open “{name}”. Allow it in System Settings ▸ Privacy & Security ▸ Files and Folders." ENOENT: "“{name}” is no longer there." Else: "“{name}” couldn't be read." + the system's sentence | Node-style errno text, in red, is the first thing a fresh install shows on Desktop and Documents. |
 | 2 | Any copy/move/rename failure with an unmapped errno — `BrowseyOperations/Copy/CopyPasteErrors.swift:52`, `Native/NativeError.swift:29` | "EDEADLK: Resource deadlock avoided, copyfile '/Users/…/a.pdf' -> '/Volumes/…'" | The system's sentence alone, plus own messages for the likely ones (server gone, name the disk refuses, stopped) | 60+ errnos reach result rows, notices and the Rename sheet raw, with full paths. |
 | 3 | "…stopped unexpectedly" — `WriteCoordinatorLocal.swift:81`, `WriteCoordinatorUndo.swift:246`, `BatchRenameOperation.swift:119` | "The operation stopped unexpectedly: {errorMessage}" | "{Move to Trash} stopped before it finished. {describeCopyPasteError}" | Uses the raw message even for errnos that have a sentence. |
 | 4 | Folder size failure — `BrowseyFileSystem/FolderSize/NativeFolderSize.swift:53`, `FolderSizeCellView.swift:126,191` | "Couldn't Calculate", reason only in a tooltip: "ENOENT: No such file or directory, folder size '/x'" | "Couldn't calculate" with the reason in words on the line: "The folder is no longer there." / "You don't have permission to read this folder." | Hidden reason, errno jargon, title case on a status. |
@@ -48,7 +48,7 @@ and the patterns (curly apostrophes and quotes, "operation", Stop rather than ca
 | refusal, arrows/Return/Tab | "{keys} on its own moves around the list. Add ⌘, ⌃ or ⌥." | "{keys} already moves, opens or renames in the list. Add ⌘, ⌃ or ⌥." | Wrong for ↩; "on its own" false for ⇧↓. |
 | refusal, fixed command | "{keys} is {command}, which can not be changed." | "{keys} is always {command}. Choose another key." | Reads as if the command is locked; "can not". |
 | refusal, ⌘. | "{keys} cancels a dialog, as Esc does." | "{keys} is kept for canceling dialogs, as Esc is. Choose another key." | Doesn't say it was refused. |
-| refusal, macOS | "macOS keeps {keys} for itself." | "macOS uses {keys} itself, so File Trail never sees it. Choose another key." | No next step. |
+| refusal, macOS | "macOS keeps {keys} for itself." | "macOS uses {keys} itself, so Browsey never sees it. Choose another key." | No next step. |
 | conflict | "{keys} is used by {other}." | "{keys} is already used by {other}. Reassign moves it here." | Says what Reassign does to the other. |
 | after Restore Default | "Taken back from {commands}." | "Its default key was taken back from {commands}." | No subject. |
 | intro | "Click a key and press the new one. Esc cancels, and ⌫ removes the key." | "Click a shortcut, then press the new keys. Esc cancels; ⌫ removes the shortcut." | "Key" means both the field and the keystroke. |
@@ -85,7 +85,7 @@ and the patterns (curly apostrophes and quotes, "operation", Stop rather than ca
 | `SettingsValues.swift:25` | "⌘O and ⌘↓ always open." | "Either way, ⌘O and ⌘↓ open the selection." | "Always" is unclear under the pop-up. |
 | `SettingsPages.swift:374` | "More at once opens nothing, and a notice says why." | "Opening more at once does nothing, and a message says why." | Word order. |
 | `ActionNotices.swift:19` | "…You can change this in Settings." | "…Select fewer, or raise the limit in Settings → Files." | Where, and the first fix. |
-| `ContextMenuCoordinator.swift:657` | "File Trail couldn't put them on the clipboard." | "…{it/them}… Try again." | "Them" for one path. |
+| `ContextMenuCoordinator.swift:657` | "Browsey couldn't put them on the clipboard." | "…{it/them}… Try again." | "Them" for one path. |
 | `ActionNotices.swift:29` | "This change will apply to every "{kind}" file…" | "Every “{kind}” will then open in {app}…" | "PDF document file"; straight quotes. |
 
 ## Main window, lists, folder and tab views
@@ -145,8 +145,8 @@ and the patterns (curly apostrophes and quotes, "operation", Stop rather than ca
 | `WriteGuards.swift:7` | "The Trash folder is a protected system directory and cannot be modified." | "The Trash itself can't be moved, renamed or deleted." | Jargon, register. |
 | `Paths.swift:106-108` | "“{name}” can't be moved." | "“{name}” is a folder macOS needs, so it can't be moved." | No why. |
 | `CreateFolderOperation.swift:51`, `TabDragDrop.swift:676` | "Folder destination must be an existing directory." / "Destination must be an existing folder." | "The folder “{name}” is no longer there." | No name; jargon. |
-| `FileWriteJournal.swift:124-125` | "File Trail couldn't save its recovery information." | "File Trail couldn't write the record that protects your files while they move. Try again." | "Recovery information". |
-| `WriteRecovery.swift:227,243,250`, `StagedPlacement.swift:264` | "…is still under the hidden name “.filetrail-…” in “{folder}”…" | + "View ▸ Hidden Files shows it." | How to see it. |
+| `FileWriteJournal.swift:124-125` | "Browsey couldn't save its recovery information." | "Browsey couldn't write the record that protects your files while they move. Try again." | "Recovery information". |
+| `WriteRecovery.swift:227,243,250`, `StagedPlacement.swift:264` | "…is still under the hidden name “.browsey-…” in “{folder}”…" | + "View ▸ Hidden Files shows it." | How to see it. |
 | `ReplacedItem.swift:60` | "“{name}” couldn't be looked through…" | "“{name}” couldn't be read to check what is in it, so nothing was deleted or replaced." | Odd phrasing. |
 | `RuntimeConflictText.swift:173-174` | "Couldn't move “{name}” to the Trash" · "…is on a volume without a Trash, so replacing…" | "Replacing “{name}” would delete it permanently" · "…on a disk without a Trash…" | The user asked for Replace. |
 | `CopyPasteResultText.swift:107,249-253` | "Pasted 0 of 3 items into “x”"; "Paste failed", "Copy failed" | "Couldn't Paste 3 Items into “x”"; "Couldn't Paste", "Couldn't Copy" | Self-contradicting; two names. |
@@ -196,7 +196,7 @@ and the patterns (curly apostrophes and quotes, "operation", Stop rather than ca
 | `ConvertImagesSheet.swift:321` | "Of an animation, or a file of several pages, only the first is converted." | "Only the first frame of an animation, or the first page of a file with several, is converted." | Backwards. |
 | `ConvertImagesSheet.swift:303-304,298,275,189,197,318` | "1 of them can’t be opened as an image"; "{n} images, all already fit…"; "At most 100%"; "keeps no HDR" | See the review: name the file, fix the grammar, say the number was changed and why | Unclear or broken. |
 | `ArchiveOperations.swift:298-299` | "1 item was left out: its name reached outside the folder, it was already there, or it can’t be kept here." | "1 item in the archive was left out: its name pointed outside the folder, another item had the same name, or it is a kind of item a folder can’t hold." | Vague. |
-| `NativeArchive.swift:22` | "…of a kind File Trail doesn’t take apart." | "…in a format File Trail can’t extract." | Internal word. |
+| `NativeArchive.swift:22` | "…of a kind Browsey doesn’t take apart." | "…in a format Browsey can’t extract." | Internal word. |
 | `MainWindowController+Dialogs.swift:289-290,316-317` | "There’s no folder “x” there yet: Create and Move makes it first."; "…is already in this folder." | "There’s no folder “x” yet. Create and Move makes it, then moves the items."; "…is already in “{destination}”." | Order; which folder. |
 
 ## Patterns
@@ -237,7 +237,7 @@ and the patterns (curly apostrophes and quotes, "operation", Stop rather than ca
 - **Shortcut groups**: Help's four groups vs Settings' seven, with commands in different ones.
 - **px vs pixels** in Convert Images.
 - **Move to… vs Move To vs Extract To…** (names-and-search.md writes "Move To", "Extract To").
-- **Put Back**: Help says "File Trail has no Put Back" (Trash);
+- **Put Back**: Help says "Browsey has no Put Back" (Trash);
   the clipboard has a Put Back button.
 - **Status messages**: Settings calls them "notifications";
   Settings → Files calls an alert "a notice".

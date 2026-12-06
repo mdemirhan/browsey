@@ -211,12 +211,12 @@
                   {
                     "newPath": "$ROOT/trip/b.txt",
                     "originalPath": "$ROOT/trip/a.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a.txt",
                     "originalPath": "$ROOT/trip/b.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -229,13 +229,13 @@
             "from": "$ROOT/trip/a.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/b.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "completed": 0,
@@ -244,7 +244,7 @@
             "sourcePath": "$ROOT/trip/a.txt"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/b.txt"
@@ -256,7 +256,7 @@
             "sourcePath": "$ROOT/trip/b.txt"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/a.txt"
@@ -395,12 +395,12 @@
                   {
                     "newPath": "$ROOT/trip/File 3",
                     "originalPath": "$ROOT/trip/File 2",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/File 4",
                     "originalPath": "$ROOT/trip/File 3",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -413,13 +413,13 @@
             "from": "$ROOT/trip/File 2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/File 3",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "completed": 0,
@@ -435,7 +435,7 @@
             "sourcePath": "$ROOT/trip/File 2"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/File 3"
@@ -447,7 +447,7 @@
             "sourcePath": "$ROOT/trip/File 3"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/File 4"
@@ -599,17 +599,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   }
                 ],
                 "kind": "batch_rename"
@@ -622,37 +622,37 @@
             "from": "$ROOT/trip/x",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/y",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/trip/z",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000003"
+            "to": "$ROOT/trip/.browsey-rename-000000000003"
           },
           {"completed": 0, "destinationPath": "$ROOT/trip/y", "kind": "itemStart", "sourcePath": "$ROOT/trip/x"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/y"
           },
           {"completed": 1, "destinationPath": "$ROOT/trip/z", "kind": "itemStart", "sourcePath": "$ROOT/trip/y"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/z"
           },
           {"completed": 2, "destinationPath": "$ROOT/trip/x", "kind": "itemStart", "sourcePath": "$ROOT/trip/z"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000003",
+            "from": "$ROOT/trip/.browsey-rename-000000000003",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/x"
@@ -789,12 +789,12 @@
                   {
                     "newPath": "$ROOT/trip/File 4",
                     "originalPath": "$ROOT/trip/File 3",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/File 3",
                     "originalPath": "$ROOT/trip/File 2",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -807,13 +807,13 @@
             "from": "$ROOT/trip/File 3",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/File 2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "completed": 0,
@@ -822,7 +822,7 @@
             "sourcePath": "$ROOT/trip/File 3"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/File 4"
@@ -834,7 +834,7 @@
             "sourcePath": "$ROOT/trip/File 2"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/File 3"
@@ -1211,12 +1211,12 @@
                   {
                     "newPath": "$ROOT/trip/B",
                     "originalPath": "$ROOT/trip/a",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/A",
                     "originalPath": "$ROOT/trip/b",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -1229,24 +1229,24 @@
             "from": "$ROOT/trip/a",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/b",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {"completed": 0, "destinationPath": "$ROOT/trip/B", "kind": "itemStart", "sourcePath": "$ROOT/trip/a"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/B"
           },
           {"completed": 1, "destinationPath": "$ROOT/trip/A", "kind": "itemStart", "sourcePath": "$ROOT/trip/b"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/A"
@@ -2072,7 +2072,7 @@
                   {
                     "newPath": "$ROOT/trip/c",
                     "originalPath": "$ROOT/trip/b",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -2085,11 +2085,11 @@
             "from": "$ROOT/trip/b",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {"completed": 0, "destinationPath": "$ROOT/trip/c", "kind": "itemStart", "sourcePath": "$ROOT/trip/b"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/b"
@@ -2215,7 +2215,7 @@
                   {
                     "newPath": "$ROOT/trip/c",
                     "originalPath": "$ROOT/trip/b",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -2228,13 +2228,13 @@
             "from": "$ROOT/trip/b",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {"completed": 0, "destinationPath": "$ROOT/trip/b", "kind": "itemStart", "sourcePath": "$ROOT/trip/a"},
           {"from": "$ROOT/trip/a", "kind": "move", "op": "renameExclusive", "to": "$ROOT/trip/b"},
           {"completed": 1, "destinationPath": "$ROOT/trip/c", "kind": "itemStart", "sourcePath": "$ROOT/trip/b"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/b 2"
@@ -2362,7 +2362,7 @@
                   {
                     "newPath": "$ROOT/trip/c",
                     "originalPath": "$ROOT/trip/b",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -2375,13 +2375,13 @@
             "from": "$ROOT/trip/b",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {"completed": 0, "destinationPath": "$ROOT/trip/b", "kind": "itemStart", "sourcePath": "$ROOT/trip/a"},
           {"from": "$ROOT/trip/a", "kind": "move", "op": "renameExclusive", "to": "$ROOT/trip/b"},
           {"completed": 1, "destinationPath": "$ROOT/trip/c", "kind": "itemStart", "sourcePath": "$ROOT/trip/b"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/b 2"
@@ -2425,9 +2425,9 @@
           {"path": "trip/a", "kind": "file", "content": "a\n"},
           {"path": "trip/b", "kind": "file", "content": "b\n"},
           {
-            "path": "trip/.filetrail-rename-000000000001",
+            "path": "trip/.browsey-rename-000000000001",
             "kind": "file",
-            "content": "trip/.filetrail-rename-000000000001\n"
+            "content": "trip/.browsey-rename-000000000001\n"
           }
         ],
         "batchRename": {
@@ -2451,9 +2451,9 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000001",
-            "sha256": "c6ae945fd8c6c9fa9448a1b0bddc709da8b8bba130a4d1834d0a9f2b55222694",
-            "size": 36
+            "path": "trip/.browsey-rename-000000000001",
+            "sha256": "f9e893433423908e72786af7ed8e5eaaace3c8d7ebdc6f2bf8e7c5c7bfd3015a",
+            "size": 34
           },
           {
             "acl": false,
@@ -2481,9 +2481,9 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000001",
-            "sha256": "c6ae945fd8c6c9fa9448a1b0bddc709da8b8bba130a4d1834d0a9f2b55222694",
-            "size": 36
+            "path": "trip/.browsey-rename-000000000001",
+            "sha256": "f9e893433423908e72786af7ed8e5eaaace3c8d7ebdc6f2bf8e7c5c7bfd3015a",
+            "size": 34
           },
           {
             "acl": false,
@@ -2513,12 +2513,12 @@
                   {
                     "newPath": "$ROOT/trip/b",
                     "originalPath": "$ROOT/trip/a",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a",
                     "originalPath": "$ROOT/trip/b",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -2531,11 +2531,11 @@
             "from": "$ROOT/trip/b",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {"completed": 0, "destinationPath": "$ROOT/trip/a", "kind": "itemStart", "sourcePath": "$ROOT/trip/b"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/b"
@@ -2938,12 +2938,12 @@
                   {
                     "newPath": "$ROOT/trip/sub/b",
                     "originalPath": "$ROOT/trip/sub/a",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/sub/a",
                     "originalPath": "$ROOT/trip/sub/b",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -2956,13 +2956,13 @@
             "from": "$ROOT/trip/sub/a",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/sub/b",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000002"
           },
           {
             "completed": 0,
@@ -2971,7 +2971,7 @@
             "sourcePath": "$ROOT/trip/sub/a"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/b"
@@ -2983,7 +2983,7 @@
             "sourcePath": "$ROOT/trip/sub/b"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/a"
@@ -3124,12 +3124,12 @@
                   {
                     "newPath": "$ROOT/trip/Q",
                     "originalPath": "$ROOT/trip/P",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/P",
                     "originalPath": "$ROOT/trip/Q",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -3142,24 +3142,24 @@
             "from": "$ROOT/trip/P",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/Q",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {"completed": 1, "destinationPath": "$ROOT/trip/Q", "kind": "itemStart", "sourcePath": "$ROOT/trip/P"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/Q"
           },
           {"completed": 2, "destinationPath": "$ROOT/trip/P", "kind": "itemStart", "sourcePath": "$ROOT/trip/Q"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/P"
@@ -3320,7 +3320,7 @@
                   {
                     "newPath": "$ROOT/trip/c",
                     "originalPath": "$ROOT/trip/sub",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -3333,13 +3333,13 @@
             "from": "$ROOT/trip/sub",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {"completed": 1, "destinationPath": "$ROOT/trip/sub", "kind": "itemStart", "sourcePath": "$ROOT/trip/a"},
           {"from": "$ROOT/trip/a", "kind": "move", "op": "renameExclusive", "to": "$ROOT/trip/sub"},
           {"completed": 2, "destinationPath": "$ROOT/trip/c", "kind": "itemStart", "sourcePath": "$ROOT/trip/sub"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub 2"
@@ -3578,12 +3578,12 @@
                   {
                     "newPath": "$ROOT/trip/b",
                     "originalPath": "$ROOT/trip/a",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a",
                     "originalPath": "$ROOT/trip/b",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -3596,11 +3596,11 @@
             "from": "$ROOT/trip/b",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {"completed": 0, "destinationPath": "$ROOT/trip/a", "kind": "itemStart", "sourcePath": "$ROOT/trip/b"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/a 2"
@@ -3984,12 +3984,12 @@
                   {
                     "newPath": "$ROOT/trip/File 1.jpg",
                     "originalPath": "$ROOT/trip/a.jpg",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a.jpg",
                     "originalPath": "$ROOT/trip/File 1.jpg",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -4002,13 +4002,13 @@
             "from": "$ROOT/trip/a.jpg",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/File 1.jpg",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "completed": 0,
@@ -4017,7 +4017,7 @@
             "sourcePath": "$ROOT/trip/a.jpg"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/File 1.jpg"
@@ -4036,7 +4036,7 @@
             "sourcePath": "$ROOT/trip/File 1.jpg"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/a.jpg"
@@ -4169,12 +4169,12 @@
                   {
                     "newPath": "$ROOT/trip/b",
                     "originalPath": "$ROOT/trip/a",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a",
                     "originalPath": "$ROOT/trip/b",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -4304,7 +4304,7 @@
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/b",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -4317,14 +4317,14 @@
             "from": "$ROOT/trip/b",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {"completed": 0, "destinationPath": "$ROOT/trip/b", "kind": "itemStart", "sourcePath": "$ROOT/trip/a"},
           {"kind": "stop"},
           {"from": "$ROOT/trip/a", "kind": "move", "op": "renameExclusive", "to": "$ROOT/trip/b"},
           {"completed": 1, "destinationPath": "$ROOT/trip/x", "kind": "itemStart", "sourcePath": "$ROOT/trip/b"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/x"
@@ -4540,12 +4540,12 @@
                   {
                     "newPath": "$ROOT/trip/b",
                     "originalPath": "$ROOT/trip/a",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a",
                     "originalPath": "$ROOT/trip/b",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -4558,11 +4558,11 @@
             "from": "$ROOT/trip/a",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {"kind": "stop"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/a"
@@ -4692,12 +4692,12 @@
                   {
                     "newPath": "$ROOT/trip/b1",
                     "originalPath": "$ROOT/trip/a1",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a1",
                     "originalPath": "$ROOT/trip/b1",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -4710,11 +4710,11 @@
             "from": "$ROOT/trip/a1",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {"kind": "stop"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/a1"
@@ -5333,17 +5333,17 @@
                   {
                     "newPath": "$ROOT/card/b.txt",
                     "originalPath": "$ROOT/card/a.txt",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/card/a.txt",
                     "originalPath": "$ROOT/card/b.txt",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/card/3.txt",
                     "originalPath": "$ROOT/card/2.txt",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000003"
                   }
                 ],
                 "kind": "batch_rename"
@@ -5356,19 +5356,19 @@
             "from": "$ROOT/card/a.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000001"
+            "to": "$ROOT/card/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/card/b.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000002"
+            "to": "$ROOT/card/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/card/2.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000003"
+            "to": "$ROOT/card/.browsey-rename-000000000003"
           },
           {
             "completed": 0,
@@ -5377,7 +5377,7 @@
             "sourcePath": "$ROOT/card/a.txt"
           },
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000001",
+            "from": "$ROOT/card/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/b.txt"
@@ -5389,7 +5389,7 @@
             "sourcePath": "$ROOT/card/b.txt"
           },
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000002",
+            "from": "$ROOT/card/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/a.txt"
@@ -5415,7 +5415,7 @@
             "sourcePath": "$ROOT/card/2.txt"
           },
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000003",
+            "from": "$ROOT/card/.browsey-rename-000000000003",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/3.txt"
@@ -5772,12 +5772,12 @@
                   {
                     "newPath": "$ROOT/card/A",
                     "originalPath": "$ROOT/card/a",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/card/a",
                     "originalPath": "$ROOT/card/A",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -5790,24 +5790,24 @@
             "from": "$ROOT/card/a",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000001"
+            "to": "$ROOT/card/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/card/A",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000002"
+            "to": "$ROOT/card/.browsey-rename-000000000002"
           },
           {"completed": 0, "destinationPath": "$ROOT/card/A", "kind": "itemStart", "sourcePath": "$ROOT/card/a"},
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000001",
+            "from": "$ROOT/card/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/A"
           },
           {"completed": 1, "destinationPath": "$ROOT/card/a", "kind": "itemStart", "sourcePath": "$ROOT/card/A"},
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000002",
+            "from": "$ROOT/card/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/a"
@@ -6245,17 +6245,17 @@
                   {
                     "newPath": "$ROOT/card/b.txt",
                     "originalPath": "$ROOT/card/a.txt",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/card/a.txt",
                     "originalPath": "$ROOT/card/b.txt",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/card/3.txt",
                     "originalPath": "$ROOT/card/2.txt",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000003"
                   }
                 ],
                 "kind": "batch_rename"
@@ -6268,19 +6268,19 @@
             "from": "$ROOT/card/a.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000001"
+            "to": "$ROOT/card/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/card/b.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000002"
+            "to": "$ROOT/card/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/card/2.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000003"
+            "to": "$ROOT/card/.browsey-rename-000000000003"
           },
           {
             "completed": 0,
@@ -6289,7 +6289,7 @@
             "sourcePath": "$ROOT/card/a.txt"
           },
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000001",
+            "from": "$ROOT/card/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/b.txt"
@@ -6301,7 +6301,7 @@
             "sourcePath": "$ROOT/card/b.txt"
           },
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000002",
+            "from": "$ROOT/card/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/a.txt"
@@ -6327,7 +6327,7 @@
             "sourcePath": "$ROOT/card/2.txt"
           },
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000003",
+            "from": "$ROOT/card/.browsey-rename-000000000003",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/3.txt"
@@ -6960,17 +6960,17 @@
                   {
                     "newPath": "$ROOT/card/b.txt",
                     "originalPath": "$ROOT/card/a.txt",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/card/a.txt",
                     "originalPath": "$ROOT/card/b.txt",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/card/3.txt",
                     "originalPath": "$ROOT/card/2.txt",
-                    "temporaryPath": "$ROOT/card/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/card/.browsey-rename-000000000003"
                   }
                 ],
                 "kind": "batch_rename"
@@ -6983,19 +6983,19 @@
             "from": "$ROOT/card/a.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000001"
+            "to": "$ROOT/card/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/card/b.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000002"
+            "to": "$ROOT/card/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/card/2.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/card/.filetrail-rename-000000000003"
+            "to": "$ROOT/card/.browsey-rename-000000000003"
           },
           {
             "completed": 0,
@@ -7004,7 +7004,7 @@
             "sourcePath": "$ROOT/card/a.txt"
           },
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000001",
+            "from": "$ROOT/card/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/b.txt"
@@ -7016,7 +7016,7 @@
             "sourcePath": "$ROOT/card/b.txt"
           },
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000002",
+            "from": "$ROOT/card/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/a.txt"
@@ -7042,7 +7042,7 @@
             "sourcePath": "$ROOT/card/2.txt"
           },
           {
-            "from": "$ROOT/card/.filetrail-rename-000000000003",
+            "from": "$ROOT/card/.browsey-rename-000000000003",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/card/3.txt"
@@ -7507,12 +7507,12 @@
                   {
                     "newPath": "$ROOT/trip/b.txt",
                     "originalPath": "$ROOT/trip/a.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a.txt",
                     "originalPath": "$ROOT/trip/b.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -7531,12 +7531,12 @@
               {
                 "newPath": "$ROOT/trip/b.txt",
                 "originalPath": "$ROOT/trip/a.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
               },
               {
                 "newPath": "$ROOT/trip/a.txt",
                 "originalPath": "$ROOT/trip/b.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               }
             ],
             "kind": "batch_rename"
@@ -7646,12 +7646,12 @@
                   {
                     "newPath": "$ROOT/trip/b.txt",
                     "originalPath": "$ROOT/trip/a.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a.txt",
                     "originalPath": "$ROOT/trip/b.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -7664,13 +7664,13 @@
             "from": "$ROOT/trip/a.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/b.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "completed": 0,
@@ -7679,7 +7679,7 @@
             "sourcePath": "$ROOT/trip/a.txt"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/b.txt"
@@ -7691,7 +7691,7 @@
             "sourcePath": "$ROOT/trip/b.txt"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/a.txt"
@@ -7761,7 +7761,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000001",
+            "path": "trip/.browsey-rename-000000000001",
             "sha256": "10fbdce5d5e2ba7e0249a4a8921faede362fda69bae3c5bb8a59bb1b9407ad5e",
             "size": 6
           },
@@ -7805,12 +7805,12 @@
                   {
                     "newPath": "$ROOT/trip/b.txt",
                     "originalPath": "$ROOT/trip/a.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a.txt",
                     "originalPath": "$ROOT/trip/b.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -7823,7 +7823,7 @@
             "from": "$ROOT/trip/a.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {"afterMoves": 1, "kind": "crash"}
         ],
@@ -7835,12 +7835,12 @@
               {
                 "newPath": "$ROOT/trip/b.txt",
                 "originalPath": "$ROOT/trip/a.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
               },
               {
                 "newPath": "$ROOT/trip/a.txt",
                 "originalPath": "$ROOT/trip/b.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               }
             ],
             "kind": "batch_rename"
@@ -7872,7 +7872,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when File Trail stopped. “a.txt” is back under its old name."
+            "A rename of several items was cut short when Browsey stopped. “a.txt” is back under its old name."
           ]
         },
         "run": null,
@@ -7908,7 +7908,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000001",
+            "path": "trip/.browsey-rename-000000000001",
             "sha256": "10fbdce5d5e2ba7e0249a4a8921faede362fda69bae3c5bb8a59bb1b9407ad5e",
             "size": 6
           },
@@ -7917,7 +7917,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000002",
+            "path": "trip/.browsey-rename-000000000002",
             "sha256": "c880c199d0db1b5a2018f30227dacea822699f116f2968637777ed89bf499a94",
             "size": 6
           }
@@ -7952,12 +7952,12 @@
                   {
                     "newPath": "$ROOT/trip/b.txt",
                     "originalPath": "$ROOT/trip/a.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a.txt",
                     "originalPath": "$ROOT/trip/b.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -7970,13 +7970,13 @@
             "from": "$ROOT/trip/a.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/b.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {"afterMoves": 2, "kind": "crash"}
         ],
@@ -7988,12 +7988,12 @@
               {
                 "newPath": "$ROOT/trip/b.txt",
                 "originalPath": "$ROOT/trip/a.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
               },
               {
                 "newPath": "$ROOT/trip/a.txt",
                 "originalPath": "$ROOT/trip/b.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               }
             ],
             "kind": "batch_rename"
@@ -8025,7 +8025,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when File Trail stopped. “a.txt” is back under its old name; “b.txt” is back under its old name."
+            "A rename of several items was cut short when Browsey stopped. “a.txt” is back under its old name; “b.txt” is back under its old name."
           ]
         },
         "run": null,
@@ -8061,7 +8061,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000002",
+            "path": "trip/.browsey-rename-000000000002",
             "sha256": "c880c199d0db1b5a2018f30227dacea822699f116f2968637777ed89bf499a94",
             "size": 6
           },
@@ -8105,12 +8105,12 @@
                   {
                     "newPath": "$ROOT/trip/b.txt",
                     "originalPath": "$ROOT/trip/a.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a.txt",
                     "originalPath": "$ROOT/trip/b.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -8123,13 +8123,13 @@
             "from": "$ROOT/trip/a.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/b.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "completed": 0,
@@ -8138,7 +8138,7 @@
             "sourcePath": "$ROOT/trip/a.txt"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/b.txt"
@@ -8153,12 +8153,12 @@
               {
                 "newPath": "$ROOT/trip/b.txt",
                 "originalPath": "$ROOT/trip/a.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
               },
               {
                 "newPath": "$ROOT/trip/a.txt",
                 "originalPath": "$ROOT/trip/b.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               }
             ],
             "kind": "batch_rename"
@@ -8189,7 +8189,7 @@
           "finished": [],
           "journal": [],
           "log": [],
-          "notices": ["A rename of several items was cut short when File Trail stopped. “b.txt” is named “a.txt”."]
+          "notices": ["A rename of several items was cut short when Browsey stopped. “b.txt” is named “a.txt”."]
         },
         "run": null,
         "undo": null
@@ -8268,12 +8268,12 @@
                   {
                     "newPath": "$ROOT/trip/b.txt",
                     "originalPath": "$ROOT/trip/a.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
                   },
                   {
                     "newPath": "$ROOT/trip/a.txt",
                     "originalPath": "$ROOT/trip/b.txt",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   }
                 ],
                 "kind": "batch_rename"
@@ -8286,13 +8286,13 @@
             "from": "$ROOT/trip/a.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/.browsey-rename-000000000001"
           },
           {
             "from": "$ROOT/trip/b.txt",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "completed": 0,
@@ -8301,7 +8301,7 @@
             "sourcePath": "$ROOT/trip/a.txt"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/b.txt"
@@ -8313,7 +8313,7 @@
             "sourcePath": "$ROOT/trip/b.txt"
           },
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/a.txt"
@@ -8328,12 +8328,12 @@
               {
                 "newPath": "$ROOT/trip/b.txt",
                 "originalPath": "$ROOT/trip/a.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000001"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000001"
               },
               {
                 "newPath": "$ROOT/trip/a.txt",
                 "originalPath": "$ROOT/trip/b.txt",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               }
             ],
             "kind": "batch_rename"
@@ -8506,7 +8506,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -8525,7 +8525,7 @@
               {
                 "newPath": "$ROOT/trip/sub/3",
                 "originalPath": "$ROOT/trip/sub/2",
-                "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
               }
             ],
             "kind": "batch_rename"
@@ -8726,7 +8726,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -8739,7 +8739,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -8755,7 +8755,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -8960,7 +8960,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -8973,7 +8973,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -8989,7 +8989,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -9003,17 +9003,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
                   }
                 ],
                 "kind": "batch_rename"
@@ -9032,17 +9032,17 @@
               {
                 "newPath": "$ROOT/trip/y",
                 "originalPath": "$ROOT/trip/x",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               },
               {
                 "newPath": "$ROOT/trip/z",
                 "originalPath": "$ROOT/trip/y",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
               },
               {
                 "newPath": "$ROOT/trip/x",
                 "originalPath": "$ROOT/trip/z",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
               }
             ],
             "kind": "batch_rename"
@@ -9243,7 +9243,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -9256,7 +9256,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -9272,7 +9272,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -9286,17 +9286,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
                   }
                 ],
                 "kind": "batch_rename"
@@ -9309,37 +9309,37 @@
             "from": "$ROOT/trip/x",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/trip/y",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000003"
+            "to": "$ROOT/trip/.browsey-rename-000000000003"
           },
           {
             "from": "$ROOT/trip/z",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000004"
+            "to": "$ROOT/trip/.browsey-rename-000000000004"
           },
           {"completed": 2, "destinationPath": "$ROOT/trip/y", "kind": "itemStart", "sourcePath": "$ROOT/trip/x"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/y"
           },
           {"completed": 3, "destinationPath": "$ROOT/trip/z", "kind": "itemStart", "sourcePath": "$ROOT/trip/y"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000003",
+            "from": "$ROOT/trip/.browsey-rename-000000000003",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/z"
           },
           {"completed": 4, "destinationPath": "$ROOT/trip/x", "kind": "itemStart", "sourcePath": "$ROOT/trip/z"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000004",
+            "from": "$ROOT/trip/.browsey-rename-000000000004",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/x"
@@ -9447,7 +9447,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/sub/.filetrail-rename-000000000001",
+            "path": "trip/sub/.browsey-rename-000000000001",
             "sha256": "7b41fd905241f484d15eb87cba1d80c9e3fbe37b8620a7a0f1da38fa9d8d9af6",
             "size": 6
           },
@@ -9546,7 +9546,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -9559,7 +9559,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {"afterMoves": 1, "kind": "crash"}
         ],
@@ -9571,7 +9571,7 @@
               {
                 "newPath": "$ROOT/trip/sub/3",
                 "originalPath": "$ROOT/trip/sub/2",
-                "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
               }
             ],
             "kind": "batch_rename"
@@ -9631,7 +9631,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when File Trail stopped. “2” is back under its old name."
+            "A rename of several items was cut short when Browsey stopped. “2” is back under its old name."
           ]
         },
         "run": null,
@@ -9675,7 +9675,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/sub/.filetrail-rename-000000000001",
+            "path": "trip/sub/.browsey-rename-000000000001",
             "sha256": "7b41fd905241f484d15eb87cba1d80c9e3fbe37b8620a7a0f1da38fa9d8d9af6",
             "size": 6
           },
@@ -9774,7 +9774,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -9787,7 +9787,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -9806,7 +9806,7 @@
               {
                 "newPath": "$ROOT/trip/sub/3",
                 "originalPath": "$ROOT/trip/sub/2",
-                "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
               }
             ],
             "kind": "batch_rename"
@@ -9865,7 +9865,7 @@
           "finished": [],
           "journal": [],
           "log": [],
-          "notices": ["A rename of several items was cut short when File Trail stopped. “2” is named “3”."]
+          "notices": ["A rename of several items was cut short when Browsey stopped. “2” is named “3”."]
         },
         "run": null,
         "undo": null
@@ -10007,7 +10007,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -10020,7 +10020,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -10036,7 +10036,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -10051,7 +10051,7 @@
               {
                 "newPath": "$ROOT/trip/sub/3",
                 "originalPath": "$ROOT/trip/sub/2",
-                "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
               }
             ],
             "kind": "batch_rename"
@@ -10152,7 +10152,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000002",
+            "path": "trip/.browsey-rename-000000000002",
             "sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
             "size": 2
           },
@@ -10252,7 +10252,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -10265,7 +10265,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -10281,7 +10281,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -10295,17 +10295,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
                   }
                 ],
                 "kind": "batch_rename"
@@ -10318,7 +10318,7 @@
             "from": "$ROOT/trip/x",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {"afterMoves": 4, "kind": "crash"}
         ],
@@ -10330,17 +10330,17 @@
               {
                 "newPath": "$ROOT/trip/y",
                 "originalPath": "$ROOT/trip/x",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               },
               {
                 "newPath": "$ROOT/trip/z",
                 "originalPath": "$ROOT/trip/y",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
               },
               {
                 "newPath": "$ROOT/trip/x",
                 "originalPath": "$ROOT/trip/z",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
               }
             ],
             "kind": "batch_rename"
@@ -10400,7 +10400,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when File Trail stopped. “x” is back under its old name."
+            "A rename of several items was cut short when Browsey stopped. “x” is back under its old name."
           ]
         },
         "run": null,
@@ -10443,7 +10443,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000002",
+            "path": "trip/.browsey-rename-000000000002",
             "sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
             "size": 2
           },
@@ -10452,7 +10452,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000003",
+            "path": "trip/.browsey-rename-000000000003",
             "sha256": "3bb2abb69ebb27fbfe63c7639624c6ec5e331b841a5bc8c3ebc10b9285e90877",
             "size": 2
           },
@@ -10543,7 +10543,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -10556,7 +10556,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -10572,7 +10572,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -10586,17 +10586,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
                   }
                 ],
                 "kind": "batch_rename"
@@ -10609,13 +10609,13 @@
             "from": "$ROOT/trip/x",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/trip/y",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000003"
+            "to": "$ROOT/trip/.browsey-rename-000000000003"
           },
           {"afterMoves": 5, "kind": "crash"}
         ],
@@ -10627,17 +10627,17 @@
               {
                 "newPath": "$ROOT/trip/y",
                 "originalPath": "$ROOT/trip/x",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               },
               {
                 "newPath": "$ROOT/trip/z",
                 "originalPath": "$ROOT/trip/y",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
               },
               {
                 "newPath": "$ROOT/trip/x",
                 "originalPath": "$ROOT/trip/z",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
               }
             ],
             "kind": "batch_rename"
@@ -10697,7 +10697,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when File Trail stopped. “x” is back under its old name; “y” is back under its old name."
+            "A rename of several items was cut short when Browsey stopped. “x” is back under its old name; “y” is back under its old name."
           ]
         },
         "run": null,
@@ -10740,7 +10740,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000002",
+            "path": "trip/.browsey-rename-000000000002",
             "sha256": "73cb3858a687a8494ca3323053016282f3dad39d42cf62ca4e79dda2aac7d9ac",
             "size": 2
           },
@@ -10749,7 +10749,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000003",
+            "path": "trip/.browsey-rename-000000000003",
             "sha256": "3bb2abb69ebb27fbfe63c7639624c6ec5e331b841a5bc8c3ebc10b9285e90877",
             "size": 2
           },
@@ -10758,7 +10758,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000004",
+            "path": "trip/.browsey-rename-000000000004",
             "sha256": "c865f6c5ab8d1b0bcd383a5e1e3879d22681c96bf462c269b7581d523fbe70ab",
             "size": 2
           },
@@ -10840,7 +10840,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -10853,7 +10853,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -10869,7 +10869,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -10883,17 +10883,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
                   }
                 ],
                 "kind": "batch_rename"
@@ -10906,19 +10906,19 @@
             "from": "$ROOT/trip/x",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/trip/y",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000003"
+            "to": "$ROOT/trip/.browsey-rename-000000000003"
           },
           {
             "from": "$ROOT/trip/z",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000004"
+            "to": "$ROOT/trip/.browsey-rename-000000000004"
           },
           {"afterMoves": 6, "kind": "crash"}
         ],
@@ -10930,17 +10930,17 @@
               {
                 "newPath": "$ROOT/trip/y",
                 "originalPath": "$ROOT/trip/x",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               },
               {
                 "newPath": "$ROOT/trip/z",
                 "originalPath": "$ROOT/trip/y",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
               },
               {
                 "newPath": "$ROOT/trip/x",
                 "originalPath": "$ROOT/trip/z",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
               }
             ],
             "kind": "batch_rename"
@@ -11000,7 +11000,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when File Trail stopped. “x” is back under its old name; “y” is back under its old name; “z” is back under its old name."
+            "A rename of several items was cut short when Browsey stopped. “x” is back under its old name; “y” is back under its old name; “z” is back under its old name."
           ]
         },
         "run": null,
@@ -11043,7 +11043,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000003",
+            "path": "trip/.browsey-rename-000000000003",
             "sha256": "3bb2abb69ebb27fbfe63c7639624c6ec5e331b841a5bc8c3ebc10b9285e90877",
             "size": 2
           },
@@ -11052,7 +11052,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000004",
+            "path": "trip/.browsey-rename-000000000004",
             "sha256": "c865f6c5ab8d1b0bcd383a5e1e3879d22681c96bf462c269b7581d523fbe70ab",
             "size": 2
           },
@@ -11143,7 +11143,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -11156,7 +11156,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -11172,7 +11172,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -11186,17 +11186,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
                   }
                 ],
                 "kind": "batch_rename"
@@ -11209,23 +11209,23 @@
             "from": "$ROOT/trip/x",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/trip/y",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000003"
+            "to": "$ROOT/trip/.browsey-rename-000000000003"
           },
           {
             "from": "$ROOT/trip/z",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000004"
+            "to": "$ROOT/trip/.browsey-rename-000000000004"
           },
           {"completed": 2, "destinationPath": "$ROOT/trip/y", "kind": "itemStart", "sourcePath": "$ROOT/trip/x"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/y"
@@ -11240,17 +11240,17 @@
               {
                 "newPath": "$ROOT/trip/y",
                 "originalPath": "$ROOT/trip/x",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               },
               {
                 "newPath": "$ROOT/trip/z",
                 "originalPath": "$ROOT/trip/y",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
               },
               {
                 "newPath": "$ROOT/trip/x",
                 "originalPath": "$ROOT/trip/z",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
               }
             ],
             "kind": "batch_rename"
@@ -11310,7 +11310,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when File Trail stopped. “y” is named “z”; “z” is named “x”."
+            "A rename of several items was cut short when Browsey stopped. “y” is named “z”; “z” is named “x”."
           ]
         },
         "run": null,
@@ -11353,7 +11353,7 @@
             "flags": [],
             "kind": "file",
             "mode": "0644",
-            "path": "trip/.filetrail-rename-000000000004",
+            "path": "trip/.browsey-rename-000000000004",
             "sha256": "c865f6c5ab8d1b0bcd383a5e1e3879d22681c96bf462c269b7581d523fbe70ab",
             "size": 2
           },
@@ -11453,7 +11453,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -11466,7 +11466,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -11482,7 +11482,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -11496,17 +11496,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
                   }
                 ],
                 "kind": "batch_rename"
@@ -11519,30 +11519,30 @@
             "from": "$ROOT/trip/x",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/trip/y",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000003"
+            "to": "$ROOT/trip/.browsey-rename-000000000003"
           },
           {
             "from": "$ROOT/trip/z",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000004"
+            "to": "$ROOT/trip/.browsey-rename-000000000004"
           },
           {"completed": 2, "destinationPath": "$ROOT/trip/y", "kind": "itemStart", "sourcePath": "$ROOT/trip/x"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/y"
           },
           {"completed": 3, "destinationPath": "$ROOT/trip/z", "kind": "itemStart", "sourcePath": "$ROOT/trip/y"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000003",
+            "from": "$ROOT/trip/.browsey-rename-000000000003",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/z"
@@ -11557,17 +11557,17 @@
               {
                 "newPath": "$ROOT/trip/y",
                 "originalPath": "$ROOT/trip/x",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               },
               {
                 "newPath": "$ROOT/trip/z",
                 "originalPath": "$ROOT/trip/y",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
               },
               {
                 "newPath": "$ROOT/trip/x",
                 "originalPath": "$ROOT/trip/z",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
               }
             ],
             "kind": "batch_rename"
@@ -11626,7 +11626,7 @@
           "finished": [],
           "journal": [],
           "log": [],
-          "notices": ["A rename of several items was cut short when File Trail stopped. “z” is named “x”."]
+          "notices": ["A rename of several items was cut short when Browsey stopped. “z” is named “x”."]
         },
         "run": null,
         "undo": null
@@ -11768,7 +11768,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -11781,7 +11781,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -11797,7 +11797,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -11811,17 +11811,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
                   }
                 ],
                 "kind": "batch_rename"
@@ -11834,37 +11834,37 @@
             "from": "$ROOT/trip/x",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/trip/y",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000003"
+            "to": "$ROOT/trip/.browsey-rename-000000000003"
           },
           {
             "from": "$ROOT/trip/z",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000004"
+            "to": "$ROOT/trip/.browsey-rename-000000000004"
           },
           {"completed": 2, "destinationPath": "$ROOT/trip/y", "kind": "itemStart", "sourcePath": "$ROOT/trip/x"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/y"
           },
           {"completed": 3, "destinationPath": "$ROOT/trip/z", "kind": "itemStart", "sourcePath": "$ROOT/trip/y"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000003",
+            "from": "$ROOT/trip/.browsey-rename-000000000003",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/z"
           },
           {"completed": 4, "destinationPath": "$ROOT/trip/x", "kind": "itemStart", "sourcePath": "$ROOT/trip/z"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000004",
+            "from": "$ROOT/trip/.browsey-rename-000000000004",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/x"
@@ -11879,17 +11879,17 @@
               {
                 "newPath": "$ROOT/trip/y",
                 "originalPath": "$ROOT/trip/x",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               },
               {
                 "newPath": "$ROOT/trip/z",
                 "originalPath": "$ROOT/trip/y",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
               },
               {
                 "newPath": "$ROOT/trip/x",
                 "originalPath": "$ROOT/trip/z",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
               }
             ],
             "kind": "batch_rename"
@@ -12090,7 +12090,7 @@
                   {
                     "newPath": "$ROOT/trip/sub/3",
                     "originalPath": "$ROOT/trip/sub/2",
-                    "temporaryPath": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+                    "temporaryPath": "$ROOT/trip/sub/.browsey-rename-000000000001"
                   }
                 ],
                 "kind": "batch_rename"
@@ -12103,7 +12103,7 @@
             "from": "$ROOT/trip/sub/2",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/sub/.filetrail-rename-000000000001"
+            "to": "$ROOT/trip/sub/.browsey-rename-000000000001"
           },
           {
             "completed": 0,
@@ -12119,7 +12119,7 @@
             "sourcePath": "$ROOT/trip/sub/2"
           },
           {
-            "from": "$ROOT/trip/sub/.filetrail-rename-000000000001",
+            "from": "$ROOT/trip/sub/.browsey-rename-000000000001",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/sub/3"
@@ -12133,17 +12133,17 @@
                   {
                     "newPath": "$ROOT/trip/y",
                     "originalPath": "$ROOT/trip/x",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
                   },
                   {
                     "newPath": "$ROOT/trip/z",
                     "originalPath": "$ROOT/trip/y",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
                   },
                   {
                     "newPath": "$ROOT/trip/x",
                     "originalPath": "$ROOT/trip/z",
-                    "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                    "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
                   }
                 ],
                 "kind": "batch_rename"
@@ -12156,37 +12156,37 @@
             "from": "$ROOT/trip/x",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000002"
+            "to": "$ROOT/trip/.browsey-rename-000000000002"
           },
           {
             "from": "$ROOT/trip/y",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000003"
+            "to": "$ROOT/trip/.browsey-rename-000000000003"
           },
           {
             "from": "$ROOT/trip/z",
             "kind": "move",
             "op": "renameExclusive",
-            "to": "$ROOT/trip/.filetrail-rename-000000000004"
+            "to": "$ROOT/trip/.browsey-rename-000000000004"
           },
           {"completed": 2, "destinationPath": "$ROOT/trip/y", "kind": "itemStart", "sourcePath": "$ROOT/trip/x"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000002",
+            "from": "$ROOT/trip/.browsey-rename-000000000002",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/y"
           },
           {"completed": 3, "destinationPath": "$ROOT/trip/z", "kind": "itemStart", "sourcePath": "$ROOT/trip/y"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000003",
+            "from": "$ROOT/trip/.browsey-rename-000000000003",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/z"
           },
           {"completed": 4, "destinationPath": "$ROOT/trip/x", "kind": "itemStart", "sourcePath": "$ROOT/trip/z"},
           {
-            "from": "$ROOT/trip/.filetrail-rename-000000000004",
+            "from": "$ROOT/trip/.browsey-rename-000000000004",
             "kind": "move",
             "op": "renameExclusive",
             "to": "$ROOT/trip/x"
@@ -12203,17 +12203,17 @@
               {
                 "newPath": "$ROOT/trip/y",
                 "originalPath": "$ROOT/trip/x",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000002"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000002"
               },
               {
                 "newPath": "$ROOT/trip/z",
                 "originalPath": "$ROOT/trip/y",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000003"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000003"
               },
               {
                 "newPath": "$ROOT/trip/x",
                 "originalPath": "$ROOT/trip/z",
-                "temporaryPath": "$ROOT/trip/.filetrail-rename-000000000004"
+                "temporaryPath": "$ROOT/trip/.browsey-rename-000000000004"
               }
             ],
             "kind": "batch_rename"

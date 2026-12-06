@@ -1,9 +1,9 @@
-<title>File Trail Image Browser</title>
+<title>Browsey Image Browser</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
-/* Layout: one reading column; a summary by area, the numbers measured, the decisions taken, then a checklist to try everything, ticks kept in this browser. Same type and palette as the other File Trail pages. */
+/* Layout: one reading column; a summary by area, the numbers measured, the decisions taken, then a checklist to try everything, ticks kept in this browser. Same type and palette as the other Browsey pages. */
 :root{
   --bg:#f4f5f7; --surface:#ffffff; --fg:#1b1d21; --muted:#5b616c; --line:#dcdfe5; --soft:#eceef2;
   --accent:#0a63d6; --accent-soft:rgba(10,99,214,.12); --good:#278a3d; --good-soft:rgba(39,138,61,.12);
@@ -60,7 +60,7 @@ tr:last-child td{border-bottom:none}
 
 <div class="wrap">
 <header>
-  <h1>File Trail as an image browser</h1>
+  <h1>Browsey as an image browser</h1>
   <p class="lede">Everything the image-browser work added, now on <code>main</code>: what it does, how fast, the decisions behind it, and a list to try it all. Nothing is pushed.</p>
   <div class="stats">
     <div class="stat"><b>135</b><span>commits, landed on main</span></div>
@@ -263,7 +263,7 @@ tr:last-child td{border-bottom:none}
   <li><b>Background Behind Pictures</b>: Window, Neutral Grey (18%) or Black, one setting shared with the viewer.</li>
   <li>Each view's captions, size and sidecar choice are kept per pane, with the tab, by tab views and by folder views, as other view options are.</li>
   <li>Every picture ImageIO can read (JPEG, HEIC, PNG, TIFF, WebP, GIF, RAWs, DNG) is read by ImageIO, using the file's own thumbnail when it is big enough. Documents, PDFs and movies go through Quick Look.</li>
-  <li><b>Disk cache</b> in <code>~/Library/Caches/com.filetrail.native/Previews</code>: 1 GB (Standard) or 2 GB (More), keyed by volume and file ID, and made again when a file changes. Nothing is kept for other encrypted volumes, so previews don't stay readable after you eject them.</li>
+  <li><b>Disk cache</b> in <code>~/Library/Caches/app.browsey.mac/Previews</code>: 1 GB (Standard) or 2 GB (More), keyed by volume and file ID, and made again when a file changes. Nothing is kept for other encrypted volumes, so previews don't stay readable after you eject them.</li>
 </ul>
 </section>
 

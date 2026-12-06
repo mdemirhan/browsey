@@ -8,7 +8,7 @@ import Testing
 @MainActor
 struct TextBoxFieldTests {
     static let samples = [
-        "1 of 14 selected · 46 B", "14 items", "TripCard.jsx", "Document · 46 B", "Open in Zed", "filetrail-dev",
+        "1 of 14 selected · 46 B", "14 items", "TripCard.jsx", "Document · 46 B", "Open in Zed", "browsey-dev",
     ]
     static let fonts: [NSFont] = [
         tabularFont(11), tabularFont(13), ChromeColors.font(size: 15, weight: 600), ChromeColors.font(size: 13),

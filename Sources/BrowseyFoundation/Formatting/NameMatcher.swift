@@ -46,7 +46,7 @@ struct FoldedText: Sendable {
     /// For each letter, the stored text's UTF-16 units of the character it came from.
     var spans: [Range<Int>] = []
     /// For each letter, whether it starts a word: the first, one after a character that is no letter or digit, or a
-    /// capital after a lowercase letter ("Trail" in "Browsey").
+    /// capital after a lowercase letter ("Name" in "fileName").
     var wordStarts: [Bool] = []
 
     init(_ text: String) {

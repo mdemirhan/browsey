@@ -219,7 +219,7 @@ struct CopyPasteExecutionIntegrationTests {
         // The folder is built under a hidden name, its file written straight in; the folder's own metadata goes
         // on once it has its name.
         #expect(order.all.count == 2)
-        #expect(order.all.first?.wholeMatch(of: /file \/target\/\.dir\.filetrail-[0-9a-f]+\/a\.txt/) != nil)
+        #expect(order.all.first?.wholeMatch(of: /file \/target\/\.dir\.browsey-[0-9a-f]+\/a\.txt/) != nil)
         #expect(order.all.last == "metadata /source/dir -> /target/dir")
         #expect(fileSystem.readNode("/target/dir/a.txt")?.size == 1)
         #expect(fileSystem.readNode("/target/dir")?.mtimeMs == 1234)

@@ -22,7 +22,7 @@ import Testing
 
         #expect(setup.log == ["maximize window-b", "showInactive window-b", "show window-a"])
         #expect(setup.controller.windows.all.map(\.id) == ["window-a", "window-b"])
-        // The folder File Trail was launched with goes to the window in front.
+        // The folder Browsey was launched with goes to the window in front.
         #expect(setup.launches["window-a"] == ExplorerLaunchContext(startupFolderPath: "/Users/demo/launched"))
         #expect(setup.launches["window-b"] == ExplorerLaunchContext())
     }

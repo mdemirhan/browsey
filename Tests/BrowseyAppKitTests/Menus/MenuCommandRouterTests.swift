@@ -304,7 +304,7 @@ import Testing
         var opened = 0
         router.onOpenSettings = { opened += 1 }
 
-        choose(menuItem(built, "File Trail", "Settings…"), router)
+        choose(menuItem(built, "Browsey", "Settings…"), router)
 
         #expect(opened == 1)
         #expect(explorer.performed.isEmpty)
@@ -315,12 +315,12 @@ import Testing
         var opened = 0
         router.onOpenAbout = { opened += 1 }
 
-        choose(menuItem(built, "File Trail", "About File Trail"), router)
+        choose(menuItem(built, "Browsey", "About Browsey"), router)
 
         #expect(opened == 1)
     }
 
-    // File Trail Help opens the guide on the web, Keyboard Shortcuts the Help window on its page, from any window.
+    // Browsey Help opens the guide on the web, Keyboard Shortcuts the Help window on its page, from any window.
     @Test func opensHelpsWindowFromAnyWindowOnTheKeyboardShortcutsPageForThatItem() {
         let (built, router, _) = make()
         let explorer = FakeExplorerWindow(id: 1)
@@ -332,7 +332,7 @@ import Testing
         let help = submenu(built.menu, "Help")
         router.focusedWindow = { makeOffscreenWindow() }
 
-        choose(item(help, "File Trail Help"), router)
+        choose(item(help, "Browsey Help"), router)
         router.focusedWindow = { nil }
         choose(item(help, "Quick Reference"), router)
 

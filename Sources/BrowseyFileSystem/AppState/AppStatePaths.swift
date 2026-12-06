@@ -4,7 +4,7 @@ import Foundation
 /// Where the app keeps its own files: one folder under Application Support, named for the bundle id.
 public enum AppStatePaths {
     /// The same in every build, development and release.
-    public static let bundleID = "com.filetrail.native"
+    public static let bundleID = "app.browsey.mac"
 
     /// `~/Library/Application Support/<bundle id>`.
     public static func userDataDirectory(

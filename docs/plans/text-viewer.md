@@ -1,7 +1,7 @@
 # Text viewer and editor
 
 Reading text and code files with syntax colors, and editing them in place, inside a pane.
-The mocks are on the design canvas "File Trail Text Viewer" (boards 1–9; board 7 is clickable).
+The mocks are on the design canvas "Browsey Text Viewer" (boards 1–9; board 7 is clickable).
 This plan follows them.
 
 ## What it is

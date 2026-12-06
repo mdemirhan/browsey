@@ -227,7 +227,7 @@ struct ClipboardTextsTests {
                 == "Two of the items are named \u{201C}Cafe\u{301}.txt\u{201D}, so one would replace the other.")
         #expect(
             ClipboardTexts.issueMessage([], destinationDirectoryPath: dest, cut: false)
-                == "File Trail couldn\u{2019}t finish checking the items. Nothing was changed.")
+                == "Browsey couldn\u{2019}t finish checking the items. Nothing was changed.")
     }
 
     @Test func leavesOutItemsAlreadyInPlaceOrGoneAndNothingElse() {

@@ -18,7 +18,7 @@ a plan moves to `records/` once it is done.
 | [privacy.md](privacy.md) | The privacy policy, for the App Store listing and anyone who asks. |
 | [app-store-listing.md](app-store-listing.md) | The text, screenshots and review notes of the Mac App Store page, ready for App Store Connect. What the app needs first is in [plans/app-store.md](plans/app-store.md). |
 | [screenshots/](screenshots/) | The pictures of the README, of features.md and of the guide on the web, made by `scripts/readme-screenshots.sh`. They stay here: the README, the script and `site/build.ts` name this place. |
-| [../site/](../site/README.md) | The guide on the web that Help ▸ File Trail Help opens: its pages, how it is built from these screenshots, and how it is published. |
+| [../site/](../site/README.md) | The guide on the web that Help ▸ Browsey Help opens: its pages, how it is built from these screenshots, and how it is published. |
 | [frame-timings.json](frame-timings.json) | The frame times of scrolling of each release from 0.20.1 to 1.7.0, when a release measured them. `scripts/frame-times.sh` compares with them and names this place. |
 
 How the commands, the tests and the tools work is in [CLAUDE.md](../CLAUDE.md) and [tools/capture/README.md](../tools/capture/README.md).

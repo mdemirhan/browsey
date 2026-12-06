@@ -78,13 +78,13 @@ done
 command -v bun >/dev/null || die "Bun isn't installed: the runs are written and read with tools/stalls/stalls.ts (https://bun.sh)."
 [[ -z "${AGAINST}" || -r "${AGAINST}" ]] || die "${AGAINST} can't be read."
 if [[ ${#FOLDERS[@]} -eq 0 ]]; then
-    FIXTURE="${BROWSEY_DEV_CACHE:-${HOME}/Library/Caches/filetrail-dev}/fixtures/large/files-3000"
+    FIXTURE="${BROWSEY_DEV_CACHE:-${HOME}/Library/Caches/browsey-dev}/fixtures/large/files-3000"
     [[ -d "${FIXTURE}" ]] || die "Name the folders to measure, or build the fixture trees (bun tools/fixtures/generate.ts)."
     FOLDERS=("${FIXTURE}")
 fi
 for folder in "${FOLDERS[@]}"; do [[ -d "${folder%%:*}" ]] || die "No folder at ${folder%%:*}."; done
 
-APP="build/timing-app/File Trail.app"
+APP="build/timing-app/Browsey.app"
 BINARY="${APP}/Contents/MacOS/Browsey"
 RUNS_DIR="${ROOT_DIR}/build/stalls-runs"
 
@@ -132,7 +132,7 @@ if [[ "${MEASURE}" == 1 ]]; then
     mkdir -p "${RUNS_DIR}"
     # macOS checks a binary it hasn't seen the first time it starts it, which held a launch for seconds: a run of nothing
     # gets that out of the way.
-    warm="$(mktemp -d "${TMPDIR:-/tmp}/filetrail-stalls.XXXXXX")"
+    warm="$(mktemp -d "${TMPDIR:-/tmp}/browsey-stalls.XXXXXX")"
     echo '{"name": "warm-up", "steps": []}' >"${warm}/scenario.json"
     BROWSEY_STALLS_LOG="${warm}/warm.jsonl" "${BINARY}" --automation "${warm}/scenario.json" --out "${warm}" \
         --user-data-dir "${warm}/profile" >/dev/null 2>&1 || true

@@ -18,7 +18,7 @@ import Testing
         var out: String { "\(root)/out" }
 
         init() throws {
-            directory = try TemporaryDirectory(prefix: "filetrail-formats")
+            directory = try TemporaryDirectory(prefix: "browsey-formats")
             try FileManager.default.createDirectory(atPath: "\(source)/Photos/sub", withIntermediateDirectories: true)
             try FileManager.default.createDirectory(atPath: out, withIntermediateDirectories: false)
             try Data("a".utf8).write(to: URL(fileURLWithPath: "\(source)/Photos/a.txt"))

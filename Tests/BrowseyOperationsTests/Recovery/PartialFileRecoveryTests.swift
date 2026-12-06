@@ -43,7 +43,7 @@ struct PartialFileRecoveryTests {
         let fileSystem = largeFileOnAnotherDisk()
         let removalWorks = Locked(false)
         fileSystem.rmImpl = { path, recursive, force in
-            if !removalWorks.value && path.firstMatch(of: /\.filetrail-[0-9a-f]{8}$/) != nil {
+            if !removalWorks.value && path.firstMatch(of: /\.browsey-[0-9a-f]{8}$/) != nil {
                 throw MockWriteServiceFileSystem.error(EIO, path)
             }
             try fileSystem.removeDirectly(path, recursive: recursive, force: force)

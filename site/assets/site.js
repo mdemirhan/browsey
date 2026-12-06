@@ -1,4 +1,4 @@
-// File Trail Help: the menu on narrow screens, the screenshot tabs, the numbered tour, the larger screenshot and the
+// Browsey Help: the menu on narrow screens, the screenshot tabs, the numbered tour, the larger screenshot and the
 // contents that follow the reading. Every page works without it; each part only adds to what is there.
 (() => {
   const menu = document.querySelector(".menu-button");

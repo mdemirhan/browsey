@@ -525,7 +525,7 @@ public enum BatchRenameExecution {
 
     /// A hidden name, random enough to be free, for an item to wait under while another takes its name.
     static func defaultTemporaryName() -> String {
-        ".filetrail-rename-\(randomHex(bytes: 6))"
+        ".browsey-rename-\(randomHex(bytes: 6))"
     }
 
     // MARK: Undo
@@ -553,9 +553,9 @@ public enum BatchRenameExecution {
 
     // MARK: Recovery
 
-    /// The hidden names a rename of several gives items (`/^\.filetrail-rename-[0-9a-f]{12}$/u`).
+    /// The hidden names a rename of several gives items (`/^\.browsey-rename-[0-9a-f]{12}$/u`).
     static func isTemporaryName(_ name: String) -> Bool {
-        let prefix = ".filetrail-rename-"
+        let prefix = ".browsey-rename-"
         guard startsWith(name, prefix) else { return false }
         let hex = name.unicodeScalars.dropFirst(prefix.unicodeScalars.count)
         return hex.count == 12 && hex.allSatisfy { ("0"..."9").contains($0) || ("a"..."f").contains($0) }

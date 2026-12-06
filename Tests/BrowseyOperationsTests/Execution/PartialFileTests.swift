@@ -72,7 +72,7 @@ struct PartialFileTests {
     private func expectNothingLeft(_ fileSystem: MockWriteServiceFileSystem, _ run: Run) {
         #expect(run.recorded.count == 1)
         if case .partialFile(let entry)? = run.recorded.first {
-            #expect(entry.partialPath.wholeMatch(of: /\/target\/\.movie\.mov\.filetrail-[0-9a-f]{8}/) != nil)
+            #expect(entry.partialPath.wholeMatch(of: /\/target\/\.movie\.mov\.browsey-[0-9a-f]{8}/) != nil)
             #expect(entry.finalPath == Self.final)
         } else {
             Issue.record("no partial_file entry: \(run.recorded)")
@@ -133,7 +133,7 @@ struct PartialFileTests {
     func failsTheItemWhenItCantTakeItsNameAndClearsItsOwnAway(mode: CopyPasteMode) async throws {
         let fileSystem = largeFileOnAnotherDisk()
         fileSystem.renameImpl = { from, to in
-            if to == Self.final && from.contains(".filetrail-") {
+            if to == Self.final && from.contains(".browsey-") {
                 throw MockWriteServiceFileSystem.error(EIO, to)
             }
             try fileSystem.renameDirectly(from, to)
@@ -153,7 +153,7 @@ struct PartialFileTests {
         let fileSystem = largeFileOnAnotherDisk()
         // rm of the hidden part fails (a disk error).
         fileSystem.rmImpl = { path, recursive, force in
-            if path.firstMatch(of: /\.filetrail-[0-9a-f]{8}$/) != nil {
+            if path.firstMatch(of: /\.browsey-[0-9a-f]{8}$/) != nil {
                 throw MockWriteServiceFileSystem.error(EIO, path)
             }
             try fileSystem.removeDirectly(path, recursive: recursive, force: force)
@@ -216,8 +216,8 @@ struct FailedFileInsideAFolderTests {
 
         // No hidden name of its own inside the folder's.
         #expect(written.count == 2)
-        #expect(written.first?.wholeMatch(of: /\/target\/\.dir\.filetrail-[0-9a-f]{8}\/a\.txt/) != nil)
-        #expect(written.last?.wholeMatch(of: /\/target\/\.dir\.filetrail-[0-9a-f]{8}\/b\.txt/) != nil)
+        #expect(written.first?.wholeMatch(of: /\/target\/\.dir\.browsey-[0-9a-f]{8}\/a\.txt/) != nil)
+        #expect(written.last?.wholeMatch(of: /\/target\/\.dir\.browsey-[0-9a-f]{8}\/b\.txt/) != nil)
         #expect(result.items.contains { $0.sourcePath == "/source/dir/a.txt" && $0.status == .failed })
         #expect(!fileSystem.exists("/target/dir/a.txt"))
         #expect(fileSystem.readNode("/target/dir/b.txt")?.size == 10)

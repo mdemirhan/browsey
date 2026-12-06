@@ -1,5 +1,5 @@
 import BrowseyFoundation
-// Searches run by File Trail's own walk of the disk (search.c): each job a walk on a few threads, whose matches are
+// Searches run by Browsey's own walk of the disk (search.c): each job a walk on a few threads, whose matches are
 // kept as they are found. The UI asks for the results found since its last look (`getUpdate`).
 import CBrowsey
 import Darwin
@@ -372,7 +372,7 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             walking.withLock { $0 -= 1 }
         }
         thread.qualityOfService = .userInitiated
-        thread.name = "File Trail search"
+        thread.name = "Browsey search"
         thread.start()
         return SearchStartResponse(jobId: jobId, status: .running)
     }

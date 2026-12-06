@@ -844,7 +844,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         guard pasteboard.setString(text, forType: .string) else {
             notices.show(
                 title: paths.count == 1 ? "Couldn’t Copy the Path" : "Couldn’t Copy the Paths",
-                message: "File Trail couldn’t put them on the clipboard.", in: tab.window)
+                message: "Browsey couldn’t put them on the clipboard.", in: tab.window)
             return
         }
         tab.notifications?.toasts.push(

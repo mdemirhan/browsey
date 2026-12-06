@@ -85,9 +85,9 @@ swift build -c release -Xswiftc -DDEBUG --scratch-path build/timing --product Br
 ```
 
 Then put that binary in a debug app (`scripts/build-app.sh debug --out build/timing-app`, copy
-`build/timing/release/Browsey` over `Contents/MacOS/Browsey`, `codesign --force --sign - "build/timing-app/File Trail.app"`)
+`build/timing/release/Browsey` over `Contents/MacOS/Browsey`, `codesign --force --sign - "build/timing-app/Browsey.app"`)
 and run a scenario that opens a large folder, waits for its previews and scrolls:
 
 ```bash
-"build/timing-app/File Trail.app/Contents/MacOS/Browsey" --automation scroll.json --out build/timing-out --user-data-dir build/timing-data
+"build/timing-app/Browsey.app/Contents/MacOS/Browsey" --automation scroll.json --out build/timing-out --user-data-dir build/timing-data
 ```

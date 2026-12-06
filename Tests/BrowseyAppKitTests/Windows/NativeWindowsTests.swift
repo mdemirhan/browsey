@@ -25,7 +25,7 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func closesAndReopensTabsAndStepsThroughThem() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-windows")
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }
             let app = launch(folder)
             app.windows.openStartupWindows(folder: folder.path)
@@ -57,7 +57,7 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func duplicatesATabWithItsHistoryRightAfterItAndInFrontButNoTabPastTheLimit() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-windows")
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }
             let app = launch(folder)
             var notices: [WindowNotice] = []
@@ -100,7 +100,7 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func tabsFollowAFolderRenamedOrMovedByAnyWindow() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-windows")
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }
             try FileManager.default.createDirectory(
                 at: folder.appending("Sub/Deep"), withIntermediateDirectories: false)
@@ -170,7 +170,7 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func tabsOnAnUnmountedDiskCloseAndAWindowAllOnItCloses() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-windows")
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }
             let app = launch(folder)
             let disk = try fakeDisk(app, folder)
@@ -199,7 +199,7 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func anUnmountedDisksItemsComeOffTheClipboard() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-windows")
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }
             let app = launch(folder)
             let disk = try fakeDisk(app, folder)
@@ -228,7 +228,7 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func tabsOnAnUnmountedDiskGoHomeWhileASheetIsOpen() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-windows")
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }
             let app = launch(folder)
             let disk = try fakeDisk(app, folder)
@@ -290,7 +290,7 @@ extension ExplorerWindowlessTests {
         }
 
         @Test func restoredTabsWaitUnreadUntilShownAndOnesWhoseFolderIsGoneAreDropped() async throws {
-            let folder = try NativeApp.folders(prefix: "filetrail-windows")
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }
             let app = launch(folder)
             add(

@@ -125,7 +125,7 @@ extension TestPictures {
     /// `camera`: the camera it says took it; "Unknown" for one macOS can't render, which writes no DNG tags. `xmp`: an XMP
     /// packet of its own, as Lightroom writes a DNG's edits into it.
     public static func dng(
-        width: Int, height: Int, raw: Color, embedded: Color, embeddedWidth: Int, make: String = "File Trail",
+        width: Int, height: Int, raw: Color, embedded: Color, embeddedWidth: Int, make: String = "Browsey",
         model: String = "Test Camera", xmp: String? = nil
     ) -> Data? {
         let embeddedHeight = max(1, embeddedWidth * height / width)
@@ -175,7 +175,7 @@ extension TestPictures {
 
     /// Writes `dng(…)` to `url`.
     public static func writeDNG(
-        width: Int, height: Int, raw: Color, embedded: Color, embeddedWidth: Int, make: String = "File Trail",
+        width: Int, height: Int, raw: Color, embedded: Color, embeddedWidth: Int, make: String = "Browsey",
         xmp: String? = nil, to url: URL
     ) throws {
         guard

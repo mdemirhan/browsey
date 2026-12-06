@@ -18,7 +18,7 @@ enum ActionNoticeText {
     static func openItemLimit(_ action: String, selected: Int, limit: Int) -> String {
         let verb = action == "Open" ? "opens" : "edits"
         return
-            "File Trail \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. You can change this in Settings."
+            "Browsey \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. You can change this in Settings."
     }
 
     static func alwaysOpenWithTitle(appName: String) -> String {
@@ -28,19 +28,19 @@ enum ActionNoticeText {
     static func alwaysOpenWithMessage(kindName: String?) -> String {
         if let kindName, !kindName.isEmpty {
             return
-                "This change will apply to every “\(kindName)” file, opened from File Trail, Finder or any other app."
+                "This change will apply to every “\(kindName)” file, opened from Browsey, Finder or any other app."
         }
-        return "This change will apply to every file of this kind, opened from File Trail, Finder or any other app."
+        return "This change will apply to every file of this kind, opened from Browsey, Finder or any other app."
     }
 
     static func openFailureTitle(_ appName: String) -> String { "Couldn’t Open in \(appName)" }
 
     static func openFailureMessage(count: Int, appName: String, detail: String) -> String {
-        "File Trail couldn’t open \(count == 1 ? "it" : "them") in \(appName). \(detail)"
+        "Browsey couldn’t open \(count == 1 ? "it" : "them") in \(appName). \(detail)"
     }
 
     static let terminalFailureTitle = "Couldn’t Open Terminal"
-    static let terminalFailureMessage = "File Trail couldn’t open the terminal app in this folder."
+    static let terminalFailureMessage = "Browsey couldn’t open the terminal app in this folder."
     static let finderFailureTitle = "Couldn’t Show in Finder"
 
     static func finderFailureMessage(count: Int, detail: String?) -> String {

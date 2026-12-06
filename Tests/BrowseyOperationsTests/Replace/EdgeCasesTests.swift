@@ -206,7 +206,7 @@ struct EdgeCasesTests {
             return try fileSystem.lstatDirectly(path)
         }
         let entry = ReplaceJournalEntry(
-            id: "move-1", stagingPath: "/target/.F.filetrail-1", finalPath: "/target/F", sourcePath: "/source/F",
+            id: "move-1", stagingPath: "/target/.F.browsey-1", finalPath: "/target/F", sourcePath: "/source/F",
             moved: false, staged: true, movingCopy: true)
 
         let outcomes = recoverInterruptedReplaces([entry], fileSystem)
@@ -475,7 +475,7 @@ struct EdgeCasesTests {
     @Test func leavesTheNewItemToTheNextStartWhenNoNameCanBeGivenToIt() async throws {
         let fileSystem = replaceSetup()
         fileSystem.renameImpl = { from, to in
-            if !to.contains(".filetrail-") {
+            if !to.contains(".browsey-") {
                 throw codedError(.errno(EIO))
             }
             try fileSystem.renameDirectly(from, to)
@@ -487,7 +487,7 @@ struct EdgeCasesTests {
 
         #expect(
             itemFor(result, "/source/a.txt")?.error
-                == "The old “a.txt” was moved to the Trash, but the new one couldn’t be put in its place. It will be put there the next time File Trail starts. A disk error occurred."
+                == "The old “a.txt” was moved to the Trash, but the new one couldn’t be put in its place. It will be put there the next time Browsey starts. A disk error occurred."
         )
         // The journal keeps it, so the next start puts it in place.
         #expect(journal.live.map(\.staged) == [true])
@@ -504,7 +504,7 @@ struct EdgeCasesTests {
             try fileSystem.setFlags(destination, locked)
         }
         fileSystem.renameImpl = { from, to in
-            if !to.contains(".filetrail-") {
+            if !to.contains(".browsey-") {
                 throw MockWriteServiceFileSystem.error(EIO, to)
             }
             try fileSystem.renameDirectly(from, to)
@@ -559,7 +559,7 @@ struct EdgeCasesTests {
         ])
         fileSystem.enableTrash()
         fileSystem.renameImpl = { from, to in
-            if !to.contains(".filetrail-") {
+            if !to.contains(".browsey-") {
                 throw MockWriteServiceFileSystem.error(EIO, to)
             }
             try fileSystem.renameDirectly(from, to)
@@ -593,7 +593,7 @@ struct EdgeCasesTests {
 
     @Test func refusesToReplaceWithAnItemLockedInAWayItsOwnerCantUndo() async throws {
         let fileSystem = replaceSetup()
-        fileSystem.getFlagsImpl = { path in path.contains(".filetrail-") ? 0x20000 : 0 }
+        fileSystem.getFlagsImpl = { path in path.contains(".browsey-") ? 0x20000 : 0 }
         fileSystem.setFlagsImpl = { _, _ in }
 
         let (result, _) = try await edgePaste(fileSystem, sources: ["/source/a.txt"], policy: NativePaste.replaceAll)
@@ -691,7 +691,7 @@ struct EdgeCasesTests {
     // MARK: Putting right a Replace cut short
 
     @Test func locksTheHiddenItemAgainWhenItCantBeMovedIntoPlace() {
-        let fileSystem = MockWriteServiceFileSystem([("/target/.a.txt.filetrail-00000001", .file(size: 2))])
+        let fileSystem = MockWriteServiceFileSystem([("/target/.a.txt.browsey-00000001", .file(size: 2))])
         let calls = Locked<[[String]]>([])
         fileSystem.getFlagsImpl = { _ in 0x2 }
         fileSystem.setFlagsImpl = { path, flags in calls.mutate { $0.append([path, String(flags)]) } }
@@ -700,14 +700,14 @@ struct EdgeCasesTests {
         let outcomes = recoverInterruptedReplaces(
             [
                 ReplaceJournalEntry(
-                    id: "1", stagingPath: "/target/.a.txt.filetrail-00000001", finalPath: "/target/a.txt",
+                    id: "1", stagingPath: "/target/.a.txt.browsey-00000001", finalPath: "/target/a.txt",
                     sourcePath: "/source/a.txt", moved: false, staged: true)
             ], fileSystem)
 
         #expect(outcomes.map(\.outcome) == [.failed(error: "A disk error occurred.")])
         #expect(
             calls.value == [
-                ["/target/.a.txt.filetrail-00000001", "0"], ["/target/.a.txt.filetrail-00000001", "2"],
+                ["/target/.a.txt.browsey-00000001", "0"], ["/target/.a.txt.browsey-00000001", "2"],
             ])
     }
 

@@ -452,7 +452,7 @@ final class MockWriteServiceFileSystem: WriteServiceFileSystem, @unchecked Senda
 
     /// Hidden names a Replace or a folder copy builds the new item under.
     func temporaryLeftovers() -> [String] {
-        paths.filter { $0.contains(".filetrail-") }
+        paths.filter { $0.contains(".browsey-") }
     }
 
     private func ensureDirectory(_ path: String, recursive: Bool, options: Seed = .directory()) throws {

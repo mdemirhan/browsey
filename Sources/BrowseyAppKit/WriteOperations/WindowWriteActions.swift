@@ -1133,7 +1133,7 @@ final class WindowWriteActions {
             case .copyTo: "copy"
             default: "paste"
             }
-        return "File Trail couldn\u{2019}t check the items to \(verb). Nothing was changed."
+        return "Browsey couldn\u{2019}t check the items to \(verb). Nothing was changed."
     }
 }
 

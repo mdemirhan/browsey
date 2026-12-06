@@ -144,7 +144,7 @@ public final class PreviewFactsDiskStore: Sendable {
         self.writeWithin = writeWithin
         self.directory = directory
         state = OSAllocatedUnfairLock(initialState: State(limit: limit))
-        queue = DispatchQueue(label: "filetrail.previews.facts", qos: .utility)
+        queue = DispatchQueue(label: "browsey.previews.facts", qos: .utility)
         self.now = now
         givenVolume = ownVolume
         self.encrypted = encrypted

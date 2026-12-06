@@ -1,8 +1,8 @@
-# Everything File Trail does
+# Everything Browsey does
 
 The [README](../README.md) has the highlights.
 This page is the complete reference by area, a line or two per capability.
-How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github.io/filetrailnative/) (Help ▸ File Trail Help); the app's own Quick Reference (Help ▸ Quick Reference) lists every shortcut, including the ones you changed.
+How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help ▸ Browsey Help); the app's own Quick Reference (Help ▸ Quick Reference) lists every shortcut, including the ones you changed.
 
 - [Getting around](#getting-around)
 - [Tabs, panes, windows and saved views](#tabs-panes-windows-and-saved-views)
@@ -143,10 +143,10 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
   The clipboard popover (the toolbar's Clipboard button) separates cuts from copies and switches any item's mode with a click.
   Name collisions are resolved as you add the second item (keep both under a distinct paste name, replace with the new item, or skip adding it), and a gathered clipboard replaced by a normal Copy or Cut can be restored.
 - **Clipboard hygiene**: a paste that moves items clears everything it pasted (copies included), leaving only skipped or failed items so you can retry.
-  Items renamed or moved inside File Trail stay tracked on the clipboard;
+  Items renamed or moved inside Browsey stay tracked on the clipboard;
   items deleted or moved externally come off with a notice.
-- **Dedicated file clipboard**: File Trail's file clipboard stays inside File Trail so it can track cut state, renames, and gathered batches;
-  drag and drop to move files between File Trail and other apps.
+- **Dedicated file clipboard**: Browsey's file clipboard stays inside Browsey so it can track cut state, renames, and gathered batches;
+  drag and drop to move files between Browsey and other apps.
 
 ### Paste as File and Copy Contents
 
@@ -175,7 +175,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Create missing destinations on the fly**: typing a nonexistent path in *Move To* or *Extract To* creates the folder after a second Return, undone separately from the move.
 - **New File and Templates**: create an empty text file or start from any file in your Templates folder (right-click a file and choose *Save as Template*, or open File ▸ New File ▸ Open Templates Folder);
   the new file opens inline for naming.
-- **Drag and drop** inside File Trail and with Finder or other apps in both directions, following Finder's rules: `⌥` copies, `⌘` moves, and hovering over a folder springs it open.
+- **Drag and drop** inside Browsey and with Finder or other apps in both directions, following Finder's rules: `⌥` copies, `⌘` moves, and hovering over a folder springs it open.
 
 ## Renaming
 
@@ -188,7 +188,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 ## Archives and images
 
 - **Compress** creates a Finder-compatible zip beside the selection, preserving macOS extended attributes and resource forks in `__MACOSX`.
-- **Extract and Extract To**: unpacks zip, tar (plain, gzip, bzip2, or xz), 7z, RAR, xar, and single files compressed with gzip, bzip2, or xz right inside File Trail.
+- **Extract and Extract To**: unpacks zip, tar (plain, gzip, bzip2, or xz), 7z, RAR, xar, and single files compressed with gzip, bzip2, or xz right inside Browsey.
   Opening an archive extracts it in place and reveals the output without launching another app.
   Single-item archives extract that item directly;
   multi-item archives extract into a folder named after the archive.
@@ -351,7 +351,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 
 ## Sizes and information
 
-- **On-demand folder sizes**: request a folder's size and File Trail measures it — along with every subfolder inside it — in a single pass.
+- **On-demand folder sizes**: request a folder's size and Browsey measures it — along with every subfolder inside it — in a single pass.
   Where a size isn't known, the status bar offers *Calculate size* in its place; a measured size has a refresh button beside it, which turns into a small stop ring while it is measured again, the size staying in place.
   Sorted by Size in List view, each row displays a proportional bar.
   Manual size requests queue ahead of automatic reads without canceling each other, and measured sizes update across all open windows.
@@ -362,7 +362,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Activity indicator**: a progress ring at the end of the toolbar title fills during copies, moves, deletes, or size calculations (with `+N` when additional tasks run or wait).
   Click it to inspect every active and queued task with a *Stop* button;
   finished rows stay dimmed in place while the popover is open so *Stop* never shifts under your pointer.
-- **The Info panel (`⌘I`)**: docked in the window or popped out as a floating window following the frontmost File Trail window, with foldable sections that remember their state.
+- **The Info panel (`⌘I`)**: docked in the window or popped out as a floating window following the frontmost Browsey window, with foldable sections that remember their state.
   Shows kind, exact bytes and on-disk size, location (with a one-click path copy button), tags, dates, permissions, download origin, and format-specific details:
   - **Photos**: dimensions, color profile, camera, lens, focal length (and 35 mm equivalent), exposure, compensation, mode, metering, white balance, flash, date taken, location, embedded RAW preview details, plus **All Metadata…** listing every EXIF, TIFF, GPS, and IPTC field with per-row Copy and a filter that finds a field by its name or value.
   - **Other files**: movie length, PDF page count, app version and code-signing identity, disk format, disk image format/file system/capacity/encryption without mounting, and alias or symlink targets.
@@ -373,7 +373,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 ## Keyboard and commands
 
 <p align="center">
-  <img src="screenshots/settings-shortcuts.png" alt="The Shortcuts section of File Trail Settings showing commands with dual keyboard shortcut slots and a search field" width="560">
+  <img src="screenshots/settings-shortcuts.png" alt="The Shortcuts section of Browsey Settings showing commands with dual keyboard shortcut slots and a search field" width="560">
 </p>
 
 - **Selection helpers**: *Select All* (`⌘A`), *Deselect All* (`⌥⌘A`), and *Invert Selection* act on the currently visible list (select the few files to skip, then invert to grab the rest).
@@ -382,7 +382,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Two custom shortcuts per command**: assign up to two shortcuts to any command in Settings → Shortcuts, with conflict warnings before reassigning an existing key.
   Search the page by name, or click the keyboard button and press keys to see which command has them, or that they're free.
   Only core system shortcuts (`⌘C`, `⌘V`, `⌘Z`, `⌘Q`, and the like) stay fixed.
-- **The guide and the Quick Reference**: Help ▸ File Trail Help opens the guide on the web, with screenshots of each part of the app, and the first launch points to it; the built-in Quick Reference (Help ▸ Quick Reference) has a short line for each thing in the app, the keys you set, and links to the guide's sections, and filters as you type.
+- **The guide and the Quick Reference**: Help ▸ Browsey Help opens the guide on the web, with screenshots of each part of the app, and the first launch points to it; the built-in Quick Reference (Help ▸ Quick Reference) has a short line for each thing in the app, the keys you set, and links to the guide's sections, and filters as you type.
 
 ## Looks and settings
 
@@ -395,7 +395,7 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 
 - **Open With, Edit, Terminal and Copy Path**: launch in your chosen apps, open in your external editor (`⌘E`), open the current folder in your terminal via shortcut, and copy paths to the system clipboard.
 - **macOS Share**: share selected files via AirDrop, Mail, Messages, and system extensions from the File menu, right-click menu, Info panel, or toolbar.
-- **Disk images and volumes**: disk images open directly in File Trail rather than spawning a Finder window, and volumes eject from the sidebar.
+- **Disk images and volumes**: disk images open directly in Browsey rather than spawning a Finder window, and volumes eject from the sidebar.
 - **Show in Finder**: jump straight to the same selected item in Finder whenever needed.
 - **Aliases and symbolic links**: Finder aliases resolve and sort as in Finder (`⌃⌘A` makes an alias; *Show Original* reveals the target), while symbolic links are clearly labeled as symbolic links.
 - **Native system icons**: every file and folder renders with macOS's own icons.

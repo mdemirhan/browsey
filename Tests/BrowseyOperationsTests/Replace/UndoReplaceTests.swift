@@ -62,7 +62,7 @@ struct CopyUndoReplaceTests {
             }
             #expect(Disk.read(trash + "/1-a.txt") == "old")
             // Nothing about the hidden name the new item was built under.
-            #expect(!"\(unit)".contains(".filetrail"))
+            #expect(!"\(unit)".contains(".browsey"))
         }
     }
 

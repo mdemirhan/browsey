@@ -136,7 +136,7 @@ public final class PreviewDiskCache: Sendable {
         self.firstWalkAfter = firstWalkAfter
         self.directory = directory
         state = OSAllocatedUnfairLock(initialState: State(limit: limit))
-        queue = DispatchQueue(label: "filetrail.previews.disk", qos: .utility)
+        queue = DispatchQueue(label: "browsey.previews.disk", qos: .utility)
         self.now = now
         self.walked = walked
         self.encrypted = encrypted

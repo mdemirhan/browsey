@@ -1936,7 +1936,7 @@ extension ExplorerWindowlessTests {
             let window = try #require(tab.window)
             func marks() async -> Int {
                 guard let web = viewer.quickLook.webView else { return -1 }
-                let script = "(CSS.highlights.get('file-trail-find') || new Set()).size"
+                let script = "(CSS.highlights.get('browsey-find') || new Set()).size"
                 return (try? await web.evaluateJavaScript(script) as? NSNumber)?.intValue ?? -1
             }
 
@@ -2037,14 +2037,14 @@ extension ExplorerWindowlessTests {
             let sheet = "<table><tr><td>Lighthouse north</td></tr><tr><td>l\u{ED}ghthouse south</td></tr></table>"
             let server = PageServer([
                 "main": "<p>The lighthouse page.</p><iframe style='width: 500px; height: 200px'"
-                    + " src='filetrail-test://sheet/'></iframe>",
+                    + " src='browsey-test://sheet/'></iframe>",
                 "sheet": sheet,
             ])
             let configuration = WKWebViewConfiguration()
-            configuration.setURLSchemeHandler(server, forURLScheme: "filetrail-test")
+            configuration.setURLSchemeHandler(server, forURLScheme: "browsey-test")
             let web = WKWebView(frame: NSRect(x: 0, y: 0, width: 600, height: 400), configuration: configuration)
             QuickLookPageScript.install(in: web)
-            web.load(URLRequest(url: try #require(URL(string: "filetrail-test://main/"))))
+            web.load(URLRequest(url: try #require(URL(string: "browsey-test://main/"))))
             #expect(await waitUntil { !web.isLoading })
             let find = WebPageFind { web }
             find.find("lighthouse")

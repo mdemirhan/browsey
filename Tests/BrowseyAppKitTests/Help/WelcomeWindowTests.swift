@@ -8,13 +8,13 @@ import Testing
 
 @MainActor
 @Suite struct WelcomeWindowTests {
-    // File Trail Help opens the guide on the web in the browser, and no window of the app's
-    @Test func fileTrailHelpOpensTheGuideOnTheWeb() {
+    // Browsey Help opens the guide on the web in the browser, and no window of the app's
+    @Test func browseyHelpOpensTheGuideOnTheWeb() {
         let (pages, _) = PageWindowsTests.make()
         var opened: [URL] = []
         pages.openURL = { opened.append($0) }
         pages.openOnlineHelp()
-        #expect(opened == [URL(string: "https://mdemirhan.github.io/filetrailnative/")!])
+        #expect(opened == [URL(string: "https://browsey.app/")!])
         #expect(pages.helpWindow == nil)
     }
 
@@ -53,7 +53,7 @@ import Testing
         pages.openWelcome()
         let welcome = try #require(pages.welcomeWindow)
         let window = try #require(welcome.window)
-        #expect(window.title == "Welcome to File Trail")
+        #expect(window.title == "Welcome to Browsey")
         #expect(window.contentRect(forFrameRect: window.frame).width == 500)
         #expect(!window.styleMask.contains(.resizable))
         #expect((window as? PageWindow)?.closesOnEscape == true)

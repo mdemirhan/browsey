@@ -1,6 +1,6 @@
 # Reviews
 
-How a review of File Trail's code is reported, whoever makes it.
+How a review of Browsey's code is reported, whoever makes it.
 A reviewer asked to look at one part hands its findings back laid out this way, so the report is not sorted again afterwards.
 [principles.md](../principles.md) says how safety is weighed, which the bar below follows.
 

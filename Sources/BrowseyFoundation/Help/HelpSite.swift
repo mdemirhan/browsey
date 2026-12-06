@@ -1,9 +1,9 @@
 import Foundation
 
-/// File Trail's guide on the web (`site/` in the repository, published with GitHub Pages): Help ▸ File Trail Help and
+/// Browsey's guide on the web (`site/` in the repository, published with GitHub Pages): Help ▸ Browsey Help and
 /// the window of the first launch open it in the browser. It is on the web so its pictures stay out of the app.
 public enum HelpSite {
-    public static let address = "https://mdemirhan.github.io/filetrailnative/"
+    public static let address = "https://browsey.app/"
     public static let url = URL(string: address)!
 
     /// The guide's page for each of Help's topics, which the topic's Open in the Guide opens. `site/app-links.json`
@@ -42,10 +42,10 @@ public enum HelpSite {
     public static let sectionLinkTitle = "Guide ↗"
 }
 
-/// The window File Trail shows once, at its first launch: a few things to try, and the way to the guide.
+/// The window Browsey shows once, at its first launch: a few things to try, and the way to the guide.
 public enum WelcomeText {
-    public static let windowTitle = "Welcome to File Trail"
-    public static let title = "Welcome to File Trail"
+    public static let windowTitle = "Welcome to Browsey"
+    public static let title = "Welcome to Browsey"
     public static let subtitle = "A few things to try first. The guide shows the rest, with pictures."
 
     public struct Item: Equatable, Sendable {
@@ -81,5 +81,5 @@ public enum WelcomeText {
 
     public static let openGuide = "Open the Guide"
     public static let close = "Close"
-    public static let footer = "Help ▸ File Trail Help opens the guide at any time."
+    public static let footer = "Help ▸ Browsey Help opens the guide at any time."
 }

@@ -57,7 +57,7 @@ import Testing
     }
 
     private func withRepository(_ body: (Repository) throws -> Void) throws {
-        try withTemporaryDirectory(prefix: "filetrail-version") { root in
+        try withTemporaryDirectory(prefix: "browsey-version") { root in
             let repository = Repository(path: root.path)
             try repository.git("init", "-q")
             try repository.commit("first")
@@ -132,7 +132,7 @@ import Testing
     }
 
     @Test func isUnknownOutsideARepository() throws {
-        try withTemporaryDirectory(prefix: "filetrail-version") { root throws in
+        try withTemporaryDirectory(prefix: "browsey-version") { root throws in
             let folder = Repository(path: root.path)
             #expect(try folder.version() == nil)
             #expect(try folder.bundleVersion() == nil)

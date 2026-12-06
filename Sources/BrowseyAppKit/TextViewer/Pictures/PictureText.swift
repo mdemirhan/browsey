@@ -6,7 +6,7 @@ import ImageIO
 @preconcurrency import VisionKit
 
 /// Finds the text in a picture with VisionKit's analyzer, one for the app as Apple advises: text and the dates,
-/// addresses, numbers and links in it, never Visual Look Up, whose results come from Apple's servers (File Trail makes
+/// addresses, numbers and links in it, never Visual Look Up, whose results come from Apple's servers (Browsey makes
 /// no network connections).
 @MainActor
 enum PictureTextReader {

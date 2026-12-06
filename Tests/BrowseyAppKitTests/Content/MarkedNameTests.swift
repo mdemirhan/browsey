@@ -7,7 +7,7 @@ import Testing
 
 @MainActor
 struct MarkedNameTests {
-    static let name = "-Users-demo-src-swiftproj-filetrail--claude-worktrees-code-audit-followup-9419c2"
+    static let name = "-Users-demo-src-swiftproj-browsey--claude-worktrees-code-audit-followup-9419c2"
 
     /// The pixels of `line` drawn `width` wide, at two to the point, in the columns before `upTo` points.
     func pixels(_ line: MarkedName.Line, width: CGFloat, upTo: CGFloat, font: NSFont) -> [[UInt8]] {
@@ -37,8 +37,8 @@ struct MarkedNameTests {
 
     @Test func aMarkStaysOnItsLettersWhenTheNameIsCutShort() throws {
         let font = NSFont.systemFont(ofSize: 13)
-        let start = (Self.name as NSString).range(of: "filetrail").location
-        let match = HighlightRange(start: start, end: start + "filetrail".utf16.count)
+        let start = (Self.name as NSString).range(of: "browsey").location
+        let match = HighlightRange(start: start, end: start + "browsey".utf16.count)
         let line = MarkedName.Line(
             Self.name, marks: [match], attributes: [.font: font, .foregroundColor: NSColor.black], padding: 2)
         let markEnd = line.offset(match.end)

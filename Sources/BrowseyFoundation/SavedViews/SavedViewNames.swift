@@ -81,7 +81,7 @@ public enum SavedViewNames {
     /// The notice when a new one named `name` can't be saved, `count` being kept: what the limit is, and the two ways
     /// on, removing one or saving over one.
     public static func saveLimitMessage(kind: String, name: String, count: Int) -> String {
-        "File Trail keeps up to \(FormatLocale.count(limit)) \(kind), and you have \(FormatLocale.count(count)). "
+        "Browsey keeps up to \(FormatLocale.count(limit)) \(kind), and you have \(FormatLocale.count(count)). "
             + "To save \u{201C}\(name)\u{201D}, remove one you no longer use, or save over one by choosing its name "
             + "from the list."
     }
@@ -90,7 +90,7 @@ public enum SavedViewNames {
     /// some do, and the ways on.
     public static func duplicateLimitMessage(kind: String, count: Int, copies: Int) -> String {
         let room = max(0, limit - count)
-        let keeps = "File Trail keeps up to \(FormatLocale.count(limit)) \(kind)"
+        let keeps = "Browsey keeps up to \(FormatLocale.count(limit)) \(kind)"
         guard copies > 1, room > 0 else {
             let them =
                 copies > 1
