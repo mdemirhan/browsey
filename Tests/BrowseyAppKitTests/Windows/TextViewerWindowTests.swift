@@ -97,6 +97,79 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.panes[0].viewer == nil })
         }
 
+        // Esc with the keyboard in the folder tree closes the active pane's Viewer view as its ✕ does, to the view
+        // before, the keyboard left in the tree: a filter typed there ends first, a held Esc closes nothing, Edit is no
+        // level of its own (edits not saved are asked about), and another pane's Viewer view is left alone.
+        @Test func escInTheTreeClosesTheActivePanesViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            let window = try #require(tab.window)
+            let tree = tab.sidebarController.tree.outline
+            func key(_ characters: String, _ keyCode: UInt16, repeated: Bool = false) throws -> NSEvent {
+                try #require(
+                    NSEvent.keyEvent(
+                        with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, characters: characters,
+                        charactersIgnoringModifiers: characters, isARepeat: repeated, keyCode: keyCode))
+            }
+            func openViewer() async throws -> TextViewerController {
+                tab.focusPane(pane)
+                select(real(harness, "a.swift"), in: tab)
+                tab.perform(.viewFile)
+                #expect(await waitUntil { pane.viewer?.isText == true })
+                let viewer = try #require(pane.viewer)
+                window.makeFirstResponder(tree)
+                return viewer
+            }
+            tab.setMode(.details)
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "a.swift")) != nil })
+
+            // A filter typed in the tree ends first; held, Esc closes nothing; pressed again, the Viewer view closes
+            // to the view before, the keyboard staying in the tree.
+            var viewer = try await openViewer()
+            window.sendEvent(try key("a", 0))
+            #expect(tab.sidebarController.model.isFiltering)
+            window.sendEvent(try key("\u{1B}", 53))
+            #expect(!tab.sidebarController.model.isFiltering)
+            for _ in 0..<3 { window.sendEvent(try key("\u{1B}", 53, repeated: true)) }
+            await settle()
+            #expect(pane.viewer === viewer)
+            window.sendEvent(try key("\u{1B}", 53))
+            #expect(await waitUntil { pane.viewer == nil })
+            #expect(tab.shownViewMode == .details)
+            #expect(window.firstResponder === tree)
+
+            // In Edit with edits not saved, it asks, rather than going to Read first; Don't Save closes it.
+            viewer = try await openViewer()
+            viewer.setEditing(true)
+            viewer.textView.insertText("b", replacementRange: NSRange(location: 0, length: 0))
+            #expect(viewer.isDirty)
+            window.makeFirstResponder(tree)
+            window.sendEvent(try key("\u{1B}", 53))
+            #expect(await waitUntil { tab.frontAlert != nil })
+            #expect(viewer.isEditing && pane.viewer === viewer)
+            let discard = try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" })
+            discard.performClick(nil)
+            #expect(await waitUntil { pane.viewer == nil })
+            #expect(tab.shownViewMode == .details)
+
+            // Beside another pane, only the active pane's Viewer view closes.
+            viewer = try await openViewer()
+            tab.perform(.toggleTwoPanes)
+            let right = try #require(tab.panes.count == 2 ? tab.panes[1] : nil)
+            tab.activate(right)
+            window.makeFirstResponder(tree)
+            window.sendEvent(try key("\u{1B}", 53))
+            await settle()
+            #expect(pane.viewer === viewer)
+            tab.activate(pane)
+            window.makeFirstResponder(tree)
+            window.sendEvent(try key("\u{1B}", 53))
+            #expect(await waitUntil { pane.viewer == nil })
+        }
+
         // With two panes the Viewer view offers Follow, off as entered on its own selection; with one pane, none.
         @Test func theViewerViewOffersFollowBesideAnotherPane() async throws {
             let harness = try ExplorerHarness.windowless()

@@ -302,7 +302,15 @@ extension SidebarViewController {
             }
             if let state = currentRowState() { sidebarList(list, click: state, event: event, clickCount: 1) }
             return true
-        case .escape, .other:
+        case .escape:
+            // A name typed in Favorites goes first; then the Viewer view of the pane the sidebar opens folders in.
+            guard flags.isEmpty else { break }
+            if !model.typeaheadQuery.isEmpty {
+                model.clearTypeahead()
+                return true
+            }
+            if closeViewer(event.isARepeat) { return true }
+        case .other:
             break
         }
         if let moved = pageMove(for: event) { return moved }

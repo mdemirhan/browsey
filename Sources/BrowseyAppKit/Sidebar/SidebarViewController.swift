@@ -39,6 +39,9 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
     var openInOtherPane: ((String) -> Void)?
     /// The keyboard goes to the file list (Tab).
     var focusContent: () -> Void = {}
+    /// Esc with nothing typed: the active pane's Viewer view closes, as its ✕ does. False where it shows none. Held
+    /// down (`isRepeat`), it closes nothing, so a held Esc that ended the filter doesn't go on to close the Viewer.
+    var closeViewer: (_ isRepeat: Bool) -> Bool = { _ in false }
     /// Told of each icon picker made by Change Icon… (tests).
     var shownIconPopover: ((FavoriteIconPopover) -> Void)?
     /// The sidebar's tree root, selection or sections changed: the tab's state is saved.

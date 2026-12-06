@@ -1933,6 +1933,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             self.group?.openTab(path: path, from: self)
         }
         sidebar.focusContent = { [weak self] in self?.tabKeyPressedInTree() }
+        sidebar.closeViewer = { [weak self] isRepeat in
+            guard let self else { return false }
+            return isRepeat ? self.activePane.viewer != nil : self.leaveViewerView()
+        }
         sidebar.openInOtherPane = { [weak self] path in self?.openSecondPane(at: path) }
         sidebar.stateChanged = { [weak self] in
             guard let self else { return }
