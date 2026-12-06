@@ -97,7 +97,7 @@ Eight causes found so far, worth a look first:
 
 ## A Desktop, Documents or Downloads permission question
 
-A debug build signed with the Developer ID (as `scripts/readme-screenshots.sh` signs it) has Browsey's own permissions: macOS takes it for the same app.
+A debug build signed with the Developer ID (as `scripts/build-app.sh` signs one where the keychain has it) has Browsey's own permissions: macOS takes it for the same app.
 So a question that was answered once doesn't come again until the answers are reset.
 
 - `tccutil reset SystemPolicyDesktopFolder app.browsey.mac` (and `SystemPolicyDocumentsFolder`, `SystemPolicyDownloadsFolder`).

@@ -49,15 +49,13 @@ if [ -e "$project" ]; then
     exit 1
 fi
 
-# The grant in Privacy & Security goes by the signature, so it lasts from one build to the next.
-identity="${MACOS_SIGN_IDENTITY:-$(security find-identity -v -p codesigning | sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p' | head -1)}"
-if [ -z "$identity" ]; then
-    echo "No Developer ID Application identity in the keychain to sign the app with: set MACOS_SIGN_IDENTITY to the name or SHA-1 of a code signing identity there." >&2
+# The grant in Privacy & Security goes by the signature: build-app.sh signs a debug app with a Developer ID identity, so
+# it lasts from one build to the next. Ad hoc, it would be asked again at every run.
+scripts/build-app.sh debug --out "$folder"
+if ! codesign -dvv "$app" 2>&1 | grep -q '^Authority=Developer ID Application'; then
+    echo "The app isn't signed with a Developer ID Application identity: set MACOS_SIGN_IDENTITY to the name or SHA-1 of a code signing identity in the keychain, or unlock it." >&2
     exit 1
 fi
-
-scripts/build-app.sh debug --out "$folder"
-codesign --force --sign "$identity" "$app"
 
 # The demo project and home are taken away however the script ends, a copy cut short too. Neither was there before.
 trap 'rm -rf "$project" "$home_root"' EXIT

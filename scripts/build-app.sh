@@ -1,5 +1,8 @@
 #!/bin/bash
-# Builds "build/Browsey.app" from the Swift package, signed ad hoc. Says each step; the build log goes to build/logs/build-app.log.
+# Builds "build/Browsey.app" from the Swift package. Says each step; the build log goes to build/logs/build-app.log.
+# A debug app is signed with the keychain's Developer ID Application identity (MACOS_SIGN_IDENTITY names another), so
+# what Privacy & Security allows it, Screen Recording among them, lasts from one build to the next; a release app, and a
+# debug app on a Mac without one, is signed ad hoc (scripts/make-release-app.sh signs the release itself).
 # Usage: scripts/build-app.sh [release|debug] [--out <folder>] [--verbose]
 # --out names the folder the app goes in (scripts/make-release-app.sh).
 # --verbose shows the build's output as it comes.
@@ -81,15 +84,30 @@ if ! stamped="$(vtool -set-build-version macos "$minimum" "$(xcrun --show-sdk-ve
     echo "vtool couldn't stamp the SDK on the app's binary" >&2
     exit 1
 fi
-# codesign says "replacing existing signature" each time: its output is shown only when it fails.
+# codesign says "replacing existing signature" each time: its output is shown only when it fails. No timestamp: it would
+# ask Apple's server at every build, and a build with no network would fail.
 sign() {
-    local output
-    if ! output="$(codesign --force --sign - "$@" 2>&1)"; then
+    local identity="$1" output
+    shift
+    if ! output="$(codesign --force --timestamp=none --sign "$identity" "$@" 2>&1)"; then
         echo "$output" >&2
         echo "codesign failed on ${*: -1}" >&2
-        exit 1
+        return 1
     fi
 }
-sign "$app"
+# Privacy & Security knows an ad hoc app by its signature, which is new at every build: a grant there is lost with it.
+signed="ad hoc"
+identity=""
+if [ "$config" = debug ]; then
+    identity="${MACOS_SIGN_IDENTITY:-$(security find-identity -v -p codesigning |
+        sed -n 's/.*"\(Developer ID Application:.*\)"/\1/p' | head -1)}"
+fi
+if [ -n "$identity" ] && sign "$identity" "$app"; then
+    signed="with Developer ID"
+else
+    # A keychain that can't be used now (locked, over SSH) still gives an app to run, without what was allowed.
+    [ -n "$identity" ] && echo "Signed ad hoc instead: Screen Recording and the like are asked again." >&2
+    sign - "$app" || exit 1
+fi
 
-echo "Built $app, version $version ($(du -sh "$app" | cut -f1)) in ${SECONDS}s"
+echo "Built $app, version $version ($(du -sh "$app" | cut -f1)), signed $signed, in ${SECONDS}s"

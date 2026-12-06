@@ -16,7 +16,8 @@ open "build/Browsey.app"
 ```
 
 `scripts/build-app.sh debug` builds without optimizations.
-These builds have an ad hoc signature, which changes with every build, so macOS asks again for access to Desktop, Documents and Downloads after each rebuild.
+A debug build is signed with your Developer ID Application identity when the keychain has one, so what macOS allows it (Desktop, Documents and Downloads, Screen Recording) lasts from one build to the next.
+A release build from this script, and a debug build without that identity, has an ad hoc signature, which changes with every build, so macOS asks again after each rebuild ([tools/capture/README.md](../tools/capture/README.md), "Screen Recording for a debug build").
 
 ## Checking changes while working on the code
 

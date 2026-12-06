@@ -23,9 +23,16 @@ by a scratch scenario:
   --elements tools/capture/elements.json --user-data-dir <folder>`, with `CFFIXED_USER_HOME` set to a scratch home, as
   `scripts/readme-screenshots.sh` does. `report.json` in the out folder says how each step went.
 - The app's path flags (`--user-data-dir`, `--automation`, `--out`, `--elements`, `--snapshot`) take a relative path from
-  the folder the app was started in. `open` starts it in `/`, so given through `open` (`open "build/check-app/File
-  Trail.app" --args …`) each path is a full one, such as `--user-data-dir "$PWD/build/try-data"`: a relative one stops
-  the app at launch, saying which.
+  the folder the app was started in. `open` starts it in `/`, so given through `open` (`open "build/check-app/Browsey.app"
+  --args …`) each path is a full one, such as `--user-data-dir "$PWD/build/try-data"`: a relative one stops the app at
+  launch, saying which.
+- Launch it as `scripts/readme-screenshots.sh` does: `open -W -n --env CFFIXED_USER_HOME=… --stdout … --stderr …`, after
+  waiting for no copy of that app to run, again until the out folder has `report.json`. The first launch after a
+  rebuild can hand the scene to a copy Launch Services still counts as running: `open` says the app "was already
+  running", the `--env` and output flags don't apply, and the scene never runs.
+- A step that fails ends the scene: `report.json` lists the steps up to it.
+- `selectWindow` with `index` counts the explorer windows in the order AppKit lists them, which isn't promised to be the
+  order they opened in: tell which one a picture shows by something only it has (a new window's Back is dimmed).
 - `menu` steps fail when a title is missing or dimmed, so they check titles; `choose` picks a pop-up button's item by its
   title (`{"step": "choose", "element": "tab view view", "item": "Viewer"}`), as its menu would, and fails on a
   dimmed pop-up; `key` steps with modifiers go through the menu
@@ -38,9 +45,43 @@ by a scratch scenario:
   drawn, watched every frame, and the rows gone; `wheelTree` (`{"step": "wheelTree", "by": 40}`) turns the wheel over
   it and says how far the rows moved; `pointerOffTree` takes the pointer off it and says how far the selected row
   moved as the tree tidied, at worst and frame by frame as drawn.
+- Pictures and Screen Recording: below.
 - No before and after pictures for the owner, and no waiting for a look to be approved: look, say in the report what was
   checked and anything that seems off, and commit.
 - While trying, build and run; the full `scripts/ci.sh` is for once the behavior is right, before committing.
+
+## Pictures: `snapshot` or `windowShot`
+
+Two steps give a picture, and they answer different questions.
+
+- `snapshot` has the app draw its own window into the picture. It needs no permission, and the window may be covered
+  or behind others, so the Mac stays usable while a scene runs. It leaves out the shadow and corners, menus, sheets and
+  other windows (a popover is drawn beside it), may leave a movie frame or a translucent material blank or flat, and
+  takes about 200 ms. It draws everything afresh, so a view that failed to redraw on screen looks right in it.
+  It's the one for what the app is doing: what is selected, which file the Viewer shows, what the bars say, the layout.
+- `windowShot` takes the window from the screen with `screencapture`, shadow included, as people see it. It needs
+  Screen Recording for Browsey and the window in front and uncovered (it waits two minutes for whatever is over it).
+  It's the one for how the app looks (the README's and the guide's pictures) and for anything that draws wrong on
+  screen: a stale view, a flash, a picture left behind.
+- Neither records motion. `viewerOpening` notes what the Viewer showed at every frame and `scroll` times each frame,
+  both in the report, which says more than a video would. A video needs Screen Recording and a capture from outside,
+  such as `screencapture -v`.
+
+## Screen Recording for a debug build
+
+macOS keeps one Screen Recording entry for `app.browsey.mac`, tied to the signature of the copy it was given to.
+`scripts/build-app.sh` signs a debug app with the keychain's Developer ID Application identity (`MACOS_SIGN_IDENTITY`
+names another), so once the owner allows one debug build, the next ones match the same entry, as do the readme scenes.
+It says "signed with Developer ID" when it did; "ad hoc" when the keychain has no identity or can't be used now (locked,
+over SSH), and then every build is asked again.
+
+The entry doesn't match a copy signed ad hoc: a release build of `scripts/build-app.sh`, and a copy installed from one.
+When "Browsey.app" is switched on in Privacy & Security ▸ Screen & System Audio Recording and still `windowShot` says
+"could not create image from window" and macOS asks again, the entry is that other copy's. Adding the debug app with +
+doesn't help, as it is the same entry. What does: the owner removes the entry with −, a `windowShot` asks again, and in
+that question Open System Settings and the new entry switched on. Only the owner can answer these questions, and an
+agent can't see them: ask the owner what one says before saying what to answer, and leave `tccutil` alone (it resets
+every copy of the app on the Mac).
 
 ## Timing the main thread
 

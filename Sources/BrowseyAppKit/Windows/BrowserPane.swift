@@ -224,7 +224,8 @@ final class BrowserPane {
     private var navigationsAsked = 0
     /// Who waits for the pane's navigations to settle (`whenNavigationSettles`).
     private var afterNavigation: [() -> Void] = []
-    /// Whether the pane's folder has been, or is being, read.
+    /// Whether the pane's folder has been, or is being, read: true as its first read starts, so a test waiting for what
+    /// that read shows (a selection kept, a scroll) waits for `firstReadFinished`.
     var loaded: Bool {
         if case .notStarted = firstRead { return false }
         return true
