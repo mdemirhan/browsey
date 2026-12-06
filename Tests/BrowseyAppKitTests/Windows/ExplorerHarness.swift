@@ -70,6 +70,19 @@ final class ExplorerHarness {
         services = ExplorerServices(
             directoryService: DirectoryService(), iconStore: TestServices.icons, clipboard: windows.clipboard,
             preferences: channel)
+        if !onScreen, let test = Test.current { Self.leftOpen.append((test.id, self)) }
+    }
+
+    /// The windowless harnesses not closed yet, each with the test that made it: what a test leaves open, the
+    /// windowless tests' scope closes as the test ends (`closeLeftOpen`). Left open, its windows stayed open for the
+    /// rest of the process, a dozen of them after a few seconds, and every test after it laid them out and told them of
+    /// every change.
+    private static var leftOpen: [(test: Test.ID, harness: ExplorerHarness)] = []
+
+    /// Closes the harnesses `test` made and didn't close.
+    static func closeLeftOpen(by test: Test.ID) async {
+        let open = leftOpen.filter { $0.test == test }.map(\.harness)
+        for harness in open { await harness.close() }
     }
 
     /// The app's file operations (`writeOperations`), made once and kept for as long as the harness, as the app keeps
@@ -159,7 +172,13 @@ final class ExplorerHarness {
         tab.workspace.layout()
     }
 
+    private var closed = false
+
+    /// Closes its windows and removes its folder; again, it does nothing.
     func close() async {
+        guard !closed else { return }
+        closed = true
+        Self.leftOpen.removeAll { $0.harness === self }
         AppMenuPresenter.shared.close()
         for tab in windows.allTabs { tab.window?.close() }
         await settle()
@@ -227,8 +246,8 @@ struct ExplorerWindowGUITests {}
 @Suite(.serialized, .windowless)
 struct ExplorerWindowlessTests {}
 
-/// A windowless test: the main loop held, and a menu presenter of its own, as a process run by `swift test` has other
-/// suites beside it.
+/// A windowless test: the main loop held, a menu presenter of its own, as a process run by `swift test` has other
+/// suites beside it, and the harnesses it left open closed as it ends.
 struct WindowlessScope: TestTrait, SuiteTrait, TestScoping {
     var isRecursive: Bool { true }
 
@@ -241,7 +260,16 @@ struct WindowlessScope: TestTrait, SuiteTrait, TestScoping {
     ) async throws {
         await MainLoopHold.begin()
         let presenter = await MainActor.run { AppMenuPresenter() }
-        try await AppMenuPresenter.withOwn(presenter) { try await function() }
+        try await AppMenuPresenter.withOwn(presenter) {
+            // A harness the test left open is closed, as it would have been, whether the test passed or not.
+            do {
+                try await function()
+            } catch {
+                await ExplorerHarness.closeLeftOpen(by: test.id)
+                throw error
+            }
+            await ExplorerHarness.closeLeftOpen(by: test.id)
+        }
     }
 }
 
