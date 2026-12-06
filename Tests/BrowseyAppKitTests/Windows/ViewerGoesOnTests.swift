@@ -1,7 +1,9 @@
 // The Viewer view goes on wherever the pane goes (the owner, 2026-12-06): the tree, the path bar, a folder's card,
-// Enclosing Folder, Back and Forward, a search's result, whatever the folder's view keeps; Esc goes back to the view
-// the pane had before it, never to one a folder's view showed on the way; new panes, tabs and windows go back to the
-// same; leaving it over search results leaves their own view as it was.
+// Enclosing Folder, Back and Forward, a search's result; but a folder whose own view keeps another view shows it, the
+// Viewer left as Esc leaves it (the owner, 2026-12-07), unless the pane goes there to show a file (Follow, Open in
+// Other Pane, a Markdown link). Esc goes back to the view the pane had before it, never to one a folder's view showed
+// on the way; new panes, tabs and windows go back to the same; leaving it over search results leaves their own view
+// as it was.
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
@@ -92,9 +94,10 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.mode == .icons && pane.viewMode == .icons)
         }
 
-        // Every way to another folder keeps the Viewer view there, the folder's own view under it: the tree (a folder
-        // gone to), a folder's card (Open, Return), Enclosing Folder, Back and Forward.
-        @Test func everyWayToAnotherFolderKeepsTheViewer() async throws {
+        // Every way into a folder whose own view keeps another view leaves the Viewer view there, the pane going back
+        // to its own view (the owner, 2026-12-07): the tree (a folder gone to), a folder's card (Open, Return),
+        // Enclosing Folder, Back and Forward.
+        @Test func everyWayIntoAFolderWithItsOwnViewLeavesTheViewer() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
@@ -106,6 +109,12 @@ extension ExplorerWindowlessTests {
             await giveView(.previewGrid, to: alpha, subfolders: true, in: tab)
             await giveView(.details, to: root, in: tab)
             #expect(pane.shownViewMode == .details)
+            /// The Viewer view chosen again, then left on arriving in `folder`, which shows `view`.
+            func leaves(at folder: String, showing view: ExplorerViewMode) async {
+                #expect(await arrive(tab, at: folder))
+                #expect(pane.content.mode == view && tab.viewerInView == nil)
+                #expect(pane.viewMode == .icons && pane.shownFolderView?.hasUnsavedChanges == false)
+            }
             pane.content.select(paths: [real(harness, "p1.jpg")])
             #expect(tab.viewFile())
             #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .icons)
@@ -114,40 +123,84 @@ extension ExplorerWindowlessTests {
             pane.content.select(paths: [alpha])
             #expect(await waitUntil { tab.viewerInView?.shownCard == .folder })
             tab.runCardAction(.folder, on: alpha)
-            #expect(await arrive(tab, at: alpha))
-            #expect(pane.content.mode == .viewer && pane.shownFolderView?.hasUnsavedChanges == false)
-            #expect(pane.viewAfterViewer == .previewGrid)
+            await leaves(at: alpha, showing: .previewGrid)
             // Return on a folder selected, into Inner, which takes Alpha's view.
             pane.content.select(paths: [inner])
+            tab.perform(.viewAsViewer)
+            #expect(pane.content.mode == .viewer)
             tab.perform(.openSelection)
-            #expect(await arrive(tab, at: inner))
-            #expect(pane.content.mode == .viewer && pane.viewAfterViewer == .previewGrid)
+            await leaves(at: inner, showing: .previewGrid)
             // Enclosing Folder, then Back and Forward.
+            tab.perform(.viewAsViewer)
             tab.perform(.goEnclosingFolder)
-            #expect(await arrive(tab, at: alpha))
-            #expect(pane.content.mode == .viewer)
+            await leaves(at: alpha, showing: .previewGrid)
+            tab.perform(.viewAsViewer)
             tab.perform(.goBack)
-            #expect(await arrive(tab, at: inner))
-            #expect(pane.content.mode == .viewer)
+            await leaves(at: inner, showing: .previewGrid)
+            tab.perform(.viewAsViewer)
             tab.perform(.goForward)
-            #expect(await arrive(tab, at: alpha))
-            #expect(pane.content.mode == .viewer)
+            await leaves(at: alpha, showing: .previewGrid)
             // The tree: a folder gone to as the sidebar sends it.
+            tab.perform(.viewAsViewer)
             tab.go(to: root)
-            #expect(await arrive(tab, at: root))
-            #expect(pane.content.mode == .viewer && pane.viewAfterViewer == .details)
-            #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .icons, "the pane's own, all the way")
-            // Esc here: the folder's own List; then Beta, with no view of its own, the pane's Icons.
-            #expect(await tab.closeViewer(in: pane))
-            #expect(pane.content.mode == .details && pane.viewMode == .icons)
+            await leaves(at: root, showing: .details)
+            // Beta, with no view of its own: the pane's Icons, the Viewer not coming back.
             tab.go(to: real(harness, "Beta"))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .icons)
         }
 
-        // Esc after the Viewer went through a folder with a view of its own goes back to the view the pane had, never
-        // to the one that folder showed: no view of a folder leaks into the pane's own.
-        @Test func escAfterAFolderWithItsOwnViewGoesBackToThePanes() async throws {
+        // A folder with no view of its own, or whose view is the Viewer, keeps the pane's Viewer view; one that keeps
+        // only other settings (the order) does too.
+        @Test func aFolderWithoutAViewOfItsOwnKeepsTheViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let alpha = real(harness, "Alpha")
+            tab.go(to: alpha)
+            #expect(await arrive(tab, at: alpha))
+            pane.setFolderViewKeeps(.sort, true)
+            tab.perform(.updateFolderView)
+            #expect(pane.shownFolderView?.isOwnSaved == true && pane.shownFolderView?.saved.view == nil)
+            tab.go(to: real(harness))
+            #expect(await arrive(tab, at: real(harness)))
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            tab.go(to: alpha)
+            #expect(await arrive(tab, at: alpha))
+            #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
+            tab.go(to: real(harness, "Beta"))
+            #expect(await arrive(tab, at: real(harness, "Beta")))
+            #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
+        }
+
+        // A file shown in a folder whose own view keeps another view keeps the Viewer view there: Open in Other Pane
+        // sends a file to a pane in the Viewer view, which goes to its folder and shows it.
+        @Test func aFileShownInAFolderWithItsOwnViewKeepsTheViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let alpha = real(harness, "Alpha")
+            await giveView(.details, to: alpha, in: tab)
+            let source = tab.activePane
+            let other = tab.openSecondPane()
+            #expect(await waitUntil { other.firstReadFinished && !other.isNavigating })
+            tab.focusPane(other)
+            tab.perform(.viewAsViewer)
+            #expect(other.viewMode == .viewer)
+            tab.focusPane(source)
+            let file = real(harness, "Alpha/a.jpg")
+            tab.openFileInOtherPane(file)
+            #expect(await waitUntil { samePath(other.shownFolderPath, alpha) && !other.isNavigating })
+            #expect(await waitUntil { tab.viewerOfView(in: other)?.path == file })
+            #expect(other.content.mode == .viewer && other.viewMode == .viewer && other.showingFileIn == nil)
+            #expect(other.viewAfterViewer == .details)
+        }
+
+        // The Viewer left in a folder with a view of its own goes back to the view the pane had, never to the one that
+        // folder showed: no view of a folder leaks into the pane's own.
+        @Test func leftInAFolderWithItsOwnViewThePaneGoesBackToItsOwn() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
@@ -157,11 +210,9 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsViewer)
             tab.go(to: real(harness, "Alpha"))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
-            #expect(pane.content.mode == .viewer)
+            #expect(pane.content.mode == .details && pane.viewMode == .icons && tab.viewerInView == nil)
             tab.go(to: real(harness, "Beta"))
             #expect(await arrive(tab, at: real(harness, "Beta")))
-            #expect(pane.content.mode == .viewer && pane.viewBeforeViewer == .icons)
-            #expect(await tab.closeViewer(in: pane))
             #expect(pane.content.mode == .icons && pane.viewMode == .icons)
         }
 
@@ -198,9 +249,10 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             let pane = tab.activePane
             await giveView(.details, to: real(harness, "Alpha"), in: tab)
-            tab.perform(.viewAsViewer)
             tab.go(to: real(harness, "Alpha"))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
+            tab.perform(.viewAsViewer)
+            #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
             tab.perform(.viewAsPreviewGrid)
             #expect(pane.content.mode == .previewGrid && pane.shownFolderView?.unsaved == [.view])
             #expect(pane.viewMode == .icons)
@@ -262,9 +314,9 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewMode == .icons)
         }
 
-        // A tab view that starts in the Viewer makes it the pane's view, going back to its Closes To, and it goes on
-        // into a folder that keeps a view of its own, as ⌘6's does.
-        @Test func aTabViewsViewerGoesOnAsCommandSixs() async throws {
+        // A tab view that starts in the Viewer makes it the pane's view, going back to its Closes To, and is left in a
+        // folder that keeps a view of its own, as ⌘6's is.
+        @Test func aTabViewsViewerIsLeftAsCommandSixs() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
@@ -278,10 +330,9 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .previewGrid)
             tab.go(to: real(harness, "Alpha"))
             #expect(await arrive(tab, at: real(harness, "Alpha")))
-            #expect(pane.content.mode == .viewer && pane.viewAfterViewer == .details)
+            #expect(pane.content.mode == .details && pane.viewMode == .previewGrid && tab.viewerInView == nil)
             tab.go(to: real(harness, "Beta"))
             #expect(await arrive(tab, at: real(harness, "Beta")))
-            #expect(await tab.closeViewer(in: pane))
             #expect(pane.content.mode == .previewGrid)
         }
 
@@ -503,9 +554,9 @@ extension ExplorerWindowlessTests {
             #expect(state.settings.view == .icons && !state.viewerInPlace && state.viewer == nil)
         }
 
-        // A folder's own Viewer gone on into a folder that takes a view from above: a Save made there while still in
-        // the Viewer keeps the Viewer as the pane's, as one chosen by ⌘6 would be, and the next folder stays in it.
-        @Test func savingInAViewerCarriedFromAFoldersOwnKeepsIt() async throws {
+        // A folder's own Viewer doesn't go on into a folder that takes another view from above; ⌘6 there, then a Save,
+        // keeps the Viewer as the pane's, and the next folder, with no view of its own, stays in it.
+        @Test func savingInAViewerChosenInAFolderWithAViewFromAboveKeepsIt() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await opened(harness)
@@ -523,6 +574,8 @@ extension ExplorerWindowlessTests {
             #expect(pane.shownViewMode == .viewer && pane.viewMode == .icons)
             tab.go(to: inner)
             #expect(await arrive(tab, at: inner))
+            #expect(pane.content.mode == .details && pane.viewMode == .icons && tab.viewerInView == nil)
+            tab.perform(.viewAsViewer)
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer && pane.viewBeforeViewer == .icons)
             // A change in Folder View Options, saved: Inner gets a view of its own, keeping the view from above.
             pane.setFolderViewKeeps(.sort, true)

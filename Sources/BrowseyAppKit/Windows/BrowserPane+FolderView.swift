@@ -516,6 +516,10 @@ extension BrowserPane {
                 // would have, had it left the Viewer anywhere else.
                 if arrival.viewMode == .viewer, viewMode != .viewer {
                     viewMode = PaneViewResolution.paneViewAfterViewer(arrival.viewBeforeViewer)
+                } else if viewMode == .viewer, folderViews.views.own(folderPath)?.keeps.view != .viewer {
+                    // The Viewer chosen here (⌘6, Space) is the pane's, never a change of the folder's view: a view
+                    // saved here that keeps another leaves it on screen.
+                    continue
                 } else {
                     viewMode = arrival.viewMode
                 }

@@ -27,8 +27,9 @@ public enum PaneViewResolution {
         onScreen?.shown.keeps(setting) == true
     }
 
-    /// The view a folder shows: the pane's Viewer view wherever the pane goes, over whatever the folder's view keeps
-    /// (the owner, 2026-12-06); else the view the folder's view keeps (`folder`, nil where it keeps none), its own
+    /// The view a folder shows: the pane's Viewer view, chosen in the folder over whatever its view keeps (the pane
+    /// leaves it on going into a folder that keeps another view: `BrowserPane.attemptNavigation`); else the view the
+    /// folder's view keeps (`folder`, nil where it keeps none), its own
     /// Viewer closed for now (`viewerClosed`) showing the view it closes to; else the pane's view.
     public static func shownView(
         pane: ExplorerViewMode, folder: FolderViewKeeps?, viewerClosed: Bool

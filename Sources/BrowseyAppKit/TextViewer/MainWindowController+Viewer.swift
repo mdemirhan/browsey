@@ -238,7 +238,7 @@ extension MainWindowController {
     /// `pane` selects the item at `path`, with those of `along` it lists there, `path` leading (the first of them in the
     /// list's order with `leadsWithFirst`): in its folder, gone to first where it shows another (a step of its Back),
     /// after asking about edits not saved; once the folder is read, in a pane still reading it (a second pane just
-    /// opened on it). The Viewer view on screen stays there, as it does in any folder gone to. `then` runs once it is
+    /// opened on it). The Viewer view on screen stays there, whatever the folder's view keeps (`showingFileIn`). `then` runs once it is
     /// selected; `missing` when the pane, there, doesn't list it. Nothing for a pane that didn't arrive (Cancel to the
     /// edits' question, a folder that couldn't be read). `following`: Follow takes it there, a step of Back of its own
     /// only the first time (`BrowserPane.followedTo`).
@@ -255,6 +255,7 @@ extension MainWindowController {
                 if pane.followedTo == DiskPath(pane.folderPath), pane.searchRootPath == nil { history = .replace }
                 followsThere = true
             }
+            pane.showingFileIn = DiskPath(folder)
             pane.go(to: folder, history: history, cause: .command)
         }
         // Nothing for a pane closed meanwhile (Two Panes), which may still finish its read.
@@ -262,6 +263,7 @@ extension MainWindowController {
             // Arrived or not (Cancel to the edits' question, a folder that couldn't be read): a later navigation there
             // is another's.
             if following { pane?.followingTo = nil }
+            pane?.showingFileIn = nil
             guard let self, let pane, self.panes.contains(where: { $0 === pane }), pane.searchRootPath == nil,
                 samePath(folder, pane.shownFolderPath)
             else { return }
