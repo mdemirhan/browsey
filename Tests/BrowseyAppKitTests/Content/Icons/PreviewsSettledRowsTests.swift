@@ -187,7 +187,8 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // Late and wider than its square, a picture keeps its place, drawn whole inside it.
+        // Late and wider than its square, a picture keeps its place, drawn whole inside it. With no captions, as a file
+        // no preview is made of keeps its caption below, inside its place.
         @Test func aLateWiderFileIsDrawnWholeInsideItsPlace() async throws {
             let wait = PreviewsViewController.lateAfter
             PreviewsViewController.lateAfter = 0.2
@@ -198,12 +199,13 @@ extension ExplorerWindowlessTests {
                 PreviewsViewController.lateAfter = wait
             }
             let harness = try ExplorerHarness.windowless()
-            let (_, probe, previews, names) = try await open(
+            let (tab, probe, previews, names) = try await open(
                 harness, gate, count: 8, named: "LateWide", unreadable: [0]
             ) {
                 $0 == 0 ? (900, 300) : (400, 400)
             }
             previews.factsReader.stuckAfter = .milliseconds(100)
+            tab.perform(.previewCaptionNone)
             gate.release(Array(names.dropFirst()))
             #expect(await waitUntil { !previews.isSettling })
             let before = previews.places

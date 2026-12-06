@@ -745,6 +745,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, _) = try await openPictures(harness, ["a.png", "b.png"], width: 300, height: 200)
             tab.perform(.previewCaptionName)
+            tab.perform(.previewCaptionsUnder)
             tab.content.select(paths: [try path(tab, "a.png")])
             func expectRing() throws {
                 let selected = try #require(probe.previewItems["a.png"])

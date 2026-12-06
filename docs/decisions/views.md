@@ -246,7 +246,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 - **Preview Grid and Preview Rows are two views** (the owner, 2026-11-30: each layout came to keep its own size, captions and sidecar files, so each is a view of its own, "more consistent and easy to understand").
   View ▸ as Preview Grid (⌘4) and as Preview Rows (⌘5), the toolbar's view switch with five segments (`photo.on.rectangle`, `rectangle.grid.1x2`), Starts In and a folder's View list five views (six since 2026-12-04, with the Viewer).
   Each keeps its own size, its captions (what, then where) and how it shows sidecar files, the pane's and the app's as set last, by a tab view and by a folder's view (Preview Grid's and Preview Rows' options in each, each with its Size, Captions, Background and Sidecar Files lines; 2026-12-05, a folder's view keeping each apart).
-  Preview Grid starts with the name below, Preview Rows with no captions, as Photos' rows are one surface of pictures.
+  Preview Grid starts with the name below, Preview Rows with the name on top (the owner, 2026-12-06), on each picture's foot so the rows stay one surface of pictures.
+  Replaced: Preview Rows starting with no captions, as Photos' rows are one surface of pictures.
   View ▸ Switch Preview Grid and Rows (no key until one is given) goes from one to the other, and does nothing in the other views.
   Opening Files' second column is "Preview Grid and Rows", the two opening pictures alike.
   A file saved before reads its one Previews view as Preview Grid or Preview Rows by the layout it kept, its captions and sidecar choice as both views', and a key given to View as Previews or Previews in a Grid as View as Preview Grid's, to Previews in Rows as View as Preview Rows'.

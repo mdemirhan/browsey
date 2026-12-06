@@ -6,10 +6,10 @@ import Testing
 
 struct PreviewOptionsTests {
     // View ▸ Captions changes one part of a preview view's captions; any other command none. Preview Grid starts with
-    // the name below, Preview Rows with none.
+    // the name below, Preview Rows with the name on top.
     @Test func eachCommandChangesItsPartOfTheCaptions() {
         #expect(PreviewLooks.defaults.grid == PreviewLook(caption: .name, captionPlace: .under))
-        #expect(PreviewLooks.defaults.rows == PreviewLook(caption: .none, captionPlace: .under))
+        #expect(PreviewLooks.defaults.rows == PreviewLook(caption: .name, captionPlace: .over))
         var look = PreviewLooks.defaults.grid
         PreviewLook.apply(.previewCaptionDetails, to: &look)
         PreviewLook.apply(.previewCaptionsOver, to: &look)

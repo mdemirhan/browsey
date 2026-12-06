@@ -1350,7 +1350,7 @@ extension ExplorerWindowlessTests {
             #expect(view.unsaved == [.previewRowsSize])
             #expect(FolderViewText.saved(.previewRowsSize, of: view) == "Saved: 192 pt")
             #expect(FolderViewText.value(.previewRowsSize, of: view.shown) == "320 pt")
-            #expect(FolderViewText.value(.previewRowsCaptions, of: view.shown) == "None")
+            #expect(FolderViewText.value(.previewRowsCaptions, of: view.shown) == "Name On Top")
             #expect(FolderViewText.value(.previewGridCaptions, of: view.shown) == "Name Below")
             #expect(FolderViewText.value(.icons, of: view.shown) == "64 pt")
             #expect(FolderViewText.value(.compactList, of: view.shown) == "292 pt")

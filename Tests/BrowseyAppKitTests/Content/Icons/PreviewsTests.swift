@@ -86,8 +86,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsPreviewRows)
             probe.layout()
             #expect(previews.metrics.layout == .rows && tab.content.mode == .previewRows)
-            // Preview Rows starts with no captions; Grid's are its own.
-            #expect(previews.metrics.caption == PreviewCaption.none)
+            // Preview Rows starts with the name on top; Grid's are its own.
+            #expect(previews.metrics.caption == .name && previews.metrics.captionPlace == .over)
             #expect(checked(.viewAsPreviewRows) == true && checked(.viewAsPreviewGrid) == false)
             tab.perform(.viewAsPreviewGrid)
             tab.perform(.previewCaptionDetails)

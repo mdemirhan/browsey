@@ -43,6 +43,7 @@ extension ExplorerWindowlessTests {
         nonisolated private static func previewOptions(_ layout: PreviewsLayout) -> [Option] {
             func setting(_ part: PreviewViewKeeps.Part) -> FolderViewSetting { .preview(layout, part) }
             let name = layout.title
+            let firstPlace = PreviewLooks.defaults[layout].captionPlace
             @MainActor func shown(_ tab: MainWindowController, _ pane: BrowserPane) -> String {
                 let preferences = pane.shownPreferences(tab.preferences)
                 return "\(preferences.previewPointSizes[layout]) \(preferences.previewLooks[layout]) "
@@ -71,8 +72,8 @@ extension ExplorerWindowlessTests {
                 Option(
                     name: "\(name) caption place", setting: setting(.captions),
                     setUp: { tab, pane in changeLook { $0.caption = .name }(tab, pane) },
-                    change: changeLook { $0.captionPlace = .over },
-                    changeBack: changeLook { $0.captionPlace = .under }, shown: shown),
+                    change: changeLook { $0.captionPlace = firstPlace == .under ? .over : .under },
+                    changeBack: changeLook { $0.captionPlace = firstPlace }, shown: shown),
                 Option(
                     name: "\(name) background", setting: setting(.background),
                     change: changeLook { $0.background = .neutralGrey },

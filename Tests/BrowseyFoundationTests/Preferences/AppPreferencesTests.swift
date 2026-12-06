@@ -299,7 +299,7 @@ struct AppPreferencesTests {
     @Test func thePreviewsLookAndTheBackgroundAreReadPartByPart() throws {
         let defaults = AppPreferences.defaults()
         #expect(defaults.previewLooks == PreviewLooks.defaults)
-        #expect(defaults.previewLooks.rows.caption == PreviewCaption.none)
+        #expect(defaults.previewLooks.rows == PreviewLook(caption: .name, captionPlace: .over))
         #expect(defaults.previewLooks.grid.background == .window && defaults.previewLooks.rows.background == .window)
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
