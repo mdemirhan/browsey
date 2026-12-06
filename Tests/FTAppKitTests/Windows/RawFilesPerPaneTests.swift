@@ -31,7 +31,11 @@ extension ExplorerWindowlessTests {
             let packet = """
                 <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
                 <rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
-                 crs:HasSettings="True" crs:Exposure2012="+2.00"/>
+                 xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"
+                 xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#"
+                 crs:HasSettings="True" crs:Exposure2012="+2.00"><xmpMM:History><rdf:Seq>
+                 <rdf:li stEvt:action="saved" stEvt:softwareAgent="Adobe Photoshop Lightroom Classic 13.0.1 (Macintosh)"/>
+                 </rdf:Seq></xmpMM:History></rdf:Description>
                 </rdf:RDF></x:xmpmeta>
                 """
             try Data(packet.utf8).write(to: harness.folder.appending("a.xmp"))

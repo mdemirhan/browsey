@@ -17,7 +17,7 @@ enum PictureBadge: Equatable {
         switch self {
         case .embedded: "Embedded JPEG"
         case .raw(.nothing): "RAW"
-        case .raw(.edits): "RAW · Edits"
+        case .raw(.edits(let app)): "RAW · Edits (\(app.shortName))"
         case .raw(.auto): "RAW · Auto"
         case .unsupported: "Not supported by macOS"
         }

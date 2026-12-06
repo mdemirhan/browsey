@@ -35,6 +35,8 @@ public enum XMPNamespace {
     public static let photoshop = "http://ns.adobe.com/photoshop/1.0/"
     public static let lightroom = "http://ns.adobe.com/lightroom/1.0/"
     public static let cameraRaw = "http://ns.adobe.com/camera-raw-settings/1.0/"
+    /// Media Management (`xmpMM:`), whose History lists the apps that saved the packet.
+    public static let mediaManagement = "http://ns.adobe.com/xap/1.0/mm/"
     public static let microsoftPhoto = "http://ns.microsoft.com/photo/1.0/"
     public static let darktable = "http://darktable.sf.net/"
     public static let digiKam = "http://www.digikam.org/ns/1.0/"

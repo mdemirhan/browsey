@@ -27,7 +27,11 @@ import Testing
         let packet = """
             <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
             <rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
-             crs:HasSettings="True" crs:Exposure2012="\(stops)"/>
+             xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"
+             xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#" xmp:CreatorTool="Ver.1.02"
+             crs:HasSettings="True" crs:Exposure2012="\(stops)"><xmpMM:History><rdf:Seq>
+             <rdf:li stEvt:action="saved" stEvt:softwareAgent="Adobe Photoshop Lightroom Classic 13.0.1 (Macintosh)"/>
+             </rdf:Seq></xmpMM:History></rdf:Description>
             </rdf:RDF></x:xmpmeta>
             """
         try Data(packet.utf8).write(to: raw.deletingPathExtension().appendingPathExtension("xmp"))
@@ -73,7 +77,8 @@ import Testing
         #expect(after > before + 0.1, "\(before) → \(after)")
     }
 
-    // A DNG's own develop settings, as Lightroom writes them into it, are its saved edits.
+    // A DNG's own develop settings, as Lightroom or Camera Raw writes them into it, are its saved edits, of the app it
+    // names.
     @Test func aDNGsOwnSettingsAreItsSavedEdits() throws {
         let folder = try TemporaryDirectory()
         defer { folder.remove() }
@@ -81,15 +86,32 @@ import Testing
         let packet = """
             <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
             <rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
-             crs:HasSettings="True" crs:Exposure2012="+1.25"/>
+             xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"
+             xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#" xmp:CreatorTool="Ver.1.02"
+             crs:HasSettings="True" crs:Exposure2012="+1.25"><xmpMM:History><rdf:Seq>
+             <rdf:li stEvt:action="saved" stEvt:softwareAgent="Adobe Photoshop Camera Raw 16.0 (Macintosh)"/>
+             </rdf:Seq></xmpMM:History></rdf:Description>
             </rdf:RDF></x:xmpmeta>
             """
         try TestPictures.writeDNG(
             width: 600, height: 400, raw: TestPictures.Color(0.2, 0.2, 0.2), embedded: .red, embeddedWidth: 300,
             xmp: packet, to: url)
         let found = try #require(RawDevelop.savedEdits(ofPicture: url.path, for: Self.edits))
-        #expect(found.edits.exposure == 1.25 && found.source == url.path)
+        #expect(found.edits.exposure == 1.25 && found.source == url.path && found.edits.app == .cameraRaw)
         #expect(RawDevelop.savedEdits(ofPicture: url.path, for: .none) == nil)
+    }
+
+    // The badge names whose edits are applied in the short words photographers use, and its tooltip in full.
+    @Test func theBadgeNamesWhoseEditsInShortWords() {
+        let apps: [(SavedEdits.App, String, String)] = [
+            (.lightroom, "RAW · Edits (LR)", "Lightroom"), (.cameraRaw, "RAW · Edits (ACR)", "Camera Raw"),
+            (.captureOne, "RAW · Edits (C1)", "Capture One"),
+        ]
+        for (app, text, name) in apps {
+            #expect(PictureBadge.raw(.edits(app)).text == text)
+            #expect(PictureBadge.raw(.edits(app)).tooltip == "Rendered with the edits saved in \(name)")
+        }
+        #expect(PictureBadge.raw(.auto).text == "RAW · Auto" && PictureBadge.raw(.nothing).text == "RAW")
     }
 
     // Saved edits win over Auto-Adjust: a RAW with edits is never auto-adjusted on top of them.

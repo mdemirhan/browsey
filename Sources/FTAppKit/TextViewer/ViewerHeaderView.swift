@@ -82,8 +82,8 @@ final class ViewerHeaderView: NSView {
         /// The tools turned on, and those that can be used now.
         var on: Set<PictureTool>
         var enabled: Set<PictureTool>
-        /// "Embedded JPEG", "RAW", "RAW · Edits", "RAW · Auto", "Not supported by macOS"; nil for a picture that isn't
-        /// a RAW.
+        /// "Embedded JPEG", "RAW", "RAW · Edits (LR)" (or ACR, C1: whose edits), "RAW · Auto", "Not supported by
+        /// macOS"; nil for a picture that isn't a RAW.
         var badge: String?
         /// What the badge's tooltip says (whose edits are applied); nil for none.
         var badgeTooltip: String?

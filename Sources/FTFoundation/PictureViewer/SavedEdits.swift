@@ -1,4 +1,4 @@
-// The edits Lightroom or Capture One saved for a RAW, of what the viewer applies: its tone and color
+// The edits Lightroom, Camera Raw or Capture One saved for a RAW, of what the viewer applies: its tone and color
 import Foundation
 
 /// The edits another app saved for a RAW, as the viewer applies them: exposure, white balance, tone, curves, color,
@@ -7,16 +7,47 @@ import Foundation
 /// estimate of how it looks in that app, not the same picture. Crops, straightening, turns, lens corrections, local
 /// adjustments, healing, dehaze and grain are left out (the owner, 2026-12-06: tone and color only).
 public struct SavedEdits: Equatable, Sendable {
-    /// The app whose edits these are.
+    /// The app whose edits these are. Lightroom and Camera Raw (in Photoshop and Bridge) save the same develop
+    /// settings; which of them saved a packet's is told by its history, or else by the app it names as its creator.
     public enum App: String, Equatable, Sendable {
-        case lightroom, captureOne
+        case lightroom, cameraRaw, captureOne
 
-        /// As the bar's badge and Info name it.
+        /// As the badge's tooltip names it.
         public var name: String {
             switch self {
             case .lightroom: "Lightroom"
+            case .cameraRaw: "Camera Raw"
             case .captureOne: "Capture One"
             }
+        }
+
+        /// As the bar's badge names it, in the short words photographers use: "LR", "ACR", "C1".
+        public var shortName: String {
+            switch self {
+            case .lightroom: "LR"
+            case .cameraRaw: "ACR"
+            case .captureOne: "C1"
+            }
+        }
+
+        /// The Adobe app that saved a packet's develop settings: the last of Adobe's apps its history says saved it
+        /// (`savedBy`, the software agent of each event of `xmpMM:History`, oldest first), or else the app it names as
+        /// its creator (`xmp:CreatorTool`), which Lightroom leaves as the camera's own ("Ver.1.02") in a RAW's
+        /// sidecar; Camera Raw, whose settings they are, where neither names one of Adobe's apps.
+        public static func adobe(savedBy: [String], creatorTool: String?) -> App {
+            for name in savedBy.reversed() + [creatorTool].compactMap({ $0 }) {
+                if let app = adobe(named: name) { return app }
+            }
+            return .cameraRaw
+        }
+
+        /// The Adobe app `name` names ("Adobe Photoshop Lightroom Classic 13.0.1 (Windows)" is Lightroom, "Adobe
+        /// Photoshop Camera Raw 16.0 (Macintosh)", Photoshop's or Bridge's are Camera Raw); nil for another app.
+        private static func adobe(named name: String) -> App? {
+            func names(_ word: String) -> Bool { name.range(of: word, options: .caseInsensitive) != nil }
+            if names("Lightroom") { return .lightroom }
+            if names("Camera Raw") || names("Photoshop") || names("Bridge") { return .cameraRaw }
+            return nil
         }
     }
 
@@ -193,9 +224,10 @@ public struct SavedEdits: Equatable, Sendable {
 // MARK: Lightroom
 
 extension SavedEdits {
-    /// The develop settings Lightroom, Camera Raw or Bridge saved in an XMP packet (`crs:`); nil for a packet with
-    /// none, or with only settings that leave the picture as Lightroom first renders it.
-    public static func lightroom(_ properties: [XMPProperty]) -> SavedEdits? {
+    /// The develop settings Lightroom or Camera Raw (in Photoshop or Bridge) saved in an XMP packet (`crs:`), with the
+    /// app that saved them, told by the apps its history says saved it (`savedBy`, oldest first) or else its creator;
+    /// nil for a packet with none, or with only settings that leave the picture as Adobe's apps first render it.
+    public static func adobe(_ properties: [XMPProperty], savedBy: [String] = []) -> SavedEdits? {
         var values: [String: [String]] = [:]
         for property in properties where property.namespace == XMPNamespace.cameraRaw {
             values[property.name] = property.values
@@ -210,7 +242,8 @@ extension SavedEdits {
         func slider(_ name: String, range: Double = 100) -> Double {
             min(max((number(name) ?? 0) / range, -1), 1)
         }
-        var edits = SavedEdits(app: .lightroom)
+        let creatorTool = properties.first { $0.namespace == XMPNamespace.xmp && $0.name == "CreatorTool" }?.text
+        var edits = SavedEdits(app: .adobe(savedBy: savedBy, creatorTool: creatorTool))
         // Process 2012 and later name their sliders with the year; an earlier process's Exposure is the same stops.
         edits.exposure = min(max(number("Exposure2012") ?? number("Exposure") ?? 0, -5), 5)
         if let balance = values["WhiteBalance"]?.first, balance != "As Shot", let kelvin = number("Temperature"),

@@ -7,11 +7,24 @@ import Testing
 @testable import FTFileSystem
 
 struct SavedEditsLookupTests {
-    private func lightroom(_ url: URL, exposure: String) throws {
+    /// A sidecar at `url` with Adobe's develop settings, as Lightroom Classic writes one beside a RAW: the camera's own
+    /// creator (nil for none) and its history naming the apps that saved it, oldest first.
+    private func lightroom(
+        _ url: URL, exposure: String, creatorTool: String? = "Ver.1.02",
+        savedBy: [String] = ["Adobe Photoshop Lightroom Classic 13.0.1 (Macintosh)"]
+    ) throws {
+        let creator = creatorTool.map { " xmp:CreatorTool=\"\($0)\"" } ?? ""
+        let history = savedBy.map {
+            "<rdf:li stEvt:action=\"saved\" stEvt:softwareAgent=\"\($0)\" stEvt:changed=\"/metadata\"/>"
+        }.joined()
         let packet = """
             <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
             <rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
-             crs:Version="15.4" crs:HasSettings="True" crs:Exposure2012="\(exposure)"/>
+             xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"
+             xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#"\(creator)
+             crs:Version="15.4" crs:HasSettings="True" crs:Exposure2012="\(exposure)">
+            <xmpMM:History><rdf:Seq>\(history)</rdf:Seq></xmpMM:History>
+            </rdf:Description>
             </rdf:RDF></x:xmpmeta>
             """
         try Data(packet.utf8).write(to: url)
@@ -125,5 +138,32 @@ struct SavedEditsLookupTests {
         #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == 1)
         try date(stem, 1_900_000_000)
         #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == -1)
+    }
+
+    // A sidecar's develop settings are of the last of Adobe's apps its history says saved it: Lightroom's, or Camera
+    // Raw's (Photoshop's, Bridge's), whatever the camera's creator says or an app after it. With no history, its
+    // creator says; with neither naming one of Adobe's apps, they are Camera Raw's, whose settings they are.
+    @Test func aSidecarsEditsAreOfTheAppThatSavedThem() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_1.NEF")
+        try Data("raw".utf8).write(to: raw)
+        let sidecar = root.appending("IMG_1.xmp")
+        let lightroom = "Adobe Photoshop Lightroom Classic 13.0.1 (Windows)"
+        let cameraRaw = "Adobe Photoshop Camera Raw 16.0 (Macintosh)"
+        let cases: [(String?, [String], SavedEdits.App)] = [
+            ("Ver.1.02", ["Adobe Photoshop Lightroom 6.0 (Windows)", lightroom], .lightroom),
+            ("Ver.1.02", [lightroom, cameraRaw], .cameraRaw),
+            ("Ver.1.02", [cameraRaw, lightroom, "digiKam-8.2.0"], .lightroom),
+            ("Adobe Bridge 2024", [], .cameraRaw),
+            ("Adobe Photoshop Lightroom Classic 13.0 (Macintosh)", [], .lightroom),
+            ("Ver.1.02", [], .cameraRaw),
+            (nil, [], .cameraRaw),
+        ]
+        for (creatorTool, savedBy, app) in cases {
+            try self.lightroom(sidecar, exposure: "+1.00", creatorTool: creatorTool, savedBy: savedBy)
+            #expect(
+                SavedEditsLookup.edits(ofPicture: raw.path)?.edits.app == app, "\(creatorTool ?? "none"), \(savedBy)")
+        }
     }
 }

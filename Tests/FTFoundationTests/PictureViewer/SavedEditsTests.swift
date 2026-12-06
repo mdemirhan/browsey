@@ -16,13 +16,14 @@ import Testing
     // balance, whatever temperature Lightroom notes beside it.
     @Test func lightroomsSlidersComeInOnOneScale() throws {
         let edits = try #require(
-            SavedEdits.lightroom(
+            SavedEdits.adobe(
                 crs([
                     "ProcessVersion": "15.4", "WhiteBalance": "As Shot", "Temperature": "4100", "Tint": "-3",
                     "Exposure2012": "+0.40", "Contrast2012": "0", "Highlights2012": "-50", "Shadows2012": "+20",
                     "Vibrance": "+40", "Saturation": "+25", "Sharpness": "40", "ColorNoiseReduction": "25",
                 ])))
-        #expect(edits.app == .lightroom)
+        // No app named: Camera Raw's settings, whichever of Adobe's apps saved them.
+        #expect(edits.app == .cameraRaw)
         #expect(abs(edits.exposure - 0.4) < 1e-9)
         #expect(edits.whiteBalance == nil)
         #expect(edits.highlights == -0.5 && edits.shadows == 0.2 && edits.vibrance == 0.4 && edits.saturation == 0.25)
@@ -30,19 +31,44 @@ import Testing
         #expect(edits.sharpening == 0 && edits.colorNoiseReduction == 0)
     }
 
+    // Whose a packet's develop settings are is told by the last of Adobe's apps its history says saved it, or else by
+    // its creator: Lightroom's (Classic or the newer app), or Camera Raw's for Photoshop's, Bridge's, or none named.
+    @Test func thePacketsAppSaysWhoseSettingsTheyAre() throws {
+        func app(_ creatorTool: String, savedBy: [String] = []) throws -> SavedEdits.App {
+            let creator = XMPProperty(namespace: XMPNamespace.xmp, name: "CreatorTool", value: creatorTool)
+            return try #require(SavedEdits.adobe(crs(["Exposure2012": "+1.00"]) + [creator], savedBy: savedBy)).app
+        }
+        #expect(try app("Adobe Photoshop Lightroom Classic 13.0 (Macintosh)") == .lightroom)
+        #expect(try app("Adobe Photoshop Lightroom 9.0 (iOS)") == .lightroom)
+        #expect(try app("Adobe Photoshop Camera Raw 16.0 (Macintosh)") == .cameraRaw)
+        #expect(try app("Adobe Photoshop 25.0 (Macintosh)") == .cameraRaw)
+        #expect(try app("") == .cameraRaw)
+        // Lightroom leaves the camera's creator in a RAW's sidecar; its history names it.
+        #expect(try app("Ver.1.02") == .cameraRaw)
+        #expect(try app("Ver.1.02", savedBy: ["Adobe Photoshop Lightroom Classic 13.0.1 (Windows)"]) == .lightroom)
+        #expect(try app("Adobe Photoshop Lightroom 6.0", savedBy: ["Adobe Photoshop Camera Raw 16.0"]) == .cameraRaw)
+        #expect(try app("Ver.1.02", savedBy: ["Adobe Bridge 2024", "Photo Mechanic 6"]) == .cameraRaw)
+        #expect(try app("Ver.1.02", savedBy: ["Adobe Photoshop Lightroom 6.0", "Photo Mechanic 6"]) == .lightroom)
+        // A CreatorTool in another namespace is not the packet's app.
+        let other = XMPProperty(namespace: "http://example.com/other/", name: "CreatorTool", value: "Lightroom")
+        #expect(SavedEdits.adobe(crs(["Exposure2012": "+1.00"]) + [other])?.app == .cameraRaw)
+        #expect(SavedEdits.App.lightroom.shortName == "LR" && SavedEdits.App.cameraRaw.shortName == "ACR")
+        #expect(SavedEdits.App.captureOne.shortName == "C1")
+    }
+
     // A white balance chosen is applied as Lightroom keeps it, in kelvins and a tint; one out of reason isn't.
     @Test func aWhiteBalanceChosenIsAppliedInKelvins() throws {
         let custom = try #require(
-            SavedEdits.lightroom(crs(["WhiteBalance": "Custom", "Temperature": "5200", "Tint": "+12"])))
+            SavedEdits.adobe(crs(["WhiteBalance": "Custom", "Temperature": "5200", "Tint": "+12"])))
         #expect(custom.whiteBalance == .temperature(kelvin: 5200, tint: 12))
-        #expect(SavedEdits.lightroom(crs(["WhiteBalance": "Custom", "Temperature": "99"])) == nil)
+        #expect(SavedEdits.adobe(crs(["WhiteBalance": "Custom", "Temperature": "99"])) == nil)
     }
 
     // A packet with no develop settings, or with only Lightroom's first values, is no edits: Auto-Adjust may apply.
     @Test func onlyFirstValuesAreNoEdits() {
-        #expect(SavedEdits.lightroom([XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "3")]) == nil)
+        #expect(SavedEdits.adobe([XMPProperty(namespace: XMPNamespace.xmp, name: "Rating", value: "3")]) == nil)
         #expect(
-            SavedEdits.lightroom(
+            SavedEdits.adobe(
                 crs([
                     "WhiteBalance": "As Shot", "Temperature": "5000", "Exposure2012": "0.00", "Contrast2012": "0",
                     "Sharpness": "40", "LuminanceSmoothing": "0", "ColorNoiseReduction": "25",
@@ -53,16 +79,16 @@ import Testing
     // took over from.
     @Test func anEarlierProcessIsReadAsItsOwn() throws {
         let edits = try #require(
-            SavedEdits.lightroom(
+            SavedEdits.adobe(
                 crs(["Exposure": "-0.5", "Contrast": "50", "HighlightRecovery": "40", "FillLight": "30"])))
         #expect(edits.exposure == -0.5 && edits.contrast == 0.25 && edits.highlights == -0.4 && edits.shadows == 0.3)
-        #expect(SavedEdits.lightroom(crs(["Contrast": "25"])) == nil)
+        #expect(SavedEdits.adobe(crs(["Contrast": "25"])) == nil)
     }
 
     // The point curves, 0...255 in Lightroom, come in 0...1; the HSL bands, the grading and black and white too.
     @Test func curvesBandsAndGradingComeIn() throws {
         let edits = try #require(
-            SavedEdits.lightroom(
+            SavedEdits.adobe(
                 crs(
                     [
                         "SaturationAdjustmentBlue": "-100", "HueAdjustmentRed": "+50", "ConvertToGrayscale": "True",
@@ -80,7 +106,7 @@ import Testing
     // Values past an app's ends are brought to them; one that isn't a number says nothing.
     @Test func valuesPastTheEndsAreBroughtToThem() throws {
         let edits = try #require(
-            SavedEdits.lightroom(crs(["Exposure2012": "+9", "Vibrance": "400", "Saturation": "lots"])))
+            SavedEdits.adobe(crs(["Exposure2012": "+9", "Vibrance": "400", "Saturation": "lots"])))
         #expect(edits.exposure == 5 && edits.vibrance == 1 && edits.saturation == 0)
         #expect(SavedEdits.relative(150, first: 40, most: 150) == 1)
         #expect(SavedEdits.relative(0, first: 40, most: 150) == -1)
@@ -171,7 +197,7 @@ import Testing
     // out of reason isn't one, and two curve points a hair apart are one, the curve equal to itself.
     @Test func whatADamagedFileSaysIsBroughtIntoReason() throws {
         let edits = try #require(
-            SavedEdits.lightroom(
+            SavedEdits.adobe(
                 crs([
                     "ColorGradeShadowHue": "1e30", "ColorGradeShadowSat": "50", "ColorGradeHighlightHue": "-30",
                     "ColorGradeHighlightSat": "20",
@@ -188,7 +214,7 @@ import Testing
         #expect(curve.points.count == 2 && curve == curve)
         #expect((0...100).allSatisfy { curve.value(at: Double($0) / 100).isFinite })
         let crafted = try #require(
-            SavedEdits.lightroom(crs([:], lists: ["ToneCurvePV2012": ["0, 51", "1e-318, 128", "255, 255"]])))
+            SavedEdits.adobe(crs([:], lists: ["ToneCurvePV2012": ["0, 51", "1e-318, 128", "255, 255"]])))
         #expect(crafted == crafted)
     }
 

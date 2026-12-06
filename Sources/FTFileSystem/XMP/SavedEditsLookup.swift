@@ -1,4 +1,4 @@
-// The edits Lightroom or Capture One saved for a RAW, found beside it, in it, or in its Capture One session
+// The edits Lightroom, Camera Raw or Capture One saved for a RAW, found beside it, in it, or in its Capture One session
 import FTFoundation
 import Foundation
 
@@ -39,15 +39,15 @@ public enum SavedEditsLookup {
         }
         var found: [FoundEdits] = []
         for sidecar in XMPLookup.sidecars(ofPicture: path) {
-            guard let date = modified(sidecar), let properties = XMPReader.sidecarProperties(at: sidecar),
-                let edits = SavedEdits.lightroom(properties)
+            guard let date = modified(sidecar), let packet = XMPReader.sidecarDevelopment(at: sidecar),
+                let edits = SavedEdits.adobe(packet.properties, savedBy: packet.savedBy)
             else { continue }
             found.append(FoundEdits(edits: edits, source: sidecar, modified: date))
         }
         // Lightroom writes a DNG's edits into the DNG itself; another RAW's it keeps beside it.
         if NodePath.extname(path).lowercased() == ".dng", let date = modified(path),
-            let properties = OwnXMPReads.shared.properties(ofPicture: path),
-            let edits = SavedEdits.lightroom(properties)
+            let packet = OwnXMPReads.shared.development(ofPicture: path),
+            let edits = SavedEdits.adobe(packet.properties, savedBy: packet.savedBy)
         {
             found.append(FoundEdits(edits: edits, source: path, modified: date))
         }

@@ -24,7 +24,7 @@ extension ImageMetadata {
         "http://ns.adobe.com/exif/1.0/": ("EXIF", "exif"),
         "http://cipa.jp/exif/1.0/": ("EXIF Extended", "exifEX"),
         "http://ns.adobe.com/exif/1.0/aux/": ("EXIF Aux", "aux"),
-        "http://ns.adobe.com/xap/1.0/mm/": ("Media Management", "xmpMM"),
+        XMPNamespace.mediaManagement: ("Media Management", "xmpMM"),
         "http://ns.adobe.com/xap/1.0/rights/": ("Rights", "xmpRights"),
         "http://iptc.org/std/Iptc4xmpCore/1.0/xmlns/": ("IPTC Core", "Iptc4xmpCore"),
         "http://iptc.org/std/Iptc4xmpExt/2008-02-29/": ("IPTC Extension", "Iptc4xmpExt"),

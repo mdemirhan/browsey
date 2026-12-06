@@ -20,10 +20,53 @@ public enum XMPReader {
 
     /// Every property of the picture's own XMP, from a source already open; nil where it has none.
     public static func embeddedProperties(in source: CGImageSource) -> [XMPProperty]? {
-        guard CGImageSourceGetCount(source) > 0, let metadata = CGImageSourceCopyMetadataAtIndex(source, 0, nil)
-        else { return nil }
+        embeddedMetadata(in: source).flatMap { metadata in
+            let all = properties(of: metadata)
+            return all.isEmpty ? nil : all
+        }
+    }
+
+    /// The sidecar at `path` as its develop settings are read: every property, and the apps its history says saved
+    /// it, oldest first; nil where `sidecar(at:)` is.
+    public static func sidecarDevelopment(at path: String) -> (properties: [XMPProperty], savedBy: [String])? {
+        sidecarMetadata(at: path).map { (properties(of: $0), savedBy($0)) }
+    }
+
+    /// The picture's own XMP as its develop settings are read, from a source already open, as `sidecarDevelopment`
+    /// reads a sidecar; nil where it has none.
+    public static func embeddedDevelopment(in source: CGImageSource) -> (properties: [XMPProperty], savedBy: [String])?
+    {
+        guard let metadata = embeddedMetadata(in: source) else { return nil }
         let all = properties(of: metadata)
-        return all.isEmpty ? nil : all
+        return all.isEmpty ? nil : (all, savedBy(metadata))
+    }
+
+    private static func embeddedMetadata(in source: CGImageSource) -> CGImageMetadata? {
+        guard CGImageSourceGetCount(source) > 0 else { return nil }
+        return CGImageSourceCopyMetadataAtIndex(source, 0, nil)
+    }
+
+    /// The apps a packet's history (`xmpMM:History`) says saved it, oldest first: each event's software agent, where
+    /// it names one. Lightroom adds an event each time it saves a sidecar, and keeps the camera's own creator.
+    static func savedBy(_ metadata: CGImageMetadata) -> [String] {
+        guard let tags = CGImageMetadataCopyTags(metadata) else { return [] }
+        let history = (0..<CFArrayGetCount(tags)).lazy.compactMap { index in
+            CFArrayGetValueAtIndex(tags, index).map { Unmanaged<CFTypeRef>.fromOpaque($0).takeUnretainedValue() }
+        }.compactMap(asTag).first { tag in
+            (CGImageMetadataTagCopyNamespace(tag) as String?) == XMPNamespace.mediaManagement
+                && (CGImageMetadataTagCopyName(tag) as String?) == "History"
+        }
+        guard let history else { return [] }
+        return items(of: history).compactMap { item in
+            // Each event is a structure: its fields by name, each a tag.
+            guard let event = asTag(item), CGImageMetadataTagGetType(event) == .structure,
+                let value = CGImageMetadataTagCopyValue(event), CFGetTypeID(value) == CFDictionaryGetTypeID(),
+                let agent = (unsafeDowncast(value, to: CFDictionary.self) as NSDictionary)["softwareAgent"]
+                    as CFTypeRef?
+            else { return nil }
+            let name = itemText(agent)?.trimmingCharacters(in: .whitespaces) ?? ""
+            return name.isEmpty ? nil : name
+        }
     }
 
     private static func sidecarMetadata(at path: String) -> CGImageMetadata? {
