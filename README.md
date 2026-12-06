@@ -165,7 +165,7 @@ Supporting only current Macs keeps Browsey small, fast and easy to keep right: i
 
 <p align="center">
   <img src="Resources/AppIcon.svg" alt="" width="20" height="20">
-  Browsey is a native file and photo browser for macOS 26 and Apple Silicon. Free and open source under the <a href="LICENSE">MIT License</a>.
+  Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple Silicon. Free and open source under the <a href="LICENSE">MIT License</a>.
 </p>
 
 <p align="center">

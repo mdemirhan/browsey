@@ -1,6 +1,6 @@
 # Browsey
 
-A native macOS file browser in Swift and AppKit. It's a Swift package with no Xcode project.
+A native macOS file browser and professional photo viewer in Swift and AppKit. It's a Swift package with no Xcode project.
 
 ## Read first
 

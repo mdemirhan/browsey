@@ -56,7 +56,7 @@ manager,browser,dual,pane,folder,tree,rename,batch,archive,unzip,rar,7z,size,dis
 ## Description (4,000)
 
 ```text
-Browsey is a file browser for people who spend their day in files. Instant search, a real folder tree, two panes side by side and true cut and paste come together in a fast, native Mac app that keeps the keyboard shortcuts you already know.
+Browsey is a file browser and professional photo viewer for people who spend their day in files and photos. Instant search, a real folder tree, two panes side by side, true cut and paste and a RAW viewer made for photographers come together in a fast, native Mac app that keeps the keyboard shortcuts you already know.
 
 SEARCH AS YOU TYPE
 • Results from the folder you are in appear as you type, each with the folder it lives in.
@@ -98,6 +98,11 @@ SMALL JOBS, NO EXTRA APPS
 • Extract zip, tar, 7z, RAR and xar archives, and compress to zip.
 • Convert images to JPEG, HEIC, PNG, TIFF or AVIF.
 • Save a copied screenshot or text as a file with Paste as File.
+
+PHOTOS
+• RAW files open at once, with zoom to 100%, the histogram and the clipped highlights a key away.
+• Compare shots side by side, up to twelve at once, and see what's in focus with Focus Peaking.
+• Ratings from Lightroom, Capture One and Bridge show on your pictures, and tag keys sort a shoot where it is, with nothing to import.
 
 FAST AND PRIVATE
 • Smooth with thousands of files, and a slow disk or server never freezes the window.

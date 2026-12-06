@@ -63,6 +63,8 @@ scripts/help-site.sh publish
 It builds the site from what is committed, with the guide's pictures from `build/help-shots`, and pushes it to the `gh-pages` branch, which holds only the built site, so the pictures never enter `main`'s history.
 It pushes to GitHub, so it is run by the owner or with the owner's yes, as a release is.
 The first time, GitHub Pages is turned on for the repository: Settings → Pages → Deploy from a branch → `gh-pages`, `/ (root)`.
+The site is served at its own address: the build writes `CNAME` (`browsey.app`, from `siteURL` in `site/build.ts`), and the domain's DNS points at GitHub Pages (A records `185.199.108.153` to `185.199.111.153`, AAAA `2606:50c0:8000::153` to `2606:50c0:8003::153`, and `www` a CNAME to `mdemirhan.github.io`).
+A `.app` address opens only over HTTPS, so the site is reached once GitHub has issued its certificate; then Settings → Pages → Enforce HTTPS.
 
 ## Writing
 
