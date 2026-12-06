@@ -358,6 +358,47 @@ extension ExplorerWindowlessTests {
             #expect(FileManager.default.fileExists(atPath: text) && viewer.isDirty)
         }
 
+        // ⌘W in the Viewer view closes its pane, as in any view, never the Viewer alone: with edits not saved it asks
+        // first, Cancel keeping the pane and its edits, Don't Save closing it.
+        @Test func closePaneInTheViewerClosesThePane() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let other = tab.openSecondPane(at: real(harness, "Alpha"), reopening: false)
+            #expect(await waitUntil { other.loaded && !other.isNavigating })
+            tab.activate(other)
+            other.content.select(paths: [])
+            tab.perform(.viewAsViewer)
+            #expect(other.viewer != nil)
+            tab.perform(.closePane)
+            #expect(await waitUntil { tab.panes.count == 1 })
+            #expect(tab.panes[0] !== other)
+
+            // The pane left, with the file, in the Viewer view beside a second pane.
+            let pane = tab.activePane
+            let text = real(harness, "t.txt")
+            let second = tab.openSecondPane(at: real(harness, "Alpha"), reopening: false)
+            #expect(await waitUntil { second.loaded && !second.isNavigating })
+            tab.activate(pane)
+            pane.content.select(paths: [text])
+            tab.perform(.viewAsViewer)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            tab.perform(.closePane)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(tab.panes.count == 2 && pane.viewer === viewer && viewer.isDirty)
+            tab.perform(.closePane)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
+            #expect(await waitUntil { tab.panes.count == 1 })
+            #expect(tab.activePane === second)
+            #expect(try String(contentsOfFile: text, encoding: .utf8) == "words\n")
+        }
+
         // MARK: Commands act on the selection
 
         // Move to Trash moves the selection to the Trash, as in any view, and the file after them shows.

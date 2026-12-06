@@ -73,6 +73,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Replaced Close Pane having no key for whoever had given Close Tab other keys, or none: it couldn't tell Close Tab's key removed by hand from one another command took in Settings, so giving ⌥⌘W to another command took ⌘W off Close Pane.
     Settings → Shortcuts says under each what it closes.
   - A rename being typed or a dialog open holds ⌘W. With Settings or Help in front the item reads Close Tab, as ⌘W closes that window.
+  - The Viewer view is no level of its own: ⌘W there closes the pane as in any view, after asking about edits not saved (the owner, 2026-12-07; before, it left the Viewer first).
 - **A closed tab or pane comes back as it was** (2026-11-18).
   Reopen Closed Tab (⇧⌘T) brings back each pane's folder, view, order, sizes, filters, selection and scroll, its Back and Forward with the place in each folder of the history, the tree, the two panes and the divider, and where the tab was in the row.
   A pane closed with ⌘W or ⌘\\ comes back with ⌘\\ the same way.

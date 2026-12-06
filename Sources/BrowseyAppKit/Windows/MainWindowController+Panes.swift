@@ -191,16 +191,24 @@ extension MainWindowController {
         if keyboard != nil { keepKeyboard(in: keep) }
     }
 
-    /// File ▸ Close Pane (⌘W): while the tab shows two panes, the active one closes and the other takes the whole
-    /// width, active, with the keyboard if the closed one had it; ⌘\ opens the closed one again, on the right. With one
-    /// pane the tab closes, and the window on its last tab.
+    /// File ▸ Close Pane (⌘W), in the Viewer view as in any other: while the tab shows two panes, the active one closes
+    /// and the other takes the whole width, active, with the keyboard if the closed one had it; ⌘\ opens the closed one
+    /// again, on the right. With one pane the tab closes, and the window on its last tab. A file with edits in the pane
+    /// that goes is asked about first.
     func closePane() {
         guard showsTwoPanes else {
             group?.closeTab(self)
             return
         }
         // A rename being typed or a dialog open holds the tab, as it holds Close Tab.
-        guard group?.isBlocked != true, let other = otherPane,
+        guard group?.isBlocked != true else { return }
+        let closing = activePane
+        afterLeavingViewer(of: closing) { $0.closeActivePane(closing) }
+    }
+
+    /// Closes `closing`, still the active one of two panes, its file's edits asked about already.
+    private func closeActivePane(_ closing: BrowserPane) {
+        guard showsTwoPanes, activePane === closing, group?.isBlocked != true, let other = otherPane,
             let index = panes.firstIndex(where: { $0 === other })
         else { return }
         // The other pane becomes the active one, and what follows the active pane follows it; the one that was active is

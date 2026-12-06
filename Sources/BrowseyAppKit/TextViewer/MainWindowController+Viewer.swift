@@ -862,8 +862,8 @@ extension MainWindowController {
         }
     }
 
-    /// ⌘W while the active pane is in the Viewer view: it gives way to the view before it, as Close Viewer does. False
-    /// in any other view.
+    /// Esc in the sidebar while the active pane is in the Viewer view: it gives way to the view before it, as Close
+    /// Viewer does. False in any other view.
     func leaveViewerView() -> Bool {
         guard activePane.viewer != nil else { return false }
         let pane = activePane
@@ -879,12 +879,6 @@ extension MainWindowController {
             // Its ⋯ menu writes the keys Settings → Shortcuts has now.
             pane.viewer?.refreshChrome()
         }
-    }
-
-    /// ⌘W closes the innermost thing first: a file a pane shows, then the pane, then the tab.
-    func closePaneLeavingViewer() {
-        if leaveViewerView() { return }
-        closePane()
     }
 
     /// Runs `action` once the viewer of `pane`, if it has edits, may be left.

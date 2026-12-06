@@ -754,11 +754,9 @@ extension ExplorerWindowlessTests {
             tab.panes[0].content.select(paths: [file])
             #expect(await waitUntil { tab.panes[1].viewer?.path.map { samePath($0, file) } == true })
 
-            // ⌘W in the viewer's pane closes the file, then the pane.
+            // ⌘W in the viewer's pane closes the pane, as in any view.
             tab.focusPane(tab.panes[1])
-            tab.closePaneLeavingViewer()
-            #expect(await waitUntil { tab.panes[1].viewer == nil })
-            tab.closePaneLeavingViewer()
+            tab.closePane()
             #expect(await waitUntil { tab.panes.count == 1 })
             #expect(tab.closedSecondPane.map { samePath($0.start.path, real(harness, "Beta")) } == true)
 
