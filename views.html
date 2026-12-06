@@ -3,24 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Views and photos · File Trail Help</title>
+  <title>Views and photos · Browsey Help</title>
   <meta name="description" content="Six ways to look at a folder, previews sized to taste, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.">
   <meta name="color-scheme" content="light dark">
-  <link rel="canonical" href="https://mdemirhan.github.io/filetrailnative/views.html">
+  <link rel="canonical" href="https://browsey.app/views.html">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Views and photos · File Trail Help">
+  <meta property="og:title" content="Views and photos · Browsey Help">
   <meta property="og:description" content="Six ways to look at a folder, previews sized to taste, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.">
-  <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/views.html">
-  <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
+  <meta property="og:url" content="https://browsey.app/views.html">
+  <meta property="og:image" content="https://browsey.app/img/two-panes.webp">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=fddcce971e">
-  <script src="site.js?v=fddcce971e" defer></script>
+  <link rel="stylesheet" href="style.css?v=aedbacf5d0">
+  <script src="site.js?v=aedbacf5d0" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>File Trail <em>Help</em></span></a>
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>Browsey <em>Help</em></span></a>
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
@@ -30,7 +30,7 @@
           <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
           <div class="search-results" id="search-results" role="listbox" hidden></div>
         </form>
-        <a class="download" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a>
+        <a class="download" href="https://github.com/mdemirhan/browsey/releases/latest">Download</a>
       </nav>
     </div>
   </header>
@@ -64,19 +64,21 @@
 <h2 id="the-viewer">The Viewer</h2>
 <p>The Viewer shows the selected file large, with the folder's items in a filmstrip under it. It's a view like the others: the selection is the same in every view, so switch to the Viewer with <kbd>⌘6</kbd>, look, and switch back with the same files selected.</p>
 <ul>
-  <li><strong>A quick look with <kbd>Space</kbd>.</strong> <kbd>Space</kbd> shows the selected file in the Viewer without changing the folder's view, and <kbd>Esc</kbd> goes back to the view you were in. <kbd>⌘6</kbd> makes it the pane's view, and <kbd>⌘J</kbd> can make it a folder's.</li>
-  <li><strong>Selecting is looking.</strong> <kbd>→</kbd> and <kbd>←</kbd> select the next and previous file; a click in the filmstrip selects, and <kbd>⌘</kbd>-click and <kbd>⇧</kbd>-click add to the selection, as in a list.</li>
-  <li><strong>Everything works on the selection</strong>, as in a list: sort, show hidden files, filter, paste, rename, move to the Trash. Folders are in the filmstrip too; select one and Open goes inside, staying in the Viewer.</li>
+  <li><strong><kbd>Space</kbd> or <kbd>⌘6</kbd>.</strong> Either one switches to the Viewer, which comes up in one go with the file already drawn, and <kbd>Esc</kbd> goes back to the view you were in. <kbd>⌘J</kbd> can make it a folder's view.</li>
+  <li><strong>The Viewer goes with you.</strong> Go to another folder any way you like (the sidebar, the path bar, a folder in the filmstrip, Enclosing Folder, Back) and you stay in the Viewer, even where a folder has a view of its own; <kbd>Esc</kbd> there shows that folder's view.</li>
+  <li><strong>Selecting is looking.</strong> <kbd>→</kbd> and <kbd>←</kbd> select the next and previous item, folders too; a click in the filmstrip selects, and <kbd>⌘</kbd>-click and <kbd>⇧</kbd>-click add to the selection, as in a list.</li>
+  <li><strong>Everything works on the selection</strong>, as in a list: sort, show hidden files, filter, paste, rename, move to the Trash. Folders are in the filmstrip too; select one and Open goes inside, staying in the Viewer. A double-click in the filmstrip opens what a double-click in a list opens, <kbd>Return</kbd> on an app's or an archive's card does what its button does, and what you cut or copy is marked in the filmstrip.</li>
+  <li><strong><kbd>⌘A</kbd> selects what's in front.</strong> With one file shown, all of its text, ready for <kbd>⌘C</kbd>, or the whole photo (see <a href="photos.html#pointer-tools">Select Area</a>); with several shown together, or nothing selected, every item in the filmstrip.</li>
 </ul>
 <p>What the Viewer shows of each kind of file is in <a href="photos.html">Viewing and culling photos</a> and <a href="reading.html">Reading and editing files</a>.</p>
 
 <h2 id="captions-on-pictures">Captions on pictures</h2>
-<p>In Preview Grid and Preview Rows, the captions can show nothing, the name, or the name with the details: shutter speed, aperture and ISO for a photo, size and pages for a PDF. They sit below each picture or over its foot. Choose them from View ▸ Captions or the status bar.</p>
+<p>In Preview Grid and Preview Rows, the captions can show nothing, the name, or the name with the details: shutter speed, aperture and ISO for a photo, size and pages for a PDF. They sit below each picture or over its foot. Choose them from View ▸ Captions or the status bar. The Viewer has captions of its own, under several photos shown side by side.</p>
 <figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="Captions"><button role="tab" type="button" id="switcher-5-tab-0" aria-controls="switcher-5-panel-0" aria-selected="true" tabindex="0">None</button><button role="tab" type="button" id="switcher-5-tab-1" aria-controls="switcher-5-panel-1" aria-selected="false" tabindex="-1">Name</button><button role="tab" type="button" id="switcher-5-tab-2" aria-controls="switcher-5-panel-2" aria-selected="false" tabindex="-1">Details</button><button role="tab" type="button" id="switcher-5-tab-3" aria-controls="switcher-5-panel-3" aria-selected="false" tabindex="-1">Details on top</button></div><div class="switcher-panels"><div role="tabpanel" id="switcher-5-panel-0" aria-labelledby="switcher-5-tab-0"><button class="zoom" type="button" aria-label="Show larger"><img src="img/captions-none.webp" alt="Preview Grid with no captions under the photos" width="1000" height="637" loading="lazy" decoding="async"></button><p class="switcher-caption">No captions: nothing but the pictures.</p></div><div role="tabpanel" id="switcher-5-panel-1" aria-labelledby="switcher-5-tab-1" hidden><button class="zoom" type="button" aria-label="Show larger"><img src="img/captions-name.webp" alt="Preview Grid with each photo's name under it" width="1000" height="637" loading="lazy" decoding="async"></button><p class="switcher-caption">The name under each picture.</p></div><div role="tabpanel" id="switcher-5-panel-2" aria-labelledby="switcher-5-tab-2" hidden><button class="zoom" type="button" aria-label="Show larger"><img src="img/captions-details.webp" alt="Preview Grid with each photo's name and its exposure under it" width="1000" height="637" loading="lazy" decoding="async"></button><p class="switcher-caption">The name and a second line: 1/250 s · f/8 · ISO 100 for a photo.</p></div><div role="tabpanel" id="switcher-5-panel-3" aria-labelledby="switcher-5-tab-3" hidden><button class="zoom" type="button" aria-label="Show larger"><img src="img/captions-on-top.webp" alt="Preview Grid with the names and exposures over the foot of each photo" width="1000" height="637" loading="lazy" decoding="async"></button><p class="switcher-caption">The same captions over the foot of each picture, so the pictures get the room.</p></div></div></figure>
 <p>Finder tags show as dots at a picture's top right, and stars or a rejection from Lightroom, Capture One, Bridge and other apps at its bottom left. Settings → Previews can also show each picture's format, such as RAW or JPG, where a folder holds more than one.</p>
 
 <h2 id="the-background-behind-pictures">The background behind pictures</h2>
-<p>A bright window around a photo changes how you see it. View ▸ Background Behind Pictures puts the preview views on the window's own background, a neutral grey, or black. Each preview view has its own, and so does the Viewer, which a folder's view can keep in its Viewer row, a look with Space included.</p>
+<p>A bright window around a photo changes how you see it. View ▸ Background Behind Pictures puts the preview views on the window's own background, a neutral grey, or black. Each preview view has its own, and so does the Viewer, which a folder's view can keep with the Viewer's options.</p>
 <figure class="switcher"><div class="switcher-tabs" role="tablist" aria-label="Background"><button role="tab" type="button" id="switcher-6-tab-0" aria-controls="switcher-6-panel-0" aria-selected="true" tabindex="0">Window</button><button role="tab" type="button" id="switcher-6-tab-1" aria-controls="switcher-6-panel-1" aria-selected="false" tabindex="-1">Neutral grey</button><button role="tab" type="button" id="switcher-6-tab-2" aria-controls="switcher-6-panel-2" aria-selected="false" tabindex="-1">Black</button></div><div class="switcher-panels"><div role="tabpanel" id="switcher-6-panel-0" aria-labelledby="switcher-6-tab-0"><button class="zoom" type="button" aria-label="Show larger"><img src="img/background-window.webp" alt="Preview Rows on the window's light background" width="1000" height="637" loading="lazy" decoding="async"></button><p class="switcher-caption">Window: the pane's own background.</p></div><div role="tabpanel" id="switcher-6-panel-1" aria-labelledby="switcher-6-tab-1" hidden><button class="zoom" type="button" aria-label="Show larger"><img src="img/background-grey.webp" alt="Preview Rows on an 18 percent neutral grey" width="1000" height="637" loading="lazy" decoding="async"></button><p class="switcher-caption">Neutral grey: an 18% grey, like a photographer's grey card, the same in light and dark.</p></div><div role="tabpanel" id="switcher-6-panel-2" aria-labelledby="switcher-6-tab-2" hidden><button class="zoom" type="button" aria-label="Show larger"><img src="img/background-black.webp" alt="Preview Rows on black" width="1000" height="637" loading="lazy" decoding="async"></button><p class="switcher-caption">Black: nothing around the pictures but the pictures.</p></div></div></figure>
 
 <h2 id="sidecar-files">Sidecar files</h2>
@@ -85,11 +87,13 @@
 <p>A folded sidecar goes wherever its photo goes: copy, move, rename or move the photo to the Trash, and the sidecar comes along. When a RAW and its JPEG share one, it stays with whichever is left.</p>
 
 <h2 id="a-view-for-each-folder">A view for each folder</h2>
-<p>Press <kbd>⌘J</kbd> in any folder to give it a view of its own: the view, the order, the grouping, the columns, the size, and the Viewer's background, sidecars, Read or Edit and picture tools. Choose which of them the folder keeps, and with <strong>Apply to Subfolders</strong>, the folders inside it follow too.</p>
+<p>Press <kbd>⌘J</kbd> in any folder to give it a view of its own: the view, the grouping, the order, Folders First, and each view's own options: the icon size, the List's columns, the Compact List's width, each preview view's size, captions, background and sidecars, and the Viewer's captions, background, sidecars, Read or Edit, picture tools, pointer tool and RAW files. Choose which of them the folder keeps, line by line, and with <strong>Apply to Subfolders</strong>, the folders inside it follow too.</p>
 <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/folder-view.webp" alt="A project folder grouped by Date Modified, with the Folder View Options popover keeping View, Group By, Sort By and Apply to Subfolders" width="1000" height="557" loading="lazy" decoding="async"></button><figcaption>This folder keeps List view, grouped by date, for itself and every folder inside it.</figcaption></figure>
 <ul>
+  <li><strong>Each view's options, a view at a time.</strong> Click a view's icon under <strong>Each View's Options</strong> to see and set its options; a check on an icon means the folder keeps all that view's options, a dash some of them. Each of a preview view's lines and each of the Viewer's has a checkbox of its own: a folder can keep Preview Grid's grey background without its size, or just the Viewer's picture tools or RAW Files, and leave the rest as you have it everywhere else.</li>
+  <li><strong>A folder that opens in the Viewer.</strong> Choose Viewer as the folder's view, and <strong>Closes To</strong> beside it says which view the folder shows when you close the Viewer. Closing it isn't a change to the folder's view: the folder opens in the Viewer again next time. <kbd>⌘6</kbd> or <kbd>Space</kbd> in a folder with a view of its own doesn't change that view, and <kbd>Esc</kbd> takes you back to it.</li>
   <li><strong>Set up your photos once.</strong> Give your photos folder Preview Grid, sorted by Date Taken, with Apply to Subfolders, and every shoot inside it opens that way, while other folders stay in List view.</li>
-  <li><strong>Nothing is written into your folders.</strong> Unlike Finder's hidden <code>.DS_Store</code> files, folder views are kept in File Trail's own settings, so they work on disks and shares you can't write to.</li>
+  <li><strong>Nothing is written into your folders.</strong> Unlike Finder's hidden <code>.DS_Store</code> files, folder views are kept in Browsey's own settings, so they work on disks and shares you can't write to.</li>
   <li><strong>Changes wait for Save.</strong> What you change in a folder with its own view shows at once, and is kept when you choose Save (Layout ▸ Update Folder View). A small symbol at the right of the status bar shows when a folder has a view of its own, in the Viewer too, with a dot while a change waits for Save.</li>
   <li><strong>Group anything.</strong> Every view can group by name, dates (Date Taken by day), size, kind, category or tag.</li>
 </ul>
@@ -111,12 +115,12 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p><img src="icon.svg" alt="" width="20" height="20"> File Trail is a native file and photo browser for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
       <ul>
-        <li><a href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a></li>
-        <li><a href="https://github.com/mdemirhan/filetrailnative">Source on GitHub</a></li>
-        <li><a href="https://github.com/mdemirhan/filetrailnative/issues">Report an issue</a></li>
-        <li><a href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/privacy.md">Privacy</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/releases/latest">Download</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey">Source on GitHub</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/blob/main/docs/privacy.md">Privacy</a></li>
       </ul>
     </div>
   </footer>

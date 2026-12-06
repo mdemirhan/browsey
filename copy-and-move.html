@@ -3,24 +3,24 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Copying and moving · File Trail Help</title>
+  <title>Copying and moving · Browsey Help</title>
   <meta name="description" content="Copy between two panes with one key, cut and paste files for real, gather files from many folders into one paste, and undo any of it.">
   <meta name="color-scheme" content="light dark">
-  <link rel="canonical" href="https://mdemirhan.github.io/filetrailnative/copy-and-move.html">
+  <link rel="canonical" href="https://browsey.app/copy-and-move.html">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Copying and moving · File Trail Help">
+  <meta property="og:title" content="Copying and moving · Browsey Help">
   <meta property="og:description" content="Copy between two panes with one key, cut and paste files for real, gather files from many folders into one paste, and undo any of it.">
-  <meta property="og:url" content="https://mdemirhan.github.io/filetrailnative/copy-and-move.html">
-  <meta property="og:image" content="https://mdemirhan.github.io/filetrailnative/img/two-panes.webp">
+  <meta property="og:url" content="https://browsey.app/copy-and-move.html">
+  <meta property="og:image" content="https://browsey.app/img/two-panes.webp">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=fddcce971e">
-  <script src="site.js?v=fddcce971e" defer></script>
+  <link rel="stylesheet" href="style.css?v=aedbacf5d0">
+  <script src="site.js?v=aedbacf5d0" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
   <header class="site-header">
     <div class="header-inner">
-      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>File Trail <em>Help</em></span></a>
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>Browsey <em>Help</em></span></a>
       <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
         <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
       </button>
@@ -30,7 +30,7 @@
           <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
           <div class="search-results" id="search-results" role="listbox" hidden></div>
         </form>
-        <a class="download" href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a>
+        <a class="download" href="https://github.com/mdemirhan/browsey/releases/latest">Download</a>
       </nav>
     </div>
   </header>
@@ -62,7 +62,7 @@
 <p><kbd>⌘C</kbd> copies, <kbd>⌘X</kbd> cuts and <kbd>⌘V</kbd> pastes, across tabs and windows, as you'd expect for text. Cut items are marked with scissors until you paste them, and the Clipboard button in the toolbar counts what's waiting and lists it.</p>
 <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/cut-paste.webp" alt="Four JavaScript files cut with Command-X, marked with scissors, and the toolbar's clipboard popover listing them" width="1000" height="663" loading="lazy" decoding="async"></button><figcaption>Cut files stay marked, and the Clipboard button lists them before you paste.</figcaption></figure>
 
-<aside class="note"><p><strong>Why File Trail has its own clipboard for files.</strong> The Mac's clipboard holds a plain list of files with no idea of “cut”. File Trail keeps its own, so it knows what was cut and what was copied, follows files you rename or move before pasting, and lets you gather files from many folders. To move files between File Trail and other apps, drag them.</p></aside>
+<aside class="note"><p><strong>Why Browsey has its own clipboard for files.</strong> The Mac's clipboard holds a plain list of files with no idea of “cut”. Browsey keeps its own, so it knows what was cut and what was copied, follows files you rename or move before pasting, and lets you gather files from many folders. To move files between Browsey and other apps, drag them.</p></aside>
 
 <h2 id="gather">Gather files from many folders</h2>
 <p>A normal copy or cut replaces what's on the clipboard. Add to it instead, and you can collect files from all over the disk, then paste them in one go:</p>
@@ -75,7 +75,7 @@
 <ul>
   <li><strong>Change your mind on the way.</strong> The Clipboard button's list keeps cuts and copies apart. Click an item to switch it between the two, or take it off.</li>
   <li><strong>Move everything.</strong> <kbd>⌥⌘V</kbd> (<em>Move Items Here</em>) moves every item on the clipboard, however it was added.</li>
-  <li><strong>Same names are caught early.</strong> If you add a file with the same name as one already gathered, File Trail asks right then: keep both, replace, or leave the new one out.</li>
+  <li><strong>Same names are caught early.</strong> If you add a file with the same name as one already gathered, Browsey asks right then: keep both, replace, or leave the new one out.</li>
   <li><strong>Nothing lost by mistake.</strong> If a normal Copy or Cut replaces a gathered batch, you can bring the batch back.</li>
 </ul>
 <p>After a paste that moves files, the clipboard is cleared, apart from anything that was skipped or failed, so you can try those again.</p>
@@ -92,7 +92,7 @@
 <p>Drag and drop works with Finder and other apps in both directions, with Finder's rules: <kbd>⌥</kbd> while dragging copies, <kbd>⌘</kbd> moves, and holding over a folder springs it open.</p>
 
 <h2 id="when-names-collide">When names collide</h2>
-<p>Before anything is overwritten, File Trail shows you every conflict and asks. Nothing is replaced unless you choose Replace.</p>
+<p>Before anything is overwritten, Browsey shows you every conflict and asks. Nothing is replaced unless you choose Replace.</p>
 <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/paste-conflict.webp" alt="The paste conflict dialog for a screens folder that already exists in mobile, with For all conflicts set to Skip and the choices Add Missing, Keep All, Replace Older and Replace" width="1000" height="663" loading="lazy" decoding="async"></button><figcaption>A folder named screens is already there. Skip is chosen until you pick something else.</figcaption></figure>
 <table class="wrap">
   <thead><tr><th>Choice</th><th>What happens</th></tr></thead>
@@ -112,7 +112,7 @@
 <ul>
   <li><strong>Steps that can't be undone</strong>, such as Empty Trash, don't block the rest: Undo says once why that step can't be undone, then goes on to the ones before it.</li>
   <li><strong>Moves to another disk are checked.</strong> Each copy is verified and written to the disk before the original is removed.</li>
-  <li><strong>A Replace cut short finishes.</strong> If File Trail quits or the Mac stops in the middle of one, it completes it the next time it opens and tells you what it did.</li>
+  <li><strong>A Replace cut short finishes.</strong> If Browsey quits or the Mac stops in the middle of one, it completes it the next time it opens and tells you what it did.</li>
 </ul>
 
 <h2 id="everyday-file-commands">Everyday file commands</h2>
@@ -136,12 +136,12 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p><img src="icon.svg" alt="" width="20" height="20"> File Trail is a native file and photo browser for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
       <ul>
-        <li><a href="https://github.com/mdemirhan/filetrailnative/releases/latest">Download</a></li>
-        <li><a href="https://github.com/mdemirhan/filetrailnative">Source on GitHub</a></li>
-        <li><a href="https://github.com/mdemirhan/filetrailnative/issues">Report an issue</a></li>
-        <li><a href="https://github.com/mdemirhan/filetrailnative/blob/main/docs/privacy.md">Privacy</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/releases/latest">Download</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey">Source on GitHub</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/blob/main/docs/privacy.md">Privacy</a></li>
       </ul>
     </div>
   </footer>
