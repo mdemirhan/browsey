@@ -101,9 +101,10 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
     public var before: ExplorerViewMode?
 
     /// A new pane's (a new tab's, a new window's) Viewer view, copied from the pane `from` keeps in the Viewer view:
-    /// on nothing selected and following nothing, going back to the view that pane goes back to.
+    /// on the same file, Markdown as its Preview or its source as there, read rather than edited and following
+    /// nothing, going back to the view that pane goes back to.
     public static func newPane(from viewer: ViewerPreference?) -> ViewerPreference {
-        ViewerPreference(path: nil, before: viewer?.before)
+        ViewerPreference(path: viewer?.path, preview: viewer?.preview ?? true, before: viewer?.before)
     }
 
     public init(

@@ -16,8 +16,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     A tab saved while each pane had its own takes its active pane's.
   - **Two Panes (⌘\\) opens the second pane where it was last closed in the tab, or else as a copy of the active pane**, and closes the pane that isn't active.
     Coming back where it was is wanted for going back and forth between two places.
-    A copy has the active pane's folder, view, order, Folders First, sizes, filter mode and Back and Forward, as Duplicate Tab copies a tab;
-    what is typed and what is selected stay behind.
+    A copy has the active pane's folder, view, order, Folders First, sizes, filter mode, selection and scroll, and Back and Forward with the places they go back to, as Duplicate Tab copies a tab;
+    what is typed stays behind (the selection stayed behind too until 2026-12-06: "A new tab is where you are").
     Go ▸ Show This Folder in Other Pane opens the same copy while the tab has one pane.
   - **Duplicate Pane always opens the copy** (2026-11-18), and with two panes puts it in place of the other one, on its side and at its width.
     From one pane the copy opens with the room shared evenly, not where the divider was for the pane closed last;
@@ -43,6 +43,11 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     A drag from one pane onto the other's list goes into the folder it shows, search results included, and the pane that takes it becomes active.
   - **New Window and New Tab open with one pane**;
     Duplicate Tab, Reopen Closed Tab, Move Tab to New Window and Merge All Windows keep both.
+  - **A new tab is where you are** (the owner, 2026-12-06): New Tab and New Window open on the active pane's folder with its selection, the item leading it, and its scroll, in every view, and in the Viewer on the same file, Markdown as its Preview or its source as there; a second pane opened as a copy of the active one (⌘\ with none to bring back, Duplicate Pane) does the same.
+    Why: the Viewer shows the selection, so a new tab from it on nothing selected came up empty; and switching views already keeps the selection and scroll, so a new tab in the same view keeps them too.
+    Left behind, as before: Back and Forward (a history of its own, as in Finder and browsers; Duplicate Tab copies it), the filter bar ("a new tab or window starts without" in [names-and-search.md](names-and-search.md)), a name typed and a search (over search results, the folder opens with nothing selected and at the top), a file being edited (it opens read), Follow (one pane has nothing to follow) and the second pane.
+    A tab view new tabs open with still applies once the folder is read; a tab or window opened on another folder (Open in New Tab, Open in New Window) starts with nothing selected, as any folder opened does, and so do a window view's tabs, a saved layout rather than where you are (decided while building it).
+    Replaced a new tab and window on nothing selected, the list at the top.
     A saved tab keeps its second pane, the active pane and the divider in optional fields, so a file from before panes reads as one pane.
   - **When a disk is ejected, a pane showing it goes Home**, and the tab closes only when every pane of it was on that disk;
     a tab whose tree alone was rooted there stays, with the tree at Home.

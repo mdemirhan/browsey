@@ -97,7 +97,7 @@ import Testing
     }
 
     // `openNewTab`
-    @Test func startsANewTabWithTheTreeAndAHistoryOfItsOwnAndNothingSelectedOrTyped() {
+    @Test func startsANewTabWithTheTreeTheSelectionAndScrollAndAHistoryOfItsOwnAndNothingTyped() {
         var view = TabViewState()
         view.treeNodes = TreeNodes([TreeNodeState(path: "/Users/demo/open", expanded: true)])
         view.treeScrollTop = 30
@@ -117,7 +117,14 @@ import Testing
         var kept = TabViewState()
         kept.treeNodes = view.treeNodes
         kept.treeScrollTop = 30
+        kept.contentSelection = .single("/Users/demo/work/a")
+        kept.contentScroll.y = 40
         #expect(new.view == kept)
+
+        // Over search results, their selection and scroll aren't the folder's.
+        let overResults = ExplorerTabs.newTab(from: snapshot, overSearchResults: true)
+        #expect(overResults.view?.contentSelection == .empty)
+        #expect(overResults.view?.contentScroll == .zero)
 
         var released = snapshot
         released.currentPath = ""
@@ -364,6 +371,40 @@ import Testing
         #expect(fromSecond.sortDirection == .desc)
         #expect(fromSecond.includeHidden)
         #expect(!fromSecond.foldersFirst)
+    }
+
+    // A new tab is where its active pane is in the folder: the second pane's selection and scroll where it is active.
+    @Test func aNewTabTakesTheActivePanesSelectionAndScroll() {
+        var tab = snapshot("/Users/demo/Documents")
+        tab.view?.contentSelection = .single("/Users/demo/Documents/a.txt")
+        tab.view?.contentScroll.y = 10
+        tab.secondPane = secondPane("/Users/demo/Projects", ["/Users/demo/Projects"])
+        var secondView = TabViewState()
+        secondView.contentSelection = .single("/Users/demo/Projects/b.txt")
+        secondView.contentScroll.y = 80
+        tab.secondPane?.view = secondView
+
+        #expect(ExplorerTabs.newTab(from: tab).view?.contentSelection == .single("/Users/demo/Documents/a.txt"))
+        tab.activePane = 1
+        let fromSecond = ExplorerTabs.newTab(from: tab)
+        #expect(fromSecond.view?.contentSelection == .single("/Users/demo/Projects/b.txt"))
+        #expect(fromSecond.view?.contentScroll.y == 80)
+    }
+
+    // In the Viewer, a new tab shows the same file as the pane it came from shows it, read rather than edited and
+    // following nothing.
+    @Test func aNewTabInTheViewerShowsTheSameFileReadAsShown() {
+        var tab = snapshot("/Users/demo/Notes")
+        tab.viewMode = .viewer
+        tab.viewer = ViewerPreference(
+            follows: true, path: "/Users/demo/Notes/a.md", preview: false, editing: true, before: .list)
+
+        let viewer = ExplorerTabs.newTab(from: tab).viewer
+        #expect(viewer?.path == "/Users/demo/Notes/a.md")
+        #expect(viewer?.preview == false)
+        #expect(viewer?.editing == false && viewer?.follows == false)
+        #expect(viewer?.before == .list)
+        #expect(ExplorerTabs.newTab(from: tab, overSearchResults: true).viewer?.path == nil)
     }
 
     // A new tab started from a tab's second pane groups as that pane does.

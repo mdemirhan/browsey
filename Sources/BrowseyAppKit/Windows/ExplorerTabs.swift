@@ -285,11 +285,13 @@ public enum ExplorerTabs {
             })
     }
 
-    /// The tab a new one starts as: the same folder and tree, a history of its own, nothing selected or
-    /// typed, the list at the top, no memories and no search. It has one pane, on the active pane's folder and shown
-    /// as that pane shows it.
-    public static func newTab(from snapshot: TabSnapshot) -> TabSnapshot {
+    /// The tab a new one starts as: the same folder and tree, a history of its own, the active pane's selection and
+    /// scroll, nothing typed, no filters, no memories and no search. It has one pane, on the active pane's folder and
+    /// shown as that pane shows it. `overSearchResults`: the active pane shows results, whose selection and scroll
+    /// aren't the folder's.
+    public static func newTab(from snapshot: TabSnapshot, overSearchResults: Bool = false) -> TabSnapshot {
         var new = snapshot
+        let activeView = snapshot.activePane == 1 ? snapshot.secondPane?.view : snapshot.view
         if snapshot.activePane == 1, let second = snapshot.secondPane?.pane {
             new.currentPath = second.path ?? ""
             new.viewMode = second.viewMode
@@ -309,20 +311,22 @@ public enum ExplorerTabs {
         // Its pane is a new one: it starts with the filter mode chosen last, and so does its tree.
         new.filterMode = nil
         new.treeFilterMode = nil
-        // In the Viewer view, as the active pane shows it, on nothing selected and following nothing, going back to the
-        // view that pane goes back to.
+        // In the Viewer view, as the active pane shows it, on its file and following nothing, going back to the view
+        // that pane goes back to.
         let viewer = snapshot.activePane == 1 ? snapshot.secondPane?.pane.viewer : snapshot.viewer
-        new.viewer = new.viewMode == .viewer ? ViewerPreference.newPane(from: viewer) : nil
+        new.viewer = new.viewMode == .viewer ? ViewerPreference.newPane(from: overSearchResults ? nil : viewer) : nil
         new.secondPane = nil
         new.activePane = 0
         new.paneSplit = nil
         new.historyPaths = new.currentPath.isEmpty ? [] : [new.currentPath]
         new.historyIndex = new.currentPath.isEmpty ? -1 : 0
-        new.view?.contentSelection = .empty
+        // Where the active pane is in the folder: its selection, the item leading it, and the scroll, as switching views
+        // keeps them (the Viewer shows the selection, so a new tab in it would otherwise show nothing).
+        new.view?.contentSelection = overSearchResults ? .empty : activeView?.contentSelection ?? .empty
+        new.view?.contentScroll = overSearchResults ? .zero : activeView?.contentScroll ?? .zero
         new.view?.listFilterQuery = ""
         new.view?.listFilterMode = nil
         new.view?.paneFilters = nil
-        new.view?.contentScroll = .zero
         new.view?.folderViewMemories = [:]
         return new
     }

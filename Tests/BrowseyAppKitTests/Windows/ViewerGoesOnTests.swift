@@ -285,8 +285,8 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.mode == .previewGrid)
         }
 
-        // A new tab, and a second pane, from a pane in the Viewer view start in it on nothing selected, going back to
-        // the view that pane goes back to.
+        // A new tab, and a second pane, from a pane in the Viewer view start in it on its selection, showing the same
+        // file, going back to the view that pane goes back to.
         @Test func newTabsAndPanesGoBackToTheSameView() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -303,15 +303,19 @@ extension ExplorerWindowlessTests {
             let copy = try #require(group.tabs.first { $0 !== tab })
             copy.servicesOverride = tab.servicesOverride
             let copied = copy.activePane
-            #expect(await waitUntil { copied.loaded && !copied.isNavigating })
+            #expect(await waitUntil { copied.firstReadFinished && !copied.isNavigating })
             #expect(copied.viewMode == .viewer && copied.viewBeforeViewer == .previewRows)
-            #expect(copied.content.selection.paths.isEmpty && copy.viewerOfView(in: copied)?.follows != true)
+            let shown = real(harness, "p1.jpg")
+            #expect(copied.content.selection.paths == [shown] && copy.viewerOfView(in: copied)?.follows != true)
+            #expect(await waitUntil { copy.viewerOfView(in: copied)?.path == shown })
             #expect(await copy.closeViewer(in: copied))
             #expect(copied.content.mode == .previewRows)
 
             let second = tab.openSecondPane()
-            #expect(await waitUntil { second.loaded && !second.isNavigating })
+            #expect(await waitUntil { second.firstReadFinished && !second.isNavigating })
             #expect(second.viewMode == .viewer && second.viewBeforeViewer == .previewRows)
+            #expect(second.content.selection.paths == [shown])
+            #expect(await waitUntil { tab.viewerOfView(in: second)?.path == shown })
         }
 
         // A pane whose Viewer view is under search results shown in their own view keeps it in what is saved: it

@@ -349,14 +349,15 @@ final class ExplorerTabGroup: ExplorerWindowLike {
 
     private var tabFrame: NSRect { selected?.window?.frame ?? normalFrame }
 
-    /// `openNewTab` (⌘T): a tab on the folder on screen, with a history of its own and the view of the tab it came
-    /// from, right after it.
+    /// `openNewTab` (⌘T): a tab on the folder on screen, with a history of its own and the view, selection and scroll
+    /// of the tab it came from, right after it.
     func openNewTab(from tab: MainWindowController) {
         guard !isBlocked, hasRoomForTab() else { return }
-        var snapshot = ExplorerTabs.newTab(from: tab.snapshot)
-        // In the Viewer where the active pane shows it, however it came there.
+        var snapshot = ExplorerTabs.newTab(
+            from: tab.snapshot, overSearchResults: tab.activePane.showsSearchResults)
+        // In the Viewer on its file where the active pane shows it, however it came there.
         snapshot.viewMode = tab.activePane.viewForNewPane
-        snapshot.viewer = tab.activePane.viewerForNewPane
+        snapshot.viewer = tab.activePane.viewerForCopy
         let opened = MainWindowController(snapshot: snapshot, frame: tabFrame)
         insert(opened, after: tab, select: true)
         opened.applyNewTabView()
@@ -558,22 +559,25 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func openNewWindow(from tab: MainWindowController, path: String?, openedItem: OpenedItem? = nil) {
         // A new window has one pane: the active one's.
         var preference = tab.activePaneTab
-        // The window opens on the folder, as a new tab does: not on the file a Viewer view shows, but in the Viewer
-        // view on nothing selected where the pane shows it, going back to the view the pane goes back to.
+        // New Window, not a folder opened in one: its tab is a new tab, where the pane is in the folder.
+        let newTab = path == nil && openedItem == nil
+        let place = newTab ? tab.activePane.placeForNewPane : nil
+        // The window opens in the Viewer view where the pane shows it, going back to the view the pane goes back to: on
+        // its file where it opens where the pane is.
         preference.viewMode = tab.activePane.viewForNewPane
-        preference.viewer = tab.activePane.viewerForNewPane
+        preference.viewer = newTab ? tab.activePane.viewerForCopy : tab.activePane.viewerForNewPane
         if let path {
             preference.path = path
             preference.favoritePath = nil
         }
         guard preference.path?.isEmpty == false, let host else { return }
-        // New Window, not a folder opened in one: its tab is a new tab.
-        let newTab = path == nil && openedItem == nil
         guard host.controller.openWindowFrom(windowID, tabs: [preference], activeTabIndex: 0, newTab: newTab) else {
             return
         }
-        guard let openedItem, let opened = host.newestGroup, opened !== self else { return }
-        opened.selected?.showOpenedItem(openedItem)
+        guard let opened = host.newestGroup, opened !== self, let shown = opened.selected else { return }
+        // Before its folder is read, which is never at once.
+        if let place { shown.panes.first?.start(at: place) }
+        if let openedItem { shown.showOpenedItem(openedItem) }
     }
 
     /// `moveTabToNewWindow`: the tab leaves for a window of its own, its folder, tree and view along; its history

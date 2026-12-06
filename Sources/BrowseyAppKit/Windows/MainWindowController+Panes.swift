@@ -59,6 +59,7 @@ extension MainWindowController {
         var history: (paths: [String], index: Int)?
         var view: TabViewState?
         var viewer: ViewerPreference?
+        var place: (at: FolderViewMemory?, memories: FolderViewMemories)?
         var reopened = false
         if path == nil, reopening, let closed = closedSecondPane {
             reopened = true
@@ -70,18 +71,22 @@ extension MainWindowController {
             start = startupTab(of: source, path: path, asNewPane: true)
         } else {
             // A pane opened on the active pane's own folder is a copy of it, as Duplicate Tab copies a tab: its view,
-            // order and sizes, its folder's filter mode, its filter bar, and its Back and Forward. What is typed (a
-            // name, a search) and what is selected are left behind.
+            // order and sizes, its folder's filter mode, its filter bar, its selection and scroll, and its Back and
+            // Forward with the places they go back to; in the Viewer, on its file. What is typed (a name, a search) is
+            // left behind.
             start = startupTab(of: source, path: source.shownFolderPath, asNewPane: true)
             start.filterMode = source.content.folderFilterMode
             start.filters = source.content.keptFilters
             history = (source.navigationHistory.paths, source.navigationHistory.index)
+            place = (source.placeForNewPane, source.folderMemories)
+            viewer = source.viewerForCopy
         }
         // Hidden Files is the tab's: a pane opened again where it was takes it as the tab has it now.
         start.includeHidden = includeHidden
         let keyboard = paneWithKeyboard
         let pane = addSecondPane(start: start, history: history)
         if let view { pane.carry(view) }
+        if let place { pane.start(at: place.at, memories: place.memories) }
         // A new pane opened from one in the Viewer view starts in it, going back to the view that one goes back to; one
         // opened again is as it was closed.
         if !reopened, pane.viewMode == .viewer { pane.viewBeforeViewer = source.viewToGoBackTo }

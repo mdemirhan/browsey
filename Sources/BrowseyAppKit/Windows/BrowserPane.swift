@@ -436,6 +436,21 @@ final class BrowserPane {
     /// The pane shows search results.
     var showsSearchResults: Bool { searchStore?.showsResults == true }
 
+    /// Where a pane opened from this one on its folder starts (a new window's, a copy beside it): the selection, the
+    /// item leading it, and the scroll on screen. Nil over search results, which the new pane doesn't show.
+    var placeForNewPane: FolderViewMemory? {
+        showsSearchResults ? nil : content.captureFolderView()
+    }
+
+    /// The pane, opened from another on the same folder, starts where that one is in it (`placeForNewPane`), as Back
+    /// brings a folder back; `memories`, the places Back and Forward go back to, where it has that one's history too.
+    /// Before its first folder is shown only.
+    func start(at place: FolderViewMemory?, memories: FolderViewMemories = [:]) {
+        guard !hasShownFolder else { return }
+        folderMemories = memories
+        if let place { folderMemories[DiskPath(folderPath)] = place }
+    }
+
     /// The view a pane closed comes back with (⌘\): as on screen, without what its search results had, as the search
     /// isn't brought back.
     var closedView: TabViewState? {
@@ -528,12 +543,14 @@ final class BrowserPane {
     /// The pane on screen as its window opens: a saved favorite opens even if it can't be read, showing why; any other
     /// folder that can't be read gives way to Home, with the tree at Home.
     private func readStartupFolder() async -> Bool {
+        // Where a new window was started at in its folder (`start(at:)`); none at launch.
         if let open = openKeepingFavoriteRow() {
             return await attemptNavigation(
-                to: folderPath, history: .none, open: open, readFailure: .opens, cause: .followingDisk
+                to: folderPath, history: .none, open: open, readFailure: .opens, restoringView: true,
+                cause: .followingDisk
             ).didOpen
         }
-        switch await attemptNavigation(to: folderPath, history: .none, cause: .followingDisk) {
+        switch await attemptNavigation(to: folderPath, history: .none, restoringView: true, cause: .followingDisk) {
         case .opened: return true
         case .superseded, .declined: return false
         case .failed: break
@@ -1412,6 +1429,16 @@ final class BrowserPane {
     /// nothing, going back to the view this one goes back to; nil where it starts in another view.
     var viewerForNewPane: ViewerPreference? {
         viewForNewPane == .viewer ? ViewerPreference(path: nil, before: viewToGoBackTo) : nil
+    }
+
+    /// The Viewer view a pane opened from this one on its folder, where it is in it (`placeForNewPane`), starts with:
+    /// on the file shown, Markdown as its Preview or its source as here, read rather than edited and following nothing,
+    /// going back to the view this one goes back to; nil where it starts in another view. Over search results it shows
+    /// none, as the new pane shows the folder.
+    var viewerForCopy: ViewerPreference? {
+        guard viewForNewPane == .viewer else { return nil }
+        let shown = showsSearchResults ? nil : viewer
+        return ViewerPreference(path: shown?.path, preview: shown?.showsPreview ?? true, before: viewToGoBackTo)
     }
 
     /// The pane's own view becomes the Viewer, the view it had the one it goes back to: the Viewer view chosen, and the

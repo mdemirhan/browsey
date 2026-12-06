@@ -54,7 +54,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 ### Tabs and dual panes
 
 - **Tabs**, up to 25 per window, each keeping its own folder, history, folder tree, view, sort order, and search.
-  `⇧⌘T` reopens the last closed tab as you left it.
+  `⌘T` opens a tab on the folder you're in, with the same items selected and the list scrolled to the same place; `⇧⌘T` reopens the last closed tab as you left it.
 - **Two panes** in any tab (`⌘\`), each with its own folder, history, view, filter, and search.
   `F5` copies the selection to the other pane and `F6` moves it;
   `⌥⌘↓` opens the selected folder in the other pane, or shows the selected file there in the Viewer, and `⌘U` swaps the two panes.
@@ -273,7 +273,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **The Viewer (`⌘6`, View ▸ as Viewer, or the toolbar's view control)** is a way of showing a folder, as Icons and List are: the selected file large, the folder's items in a filmstrip under it, and one selection, the same in every view.
   Switch to another view (`⌘1`–`⌘5`) and the selection is still there; a folder, a tab view or a window view can keep the Viewer, so a shoot's folder opens in it.
   It works over search results too.
-- **`Space` opens it, as `⌘6` does**: `Space` (Open in Viewer), and Return or a double-click set to Show in Viewer, switch to the Viewer as `⌘6` and the toolbar do, each coming up in one go with the file already drawn; `Esc` goes back to the view you were in. Whichever way it came, it's the pane's view: Remember View, a folder's Keep box and Save Tab View keep it, and a new tab, window or pane opened from it starts in it.
+- **`Space` opens it, as `⌘6` does**: `Space` (Open in Viewer), and Return or a double-click set to Show in Viewer, switch to the Viewer as `⌘6` and the toolbar do, each coming up in one go with the file already drawn; `Esc` goes back to the view you were in. Whichever way it came, it's the pane's view: Remember View, a folder's Keep box and Save Tab View keep it, and a new tab, window or pane opened from it starts in it, on the same file.
   Quick Look stays on `⌘Y` (or give `Space` to Quick Look in Settings → Shortcuts).
 - **Selecting is looking**: `→` and `←` select the next and previous item, of any kind, folders too, as in every view; `⇧→` and `⇧←` extend the selection, over text being read too; with several selected, they show together and the arrows move among them ("3 of 12 selected"). With nothing selected the Viewer says so, and `→` shows the first item.
   `Esc` goes back a step at a time (a find bar, Edit, Compare, then the view before: the folder's own view where it has one, otherwise the view the pane was in, or Icons), and Back and Forward go between folders, as in every view.

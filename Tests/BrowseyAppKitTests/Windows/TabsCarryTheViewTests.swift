@@ -83,6 +83,49 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // New Tab, New Window and a copy of the pane beside it start where the pane is in its folder: its selection
+        // and its scroll, as switching views keeps them.
+        @Test func aNewTabWindowOrCopyStartsWithTheSelectionAndScroll() async throws {
+            let harness = try ExplorerHarness.windowless()
+            for index in 100..<400 {
+                try "x".write(to: harness.folder.appending("f\(index).txt"), atomically: false, encoding: .utf8)
+            }
+            let tab = try await harness.open()
+            harness.layout(tab)
+            let chosen = real(harness, "f150.txt")
+            tab.content.select(paths: [chosen])
+            tab.content.pane?.scrollPosition = (top: 60, left: 0)
+            let scroll = try #require(tab.content.pane?.scrollPosition)
+            #expect(scroll.top > 0)
+            let group = try #require(tab.group)
+
+            group.openNewWindow(from: tab, path: nil)
+            let window = try #require(harness.windows.front as? MainWindowController)
+            #expect(window.group !== group)
+            window.servicesOverride = harness.services
+            window.ensureLoaded()
+            #expect(
+                await waitUntil {
+                    window.workspace.isReady && window.activePane.firstReadFinished && !window.isNavigating
+                })
+            harness.layout(window)
+            #expect(window.selectedPaths == [chosen])
+            #expect(window.content.pane?.scrollPosition.top == scroll.top)
+
+            let copy = tab.openSecondPane(reopening: false)
+            #expect(await waitUntil { copy.firstReadFinished && !copy.isNavigating })
+            #expect(copy.content.selection.paths == [chosen])
+            #expect(copy.folderMemories[tab.shownFolderPath]?.selection.paths == [chosen])
+
+            group.openNewTab(from: tab)
+            let new = try await opened(tab, after: 1)
+            harness.layout(new)
+            #expect(new.selectedPaths == [chosen])
+            #expect(new.content.pane?.scrollPosition.top == scroll.top)
+            #expect(new.folderMemories.isEmpty)
+            await harness.close()
+        }
+
         // The first tab of a window with others, closed and reopened: it is first again, in front, where it was
         // scrolled, with its filter bar, its selection and the tree's opened folders.
         @Test func aReopenedFirstTabComesBackFirstWithItsScrollFilterBarAndOpenedBranches() async throws {
@@ -134,7 +177,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        @Test func aNewTabKeepsTheOpenedBranchesAndNotTheSelectionFilterOrMemories() async throws {
+        @Test func aNewTabKeepsTheOpenedBranchesAndTheSelectionAndNotTheFilterOrMemories() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await tabWithAlphaOpen(harness)
             let note = real(harness, "note.txt")
@@ -146,7 +189,7 @@ extension ExplorerWindowlessTests {
 
             let alpha = real(harness, "Alpha")
             #expect(new.sidebarController.model.nodes[alpha]?.expanded == true)
-            #expect(new.selectedPaths.isEmpty)
+            #expect(new.selectedPaths == [note])
             #expect(new.content.filter.isEmpty)
             #expect(new.folderMemories.isEmpty)
             #expect(new.navigationHistory.paths == [real(harness, "")])
