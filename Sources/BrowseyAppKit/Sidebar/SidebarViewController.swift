@@ -399,15 +399,24 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         let drawn = animated ? tree.rowsOnScreen() : [:]
         let held = model.holdsTidy ? pressedRow : nil
         let keptAt = kept.flatMap(placeInSidebar) ?? held.flatMap { placeInSidebar($0.then) ?? placeInSidebar($0.now) }
+        let rows = treeRows(presentation)
+        let sectionList = showsSections ? sectionRows() : []
+        // Half of the model's changes draw nothing new (a read started, a folder already open opened again): such a
+        // refresh doesn't lay the sidebar out again or tell the window of a selection, which cost as much as the ones
+        // that change something.
+        let drawing = Drawing(
+            rows: rows, sections: sectionList, filtering: model.isFiltering, query: model.filter.query,
+            mode: model.filterMode, current: model.currentItemID, options: optionsBarState)
+        let changesNothing = drawing == lastDrawing && kept == nil && held == nil && !animated
+        lastDrawing = drawing
         tree.apply(
-            treeRows(presentation), keepingRowsInPlace: model.isApplyingBranches || kept != nil, kept: kept,
-            heightsAtOnce: keptAt != nil)
+            rows, keepingRowsInPlace: model.isApplyingBranches || kept != nil, kept: kept, heightsAtOnce: keptAt != nil)
         // The tree tidied: the label over it follows its height again, and no row pressed is held.
         if !model.holdsTidy {
             heldFoldersHeader = nil
             pressedRow = nil
         }
-        sections.apply(showsSections ? sectionRows() : [])
+        sections.apply(sectionList)
         let hadSections = !sections.isHidden
         sections.isHidden = !showsSections || sections.rowCount == 0
         foldersHeader.isHidden = !showsSections || model.isFiltering
@@ -437,7 +446,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         optionsPanel.update(
             model.options, singleClick: model.singleClickExpand, favoritesApart: model.placement == .separate)
         if hadSections != sections.isHidden { root.needsLayout = true }
-        root.needsLayout = true
+        if !changesNothing { root.needsLayout = true }
         layoutIfNeeded()
         // The label over the tree follows its height and moves it, and rows read meanwhile above the row pressed push
         // it down: the row kept stays where it was in the sidebar, as far as the tree can scroll for it, wherever the
@@ -451,8 +460,21 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         if animated { tree.settle(from: drawn) }
         revealSelectionIfNeeded(presentation, leavingSelection: leavesSelection || kept != nil)
         wayFinder.update()
-        selectionChanged()
+        if !changesNothing { selectionChanged() }
     }
+
+    /// What a refresh drew, to tell one that draws the same.
+    private struct Drawing: Equatable {
+        var rows: [SidebarListRow]
+        var sections: [SidebarListRow]
+        var filtering: Bool
+        var query: String
+        var mode: NameMatchMode
+        var current: TreeItemID?
+        var options: SidebarOptionsBar.State
+    }
+
+    private var lastDrawing: Drawing?
 
     /// Where the tree's row `id` is in the sidebar, from its top, while it is in view.
     private func placeInSidebar(_ id: TreeItemID) -> Double? {
