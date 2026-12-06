@@ -45,7 +45,7 @@ by a scratch scenario:
   drawn, watched every frame, and the rows gone; `wheelTree` (`{"step": "wheelTree", "by": 40}`) turns the wheel over
   it and says how far the rows moved; `pointerOffTree` takes the pointer off it and says how far the selected row
   moved as the tree tidied, at worst and frame by frame as drawn.
-- Pictures and Screen Recording: below.
+- Pictures, and Screen Recording for them: below.
 - No before and after pictures for the owner, and no waiting for a look to be approved: look, say in the report what was
   checked and anything that seems off, and commit.
 - While trying, build and run; the full `scripts/ci.sh` is for once the behavior is right, before committing.
@@ -67,19 +67,22 @@ Two steps give a picture, and they answer different questions.
   both in the report, which says more than a video would. A video needs Screen Recording and a capture from outside,
   such as `screencapture -v`.
 
-## Screen Recording for a debug build
+## Privacy & Security for every build
 
-macOS keeps one Screen Recording entry for `app.browsey.mac`, tied to the signature of the copy it was given to.
-`scripts/build-app.sh` signs a debug app with the keychain's Developer ID Application identity (`MACOS_SIGN_IDENTITY`
-names another), so once the owner allows one debug build, the next ones match the same entry, as do the readme scenes.
-It says "signed with Developer ID" when it did; "ad hoc" when the keychain has no identity or can't be used now (locked,
-over SSH), and then every build is asked again.
+macOS keeps one entry for `app.browsey.mac` in each list of Privacy & Security (Screen Recording, Full Disk Access, the
+protected folders), tied to the signing requirement of the copy it was given to. Signed with a Developer ID, that
+requirement is the app's id, a Developer ID certificate and the team, nothing of the build itself (not the hardened
+runtime, the entitlements, the timestamp or notarization). `scripts/build-app.sh` signs debug and release apps with the
+keychain's Developer ID Application identity (`scripts/lib/sign-app.sh`; `MACOS_SIGN_IDENTITY` names another), as
+`scripts/make-release-app.sh` signs the published app, so they all match one entry: what the owner allows one holds for
+the others and for the next build. It says "signed with Developer ID" when it did; "ad hoc" when the keychain has no
+identity or can't be used now (locked, over SSH), and then every build is asked again.
 
-The entry doesn't match a copy signed ad hoc: a release build of `scripts/build-app.sh`, and a copy installed from one.
-When "Browsey.app" is switched on in Privacy & Security ▸ Screen & System Audio Recording and still `windowShot` says
-"could not create image from window" and macOS asks again, the entry is that other copy's. Adding the debug app with +
-doesn't help, as it is the same entry. What does: the owner removes the entry with −, a `windowShot` asks again, and in
-that question Open System Settings and the new entry switched on. Only the owner can answer these questions, and an
+The entry doesn't match a copy signed ad hoc (one built before this, or on another Mac). When "Browsey.app" is switched
+on and still macOS refuses (`windowShot` says "could not create image from window") and asks again, the entry is that
+other copy's. Adding the app with + doesn't help, as it is the same entry. What does: the owner removes the entry with
+−, the app asks again (for Screen Recording, a `windowShot`), and in that question Open System Settings and the new
+entry switched on. Only the owner can answer these questions, and an
 agent can't see them: ask the owner what one says before saying what to answer, and leave `tccutil` alone (it resets
 every copy of the app on the Mac).
 
@@ -126,7 +129,8 @@ swift build -c release -Xswiftc -DDEBUG --scratch-path build/timing --product Br
 ```
 
 Then put that binary in a debug app (`scripts/build-app.sh debug --out build/timing-app`, copy
-`build/timing/release/Browsey` over `Contents/MacOS/Browsey`, `codesign --force --sign - "build/timing-app/Browsey.app"`)
+`build/timing/release/Browsey` over `Contents/MacOS/Browsey`, and sign it again as `scripts/stalls.sh` does with
+`scripts/lib/sign-app.sh`, so it keeps what Privacy & Security allows Browsey)
 and run a scenario that opens a large folder, waits for its previews and scrolls:
 
 ```bash

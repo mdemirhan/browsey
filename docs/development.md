@@ -16,8 +16,8 @@ open "build/Browsey.app"
 ```
 
 `scripts/build-app.sh debug` builds without optimizations.
-A debug build is signed with your Developer ID Application identity when the keychain has one, so what macOS allows it (Desktop, Documents and Downloads, Screen Recording) lasts from one build to the next.
-A release build from this script, and a debug build without that identity, has an ad hoc signature, which changes with every build, so macOS asks again after each rebuild ([tools/capture/README.md](../tools/capture/README.md), "Screen Recording for a debug build").
+Both are signed with your Developer ID Application identity when the keychain has one, as the published app is, so every copy (debug, release, published and notarized) matches one entry in Privacy & Security: what macOS allows one (Full Disk Access, Desktop, Documents and Downloads, Screen Recording) holds for the others and for the next build.
+Without that identity a build is signed ad hoc, which changes with every build, so macOS asks again after each rebuild ([tools/capture/README.md](../tools/capture/README.md), "Privacy & Security for every build").
 
 ## Checking changes while working on the code
 

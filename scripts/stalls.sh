@@ -150,7 +150,8 @@ cp build/timing/release/Browsey "${BINARY}"
 minimum="$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "${APP}/Contents/Info.plist")"
 vtool -set-build-version macos "${minimum}" "$(xcrun --show-sdk-version)" -replace -output "${BINARY}" "${BINARY}" \
     >/dev/null 2>&1 || die "The SDK couldn't be stamped on the timed app."
-codesign --force --sign - "${APP}" >/dev/null 2>&1 || die "The timed app couldn't be signed."
+source scripts/lib/sign-app.sh
+sign_app "${APP}" >/dev/null || die "The timed app couldn't be signed."
 
 mkdir -p "$(dirname "${OUT}")"
 echo "Measuring ${#FOLDERS[@]} folder(s), ${VIEWS//,/, }, ${RUNS} run(s) each, behind the test lock..."
