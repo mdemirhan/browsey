@@ -115,22 +115,30 @@ struct ViewerHeaderLayoutTests {
         let tools = try PictureTool.allCases.filter { $0 != .scores }.map {
             try frame("textViewer.tool.\($0.rawValue)", in: header)
         }
-        // Histogram, Warnings, Focus Peaking, Focus Point and Info together; the pointer tools, Zoom, Select Area and
-        // Live Text, together, as one turning the others off (the owner, 2026-12-06); Compare and Sync Pictures
-        // together; a group's gap apart. The filmstrip is every file's, last, after the turn.
+        // Histogram, Warnings, Focus Peaking, Focus Point and Info together, Use Saved Edits and Auto-Adjust after them
+        // (on the default bar since 2026-12-06); the pointer tools, Zoom, Select Area and Live Text, together, as one
+        // turning the others off (the owner, 2026-12-06); Compare and Sync Pictures together; a group's gap apart. The
+        // filmstrip is every file's, last, after the zoom.
         let style = ViewerBarStyle.current
         #expect(
             near(tools[0].maxX + style.inGroupGap, tools[1].minX)
                 && near(tools[1].maxX + style.inGroupGap, tools[2].minX)
                 && near(tools[2].maxX + style.inGroupGap, tools[3].minX)
                 && near(tools[3].maxX + style.inGroupGap, tools[4].minX))
-        #expect(near(tools[4].maxX + style.groupGap, tools[5].minX))
+        let savedEdits = try frame("textViewer.item.useSavedEdits", in: header)
+        let autoAdjust = try frame("textViewer.item.autoAdjust", in: header)
+        #expect(
+            near(tools[4].maxX + style.inGroupGap, savedEdits.minX)
+                && near(savedEdits.maxX + style.inGroupGap, autoAdjust.minX))
+        #expect(near(autoAdjust.maxX + style.groupGap, tools[5].minX))
         #expect(
             near(tools[5].maxX + style.inGroupGap, tools[6].minX)
                 && near(tools[6].maxX + style.inGroupGap, tools[7].minX))
         #expect(near(tools[7].maxX + style.groupGap, tools[8].minX))
         #expect(near(tools[8].maxX + style.inGroupGap, tools[9].minX))
-        #expect(try frame("textViewer.rotateRight", in: header).maxX + style.groupGap <= tools[10].minX + 0.01)
+        // The turn is Show in Toolbar's to tick (the owner, 2026-12-06): not on the default bar.
+        #expect(!shown("rotateLeft", in: header) && !shown("rotateRight", in: header))
+        #expect(tools[9].maxX + style.groupGap <= tools[10].minX + 0.01)
         #expect(try tools.last!.maxX <= frame("textViewer.pictureMenu", in: header).minX)
         #expect(try frame("textViewer.name", in: header).maxX <= frame("textViewer.badge", in: header).minX)
         let histogram = try #require(
@@ -174,7 +182,7 @@ struct ViewerHeaderLayoutTests {
         #expect(item("Use Saved Edits") != nil && item("Auto-Adjust") != nil)
         #expect(item("RAW Only")?.state == .off && item("RAW Only")?.submenu == nil)
 
-        // Focus Peaking's button is the first left out as the bar narrows, before Rotate: ⌃P and the menu have it.
+        // Focus Peaking's button is the first left out as the bar narrows: ⌃P and the menu have it.
         func hidden(_ id: String) -> Bool? { header.subviews.first { $0.accessibilityIdentifier() == id }?.isHidden }
         var width = 1000.0
         while width > 420, hidden("textViewer.tool.focusPeaking") == false {
@@ -183,7 +191,7 @@ struct ViewerHeaderLayoutTests {
             header.layoutSubtreeIfNeeded()
         }
         #expect(width > 420 && hidden("textViewer.tool.focusPeaking") == true)
-        #expect(hidden("textViewer.rotateRight") == false && hidden("textViewer.tool.exposureWarnings") == false)
+        #expect(hidden("textViewer.tool.compare") == false && hidden("textViewer.tool.exposureWarnings") == false)
         #expect(item("Focus Peaking") != nil)
 
         header.setFrameSize(NSSize(width: 420, height: ViewerHeaderView.height))
@@ -202,10 +210,10 @@ struct ViewerHeaderLayoutTests {
             })
     }
 
-    // Over a picture: Zoom to Next Face, Zoom Out, the zoom and Zoom In, then Rotate, after the tools and before ⋯; the
-    // zoom's click sets 100%, or fit at 100%, and the faces' click goes to the next face. A narrow bar leaves out Rotate
-    // first, then the zoom's steps, then the faces, then the zoom. A zoom changing alone writes the zoom and doesn't
-    // make the menu again; it is made as it opens.
+    // Over a picture: Zoom to Next Face, Zoom Out, the zoom and Zoom In, then Rotate where Show in Toolbar ticks it,
+    // after the tools and before ⋯; the zoom's click sets 100%, or fit at 100%, and the faces' click goes to the next
+    // face. A narrow bar leaves out Rotate first, then the zoom's steps, then the faces, then the zoom. A zoom changing
+    // alone writes the zoom and doesn't make the menu again; it is made as it opens.
     @Test func theZoomAndRotateGroupsSitBeforeTheMenuAndGoFirst() throws {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1000, height: ViewerHeaderView.height))
         var picture = state("IMG_0001.JPG", 3, of: 40)
@@ -216,6 +224,7 @@ struct ViewerHeaderLayoutTests {
         picture.zoom = [.zoomIn, .actualSize]
         picture.zoomPercent = 39
         picture.kind = .picture
+        picture.settings.toolbarItems = ViewerToolbar.setting(.rotate, shown: true, in: nil)
         picture.keys.tools = [
             .viewerZoom: "Z", .viewerZoomActual: "⌃Z", .viewerRotateRight: "R", .viewerZoomToFace: "⇧Z",
         ]
@@ -394,7 +403,7 @@ struct ViewerHeaderLayoutTests {
         let close = try frame("textViewer.close", in: header)
         #expect(near(picture.maxX + style.inGroupGap, menu.minX) && menu.maxX <= close.minX)
         #expect(picture.width == style.menuWidth && menu.width == style.menuWidth)
-        #expect(try frame("textViewer.rotateRight", in: header).maxX + style.groupGap <= picture.minX + 0.01)
+        #expect(try frame("textViewer.tool.filmstrip", in: header).maxX + style.groupGap <= picture.minX + 0.01)
         for id in ["pictureMenu", "menu"] {
             let button = try #require(view(id, in: header) as? NSPopUpButton)
             #expect((button.cell as? NSPopUpButtonCell)?.arrowPosition == .noArrow)
@@ -420,7 +429,11 @@ struct ViewerHeaderLayoutTests {
         }
         #expect(shown("tool.exposureWarnings", in: header) && shown("tool.focusPeaking", in: header))
         #expect(shown("zoomToFace", in: header) && shown("zoomIn", in: header))
-        // What acts on several shows there, ticked: the turn by default, and Sync and Extend Selection.
+        // What acts on several shows there, ticked: the turn, and Sync and Extend Selection.
+        #expect(!shown("rotateLeft", in: header))
+        several.settings.toolbarItems = ViewerToolbar.setting(.rotate, shown: true, in: nil)
+        header.update(several)
+        header.layoutSubtreeIfNeeded()
         #expect(shown("rotateLeft", in: header) && shown("rotateRight", in: header))
         #expect(!shown("item.extendSelection.right", in: header))
         #expect(shown("tool.compare", in: header), "C begins Compare from several")
@@ -450,16 +463,14 @@ struct ViewerHeaderLayoutTests {
                 try frame("textViewer.close", in: header).minX))
     }
 
-    // The bar shows what Show in Toolbar has ticked where it applies, each in its place: unticked, Focus Peaking and
-    // Rotate go; ticked, the Navigator comes after Info, and text's Find and Wrap Lines after Read or Edit. A button that
+    // The bar shows what Show in Toolbar has ticked where it applies, each in its place: unticked, Focus Peaking goes,
+    // and Rotate, never ticked, isn't there; ticked, the Navigator comes after Info, and text's Find and Wrap Lines after Read or Edit. A button that
     // is on or off says what the viewer says.
     @Test func theBarShowsWhatShowInToolbarTicked() throws {
         let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 1200, height: ViewerHeaderView.height))
         var custom = picture()
         custom.settings.toolbarItems = ViewerToolbar.setting(
-            .navigator, shown: true,
-            in: ViewerToolbar.setting(
-                .rotate, shown: false, in: ViewerToolbar.setting(.focusPeaking, shown: false, in: nil)))
+            .navigator, shown: true, in: ViewerToolbar.setting(.focusPeaking, shown: false, in: nil))
         custom.tools[.viewerNavigator] = .init(enabled: true, on: true)
         custom.keys.tools = [.viewerNavigator: "N"]
         header.update(custom)
@@ -470,7 +481,13 @@ struct ViewerHeaderLayoutTests {
         let info = try frame("textViewer.tool.info", in: header)
         let navigator = try frame("textViewer.item.navigator", in: header)
         #expect(near(info.maxX + style.inGroupGap, navigator.minX))
-        #expect(near(navigator.maxX + style.groupGap, try frame("textViewer.tool.zoomTool", in: header).minX))
+        // Then Use Saved Edits and Auto-Adjust in the same group, the pointer tools a group's gap after.
+        let savedEdits = try frame("textViewer.item.useSavedEdits", in: header)
+        let autoAdjust = try frame("textViewer.item.autoAdjust", in: header)
+        #expect(
+            near(navigator.maxX + style.inGroupGap, savedEdits.minX)
+                && near(savedEdits.maxX + style.inGroupGap, autoAdjust.minX))
+        #expect(near(autoAdjust.maxX + style.groupGap, try frame("textViewer.tool.zoomTool", in: header).minX))
         let button = try #require(view("item.navigator", in: header) as? NSButton)
         #expect(button.state == .on && button.toolTip == "Navigator (N)")
         // Ticked, a button that doesn't apply to the file shown stays off the bar: Find, under a picture.
@@ -596,22 +613,22 @@ struct ViewerHeaderLayoutTests {
         #expect(
             checked(menu)
                 == withoutLiveTextWhereUnsupported([
-                    "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Info over Picture", "Zoom Tool",
-                    "Select Area", "Live Text", "Compare", "Sync Pictures", "Zoom to Faces and Subjects", "Zoom",
-                    "Rotate", "Filmstrip",
+                    "Histogram", "Exposure Warnings", "Focus Peaking", "Focus Point", "Info over Picture",
+                    "Use Saved Edits", "Auto-Adjust", "Zoom Tool", "Select Area", "Live Text", "Compare",
+                    "Sync Pictures", "Zoom to Faces and Subjects", "Zoom", "Filmstrip",
                 ]))
         #expect(menu.items.last?.isEnabled == false)
-        let unticked = try choosing("Rotate", in: menu, of: header, from: shown.settings)
-        #expect(unticked.toolbarItems?.contains(.rotate) == false && unticked.toolbarItems?.contains(.zoom) == true)
+        let unticked = try choosing("Zoom", in: menu, of: header, from: shown.settings)
+        #expect(unticked.toolbarItems?.contains(.zoom) == false && unticked.toolbarItems?.contains(.faces) == true)
         let ticked = try choosing("Navigator", in: menu, of: header, from: shown.settings)
         #expect(ViewerToolbar.shown(ticked.toolbarItems) == ViewerToolbarItem.defaults.union([.navigator]))
 
-        // The ticks the viewer then gives the bar: Rotate unchecked, Restore Default Toolbar there to choose.
+        // The ticks the viewer then gives the bar: Zoom unchecked, Restore Default Toolbar there to choose.
         var changed = shown
         changed.settings = unticked
         header.update(changed)
         let again = try #require(header.menu(for: event))
-        #expect(!checked(again).contains("Rotate") && again.items.last?.isEnabled == true)
+        #expect(!checked(again).contains("Zoom") && again.items.last?.isEnabled == true)
         #expect(try choosing("Restore Default Toolbar", in: again, of: header, from: unticked).toolbarItems == nil)
 
         // A right-click on the menus shows the same rather than their own menu; a button has no menu of its own, so the

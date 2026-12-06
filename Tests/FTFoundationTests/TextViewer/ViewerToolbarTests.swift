@@ -10,16 +10,18 @@ import Testing
     }
 
     // The default is the bar before Show in Toolbar, with the faces, Sync Pictures, the focus point and the pointer
-    // tools: the picture's four tools, the focus point, the Zoom tool, Select Area and Live Text (the owner,
-    // 2026-12-06, so the three read as one group), Compare, Sync Pictures, the filmstrip, the faces, the zoom and the
-    // turn. Scores and Zoom to Focus Point are Show in Toolbar's to add (the owner, 2026-12-05).
+    // tools: the picture's four tools, the focus point, Use Saved Edits and Auto-Adjust (the owner, 2026-12-06, so
+    // they are found), the Zoom tool, Select Area and Live Text (the owner, 2026-12-06, so the three read as one
+    // group), Compare, Sync Pictures, the filmstrip, the faces and the zoom. Scores and Zoom to Focus Point are Show in
+    // Toolbar's to add (the owner, 2026-12-05), and so is the turn, which R and ⇧R do (the owner, 2026-12-06).
     @Test func theDefaultIsTheBarAsItWasWithTheFaces() {
         #expect(
             ViewerToolbarItem.defaults == [
-                .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .info, .zoomTool, .selectArea, .liveText,
-                .compare, .sync, .filmstrip, .faces, .zoom, .rotate,
+                .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .info, .useSavedEdits, .autoAdjust,
+                .zoomTool, .selectArea, .liveText, .compare, .sync, .filmstrip, .faces, .zoom,
             ])
         #expect(!ViewerToolbarItem.defaults.contains(.scores) && !ViewerToolbarItem.defaults.contains(.focusZoom))
+        #expect(!ViewerToolbarItem.defaults.contains(.rotate) && !ViewerToolbarItem.defaults.contains(.rawPreview))
         #expect(ViewerToolbar.shown(nil) == ViewerToolbarItem.defaults)
         #expect(ViewerToolbar.shown([]) == [])
         #expect(ViewerToolbar.shown([.find, .histogram]) == [.find, .histogram])
@@ -42,8 +44,6 @@ import Testing
                 .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview,
                 .useSavedEdits, .autoAdjust,
             ] && listed(.picture)["Text"] == nil)
-        // The RAW switches are Show in Toolbar's to tick: not on the default bar.
-        #expect(ViewerToolbarItem.defaults.isDisjoint(with: [.useSavedEdits, .autoAdjust]))
         #expect(ViewerToolbarSection.sections(for: .text).map(\.title) == ["Text", "Every File"])
         #expect(listed(.text)["Text"] == [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor])
         #expect(listed(.pdf)["Text"] == [.find] && listed(.pdf)["Zoom and Turn"] == [.zoom])
@@ -65,8 +65,8 @@ import Testing
         let unticked = ViewerToolbar.setting(.focusPeaking, shown: false, in: nil)
         #expect(
             unticked == [
-                .histogram, .exposureWarnings, .focusPoint, .info, .zoomTool, .selectArea, .liveText, .compare, .sync,
-                .faces, .zoom, .rotate, .filmstrip,
+                .histogram, .exposureWarnings, .focusPoint, .info, .useSavedEdits, .autoAdjust, .zoomTool,
+                .selectArea, .liveText, .compare, .sync, .faces, .zoom, .filmstrip,
             ])
         let added = ViewerToolbar.setting(.navigator, shown: true, in: unticked)
         #expect(added?.firstIndex(of: .navigator) == 4 && added?.contains(.focusPeaking) == false)

@@ -331,14 +331,14 @@ How to use File Trail, with pictures, is in [the guide](https://mdemirhan.github
 - **Saved edits and Auto-Adjust for RAWs**: under RAW Files in the Picture menu, *Use Saved Edits* renders a RAW with the edits Lightroom, Camera Raw or Capture One saved for it (a Capture One session's settings file first, else an XMP sidecar or a DNG's own settings), an estimate of its look in that app: exposure, white balance, tone, curves, color, texture and clarity, sharpening and noise reduction, vignette, but no crop, straightening or local adjustments.
   *Auto-Adjust* renders a RAW with no saved edits applied with Core Image's automatic adjustment.
   Both are off at first, each pane's own, kept by tab views and folder views; the badge says *RAW · Edits* with whose edits in short (*LR* for Lightroom, *ACR* for Camera Raw in Photoshop or Bridge, *C1* for Capture One, by the app the XMP names as having saved them), or *RAW · Auto*, and the picture changes once, from its embedded JPEG to the adjusted RAW.
-  Each can have a button on the viewer's bar, after *Embedded JPEG*'s: tick it in Show in Toolbar (right-click the bar, or ⋯ ▸ Toolbar).
+  Each has a button on the viewer's bar, after the picture tools, on the bar at first: untick it in Show in Toolbar to take it off (right-click the bar, or ⋯ ▸ Toolbar).
 - **Single-key photography tools** (all customizable in Settings → Shortcuts → Viewer):
   - `Z`: toggle between fit and the zoom last chosen in the pane (100% until another is chosen), or the area drawn with Select Area, at the place last zoomed to (the middle at first); double-click a point to zoom there (Shift-double-click for 100%) and drag to pan; hold the mouse on the photo for a loupe at that zoom that follows the pointer and springs back when let go; `⌃Z` toggles 100% and fit.
   - **Navigator**: when zoomed past the pane, a top-left overview shows the full frame with the visible region outlined — drag the box or click anywhere in it to jump (can be hidden from the Picture menu); with several pictures shown, every zoomed picture has one, all the same size.
   - `H`: RGB histogram with shadow and highlight clipping percentages.
   - `E`: exposure warnings highlighting blown highlights in red and blocked shadows in blue.
   - `I`: overlay with filename, camera, lens, focal length, exposure, capture time, and tags.
-  - `R` / `⇧R`: rotate right or left on screen without modifying the file.
+  - `R` / `⇧R`: rotate right or left on screen without modifying the file; their buttons are Show in Toolbar's to tick, off the bar at first.
   - `C`: side-by-side **Compare** pinning your select on the left while stepping candidates on the right, zoomed and moved together with Sync Pictures on;
     the filmstrip marks the select with an "S".
     With several pictures selected, the candidate steps through them; from one, through the folder.

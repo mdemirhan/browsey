@@ -84,11 +84,12 @@ public enum ViewerToolbarItem: String, CaseIterable, Codable, Sendable, Hashable
 
     /// The buttons of a new install, and of a bar never changed in Show in Toolbar: the picture's tools, the focus
     /// point among them (the owner, 2026-12-05; Scores and Zoom to Focus Point are left to Show
-    /// in Toolbar, the bar being full), the three pointer tools, so they read as one group (the owner, 2026-12-06),
-    /// Compare, Sync Pictures and the filmstrip, the faces, the zoom and the turn.
+    /// in Toolbar, the bar being full), Use Saved Edits and Auto-Adjust, so they are found (the owner, 2026-12-06), the
+    /// three pointer tools, so they read as one group (the owner, 2026-12-06), Compare, Sync Pictures and the filmstrip,
+    /// the faces and the zoom. Not the turn, which R and ⇧R and the Picture menu do (the owner, 2026-12-06).
     public static let defaults: Set<ViewerToolbarItem> = [
-        .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .info, .zoomTool, .selectArea, .liveText,
-        .compare, .sync, .filmstrip, .faces, .zoom, .rotate,
+        .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .info, .useSavedEdits, .autoAdjust, .zoomTool,
+        .selectArea, .liveText, .compare, .sync, .filmstrip, .faces, .zoom,
     ]
 }
 

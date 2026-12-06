@@ -1045,8 +1045,9 @@ final class ViewerHeaderView: NSView {
                 return sum + width(of: item.element) + (spaced ? spacing(after: item.element, before: next) : style.gap)
             }
         }
-        // Focus Peaking first, then the Zoom tool (Z and a double-click do what it does), the buttons Show in Toolbar
-        // adds to the default's, Rotate, text's buttons, the zoom's steps, the faces, the zoom, Source or Preview, the
+        // Focus Peaking first, then the Zoom tool (Z and a double-click do what it does), the Navigator, Use Saved Edits
+        // and Auto-Adjust (the pane's settings, set once and kept), the other buttons Show in Toolbar adds to the
+        // default's, Rotate, text's buttons, the zoom's steps, the faces, the zoom, Source or Preview, the
         // badge, Find, the picture's tools (the focus point first, Select Area and Live Text among them), Sync Pictures, the filmstrip, Compare, the file's tags with its stars, the place among the folder's
         // files and its steps.
         let leftOut: [[NSView]] = [
