@@ -320,7 +320,7 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   Back, Forward, the title and the clipboard;
   the View Mode Menu and Sort;
   Filters and Search;
-  View Options, Two Panes and the Info panel, each group a glass pill of its own.
+  Two Panes and the Info panel, each group a glass pill of its own.
   A toolbar saved before keeps its items; one saved as an earlier version's default, never customized, takes today's (Filters came so, 2026-11-29).
   The title says where the window is, and ⌘F needs a search item on the toolbar.
   View ▸ Customize Toolbar… and a right-click on the toolbar customize it.
@@ -344,6 +344,12 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   holding the system's field folded with width constraints (Esc had to be pressed twice);
   hiding an item for a moment to lay the toolbar out again (it flickered).
 - **The hidden-files button is one symbol, shown on while hidden files show** (2026-11-21), so it never looks like Quick Look's eye.
+- **Sort's menu has Folders First, and the View Mode Menu has Hidden Files and Folder View; there is no View Options item** (the owner, 2026-12-06).
+  Folders First is an order, so it sits under Ascending and Descending, beside Group By;
+  Hidden Files and Folder View ▸ choose which files show and what the folder keeps of its view, so they end the View Mode Menu, after the view's own options, the same in every view.
+  In the » menu Sort's entry ends with Folders First and the View Mode Menu's with Hidden Files.
+  View Options held those three, the Info panel (its own button beside it) and Customize Toolbar… (View menu, a right-click on the toolbar), so nothing was left for it; a toolbar saved with it loses it, as an item the app doesn't know.
+  Sort is not required: all three are in the View menu, Hidden Files on ⇧⌘., Folder View in the list's right-click menu, and each has a button in Customize Toolbar.
 
 ## Menus and keys
 

@@ -37,7 +37,7 @@ struct AppStateRoundTripTests {
             "folderTreeOpen": false,
             "propertiesOpen": true,
             "detailRowOpen": true,
-            "topToolbarItems": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "view", "sort", "search", "viewOptions", "infoPanel"],
+            "topToolbarItems": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "view", "sort", "search", "folderView", "infoPanel"],
             "terminalApp": {"appPath": "/Applications/iTerm.app", "appName": "iTerm"},
             "defaultTextEditor": {"appPath": "/Applications/Zed.app", "appName": "Zed"},
             "openWithApplications": [{"id": "a1", "appPath": "/Applications/Zed.app", "appName": "Zed"}],

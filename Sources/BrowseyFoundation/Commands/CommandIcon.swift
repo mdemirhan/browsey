@@ -5,7 +5,6 @@ public enum CommandIcon: String, CaseIterable, Sendable, Hashable {
     case back, forward, up, goTo, refresh, newTab
     // The folder on screen
     case icons, details, list, previewGrid, previewRows, viewer, sortBy, groupBy, viewAs, foldersFirst, hidden,
-        viewOptions,
         search, filters
     case folderView
     // The window's panes

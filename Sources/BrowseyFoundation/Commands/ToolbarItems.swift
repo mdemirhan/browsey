@@ -68,7 +68,8 @@ public enum ToolbarItems {
     }
 
     /// The items every top toolbar holds, in the default's order.
-    /// The default toolbars of earlier versions: before Filters was in it.
+    /// The default toolbars of earlier versions: before Filters was in it. One saved with View Options, gone since
+    /// (2026-12-06), loses it as any name the app doesn't know, and is then today's default or the one before Filters.
     static let earlierDefaults: [[ToolbarItemID]] = [defaultTopItems.filter { $0 != .filters }]
 
     private static let requiredTopItems = defaultTopItems.filter(isRequiredTopItem)

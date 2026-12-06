@@ -27,7 +27,6 @@
           "view",
           "sort",
           "search",
-          "viewOptions",
           "infoPanel"
         ],
         "palette": [
@@ -91,7 +90,6 @@
           "groupBy",
           "foldersFirst",
           "hidden",
-          "viewOptions",
           "folderView",
           "compactSearch",
           "filters",
@@ -153,8 +151,8 @@
       "base": "45: random 45",
       "input": {"value": ["title", "clipboard", "search", "viewOptions"]},
       "changes": {
-        "sanitized": ["title", "clipboard", "search", "viewOptions"],
-        "palette": {"$remove": ["viewOptions", "clipboard"]}
+        "sanitized": ["title", "clipboard", "search"],
+        "palette": {"$remove": ["clipboard"]}
       }
     },
     {
@@ -218,7 +216,6 @@
           "sort",
           "title",
           "clipboard",
-          "viewOptions",
           "search",
           "goToFolder",
           "foldersFirst",
@@ -357,7 +354,6 @@
           "sort",
           "title",
           "clipboard",
-          "viewOptions",
           "search",
           "goToFolder",
           "foldersFirst",
@@ -588,7 +584,6 @@
           "topSeparator",
           "trashSelection",
           "topSeparator",
-          "viewOptions",
           "copyPath",
           "infoPanel",
           "revealInFolder",
@@ -757,7 +752,6 @@
           "topSeparator",
           "quickLook",
           "foldersFirst",
-          "viewOptions",
           "search",
           "help",
           "refresh",
@@ -780,7 +774,6 @@
             "up",
             "refresh",
             "foldersFirst",
-            "viewOptions",
             "infoPanel",
             "openSelection",
             "quickLook",
@@ -847,7 +840,6 @@
           "title",
           "trashSelection",
           "topSeparator",
-          "viewOptions",
           "view",
           "duplicateSelection",
           "cutSelection",
@@ -866,7 +858,6 @@
             "up",
             "view",
             "hidden",
-            "viewOptions",
             "infoPanel",
             "newFolder",
             "duplicateSelection",
@@ -999,7 +990,6 @@
           "up",
           "topSeparator",
           "editSelection",
-          "viewOptions",
           "cutSelection",
           "moveSelection",
           "hidden",
@@ -1015,7 +1005,6 @@
             "view",
             "foldersFirst",
             "hidden",
-            "viewOptions",
             "editSelection",
             "moveSelection",
             "cutSelection",
@@ -1100,7 +1089,6 @@
           "copyPath",
           "copySelection",
           "topSeparator",
-          "viewOptions",
           "topSeparator",
           "title",
           "search"
@@ -1190,7 +1178,8 @@
         }
       }
     },
-    {"name": "23: the default saved before Filters came, never customized, is today's default", "base": "0: default", "input": {"value": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "search", "topSeparator", "viewOptions", "twoPanes", "infoPanel"]}, "changes": {"sanitized": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "filters", "search", "topSeparator", "viewOptions", "twoPanes", "infoPanel"], "palette": ["up", "goToFolder", "refresh", "newTab", "view", "groupBy", "foldersFirst", "hidden", "folderView", "compactSearch", "folderTreeOptions", "duplicatePane", "openSelection", "quickLook", "editSelection", "share", "newFolder", "renameSelection", "duplicateSelection", "moveSelection", "trashSelection", "copySelection", "cutSelection", "pasteSelection", "pasteAsFile", "undo", "redo", "undoHistory", "revealInFolder", "showInFinder", "openInTerminal", "copyPath", "copyContents", "calculateSize", "theme", "settings", "help", "topSeparator"]}},
-    {"name": "24: a toolbar customized from that default keeps its items, without Filters", "base": "0: default", "input": {"value": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "search", "topSeparator", "viewOptions", "twoPanes"]}, "changes": {"sanitized": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "search", "topSeparator", "viewOptions", "twoPanes"], "palette": ["up", "goToFolder", "refresh", "newTab", "view", "groupBy", "foldersFirst", "hidden", "folderView", "compactSearch", "filters", "folderTreeOptions", "duplicatePane", "infoPanel", "openSelection", "quickLook", "editSelection", "share", "newFolder", "renameSelection", "duplicateSelection", "moveSelection", "trashSelection", "copySelection", "cutSelection", "pasteSelection", "pasteAsFile", "undo", "redo", "undoHistory", "revealInFolder", "showInFinder", "openInTerminal", "copyPath", "copyContents", "calculateSize", "theme", "settings", "help", "topSeparator"]}}
+    {"name": "23: the default saved before Filters came, never customized, is today's default", "base": "0: default", "input": {"value": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "search", "topSeparator", "viewOptions", "twoPanes", "infoPanel"]}, "changes": {"sanitized": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "filters", "search", "topSeparator", "twoPanes", "infoPanel"], "palette": ["up", "goToFolder", "refresh", "newTab", "view", "groupBy", "foldersFirst", "hidden", "folderView", "compactSearch", "folderTreeOptions", "duplicatePane", "openSelection", "quickLook", "editSelection", "share", "newFolder", "renameSelection", "duplicateSelection", "moveSelection", "trashSelection", "copySelection", "cutSelection", "pasteSelection", "pasteAsFile", "undo", "redo", "undoHistory", "revealInFolder", "showInFinder", "openInTerminal", "copyPath", "copyContents", "calculateSize", "theme", "settings", "help", "topSeparator"]}},
+    {"name": "24: a toolbar customized from that default keeps its items, without Filters", "base": "0: default", "input": {"value": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "search", "topSeparator", "viewOptions", "twoPanes"]}, "changes": {"sanitized": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "search", "topSeparator", "twoPanes"], "palette": ["up", "goToFolder", "refresh", "newTab", "view", "groupBy", "foldersFirst", "hidden", "folderView", "compactSearch", "filters", "folderTreeOptions", "duplicatePane", "infoPanel", "openSelection", "quickLook", "editSelection", "share", "newFolder", "renameSelection", "duplicateSelection", "moveSelection", "trashSelection", "copySelection", "cutSelection", "pasteSelection", "pasteAsFile", "undo", "redo", "undoHistory", "revealInFolder", "showInFinder", "openInTerminal", "copyPath", "copyContents", "calculateSize", "theme", "settings", "help", "topSeparator"]}},
+    {"name": "25: the default saved before View Options went, never customized, is today's default", "base": "0: default", "input": {"value": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "filters", "search", "topSeparator", "viewOptions", "twoPanes", "infoPanel"]}, "changes": {"sanitized": ["folderTree", "topSeparator", "back", "forward", "title", "clipboard", "topSeparator", "viewMenu", "sort", "topSeparator", "filters", "search", "topSeparator", "twoPanes", "infoPanel"], "palette": ["up", "goToFolder", "refresh", "newTab", "view", "groupBy", "foldersFirst", "hidden", "folderView", "compactSearch", "folderTreeOptions", "duplicatePane", "openSelection", "quickLook", "editSelection", "share", "newFolder", "renameSelection", "duplicateSelection", "moveSelection", "trashSelection", "copySelection", "cutSelection", "pasteSelection", "pasteAsFile", "undo", "redo", "undoHistory", "revealInFolder", "showInFinder", "openInTerminal", "copyPath", "copyContents", "calculateSize", "theme", "settings", "help", "topSeparator"]}}
   ]
 }

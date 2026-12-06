@@ -253,7 +253,7 @@ struct AppStateReaderTests {
                  "detailColumnOrder": ["kind", "size", "modified", "permissions", "created"],
                  "detailColumnWidths": {"name": 360, "size": 120, "modified": 180, "permissions": 160, "kind": 148,
                                         "created": 168},
-                 "topToolbarItems": ["search", "back", "title", "copyPath", "clipboard", "viewOptions"],
+                 "topToolbarItems": ["search", "back", "title", "copyPath", "clipboard", "folderView"],
                  "terminalApp": {"appPath": "/Applications/iTerm.app", "appName": "iTerm"},
                  "defaultTextEditor": {"appPath": "/Applications/Zed.app", "appName": "Zed"},
                  "openWithApplications": [{"id": "zed", "appPath": "/Applications/Zed.app", "appName": "Zed"}],

@@ -57,7 +57,7 @@ class ToolbarButton: NSButton {
 
     /// The buttons that open a menu.
     private static let menuIdentifiers: Set<String> = [
-        "toolbar.back", "toolbar.forward", "toolbar.viewMenu", "toolbar.sort", "toolbar.viewOptions", "toolbar.theme",
+        "toolbar.back", "toolbar.forward", "toolbar.viewMenu", "toolbar.sort", "toolbar.theme",
         "toolbar.clipboard",
     ]
 

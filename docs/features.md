@@ -257,7 +257,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **Grouping in every view**: group by name, dates (including **Date Taken** by day with item counts), size, kind, category, or tag, with items sorted inside each group and an option to reverse group order.
   Search results can group by folder too, and folder views remember grouping.
-- **Sorting**: sort by name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken, size, kind, or tags, with optional *Folders First* and hidden files toggled on `⇧⌘.`.
+- **Sorting**: sort by name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken, size, kind, or tags, with optional *Folders First* (also in the toolbar's Sort menu) and hidden files toggled on `⇧⌘.` (or from the toolbar's view menu).
 - **Locale-aware names and dates**: names sort naturally according to your language (`file2` before `file10`), macOS document packages (such as Keynote files) appear as single items, and recent dates read naturally ("24 min ago", "Yesterday, 6:03 PM").
 - **Finder tags**: shown as colored dots, by name in the Tags column, in tooltips, and in the Info panel.
   Assign tag colors from the File or right-click menu, or open **Tags…** to apply or remove any named tag on your Mac (with mixed-state dashes across multi-selections).

@@ -110,7 +110,6 @@
             "filters",
             "search",
             "topSeparator",
-            "viewOptions",
             "twoPanes",
             "infoPanel"
           ],
@@ -376,7 +375,6 @@
             "filters",
             "search",
             "topSeparator",
-            "viewOptions",
             "twoPanes",
             "infoPanel"
           ],
@@ -4715,7 +4713,6 @@
               "topSeparator",
               "filters",
               "topSeparator",
-              "viewOptions",
               "twoPanes",
               "infoPanel"
             ],
@@ -4728,8 +4725,7 @@
               ["copyPath", "newFolder"],
               ["newFolder", "theme"],
               ["theme", "refresh"],
-              ["refresh", "viewOptions"],
-              ["viewOptions", "duplicateSelection"],
+              ["refresh", "duplicateSelection"],
               ["duplicateSelection", "calculateSize"]
             ]
           },
@@ -5288,7 +5284,6 @@
               "filters",
               "search",
               "topSeparator",
-              "viewOptions",
               "twoPanes",
               "infoPanel"
             ],
@@ -5300,7 +5295,6 @@
               ["foldersFirst", "refresh"],
               ["refresh", "infoPanel"],
               ["infoPanel", "clipboard"],
-              ["clipboard", "viewOptions"],
               ["back", "newTab"],
               ["newTab", "sort"],
               ["sort", "quickLook"],

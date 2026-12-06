@@ -25,7 +25,6 @@ extension CommandIcon {
         case .foldersFirst: "text.below.folder"
         // One symbol, shown or not: the button is highlighted while hidden files show. Quick Look has the open eye.
         case .hidden: "eye.slash"
-        case .viewOptions: "ellipsis.circle"
         case .search: "magnifyingglass"
         case .filters: "line.3.horizontal.decrease.circle"
         case .folderTree, .revealInTree: "sidebar.leading"

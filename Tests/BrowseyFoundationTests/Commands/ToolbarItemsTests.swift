@@ -13,7 +13,7 @@ struct ToolbarItemsTests {
 
     @Test func keepsATopToolbarsOrderTheFixedItemsWhereverTheyWerePut() {
         let customized = [
-            "search", "back", "viewOptions", "topSeparator", "sort", "title", "topSeparator", "clipboard", "view",
+            "search", "back", "folderView", "topSeparator", "sort", "title", "topSeparator", "clipboard", "view",
         ]
         #expect(Self.sanitized(customized) == customized)
         #expect(ToolbarItems.sanitizeTopItems(Self.list(Self.defaults.map(\.rawValue))) == Self.defaults)
@@ -23,8 +23,8 @@ struct ToolbarItemsTests {
         #expect(
             Self.sanitized([
                 "back", "title", "title", "back", "leftSeparator", "nonsense", "search", "openSelection", "clipboard",
-                "viewOptions", "search",
-            ]) == ["back", "title", "search", "openSelection", "clipboard", "viewOptions"])
+                "folderView", "search",
+            ]) == ["back", "title", "search", "openSelection", "clipboard", "folderView"])
     }
 
     @Test func putsAFixedItemThatAListIsMissingAtTheEnd() {
@@ -33,25 +33,28 @@ struct ToolbarItemsTests {
         #expect(ToolbarItems.sanitizeTopItems(.null).map(\.rawValue) == ["title", "search"])
     }
 
-    // View Options is an item like the others: taken off, it stays off, and it is offered to put back.
-    @Test func letsViewOptionsBeTakenOff() {
-        #expect(Self.sanitized(["back", "title", "search"]) == ["back", "title", "search"])
-        #expect(ToolbarItems.paletteItems(excluding: [.title, .search]).contains(.viewOptions))
-        #expect(!ToolbarItems.isRequiredTopItem(.viewOptions))
+    // View Options is gone (its items are in the Sort and View Mode menus): a toolbar saved with it loses it, and one
+    // saved as the default it was in is today's default.
+    @Test func dropsViewOptionsSavedByAnEarlierVersion() {
+        #expect(Self.sanitized(["back", "viewOptions", "title", "search"]) == ["back", "title", "search"])
+        let withViewOptions = Self.defaults.map(\.rawValue).flatMap { $0 == "twoPanes" ? ["viewOptions", $0] : [$0] }
+        #expect(ToolbarItems.sanitizeTopItems(Self.list(withViewOptions)) == Self.defaults)
+        let beforeFilters = withViewOptions.filter { $0 != "filters" }
+        #expect(ToolbarItems.sanitizeTopItems(Self.list(beforeFilters)) == Self.defaults)
     }
 
     // The clipboard and Undo History buttons can be taken off, and stay off; a new toolbar has the clipboard's only,
     // and the Undo History button is one to add.
     @Test func letsTheClipboardAndUndoHistoryButtonsBeTakenOff() {
         #expect(
-            Self.sanitized(["back", "title", "search", "viewOptions"]) == ["back", "title", "search", "viewOptions"])
+            Self.sanitized(["back", "title", "search", "folderView"]) == ["back", "title", "search", "folderView"])
         #expect(
-            Self.sanitized(["title", "undoHistory", "search", "viewOptions"]) == [
-                "title", "undoHistory", "search", "viewOptions",
+            Self.sanitized(["title", "undoHistory", "search", "folderView"]) == [
+                "title", "undoHistory", "search", "folderView",
             ])
         #expect(Self.defaults.contains(.clipboard))
         #expect(!Self.defaults.contains(.undoHistory))
-        let palette = ToolbarItems.paletteItems(excluding: [.title, .search, .viewOptions])
+        let palette = ToolbarItems.paletteItems(excluding: [.title, .search, .folderView])
         for id in [ToolbarItemID.clipboard, .undoHistory, .undo, .redo] {
             #expect(palette.contains(id), "\(id)")
         }
@@ -66,8 +69,8 @@ struct ToolbarItemsTests {
     @Test func preservesRepeatableSeparatorItemsWhileStillDedupingNormalItems() {
         #expect(
             Self.sanitized([
-                "topSeparator", "back", "topSeparator", "back", "title", "clipboard", "search", "viewOptions",
-            ]) == ["topSeparator", "back", "topSeparator", "title", "clipboard", "search", "viewOptions"])
+                "topSeparator", "back", "topSeparator", "back", "title", "clipboard", "search", "folderView",
+            ]) == ["topSeparator", "back", "topSeparator", "title", "clipboard", "search", "folderView"])
     }
 
     // A space with nothing to divide isn't drawn: at either end, or right after another.
@@ -103,7 +106,7 @@ struct ToolbarItemsTests {
 
     @Test func offersTheAppsOwnButtonsAndTheNewFileActions() {
         let names = [
-            "title", "newTab", "quickLook", "showInFinder", "theme", "settings", "help", "clipboard", "viewOptions",
+            "title", "newTab", "quickLook", "showInFinder", "theme", "settings", "help", "clipboard", "folderView",
             "search",
         ]
         #expect(Self.sanitized(names) == names)
@@ -111,8 +114,7 @@ struct ToolbarItemsTests {
 
     @Test func givesEveryButtonACommandToRunApartFromTheOnesTheToolbarDrawsItself() {
         let drawnByTheToolbar: Set<ToolbarItemID> = [
-            .back, .forward, .up, .view, .viewMenu, .sort, .groupBy, .title, .clipboard, .undoHistory, .viewOptions,
-            .search,
+            .back, .forward, .up, .view, .viewMenu, .sort, .groupBy, .title, .clipboard, .undoHistory, .search,
             .compactSearch, .foldersFirst, .hidden, .infoPanel, .theme, .topSeparator, .folderTreeOptions,
         ]
         let withoutCommand = ToolbarItems.ids.filter { ToolbarItems.definition($0).commandType == nil }
@@ -123,21 +125,21 @@ struct ToolbarItemsTests {
     // one dragged in beside the other takes its place.
     @Test func compactSearchStandsInForSearch() {
         #expect(
-            Self.sanitized(["title", "compactSearch", "viewOptions"]) == ["title", "compactSearch", "viewOptions"])
+            Self.sanitized(["title", "compactSearch", "folderView"]) == ["title", "compactSearch", "folderView"])
         #expect(
-            Self.sanitized(["compactSearch", "title", "search", "viewOptions"]) == [
-                "compactSearch", "title", "viewOptions",
+            Self.sanitized(["compactSearch", "title", "search", "folderView"]) == [
+                "compactSearch", "title", "folderView",
             ])
         #expect(
-            Self.sanitized(["search", "title", "compactSearch", "viewOptions"]) == ["search", "title", "viewOptions"])
+            Self.sanitized(["search", "title", "compactSearch", "folderView"]) == ["search", "title", "folderView"])
         #expect(ToolbarItems.paletteItems(excluding: Self.defaults).contains(.compactSearch))
-        let both: [ToolbarItemID] = [.title, .search, .compactSearch, .viewOptions]
+        let both: [ToolbarItemID] = [.title, .search, .compactSearch, .folderView]
         #expect(
-            ToolbarItems.replacingTheOtherSearch(both, previous: [.title, .search, .viewOptions])
-                == [.title, .compactSearch, .viewOptions])
+            ToolbarItems.replacingTheOtherSearch(both, previous: [.title, .search, .folderView])
+                == [.title, .compactSearch, .folderView])
         #expect(
-            ToolbarItems.replacingTheOtherSearch(both, previous: [.title, .compactSearch, .viewOptions])
-                == [.title, .search, .viewOptions])
+            ToolbarItems.replacingTheOtherSearch(both, previous: [.title, .compactSearch, .folderView])
+                == [.title, .search, .folderView])
         #expect(ToolbarItems.replacingTheOtherSearch([.title, .search], previous: []) == [.title, .search])
     }
 

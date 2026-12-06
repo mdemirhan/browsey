@@ -16,7 +16,6 @@ public enum ToolbarItemID: String, Codable, CaseIterable, Sendable, Hashable {
     case title
     case clipboard
     case undoHistory
-    case viewOptions
     /// Folder View Options (View ▸ Folder View); on no toolbar until added.
     case folderView
     case search
@@ -79,7 +78,6 @@ extension ToolbarItems {
         ToolbarItemDefinition(id: .title, label: "Title", icon: nil, topRequired: true),
         ToolbarItemDefinition(id: .clipboard, label: "Clipboard", icon: .copy, highPriority: true),
         ToolbarItemDefinition(id: .undoHistory, label: "Undo History", icon: .undoHistory, highPriority: true),
-        ToolbarItemDefinition(id: .viewOptions, label: "View Options", icon: .viewOptions),
         ToolbarItemDefinition(id: .search, label: "Search", icon: .search, topRequired: true),
         // The same field, folded to its magnifier until it is used: it stands in for Search (`sanitizeTopItems`).
         ToolbarItemDefinition(id: .compactSearch, label: "Compact Search", icon: .search, highPriority: true),
@@ -182,7 +180,7 @@ extension ToolbarItems {
     /// The toolbar's items before it is customized. The Undo History button isn't one of them: it is there once it is
     /// added while customizing. The View Mode Menu rather than the switch, and spaces that make each group a pill of
     /// its own: the folder tree, going about with the title and the clipboard, the view and its order, the search field,
-    /// and the view's options with the panels.
+    /// and the panes and panels.
     public static let defaultTopItems: [ToolbarItemID] = [
         .folderTree,
         .topSeparator,
@@ -197,7 +195,6 @@ extension ToolbarItems {
         .filters,
         .search,
         .topSeparator,
-        .viewOptions,
         .twoPanes,
         .infoPanel,
     ]
@@ -210,7 +207,7 @@ extension ToolbarItems {
     static let paletteOrder: [ToolbarItemID] = [
         .back, .forward, .up, .goToFolder, .refresh, .newTab,
         .title,
-        .view, .viewMenu, .sort, .groupBy, .foldersFirst, .hidden, .viewOptions, .folderView,
+        .view, .viewMenu, .sort, .groupBy, .foldersFirst, .hidden, .folderView,
         .search, .compactSearch, .filters,
         .folderTree, .folderTreeOptions, .twoPanes, .duplicatePane, .infoPanel,
         .openSelection, .quickLook, .editSelection, .share,

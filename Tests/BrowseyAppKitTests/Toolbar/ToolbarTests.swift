@@ -99,7 +99,7 @@ extension ExplorerWindowlessTests {
             #expect(
                 toolbar.rowKeys == [
                     "folderTree", "topSeparator", "back", "forward", "title", "topSeparator", "viewMenu", "sort",
-                    "topSeparator", "filters", "search", "topSeparator", "viewOptions", "twoPanes", "infoPanel",
+                    "topSeparator", "filters", "search", "topSeparator", "twoPanes", "infoPanel",
                 ])
             // One system item per command; a space is the system's.
             #expect(toolbar.toolbar.items.first?.itemIdentifier == .sidebarTrackingSeparator)
@@ -109,9 +109,9 @@ extension ExplorerWindowlessTests {
             #expect(toolbar.item(.back)?.view === toolbar.button(.back))
 
             // A saved order is drawn as saved, wherever the required items are; a missing required item is added, and
-            // View Options isn't one.
-            setItems(tab, [.viewOptions, .title, .back, .search], harness)
-            #expect(toolbar.rowKeys == ["viewOptions", "title", "back", "search"])
+            // Two Panes isn't one.
+            setItems(tab, [.twoPanes, .title, .back, .search], harness)
+            #expect(toolbar.rowKeys == ["twoPanes", "title", "back", "search"])
             setItems(tab, [.back], harness)
             #expect(toolbar.rowKeys == ["back", "title", "search"])
 
@@ -138,7 +138,7 @@ extension ExplorerWindowlessTests {
             tab.services.clipboard.set(
                 ClipboardRules.set(.copy, ["/a", "/b"], capturedAt: "1"), from: nil)
             toolbar.reload()
-            for id: ToolbarItemID in [.sort, .theme, .clipboard, .viewOptions, .back] {
+            for id: ToolbarItemID in [.sort, .theme, .clipboard, .twoPanes, .back] {
                 let button = try #require(toolbar.button(id), "no \(id)")
                 let before = button.tooltipWrites
                 toolbar.refreshStates()
@@ -156,7 +156,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let toolbar = tab.explorerToolbar
             let saved: [ToolbarItemID] = [
-                .topSeparator, .back, .topSeparator, .topSeparator, .title, .clipboard, .viewOptions, .search,
+                .topSeparator, .back, .topSeparator, .topSeparator, .title, .clipboard, .folderView, .search,
                 .topSeparator,
             ]
             setItems(tab, saved, harness)
@@ -185,7 +185,7 @@ extension ExplorerWindowlessTests {
             window.setContentSize(NSSize(width: 1400, height: 500))
             setItems(
                 tab,
-                [.back, .clipboard, .forward, .title, .up, .view, .sort, .refresh, .search, .viewOptions, .hidden],
+                [.back, .clipboard, .forward, .title, .up, .view, .sort, .refresh, .search, .folderView, .hidden],
                 harness)
             let toolbar = tab.explorerToolbar
             func view(_ id: ToolbarItemID) -> NSView? {
@@ -203,7 +203,7 @@ extension ExplorerWindowlessTests {
                 Set(ToolbarItemID.allCases.filter { id in view(id)?.isDescendant(of: platter) == true })
             }
             let expected: Set<Set<ToolbarItemID>> = [
-                [.back, .forward], [.up], [.view], [.sort, .refresh], [.search], [.viewOptions, .hidden],
+                [.back, .forward], [.up], [.view], [.sort, .refresh], [.search], [.folderView, .hidden],
             ]
             #expect(Set(held) == expected)
             await harness.close()
@@ -248,7 +248,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let window = try #require(tab.window)
             window.setContentSize(NSSize(width: 1400, height: 500))
-            setItems(tab, [.back, .forward, .title, .view, .sort, .refresh, .search, .viewOptions], harness)
+            setItems(tab, [.back, .forward, .title, .view, .sort, .refresh, .search, .folderView], harness)
             let toolbar = tab.explorerToolbar
             let frameView = try #require(window.contentView?.superview)
             frameView.layoutSubtreeIfNeeded()
@@ -522,8 +522,29 @@ extension ExplorerWindowlessTests {
             #expect(button.iconName == .details && button.tooltip == "View as List")
             #expect(button.accessibilityRole() == .menuButton)
             _ = button.accessibilityPerformPress()
-            #expect(titles(menu) == ["Icons", "List", "Compact List", "Preview Grid", "Preview Rows", "Viewer"])
+            // The List has no options of its own: under the views, which files show and the folder's view.
+            #expect(
+                titles(menu) == [
+                    "Icons", "List", "Compact List", "Preview Grid", "Preview Rows", "Viewer", "-", "Hidden Files",
+                    "Folder View",
+                ])
             #expect(menu?.items.filter { $0.checked == true }.map(\.title) == ["List"])
+            #expect(
+                menu?.items.first { $0.title == "Hidden Files" }?.key
+                    == ShortcutDisplay.defaults.written(.toggleHiddenFiles).flatMap(MenuKeyEquivalent.parse))
+            // Folder View opens View ▸ Folder View's items, as the list's right-click menu does.
+            let folderView = try #require(menu?.items.first { $0.title == "Folder View" }?.submenu)
+            #expect(
+                folderView.map(\.title) == [
+                    "Remember View for This Folder", "Update Folder View", "Revert to Saved View", "",
+                    "Folder View Options…", "", "Reset Folder View", "Manage Folder Views…",
+                ])
+            // Nothing is changed in the folder's view: Update is dimmed.
+            #expect(folderView.first { $0.title == "Update Folder View" }?.enabled == false)
+            let hidden = tab.viewState.includeHidden
+            choose("Hidden Files")
+            #expect(await waitUntil { tab.viewState.includeHidden != hidden })
+            _ = button.accessibilityPerformPress()
             #expect(
                 menu?.items.first?.key
                     == ShortcutDisplay.defaults.written(.viewAsIcons).flatMap(MenuKeyEquivalent.parse))
@@ -550,6 +571,8 @@ extension ExplorerWindowlessTests {
                     .allSatisfy(titles.contains),
                 "\(titles)")
             #expect(!titles.contains("Layout"))
+            // In every view, the same last group.
+            #expect(titles.suffix(3) == ["", "Hidden Files", "Folder View"], "\(titles)")
             // Pressed again, the button closes its menu.
             _ = button.accessibilityPerformPress()
             #expect(menu == nil)
@@ -559,7 +582,10 @@ extension ExplorerWindowlessTests {
             #expect(entry.title == "View Mode")
             #expect(
                 entry.submenu?.items.map(\.title)
-                    == ["as Icons", "as List", "as Compact List", "as Preview Grid", "as Preview Rows", "as Viewer"])
+                    == [
+                        "as Icons", "as List", "as Compact List", "as Preview Grid", "as Preview Rows", "as Viewer", "",
+                        "Hidden Files",
+                    ])
             await harness.close()
         }
 
@@ -733,34 +759,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        @Test func listsTheViewOptionsAndSortsFromTheSortMenu() async throws {
+        @Test func sortsAndPutsFoldersFirstFromTheSortMenu() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
-            _ = button(tab, .viewOptions)?.accessibilityPerformPress()
-            #expect(
-                titles(menu) == [
-                    "Folders First", "Hidden Files", "Folder View", "-", "Info Panel", "-", "Customize Toolbar…",
-                ])
-            #expect(
-                menu?.items.first?.key
-                    == ShortcutDisplay.defaults.written(.toggleFoldersFirst).flatMap(MenuKeyEquivalent.parse))
-            // Folder View opens View ▸ Folder View's items, as the list's right-click menu does.
-            let folderView = try #require(menu?.items.first { $0.title == "Folder View" }?.submenu)
-            #expect(
-                folderView.map(\.title) == [
-                    "Remember View for This Folder", "Update Folder View", "Revert to Saved View", "",
-                    "Folder View Options…", "", "Reset Folder View", "Manage Folder Views…",
-                ])
-            // Nothing is changed in the folder's view: Update is dimmed.
-            #expect(folderView.first { $0.title == "Update Folder View" }?.enabled == false)
-            // Escape closes it.
-            key(53, "\u{1b}", in: tab.window)
-            #expect(menu == nil)
-            let infoPanelOpen = tab.panels.propertiesOpen
-            _ = button(tab, .viewOptions)?.accessibilityPerformPress()
-            choose("Info Panel")
-            #expect(await waitUntil { tab.panels.propertiesOpen != infoPanelOpen })
-
             let sort = try #require(button(tab, .sort))
             #expect(sort.tooltip == "Sort By: Name, Ascending")
             _ = sort.accessibilityPerformPress()
@@ -770,9 +771,17 @@ extension ExplorerWindowlessTests {
                     "Size", "Kind", "Category",
                     "Tags", "-",
                     "Ascending",
-                    "Descending", "-", "Group By: None",
+                    "Descending", "-", "Folders First", "Group By: None",
                 ])
             #expect(menu?.nsMenu.minimumWidth == 200)
+            #expect(
+                menu?.items.first { $0.title == "Folders First" }?.key
+                    == ShortcutDisplay.defaults.written(.toggleFoldersFirst).flatMap(MenuKeyEquivalent.parse))
+            let foldersFirst = tab.viewState.foldersFirst
+            #expect(menu?.items.first { $0.title == "Folders First" }?.checked == foldersFirst)
+            choose("Folders First")
+            #expect(await waitUntil { tab.viewState.foldersFirst != foldersFirst })
+            _ = sort.accessibilityPerformPress()
             choose("Size")
             // A new Size order starts descending.
             #expect(tab.viewState.sortBy == .size && tab.viewState.sortDirection == .desc)

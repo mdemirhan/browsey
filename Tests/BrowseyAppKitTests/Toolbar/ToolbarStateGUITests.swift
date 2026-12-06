@@ -112,7 +112,7 @@ extension ExplorerWindowGUITests.ToolbarGUITests {
         let tab = try await harness.open()
         let window = try #require(tab.window)
         setItems(
-            tab, [.folderTree, .back, .forward, .title, .view, .sort, .search, .viewOptions, .hidden, .up, .newTab],
+            tab, [.folderTree, .back, .forward, .title, .view, .sort, .search, .folderView, .hidden, .up, .newTab],
             harness)
         window.setContentSize(MainWindowController.minimumSize)
         harness.layout(tab)
@@ -144,7 +144,7 @@ extension ExplorerWindowGUITests.ToolbarGUITests {
         setItems(
             tab,
             [
-                .folderTree, .back, .forward, .refresh, .title, .newFolder, .view, .viewOptions, .search, .up,
+                .folderTree, .back, .forward, .refresh, .title, .newFolder, .view, .folderView, .search, .up,
                 .hidden, .newTab, .infoPanel,
             ], harness)
         let title = try #require(toolbar.titleView)
@@ -208,7 +208,7 @@ extension ExplorerWindowGUITests.ToolbarGUITests {
         setItems(
             tab,
             [
-                .folderTree, .back, .forward, .refresh, .title, .newFolder, .view, .viewOptions, .search, .up,
+                .folderTree, .back, .forward, .refresh, .title, .newFolder, .view, .folderView, .search, .up,
                 .hidden, .newTab, .infoPanel,
             ], harness)
         let title = try #require(toolbar.titleView)

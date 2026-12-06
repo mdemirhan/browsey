@@ -355,7 +355,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         let panels = context.panels
         if let button = views[id] as? ToolbarButton {
             // Set once: the items whose tooltip says their state set it below.
-            if ![.viewMenu, .sort, .groupBy, .viewOptions, .folderTreeOptions, .theme, .clipboard].contains(id) {
+            if ![.viewMenu, .sort, .groupBy, .folderTreeOptions, .theme, .clipboard].contains(id) {
                 button.tooltip = Tooltips.toolbarItemTooltip(itemID: id, state: tooltipState, shortcuts: shortcuts)
             }
             switch id {
@@ -394,7 +394,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
                 button.isEnabled = canPerform(.groupByNone)
                 button.isOn = grouped != .none
                 button.tooltip = "Group By: \(grouped.title)"
-            case .viewOptions: button.tooltip = "View Options"
             case .folderTreeOptions: button.tooltip = "Folder Tree Options"
             case .theme:
                 let theme = context.preferences.theme
@@ -991,11 +990,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
                 guard let self, let button else { return }
                 self.toggleMenu(from: button) { self.groupByMenu(anchor: button) }
             }
-        case .viewOptions:
-            button.onClick = { [weak self, weak button] in
-                guard let self, let button else { return }
-                self.toggleMenu(from: button) { self.viewOptionsMenu(anchor: button) }
-            }
         case .folderTreeOptions:
             button.onClick = { [weak self, weak button] in
                 guard let self, let button else { return }
@@ -1058,7 +1052,6 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         case .viewMenu: "View Mode"
         case .sort: "Sort By"
         case .groupBy: "Group By"
-        case .viewOptions: "View Options"
         case .folderTreeOptions: "Folder Tree Options"
         case .foldersFirst: "Folders First"
         case .hidden: "Hidden Files"

@@ -90,6 +90,10 @@ extension ExplorerToolbar {
         guard let context else { return }
         let view = context.viewState
         let canRun = context.commandAvailability()
+        let shortcuts = shortcuts
+        func key(_ command: AppCommand) -> MenuKeyEquivalent? {
+            ShortcutCommandID(rawValue: command.rawValue).flatMap(shortcuts.written).flatMap(MenuKeyEquivalent.parse)
+        }
         let (current, sortDirection) = view.sortCommand
         var items = Self.sortRows.map { row in
             AppMenuItem(
@@ -107,9 +111,15 @@ extension ExplorerToolbar {
                         if direction != sortDirection { self?.context?.perform(current) }
                     }))
         }
-        // One last item for the groups, named for the grouping in use, so the menu stays short.
+        // Then how the list is arranged past its order: folders before files, and the groups, named for the grouping
+        // in use so the menu stays short.
         let grouped = context.searchRootPath != nil ? view.searchGroupBy : view.groupBy
         items.append(.separator)
+        items.append(
+            AppMenuItem(
+                title: "Folders First", key: key(.toggleFoldersFirst), checked: view.foldersFirst,
+                enabled: canRun(.toggleFoldersFirst),
+                action: { [weak self] in self?.context?.perform(.toggleFoldersFirst) }))
         items.append(AppMenuItem(title: "Group By: \(grouped.title)", submenu: groupByRows()))
         let menu = AppMenu(
             items: items, identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item", minWidth: Self.sortMenuWidth)
@@ -138,7 +148,8 @@ extension ExplorerToolbar {
             + [.separator, row("Reverse Group Order", .reverseGroupOrder, checked: reversed)]
     }
 
-    /// The View Mode Menu's menu: the five views.
+    /// The View Mode Menu's menu: the six views, the options of the view on screen, then which files show and the
+    /// folder's view, the same in every view.
     func viewModeMenu(anchor: ToolbarButton) {
         guard let context else { return }
         let view = context.viewState
@@ -154,8 +165,19 @@ extension ExplorerToolbar {
                 title: mode.menuName, key: key(command), checked: shown == mode,
                 action: { [weak self] in self?.context?.perform(command) })
         }
+        let canRun = context.commandAvailability()
+        let folder: [AppMenuItem] = [
+            .separator,
+            AppMenuItem(
+                title: "Hidden Files", key: key(.toggleHiddenFiles), checked: view.includeHidden,
+                enabled: canRun(.toggleHiddenFiles),
+                action: { [weak self] in self?.context?.perform(.toggleHiddenFiles) }),
+            // View ▸ Folder View, as the list's right-click menu has it.
+            AppMenuItem(title: "Folder View", submenu: folderViewRows()),
+        ]
         let menu = AppMenu(
-            items: items + viewOptionRows(for: shown), identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item")
+            items: items + viewOptionRows(for: shown) + folder, identifier: "toolbarMenu",
+            rowIdentifier: "toolbarMenu.item")
         present(menu, from: anchor)
     }
 
@@ -205,37 +227,6 @@ extension ExplorerToolbar {
             items: groupByRows(), identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item",
             minWidth: Self.sortMenuWidth)
         present(menu, from: anchor)
-    }
-
-    func viewOptionsMenu(anchor: ToolbarButton) {
-        guard let context else { return }
-        let view = context.viewState
-        let shortcuts = shortcuts
-        func key(_ shortcut: ShortcutCommandID) -> MenuKeyEquivalent? {
-            shortcuts.written(shortcut).flatMap(MenuKeyEquivalent.parse)
-        }
-        let canRun = context.commandAvailability()
-        // An item that can't run now is dimmed, as the menu bar's: Folders First over search results.
-        func toggle(_ title: String, _ shortcut: ShortcutCommandID, _ on: Bool, _ command: AppCommand)
-            -> AppMenuItem
-        {
-            AppMenuItem(
-                title: title, key: key(shortcut), checked: on, enabled: canRun(command),
-                action: { [weak self] in self?.context?.perform(command) })
-        }
-        let items: [AppMenuItem] = [
-            toggle("Folders First", .toggleFoldersFirst, view.foldersFirst, .toggleFoldersFirst),
-            toggle("Hidden Files", .toggleHiddenFiles, view.includeHidden, .toggleHiddenFiles),
-            // View ▸ Folder View, as the list's right-click menu has it.
-            AppMenuItem(title: "Folder View", submenu: folderViewRows()),
-            .separator,
-            toggle("Info Panel", .toggleInfoPanel, context.infoPanelShown, .toggleInfoPanel),
-            .separator,
-            AppMenuItem(
-                title: "Customize Toolbar…", key: key(.customizeToolbar),
-                action: { [weak self] in self?.context?.perform(.customizeToolbar) }),
-        ]
-        present(AppMenu(items: items, identifier: "toolbarMenu", rowIdentifier: "toolbarMenu.item"), from: anchor)
     }
 
     /// View ▸ Folder Tree's items: the tree's options, by group.
@@ -345,13 +336,20 @@ extension ExplorerToolbar {
                 "Enclosing Folder", enabled: ExplorerTabs.parentDirectoryPath(context.shownFolderPath) != nil
             ) { [weak self] in self?.context?.goToParentFolder() }
         case .view, .viewMenu:
-            return submenu(
-                ToolbarItems.definition(.view).label,
-                ExplorerViewMode.menuOrder.map { mode in
-                    // The view on screen: search results show in one of their own (`shownViewMode`).
-                    let shown = context.searchRootPath != nil ? view.searchViewMode : view.viewMode
-                    return overflowItem("as \(mode.menuName)", checked: shown == mode, run: run(Self.viewCommand(mode)))
-                })
+            // The view on screen: search results show in one of their own (`shownViewMode`).
+            let shown = context.searchRootPath != nil ? view.searchViewMode : view.viewMode
+            let views = ExplorerViewMode.menuOrder.map { mode in
+                overflowItem("as \(mode.menuName)", checked: shown == mode, run: run(Self.viewCommand(mode)))
+            }
+            // The View Mode Menu has Hidden Files under the views, and so does its entry.
+            let hidden =
+                id == .viewMenu
+                ? [
+                    .separator(),
+                    overflowItem("Hidden Files", checked: view.includeHidden, run: run(.toggleHiddenFiles)),
+                ]
+                : []
+            return submenu(ToolbarItems.definition(.view).label, views + hidden)
         case .sort:
             let current = view.sortCommand.command
             let can = canPerform ?? context.commandAvailability()
@@ -362,7 +360,12 @@ extension ExplorerToolbar {
                         [weak self] in
                         if row.command != current { self?.context?.perform(row.command) }
                     }
-                })
+                } + [
+                    .separator(),
+                    overflowItem(
+                        "Folders First", checked: view.foldersFirst, enabled: can(.toggleFoldersFirst),
+                        run: run(.toggleFoldersFirst)),
+                ])
         case .groupBy:
             let searching = context.searchRootPath != nil
             let grouped = searching ? view.searchGroupBy : view.groupBy
@@ -393,18 +396,6 @@ extension ExplorerToolbar {
                 }
             }
             return submenu(ToolbarItems.definition(id).label, items)
-        case .viewOptions:
-            let can = canPerform ?? context.commandAvailability()
-            return submenu(
-                ToolbarItems.definition(id).label,
-                [
-                    overflowItem(
-                        "Folders First", checked: view.foldersFirst, enabled: can(.toggleFoldersFirst),
-                        run: run(.toggleFoldersFirst)),
-                    overflowItem("Hidden Files", checked: view.includeHidden, run: run(.toggleHiddenFiles)),
-                    overflowItem("Info Panel", checked: context.infoPanelShown, run: run(.toggleInfoPanel)),
-                    overflowItem("Customize Toolbar…", run: run(.customizeToolbar)),
-                ])
         case .foldersFirst:
             let can = canPerform ?? context.commandAvailability()
             return overflowItem(

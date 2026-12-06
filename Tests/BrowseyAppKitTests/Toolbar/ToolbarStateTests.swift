@@ -26,14 +26,14 @@ extension ExplorerWindowlessTests.ToolbarTests {
         let harness = try ExplorerHarness.windowless()
         let tab = try await harness.open()
         setItems(
-            tab, [.folderTree, .back, .forward, .title, .view, .sort, .search, .viewOptions, .infoPanel, .theme],
+            tab, [.folderTree, .back, .forward, .title, .view, .sort, .search, .folderView, .infoPanel, .theme],
             harness)
         let sort = try #require(button(tab, .sort))
 
         // The items change: the Sort menu goes with them.
         _ = sort.accessibilityPerformPress()
         #expect(menu != nil)
-        setItems(tab, [.sort, .back, .title, .search, .viewOptions], harness)
+        setItems(tab, [.sort, .back, .title, .search, .folderView], harness)
         #expect(menu == nil)
         await harness.close()
     }
