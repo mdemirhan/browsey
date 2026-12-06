@@ -14,6 +14,8 @@ source scripts/lib/path-readbacks.sh
 source scripts/lib/old-name.sh
 # shellcheck source=lib/test-lock.sh
 source scripts/lib/test-lock.sh
+# shellcheck source=lib/affected-tests.sh
+source scripts/lib/affected-tests.sh
 
 # One test run at a time on this Mac, from any checkout or worktree (scripts/lib/test-lock.sh): the tests wait for the
 # lock, once the build is done. The build and the lints don't hold it, so another run's tests aren't kept waiting for a
@@ -141,57 +143,37 @@ changed_files() {
     } 2>/dev/null | sort -u
 }
 
-# The test bundles that can see the files on stdin, one line of names: "all", or "none". A bundle links only the targets
-# below it (BrowseyFoundation, BrowseyFileSystem, BrowseyOperations, BrowseyAppKit), so a change reaches its target's bundle and those above.
-# What isn't known to reach only some bundles reaches them all: the Golden files and scripts/ are read by the tests.
-affected_bundles() {
-    local all=0 foundation=0 fileSystem=0 operations=0 appKit=0 file names=""
-    while IFS= read -r file; do
-        case "$file" in
-        Sources/BrowseyOperations/*) operations=1 appKit=1 ;;
-        Sources/BrowseyFileSystem/*) fileSystem=1 operations=1 appKit=1 ;;
-        Sources/BrowseyAppKit/* | Sources/Browsey/*) appKit=1 ;;
-        Tests/BrowseyFoundationTests/*) foundation=1 ;;
-        Tests/BrowseyFileSystemTests/*) fileSystem=1 ;;
-        Tests/BrowseyOperationsTests/*) operations=1 ;;
-        Tests/BrowseyAppKitTests/*) appKit=1 ;;
-        Sources/* | Tests/*) all=1 ;;
-        docs/* | *.md) ;;
-        *) all=1 ;;
-        esac
-    done
-    if [ "$all" = 1 ]; then
-        echo all
-        return
-    fi
-    [ "$foundation" = 1 ] && names="$names BrowseyFoundationTests"
-    [ "$fileSystem" = 1 ] && names="$names BrowseyFileSystemTests"
-    [ "$operations" = 1 ] && names="$names BrowseyOperationsTests"
-    [ "$appKit" = 1 ] && names="$names BrowseyAppKitTests"
-    echo "${names:- none}" | cut -c2-
-}
-
-# Empty runs every bundle.
+# Empty runs every bundle; otherwise the bundles to run, or "none". An --affected run runs, in each, the suites the
+# change can reach (scripts/lib/affected-tests.sh), listed in `affected_list`: "<bundle> <suite>" a line, or
+# "<bundle> all".
 bundles=""
+affected_list="$logs/affected-suites.txt"
+# The filter each bundle runs with once it is built, none for a bundle run whole (`choose_suites`).
+affected_filters="$logs/affected-filters.txt"
+: >"$affected_filters"
 if [ "$affected" = 1 ]; then
     changed="$(changed_files)"
     if ! git rev-parse --verify -q 'HEAD~1^{commit}' >/dev/null; then
         # No commit before this one to compare with: what changed can't be told, so all of it runs, the format lint
         # included.
-        bundles=all
         affected=0
         echo "affected: all (no previous commit to compare with)" >>"$out"
     elif [ -z "$changed" ]; then
         # Nothing to go by (an empty commit, nothing changed since): a run that checked nothing would pass, so all of
         # it runs, the format lint included.
-        bundles=all
         affected=0
         echo "affected: all (no file changed since the previous commit)" >>"$out"
     else
-        bundles="$(echo "$changed" | affected_bundles)"
-        echo "affected: $bundles" >>"$out"
+        echo "$changed" | affected_suites >"$affected_list"
+        bundles="$(awk '{ print $1 }' "$affected_list" | sort -u | tr '\n' ' ' | sed 's/ $//')"
+        if [ -z "$bundles" ]; then
+            bundles=none
+            echo "affected: none" >>"$out"
+        elif [ "$(awk '$2 == "all"' "$affected_list" | wc -l | tr -d ' ')" = "$(echo $affected_bundles_order | wc -w | tr -d ' ')" ]; then
+            bundles=""
+            echo "affected: all" >>"$out"
+        fi
     fi
-    [ "$bundles" = all ] && bundles=""
 fi
 
 # The app and the tests in one build, which fails on a warning. A build reports the warnings only of the files it
@@ -230,12 +212,13 @@ windowless_processes="${BROWSEY_WINDOWLESS_PROCESSES:-$(default_windowless_proce
 windowless_times="$logs/windowless-times.txt"
 
 # The windowless suites in `windowless_processes` groups of about the same time each, one filter a line. A suite with
-# no time yet counts as its tests at the others' average.
+# no time yet counts as its tests at the others' average. An --affected run groups only the suites with a test its filter
+# takes, each run whole.
 windowless_groups() {
     run_bundle BrowseyAppKitTests --list-tests 2>/dev/null |
-        awk -F/ -v times="$windowless_times" '
+        awk -F/ -v times="$windowless_times" -v chosen="$(bundle_filter BrowseyAppKitTests)" '
             BEGIN { while ((getline line < times) > 0) { split(line, f, " "); seconds[f[2]] = f[1] } }
-            $1 == "BrowseyAppKitTests.ExplorerWindowlessTests" && NF > 2 { count[$2]++ }
+            $1 == "BrowseyAppKitTests.ExplorerWindowlessTests" && NF > 2 && (chosen == "" || $0 ~ chosen) { count[$2]++ }
             END {
                 for (suite in count) if (suite in seconds) { known += seconds[suite]; tests += count[suite] }
                 average = tests ? known / tests : 1
@@ -248,14 +231,25 @@ windowless_groups() {
             END { for (i = 0; i < n; i++) if (names[i] != "") print "ExplorerWindowlessTests/(" names[i] ")/" }'
 }
 
-# record_windowless_times <dir>: each suite's time, from the results file of each windowless process there.
+# record_windowless_times <dir>: each suite's time, from the results file of each windowless process there; a suite that
+# didn't run (an --affected run) keeps the time it had.
 record_windowless_times() {
     awk '/<testcase / {
             split($0, f, "\"")
             split(f[2], names, ".")
             seconds[names[3]] += f[6]
         }
-        END { for (name in seconds) print seconds[name], name }' "$1"/BrowseyAppKitTests-windowless-*.xml >"$windowless_times"
+        END { for (name in seconds) print seconds[name], name }' "$1"/BrowseyAppKitTests-windowless-*.xml >"$windowless_times.new"
+    { cat "$windowless_times.new"; cat "$windowless_times" 2>/dev/null; } | awk '!seen[$2]++' >"$windowless_times.kept"
+    mv "$windowless_times.kept" "$windowless_times"
+    rm -f "$windowless_times.new"
+}
+
+# bundle_filter <bundle> [others|windowless]: the filter an --affected run gives the bundle, none for one run whole; or
+# how many tests it takes outside the windowless suites, or in them (empty for one run whole).
+bundle_filter() {
+    awk -v b="$1" -v what="${2-filter}" '
+        $1 == b { print what == "others" ? $3 : what == "windowless" ? $4 : $2 }' "$affected_filters" 2>/dev/null
 }
 
 # run_bundle <test target> <testing helper options...>: one test bundle in a process of its own, as `swift test` runs
@@ -349,13 +343,25 @@ full_tests() {
         fi
         pids[$1]=""
     }
-    i=0
-    if selected BrowseyAppKitTests; then
+    # with_filter <bundle> <testing helper options...>: the options, and the bundle's filter in an --affected run.
+    with_filter() {
+        local filter
+        filter="$(bundle_filter "$1")"
+        shift
+        if [ -n "$filter" ]; then
+            "$@" --filter "$filter"
+        else
+            "$@"
+        fi
+    }
+    local windowless=0
+    # An --affected run whose filter takes none of the windowless suites (or none outside them) starts no process for them.
+    if selected BrowseyAppKitTests && [ "$(bundle_filter BrowseyAppKitTests windowless)" != 0 ]; then
         while IFS= read -r group; do
-            i=$((i + 1))
-            start "BrowseyAppKitTests-windowless-$i" BrowseyAppKitTests --filter "$group"
+            windowless=$((windowless + 1))
+            start "BrowseyAppKitTests-windowless-$windowless" BrowseyAppKitTests --filter "$group"
         done < <(windowless_groups)
-        if [ "$i" -eq 0 ]; then
+        if [ "$windowless" -eq 0 ]; then
             echo "scripts/ci.sh: no windowless suites found (failed)"
             return 1
         fi
@@ -363,20 +369,22 @@ full_tests() {
     # BrowseyFoundationTests first, beside the windowless processes only (about a core each): run beside every bundle at
     # once, the run was no faster.
     if selected BrowseyFoundationTests; then
-        start BrowseyFoundationTests BrowseyFoundationTests
+        with_filter BrowseyFoundationTests start BrowseyFoundationTests BrowseyFoundationTests
         finish $((${#pids[@]} - 1))
     fi
-    selected BrowseyAppKitTests && start BrowseyAppKitTests BrowseyAppKitTests --skip 'ExplorerWindowlessTests/'
-    selected BrowseyOperationsTests && start BrowseyOperationsTests BrowseyOperationsTests
+    if selected BrowseyAppKitTests && [ "$(bundle_filter BrowseyAppKitTests others)" != 0 ]; then
+        with_filter BrowseyAppKitTests start BrowseyAppKitTests BrowseyAppKitTests --skip 'ExplorerWindowlessTests/'
+    fi
+    selected BrowseyOperationsTests && with_filter BrowseyOperationsTests start BrowseyOperationsTests BrowseyOperationsTests
     for i in "${!pids[@]}"; do finish "$i"; done
     # BrowseyFileSystemTests last, with nothing beside it: its folder watches and disk images wait on the system's own daemons,
     # which fall seconds behind on a Mac kept busy by the others.
     if selected BrowseyFileSystemTests; then
-        start BrowseyFileSystemTests BrowseyFileSystemTests
+        with_filter BrowseyFileSystemTests start BrowseyFileSystemTests BrowseyFileSystemTests
         finish $((${#pids[@]} - 1))
     fi
     stop_following
-    selected BrowseyAppKitTests && record_windowless_times "$dir"
+    [ "$windowless" -gt 0 ] && record_windowless_times "$dir"
     for name in "${names[@]}"; do
         echo "== $name"
         cat "$dir/$name.log"
@@ -434,6 +442,45 @@ locked() {
     with_test_lock "scripts/ci.sh${ci_args:+ $ci_args}" bash -c 'date +%s >"$0"; exec "$@"' "$lock_taken" "$@"
 }
 
+# choose_suites: once the tests are built, each bundle `affected_list` names gets its filter in `affected_filters`, with
+# how many of its tests the filter takes outside the windowless suites and in them: "<bundle> <filter> <others>
+# <windowless>". A bundle the filter takes no test of doesn't run, and one that can't list its tests runs whole. The
+# summary says what runs.
+choose_suites() {
+    local bundle filter listed others windowless kept="" said=""
+    for bundle in $bundles; do
+        if grep -qx "$bundle all" "$affected_list"; then
+            kept="$kept $bundle"
+            said="$said, $bundle (all)"
+            continue
+        fi
+        # shellcheck disable=SC2046 # one suite a word
+        filter="$(suite_filter $(awk -v b="$bundle" '$1 == b { print $2 }' "$affected_list"))"
+        if ! listed="$(run_bundle "$bundle" --list-tests 2>/dev/null)"; then
+            kept="$kept $bundle"
+            said="$said, $bundle (all: its tests couldn't be listed)"
+            continue
+        fi
+        listed="$(echo "$listed" | grep -E "$filter")"
+        [ -z "$listed" ] && continue
+        windowless="$(echo "$listed" | grep -c 'ExplorerWindowlessTests/')"
+        others="$(echo "$listed" | grep -vc 'ExplorerWindowlessTests/')"
+        echo "$bundle $filter $others $windowless" >>"$affected_filters"
+        kept="$kept $bundle"
+        said="$said, $bundle ($((others + windowless)) tests)"
+    done
+    bundles="${kept# }"
+    [ -z "$bundles" ] && bundles=none
+    if [ -n "$said" ]; then
+        echo "affected: ${said#, }; the suites chosen are in $affected_list" >>"$out"
+    else
+        echo "affected: none of the suites chosen has a test" >>"$out"
+    fi
+}
+if [ "$affected" = 1 ] && [ "$build_failed" = 0 ] && [ -n "$bundles" ] && [ "$bundles" != none ]; then
+    choose_suites
+fi
+
 tests_asked="$(date +%s)"
 # Whose run the tests wait for, where the run is watched: the step's own output goes to its log.
 if [ "$build_failed" = 0 ] && [ "$bundles" != none ] && [ "$no_lock" = 0 ] && ! test_lock_held "$lock"; then
@@ -454,9 +501,9 @@ elif [ "$bundles" = none ]; then
     : >"$logs/test.log"
     echo "PASS test (nothing affected)" >>"$out"
 else
-    export logs windowless_processes windowless_times bundles silent_alerts
-    export -f full_tests run_bundle watch_stalls windowless_groups record_windowless_times test_lines follow_tests \
-        stop_following
+    export logs windowless_processes windowless_times bundles silent_alerts affected_filters
+    export -f full_tests run_bundle watch_stalls windowless_groups record_windowless_times bundle_filter test_lines \
+        follow_tests stop_following
     step test "$test_failures" locked bash -c full_tests
 fi
 # The test step's time counts the wait for another run's tests: the summary says how much of it that was.

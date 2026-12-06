@@ -42,6 +42,11 @@ this file keeps why.
   On a long branch every module differs from `main`, so it ran everything every time.
   With no commit before HEAD, or nothing changed, everything runs.
   The format lint follows the same files.
+- **`scripts/ci.sh --affected` runs the test suites a change can reach, and a full run comes before a branch lands** (the owner, 2026-12-06).
+  A suite runs when its test file changed, is in the same area as a source file changed (`Sources/BrowseyAppKit/Sidebar`, `Tests/BrowseyAppKitTests/Sidebar`) in that module's bundle or one above it, is named after it, or names a type a changed file declares, leaving out the types more than a quarter of a bundle's test files name (`scripts/lib/affected-tests.sh`).
+  By test bundle, it ran everything for almost every change, a little over two minutes, as nearly every change reaches the app's bundle and its windowless suites; by area alone, it missed three in ten of the windowless suites the last 150 commits changed beside their code. With the types named, the 27 commits before this one would have run half of the windowless suites' time for a typical one, every one of them for seven (the test support, `Package.swift`), and missed two of the 268 suites they changed beside their code.
+  A file that isn't code (a page of the guide, `tools/capture/elements.json`) runs the test files that name it, its name or its folder, and everything only if none does.
+  What it misses is found by the full run before the branch lands, not by the people who use the app.
 - **A test run that matched no test fails**: `scripts/ci.sh --scope` and the release's tests of real windows (`scripts/lib/test-runs.sh`).
   A release refuses to run with `BROWSEY_NO_DISK_IMAGES` set.
 - **The accent tests run in full only in a release** (2026-11-22).

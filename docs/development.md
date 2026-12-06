@@ -24,11 +24,12 @@ Without that identity a build is signed ad hoc, which changes with every build, 
 ```bash
 scripts/ci.sh                      # the app and the tests built with zero warnings, the tests, format lint
 scripts/ci.sh --scope <filter>     # the same, with only the tests a swift test filter names
-scripts/ci.sh --affected           # the same, with only the bundles the last commit and uncommitted changes reach
+scripts/ci.sh --affected           # the same, with only the test suites the last commit and uncommitted changes reach
 scripts/ci.sh --full               # all of it built from clean, and the release app as well
 ```
 
 Each step prints one line, and the full logs are in `build/logs/`.
+`--affected` is the check while working; a branch gets a full run before it lands, which finds what the suites chosen missed.
 Only the tests wait for another test run on the Mac: the build and the lints go on meanwhile.
 
 Open issues are in [state/known-issues.md](state/known-issues.md) and [state/battery.md](state/battery.md).
