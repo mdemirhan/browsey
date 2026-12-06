@@ -83,8 +83,9 @@ final class ViewerImageView: NSScrollView {
         change()
     }
 
-    /// The room left around a fitted picture alone, or in Compare's half.
-    static let margin: CGFloat = 16
+    /// The room left around a fitted picture alone, or in Compare's half: the side that decides the fit comes this
+    /// close to the pane's edges, near what Capture One leaves (the owner, 2026-12-06; 16 until then).
+    static let margin: CGFloat = 6
     /// The room left around this one fitted: none for a picture among several, whose places have their gaps already
     /// and whose previews and icons fill theirs, so every item of a row stands on the same line.
     var fitMargin = ViewerImageView.margin {
