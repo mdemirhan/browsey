@@ -178,12 +178,12 @@ extension ExplorerWindowlessTests {
         @Test func aRawMacOSCantRenderShowsItsEmbeddedJPEG() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
-            let tab = try await tab(harness, last: "e.dng") {
+            let tab = try await tab(harness, last: "e.arw") {
                 try TestPictures.writeDNG(
                     width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300, make: "Unknown",
-                    to: harness.folder.appending("e.dng"))
+                    to: harness.folder.appending("e.arw"))
             }
-            let viewer = try open(real(harness, "e.dng"), in: tab)
+            let viewer = try open(real(harness, "e.arw"), in: tab)
             let slot = viewer.pictures.main
             #expect(await waitUntil { slot.badge == .unsupported }, "\(String(describing: slot.badge))")
             #expect(isRed(shownColor(slot)))

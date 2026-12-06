@@ -122,8 +122,9 @@ extension TestPictures {
 
     /// A DNG, `width` by `height`: a camera's RAW file, its data `raw`'s color as linear RGB (a LinearRaw DNG, which
     /// needs no demosaicing), with a JPEG of `embedded`'s color in it, `embeddedWidth` wide, as cameras put one in.
-    /// `camera`: the camera it says took it; "Unknown" for one macOS can't render, which writes no DNG tags. `xmp`: an XMP
-    /// packet of its own, as Lightroom writes a DNG's edits into it.
+    /// `make`: the camera's maker; "Unknown" writes no DNG tags, for a camera's own RAW (written as .arw, say) from a
+    /// camera macOS doesn't know yet, which ImageIO can't read. `xmp`: an XMP packet of its own, as Lightroom writes a
+    /// DNG's edits into it.
     public static func dng(
         width: Int, height: Int, raw: Color, embedded: Color, embeddedWidth: Int, make: String = "Browsey",
         model: String = "Test Camera", xmp: String? = nil
@@ -132,7 +133,30 @@ extension TestPictures {
         guard let preview = image(width: embeddedWidth, height: embeddedHeight, color: embedded),
             let jpeg = jpeg(preview)
         else { return nil }
-        var tiff = TIFFWriter()
+        let neutral: [(UInt32, UInt32)] = [(1, 1), (1, 1), (1, 1)]
+        // XYZ to linear sRGB under D65: the camera "sees" sRGB, so its data is the picture's color.
+        let matrix: [(Int32, Int32)] = [
+            (32406, 10000), (-15372, 10000), (-4986, 10000), (-9689, 10000), (18758, 10000), (415, 10000),
+            (557, 10000), (-2040, 10000), (10570, 10000),
+        ]
+        // The first IFD: the embedded JPEG's, with the camera's tags, pointing to the RAW's IFD.
+        func main(jpegOffset: Int, jpegCount: Int, rawIFDOffset: Int) -> [TIFFWriter.Entry] {
+            var main: [TIFFWriter.Entry] = [
+                .long(254, [1]), .long(256, [UInt32(embeddedWidth)]), .long(257, [UInt32(embeddedHeight)]),
+                .short(258, [8, 8, 8]), .short(259, [7]), .short(262, [6]), .ascii(271, make), .ascii(272, model),
+                .long(273, [UInt32(jpegOffset)]), .short(274, [1]), .short(277, [3]),
+                .long(278, [UInt32(embeddedHeight)]), .long(279, [UInt32(jpegCount)]),
+                .long(330, [UInt32(rawIFDOffset)]),
+            ]
+            if let xmp { main.append(.bytes(700, Array(xmp.utf8))) }
+            if make != "Unknown" {
+                main += [
+                    .bytes(50706, [1, 4, 0, 0]), .bytes(50707, [1, 1, 0, 0]), .ascii(50708, "\(make) \(model)"),
+                    .srational(50721, matrix), .rational(50728, neutral), .short(50778, [21]),
+                ]
+            }
+            return main
+        }
         // The RAW data: 16 bits a sample, three samples a pixel, linear.
         var pixels = Data(capacity: width * height * 6)
         let samples = [raw.red, raw.green, raw.blue].map { UInt16(($0 * 65535).rounded()) }
@@ -141,35 +165,24 @@ extension TestPictures {
             for sample in samples { row.append(contentsOf: withUnsafeBytes(of: sample.littleEndian, Array.init)) }
         }
         for _ in 0..<height { pixels.append(row) }
-        let rawOffset = tiff.append(pixels)
-        let jpegOffset = tiff.append(jpeg)
-        let neutral: [(UInt32, UInt32)] = [(1, 1), (1, 1), (1, 1)]
-        // XYZ to linear sRGB under D65: the camera "sees" sRGB, so its data is the picture's color.
-        let matrix: [(Int32, Int32)] = [
-            (32406, 10000), (-15372, 10000), (-4986, 10000), (-9689, 10000), (18758, 10000), (415, 10000),
-            (557, 10000), (-2040, 10000), (10570, 10000),
-        ]
-        let rawIFD: [TIFFWriter.Entry] = [
-            .long(254, [0]), .long(256, [UInt32(width)]), .long(257, [UInt32(height)]), .short(258, [16, 16, 16]),
-            .short(259, [1]), .short(262, [34892]), .long(273, [UInt32(rawOffset)]), .short(277, [3]),
-            .long(278, [UInt32(height)]), .long(279, [UInt32(pixels.count)]), .short(284, [1]),
-            .long(50717, [65535]),
-        ]
-        let rawIFDOffset = tiff.appendIFD(rawIFD, next: 0)
-        var main: [TIFFWriter.Entry] = [
-            .long(254, [1]), .long(256, [UInt32(embeddedWidth)]), .long(257, [UInt32(embeddedHeight)]),
-            .short(258, [8, 8, 8]), .short(259, [7]), .short(262, [6]), .ascii(271, make), .ascii(272, model),
-            .long(273, [UInt32(jpegOffset)]), .short(274, [1]), .short(277, [3]), .long(278, [UInt32(embeddedHeight)]),
-            .long(279, [UInt32(jpeg.count)]), .long(330, [UInt32(rawIFDOffset)]),
-        ]
-        if let xmp { main.append(.bytes(700, Array(xmp.utf8))) }
-        if make != "Unknown" {
-            main += [
-                .bytes(50706, [1, 4, 0, 0]), .bytes(50707, [1, 1, 0, 0]), .ascii(50708, "\(make) \(model)"),
-                .srational(50721, matrix), .rational(50728, neutral), .short(50778, [21]),
+        func rawIFD(rawOffset: Int) -> [TIFFWriter.Entry] {
+            [
+                .long(254, [0]), .long(256, [UInt32(width)]), .long(257, [UInt32(height)]), .short(258, [16, 16, 16]),
+                .short(259, [1]), .short(262, [34892]), .long(273, [UInt32(rawOffset)]), .short(277, [3]),
+                .long(278, [UInt32(height)]), .long(279, [UInt32(pixels.count)]), .short(284, [1]),
+                .long(50717, [65535]),
             ]
         }
-        tiff.finish(firstIFD: main)
+        // As cameras lay it out: the IFDs first, then the embedded JPEG, then the RAW data.
+        var tiff = TIFFWriter()
+        let mainPlace = tiff.reserveIFD(main(jpegOffset: 0, jpegCount: 0, rawIFDOffset: 0))
+        let rawPlace = tiff.reserveIFD(rawIFD(rawOffset: 0))
+        let jpegOffset = tiff.append(jpeg)
+        let rawOffset = tiff.append(pixels)
+        tiff.fillIFD(rawIFD(rawOffset: rawOffset), at: rawPlace, next: 0)
+        tiff.fillIFD(
+            main(jpegOffset: jpegOffset, jpegCount: jpeg.count, rawIFDOffset: rawPlace), at: mainPlace, next: 0)
+        tiff.pointHeader(at: mainPlace)
         return tiff.data
     }
 
@@ -201,7 +214,10 @@ extension TestPictures {
     }
 }
 
-/// A little-endian TIFF written in one pass: the data first, then the IFDs, the first one's place in the header.
+/// A little-endian TIFF laid out as cameras write one: the header, the IFDs, then the data. ImageIO reads an IFD a few
+/// hundred bytes at once, and where the file ended within them it gave the RAW rendered for its embedded JPEG: with the
+/// IFDs written last, after the data, whether it did hung on the length of their values, the camera's name among them
+/// (2026-12-06). A real camera's file ends with its data.
 private struct TIFFWriter {
     enum Entry {
         case short(UInt16, [UInt16])
@@ -245,11 +261,9 @@ private struct TIFFWriter {
         return offset
     }
 
-    /// Appends an IFD of `entries`, in their tags' order, with its larger values after it, and returns where it is.
-    mutating func appendIFD(_ entries: [Entry], next: UInt32) -> Int {
+    /// The bytes of an IFD of `entries` at `start`, in their tags' order, with its larger values after it.
+    static func ifd(_ entries: [Entry], at start: Int, next: UInt32) -> Data {
         let sorted = entries.sorted { $0.tag < $1.tag }
-        if data.count % 2 == 1 { data.append(0) }
-        let start = data.count
         let ifdSize = 2 + sorted.count * 12 + 4
         var values = Data()
         var ifd = Data()
@@ -267,14 +281,26 @@ private struct TIFFWriter {
             }
         }
         ifd.append(contentsOf: le(next))
-        data.append(ifd)
-        data.append(values)
+        return ifd + values
+    }
+
+    /// Keeps a place on a word's boundary for an IFD of `entries`, and returns where it is: `fillIFD` writes it there
+    /// once its offsets are known, with the same entries, whose values take the same room whatever they are.
+    mutating func reserveIFD(_ entries: [Entry]) -> Int {
+        if data.count % 2 == 1 { data.append(0) }
+        let start = data.count
+        data.append(Data(count: Self.ifd(entries, at: start, next: 0).count))
         return start
     }
 
-    /// Writes the first IFD and points the header at it.
-    mutating func finish(firstIFD: [Entry]) {
-        let offset = appendIFD(firstIFD, next: 0)
+    /// Writes an IFD of `entries` in the place `reserveIFD` kept for it.
+    mutating func fillIFD(_ entries: [Entry], at start: Int, next: UInt32) {
+        let ifd = Self.ifd(entries, at: start, next: next)
+        data.replaceSubrange(start..<(start + ifd.count), with: ifd)
+    }
+
+    /// Points the header at the first IFD.
+    mutating func pointHeader(at offset: Int) {
         data.replaceSubrange(4..<8, with: withUnsafeBytes(of: UInt32(offset).littleEndian, Array.init))
     }
 }
