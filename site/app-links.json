@@ -1,5 +1,5 @@
 {
-  "about": "The places in the guide the app links to: each Help topic's page (HelpSite.topicPages) and each section's place (HelpSection.guide, in Sources/FTFoundation/Help/HelpTopics.swift). site/build.ts fails if one is gone; HelpSiteTests checks the app links these and no others.",
+  "about": "The places in the guide the app links to: each Help topic's page (HelpSite.topicPages) and each section's place (HelpSection.guide, in Sources/BrowseyFoundation/Help/HelpTopics.swift). site/build.ts fails if one is gone; HelpSiteTests checks the app links these and no others.",
   "topics": {
     "navigation": "getting-started.html",
     "search": "finding-files.html",

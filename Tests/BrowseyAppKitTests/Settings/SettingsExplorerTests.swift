@@ -1,0 +1,86 @@
+import AppKit
+import BrowseyFoundation
+import Testing
+
+@testable import BrowseyAppKit
+
+extension ExplorerWindowlessTests {
+    @MainActor
+    @Suite struct SettingsExplorerTests {
+        private func pages(_ harness: ExplorerHarness) -> PageWindows {
+            let pages = PageWindows(model: AppearanceModel(), preferences: { harness.store.preferences() })
+            pages.presentsWindows = false
+            pages.loadPreferences = { harness.channel.preferences(for: nil) }
+            pages.updatePreferences = { change in harness.channel.update(from: nil) { $0.apply(change) } }
+            pages.settingsServices.missingApps = { _ in [] }
+            return pages
+        }
+
+        @Test func commandCommaTheMenuAndTheToolbarOpenSettingsInItsWindow() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pages = pages(harness)
+            // The toolbar's Settings button and the automation's openSettings send the command to the window.
+            tab.openSettings = { pages.openSettings() }
+            tab.perform(.openSettings)
+            let settings = try #require(pages.settingsWindow)
+            #expect(settings.activeTab == .general)
+            // File Trail › Settings… is ⌘, and opens the same window; Help opens in a window of its own.
+            let router = MenuCommandRouter()
+            let built = ApplicationMenuBuilder.build(target: router)
+            let item = built.menu.items.compactMap(\.submenu).flatMap(\.items).first {
+                $0.identifier?.rawValue == ApplicationMenuBuilder.settingsItemID
+            }
+            #expect(item?.keyEquivalent == ",")
+            #expect(item?.keyEquivalentModifierMask == .command)
+            let menu = MainMenu(windows: FakeWindowHost().windows)
+            menu.connect(
+                openSettings: { pages.openSettings() }, openHelp: { pages.openHelp(topic: $0) },
+                openWindowFor: { _ in },
+                openNewWindowFromFront: {})
+            menu.router.choose(itemID: ApplicationMenuBuilder.settingsItemID)
+            #expect(pages.settingsWindow === settings)
+            menu.router.onOpenHelp?(nil)
+            #expect(pages.helpWindow != nil)
+            pages.helpWindow?.close()
+            settings.close()
+            await harness.close()
+        }
+
+        @Test func whatSettingsChangesReachesTheExplorerWindow() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pages = pages(harness)
+            pages.openSettings(tab: .files)
+            let settings = try #require(pages.settingsWindow)
+            SettingsTestKit.layout(settings)
+            #expect(tab.preferences.diskImageOpensIn == .window)
+            try SettingsTestKit.control("Open disk images and archives in", SettingsPopup.self, in: settings)
+                .choose("tab")
+            #expect(tab.preferences.diskImageOpensIn == .tab)
+
+            settings.show(tab: .general)
+            let marks = try SettingsTestKit.control("Mark copied and cut items", SettingsSwitch.self, in: settings)
+            marks.press()
+            #expect(!tab.preferences.markClipboardItems)
+
+            // A key given in Settings runs its command in the window.
+            settings.show(tab: .shortcuts)
+            let view = try #require(settings.settingsView.page?.shortcuts)
+            let place = try #require(view.slotView(ShortcutSlot(id: .newFolder, index: 1)))
+            place.perform()
+            _ = place.record(SettingsTestKit.letter("j", [.command, .option], window: settings.window))
+            #expect(tab.content.shortcuts.commandByShortcut["Cmd+Option+J"] == .newFolder)
+
+            // A change made in the explorer window is shown in Settings.
+            settings.show(tab: .general)
+            harness.channel.update(from: tab.windowID) { $0.markClipboardItems = true }
+            pages.preferencesChanged(
+                harness.store.preferences(), PreferencesChange(keys: [.markClipboardItems], senderID: 1))
+            let shown = try SettingsTestKit.control("Mark copied and cut items", SettingsSwitch.self, in: settings)
+            #expect(shown.isOn)
+            settings.close()
+            await harness.close()
+        }
+    }
+}

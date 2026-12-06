@@ -91,7 +91,7 @@ The hand check of section F was done in a debug build driven by key presses and 
   The Views window says so in those words, not "the first five have keys", because a key can be removed or changed.
 - In the code, a tab view's per-pane folder-views choice is `FolderViewsChoice` (`.folderFirst`, `.tabViewFirst`, `.notUsed`), and what it leaves on a pane while active is a `TabViewOverride`.
 
-## The model (FTFoundation)
+## The model (BrowseyFoundation)
 
 ```swift
 /// A tab's settings, each only if kept; nil carries over from the tab.
@@ -338,8 +338,8 @@ Removed: `openWorkspace1`–`5`, `openWorkspace1InThisWindow`–`5`, `saveWorksp
 
 ## Removing workspaces
 
-`Workspace`, `Workspaces` (`Sources/FTFoundation/Workspaces/`), `ExplorerWindows+Workspaces.swift`, the Workspaces menu in `ApplicationMenuBuilder`, Settings → Browsing's list in `SettingsLists`, `PreferenceKey.workspaces` and its reading, their Help lines and palette exclusions, and the suites that test them (`WorkspacesTests`, `WorkspaceStateTests`, `WorkspaceWindowTests`, `WorkspacesInWindowTests`, `SettingsWorkspacesTests`) are replaced by the new code and suites.
-`WorkspaceView` and `WorkspaceSplit…` in `Sources/FTAppKit/Layout/` are the window's own layout and stay, with `WorkspaceTests` and `WorkspaceGUITests`.
+`Workspace`, `Workspaces` (`Sources/BrowseyFoundation/Workspaces/`), `ExplorerWindows+Workspaces.swift`, the Workspaces menu in `ApplicationMenuBuilder`, Settings → Browsing's list in `SettingsLists`, `PreferenceKey.workspaces` and its reading, their Help lines and palette exclusions, and the suites that test them (`WorkspacesTests`, `WorkspaceStateTests`, `WorkspaceWindowTests`, `WorkspacesInWindowTests`, `SettingsWorkspacesTests`) are replaced by the new code and suites.
+`WorkspaceView` and `WorkspaceSplit…` in `Sources/BrowseyAppKit/Layout/` are the window's own layout and stay, with `WorkspaceTests` and `WorkspaceGUITests`.
 The code that carries over (names, limits, gone folders, a held window, the notice) moves;
 it isn't written again.
 
@@ -376,7 +376,7 @@ The aim: every source a pane's setting can come from, every way an override star
 Most of it is pure and fast;
 the app-level tests use the windowless harness `FolderViewTests` and `WorkspacesInWindowTests` use today (`ExplorerHarness`).
 
-### A. The model (FTFoundation, pure)
+### A. The model (BrowseyFoundation, pure)
 
 - **Reading and writing**: every field round-trips;
   each optional field missing reads as "not kept";
@@ -412,7 +412,7 @@ the app-level tests use the windowless harness `FolderViewTests` and `Workspaces
 
 ### B. What a pane shows (the golden)
 
-`PaneViewResolution.shown` is checked against `Tests/Golden/view-resolution.json`, kept by hand as the goldens are ([decisions/code.md](../decisions/code.md), "Goldens are expected results kept by hand"), with bases and changes as in `Tests/FTTestSupport/GoldenChanges.swift`.
+`PaneViewResolution.shown` is checked against `Tests/Golden/view-resolution.json`, kept by hand as the goldens are ([decisions/code.md](../decisions/code.md), "Goldens are expected results kept by hand"), with bases and changes as in `Tests/BrowseyTestSupport/GoldenChanges.swift`.
 Each case names, for each of the six settings, the value shown and where it came from (pane, folder view, change on screen, tab view).
 
 The folder's view, the bases:
@@ -555,7 +555,7 @@ dimmed items while blocked or with no folder (`CommandAvailability`);
 the palette lists the views by name and excludes the slot commands (`CommandPaletteTests`, `CommandPaletteMenuTests`);
 `HelpContentTests`.
 
-### D. Real windows (`FILETRAIL_GUI_TESTS=1`, suites ending in `GUITests`)
+### D. Real windows (`BROWSEY_GUI_TESTS=1`, suites ending in `GUITests`)
 
 - The Tab View Options sheet keeps its height whatever View is chosen in each group, and with one or two panes.
 - The Window View Options sheet with 1 and with 25 tabs (it scrolls; its buttons stay in view).

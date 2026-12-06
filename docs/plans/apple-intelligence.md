@@ -11,14 +11,14 @@ its tests were not run after the parser's last rewrite, and `DescriptionParserTe
 It is not to be landed as it is.
 It holds:
 
-- **Search by description**, phase 1 below: `Sources/FTFoundation/Search/DescriptionParser.swift` (the parser), `DescribedSearch.swift` (`SearchFilters` and the parts a sentence is read into), `DescribedSearchReading.swift` (putting the model's labels together with what the parser read), `DescribedSearchText.swift` (the chips' wording, the "Not searched" line, the Settings status lines);
-  `Sources/FTAppKit/Intelligence/` (availability, and the model's reader with its instructions and schema);
-  `Sources/FTFileSystem/Search/DescribedItemCheck.swift` (per-item reads of dates, attributes and tags) and the search arguments of the time;
-  `Sources/FTAppKit/Content/Search/DescribedSearchView.swift` (the chips and the yellow line);
+- **Search by description**, phase 1 below: `Sources/BrowseyFoundation/Search/DescriptionParser.swift` (the parser), `DescribedSearch.swift` (`SearchFilters` and the parts a sentence is read into), `DescribedSearchReading.swift` (putting the model's labels together with what the parser read), `DescribedSearchText.swift` (the chips' wording, the "Not searched" line, the Settings status lines);
+  `Sources/BrowseyAppKit/Intelligence/` (availability, and the model's reader with its instructions and schema);
+  `Sources/BrowseyFileSystem/Search/DescribedItemCheck.swift` (per-item reads of dates, attributes and tags) and the search arguments of the time;
+  `Sources/BrowseyAppKit/Content/Search/DescribedSearchView.swift` (the chips and the yellow line);
   the session's reading in `SearchSession.swift`;
   the "Use Apple Intelligence" switch in Settings → General;
   Help, `features.md` and `privacy.md`.
-- **Tests**: `DescribedSearchTests`, `DescriptionParserTests`, `DescribedSearchArgsTests`, `DescribedSearchJudgeTests`, `DescribedSearchSessionTests` (with a stand-in for the model) and `DescribedSearchModelTests` (the real model, with `FILETRAIL_MODEL_TESTS=1`).
+- **Tests**: `DescribedSearchTests`, `DescriptionParserTests`, `DescribedSearchArgsTests`, `DescribedSearchJudgeTests`, `DescribedSearchSessionTests` (with a stand-in for the model) and `DescribedSearchModelTests` (the real model, with `BROWSEY_MODEL_TESTS=1`).
 - **The Rename sheet's preview listing every item**, not only the first 1,000: `BatchRenamePreviewView` measures a row's height once for each note, not each row (50,000 rows laid out in about 25 ms in a debug build), with its tests and the decision's wording.
   The owner asked for it (2026-11-24);
   it was set aside with the rest so search is the only work under way.

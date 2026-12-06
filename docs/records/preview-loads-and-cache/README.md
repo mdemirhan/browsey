@@ -1,8 +1,8 @@
 # The app's caches: how many previews at once, how much kept, and what was built (2026-11-28)
 
 Measured on an M4 Max (16 cores, 128 GB), in the owner's packed folders (`~/z-test-tmp`) in the Icons view, maximized,
-from switches in an optimized build with `DEBUG` defined (`FT_EXP_ICON_LOADS`, `FT_EXP_ICON_ENTRIES`,
-`FT_EXP_ICON_MB`; on the branch `claude/ql-loads`, never landed). Medians of three runs by turns unless said.
+from switches in an optimized build with `DEBUG` defined (`BROWSEY_EXP_ICON_LOADS`, `BROWSEY_EXP_ICON_ENTRIES`,
+`BROWSEY_EXP_ICON_MB`; on the branch `claude/ql-loads`, never landed). Medians of three runs by turns unless said.
 What was chosen and built is at the end, with the built policy measured against the one before.
 "Cold": Quick Look's cache emptied first (`qlmanage -r cache`). Memory is the app's peak resident size.
 
@@ -93,7 +93,7 @@ at once was measured above.
 
 ## Memory pressure, simulated
 
-`memory_pressure -S` needs root, so a switch in the measuring build (`FT_EXP_PRESSURE_AT`) told the app's listener a
+`memory_pressure -S` needs root, so a switch in the measuring build (`BROWSEY_EXP_PRESSURE_AT`) told the app's listener a
 warning and, ten seconds later, a critical one, after `5000-files` had been seen in the Icons view, the Compact List
 and the Previews view (the Compact List's row from a second run, in `1000-files`, that ended in it: a Compact List is
 told only while it is open):

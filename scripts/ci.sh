@@ -141,19 +141,19 @@ changed_files() {
 }
 
 # The test bundles that can see the files on stdin, one line of names: "all", or "none". A bundle links only the targets
-# below it (FTFoundation, FTFileSystem, FTOperations, FTAppKit), so a change reaches its target's bundle and those above.
+# below it (BrowseyFoundation, BrowseyFileSystem, BrowseyOperations, BrowseyAppKit), so a change reaches its target's bundle and those above.
 # What isn't known to reach only some bundles reaches them all: the Golden files and scripts/ are read by the tests.
 affected_bundles() {
     local all=0 foundation=0 fileSystem=0 operations=0 appKit=0 file names=""
     while IFS= read -r file; do
         case "$file" in
-        Sources/FTOperations/*) operations=1 appKit=1 ;;
-        Sources/FTFileSystem/*) fileSystem=1 operations=1 appKit=1 ;;
-        Sources/FTAppKit/* | Sources/FileTrail/*) appKit=1 ;;
-        Tests/FTFoundationTests/*) foundation=1 ;;
-        Tests/FTFileSystemTests/*) fileSystem=1 ;;
-        Tests/FTOperationsTests/*) operations=1 ;;
-        Tests/FTAppKitTests/*) appKit=1 ;;
+        Sources/BrowseyOperations/*) operations=1 appKit=1 ;;
+        Sources/BrowseyFileSystem/*) fileSystem=1 operations=1 appKit=1 ;;
+        Sources/BrowseyAppKit/* | Sources/Browsey/*) appKit=1 ;;
+        Tests/BrowseyFoundationTests/*) foundation=1 ;;
+        Tests/BrowseyFileSystemTests/*) fileSystem=1 ;;
+        Tests/BrowseyOperationsTests/*) operations=1 ;;
+        Tests/BrowseyAppKitTests/*) appKit=1 ;;
         Sources/* | Tests/*) all=1 ;;
         docs/* | *.md) ;;
         *) all=1 ;;
@@ -163,10 +163,10 @@ affected_bundles() {
         echo all
         return
     fi
-    [ "$foundation" = 1 ] && names="$names FTFoundationTests"
-    [ "$fileSystem" = 1 ] && names="$names FTFileSystemTests"
-    [ "$operations" = 1 ] && names="$names FTOperationsTests"
-    [ "$appKit" = 1 ] && names="$names FTAppKitTests"
+    [ "$foundation" = 1 ] && names="$names BrowseyFoundationTests"
+    [ "$fileSystem" = 1 ] && names="$names BrowseyFileSystemTests"
+    [ "$operations" = 1 ] && names="$names BrowseyOperationsTests"
+    [ "$appKit" = 1 ] && names="$names BrowseyAppKitTests"
     echo "${names:- none}" | cut -c2-
 }
 
@@ -212,14 +212,14 @@ build_all() {
 WARN_FAILS=1 step build 'error:|warning:' build_all
 build_failed="$failed"
 
-# The windowless explorer suites (FTAppKitTests' ExplorerWindowlessTests) spread over this many processes in a full
+# The windowless explorer suites (BrowseyAppKitTests' ExplorerWindowlessTests) spread over this many processes in a full
 # run, two for every three performance cores: each runs one test at a time, and is about a core while it does.
 default_windowless_processes() {
     local cores
     cores="$(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || sysctl -n hw.physicalcpu)"
     echo $((cores * 2 / 3 > 3 ? cores * 2 / 3 : 3))
 }
-windowless_processes="${FILETRAIL_WINDOWLESS_PROCESSES:-$(default_windowless_processes)}"
+windowless_processes="${BROWSEY_WINDOWLESS_PROCESSES:-$(default_windowless_processes)}"
 
 # Each windowless suite's seconds in the last run that had them, for the next run's groups. In build/, so a clean build
 # starts again from the number of tests.
@@ -228,10 +228,10 @@ windowless_times="$logs/windowless-times.txt"
 # The windowless suites in `windowless_processes` groups of about the same time each, one filter a line. A suite with
 # no time yet counts as its tests at the others' average.
 windowless_groups() {
-    run_bundle FTAppKitTests --list-tests 2>/dev/null |
+    run_bundle BrowseyAppKitTests --list-tests 2>/dev/null |
         awk -F/ -v times="$windowless_times" '
             BEGIN { while ((getline line < times) > 0) { split(line, f, " "); seconds[f[2]] = f[1] } }
-            $1 == "FTAppKitTests.ExplorerWindowlessTests" && NF > 2 { count[$2]++ }
+            $1 == "BrowseyAppKitTests.ExplorerWindowlessTests" && NF > 2 { count[$2]++ }
             END {
                 for (suite in count) if (suite in seconds) { known += seconds[suite]; tests += count[suite] }
                 average = tests ? known / tests : 1
@@ -251,7 +251,7 @@ record_windowless_times() {
             split(f[2], names, ".")
             seconds[names[3]] += f[6]
         }
-        END { for (name in seconds) print seconds[name], name }' "$1"/FTAppKitTests-windowless-*.xml >"$windowless_times"
+        END { for (name in seconds) print seconds[name], name }' "$1"/BrowseyAppKitTests-windowless-*.xml >"$windowless_times"
 }
 
 # run_bundle <test target> <testing helper options...>: one test bundle in a process of its own, as `swift test` runs
@@ -267,7 +267,7 @@ run_bundle() {
 }
 
 # watch_stalls <log> <pid>: while the test process started as <pid> runs, a log that hasn't grown for
-# FILETRAIL_STALL_SECONDS (10) has the process's threads sampled into <log>'s name with .stall-<n>.txt, at most three
+# BROWSEY_STALL_SECONDS (10) has the process's threads sampled into <log>'s name with .stall-<n>.txt, at most three
 # times, and a line in the log saying so: a stall then shows where every thread waits, not only the timeouts it causes.
 watch_stalls() {
     local log="$1" pid="$2" last=-1 still=0 taken=0 size helper child
@@ -280,7 +280,7 @@ watch_stalls() {
             continue
         fi
         still=$((still + 1))
-        [ "$still" -lt "${FILETRAIL_STALL_SECONDS:-10}" ] && continue
+        [ "$still" -lt "${BROWSEY_STALL_SECONDS:-10}" ] && continue
         # The testing helper is the process started or a child of it; another worktree's has the same arguments.
         helper=""
         for child in "$pid" $(pgrep -P "$pid"); do
@@ -330,8 +330,8 @@ full_tests() {
         # that wrote from where it had got to would write over the note.
         : >"$dir/$name.log"
         # The calls that ended the process (tools/silent-alerts), named below for one that stopped before its summary;
-        # the threads of one whose wait gave up (FILETRAIL_WAIT_SAMPLES, the windowless harness's `waitUntil`).
-        FILETRAIL_EXIT_LOG="$dir/$name.exit.txt" FILETRAIL_WAIT_SAMPLES="$dir" run_bundle "$@" --xunit-output "$dir/$name.xml" >>"$dir/$name.log" 2>&1 &
+        # the threads of one whose wait gave up (BROWSEY_WAIT_SAMPLES, the windowless harness's `waitUntil`).
+        BROWSEY_EXIT_LOG="$dir/$name.exit.txt" BROWSEY_WAIT_SAMPLES="$dir" run_bundle "$@" --xunit-output "$dir/$name.xml" >>"$dir/$name.log" 2>&1 &
         pids+=($!)
         watch_stalls "$dir/$name.log" "$!" &
         disown $!
@@ -346,33 +346,33 @@ full_tests() {
         pids[$1]=""
     }
     i=0
-    if selected FTAppKitTests; then
+    if selected BrowseyAppKitTests; then
         while IFS= read -r group; do
             i=$((i + 1))
-            start "FTAppKitTests-windowless-$i" FTAppKitTests --filter "$group"
+            start "BrowseyAppKitTests-windowless-$i" BrowseyAppKitTests --filter "$group"
         done < <(windowless_groups)
         if [ "$i" -eq 0 ]; then
             echo "scripts/ci.sh: no windowless suites found (failed)"
             return 1
         fi
     fi
-    # FTFoundationTests first, beside the windowless processes only (about a core each): run beside every bundle at
+    # BrowseyFoundationTests first, beside the windowless processes only (about a core each): run beside every bundle at
     # once, the run was no faster.
-    if selected FTFoundationTests; then
-        start FTFoundationTests FTFoundationTests
+    if selected BrowseyFoundationTests; then
+        start BrowseyFoundationTests BrowseyFoundationTests
         finish $((${#pids[@]} - 1))
     fi
-    selected FTAppKitTests && start FTAppKitTests FTAppKitTests --skip 'ExplorerWindowlessTests/'
-    selected FTOperationsTests && start FTOperationsTests FTOperationsTests
+    selected BrowseyAppKitTests && start BrowseyAppKitTests BrowseyAppKitTests --skip 'ExplorerWindowlessTests/'
+    selected BrowseyOperationsTests && start BrowseyOperationsTests BrowseyOperationsTests
     for i in "${!pids[@]}"; do finish "$i"; done
-    # FTFileSystemTests last, with nothing beside it: its folder watches and disk images wait on the system's own daemons,
+    # BrowseyFileSystemTests last, with nothing beside it: its folder watches and disk images wait on the system's own daemons,
     # which fall seconds behind on a Mac kept busy by the others.
-    if selected FTFileSystemTests; then
-        start FTFileSystemTests FTFileSystemTests
+    if selected BrowseyFileSystemTests; then
+        start BrowseyFileSystemTests BrowseyFileSystemTests
         finish $((${#pids[@]} - 1))
     fi
     stop_following
-    selected FTAppKitTests && record_windowless_times "$dir"
+    selected BrowseyAppKitTests && record_windowless_times "$dir"
     for name in "${names[@]}"; do
         echo "== $name"
         cat "$dir/$name.log"
@@ -485,7 +485,7 @@ passed="$(echo "$clean_log" | grep -E '^✔ Test run with' | grep -oE 'with [0-9
 failed_tests="$(echo "$clean_log" | grep -E '^✘ Test run with' | grep -oE 'with [0-9]+' | awk '{s += $2} END {print s + 0}')"
 echo "tests: $passed in passing runs, $failed_tests in failing runs" >>"$out"
 # Without the fixture trees the tests that read them are skipped, which a passing run would not show.
-fixtures="${FILETRAIL_DEV_CACHE:-$HOME/Library/Caches/filetrail-dev}/fixtures"
+fixtures="${BROWSEY_DEV_CACHE:-$HOME/Library/Caches/filetrail-dev}/fixtures"
 for tree in names lighthouse large; do
     if [ ! -f "$fixtures/$tree/.fixture-version" ]; then
         echo "note: the fixture trees aren't built ($fixtures/$tree is missing), so the tests that read them were skipped: run bun tools/fixtures/generate.ts" >>"$out"

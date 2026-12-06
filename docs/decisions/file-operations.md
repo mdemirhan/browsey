@@ -14,7 +14,7 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   only a resource fork that can't be written fails the copy.
   An attribute that fails for lack of room or a disk error (`ENOSPC`, `EDQUOT`, `EIO`) fails the copy too (2026-11-20): on a full FAT or exFAT disk the "._name" file that holds the attributes can't be made, and skipping it lost a file's tags and comments with its original.
   A copy that fails over an attribute or the fork removes the file it had made (2026-11-21), so no empty file is left under the item's name.
-- **A copy is checked for its source's whole resource fork** (`ft_check_resource_fork`).
+- **A copy is checked for its source's whole resource fork** (`browsey_check_resource_fork`).
   A copy that reports success with less of the fork than its source fails, with ENOSPC when the destination hasn't the room, EIO otherwise, and is removed as any failed copy. copyfile was once seen to report success with no fork at all on a full disk;
   one way to that was found and closed (2026-11-15), but whether it was the one seen wasn't shown, so the check stays.
 - **A move to another disk is written out to that disk before the original is deleted** (2026-11-20).

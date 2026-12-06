@@ -189,7 +189,7 @@ The home folder's Desktop, Documents and Downloads show no tags of their own, as
 
 ## Building it
 
-1. **The groups** (FTFoundation, no AppKit): a `GroupByPreference` beside `SortByPreference` (`Preferences/PreferenceTypes.swift`), and one function from the sorted items, the field, the order and Folders First to the groups, with the date boundaries made once from a clock and a calendar given to it (`AppClock`), the size bands, the kinds and the name initials.
+1. **The groups** (BrowseyFoundation, no AppKit): a `GroupByPreference` beside `SortByPreference` (`Preferences/PreferenceTypes.swift`), and one function from the sorted items, the field, the order and Folders First to the groups, with the date boundaries made once from a clock and a calendar given to it (`AppClock`), the size bands, the kinds and the name initials.
    Tested on its own, the boundaries at the year's start, a time zone change and items without the date included;
    a `CPUTime.measureThread` test guards making the groups of 150,000 items.
 2. **The pane's setting**: carried, saved with the pane and in workspaces, taken by panes opened from another, the app's for a pane with none;

@@ -11,13 +11,13 @@ Look once and find the cause:
   Many unrelated tests that took the same time waited on one shared thing, not on themselves.
 - `scripts/ci.sh` samples a test process whose log stops for 10 s into `build/logs/bundles/<bundle>.stall-N.txt`: where every thread waits.
   By hand, `sample` the `swiftpm-testing-helper`.
-- A windowless test whose `waitUntil` gives up samples its process's threads into `bundles/wait-<file>-<line>-<pid>.txt` (`FILETRAIL_WAIT_SAMPLES`, which `scripts/ci.sh` sets), and the run's result names the file: what the work it waited for was doing then.
-- A test process that ends with no "Test run with" summary fails the run, and `scripts/ci.sh` names it: if it exited, the calls that ended it are in `bundles/<bundle>.exit.txt` (written as it exits by `tools/silent-alerts`, which every test process loads; `FILETRAIL_EXIT_LOG=<file>` by hand).
+- A windowless test whose `waitUntil` gives up samples its process's threads into `bundles/wait-<file>-<line>-<pid>.txt` (`BROWSEY_WAIT_SAMPLES`, which `scripts/ci.sh` sets), and the run's result names the file: what the work it waited for was doing then.
+- A test process that ends with no "Test run with" summary fails the run, and `scripts/ci.sh` names it: if it exited, the calls that ended it are in `bundles/<bundle>.exit.txt` (written as it exits by `tools/silent-alerts`, which every test process loads; `BROWSEY_EXIT_LOG=<file>` by hand).
   One exited at 0 six seconds in on 2026-11-29, in the middle of the app bundle's tests, with its main thread just past an AppKit `sendAction:`: `NSApp.terminate` with no delegate exits so.
   The cause wasn't found from the logs alone, which is why the exit's calls are now kept.
   It happened again on 2026-11-30, 6.3 s in, and was found: the kept calls were `exit` from `swift_task_asyncMainDrainQueue` under `main`, which is the runtime's `CFRunLoopRun(); exit(0)` returning, the main run loop stopped by an event posted (a menu closing, a button's `performClick`).
   `MainLoopHold`, which keeps the process through such a stop, began only with the first test that asked for it, so a test that posted an event before that one ran ended the process, now and then, by the order the tests started in.
-  The hold now begins as the app bundle's test process loads (`Tests/FTTestMainLoop/hold.c`), before any test; `MainLoopHeldForEveryTestTests` posts an event with no trait, and with the hold's start taken out it ends the process so, with no summary.
+  The hold now begins as the app bundle's test process loads (`Tests/BrowseyTestMainLoop/hold.c`), before any test; `MainLoopHeldForEveryTestTests` posts an event with no trait, and with the hold's start taken out it ends the process so, with no summary.
 - A wait in a full run that gives up with the work it waited for done but for its last step on the main actor is the main actor kept busy, not the work.
   `PreviewFactsReadingTests.aListIsReadInOrderAndToldInBatches` and `LatestReadTests.askingAgainReplacesWhatWaits` gave up so (2026-11-30): the reading had told 577 of 601 files, its next batch read and handed back (`BlockingWork`'s lanes empty), waiting only for the main actor, whose thread the stall sample showed busy with other tests' layouts the whole run (the app bundle's plain process runs about a thousand tests at once, most on the main actor).
   A reading of 600 files needs some 25 turns there, each behind everything queued; the wait's own steps of 25 ms came back a second late, and once the wall clock's 30 s were gone it looked once more and gave up, the batch's answer queued right behind it.
@@ -51,7 +51,7 @@ Eight causes found so far, worth a look first:
   `CPUTime.measureThread` now runs its work at the highest quality of service, which keeps it on a performance core.
 - **The main actor of the app bundle's tests kept busy.**
   Guards that ran seconds of CPU on the main actor made every wait on the clock there (20 s then) a coin toss.
-  Speed guards of code with no views belong in `FTFoundationTests`;
+  Speed guards of code with no views belong in `BrowseyFoundationTests`;
   a wait on the main actor only stops a hang (60 s), it doesn't check speed.
   To see who holds it, sample the bundle's main thread and add up the samples by test.
 - **A resource fork written through `file/..namedfork/rsrc` isn't in the file yet.** macOS writes it into a stand-in file and copies it into the file at the open file's last close, and a process spawned by another thread (`ditto`, `hdiutil`) holds the open file for a moment, until its exec drops the close-on-exec descriptors.

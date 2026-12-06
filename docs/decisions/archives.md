@@ -3,7 +3,7 @@
 Compress, Extract and Extract To, and the plan to browse archives.
 Part of the owner's decisions: [the index](../decisions.md) lists the other parts, and [principles.md](../principles.md) says how a decision is weighed and when to ask about one.
 
-- **Archives are made and taken apart with the system's libarchive.** macOS ships it without its headers, so its two headers are kept in `Sources/CFileTrail/libarchive` and nothing is added to the app;
+- **Archives are made and taken apart with the system's libarchive.** macOS ships it without its headers, so its two headers are kept in `Sources/CBrowsey/libarchive` and nothing is added to the app;
   only the formats it reads by itself are turned on, so no other program is run.
   That is why `.tar.zst` and `.tar.lz4` are not offered: the system's libarchive reads them only with a `zstd` or `lz4` tool installed.
   - **libarchive only reads an archive and writes a zip.**

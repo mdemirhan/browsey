@@ -79,9 +79,9 @@ Unsaved edits are not kept.
 
 ## How it is built
 
-- **FTFoundation/TextViewer**: the lexer (a line at a time, with a state carried from line to line, so an edit re-lexes only until the states agree again), the language table, text decoding and encoding, the themes.
+- **BrowseyFoundation/TextViewer**: the lexer (a line at a time, with a state carried from line to line, so an edit re-lexes only until the states agree again), the language table, text decoding and encoding, the themes.
   No dependency.
-- **FTAppKit/TextViewer**: the viewer (a TextKit 1 `NSTextView` with a line-number ruler, colors as layout-manager temporary attributes for the lines on screen only, so a large file colors only what is shown), its header and status, the file loading and saving, Quick Look's preview view for other files, the Markdown preview (the system's Markdown parser).
+- **BrowseyAppKit/TextViewer**: the viewer (a TextKit 1 `NSTextView` with a line-number ruler, colors as layout-manager temporary attributes for the lines on screen only, so a large file colors only what is shown), its header and status, the file loading and saving, Quick Look's preview view for other files, the Markdown preview (the system's Markdown parser).
 - **The pane**: the viewer takes the place of the pane's list (`ContentPaneView.list`), so the pane's top line, path bar, header slots and keyboard checks stay as they are.
   A pane holds `viewer` state: in place, or following, or pinned.
 - **Commands** (`docs/process/commands.md`): Open in Viewer (⌘E) is the one new command;

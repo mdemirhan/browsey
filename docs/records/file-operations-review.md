@@ -23,7 +23,7 @@ Nothing was changed.
 **Not covered by anyone:** a real SMB or NFS share (no-Trash was simulated), iCloud placeholders, a volume ejected in
 the middle of a copy, and running Empty Trash for real.
 
-Paths are under `Sources/FTOperations/` unless they start with `Sources/`.
+Paths are under `Sources/BrowseyOperations/` unless they start with `Sources/`.
 
 ## High
 
@@ -88,8 +88,8 @@ Paths are under `Sources/FTOperations/` unless they start with `Sources/`.
 
 ### M3. "The name is too long" is judged in UTF-8 bytes; every disk tested limits UTF-16 units
 - **Status:** reproduced on all five volume types: 255 CJK characters (765 bytes) can be created, 256 can't.
-- **Where:** `Sources/FTFoundation/Contracts/ItemNames.swift:6,24`;
-  `Sources/FTFoundation/Names/NumberedNames.swift:38-52`.
+- **Where:** `Sources/BrowseyFoundation/Contracts/ItemNames.swift:6,24`;
+  `Sources/BrowseyFoundation/Names/NumberedNames.swift:38-52`.
 - **What happens:** a name over 85 CJK characters, 63 emoji or 127 Cyrillic letters can't be renamed (even by one
   character) or made as a folder.
   In a batch rename one such item blocks the whole batch.
@@ -119,9 +119,9 @@ Paths are under `Sources/FTOperations/` unless they start with `Sources/`.
 
 ### M6. A catastrophic regular expression freezes the Rename sheet
 - **Status:** reproduced: `(a+)+$` on one name of 20 a's takes 8 s, 22 take 55 s, 28 didn't finish in 3 minutes.
-- **Where:** `Sources/FTFoundation/BatchRename/JSRegExp.swift:71` (no limit);
+- **Where:** `Sources/BrowseyFoundation/BatchRename/JSRegExp.swift:71` (no limit);
   the plan is computed on the main actor
-  at every settings change (`Sources/FTAppKit/BatchRename/BatchRenameSheetModel.swift:178`).
+  at every settings change (`Sources/BrowseyAppKit/BatchRename/BatchRenameSheetModel.swift:178`).
 - **Fix:** a time budget per name, as the search highlight has, shown as a settings error;
   or plan off the main
   thread and cancel on the next keystroke.
@@ -139,7 +139,7 @@ Paths are under `Sources/FTOperations/` unless they start with `Sources/`.
   only the next launch's recovery restores it.
 - **Where:** `Replace/CopyPasteReplace.swift:252-267` (the hidden-name message is gated on `isPathTaken`, false when
   the disk can't be read);
-  `Sources/FTAppKit/WriteOperations/AppWriteOperations.swift:93-94` (the retry covers only
+  `Sources/BrowseyAppKit/WriteOperations/AppWriteOperations.swift:93-94` (the retry covers only
   entries left at launch).
 - **Fix:** name the hidden path unless the item is known gone;
   add entries a running operation leaves to the retry;
@@ -164,15 +164,15 @@ Paths are under `Sources/FTOperations/` unless they start with `Sources/`.
 | L4 | Delete Immediately fails on a tree whose paths pass 1024 bytes, after deleting what it could reach | reproduced | `WriteServiceFileSystem.swift:171-186` |
 | L5 | Stop has no effect inside one folder being deleted for good | from reading | `DeleteImmediatelyOperation.swift:136-141,193` |
 | L6 | A delete that fails part way reports only the blocking item, not that part of the folder is gone | reproduced | `DeleteImmediatelyOperation.swift:186-210` |
-| L7 | Empty Trash holds the write slot for as long as Finder takes (up to a day), with no way out | from reading | `Sources/FTFileSystem/System/TrashState.swift:52-56` |
+| L7 | Empty Trash holds the write slot for as long as Finder takes (up to a day), with no way out | from reading | `Sources/BrowseyFileSystem/System/TrashState.swift:52-56` |
 | L8 | A rename or New Folder whose pre-check hangs keeps the slot reserved with nothing to stop | from reading | `Coordinator/WriteCoordinator.swift:214-222` |
-| L9 | Hidden staging names can pass HFS+'s limit (it counts decomposed UTF-16 units), so some valid names can't be replaced there | reproduced | `Sources/FTFoundation/Names/CopyPasteNames.swift:182-205` |
+| L9 | Hidden staging names can pass HFS+'s limit (it counts decomposed UTF-16 units), so some valid names can't be replaced there | reproduced | `Sources/BrowseyFoundation/Names/CopyPasteNames.swift:182-205` |
 | L10 | An unreadable journal is set aside silently; a single entry this build can't parse is erased at the next write | reproduced | `Journal/FileWriteJournal.swift:106-117` |
 | L11 | A person's own `._x` file copied beside `x` to a `._`-file disk is overwritten by the disk's attribute file (a move detects it; a copy would report success) | reproduced for a move | `Execution/ExecutionNodes.swift:285-309` |
 | L12 | A folder whose ACL denies its own deletion is emptied by a move to another disk, then left behind | reproduced | `Execution/ExecutionNodes.swift:206-243` |
-| L13 | The preview's clash check lowercases where APFS folds fully (ß = ss), so preview and run can disagree; handled safely at run time | reproduced | `Sources/FTFoundation/Names/NameKeys.swift:29-42` |
-| L14 | Replace Text recomposes the untouched part of a name (visible to byte-comparing tools) | reproduced on FAT32 | `Sources/FTFoundation/BatchRename/BatchRename.swift:134` |
-| L15 | Inline rename drops a change of accent encoding alone (Swift `==`) | reproduced | `Sources/FTFoundation/Selection/RenameRules.swift:19` |
+| L13 | The preview's clash check lowercases where APFS folds fully (ß = ss), so preview and run can disagree; handled safely at run time | reproduced | `Sources/BrowseyFoundation/Names/NameKeys.swift:29-42` |
+| L14 | Replace Text recomposes the untouched part of a name (visible to byte-comparing tools) | reproduced on FAT32 | `Sources/BrowseyFoundation/BatchRename/BatchRename.swift:134` |
+| L15 | Inline rename drops a change of accent encoding alone (Swift `==`) | reproduced | `Sources/BrowseyFoundation/Selection/RenameRules.swift:19` |
 | L16 | `prepareBatchRename` doesn't validate `destinationName` (not reachable from the sheet) | from reading | `BatchRename/BatchRenameOperation.swift:38-60` |
 | L17 | The staging folder is made before its journal entry; a crash between leaves an empty hidden folder | from reading | `Replace/CopyPasteReplace.swift:81-89` |
 | L18 | "The old … was moved to the Trash" is said even when it was deleted for good | from reading | `Replace/CopyPasteReplace.swift:237,249,261` |

@@ -106,11 +106,11 @@ fi
 
 OUT_DIR="${ROOT_DIR}/build/release"
 APP_NAME="File Trail"
-APP_SLUG="FileTrail"
+APP_SLUG="Browsey"
 APP_BUNDLE="${OUT_DIR}/${APP_NAME}.app"
 ZIP_PATH="${OUT_DIR}/${APP_SLUG}-${ARCH}.zip"
 DMG_PATH="${OUT_DIR}/${APP_SLUG}-${ARCH}.dmg"
-ENTITLEMENTS_PLIST="${ROOT_DIR}/Resources/FileTrail.entitlements"
+ENTITLEMENTS_PLIST="${ROOT_DIR}/Resources/Browsey.entitlements"
 
 mkdir -p "${OUT_DIR}"
 # An older ZIP or disk image must not pass for this build's.
@@ -126,7 +126,7 @@ source "${ROOT_DIR}/scripts/lib/steps.sh"
 step "Building the app"
 run scripts/build-app.sh release --out "${OUT_DIR}"
 # The build recorded the version from the release tag on this commit, or else the last release before it (scripts/version.sh).
-APP_VERSION="$(/usr/libexec/PlistBuddy -c "Print :FTVersion" "${APP_BUNDLE}/Contents/Info.plist")"
+APP_VERSION="$(/usr/libexec/PlistBuddy -c "Print :BrowseyVersion" "${APP_BUNDLE}/Contents/Info.plist")"
 step_done "${APP_VERSION}"
 
 step "Signing with the Developer ID"

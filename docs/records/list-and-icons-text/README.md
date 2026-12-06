@@ -28,13 +28,13 @@ off the build measured as the golden one.
 
 | Idea (switch) | View | Scroll | Flick | Kept |
 |---|---|---|---|---|
-| Text drawn whole (`FT_EXP_LIST_WHOLE`) | List | 7.2 → 4.3–4.5 ms, late 16% → 0% | 12.0 → 9.4–9.9 | yes |
-| Row background as the layer's color and corners (`FT_EXP_LIST_BARLAYER`) | List | 7.2 → 6.5–6.6 | 12.0 → 10.6–11.5 | yes |
-| No tooltips (`FT_EXP_LIST_NOTIPS`) | List | the same | the same | no |
-| Markers and the clipboard glyph only while they show (`FT_EXP_LIST_FEWER`) | List | the same | the same | no |
+| Text drawn whole (`BROWSEY_EXP_LIST_WHOLE`) | List | 7.2 → 4.3–4.5 ms, late 16% → 0% | 12.0 → 9.4–9.9 | yes |
+| Row background as the layer's color and corners (`BROWSEY_EXP_LIST_BARLAYER`) | List | 7.2 → 6.5–6.6 | 12.0 → 10.6–11.5 | yes |
+| No tooltips (`BROWSEY_EXP_LIST_NOTIPS`) | List | the same | the same | no |
+| Markers and the clipboard glyph only while they show (`BROWSEY_EXP_LIST_FEWER`) | List | the same | the same | no |
 | All four together | List | 7.2 → 3.0, late 0% | 12.0 → 7.8–8.0 | |
-| Names drawn whole (`FT_EXP_ICONS_WHOLE`) | Icons | 9.1 → 4.1, late 74% → 40% | 26.7 → 22.3 (2500) | yes |
-| Names fitted while idle (`FT_EXP_ICONS_WARM`) | Icons | the same | first flick through 10,000: 40.3 → 34.2 | yes |
+| Names drawn whole (`BROWSEY_EXP_ICONS_WHOLE`) | Icons | 9.1 → 4.1, late 74% → 40% | 26.7 → 22.3 (2500) | yes |
+| Names fitted while idle (`BROWSEY_EXP_ICONS_WARM`) | Icons | the same | first flick through 10,000: 40.3 → 34.2 | yes |
 | Both | Icons | 9.5 → 3.9 | first flick through 10,000: 40.3 → 29.2 | |
 
 - Tooltips cost nothing measured here, but the measured scroll moves the view, not the pointer, and AppKit brings

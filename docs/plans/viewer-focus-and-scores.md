@@ -99,9 +99,9 @@ The cameras write it in their maker notes, which the app would read itself from 
 
 ## Code
 
-- `FTFoundation/PictureViewer/FocusPoint.swift`: the focus areas of a file from its header's bytes and its properties: EXIF `SubjectArea`, Sony 0x2027, Canon 0x0026, Nikon and Fuji where checked; turned with the orientation. Pure, read with the header (`PictureReader.header`), no pixels.
-- `FTFoundation/PictureViewer/PictureScores.swift`: the scores of a picture, the eyes' openness from landmark points, the sharpness scale and words. Pure.
-- `FTAppKit/TextViewer/Pictures/PictureScorer.swift`: the Vision requests in one handler, with sharpness; `FaceFinder` becomes its faces' part, so ⇧Z and Q share one run when both are wanted.
+- `BrowseyFoundation/PictureViewer/FocusPoint.swift`: the focus areas of a file from its header's bytes and its properties: EXIF `SubjectArea`, Sony 0x2027, Canon 0x0026, Nikon and Fuji where checked; turned with the orientation. Pure, read with the header (`PictureReader.header`), no pixels.
+- `BrowseyFoundation/PictureViewer/PictureScores.swift`: the scores of a picture, the eyes' openness from landmark points, the sharpness scale and words. Pure.
+- `BrowseyAppKit/TextViewer/Pictures/PictureScorer.swift`: the Vision requests in one handler, with sharpness; `FaceFinder` becomes its faces' part, so ⇧Z and Q share one run when both are wanted.
 - `PictureTools.swift`: `.focusPoint` and `.scores` in `PictureTool` and `PictureToolsShown`, read back from settings saved before them as off.
 - Overlays in `PictureOverlays` and `PlaceOverlay` (brackets, face boxes, the panel, the line over several); Compare's captions; the zoom to a focus point beside the zoom to a face in `PictureSlot` and `ViewerPictures`.
 - The new-work program kept outside the app; no benchmark in CI (`docs/decisions/code.md`).

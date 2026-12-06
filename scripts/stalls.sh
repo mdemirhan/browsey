@@ -12,7 +12,7 @@
 #     back in 0.5 s (about 40 a frame, as a trackpad's flick is at its start), goes out and in again, Back, Forward,
 #     types a filter a key at a time and five keys faster than the app draws, and clears it.
 # The app runs in an optimized build with DEBUG defined, as tools/capture/README.md says to time it, and writes each block
-# of 8 ms or more (Sources/FTFoundation/StallLog.swift); it never takes the front, so the keyboard stays with the app
+# of 8 ms or more (Sources/BrowseyFoundation/StallLog.swift); it never takes the front, so the keyboard stays with the app
 # in use. Runs go behind the test lock, one at a time, as test runs do. --cold empties Quick Look's cache of previews
 # (`qlmanage -r cache`) before each run, as a first visit after a while is.
 #
@@ -78,14 +78,14 @@ done
 command -v bun >/dev/null || die "Bun isn't installed: the runs are written and read with tools/stalls/stalls.ts (https://bun.sh)."
 [[ -z "${AGAINST}" || -r "${AGAINST}" ]] || die "${AGAINST} can't be read."
 if [[ ${#FOLDERS[@]} -eq 0 ]]; then
-    FIXTURE="${FILETRAIL_DEV_CACHE:-${HOME}/Library/Caches/filetrail-dev}/fixtures/large/files-3000"
+    FIXTURE="${BROWSEY_DEV_CACHE:-${HOME}/Library/Caches/filetrail-dev}/fixtures/large/files-3000"
     [[ -d "${FIXTURE}" ]] || die "Name the folders to measure, or build the fixture trees (bun tools/fixtures/generate.ts)."
     FOLDERS=("${FIXTURE}")
 fi
 for folder in "${FOLDERS[@]}"; do [[ -d "${folder%%:*}" ]] || die "No folder at ${folder%%:*}."; done
 
 APP="build/timing-app/File Trail.app"
-BINARY="${APP}/Contents/MacOS/FileTrail"
+BINARY="${APP}/Contents/MacOS/Browsey"
 RUNS_DIR="${ROOT_DIR}/build/stalls-runs"
 
 # One run of one folder in one view: a launch into it, then the scenario from its parent.
@@ -100,7 +100,7 @@ measure() {
     [[ "${COLD}" == 0 ]] || qlmanage -r cache >/dev/null 2>&1
     # Quit after 6 s; in a shell of its own, which would otherwise say the app was ended.
     (
-        FILETRAIL_ALLOW_MULTIPLE=1 FILETRAIL_STALLS_LOG="${dir}/launch.jsonl" \
+        BROWSEY_ALLOW_MULTIPLE=1 BROWSEY_STALLS_LOG="${dir}/launch.jsonl" \
             "${BINARY}" --user-data-dir "${dir}/launch-profile" >"${dir}/launch.log" 2>&1 &
         pid=$!
         sleep 6
@@ -110,7 +110,7 @@ measure() {
         wait "${pid}" || true
     ) 2>/dev/null
     [[ "${COLD}" == 0 ]] || qlmanage -r cache >/dev/null 2>&1
-    FILETRAIL_STALLS_LOG="${dir}/navigation.jsonl" "${BINARY}" --automation "${dir}/scenario.json" \
+    BROWSEY_STALLS_LOG="${dir}/navigation.jsonl" "${BINARY}" --automation "${dir}/scenario.json" \
         --out "${dir}/out" --elements tools/capture/elements.json --user-data-dir "${dir}/profile" \
         >"${dir}/navigation.log" 2>&1 || echo "    the scenario ended badly: ${dir}/navigation.log" >&2
 }
@@ -134,7 +134,7 @@ if [[ "${MEASURE}" == 1 ]]; then
     # gets that out of the way.
     warm="$(mktemp -d "${TMPDIR:-/tmp}/filetrail-stalls.XXXXXX")"
     echo '{"name": "warm-up", "steps": []}' >"${warm}/scenario.json"
-    FILETRAIL_STALLS_LOG="${warm}/warm.jsonl" "${BINARY}" --automation "${warm}/scenario.json" --out "${warm}" \
+    BROWSEY_STALLS_LOG="${warm}/warm.jsonl" "${BINARY}" --automation "${warm}/scenario.json" --out "${warm}" \
         --user-data-dir "${warm}/profile" >/dev/null 2>&1 || true
     rm -rf "${warm}"
     measure_all
@@ -144,9 +144,9 @@ fi
 # The app, optimized, with DEBUG for its scenarios: a debug app with the optimized binary in it.
 echo "Building the timed app..."
 scripts/build-app.sh debug --out build/timing-app >/dev/null || die "The app didn't build: build/logs/build-app.log."
-swift build -c release -Xswiftc -DDEBUG --scratch-path build/timing --product FileTrail >build/logs/stalls-build.log 2>&1 \
+swift build -c release -Xswiftc -DDEBUG --scratch-path build/timing --product Browsey >build/logs/stalls-build.log 2>&1 \
     || die "The optimized build failed: build/logs/stalls-build.log."
-cp build/timing/release/FileTrail "${BINARY}"
+cp build/timing/release/Browsey "${BINARY}"
 minimum="$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "${APP}/Contents/Info.plist")"
 vtool -set-build-version macos "${minimum}" "$(xcrun --show-sdk-version)" -replace -output "${BINARY}" "${BINARY}" \
     >/dev/null 2>&1 || die "The SDK couldn't be stamped on the timed app."

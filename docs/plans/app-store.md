@@ -70,7 +70,7 @@ Things to try once it is built, as these behave differently in the sandbox:
 
 - [ ] Search, Go To, folder sizes, the folder tree and the Info panel across the whole disk once Macintosh HD is granted.
 - [ ] Paths the app keeps and reads back at the next launch (recent folders, tabs to restore, folder views, the write journal and an interrupted Replace) reached through the bookmarks, not through access left over from the last run.
-- [ ] Following a symbolic link or alias to somewhere not granted: it should say so, not fail silently (`Sources/FTFileSystem/System/Links.swift`).
+- [ ] Following a symbolic link or alias to somewhere not granted: it should say so, not fail silently (`Sources/BrowseyFileSystem/System/Links.swift`).
 - [ ] Protected places (Mail, Safari, other apps' containers) stay closed even with Macintosh HD granted unless the user gives File Trail Full Disk Access, as today.
 - [ ] Files a sandboxed app writes are marked as quarantined by macOS.
   Copies, extracted archives and converted images will carry it, so an app or script extracted by File Trail is checked by Gatekeeper the first time it opens.
@@ -80,20 +80,20 @@ Things to try once it is built, as these behave differently in the sandbox:
 
 | Feature | Where | In the sandbox | What to do |
 |---|---|---|---|
-| Search | `Sources/CFileTrail/search.c` | The walk runs in the app, with the app's access. | Try a search of a granted disk, and of a folder dropped on the app. |
-| Empty Trash | `Sources/FTFileSystem/System/TrashState.swift` (`NSAppleScript` to Finder) | Blocked without `com.apple.security.temporary-exception.apple-events` for `com.apple.finder`. | Owner's decision 4. Move to Trash itself (`trashItem`) is not affected. |
-| The Trash location | `Sources/FTFoundation/Ranking/Places.swift`, `TrashFolders.swift` | `~/.Trash` is likely closed even with Home granted. | Try it. If closed, the sidebar's Trash opens Finder's Trash. |
-| Opening disk images | `Sources/FTFileSystem/DiskImages/HdiutilProcess.swift` | `/usr/bin/hdiutil` runs inside the app's sandbox and is likely refused. | Try it. If refused, owner's decision 5. |
-| Eject | `Sources/FTFileSystem/Volumes/VolumeEjector.swift` (Disk Arbitration) | Not known. | Try it on a USB disk, a disk image and a server. If refused, `NSWorkspace.unmountAndEjectDevice(at:)`. |
-| Collation | `Sources/FTFoundation/Names/ICUCollator.swift` (`dlopen` of `libicucore`) | Allowed, but App Review's scan for non-public API may flag the ICU symbols. | Before the first upload, try a build through App Store Connect's validation. If flagged, Foundation's localized compare. |
-| Kind names | `Sources/FTFileSystem/Icons/FileKind.swift` (`dlsym` of `LSCopyKindStringForURL`) | Allowed; the function is public but deprecated, and looked up by name. | Same check. If flagged, `URLResourceValues.localizedTypeDescription`. |
-| Open With, Edit, Open in Terminal, Show in Finder, Share, Quick Look | `Sources/FTFileSystem/System/SystemActions.swift` | `NSWorkspace` and the system's panels pass the access on. | Try each once. |
-| App state | `Sources/FTFileSystem/AppState/AppStatePaths.swift` | `Application Support` becomes the one in the container. | Nothing to change. For people moving from the download, a `container-migration.plist` in Resources moves the old state into the container at first launch. |
-| Automation and capture | `Sources/FTAppKit/Automation/`, `--user-data-dir` | `screencapture` and folders outside the container are refused. | Test-only; leave it out of the App Store build with the build flag. |
+| Search | `Sources/CBrowsey/search.c` | The walk runs in the app, with the app's access. | Try a search of a granted disk, and of a folder dropped on the app. |
+| Empty Trash | `Sources/BrowseyFileSystem/System/TrashState.swift` (`NSAppleScript` to Finder) | Blocked without `com.apple.security.temporary-exception.apple-events` for `com.apple.finder`. | Owner's decision 4. Move to Trash itself (`trashItem`) is not affected. |
+| The Trash location | `Sources/BrowseyFoundation/Ranking/Places.swift`, `TrashFolders.swift` | `~/.Trash` is likely closed even with Home granted. | Try it. If closed, the sidebar's Trash opens Finder's Trash. |
+| Opening disk images | `Sources/BrowseyFileSystem/DiskImages/HdiutilProcess.swift` | `/usr/bin/hdiutil` runs inside the app's sandbox and is likely refused. | Try it. If refused, owner's decision 5. |
+| Eject | `Sources/BrowseyFileSystem/Volumes/VolumeEjector.swift` (Disk Arbitration) | Not known. | Try it on a USB disk, a disk image and a server. If refused, `NSWorkspace.unmountAndEjectDevice(at:)`. |
+| Collation | `Sources/BrowseyFoundation/Names/ICUCollator.swift` (`dlopen` of `libicucore`) | Allowed, but App Review's scan for non-public API may flag the ICU symbols. | Before the first upload, try a build through App Store Connect's validation. If flagged, Foundation's localized compare. |
+| Kind names | `Sources/BrowseyFileSystem/Icons/FileKind.swift` (`dlsym` of `LSCopyKindStringForURL`) | Allowed; the function is public but deprecated, and looked up by name. | Same check. If flagged, `URLResourceValues.localizedTypeDescription`. |
+| Open With, Edit, Open in Terminal, Show in Finder, Share, Quick Look | `Sources/BrowseyFileSystem/System/SystemActions.swift` | `NSWorkspace` and the system's panels pass the access on. | Try each once. |
+| App state | `Sources/BrowseyFileSystem/AppState/AppStatePaths.swift` | `Application Support` becomes the one in the container. | Nothing to change. For people moving from the download, a `container-migration.plist` in Resources moves the old state into the container at first launch. |
+| Automation and capture | `Sources/BrowseyAppKit/Automation/`, `--user-data-dir` | `screencapture` and folders outside the container are refused. | Test-only; leave it out of the App Store build with the build flag. |
 
 ### Entitlements of the App Store build
 
-A new `Resources/FileTrail-AppStore.entitlements`:
+A new `Resources/Browsey-AppStore.entitlements`:
 
 ```xml
 <key>com.apple.security.app-sandbox</key><true/>
@@ -114,7 +114,7 @@ No network entitlement: File Trail makes no connections, and servers are reached
 
 A new `scripts/make-appstore-app.sh`, beside `scripts/make-release-app.sh`:
 
-1. **Build** with the flag: `swift build -c release --product FileTrail -Xswiftc -DAPP_STORE`, then assemble the bundle as `scripts/build-app.sh` does.
+1. **Build** with the flag: `swift build -c release --product Browsey -Xswiftc -DAPP_STORE`, then assemble the bundle as `scripts/build-app.sh` does.
 2. **Info.plist** changes for this build:
    - `ITSAppUsesNonExemptEncryption` = `NO`;
    - `CFBundleVersion` higher with every upload, even of the same version: today it is the version itself (`scripts/version.sh --bundle`), so a second upload of 1.8.0 would be refused.
@@ -126,10 +126,10 @@ A new `scripts/make-appstore-app.sh`, beside `scripts/make-release-app.sh`:
    - system boot time (`NSPrivacyAccessedAPICategorySystemBootTime`, `ProcessInfo.systemUptime` in `AppClock.swift`): `35F9.1` elapsed time;
    - user defaults (`NSPrivacyAccessedAPICategoryUserDefaults`): `CA92.1` the app's own.
 4. **Provisioning profile** copied to `Contents/embedded.provisionprofile`.
-5. **Sign** with the Apple Distribution identity: the app with `FileTrail-AppStore.entitlements`.
+5. **Sign** with the Apple Distribution identity: the app with `Browsey-AppStore.entitlements`.
    The hardened runtime is allowed but not required, and the app isn't notarized: Apple signs what the store ships.
-6. **Package:** `productbuild --component "build/appstore/File Trail.app" /Applications --sign "3rd Party Mac Developer Installer: … (TEAMID)" build/appstore/FileTrail.pkg`.
-7. **Validate and upload:** `xcrun altool --validate-app -f build/appstore/FileTrail.pkg -t macos --apiKey <key> --apiIssuer <issuer>`, then the same with `--upload-app`, or drop the package on the Transporter app.
+6. **Package:** `productbuild --component "build/appstore/File Trail.app" /Applications --sign "3rd Party Mac Developer Installer: … (TEAMID)" build/appstore/Browsey.pkg`.
+7. **Validate and upload:** `xcrun altool --validate-app -f build/appstore/Browsey.pkg -t macos --apiKey <key> --apiIssuer <issuer>`, then the same with `--upload-app`, or drop the package on the Transporter app.
 
 No Xcode project is needed: the command-line tools are Apple's (Guideline 2.4.5(ii)).
 The build is Apple silicon only, which the store accepts;

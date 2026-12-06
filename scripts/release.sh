@@ -34,7 +34,7 @@ source scripts/lib/test-lock.sh
 
 OUT_DIR="build/release"
 APP_BUNDLE="${OUT_DIR}/File Trail.app"
-SHARE_FILES=("${OUT_DIR}/FileTrail-arm64.dmg" "${OUT_DIR}/FileTrail-arm64.zip")
+SHARE_FILES=("${OUT_DIR}/Browsey-arm64.dmg" "${OUT_DIR}/Browsey-arm64.zip")
 USAGE="Usage: scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run]
        scripts/release.sh notes X.Y.Z
        scripts/release.sh publish X.Y.Z [--yes]"
@@ -155,7 +155,7 @@ else
 fi
 
 # The tests that read the fixture trees are skipped without them, which a release mustn't do quietly.
-FIXTURES="${FILETRAIL_DEV_CACHE:-${HOME}/Library/Caches/filetrail-dev}/fixtures"
+FIXTURES="${BROWSEY_DEV_CACHE:-${HOME}/Library/Caches/filetrail-dev}/fixtures"
 for tree in names lighthouse large diskimages; do
     if [[ ! -f "${FIXTURES}/${tree}/.fixture-version" ]]; then
         add_problem "The test fixtures aren't built (${FIXTURES}/${tree} is missing): run bun tools/fixtures/generate.ts first."
@@ -164,8 +164,8 @@ for tree in names lighthouse large diskimages; do
 done
 
 # The disk image tests are part of what a release checks.
-if [[ -n "${FILETRAIL_NO_DISK_IMAGES:-}" ]]; then
-    add_problem "FILETRAIL_NO_DISK_IMAGES is set, which skips the tests on disk images: unset it first."
+if [[ -n "${BROWSEY_NO_DISK_IMAGES:-}" ]]; then
+    add_problem "BROWSEY_NO_DISK_IMAGES is set, which skips the tests on disk images: unset it first."
 fi
 
 # What is checked, tagged and built: the commit found clean and on GitHub here.
@@ -253,7 +253,7 @@ fi
 FUZZ_SEED="$(date +%Y%m%d)"
 printf '\nThe fuzz tests start at seed %s (UNDO_FUZZ_SEED, BATCH_RENAME_FUZZ_SEED).\n' "${FUZZ_SEED}"
 run "Clean build with zero warnings, every test including the large-file and release-only ones, format lint, and the release app" \
-    env FILETRAIL_LARGE_FILE_TESTS=1 FILETRAIL_RELEASE_TESTS=1 UNDO_FUZZ_CASES=1000 UNDO_FUZZ_SEED="${FUZZ_SEED}" \
+    env BROWSEY_LARGE_FILE_TESTS=1 BROWSEY_RELEASE_TESTS=1 UNDO_FUZZ_CASES=1000 UNDO_FUZZ_SEED="${FUZZ_SEED}" \
     BATCH_RENAME_FUZZ_CASES=4000 BATCH_RENAME_FUZZ_SEED="${FUZZ_SEED}" scripts/ci.sh --full
 
 # The tests that put windows, menus and a disk on screen: the only tests of real windows, so a release runs them.
@@ -262,7 +262,7 @@ mkdir -p build/logs
 printf '\n==> %s\n' "The tests that drive real windows"
 # Behind the lock scripts/ci.sh takes, so no other test run on this Mac goes on beside them.
 with_test_lock "the release's tests of real windows" \
-    env FILETRAIL_GUI_TESTS=1 swift test --filter GUITests 2>&1 |
+    env BROWSEY_GUI_TESTS=1 swift test --filter GUITests 2>&1 |
     tee "${GUI_LOG}" || die "The tests that drive real windows failed."
 ran_some_tests "${GUI_LOG}" || die "The tests that drive real windows ran no test: --filter GUITests matched none."
 
@@ -309,7 +309,7 @@ TAGGED=1
 run "Building, signing and notarizing the app" scripts/make-release-app.sh --notarize
 PLIST="${APP_BUNDLE}/Contents/Info.plist"
 BUILT="$(/usr/libexec/PlistBuddy -c "Print :CFBundleShortVersionString" "${PLIST}")"
-RECORDED="$(/usr/libexec/PlistBuddy -c "Print :FTVersion" "${PLIST}")"
+RECORDED="$(/usr/libexec/PlistBuddy -c "Print :BrowseyVersion" "${PLIST}")"
 if [[ "${BUILT}" != "${VERSION}" || "${RECORDED}" != "${VERSION}" ]]; then
     die "The app was built as ${RECORDED} (bundle ${BUILT}), not ${VERSION}."
 fi

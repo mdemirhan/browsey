@@ -50,7 +50,7 @@ Deliver a document (`docs/records/file-name-type-findings.md`, or a section adde
 
 ### 1. Every place a name is compared or used as a key
 
-Over `Sources/`, by module (FTFoundation, FTFileSystem, FTOperations, FTAppKit).
+Over `Sources/`, by module (BrowseyFoundation, BrowseyFileSystem, BrowseyOperations, BrowseyAppKit).
 A name here is one path part: what `DiskPath.name` and `NodePath.basename` return, an entry's `name`, what a person types in a rename, a `destinationName`, a template's or an archive's name.
 
 For each site record: file and line, what is compared, and which question it is asking:
@@ -124,7 +124,7 @@ A type gives one place to ask "do these clash here?".
 Look at what that place would have to know and whether the app knows it:
 
 - What the app has per folder today (`caseSensitive`, `isCaseSensitive`, `usesAppleDouble`) and where it comes from.
-- What each disk really does (the earlier review probed APFS, case-sensitive APFS, HFS+, exFAT and FAT32 images; `DiskImage` in `Tests/FTTestSupport` mounts them): case folding (simple or full), normalisation on store and on lookup, length limits in UTF-16 units.
+- What each disk really does (the earlier review probed APFS, case-sensitive APFS, HFS+, exFAT and FAT32 images; `DiskImage` in `Tests/BrowseyTestSupport` mounts them): case folding (simple or full), normalisation on store and on lookup, length limits in UTF-16 units.
 - Whether **asking the disk** is the more truthful answer where it matters: looking the candidate name up in the folder and comparing the entry's id with the item's own tells a clash from a rename onto itself with no model of the disk's rules at all (`RenameOperation` already does a version of this).
   Where a preview must answer without the disk (the Rename sheet's plan over thousands of names), a model is unavoidable: say how far the current one is from each disk.
 
@@ -152,7 +152,7 @@ the investigation will correct it.
 
 ### Shape
 
-- `FileName` in `Sources/FTFoundation`, a struct over a `String` held as contiguous UTF-8, `Sendable`, `Codable` as the bare string, a string literal for tests, `text` for showing and editing.
+- `FileName` in `Sources/BrowseyFoundation`, a struct over a `String` held as contiguous UTF-8, `Sendable`, `Codable` as the bare string, a string literal for tests, `text` for showing and editing.
 - **No `Equatable`, no `Hashable`, no `Comparable`.**
   Instead:
   - `isSameEntry(as:)`: by bytes.

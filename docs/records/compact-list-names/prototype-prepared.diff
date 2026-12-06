@@ -1,7 +1,7 @@
-diff --git a/Sources/FTAppKit/Content/PictureLabel.swift b/Sources/FTAppKit/Content/PictureLabel.swift
+diff --git a/Sources/BrowseyAppKit/Content/PictureLabel.swift b/Sources/BrowseyAppKit/Content/PictureLabel.swift
 index 5fcbcbca..ebb588ec 100644
---- a/Sources/FTAppKit/Content/PictureLabel.swift
-+++ b/Sources/FTAppKit/Content/PictureLabel.swift
+--- a/Sources/BrowseyAppKit/Content/PictureLabel.swift
++++ b/Sources/BrowseyAppKit/Content/PictureLabel.swift
 @@ -1,104 +1,9 @@
  import AppKit
  

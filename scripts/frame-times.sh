@@ -45,7 +45,7 @@ command -v jq >/dev/null || die "jq isn't installed: the frame times are read wi
 
 mkdir -p "$(dirname "${OUT}")"
 rm -f "${OUT}"
-FILETRAIL_GUI_TESTS=1 FILETRAIL_FRAME_TIMES=1 FILETRAIL_FRAME_TIMINGS_OUT="$(cd "$(dirname "${OUT}")" && pwd)/$(basename "${OUT}")" \
+BROWSEY_GUI_TESTS=1 BROWSEY_FRAME_TIMES=1 BROWSEY_FRAME_TIMINGS_OUT="$(cd "$(dirname "${OUT}")" && pwd)/$(basename "${OUT}")" \
     scripts/with-test-lock.sh swift test --filter FrameTimeGUITests || die "The frame-time test failed."
 [[ -f "${OUT}" ]] || die "The frame-time test left no timings in ${OUT}."
 

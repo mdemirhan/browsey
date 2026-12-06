@@ -6,7 +6,7 @@ The decisions on where items go are in [decisions/windows-and-panes.md](../decis
 
 ## The one table
 
-Every command is a row of `ShortcutCommands.all` (`Sources/FTFoundation/Commands/ShortcutCommandTable.swift`), with or without a key:
+Every command is a row of `ShortcutCommands.all` (`Sources/BrowseyFoundation/Commands/ShortcutCommandTable.swift`), with or without a key:
 
 - **`label`**: the name as it reads on its own, in Settings, Help and the palette ("View as Icons", not the menu's "as Icons").
 - **`group`**: the heading Settings, Help and the palette list it under.
@@ -39,7 +39,7 @@ Its keys reach the menu and the window's key handler from here too.
 ## The command palette
 
 The palette lists every row of the table and the menu items that aren't in it, so a new command is in it with nothing more to do.
-These cases need a line in `CommandPalette` (`Sources/FTFoundation/Commands/CommandPalette.swift`):
+These cases need a line in `CommandPalette` (`Sources/BrowseyFoundation/Commands/CommandPalette.swift`):
 
 - **The menu's title names what the command acts on** (Compress “Photos”, Edit in BBEdit, Show Folder Tree): add it to `menuTitledCommands`, and the palette shows the menu's title in place of the label.
 - **A menu item with no table row** (About, Manage Tab Views…): add it to `menuItems`, with its label, place and group.
@@ -55,7 +55,7 @@ These cases need a line in `CommandPalette` (`Sources/FTFoundation/Commands/Comm
 
 ## Help
 
-- Every table row has a line in `HelpContent.shortcutItems` (`Sources/FTFoundation/Help/HelpTopics.swift`), which the Quick Reference's Keyboard shortcuts page lists, under the topic its `group` names (the guide's ten areas: Getting around, Finding files, Copying and moving, Tabs, Views, Photos, Reading files, Renaming, Sizes).
+- Every table row has a line in `HelpContent.shortcutItems` (`Sources/BrowseyFoundation/Help/HelpTopics.swift`), which the Quick Reference's Keyboard shortcuts page lists, under the topic its `group` names (the guide's ten areas: Getting around, Finding files, Copying and moving, Tabs, Views, Photos, Reading files, Renaming, Sizes).
   `HelpContentTests` fails without it.
 - The command palette shows that line under its list while the command is selected, alone, without the key beside it.
   So it says what the command does and to what, more than its name: "Copy the selected items, to paste into another folder", not "Copy".
@@ -67,7 +67,7 @@ These cases need a line in `CommandPalette` (`Sources/FTFoundation/Commands/Comm
 
 ## Goldens
 
-- These goldens are written as bases and each case's changes to its base (`Tests/FTTestSupport/GoldenChanges.swift` says how): a new command goes in the bases, and in a case only where that case gives it something other than its base does.
+- These goldens are written as bases and each case's changes to its base (`Tests/BrowseyTestSupport/GoldenChanges.swift` says how): a new command goes in the bases, and in a case only where that case gives it something other than its base does.
   A test that fails names the place that differs in each case.
 - `Tests/Golden/shortcut-resolution.json`: a new row in the base's `bindings`, and a new default key in its `commandByShortcut`, in the table's order.
 - `Tests/Golden/command-availability.json` lists the `AppCommand`s that can't run, by name: a new `AppCommand` goes in each base's list where it can't run there, and in the `$remove` or `$insert` of a case where it differs from its base.

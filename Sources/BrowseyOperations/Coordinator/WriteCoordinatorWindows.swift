@@ -1,0 +1,114 @@
+// Each operation belongs to the window that started it, and is handed on or cancelled when that window closes; a
+// review is stopped
+import BrowseyFoundation
+import Foundation
+
+extension WriteCoordinator {
+    // MARK: A window closing
+
+    /// A window closed: an operation it started goes on in the window `successorOf` names, or is cancelled when
+    /// there is none; a review it runs is stopped, as nobody can answer it.
+    public func windowClosed(_ window: any WriteOperationWindow) {
+        for operationId in watchedOperations.sorted() where senders[operationId] === window {
+            handOverOrCancel(operationId, from: window)
+        }
+        if let review = runningReview, review.window === window {
+            review.signal.stop()
+        }
+        // The window that was asked about deleting what had no Trash is gone.
+        forgetItemsWithoutTrash(of: window)
+    }
+
+    /// How many of the window's operations and reviews listen for it to close.
+    public func watchCount(_ window: any WriteOperationWindow) -> Int {
+        let reviewing = runningReview.map { $0.window === window && !$0.signal.isStopped } ?? false
+        return watchedOperations.filter { senders[$0] === window }.count + (reviewing ? 1 : 0)
+    }
+
+    // MARK: Operations and their windows
+
+    /// `attachSender`: an operation whose window closed can never be answered or finished from the UI, so it is
+    /// cancelled instead of holding the write slot forever, unless another window takes it.
+    func attachSender(_ operationId: String, _ sender: any WriteOperationWindow) {
+        senders[operationId] = sender
+        if sender.isClosed {
+            // The window closed while the start request was in flight; nothing will ever answer this operation.
+            _ = cancelWriteOperation(operationId)
+            return
+        }
+        watchedOperations.insert(operationId)
+    }
+
+    private func handOverOrCancel(_ operationId: String, from window: any WriteOperationWindow) {
+        if let successor = options.successorOf?(window), successor !== window, !successor.isClosed {
+            handOver(operationId, to: successor)
+            return
+        }
+        _ = cancelWriteOperation(operationId)
+    }
+
+    /// `handOver`: makes `successor` the window an operation answers to: its progress, Stop and conflict questions
+    /// go there from now on.
+    private func handOver(_ operationId: String, to successor: any WriteOperationWindow) {
+        if let previous = senders[operationId], pendingAdoption(of: previous)?.operationId == operationId {
+            pendingAdoptions[ObjectIdentifier(previous)] = nil
+        }
+        watchedOperations.remove(operationId)
+        attachSender(operationId, successor)
+        let clearsCutClipboard = copyPasteRequests[operationId]?.clearsCutClipboard
+        pendingAdoptions[ObjectIdentifier(successor)] = PendingAdoption(
+            window: successor, operationId: operationId, clearsCutClipboard: clearsCutClipboard, end: nil)
+        successor.receive(
+            .adopted(
+                WriteOperationAdoption(
+                    operationId: operationId, event: latestProgress[operationId],
+                    clearsCutClipboard: clearsCutClipboard)))
+    }
+
+    func detachSender(_ operationId: String) {
+        senders[operationId] = nil
+        watchedOperations.remove(operationId)
+        latestProgress[operationId] = nil
+    }
+
+    /// `isOperationOwner`: cancel and conflict answers are only taken from the window that started the operation.
+    func isOperationOwner(_ operationId: String, _ requester: any WriteOperationWindow) -> Bool {
+        senders[operationId] === requester
+    }
+
+    func pendingAdoption(of window: any WriteOperationWindow) -> PendingAdoption? {
+        guard let pending = pendingAdoptions[ObjectIdentifier(window)], pending.window === window else { return nil }
+        return pending
+    }
+
+    /// The operation handed to the window asking, if it hasn't heard of it yet, with where it is now or how it
+    /// ended. Each hand-over is told once; asking again answers nil.
+    public func adoptedOperation(window: any WriteOperationWindow) -> WriteOperationAdoption? {
+        let pending = pendingAdoption(of: window)
+        pendingAdoptions[ObjectIdentifier(window)] = nil
+        guard let pending, !(pending.end == nil && senders[pending.operationId] !== window) else { return nil }
+        return WriteOperationAdoption(
+            operationId: pending.operationId, event: pending.end ?? latestProgress[pending.operationId],
+            clearsCutClipboard: pending.clearsCutClipboard)
+    }
+
+    /// `sendProgress`: a window that has closed isn't sent the update; every other window still hears it.
+    func sendProgress(_ sender: any WriteOperationWindow, _ payload: WriteOperationEvent) {
+        let operationId = payload.operationId
+        if !payload.status.isTerminal, senders[operationId] != nil {
+            latestProgress[operationId] = payload
+        }
+        if payload.status.isTerminal, var adoption = pendingAdoption(of: sender), adoption.operationId == operationId {
+            adoption.end = payload
+            pendingAdoptions[ObjectIdentifier(sender)] = adoption
+        }
+        broadcast(payload, owner: sender)
+        if sender.isClosed { return }
+        sender.receive(.progress(payload))
+    }
+
+    /// `broadcast`: the other windows hear the update, without the result's items they don't need.
+    func broadcast(_ payload: WriteOperationEvent, owner: any WriteOperationWindow) {
+        options.broadcastProgress?(payload.forOtherWindows, owner)
+    }
+}

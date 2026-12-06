@@ -53,7 +53,7 @@ Open faults are in [known-issues.md](known-issues.md).
 - **Small helpers that are similar but not identical** (parent path, leaf name, trimming with different whitespace sets, exact path equality, key codes, "hold until released" test gates, the review-resolve-execute test harness, three seeded generators in tests).
   Take one only when a bug fix touches it.
   The identical copies were merged;
-  these differ and stay apart: the drag rules' volume root (it counts UTF-16 units), the disk-image name trim and the application path trim (different whitespace sets), and `Date.epochMilliseconds`, which rounds in FTFoundation and rounds down in FTFileSystem.
+  these differ and stay apart: the drag rules' volume root (it counts UTF-16 units), the disk-image name trim and the application path trim (different whitespace sets), and `Date.epochMilliseconds`, which rounds in BrowseyFoundation and rounds down in BrowseyFileSystem.
 
 ## Tests
 

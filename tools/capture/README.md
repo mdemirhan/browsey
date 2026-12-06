@@ -1,6 +1,6 @@
 # tools/capture
 
-What the debug app's `--automation` mode (`Sources/FTAppKit/Automation/`) needs:
+What the debug app's `--automation` mode (`Sources/BrowseyAppKit/Automation/`) needs:
 
 - `elements.json`: logical element names mapped to accessibility identifiers (`swift`), and whether an element's text is its
   accessibility label (`labelled`). Tests read them too.
@@ -9,8 +9,8 @@ What the debug app's `--automation` mode (`Sources/FTAppKit/Automation/`) needs:
   `build/help-shots` (`site/README.md`). A scene there may take several pictures, and its `setup` list asks for what the
   project needs beyond the fixture, as the script's header says.
 
-A scenario is a JSON file with `name`, `root` and `steps`; `Sources/FTAppKit/Automation/Scenario.swift` lists every step.
-The script freezes the clock with `FILETRAIL_NOW`.
+A scenario is a JSON file with `name`, `root` and `steps`; `Sources/BrowseyAppKit/Automation/Scenario.swift` lists every step.
+The script freezes the clock with `BROWSEY_NOW`.
 
 ## Checking a change by hand
 
@@ -45,7 +45,7 @@ by a scratch scenario:
 ## Timing the main thread
 
 `scripts/stalls.sh` launches into large folders, goes in, back in, Back, Forward and filters them, and lists the main
-thread's blocks against a run made before (its header says how). Its runs set `FILETRAIL_STALLS_LOG`, which makes the
+thread's blocks against a run made before (its header says how). Its runs set `BROWSEY_STALLS_LOG`, which makes the
 app write each block of 8 ms or more and a few moments (a step begun, a list drawn whole, the previews all in) to that
 file, and leave the front to whatever app has it. Two steps are for it: `{"step": "maximize"}` zooms the window as the
 green button does, and `{"step": "type", "text": "image", "queued": true}` puts the keys at the end of the app's queue at
@@ -81,13 +81,13 @@ measures with the same code, in `FrameTimeGUITests`, in the debug build the test
 release build, build optimized with `DEBUG` defined, into a folder of its own:
 
 ```bash
-swift build -c release -Xswiftc -DDEBUG --scratch-path build/timing --product FileTrail
+swift build -c release -Xswiftc -DDEBUG --scratch-path build/timing --product Browsey
 ```
 
 Then put that binary in a debug app (`scripts/build-app.sh debug --out build/timing-app`, copy
-`build/timing/release/FileTrail` over `Contents/MacOS/FileTrail`, `codesign --force --sign - "build/timing-app/File Trail.app"`)
+`build/timing/release/Browsey` over `Contents/MacOS/Browsey`, `codesign --force --sign - "build/timing-app/File Trail.app"`)
 and run a scenario that opens a large folder, waits for its previews and scrolls:
 
 ```bash
-"build/timing-app/File Trail.app/Contents/MacOS/FileTrail" --automation scroll.json --out build/timing-out --user-data-dir build/timing-data
+"build/timing-app/File Trail.app/Contents/MacOS/Browsey" --automation scroll.json --out build/timing-out --user-data-dir build/timing-data
 ```

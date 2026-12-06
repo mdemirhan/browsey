@@ -75,7 +75,7 @@ names' pictures in the same pass, before the moment a list counts as drawn. Way 
 
 ## The code
 
-Each diff is against the code as it is with way 5 (`Sources/FTAppKit/Content/PictureLabel.swift` and its users), and
+Each diff is against the code as it is with way 5 (`Sources/BrowseyAppKit/Content/PictureLabel.swift` and its users), and
 applies with `git apply` unless it says otherwise.
 
 - `way-2-text-field-plain-layer.diff`: way 2, whole (the label a `ListLabel` with a plain layer given the screen's

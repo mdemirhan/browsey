@@ -85,9 +85,9 @@ Last Opened, Tags, Date Taken and Picture Size are read of each item only for a 
 while they are read the status line says so (built as a count of the items checked: "Searching… 120 results · 3,880 items checked").
 
 **What can be taken from the parked branch.**
-`claude/apple-intelligence-parked` (commit `a3e62231`, see [apple-intelligence.md](../plans/apple-intelligence.md)) has a first version of the model and the reads, written before the walk, and to be fitted to it: `SearchFilters`, `SearchDateFilter`, `SearchAttribute` and `SearchKind` in `Sources/FTFoundation/Search/DescribedSearch.swift`;
-the per-item reads in `Sources/FTFileSystem/Search/DescribedItemCheck.swift` and `DatesTaken.longerSide`;
-the chip and its ✕ in `Sources/FTAppKit/Content/Search/DescribedSearchView.swift`;
+`claude/apple-intelligence-parked` (commit `a3e62231`, see [apple-intelligence.md](../plans/apple-intelligence.md)) has a first version of the model and the reads, written before the walk, and to be fitted to it: `SearchFilters`, `SearchDateFilter`, `SearchAttribute` and `SearchKind` in `Sources/BrowseyFoundation/Search/DescribedSearch.swift`;
+the per-item reads in `Sources/BrowseyFileSystem/Search/DescribedItemCheck.swift` and `DatesTaken.longerSide`;
+the chip and its ✕ in `Sources/BrowseyAppKit/Content/Search/DescribedSearchView.swift`;
 the chips' wording in `DescribedSearchText.swift`;
 and their tests.
 Taken over, they lose what is about descriptions.

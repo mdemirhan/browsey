@@ -13,7 +13,7 @@ What is said of today was read in the code and, where marked *(tried)*, seen in 
 
 ### The pieces
 
-- **The walker** (`Sources/CFileTrail/foldersize.c`, `NativeFolderSize`): one walk at a time, on 4 threads, at the utility QoS when the app started it itself.
+- **The walker** (`Sources/CBrowsey/foldersize.c`, `NativeFolderSize`): one walk at a time, on 4 threads, at the utility QoS when the app started it itself.
   It stays on the disk it starts on and is best effort (decision 8, step 1): what is gone, changed or can't be read is left out, and each size says why (`FolderSizePartial`).
   Before step 1 it failed as incomplete when a listing broke part way or a sub-folder was replaced or went with its parent.
   Every folder inside is measured whole and handed back as it finishes.

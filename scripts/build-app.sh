@@ -32,7 +32,7 @@ fi
 mkdir -p build/logs "$out"
 log=build/logs/build-app.log
 # With --verbose, SwiftPM's output as it comes. Otherwise, in a terminal, its latest [done/total] line, rewritten in
-# place. A release build shows a module only when it's finished, and FTAppKit alone takes most of the time.
+# place. A release build shows a module only when it's finished, and BrowseyAppKit alone takes most of the time.
 show_progress() {
     if [ "$verbose" = 1 ]; then
         cat
@@ -43,24 +43,24 @@ show_progress() {
     fi
 }
 echo "Compiling ($config)..."
-if ! swift build -c "$config" --product FileTrail 2>&1 | tee "$log" | show_progress; then
+if ! swift build -c "$config" --product Browsey 2>&1 | tee "$log" | show_progress; then
     sed $'s/\x1b\\[[0-9;]*m//g' "$log" | grep -E 'error:|warning:' | awk '!seen[$0]++' | cut -c1-300 | head -60
     echo "build failed; full log in $log" >&2
     exit 1
 fi
 echo "Compiled in ${SECONDS}s. Assembling and signing..."
-binary="$(swift build -c "$config" --show-bin-path)/FileTrail"
+binary="$(swift build -c "$config" --show-bin-path)/Browsey"
 
 app="$out/File Trail.app"
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
-cp "$binary" "$app/Contents/MacOS/FileTrail"
+cp "$binary" "$app/Contents/MacOS/Browsey"
 cp Resources/Info.plist "$app/Contents/Info.plist"
 cp Resources/AppIcon.icns "$app/Contents/Resources/AppIcon.icns"
-/usr/libexec/PlistBuddy -c "Delete :FTCommit" "$app/Contents/Info.plist" 2>/dev/null || true
-/usr/libexec/PlistBuddy -c "Add :FTCommit string $(git rev-parse --short HEAD)" "$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Delete :BrowseyCommit" "$app/Contents/Info.plist" 2>/dev/null || true
+/usr/libexec/PlistBuddy -c "Add :BrowseyCommit string $(git rev-parse --short HEAD)" "$app/Contents/Info.plist"
 # The version comes from git. macOS shows numbers only, so a build past a release shows that release's number; the About
-# window reads the full version from FTVersion.
+# window reads the full version from BrowseyVersion.
 if ! version="$(scripts/version.sh)"; then
     echo "git gives no version: build from a git checkout of the repository." >&2
     exit 1
@@ -68,15 +68,15 @@ fi
 bundle_version="$(scripts/version.sh --bundle)"
 /usr/libexec/PlistBuddy -c "Set :CFBundleShortVersionString $bundle_version" "$app/Contents/Info.plist"
 /usr/libexec/PlistBuddy -c "Set :CFBundleVersion $bundle_version" "$app/Contents/Info.plist"
-/usr/libexec/PlistBuddy -c "Add :FTVersion string $version" "$app/Contents/Info.plist"
+/usr/libexec/PlistBuddy -c "Add :BrowseyVersion string $version" "$app/Contents/Info.plist"
 if [ "$config" = release ]; then
-    strip -rSTx "$app/Contents/MacOS/FileTrail"
+    strip -rSTx "$app/Contents/MacOS/Browsey"
 fi
 # SwiftPM stamps the deployment target as the SDK too, and macOS gives an app built for an old SDK the old look. Stamp
 # the SDK the app was built with (Liquid Glass); the minimum stays Info.plist's. The app is signed again below.
 minimum="$(/usr/libexec/PlistBuddy -c "Print :LSMinimumSystemVersion" "$app/Contents/Info.plist")"
 if ! stamped="$(vtool -set-build-version macos "$minimum" "$(xcrun --show-sdk-version)" -replace \
-    -output "$app/Contents/MacOS/FileTrail" "$app/Contents/MacOS/FileTrail" 2>&1)"; then
+    -output "$app/Contents/MacOS/Browsey" "$app/Contents/MacOS/Browsey" 2>&1)"; then
     echo "$stamped" >&2
     echo "vtool couldn't stamp the SDK on the app's binary" >&2
     exit 1

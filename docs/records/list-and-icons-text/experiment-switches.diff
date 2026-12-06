@@ -1,19 +1,19 @@
-diff --git a/Sources/FTAppKit/Content/Icons/IconItem.swift b/Sources/FTAppKit/Content/Icons/IconItem.swift
+diff --git a/Sources/BrowseyAppKit/Content/Icons/IconItem.swift b/Sources/BrowseyAppKit/Content/Icons/IconItem.swift
 index 1e946307..881f2093 100644
---- a/Sources/FTAppKit/Content/Icons/IconItem.swift
-+++ b/Sources/FTAppKit/Content/Icons/IconItem.swift
+--- a/Sources/BrowseyAppKit/Content/Icons/IconItem.swift
++++ b/Sources/BrowseyAppKit/Content/Icons/IconItem.swift
 @@ -302,6 +302,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
          iconBox.addSubview(thumbnail)
          tile.addSubview(iconBox)
          root.addSubview(tile)
-+        if ProcessInfo.processInfo.environment["FT_EXP_ICONS_WHOLE"] == "1" { label.drawWholeForExperiment(force: true) }
++        if ProcessInfo.processInfo.environment["BROWSEY_EXP_ICONS_WHOLE"] == "1" { label.drawWholeForExperiment(force: true) }
          root.addSubview(label)
          label.addSubview(label.tagDots)
          view = root
-diff --git a/Sources/FTAppKit/Content/Icons/IconViewController.swift b/Sources/FTAppKit/Content/Icons/IconViewController.swift
+diff --git a/Sources/BrowseyAppKit/Content/Icons/IconViewController.swift b/Sources/BrowseyAppKit/Content/Icons/IconViewController.swift
 index 5c8f598f..6386a333 100644
---- a/Sources/FTAppKit/Content/Icons/IconViewController.swift
-+++ b/Sources/FTAppKit/Content/Icons/IconViewController.swift
+--- a/Sources/BrowseyAppKit/Content/Icons/IconViewController.swift
++++ b/Sources/BrowseyAppKit/Content/Icons/IconViewController.swift
 @@ -93,6 +93,43 @@ class IconViewController: ItemGridPane {
          // Another folder, or the same from its top: the way the last one was scrolled says nothing of this one.
          lastTopAhead = Double(scroll.contentView.bounds.origin.y)
@@ -23,7 +23,7 @@ index 5c8f598f..6386a333 100644
 +
 +    // MARK: EXPERIMENT: names fitted while idle
 +
-+    private static let warmsNames = ProcessInfo.processInfo.environment["FT_EXP_ICONS_WARM"] == "1"
++    private static let warmsNames = ProcessInfo.processInfo.environment["BROWSEY_EXP_ICONS_WARM"] == "1"
 +    private var warmNext = 0
 +    private var warmWork: DispatchWorkItem?
 +
@@ -58,10 +58,10 @@ index 5c8f598f..6386a333 100644
      }
  
      isolated deinit {
-diff --git a/Sources/FTAppKit/Content/List/DetailsRowViews.swift b/Sources/FTAppKit/Content/List/DetailsRowViews.swift
+diff --git a/Sources/BrowseyAppKit/Content/List/DetailsRowViews.swift b/Sources/BrowseyAppKit/Content/List/DetailsRowViews.swift
 index 960dcaaf..0d07537d 100644
---- a/Sources/FTAppKit/Content/List/DetailsRowViews.swift
-+++ b/Sources/FTAppKit/Content/List/DetailsRowViews.swift
+--- a/Sources/BrowseyAppKit/Content/List/DetailsRowViews.swift
++++ b/Sources/BrowseyAppKit/Content/List/DetailsRowViews.swift
 @@ -79,9 +79,10 @@ final class NameCellView: NSView, TextStyleSource {
  
      init() {
@@ -178,20 +178,20 @@ index 960dcaaf..0d07537d 100644
      override func draw(_ dirtyRect: NSRect) {
          let radius = CGFloat(layoutMetrics.rowRadius)
          if let background = colors.background {
-diff --git a/Sources/FTAppKit/Content/List/ListLabels.swift b/Sources/FTAppKit/Content/List/ListLabels.swift
+diff --git a/Sources/BrowseyAppKit/Content/List/ListLabels.swift b/Sources/BrowseyAppKit/Content/List/ListLabels.swift
 index dd14763a..caf13d75 100644
---- a/Sources/FTAppKit/Content/List/ListLabels.swift
-+++ b/Sources/FTAppKit/Content/List/ListLabels.swift
-@@ -5,7 +5,40 @@ import FTFoundation
+--- a/Sources/BrowseyAppKit/Content/List/ListLabels.swift
++++ b/Sources/BrowseyAppKit/Content/List/ListLabels.swift
+@@ -5,7 +5,40 @@ import BrowseyFoundation
  
  /// A line of text in a cell. The text starts at the left edge of its frame, and the pointer
  /// goes through it to the row.
 +/// EXPERIMENT, measuring only: switches for the List's row costs.
 +enum ListExperiment {
-+    static let whole = ProcessInfo.processInfo.environment["FT_EXP_LIST_WHOLE"] == "1"
-+    static let noTips = ProcessInfo.processInfo.environment["FT_EXP_LIST_NOTIPS"] == "1"
-+    static let fewer = ProcessInfo.processInfo.environment["FT_EXP_LIST_FEWER"] == "1"
-+    static let barLayer = ProcessInfo.processInfo.environment["FT_EXP_LIST_BARLAYER"] == "1"
++    static let whole = ProcessInfo.processInfo.environment["BROWSEY_EXP_LIST_WHOLE"] == "1"
++    static let noTips = ProcessInfo.processInfo.environment["BROWSEY_EXP_LIST_NOTIPS"] == "1"
++    static let fewer = ProcessInfo.processInfo.environment["BROWSEY_EXP_LIST_FEWER"] == "1"
++    static let barLayer = ProcessInfo.processInfo.environment["BROWSEY_EXP_LIST_BARLAYER"] == "1"
 +}
 +
  class ListLabel: NSTextField {

@@ -1,5 +1,5 @@
 // The parts of scripts/stalls.sh that read and write JSON: the profile a run starts from, the scenario it plays, and
-// the summary of the main thread's blocks each run wrote (Sources/FTFoundation/StallLog.swift).
+// the summary of the main thread's blocks each run wrote (Sources/BrowseyFoundation/StallLog.swift).
 //
 //   bun tools/stalls/stalls.ts profile <dir> <folder> <view>
 //   bun tools/stalls/stalls.ts scenario <file> <folder>

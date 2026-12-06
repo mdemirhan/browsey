@@ -32,7 +32,7 @@ Each step prints one line, and the full logs are in `build/logs/`.
 Open issues are in [state/known-issues.md](state/known-issues.md) and [state/battery.md](state/battery.md).
 
 `scripts/ci.sh` leaves out the few tests that write large files to disk images (stopping a long copy, filling a disk), the tests that put real windows, menus and disks on screen, and a few slow release-only tests.
-Run them with `FILETRAIL_LARGE_FILE_TESTS=1 scripts/ci.sh`, `FILETRAIL_GUI_TESTS=1 scripts/with-test-lock.sh swift test --filter GUITests` and `FILETRAIL_RELEASE_TESTS=1 scripts/ci.sh`;
+Run them with `BROWSEY_LARGE_FILE_TESTS=1 scripts/ci.sh`, `BROWSEY_GUI_TESTS=1 scripts/with-test-lock.sh swift test --filter GUITests` and `BROWSEY_RELEASE_TESTS=1 scripts/ci.sh`;
 `scripts/release.sh` runs all three.
 
 ## Making a signed app and a release
@@ -90,11 +90,11 @@ the demo's photos are public-domain pictures kept in `tools/capture/readme/photo
 File Trail is a native Mac app written in Swift with AppKit, with a small C layer where the filesystem work has to be done the way macOS does it.
 
 ```text
-Sources/FileTrail     The app's entry point
-Sources/FTAppKit      The windows, views and menus
-Sources/FTOperations  Copy, move and paste, the write journal, Undo
-Sources/FTFileSystem  Listing, search, folder sizes, app state and other system services
-Sources/FTFoundation  The logic that touches neither the disk nor the screen
-Sources/CFileTrail    The C helpers
+Sources/Browsey     The app's entry point
+Sources/BrowseyAppKit      The windows, views and menus
+Sources/BrowseyOperations  Copy, move and paste, the write journal, Undo
+Sources/BrowseyFileSystem  Listing, search, folder sizes, app state and other system services
+Sources/BrowseyFoundation  The logic that touches neither the disk nor the screen
+Sources/CBrowsey    The C helpers
 ```
 

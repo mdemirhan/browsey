@@ -1,6 +1,6 @@
 # tools/fixtures
 
-Shared, deterministic fixtures in `~/Library/Caches/filetrail-dev/fixtures` (override the cache with `FILETRAIL_DEV_CACHE`).
+Shared, deterministic fixtures in `~/Library/Caches/filetrail-dev/fixtures` (override the cache with `BROWSEY_DEV_CACHE`).
 
 - `bun tools/fixtures/generate.ts [lighthouse|large|names|diskimages ...]` builds the trees. Each has a `.fixture-version` stamp and is skipped when current.
   - `lighthouse/Lighthouse`: the README screenshots' demo project. Recent mtimes are offsets from `FIXTURE_NOW` (2026-10-13 14:38 local); `scripts/readme-screenshots.sh` freezes the app's clock at 14:46. Big files are sparse.

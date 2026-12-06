@@ -2,36 +2,43 @@
 import PackageDescription
 
 let package = Package(
-    name: "FileTrail",
+    name: "Browsey",
     platforms: [.macOS("26.0")],
     targets: [
         // libarchive is the system's; its headers aren't in the SDK, so they are kept in libarchive/.
         .target(
-            name: "CFileTrail", path: "Sources/CFileTrail", cSettings: [.headerSearchPath("libarchive")],
+            name: "CBrowsey", path: "Sources/CBrowsey", cSettings: [.headerSearchPath("libarchive")],
             linkerSettings: [.linkedLibrary("archive"), .linkedLibrary("bz2")]),
-        .target(name: "FTFoundation", path: "Sources/FTFoundation"),
-        .target(name: "FTFileSystem", dependencies: ["FTFoundation", "CFileTrail"], path: "Sources/FTFileSystem"),
+        .target(name: "BrowseyFoundation", path: "Sources/BrowseyFoundation"),
         .target(
-            name: "FTOperations", dependencies: ["FTFoundation", "FTFileSystem", "CFileTrail"],
-            path: "Sources/FTOperations"),
+            name: "BrowseyFileSystem", dependencies: ["BrowseyFoundation", "CBrowsey"],
+            path: "Sources/BrowseyFileSystem"),
         .target(
-            name: "FTAppKit", dependencies: ["FTFoundation", "FTFileSystem", "FTOperations", "CFileTrail"],
-            path: "Sources/FTAppKit"),
-        .executableTarget(name: "FileTrail", dependencies: ["FTAppKit"], path: "Sources/FileTrail"),
+            name: "BrowseyOperations", dependencies: ["BrowseyFoundation", "BrowseyFileSystem", "CBrowsey"],
+            path: "Sources/BrowseyOperations"),
+        .target(
+            name: "BrowseyAppKit",
+            dependencies: ["BrowseyFoundation", "BrowseyFileSystem", "BrowseyOperations", "CBrowsey"],
+            path: "Sources/BrowseyAppKit"),
+        .executableTarget(name: "Browsey", dependencies: ["BrowseyAppKit"], path: "Sources/Browsey"),
         // Golden files, tree snapshots and temp folders for the tests (see CLAUDE.md).
-        .target(name: "FTTestSupport", path: "Tests/FTTestSupport"),
+        .target(name: "BrowseyTestSupport", path: "Tests/BrowseyTestSupport"),
         // The app bundle's tests run with the main run loop held from the start (`hold.c`).
-        .target(name: "FTTestMainLoop", path: "Tests/FTTestMainLoop"),
+        .target(name: "BrowseyTestMainLoop", path: "Tests/BrowseyTestMainLoop"),
         .testTarget(
-            name: "FTFoundationTests", dependencies: ["FTFoundation", "FTTestSupport"], path: "Tests/FTFoundationTests"),
+            name: "BrowseyFoundationTests", dependencies: ["BrowseyFoundation", "BrowseyTestSupport"],
+            path: "Tests/BrowseyFoundationTests"),
         .testTarget(
-            name: "FTFileSystemTests", dependencies: ["FTFileSystem", "FTFoundation", "FTTestSupport"],
-            path: "Tests/FTFileSystemTests"),
+            name: "BrowseyFileSystemTests",
+            dependencies: ["BrowseyFileSystem", "BrowseyFoundation", "BrowseyTestSupport"],
+            path: "Tests/BrowseyFileSystemTests"),
         .testTarget(
-            name: "FTOperationsTests", dependencies: ["FTOperations", "FTFoundation", "FTTestSupport"],
-            path: "Tests/FTOperationsTests"),
+            name: "BrowseyOperationsTests",
+            dependencies: ["BrowseyOperations", "BrowseyFoundation", "BrowseyTestSupport"],
+            path: "Tests/BrowseyOperationsTests"),
         .testTarget(
-            name: "FTAppKitTests", dependencies: ["FTAppKit", "FTFoundation", "FTTestSupport", "FTTestMainLoop"],
-            path: "Tests/FTAppKitTests"),
+            name: "BrowseyAppKitTests",
+            dependencies: ["BrowseyAppKit", "BrowseyFoundation", "BrowseyTestSupport", "BrowseyTestMainLoop"],
+            path: "Tests/BrowseyAppKitTests"),
     ]
 )

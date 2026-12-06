@@ -30,7 +30,7 @@ if [ "${1:-}" = --guide ]; then
 fi
 
 project=/Users/Shared/Lighthouse
-cache="${FILETRAIL_DEV_CACHE:-$HOME/Library/Caches/filetrail-dev}"
+cache="${BROWSEY_DEV_CACHE:-$HOME/Library/Caches/filetrail-dev}"
 fixture="$cache/fixtures/lighthouse/Lighthouse"
 out=build/readme-shots
 folder=build/readme-app
@@ -38,7 +38,7 @@ app="$PWD/$folder/File Trail.app"
 home_root="$cache/readme-home"
 
 others="$(find /Volumes -mindepth 1 -maxdepth 1 ! -lname / 2>/dev/null || true)"
-if [ -n "$others" ] && [ -z "${FILETRAIL_SHOTS_ANY_DISK:-}" ]; then
+if [ -n "$others" ] && [ -z "${BROWSEY_SHOTS_ANY_DISK:-}" ]; then
     echo "Eject these first, they would show in the sidebar:" >&2
     echo "$others" >&2
     exit 1
@@ -199,7 +199,7 @@ PY
     # Dates and numbers follow the region; the pictures show US English's formats whatever this Mac is set to.
     for attempt in 1 2 3 4 5; do
         for _ in $(seq 30); do pgrep -f "$app/Contents/MacOS/" >/dev/null || break; sleep 1; done
-        open -W -n --env "CFFIXED_USER_HOME=$home" --env "FILETRAIL_NOW=2026-10-13T14:46:00" \
+        open -W -n --env "CFFIXED_USER_HOME=$home" --env "BROWSEY_NOW=2026-10-13T14:46:00" \
             --stdout "$PWD/$out/$scene/app.log" --stderr "$PWD/$out/$scene/app.log" "$app" --args \
             --automation "$PWD/$file" --out "$PWD/$out/$scene" \
             --elements "$PWD/tools/capture/elements.json" --user-data-dir "$data" -AppleLocale en_US || true

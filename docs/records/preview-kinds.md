@@ -1,7 +1,7 @@
 # Previews by kind of file: what was measured (2026-11-28)
 
 Asked by the owner: many previews of documents and code look the same, a page of grey lines, so is a preview worth making for every kind?
-Measured on an M4 Max (16 cores, 128 GB) in the owner's packed folders (`~/z-test-tmp`), in the Icons view, maximized, from a switch in an optimized build with `DEBUG` defined (`FT_EXP_PREVIEW_KINDS`, on the branch `claude/preview-kinds-exp`, never landed).
+Measured on an M4 Max (16 cores, 128 GB) in the owner's packed folders (`~/z-test-tmp`), in the Icons view, maximized, from a switch in an optimized build with `DEBUG` defined (`BROWSEY_EXP_PREVIEW_KINDS`, on the branch `claude/preview-kinds-exp`, never landed).
 Medians of three runs by turns.
 "Cold": Quick Look's cache emptied first (`qlmanage -r cache`).
 The previews are those of the first screen and the page ahead, after going into the folder.

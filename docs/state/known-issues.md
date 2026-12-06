@@ -130,7 +130,7 @@ not fixed yet.
 - **The sign in a toast's icon is drawn in the menu's background color**, as the opaque card had it;
   on glass it should be cut out of the disc.
 - **Each key press in the sidebar builds the tree's rows again** (`SidebarModel.keyContext`).
-- **One menu test may depend on the tests before it** (`TemplatesInWindowTests.saveAsTemplateRunsWhereverItsItemIsOn` behaves the same way): `CommandRoutesTests`' check that the menu reads the window it is asked about was seen to fail when all of FTAppKitTests ran in one process (the menu falls back to the window in front).
+- **One menu test may depend on the tests before it** (`TemplatesInWindowTests.saveAsTemplateRunsWhereverItsItemIsOn` behaves the same way): `CommandRoutesTests`' check that the menu reads the window it is asked about was seen to fail when all of BrowseyAppKitTests ran in one process (the menu falls back to the window in front).
   `scripts/ci.sh` runs it in its own group, where it passes;
   it hasn't been tried in one process since the tests were regrouped.
 - **The journal's record of a folder moved to another disk isn't flushed.**

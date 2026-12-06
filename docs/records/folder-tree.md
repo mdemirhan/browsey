@@ -91,7 +91,7 @@ A **move** is opening a folder in the pane, however it's done (the tree, the lis
   As built: the owner found folders opening by themselves when the folder on screen was unfolded for being opened.
 - A tab's first folder, and the folders open when a tab starts from another, count as used when it starts, so nothing folds at its first move.
 - **Folded isn't closed**: the row keeps every folder that was open inside it, and opening it (double-click, →, its chevron, or the click with single-click expand) brings all of them back.
-- **The trail**: after a folded row's name, in grey, the folder last used inside it, relative to it: "› infra › k8s", or "› … › FTAppKit › Sidebar" past two levels.
+- **The trail**: after a folded row's name, in grey, the folder last used inside it, relative to it: "› infra › k8s", or "› … › BrowseyAppKit › Sidebar" past two levels.
   A click on the trail opens that folder, unfolding the way to it.
 - **The pin**: shows on hover over an open folder's row, and stays shown while on; a pinned folder never folds.
   Pins are the tab's, saved with it.

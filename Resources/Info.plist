@@ -34,7 +34,7 @@
 		</dict>
 	</array>
 	<key>CFBundleExecutable</key>
-	<string>FileTrail</string>
+	<string>Browsey</string>
 	<key>CFBundleIconFile</key>
 	<string>AppIcon</string>
 	<key>CFBundleIdentifier</key>

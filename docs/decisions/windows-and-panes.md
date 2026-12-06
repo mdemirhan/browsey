@@ -266,7 +266,7 @@ The plan they were built from, with the reasons for each and what was dropped, i
 
 ### How the folder tree behaves
 
-The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line a test in `Tests/FTAppKitTests/Sidebar/FolderTreeBehaviourTests.swift`, 24–27 in `TreeFilterBehaviourTests.swift`, numbered as here:
+The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line a test in `Tests/BrowseyAppKitTests/Sidebar/FolderTreeBehaviourTests.swift`, 24–27 in `TreeFilterBehaviourTests.swift`, numbered as here:
 
 1. A click opens the folder and leaves its row as it is; a double-click also opens or closes its branch; with "Expand with a single click" a click does that too.
 2. ↑ ↓ move one row and open it, past the Favorites and Locations headings, and stop on "N more", which opens nothing.

@@ -3,10 +3,10 @@
 // would in the app.
 //
 // Only the test process keeps it: the variable is taken out of the environment as the process starts, so what a test
-// launches doesn't load it. With FILETRAIL_ALERTS_LOG set to a file, each sound that would have played is written there
+// launches doesn't load it. With BROWSEY_ALERTS_LOG set to a file, each sound that would have played is written there
 // with the calls that led to it.
 //
-// With FILETRAIL_EXIT_LOG set to a file, the calls that led to the process's exit are written there as it exits: a test
+// With BROWSEY_EXIT_LOG set to a file, the calls that led to the process's exit are written there as it exits: a test
 // process that ends before Swift Testing's summary (something in a test quit the app, as `NSApp.terminate` does with no
 // delegate to ask) then says what ended it.
 
@@ -19,7 +19,7 @@
 #include <unistd.h>
 
 static void note(const char *kind, SystemSoundID sound) {
-    const char *path = getenv("FILETRAIL_ALERTS_LOG");
+    const char *path = getenv("BROWSEY_ALERTS_LOG");
     if (path == NULL || path[0] == '\0') return;
     int fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0644);
     if (fd < 0) return;
@@ -58,7 +58,7 @@ __attribute__((used)) static const Interpose interposed[] __attribute__((section
 };
 
 static void noteExit(void) {
-    const char *path = getenv("FILETRAIL_EXIT_LOG");
+    const char *path = getenv("BROWSEY_EXIT_LOG");
     if (path == NULL || path[0] == '\0') return;
     int fd = open(path, O_WRONLY | O_CREAT | O_APPEND, 0644);
     if (fd < 0) return;

@@ -101,7 +101,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   Replaced: a name typed in the list narrowing the viewer's filmstrip with nothing on screen saying so, and ⇧⌘F dimmed while a file showed.
 
 - **Search walks the disk itself** (the owner, 2026-11-24).
-  A search runs in the app on 4 threads (`Sources/CFileTrail/search.c`, `WalkSearchRuntime`): each lists its folder with `readdir`, which reads the folder's own entries and not the items, and hands each name to the search's matcher (`SearchNameMatch`).
+  A search runs in the app on 4 threads (`Sources/CBrowsey/search.c`, `WalkSearchRuntime`): each lists its folder with `readdir`, which reads the folder's own entries and not the items, and hands each name to the search's matcher (`SearchNameMatch`).
   Nothing is bundled or started for it.
   - `readdir` and not `getattrlistbulk`: `getattrlistbulk` reads each item's attributes, which a search needs of none but those it finds, and made the walk 10–25% slower, and slower still on more threads.
     The hidden flag is read only of an item that matched and of a folder when it is opened.

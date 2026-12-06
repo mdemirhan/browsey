@@ -8,7 +8,7 @@ The owner's decisions behind it are in [decisions/archives.md](../decisions/arch
 File ▸ Compress, Extract and Extract To…, also in the right-click menu, run as write operations with the progress card, Stop and Undo.
 What they do is in decisions/archives.md and in Help (Working with files › Archives).
 
-How Extract writes what it reads (`Sources/CFileTrail/archive.c`):
+How Extract writes what it reads (`Sources/CBrowsey/archive.c`):
 
 - libarchive reads the archive;
   the items are written by File Trail itself, not by libarchive's writer to disk.

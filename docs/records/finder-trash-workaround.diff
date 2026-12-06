@@ -11,10 +11,10 @@ index 284bd87..2b99f44 100644
  	<key>NSDesktopFolderUsageDescription</key>
  	<string>File Trail shows the files in your Desktop folder.</string>
  	<key>NSDocumentsFolderUsageDescription</key>
-diff --git a/Sources/FTAppKit/App/AppDelegate.swift b/Sources/FTAppKit/App/AppDelegate.swift
+diff --git a/Sources/BrowseyAppKit/App/AppDelegate.swift b/Sources/BrowseyAppKit/App/AppDelegate.swift
 index b73e9fb..905f82f 100644
---- a/Sources/FTAppKit/App/AppDelegate.swift
-+++ b/Sources/FTAppKit/App/AppDelegate.swift
+--- a/Sources/BrowseyAppKit/App/AppDelegate.swift
++++ b/Sources/BrowseyAppKit/App/AppDelegate.swift
 @@ -230,7 +230,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
          // The journal's recovery runs before any window can write (P3-05).
          let writes = AppWriteOperations(
@@ -25,10 +25,10 @@ index b73e9fb..905f82f 100644
              log: { [weak logger] message in logger?.info(.text(message)) })
          writeOperations = writes
          windows.onExplorerWindowClosed = { [weak writes] group in writes?.explorerWindowClosed(group) }
-diff --git a/Sources/FTAppKit/WriteOperations/WindowWriteActions.swift b/Sources/FTAppKit/WriteOperations/WindowWriteActions.swift
+diff --git a/Sources/BrowseyAppKit/WriteOperations/WindowWriteActions.swift b/Sources/BrowseyAppKit/WriteOperations/WindowWriteActions.swift
 index a1d7130..bd674fc 100644
---- a/Sources/FTAppKit/WriteOperations/WindowWriteActions.swift
-+++ b/Sources/FTAppKit/WriteOperations/WindowWriteActions.swift
+--- a/Sources/BrowseyAppKit/WriteOperations/WindowWriteActions.swift
++++ b/Sources/BrowseyAppKit/WriteOperations/WindowWriteActions.swift
 @@ -491,7 +491,9 @@ final class WindowWriteActions {
  
      /// `system:emptyTrash`: Finder empties it (`TrashState.empty`); tests use their own.
@@ -40,11 +40,11 @@ index a1d7130..bd674fc 100644
          return (result.ok, result.error)
      }
  
-diff --git a/Sources/FTFileSystem/System/FinderTrashDisks.swift b/Sources/FTFileSystem/System/FinderTrashDisks.swift
+diff --git a/Sources/BrowseyFileSystem/System/FinderTrashDisks.swift b/Sources/BrowseyFileSystem/System/FinderTrashDisks.swift
 new file mode 100644
 index 0000000..76f4f1e
 --- /dev/null
-+++ b/Sources/FTFileSystem/System/FinderTrashDisks.swift
++++ b/Sources/BrowseyFileSystem/System/FinderTrashDisks.swift
 @@ -0,0 +1,113 @@
 +import Darwin
 +import Foundation
@@ -159,10 +159,10 @@ index 0000000..76f4f1e
 +        return parts.count == 2 && parts[0] == "Volumes" ? mount : nil
 +    }
 +}
-diff --git a/Sources/FTFileSystem/System/TrashState.swift b/Sources/FTFileSystem/System/TrashState.swift
+diff --git a/Sources/BrowseyFileSystem/System/TrashState.swift b/Sources/BrowseyFileSystem/System/TrashState.swift
 index 4f36d2a..5a41619 100644
---- a/Sources/FTFileSystem/System/TrashState.swift
-+++ b/Sources/FTFileSystem/System/TrashState.swift
+--- a/Sources/BrowseyFileSystem/System/TrashState.swift
++++ b/Sources/BrowseyFileSystem/System/TrashState.swift
 @@ -66,23 +66,30 @@ public enum TrashState {
      /// In-process `NSAppleScript`, so the Apple Events prompt names File Trail. Run off the main thread: Finder may
      /// take long.
@@ -209,10 +209,10 @@ index 4f36d2a..5a41619 100644
          do {
              try await run(emptyTrashScript)
              return .success
-diff --git a/Sources/FTOperations/Native/TrashItem.swift b/Sources/FTOperations/Native/TrashItem.swift
+diff --git a/Sources/BrowseyOperations/Native/TrashItem.swift b/Sources/BrowseyOperations/Native/TrashItem.swift
 index a7cc9a6..5da04eb 100644
---- a/Sources/FTOperations/Native/TrashItem.swift
-+++ b/Sources/FTOperations/Native/TrashItem.swift
+--- a/Sources/BrowseyOperations/Native/TrashItem.swift
++++ b/Sources/BrowseyOperations/Native/TrashItem.swift
 @@ -35,11 +35,17 @@ public struct TrashItem: Sendable {
      }
  
@@ -234,18 +234,18 @@ index a7cc9a6..5da04eb 100644
              homePath: homePath, diskHasTrash: makeDiskHasTrash())
      }
  
-diff --git a/Tests/FTFileSystemTests/System/FinderTrashDisksTests.swift b/Tests/FTFileSystemTests/System/FinderTrashDisksTests.swift
+diff --git a/Tests/BrowseyFileSystemTests/System/FinderTrashDisksTests.swift b/Tests/BrowseyFileSystemTests/System/FinderTrashDisksTests.swift
 new file mode 100644
 index 0000000..8d3010f
 --- /dev/null
-+++ b/Tests/FTFileSystemTests/System/FinderTrashDisksTests.swift
++++ b/Tests/BrowseyFileSystemTests/System/FinderTrashDisksTests.swift
 @@ -0,0 +1,186 @@
 +import Darwin
-+import FTTestSupport
++import BrowseyTestSupport
 +import Foundation
 +import Testing
 +
-+@testable import FTFileSystem
++@testable import BrowseyFileSystem
 +
 +@Suite struct FinderTrashDisksTests {
 +    private final class Finder: @unchecked Sendable {
@@ -426,10 +426,10 @@ index 0000000..8d3010f
 +        #expect(FinderTrashDisks.localDisk(holding: "/Volumes/No Such Disk/a") == nil)
 +    }
 +}
-diff --git a/Tests/FTFileSystemTests/System/TrashAndDiskTests.swift b/Tests/FTFileSystemTests/System/TrashAndDiskTests.swift
+diff --git a/Tests/BrowseyFileSystemTests/System/TrashAndDiskTests.swift b/Tests/BrowseyFileSystemTests/System/TrashAndDiskTests.swift
 index 1f4de66..47a970f 100644
---- a/Tests/FTFileSystemTests/System/TrashAndDiskTests.swift
-+++ b/Tests/FTFileSystemTests/System/TrashAndDiskTests.swift
+--- a/Tests/BrowseyFileSystemTests/System/TrashAndDiskTests.swift
++++ b/Tests/BrowseyFileSystemTests/System/TrashAndDiskTests.swift
 @@ -222,6 +222,14 @@ private final class ScriptLog: @unchecked Sendable {
              ])
      }
@@ -445,10 +445,10 @@ index 1f4de66..47a970f 100644
      // T-8442c436
      @Test func reportsTheScriptEnginesOwnErrorLineNotTheScriptThatRan() async {
          let line = "execution error: Not authorized to send Apple events to Finder. (-1743)"
-diff --git a/Tests/FTOperationsTests/Undo/UndoRealDiskTests.swift b/Tests/FTOperationsTests/Undo/UndoRealDiskTests.swift
+diff --git a/Tests/BrowseyOperationsTests/Undo/UndoRealDiskTests.swift b/Tests/BrowseyOperationsTests/Undo/UndoRealDiskTests.swift
 index 3f3bee4..6a9b4ad 100644
---- a/Tests/FTOperationsTests/Undo/UndoRealDiskTests.swift
-+++ b/Tests/FTOperationsTests/Undo/UndoRealDiskTests.swift
+--- a/Tests/BrowseyOperationsTests/Undo/UndoRealDiskTests.swift
++++ b/Tests/BrowseyOperationsTests/Undo/UndoRealDiskTests.swift
 @@ -16,7 +16,7 @@ struct UndoRealDiskTests {
      {
          try await withUndoFolder { home, trashDir in

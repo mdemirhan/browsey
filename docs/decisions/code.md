@@ -32,22 +32,22 @@ this file keeps why.
   A golden's expected outputs are edited by hand, never regenerated from the code's own output, as a regenerated golden tests nothing.
   Whoever makes a change updates the goldens it moves, without asking the owner (2026-11-20): each new value is checked against what the change should do, and one that doesn't follow from it is a bug to look into.
   A golden is deleted only with the owner's yes.
-  Six of them (shortcuts, command availability, preferences, the toolbar, right-click menus, Help) are written as bases and each case's changes to its base (`Tests/FTTestSupport/GoldenChanges.swift`), so what every case shares changes in one place;
+  Six of them (shortcuts, command availability, preferences, the toolbar, right-click menus, Help) are written as bases and each case's changes to its base (`Tests/BrowseyTestSupport/GoldenChanges.swift`), so what every case shares changes in one place;
   they are edited by hand in the bases and in the cases that differ.
   One exception: a new input field whose value follows from a case's other inputs may be added to every case by script, as `listShowsItems` was.
   A golden file holds its bases and cases only, with no metadata fields, and keeps a value on one line where it fits in 120 columns, the width the code keeps to, else one entry a line.
-  At most ten of a golden's cases are generated ones, named "random …" (the owner, 2026-11-23): their outputs can't be worked out by hand, so where a sweep of generated inputs is worth keeping it is a seeded test of the rules the outputs must follow (`SeededGenerator` in `Tests/FTTestSupport`), as for a folder's listing, shortcuts, saved preferences and nested paths.
+  At most ten of a golden's cases are generated ones, named "random …" (the owner, 2026-11-23): their outputs can't be worked out by hand, so where a sweep of generated inputs is worth keeping it is a seeded test of the rules the outputs must follow (`SeededGenerator` in `Tests/BrowseyTestSupport`), as for a folder's listing, shortcuts, saved preferences and nested paths.
   Replaced up to 600 generated cases a golden, half of the goldens' 29 MB, which a change that moved them had in practice to take from the code's own output.
 - **`scripts/ci.sh --affected` compares with the previous commit, not with `main`**: the last commit's files, uncommitted changes and new files.
   On a long branch every module differs from `main`, so it ran everything every time.
   With no commit before HEAD, or nothing changed, everything runs.
   The format lint follows the same files.
 - **A test run that matched no test fails**: `scripts/ci.sh --scope` and the release's tests of real windows (`scripts/lib/test-runs.sh`).
-  A release refuses to run with `FILETRAIL_NO_DISK_IMAGES` set.
+  A release refuses to run with `BROWSEY_NO_DISK_IMAGES` set.
 - **The accent tests run in full only in a release** (2026-11-22).
   Each run of the accent parity scenario goes through the app for five to seven seconds, and all of them, with the measure of what the system calls an accented name, took the test step of `scripts/ci.sh` from 64 to 100 seconds.
   Any other run compares the plain folder with "café" stored each way and "한글" stored decomposed at the top and "café" decomposed inside a folder of its name, all on APFS (`AccentKind.checked`);
-  the disk images, the other kinds and the system's spellings wait for `FILETRAIL_RELEASE_TESTS=1`.
+  the disk images, the other kinds and the system's spellings wait for `BROWSEY_RELEASE_TESTS=1`.
   What the system says changes with macOS, not with the app.
 - **One test run at a time on a Mac, by a lock every checkout shares** (2026-11-22).
   `scripts/ci.sh`, the release's tests of real windows and `scripts/with-test-lock.sh` take one lock, a file in the repository's git folder, which every worktree shares, and a run that waits says whose run it waits for.
@@ -129,7 +129,7 @@ this file keeps why.
   A name once retired is never used again for something new, as a version that retired it would drop the new setting: the Previews view's sizes are `previewPointSizes`, since 2.1.1 retired `previewSizes`.
   Inside a setting this version knows, a field it doesn't know is not kept: that setting is read and written whole.
   Builds from before this keep nothing they don't know.
-- **The log's start line names the build** (2026-11-22): its full version (`FTVersion`, "1.5.2+dev.12": macOS's own number shows only the release before), the commit it was built from and where the app ran from, beside the data folder.
+- **The log's start line names the build** (2026-11-22): its full version (`BrowseyVersion`, "1.5.2+dev.12": macOS's own number shows only the release before), the commit it was built from and where the app ran from, beside the data folder.
   A setting lost or changed can then be traced to the build that wrote the file.
 
 ## Names and tools
@@ -140,7 +140,7 @@ this file keeps why.
   Comments describe the app on its own terms, as `CLAUDE.md` says.
 - **The Finder Trash workaround stays as a diff** ([records/finder-trash-workaround.diff](../records/finder-trash-workaround.diff)), with the commit it applies to named in known-issues.md: the record at no cost.
 - **Tools nobody runs are deleted.**
-  `scripts/hands-on-setup.sh`, the `FILETRAIL_TIMING` switch and `tools/acknowledgements` went.
+  `scripts/hands-on-setup.sh`, the `BROWSEY_TIMING` switch and `tools/acknowledgements` went.
   The app ships no one else's code, so it has no Acknowledgements window (2026-11-24).
   `--snapshot` stays: it draws a window into a PNG without screen-recording permission.
 

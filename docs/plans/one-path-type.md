@@ -35,18 +35,18 @@ Check each against the code;
 names may have moved.
 
 - **The type.**
-  `Sources/FTFoundation/DiskPath.swift`: `DiskPath`, a struct over a `String` held as contiguous UTF-8.
+  `Sources/BrowseyFoundation/DiskPath.swift`: `DiskPath`, a struct over a `String` held as contiguous UTF-8.
   `==`, `hash(into:)` and `<` are by bytes (`ExactBytes`, in the same file).
   `Codable` as a single-value string, so JSON is the bare string.
   `ExpressibleByStringLiteral` and interpolation (the literal initialiser is `@_disfavoredOverload` so `paths.map(DiskPath.init)` means `init(_:)`).
   `.string`, `.name`, `.parent`, `.appending(_:)`, `.isInside(_:)`, `.isAtOrInside(_:)`, the parts by `NodePath`'s rules.
 - **The sibling for text that is not a whole path.**
-  `NameKeys.Exact` (`Sources/FTFoundation/Names/NameKeys.swift`): names, and the normalised keys `exactDestinationKey` builds.
+  `NameKeys.Exact` (`Sources/BrowseyFoundation/Names/NameKeys.swift`): names, and the normalised keys `exactDestinationKey` builds.
   It shares `ExactBytes` with `DiskPath` and converts to neither.
 - **The boundary with `URL`.**
-  `Sources/FTFoundation/DiskPath+URL.swift`: `url(isDirectory:)` (built from the file-system representation, so the bytes are kept), `init?(urlSpelling:)` (reads the URL's `path`; nil for a URL that isn't a file's; the one place a URL's path is read), `asAURLSpells()` (the spelling an earlier version would have saved).
+  `Sources/BrowseyFoundation/DiskPath+URL.swift`: `url(isDirectory:)` (built from the file-system representation, so the bytes are kept), `init?(urlSpelling:)` (reads the URL's `path`; nil for a URL that isn't a file's; the one place a URL's path is read), `asAURLSpells()` (the spelling an earlier version would have saved).
 - **The boundary with the disk.**
-  `Sources/FTFileSystem/System/DiskPath+Disk.swift`: `asOnDisk()` (`realpath`; follows a link at the end; for a place to go to), `itemAsOnDisk()` (the folder as on disk, then the item's own name as the folder holds it; a link not followed), `namedAsOnDisk()` (the last step alone), `fileURL()` (`url(isDirectory:)` with the disk asked by `lstat`), `nameOnDisk(_:)`, `DiskPath.home` (the home folder's real path, read once).
+  `Sources/BrowseyFileSystem/System/DiskPath+Disk.swift`: `asOnDisk()` (`realpath`; follows a link at the end; for a place to go to), `itemAsOnDisk()` (the folder as on disk, then the item's own name as the folder holds it; a link not followed), `namedAsOnDisk()` (the last step alone), `fileURL()` (`url(isDirectory:)` with the disk asked by `lstat`), `nameOnDisk(_:)`, `DiskPath.home` (the home folder's real path, read once).
 - **Paths that enter the app are respelled once, where they enter:** typed in Go To, the path bar, Move To and Extract To;
   picked in a panel;
   dropped from another app;
@@ -55,13 +55,13 @@ names may have moved.
   where a link or an alias leads.
   Navigation takes a path, and a pane keeps its folder as `BrowserPane.folderPath` with no `URL` of it.
 - **Keys and comparisons by bytes** in the listing caches, folder sizes, icons and thumbnails, watches, the tree, the clipboard, drag and drop, the Rename sheet, Undo's "changed since" set, Move To's checks, the file list's rows and selection, and saved state.
-- **Saved state from earlier versions is taken over** to the listing's spelling when its folder is listed (`Sources/FTFoundation/Preferences/SavedSpellings.swift`, `Sources/FTAppKit/Windows/BrowserPane+SavedSpellings.swift`): folder views, favorites, workspaces, visits, remembered destinations.
+- **Saved state from earlier versions is taken over** to the listing's spelling when its folder is listed (`Sources/BrowseyFoundation/Preferences/SavedSpellings.swift`, `Sources/BrowseyAppKit/Windows/BrowserPane+SavedSpellings.swift`): folder views, favorites, workspaces, visits, remembered destinations.
   The disk confirms it is the same folder;
   nothing is matched loosely at lookup.
 - **The lint guard.**
   `scripts/lib/path-readbacks.sh`, run by `scripts/ci.sh` as the `url-paths` step, fails on a new path read back from a file URL;
   today's few are in `scripts/lib/url-path-readbacks.txt`, each with its reason.
-  Its own tests are `Tests/FTFoundationTests/Release/PathReadbackCheckTests.swift`.
+  Its own tests are `Tests/BrowseyFoundationTests/Release/PathReadbackCheckTests.swift`.
 - **Tests that guard all this.**
   `DiskPathTests`, `DiskPathURLTests`, `DiskPathOnDiskTests`;
   `ComposedAccentFolderTests`, `ComposedAccentEnteringTests`, `SavedSpellingsInWindowTests`;
@@ -71,9 +71,9 @@ names may have moved.
 
 ### The bridges this plan deletes
 
-- **Type aliases for the old wrappers:** `ExactKey` (`FTFoundation/Formatting/JSString.swift`), `PathKey` (`FTFileSystem/FolderSize/FolderSizeTypes.swift`), `PathBox` (`FTAppKit/DragDrop/ListDrops.swift`), `SidebarModel.ExactKeyBox`, `ExactPath` (`FTAppKit/Search/SearchAfterWrite.swift`).
-- **Property wrappers on saved fields:** `SavedPath`, `NullEncodedPath`, `SavedPathIfAny` (`FTFoundation/Preferences/SavedPath.swift`), and `PreferenceField.ofPath`.
-- **Byte-compare helper functions used on paths:** `samePath` (`FTAppKit/DragDrop/ContentPaneDrops.swift`), `sameText` and `startsWith` (`FTOperations/Identity/CopyPasteFingerprint.swift`), `TreePaths.same`, `FolderSizeAdjust`'s private `same`, `JSString.equals`/`.hasPrefix` where their arguments are paths, raw `.utf8.elementsEqual` / `.utf16.elementsEqual` / `.unicodeScalars.elementsEqual` / `.utf8.starts(with:)` between paths, and `WriteEffects.Bytes` with the raw `Set<[UInt8]>` / `[[UInt8]: X]` keys.
+- **Type aliases for the old wrappers:** `ExactKey` (`BrowseyFoundation/Formatting/JSString.swift`), `PathKey` (`BrowseyFileSystem/FolderSize/FolderSizeTypes.swift`), `PathBox` (`BrowseyAppKit/DragDrop/ListDrops.swift`), `SidebarModel.ExactKeyBox`, `ExactPath` (`BrowseyAppKit/Search/SearchAfterWrite.swift`).
+- **Property wrappers on saved fields:** `SavedPath`, `NullEncodedPath`, `SavedPathIfAny` (`BrowseyFoundation/Preferences/SavedPath.swift`), and `PreferenceField.ofPath`.
+- **Byte-compare helper functions used on paths:** `samePath` (`BrowseyAppKit/DragDrop/ContentPaneDrops.swift`), `sameText` and `startsWith` (`BrowseyOperations/Identity/CopyPasteFingerprint.swift`), `TreePaths.same`, `FolderSizeAdjust`'s private `same`, `JSString.equals`/`.hasPrefix` where their arguments are paths, raw `.utf8.elementsEqual` / `.utf16.elementsEqual` / `.unicodeScalars.elementsEqual` / `.utf8.starts(with:)` between paths, and `WriteEffects.Bytes` with the raw `Set<[UInt8]>` / `[[UInt8]: X]` keys.
 - **`DiskPath(x)` / `NameKeys.Exact(path)` conversions at sets, dictionaries and comparisons**, which exist only because the fields are `String`.
 - **`NameKeys.pathsMatchIgnoringEncoding`**, once nothing needs it (see "Deliberately loose comparisons").
 
@@ -101,26 +101,26 @@ names may have moved.
 Counts were taken at commit cd15ef9f over `Sources/` and have fallen since;
 take them again before starting (`grep -rnE '\b[a-zA-Z]*[pP]ath[s]?: \[?String' Sources --include='*.swift' | wc -l` is a fair first measure).
 
-- **About 440 stored fields with path-like names and about 2,000 `String`-typed path declarations including parameters**, in 292 of 536 source files (FTFoundation 74, FTFileSystem 53, FTOperations 52, FTAppKit 113).
+- **About 440 stored fields with path-like names and about 2,000 `String`-typed path declarations including parameters**, in 292 of 536 source files (BrowseyFoundation 74, BrowseyFileSystem 53, BrowseyOperations 52, BrowseyAppKit 113).
 - **The models** (each family converts together, with its consumers):
 
 | Family | Types | Where | Mind |
 |---|---|---|---|
-| Listing | `DirectoryEntry`, `TreeChild`, `DirectorySnapshot`, `EntryMetadata`, `ItemProperties`, `FolderChange`, `ListingKey`, `TreeKey` | `FTFileSystem/Listing/ListingTypes.swift`, `ResponseCache.swift` | synthesized `Equatable`/`Hashable` become byte-exact; `DirectoryListingDiff` compares them |
-| Search | `SearchRequest`, `SearchResultItem` | `FTFileSystem/Search/SearchTypes.swift` | `relativeParentPath` stays `String` |
-| Engine | `CopyPasteAnalysisRequest`/`Node`/`Report`, `…RuntimeConflict`, `…ItemResult`, `…OperationResult`, `…ProgressEvent`, `WriteOperationItem`/`Result`/`Event` | `FTOperations/WriteService/WriteServiceTypes.swift`, `Coordinator/WriteOperationEvent.swift` | `Codable` pinned by the `exec-*` and `analysis-*` goldens |
-| Undo | `UndoStep`, `BatchRenamedItem`, `UndoUnit`, `UndoLog` | `FTOperations/Identity/UndoLog.swift` | hand-written `Codable` stays hand-written |
-| Journal | `ReplaceJournalEntry`, `PartialFileJournalEntry`, `BatchRenameJournalEntry` | `FTOperations/Journal/WriteJournal.swift`, `FileWriteJournal.swift` | hand-written text; read with `JSONSerialization` |
-| Clipboard | `ClipboardPick`, `CopyPasteClipboard`, `ClipboardSourceEntry` maps | `FTFoundation/Clipboard/` | |
-| Selection | `ContentSelection` (`paths`, `anchorPath`, `leadPath`), `InlineRenameState` | `FTFoundation/Selection/` | `content-selection.json` |
-| Tree | `TreeItemID` (payloads), `TreeNodeState`, `SidebarLocation`, `SidebarVolume` | `FTFoundation/Sidebar/TreeItems.swift` | the raw text form `fs:<path>` is saved in tabs |
-| Saved state | `FavoritePreference`, `OpenTabPreference`, `OpenPanePreference`, `ApplicationSelection`, `OpenWithApplication`, `Workspace`, `VisitedFolder`, `Place`, `FolderView`, `AppPreferences`' three paths | `FTFoundation/Preferences/`, `Workspaces/`, `Ranking/` | JSON byte-identical; key order |
-| Navigation | `NavigationHistory`, `TabSnapshot`, `PaneSnapshot`, `BrowserPane.folderPath`, `shownFolderPath` | `FTFoundation/Navigation/`, `FTAppKit/Windows/` | |
-| Batch rename | `BatchRenameItem`, `BatchRenameTarget`, `BatchRenameRequest.Item`, `BatchRenameInspection` | `FTFoundation/BatchRename/`, `FTOperations/BatchRename/` | `batch-rename-*.json`, `exec-batch-rename.json` |
+| Listing | `DirectoryEntry`, `TreeChild`, `DirectorySnapshot`, `EntryMetadata`, `ItemProperties`, `FolderChange`, `ListingKey`, `TreeKey` | `BrowseyFileSystem/Listing/ListingTypes.swift`, `ResponseCache.swift` | synthesized `Equatable`/`Hashable` become byte-exact; `DirectoryListingDiff` compares them |
+| Search | `SearchRequest`, `SearchResultItem` | `BrowseyFileSystem/Search/SearchTypes.swift` | `relativeParentPath` stays `String` |
+| Engine | `CopyPasteAnalysisRequest`/`Node`/`Report`, `…RuntimeConflict`, `…ItemResult`, `…OperationResult`, `…ProgressEvent`, `WriteOperationItem`/`Result`/`Event` | `BrowseyOperations/WriteService/WriteServiceTypes.swift`, `Coordinator/WriteOperationEvent.swift` | `Codable` pinned by the `exec-*` and `analysis-*` goldens |
+| Undo | `UndoStep`, `BatchRenamedItem`, `UndoUnit`, `UndoLog` | `BrowseyOperations/Identity/UndoLog.swift` | hand-written `Codable` stays hand-written |
+| Journal | `ReplaceJournalEntry`, `PartialFileJournalEntry`, `BatchRenameJournalEntry` | `BrowseyOperations/Journal/WriteJournal.swift`, `FileWriteJournal.swift` | hand-written text; read with `JSONSerialization` |
+| Clipboard | `ClipboardPick`, `CopyPasteClipboard`, `ClipboardSourceEntry` maps | `BrowseyFoundation/Clipboard/` | |
+| Selection | `ContentSelection` (`paths`, `anchorPath`, `leadPath`), `InlineRenameState` | `BrowseyFoundation/Selection/` | `content-selection.json` |
+| Tree | `TreeItemID` (payloads), `TreeNodeState`, `SidebarLocation`, `SidebarVolume` | `BrowseyFoundation/Sidebar/TreeItems.swift` | the raw text form `fs:<path>` is saved in tabs |
+| Saved state | `FavoritePreference`, `OpenTabPreference`, `OpenPanePreference`, `ApplicationSelection`, `OpenWithApplication`, `Workspace`, `VisitedFolder`, `Place`, `FolderView`, `AppPreferences`' three paths | `BrowseyFoundation/Preferences/`, `Workspaces/`, `Ranking/` | JSON byte-identical; key order |
+| Navigation | `NavigationHistory`, `TabSnapshot`, `PaneSnapshot`, `BrowserPane.folderPath`, `shownFolderPath` | `BrowseyFoundation/Navigation/`, `BrowseyAppKit/Windows/` | |
+| Batch rename | `BatchRenameItem`, `BatchRenameTarget`, `BatchRenameRequest.Item`, `BatchRenameInspection` | `BrowseyFoundation/BatchRename/`, `BrowseyOperations/BatchRename/` | `batch-rename-*.json`, `exec-batch-rename.json` |
 
 - **The helpers** (about 480 qualified call sites): `NodePath` (`basename` 154, `dirname` 109, `join` 54, `resolve` 32, `extname` 6), `Paths` (`isInsideTrash` 30 and four more), `TreePaths` (12 functions), `VolumePaths`, `WriteEffects` (8), `NameKeys`' functions, and three copies of `parentDirectoryPath` (`CommandAvailability.swift`, `InternalDragAndDrop.swift`, `ExplorerTabs.swift`; the last splits by `Character`, unlike its twins: keep one, by bytes).
   `ExplorerTabs.volumeRootPath` repeats `VolumePaths`.
-- **The engine's own byte-exact code** (FTOperations: 54 `sameText`, 13 `startsWith`, about 175 `NameKeys.Exact`): correct today, by convention.
+- **The engine's own byte-exact code** (BrowseyOperations: 54 `sameText`, 13 `startsWith`, about 175 `NameKeys.Exact`): correct today, by convention.
   It converts last and mechanically.
 
 ## Order of work
@@ -134,7 +134,7 @@ The last step greps for the marker and finds none.
 
 **Step 0.
 Baseline.**
-Run `scripts/ci.sh` (everything), the release-only tests (`FILETRAIL_RELEASE_TESTS=1`), the tests that drive real windows (`FILETRAIL_GUI_TESTS=1 swift test --filter GUITests`) and note the frame times `FrameTimeGUITests` prints, for the comparison at the end.
+Run `scripts/ci.sh` (everything), the release-only tests (`BROWSEY_RELEASE_TESTS=1`), the tests that drive real windows (`BROWSEY_GUI_TESTS=1 swift test --filter GUITests`) and note the frame times `FrameTimeGUITests` prints, for the comparison at the end.
 Record the counts above.
 Read `docs/decisions/must-stay.md`, `docs/decisions/code.md`, `docs/principles.md`, `CLAUDE.md`.
 
@@ -146,9 +146,9 @@ print the string and, when it holds a non-ASCII byte, its scalars.
 One commit, tests in `DiskPathTests`.
 
 **Step 2.
-Listing and search** (FTFileSystem's models and `ExplorerFileSystem`; FTAppKit's rows, which already key by `DiskPath` and now stop converting).
+Listing and search** (BrowseyFileSystem's models and `ExplorerFileSystem`; BrowseyAppKit's rows, which already key by `DiskPath` and now stop converting).
 The largest consumer set: every `entry.path`.
-Riskiest: per-row cost and the 60-odd `entry.path ==` sites in FTAppKit.
+Riskiest: per-row cost and the 60-odd `entry.path ==` sites in BrowseyAppKit.
 Tests: the listing, search and content suites;
 the `TwoSpellings…` suites;
 the listing and search goldens byte for byte.
@@ -174,7 +174,7 @@ The three property wrappers go: fields become `DiskPath` / `@NullEncoded DiskPat
 Keep every file byte-identical when nothing is respelled (there is a test: keep it), keep `folder-views.json`'s order rule (text order first, bytes only to break a tie), keep `PreferenceField`'s change detection working (it compares with `==`: that is now by bytes, which is the point).
 
 **Step 6.
-FTAppKit's remainder** (panes, windows, dialogs, menus, context menus, toolbar, Info panel, Quick Look, Share, settings pages).
+BrowseyAppKit's remainder** (panes, windows, dialogs, menus, context menus, toolbar, Info panel, Quick Look, Share, settings pages).
 `BrowserPane.folderPath` and `shownFolderPath` become `DiskPath`;
 an empty path for "no folder" becomes `nil`, not `DiskPath("")`.
 
@@ -289,13 +289,13 @@ a stick written elsewhere and plugged in is held by whatever asks first, which i
 
 The app's one spelling there is **the one the disk holds**.
 So the rule has a second half: **whatever reads a folder on such a disk asks the disk for each name.**
-`ft_listing_respells_names(fd)` says whether the disk is one of these (by its `statfs` type: `msdos`, `exfat`), and `ft_held_name(fd, name, …)` asks (one `getattrlistat` per name with a non-ASCII byte; a name without one is never asked).
+`browsey_listing_respells_names(fd)` says whether the disk is one of these (by its `statfs` type: `msdos`, `exfat`), and `browsey_held_name(fd, name, …)` asks (one `getattrlistat` per name with a non-ASCII byte; a name without one is never asked).
 Four readers do this today:
 
-- `ft_read_directory` (`Sources/CFileTrail/listing.c`): every listing's rows and the tree's children.
-- `PosixFileSystem.names(in:)` (`Sources/FTOperations/Identity/WriteServiceStats.swift`): every folder the write engine reads or walks, so what it then renames or unlinks is found.
-- `process_dir` (`Sources/CFileTrail/foldersize.c`): a sub-folder's path in the folder-size walk, so its size is kept under the path its row has.
-- `search_list` (`Sources/CFileTrail/search.c`): every search result's name and every folder a search walks into (`ft_held_name_on`, as the folder-size walk does).
+- `browsey_read_directory` (`Sources/CBrowsey/listing.c`): every listing's rows and the tree's children.
+- `PosixFileSystem.names(in:)` (`Sources/BrowseyOperations/Identity/WriteServiceStats.swift`): every folder the write engine reads or walks, so what it then renames or unlinks is found.
+- `process_dir` (`Sources/CBrowsey/foldersize.c`): a sub-folder's path in the folder-size walk, so its size is kept under the path its row has.
+- `search_list` (`Sources/CBrowsey/search.c`): every search result's name and every folder a search walks into (`browsey_held_name_on`, as the folder-size walk does).
 
 Not respelled, on purpose: the archive walks (`archive.c`, `fts`; they only open what they read, which either spelling finds, and a member's name inside the archive is then the decomposed one), `TrashState` and `NewFileTemplates` (they compare a name with nothing from elsewhere).
 
@@ -397,14 +397,14 @@ that is right, but a `didSet` that then fires for a respelling may do visible wo
 - Five stand-in disks implement the file-system protocols;
   two already key by `NameKeys.Exact`.
   A stand-in that keys by `String` cannot hold two spellings: give it `DiskPath` keys when its protocol converts.
-- `TemporaryDirectory.path` (`Tests/FTTestSupport`) is `/var/folders/…`, not the real path, though its comment says otherwise.
+- `TemporaryDirectory.path` (`Tests/BrowseyTestSupport`) is `/var/folders/…`, not the real path, though its comment says otherwise.
   Tests comparing with `asOnDisk()` take `FolderIdentity.realPath` first.
   Fixing the helper is welcome, as its own commit.
 - Make accented folders in tests with `mkdir(2)` and `open(2)`, never `FileManager`, which respells.
 - A real APFS folder cannot hold both spellings of a name: such tests use a stand-in listing.
-  Disk-image tests (`DiskImage` in `Tests/FTTestSupport`) cover HFS+, FAT32, exFAT;
+  Disk-image tests (`DiskImage` in `Tests/BrowseyTestSupport`) cover HFS+, FAT32, exFAT;
   follow the neighbours on which are release-only.
-- Two menu tests fail only when all FTAppKit suites share one process (`docs/state/known-issues.md`): do not run `--scope 'FTAppKitTests'`.
+- Two menu tests fail only when all BrowseyAppKit suites share one process (`docs/state/known-issues.md`): do not run `--scope 'BrowseyAppKitTests'`.
 - Out of scope, noted: a name that is not valid UTF-8 is repaired to U+FFFD on listing and cannot be addressed afterwards.
   `DiskPath` cannot hold it either.
   Leave it;
@@ -422,9 +422,9 @@ For every step:
 
 At the end, once:
 
-5. `FILETRAIL_RELEASE_TESTS=1 scripts/ci.sh` (the 150,000-file paste, the disk-image suites that are release-only, the guards' own tests) and `FILETRAIL_LARGE_FILE_TESTS=1` for the large-file suites.
+5. `BROWSEY_RELEASE_TESTS=1 scripts/ci.sh` (the 150,000-file paste, the disk-image suites that are release-only, the guards' own tests) and `BROWSEY_LARGE_FILE_TESTS=1` for the large-file suites.
 6. The fuzz tests at the day's seed and at the seed used in step 0.
-7. `FILETRAIL_GUI_TESTS=1 swift test --filter GUITests`, and the frame times against step 0: no clear slowdown of a median or of the share of late frames.
+7. `BROWSEY_GUI_TESTS=1 swift test --filter GUITests`, and the frame times against step 0: no clear slowdown of a median or of the share of late frames.
 8. `scripts/ci.sh --full`.
 9. A hand check in the built app (`tools/capture/README.md`): in a folder stored composed and one stored decomposed, open, rename with an accent, New Folder with Selection, Extract, Move To typed in the other spelling, add and recognise a favorite, quit and reopen.
    Say what `report.json` and the pictures show.
@@ -476,7 +476,7 @@ nothing here is optional.
    how to test (the three folder kinds; `mkdir(2)`; a stand-in listing for twins);
    the facts about `URL` from this plan.
 3. **`CLAUDE.md`**: three lines under a "Paths" heading pointing to the two documents above and naming the guards.
-4. **Lint guards in `scripts/ci.sh`** (extend `scripts/lib/path-readbacks.sh` or add `scripts/lib/path-conventions.sh` beside it, each check with an allow-list file keyed by file and line text, as the existing one is, and with its own tests in `Tests/FTFoundationTests/Release/`).
+4. **Lint guards in `scripts/ci.sh`** (extend `scripts/lib/path-readbacks.sh` or add `scripts/lib/path-conventions.sh` beside it, each check with an allow-list file keyed by file and line text, as the existing one is, and with its own tests in `Tests/BrowseyFoundationTests/Release/`).
    Each fails naming file and line, says the rule in one sentence and points to `docs/process/paths.md`:
    - a path read back from a URL (exists);
    - `URL(fileURLWithPath:` or `URL(filePath:` outside the boundary files;

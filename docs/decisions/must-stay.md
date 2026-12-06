@@ -27,7 +27,7 @@ Each has beside it what would break or be lost without it;
 - **Never offering delete-for-good on the startup disk or for an unexplained Trash failure** (`Native/TrashItem.swift`): only a disk known to have no Trash is a reason to delete instead;
   any other failure may be passing, and the offer would lose what the Trash could have kept.
 - **`assertNotWrittenByThisPaste`**: on a disk that takes "A.txt" and "a.txt" for one name, the second item would replace the first, which this paste just wrote and whose original a move has already removed.
-- **The `copyfile` status callback in `Sources/CFileTrail/copyfile.c`**: it is how a large file is stopped part way and shows progress, and how a failed write ends the copy;
+- **The `copyfile` status callback in `Sources/CBrowsey/copyfile.c`**: it is how a large file is stopped part way and shows progress, and how a failed write ends the copy;
   without it copyfile retries a write on a full disk forever, and goes on past a resource fork it couldn't write, after which a move removes the original.
 - **The large-file tests**: the only tests of a copy stopped inside a file with nothing left half written, and of a full disk failing the copy where it once hung.
 - **Undo and Redo as they are**: they never lose or replace an item and say why each item left as it was is left (inferred).
@@ -40,16 +40,16 @@ Each has beside it what would break or be lost without it;
 - **Byte-exact path comparison (`sameText`, `NameKeys.Exact`, `DiskPath`)**: Swift's `==` and hashing treat NFC and NFD as equal, so two names a disk keeps apart would count as one item.
   A path is kept as the disk spells it, a string from a listing or `realpath`, and never read back from a `URL`: `URL(fileURLWithPath:).path` decomposes an accent whatever the disk stores, so it no longer matches the rows' paths byte for byte (2026-11-20: a folder stored with a composed accent matched none of its own rows).
   A pane keeps its folder as that string (`BrowserPane.folderPath`), and navigation takes a path.
-  - `DiskPath` (`Sources/FTFoundation/DiskPath.swift`) is equal, hashed and ordered by its bytes, and the bare string in JSON.
+  - `DiskPath` (`Sources/BrowseyFoundation/DiskPath.swift`) is equal, hashed and ordered by its bytes, and the bare string in JSON.
     A set or a dictionary keyed by a path, and a comparison of two paths, go by `DiskPath`.
-    It becomes a `URL`, and a `URL` a path, only at its boundary: `url(isDirectory:)`, which keeps the bytes, and `DiskPath(urlSpelling:)`, the one place a URL's `path` is read, in `DiskPath+URL.swift`, and `asOnDisk()`, `itemAsOnDisk()` and `DiskPath.home` in `Sources/FTFileSystem/System/DiskPath+Disk.swift`, which ask the disk for its spelling.
+    It becomes a `URL`, and a `URL` a path, only at its boundary: `url(isDirectory:)`, which keeps the bytes, and `DiskPath(urlSpelling:)`, the one place a URL's `path` is read, in `DiskPath+URL.swift`, and `asOnDisk()`, `itemAsOnDisk()` and `DiskPath.home` in `Sources/BrowseyFileSystem/System/DiskPath+Disk.swift`, which ask the disk for its spelling.
     `scripts/ci.sh` fails on a new readback (`scripts/lib/path-readbacks.sh`; today's, each with its reason, in `scripts/lib/url-path-readbacks.txt`).
   - A path that didn't come from a listing (typed, picked, dropped, given at launch or by another app, saved by an earlier version) is respelled as its disk has it once, where it enters, and never matched loosely where it is looked up (2026-11-21).
     The few loose comparisons on purpose (how a disk folds case, the Volumes folder, a favorite kept in an older spelling) say why where they stand.
     What an earlier version saved under a `URL`'s spelling is taken over to the listing's spelling when its folder is listed, the disk confirming it is that very folder, and a favorite that is itself a link stays the link.
     On a disk that respells a name (HFS+), what a write made is found by the name the disk gave it.
   - On FAT and exFAT, reading a folder gives every name decomposed while every call about one item gives the spelling it was made or first looked up by;
-    the app's spelling is that one, the only one `rename` (FAT) and `unlink` (exFAT) accept, so whatever reads a folder there asks the disk for each accented name (`ft_held_name`).
+    the app's spelling is that one, the only one `rename` (FAT) and `unlink` (exFAT) accept, so whatever reads a folder there asks the disk for each accented name (`browsey_held_name`).
     `AccentSpellingSourcesTests` and `HeldNamesTests` hold the measured facts.
   - The paths inside the models are still `String`;
     making every one a `DiskPath` is [plans/one-path-type.md](../plans/one-path-type.md).
@@ -110,10 +110,10 @@ Each has beside it what would break or be lost without it;
 ## Build, tests and tools
 
 - **The `vtool` restamp in `build-app.sh`**: SwiftPM stamps the deployment target (26.0) as the SDK too, and macOS gives an app stamped with an old SDK the old look.
-- **`FTTestSupport` as a regular target**: all four test bundles share its goldens, snapshots and temporary folders, and a SwiftPM test target can't depend on another test target (inferred).
+- **`BrowseyTestSupport` as a regular target**: all four test bundles share its goldens, snapshots and temporary folders, and a SwiftPM test target can't depend on another test target (inferred).
 - **The release-script tests**: `release.sh` and `build-app.sh` run only at a release;
   these run their rules (versions, tags, notes) on every CI run, with stand-ins for the tools (inferred).
-- **`AppClock` and `FILETRAIL_NOW`**: freeze "now" so relative dates ("Today at 14:38") are the same in every screenshot and capture.
+- **`AppClock` and `BROWSEY_NOW`**: freeze "now" so relative dates ("Today at 14:38") are the same in every screenshot and capture.
 - **The read-only test seams** (`jobCount`, `watchedPaths`, `rowViewsShown` and the like): each is a test's only way to see something.
 - **`ElementFinder`, `MouseEvents`, `KeyEvents`, `AutomationPrefs`, `AutomationDraggingInfo`/`AutomationDrag`**: many tests press things through them.
 - **`ExplorerServices.current` with no fallbacks**: the app installs its services once at launch and the tests install theirs;

@@ -10,20 +10,20 @@
 
 # The one place a URL's path is read (`DiskPath(urlSpelling:)`): what a URL holds is its `path`; its file-system
 # representation spells every accent decomposed when the URL was made from text.
-Sources/FTFoundation/DiskPath+URL.swift: self.init(url.path)
+Sources/BrowseyFoundation/DiskPath+URL.swift: self.init(url.path)
 
 # Handed to the system, which finds an item by either spelling, or shown, and nothing else.
-Sources/FTAppKit/App/AppDelegate.swift: "userDataPath": .string(userData.path),
+Sources/BrowseyAppKit/App/AppDelegate.swift: "userDataPath": .string(userData.path),
 
 # The app's own files and folders (under Application Support or a folder a test names), its bundle and source tree,
 # and the temporary folder: no accents in practice.
-Sources/FTAppKit/App/AppDelegate.swift: let logger = AppLogger(filePath: AppStatePaths.appLog(in: userData).path)
-Sources/FTAppKit/App/AppDelegate.swift: store = AppStateStore(filePath: AppStatePaths.appState(in: userData).path)
-Sources/FTAppKit/App/AppDelegate.swift: let store = store ?? AppStateStore(filePath: AppStatePaths.appState(in: AppStatePaths.userDataDirectory()).path)
-Sources/FTAppKit/App/AppDelegate.swift: let templatesPath = AppStatePaths.templates(in: userDataDirectory ?? AppStatePaths.userDataDirectory()).path
-Sources/FTAppKit/WriteOperations/AppWriteOperations.swift: userData.appendingPathComponent("replace-journal.json").path, diskId: { NativeFS.diskId(of: $0) })
+Sources/BrowseyAppKit/App/AppDelegate.swift: let logger = AppLogger(filePath: AppStatePaths.appLog(in: userData).path)
+Sources/BrowseyAppKit/App/AppDelegate.swift: store = AppStateStore(filePath: AppStatePaths.appState(in: userData).path)
+Sources/BrowseyAppKit/App/AppDelegate.swift: let store = store ?? AppStateStore(filePath: AppStatePaths.appState(in: AppStatePaths.userDataDirectory()).path)
+Sources/BrowseyAppKit/App/AppDelegate.swift: let templatesPath = AppStatePaths.templates(in: userDataDirectory ?? AppStatePaths.userDataDirectory()).path
+Sources/BrowseyAppKit/WriteOperations/AppWriteOperations.swift: userData.appendingPathComponent("replace-journal.json").path, diskId: { NativeFS.diskId(of: $0) })
 
 # Not URLs: a struct named `folder` with a path of its own, in the module where the check takes a `folder` read for
 # its path for a URL.
-Sources/FTAppKit/PathBar/PathFolderMenu.swift: title: folder.name, checked: folder.path == activePath ? true : nil, tooltip: folder.path,
-Sources/FTAppKit/PathBar/PathFolderMenu.swift: if folder.path != active { onNavigate(folder.path) }
+Sources/BrowseyAppKit/PathBar/PathFolderMenu.swift: title: folder.name, checked: folder.path == activePath ? true : nil, tooltip: folder.path,
+Sources/BrowseyAppKit/PathBar/PathFolderMenu.swift: if folder.path != active { onNavigate(folder.path) }

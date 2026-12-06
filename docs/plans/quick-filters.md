@@ -131,7 +131,7 @@ When it is built, in `docs/decisions/`:
 
 ## Order of work
 
-1. **The model**: a pane's filter state (shown, chosen values per group, name chips, the typed name) in FTFoundation, with matching, counting and "Not in this folder", tested without a window. `PinnedListFilter` folds into it. Save and restore with the pane, tab views and at quit.
+1. **The model**: a pane's filter state (shown, chosen values per group, name chips, the typed name) in BrowseyFoundation, with matching, counting and "Not in this folder", tested without a window. `PinnedListFilter` folds into it. Save and restore with the pane, tab views and at quit.
 2. **The bar**: the top bar in place of `ListFilterBarView`, with the name field, Fuzzy/Contains, Add to Filters and chips, typing and Esc as above; the bar at the foot removed. Search results' field moves in only if question 3 says so.
 3. **The menus**: Tags, Kind, Date, Extension with counts, read for the folder on screen; the folder rule; the empty state and the status bar.
 4. **Commands**: Show Filters (⇧⌘F), Add Name to Filters (Pin Filter's row renamed), Clear Filters; Show Last Search Results without a default; menus, palette, Help and Settings as `docs/process/commands.md` says.
