@@ -6,10 +6,12 @@ extension TextViewerController {
     /// A right-click on what the viewer shows: the window's items for the file (`fileMenu`), after `own`, the items of
     /// the view clicked: the text's editing items, a PDF's for its selection. `point`, in the window, says which
     /// picture Compare's is for, the candidate on the right or the select; with several shown, the item clicked, which
-    /// leads first. The window's items act on the selection, as a list's right-click on a selected item. With no file,
-    /// or one that went, `own` alone.
+    /// leads first. The window's items act on the selection, as a list's right-click on a selected item. With no item
+    /// shown (nothing selected, a folder with nothing in it, the strip hidden or not), the folder's menu, as a list's
+    /// empty part gives it; with a file that went (its edits kept on screen), `own` alone.
     func fileContextMenu(adding own: NSMenu? = nil, at point: NSPoint? = nil) -> NSMenu? {
-        guard let path, gone == nil else { return own }
+        guard let path else { return own ?? onBackgroundMenu() }
+        guard gone == nil else { return own }
         if showsSeveral {
             // The turns over a picture's place only: a document's or a folder's has none to turn.
             func turns(_ item: String) -> NSMenu? {

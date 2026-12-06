@@ -403,7 +403,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.viewerInView?.path == pasted })
         }
 
-        // What the Viewer hasn't is dimmed: Open in Viewer, the groups, the List's columns, the preview views' own;
+        // What the Viewer hasn't is dimmed: Open in Viewer, the groups, the List's columns, Switch Preview Grid and
+        // Rows; its own captions work, as its background does;
         // the order, Folders First, Hidden Files, the filters and the folder's view work; the size commands zoom.
         @Test func theMenusDimWhatTheViewerHasnt() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -415,10 +416,11 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             for command in [
                 AppCommand.viewFile, .groupByName, .groupByKind, .reverseGroupOrder, .showModifiedColumn,
-                .togglePreviewLayout, .previewCaptionName,
+                .togglePreviewLayout,
             ] {
                 #expect(!tab.canPerform(command), "\(command)")
             }
+            #expect(tab.canPerform(.previewCaptionName) && tab.canPerform(.pictureBackgroundBlack))
             for command in [
                 AppCommand.sortByName, .sortBySize, .toggleFoldersFirst, .toggleHiddenFiles, .toggleFilterBar,
                 .rememberFolderView, .viewAsIcons, .viewAsDetails, .increaseSize, .trashSelection, .copySelection,
@@ -1036,9 +1038,9 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerInView === viewer && viewer.isDirty)
         }
 
-        // A folder's view taking the Viewer view away (Revert, to the Icons it keeps) over a text with edits not saved
-        // asks about them first: Cancel keeps the Viewer view as a passing look over Icons, nothing written; leaving it
-        // asks again.
+        // A folder's view taking the Viewer view away (Revert of the Viewer chosen for it, back to the Icons it keeps)
+        // over a text with edits not saved asks about them first: Cancel keeps the Viewer view as the pane's, nothing
+        // written; leaving it asks again.
         @Test func aFolderViewAsksAboutEditsBeforeItTakesTheViewerAway() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1046,20 +1048,20 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             pane.rememberFolderView()
             pane.content.select(paths: [real(harness, "t.txt")])
-            tab.perform(.viewAsViewer)
+            pane.setFolderViewValue(.view) { $0.setView(.viewer, closingTo: .icons) }
             let viewer = try viewer(tab)
             #expect(await waitUntil { viewer.isText })
-            #expect(pane.folderView?.hasUnsavedChanges == true)
+            #expect(pane.folderView?.hasUnsavedChanges == true && pane.viewMode == .icons)
             viewer.setEditing(true)
             viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
             pane.revertFolderView()
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(pane.content.mode == .viewer, "the Viewer stays while it asks")
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
-            #expect(await waitUntil { pane.viewerIsPassing })
-            #expect(pane.content.mode == .viewer && viewer.isDirty)
+            #expect(await waitUntil { pane.viewMode == .viewer })
+            #expect(pane.content.mode == .viewer && viewer.isDirty && pane.viewBeforeViewer == .icons)
             #expect(pane.folderView?.hasUnsavedChanges == false, "reverted, nothing written on Cancel")
-            // Leaving the look asks again; Don't Save shows the folder's view.
+            // Leaving it asks again; Don't Save shows the folder's view.
             let leaving = Task { await tab.closeViewer(in: pane) }
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)

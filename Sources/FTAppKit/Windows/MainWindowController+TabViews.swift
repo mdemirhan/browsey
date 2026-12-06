@@ -323,19 +323,13 @@ extension MainWindowController {
             // The Viewer view opens in the pane, which takes the rest as any pane does.
             if let viewer = applied.viewers[index] { viewers.append((index, viewer)) }
             let before = pane.shownOrder
-            pane.takeTabViewSettings(
-                paneKeeps.view, sizes: paneKeeps.sizes,
-                keepsViewer: applied.viewers[index] != nil && viewerOfView(in: pane) != nil)
+            pane.takeTabViewSettings(paneKeeps.view, sizes: paneKeeps.sizes, opensViewer: applied.viewers[index] != nil)
             if let results = paneKeeps.searchResults { pane.takeSearchResultsView(results) }
             if let filters = paneKeeps.filters { pane.content.setPaneFilters(filters) }
             if let folder = paneKeeps.folder, DiskPath(folder) != DiskPath(pane.folderPath) || pane.folderLetGo {
                 // The view and columns now carried show as the folder arrives: arriving in a folder with no view of
                 // its own shows nothing new by itself.
                 pane.refreshColumns()
-                // Into the Viewer view, the view it leaves is the one Esc goes back to.
-                if pane.shownViewMode == .viewer, pane.content.mode != .viewer {
-                    pane.viewBeforeViewer = pane.content.mode
-                }
                 pane.content.setMode(pane.shownViewMode)
                 pane.go(to: folder, cause: .command)
             } else {

@@ -59,7 +59,7 @@ struct TabViewDraftTests {
         draft[.left].set(.view) { $0.setView(.list) }
         #expect(draft.left.values.viewerClosesTo == nil)
         #expect(draft.keeps.left == PaneKeeps(view: FolderViewKeeps(view: .list)))
-        // One pane: its Viewer view as a passing look starts in the Viewer, on its own selection.
+        // One pane: its Viewer view on its own selection starts in the Viewer, not following the other pane.
         var one = Self.tab(["/a"])
         one.panes[0].viewerInPlace = true
         let single = TabViewDraft(tab: one, columnWidth: 1009)
@@ -87,7 +87,7 @@ struct TabViewDraftTests {
         let edited = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009, editing: earlier)
         #expect(edited.active.values.view == .viewer)
         #expect(edited.active.values.viewerClosesTo == FolderViewKeeps.viewerClosesToFirst)
-        #expect(edited.keeps.pane == PaneKeeps(view: FolderViewKeeps(view: .details), opensViewer: true))
+        #expect(edited.keeps.pane == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true))
     }
 
     // Each of the Viewer's lines is kept on its own: a value chosen in one keeps that line alone, Follow too; the
@@ -100,12 +100,13 @@ struct TabViewDraftTests {
         draft[.onePane].set(follows: false)
         #expect(draft.keeps.pane?.viewerFollows == false)
         #expect(draft.keeps.pane?.viewerEditing == nil && draft.keeps.pane?.pictureTools == nil)
-        #expect(draft[.onePane].keptLines(of: .viewer) == (kept: 2, of: 7))
+        #expect(draft[.onePane].keptLines(of: .viewer) == (kept: 2, of: 8))
         draft[.onePane].keep(linesOf: .viewer, true)
         #expect(
             draft.keeps.pane
                 == PaneKeeps(
-                    view: FolderViewKeeps(viewer: ViewerKeeps(background: .black, sidecars: .fold)),
+                    view: FolderViewKeeps(
+                        viewer: ViewerKeeps(captions: ViewerKeeps.firstCaptions, background: .black, sidecars: .fold)),
                     viewerFollows: false, viewerEditing: false, pictureTools: PictureToolsShown(),
                     pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions()))
         draft[.onePane].keep(linesOf: .viewer, false)

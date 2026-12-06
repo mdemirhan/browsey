@@ -165,6 +165,7 @@ public enum PreferencesSanitizer {
         if let raw = record["rawFiles"] { sizes.rawFiles = RawFilesOptions.sanitize(raw, defaults: sizes.rawFiles) }
         sizes.previewSidecars = previewSidecars(record, sizes.previewSidecars)
         sizes.searchPreviewSidecars = previewSidecars(record, sizes.searchPreviewSidecars, key: "searchPreviewSidecars")
+        sizes.viewerCaptions = viewerCaptions(record, sizes.viewerCaptions)
         sizes.viewerBackground = choice(record, "viewerBackground", sizes.viewerBackground)
         sizes.viewerSidecars = choice(record, "viewerSidecars", sizes.viewerSidecars)
         return sizes
@@ -352,6 +353,14 @@ public enum PreferencesSanitizer {
         return PreviewLooks(grid: previewLook(one, fallback.grid), rows: previewLook(one, fallback.grid))
     }
 
+    /// The Viewer's captions (`viewerCaptions`: `caption`, `place`), each part checked on its own: one the file doesn't
+    /// say, or says wrongly, is `fallback`'s. A file written before the Viewer had its own has none: names under.
+    static func viewerCaptions(_ record: [String: JSONNode], _ fallback: PreviewCaptions) -> PreviewCaptions {
+        guard let saved = record["viewerCaptions"]?.object else { return fallback }
+        return PreviewCaptions(
+            caption: choice(saved, "caption", fallback.caption), place: choice(saved, "place", fallback.place))
+    }
+
     /// How each preview view shows sidecars (`previewSidecars`: `grid`, `rows`), or the one Previews view's choice of
     /// an earlier file (`sidecars`), which becomes both views'.
     /// Search results' (`searchPreviewSidecars`) have no earlier form.
@@ -418,6 +427,7 @@ public enum PreferencesSanitizer {
             previewSidecars: previewSidecars(record, defaults.previewSidecars),
             searchPreviewSidecars: previewSidecars(
                 record, defaults.searchPreviewSidecars, key: "searchPreviewSidecars"),
+            viewerCaptions: viewerCaptions(record, defaults.viewerCaptions),
             viewerBackground: choice(record, "viewerBackground", defaults.viewerBackground),
             viewerSidecars: choice(record, "viewerSidecars", defaults.viewerSidecars),
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),

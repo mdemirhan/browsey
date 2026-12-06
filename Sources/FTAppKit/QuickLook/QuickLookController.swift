@@ -150,13 +150,19 @@ protocol QuickLookPictureItem: AnyObject {
     var quickLookPicture: (view: NSView, image: NSImage?) { get }
 }
 
-/// Where an item is on screen: its row in the List or its cell in the Icons view.
+/// Where an item is on screen: its row in the List, its cell in the Icons view, its place in the Viewer's filmstrip.
 @MainActor
 enum QuickLookItemFrame {
     /// The item's icon or preview on screen, as drawn: the icon in the List and the Compact List, the preview or the
     /// icon in the Icons and Previews views. Quick Look zooms out of it and back into it, so the picture keeps its
     /// shape and the panel shrinks into what the item shows rather than an icon stretched over the whole cell.
     static func picture(of path: String, entries: [DirectoryEntry], in root: NSView) -> QuickLookPicture? {
+        // The Viewer view: its place in the filmstrip, as drawn.
+        if let strip = firstView(FilmstripView.self, in: root), let window = root.window,
+            let drawn = strip.windowPicture(of: path)
+        {
+            return QuickLookPicture(frame: window.convertToScreen(drawn.rect), image: drawn.image)
+        }
         let shown = DiskPath(path)
         guard let index = entries.firstIndex(where: { DiskPath($0.path) == shown }), let window = root.window else {
             return nil
@@ -177,7 +183,11 @@ enum QuickLookItemFrame {
             return nil
         }
         let rect: NSRect
-        if let table = firstView(NSTableView.self, in: root), index < table.numberOfRows {
+        if let strip = firstView(FilmstripView.self, in: root) {
+            // The Viewer view: its place in the filmstrip, where it is on screen.
+            guard let place = strip.windowPicture(of: path)?.rect else { return nil }
+            rect = place
+        } else if let table = firstView(NSTableView.self, in: root), index < table.numberOfRows {
             let row = table.rect(ofRow: index)
             // Where the List draws the icon: past the row's inset and padding.
             let metrics = DesignTokens.details

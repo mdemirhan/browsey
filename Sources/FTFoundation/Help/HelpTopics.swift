@@ -647,13 +647,13 @@ extension HelpContent {
                         HelpRow(
                             label: "Captions",
                             description:
-                                "In Preview Grid and Preview Rows, View ▸ Captions shows nothing, the name, or the name and the exposure, below each picture or on it."
+                                "In Preview Grid and Preview Rows, View ▸ Captions shows nothing, the name, or the name and the exposure, below each picture or on it. The Viewer has its own, for several pictures shown together."
                         ),
                         HelpRow(
                             label: "Background",
                             description:
                                 "View ▸ Background Behind Pictures: the window’s, a neutral grey, or black. The Viewer has its "
-                                + "own, a look with Space too."
+                                + "own."
                         ),
                         HelpRow(
                             label: "Marks",

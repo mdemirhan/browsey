@@ -66,7 +66,8 @@ final class ViewerFolderPane: NSViewController, FolderPane {
     /// The files at `paths` changed on disk, by their date or size: their pictures are made again.
     func picturesChanged(paths: Set<DiskPath>) { onPicturesChange(paths) }
 
-    func clipboardMarksChanged() {}
+    /// What is cut or copied changed: the strip shows its marks again.
+    func clipboardMarksChanged() { viewer.filmstrip.clipboardMarksChanged() }
 
     /// The pane's own words ("No items match", an empty folder) are written over the viewer: its "No Files Here" goes
     /// meanwhile, so the two aren't drawn one over the other.

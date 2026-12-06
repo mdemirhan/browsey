@@ -402,9 +402,38 @@ final class TabViewOptionsSheet: SavedViewSheet {
             })
     }
 
-    /// The Viewer's lines, each kept on its own: its look (the background behind its pictures, how its strip shows
-    /// sidecars), whether a text opens to be read or edited, Follow, the picture tools shown, the pointer tool and how
-    /// RAW files show.
+    /// The Viewer's lines, each kept on its own: its look (the captions of several items shown together, what then
+    /// where; the background behind its pictures; how its strip shows sidecars), whether a text opens to be read or
+    /// edited, Follow, the picture tools shown, the pointer tool and how RAW files show.
+    private lazy var viewerCaptionPopUp = popUp(
+        PreviewCaption.allCases.map(\.title), label: "Viewer Captions",
+        width: FolderViewPopover.viewerLineWidth - FolderViewPopover.previewPlaceWidth - Self.pairSpacing,
+        id: "viewerCaptions"
+    ) { [weak self] index in
+        guard let self else { return }
+        let place = shownViewerCaptions.place
+        changePane {
+            $0.set(.viewerCaptions) {
+                $0.viewer?.captions = PreviewCaptions(caption: PreviewCaption.allCases[index], place: place)
+            }
+        }
+    }
+    private lazy var viewerCaptionPlacePopUp = popUp(
+        PreviewCaptionPlace.allCases.map(\.title), label: "Viewer Captions Place",
+        width: FolderViewPopover.previewPlaceWidth, id: "viewerCaptionPlace"
+    ) { [weak self] index in
+        guard let self else { return }
+        let caption = shownViewerCaptions.caption
+        changePane {
+            $0.set(.viewerCaptions) {
+                $0.viewer?.captions = PreviewCaptions(caption: caption, place: PreviewCaptionPlace.allCases[index])
+            }
+        }
+    }
+    /// The Viewer's captions as the pane's page shows them.
+    private var shownViewerCaptions = ViewerKeeps.firstCaptions
+    /// Between the two pop-ups of a pair (`pair`).
+    private static let pairSpacing = 8.0
     private lazy var viewerBackgroundPopUp = popUp(
         PictureBackground.allCases.map(\.title), label: "Viewer Background",
         width: FolderViewPopover.viewerLineWidth, id: "viewerBackground"
@@ -458,6 +487,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     }
     /// The Viewer's lines, with the setting each keeps; Follow's none, as a folder's view has no Follow.
     private lazy var viewerRows: [(setting: FolderViewSetting?, row: KeepRow)] = [
+        (.viewerCaptions, lineRow(.viewerCaptions, pair(viewerCaptionPopUp, viewerCaptionPlacePopUp))),
         (.viewerBackground, lineRow(.viewerBackground, viewerBackgroundPopUp)),
         (.viewerSidecars, lineRow(.viewerSidecars, viewerSidecarsPopUp)),
         (.viewerEditing, lineRow(.viewerEditing, editPopUp)),
@@ -838,6 +868,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
         for (setting, row) in viewerRows {
             row.show(kept: setting.map(pane.kept.contains) ?? pane.keepsFollows)
         }
+        // Where the Viewer's captions show nothing, there is no place to choose.
+        if shownViewerCaptions.caption == .none { viewerCaptionPlacePopUp.isEnabled = false }
         allViewsBox.state = ViewOptionsControls.allViewsState(
             kept: FolderViewSetting.eachView.filter(pane.kept.contains).count + (pane.keepsFollows ? 1 : 0),
             of: FolderViewSetting.eachView.count + 1)
@@ -864,6 +896,10 @@ final class TabViewOptionsSheet: SavedViewSheet {
     /// The Viewer's lines: its look, Read or Edit, Follow, the picture tools, the pointer tool and RAW files.
     private func refreshViewer(_ pane: TabViewDraft.Pane) {
         let viewer = pane.values.viewer ?? ViewerKeeps()
+        let captions = viewer.captions ?? ViewerKeeps.firstCaptions
+        viewerCaptionPopUp.selectItem(at: PreviewCaption.allCases.firstIndex(of: captions.caption) ?? 0)
+        viewerCaptionPlacePopUp.selectItem(at: PreviewCaptionPlace.allCases.firstIndex(of: captions.place) ?? 0)
+        shownViewerCaptions = captions
         viewerBackgroundPopUp.selectItem(
             at: PictureBackground.allCases.firstIndex(of: viewer.background ?? .window) ?? 0)
         viewerSidecarsPopUp.selectItem(at: SidecarMode.allCases.firstIndex(of: viewer.sidecars ?? .fold) ?? 0)

@@ -180,10 +180,19 @@ extension ExplorerWindowlessTests {
                 order.firstIndex(of: "tabViewOptions.viewerClosesTo")
                     == order.firstIndex(of: "tabViewOptions.view").map { $0 + 1 })
             #expect(order.contains("tabViewOptions.readEdit") && order.contains("tabViewOptions.follow"))
-            // Each line's checkbox, then its control.
+            // Each line's checkbox, then its control: Captions first, its two pop-ups, then Background.
+            #expect(
+                order.firstIndex(of: "tabViewOptions.keep.viewerCaptions")
+                    == order.firstIndex(of: "tabViewOptions.keepView").map { $0 + 1 })
+            #expect(
+                order.firstIndex(of: "tabViewOptions.viewerCaptions")
+                    == order.firstIndex(of: "tabViewOptions.keep.viewerCaptions").map { $0 + 1 })
+            #expect(
+                order.firstIndex(of: "tabViewOptions.viewerCaptionPlace")
+                    == order.firstIndex(of: "tabViewOptions.viewerCaptions").map { $0 + 1 })
             #expect(
                 order.firstIndex(of: "tabViewOptions.keep.viewerBackground")
-                    == order.firstIndex(of: "tabViewOptions.keepView").map { $0 + 1 })
+                    == order.firstIndex(of: "tabViewOptions.viewerCaptionPlace").map { $0 + 1 })
             #expect(
                 order.firstIndex(of: "tabViewOptions.viewerBackground")
                     == order.firstIndex(of: "tabViewOptions.keep.viewerBackground").map { $0 + 1 })

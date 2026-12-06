@@ -106,6 +106,27 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerInView?.path == real(harness, "p3.jpg"))
         }
 
+        // ⌘6 comes up the same way (the owner, 2026-12-06): the view before stays while the file is made ready, a
+        // second ⌘6 brings it up at once, and another view chosen meanwhile takes it back.
+        @Test func commandSixComesUpInOneGoToo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            tab.holdsViewerOpening = true
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "p2.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(pane.viewer == nil && pane.viewerOpening != nil && pane.content.mode == .icons)
+            tab.perform(.viewAsViewer)
+            #expect(pane.viewer != nil && tab.shownViewMode == .viewer && pane.viewMode == .viewer)
+            #expect(tab.viewerInView?.path == real(harness, "p2.jpg"))
+            #expect(await tab.closeViewer(in: pane))
+            tab.perform(.viewAsViewer)
+            #expect(pane.viewerOpening != nil)
+            tab.perform(.viewAsList)
+            #expect(pane.viewerOpening == nil && pane.viewer == nil && tab.shownViewMode == .list)
+        }
+
         // Another view chosen meanwhile wins: the Viewer view doesn't come up over it.
         @Test func anotherViewChosenMeanwhileWins() async throws {
             let harness = try ExplorerHarness.windowless()

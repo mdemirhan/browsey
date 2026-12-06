@@ -195,9 +195,9 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
                         stay: { [weak self] in self?.session.showCachedResults() })
             else { return }
             showsResults = false
-            // A passing look goes on over the folder (going to a folder keeps the Viewer view), over the folder's view
-            // now: that is the view Esc goes back to.
-            if pane.viewerIsPassing { pane.viewBeforeViewer = pane.carriedMode }
+            // The results' Viewer view goes on over the folder, as it does in any folder gone to (the owner,
+            // 2026-12-06): the pane's view from here on, closing to the view the pane had.
+            if content.mode == .viewer { pane.keepViewerAsPanesView() }
             // The folder's Read or Edit and tools, for the file the folder's selection shows.
             pane.syncViewerSettings()
             content.endSearch()
@@ -220,8 +220,7 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
         }
         if opening {
             showsResults = true
-            // A passing look at the folder gives way to the results, in their own view.
-            pane.viewerIsPassing = false
+            // The results show in their own view.
             content.setMode(pane.searchViewMode)
             content.contentShell.searchHeader = header
             // Results are no folder: the folder view's symbol goes while they show.

@@ -96,9 +96,15 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
     public var preview: Bool
     /// The file was being edited, not only read.
     public var editing: Bool
-    /// The view the pane was in before the Viewer view, which Esc and the ✕ go back to; nil for none (a folder that
-    /// opens in the Viewer view by its own view).
+    /// The view the pane goes back to as the Viewer view is left, which Esc and the ✕ go back to (under a folder's own
+    /// Viewer, the pane's own view); nil for none, Icons then.
     public var before: ExplorerViewMode?
+
+    /// A new pane's (a new tab's, a new window's) Viewer view, copied from the pane `from` keeps in the Viewer view:
+    /// on nothing selected and following nothing, going back to the view that pane goes back to.
+    public static func newPane(from viewer: ViewerPreference?) -> ViewerPreference {
+        ViewerPreference(path: nil, before: viewer?.before)
+    }
 
     public init(
         follows: Bool = false, path: String?, preview: Bool = true, editing: Bool = false,

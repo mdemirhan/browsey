@@ -364,7 +364,8 @@ public struct PaneState: Equatable, Sendable {
     public var settings: FolderViewKeeps
     /// Its Viewer view following the other pane's selection.
     public var viewer: PaneViewer?
-    /// It shows its folder in the Viewer view as a passing look, as Open in Viewer does.
+    /// It shows its folder in the Viewer view on its own selection (not following the other pane), the Viewer its
+    /// view.
     public var viewerInPlace: Bool
     /// The pane's own Follow and Read or Edit, which a viewer opened in it starts with.
     public var viewerDefaults: PaneViewer

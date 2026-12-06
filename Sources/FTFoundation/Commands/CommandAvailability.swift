@@ -666,10 +666,13 @@ public enum CommandAvailability {
             // The Icons view's icon size and the Compact List's column width, short of their ends; the List has none.
             guard let change = ViewSize.Change(command) else { return true }
             return context.viewSizeSteps?.allows(change) ?? true
-        // The preview views' own: dimmed in the other views, and the captions' place while they show nothing. Switch
-        // Preview Grid and Rows goes from one to the other.
-        case .togglePreviewLayout, .previewCaptionNone, .previewCaptionName, .previewCaptionDetails:
+        // Switch Preview Grid and Rows goes from one to the other: the preview views' own.
+        case .togglePreviewLayout:
             return context.previewsShown ?? true
+        // The captions, the preview views' and the Viewer view's own (those of several items shown together): dimmed in
+        // the other views, and their place while they show nothing.
+        case .previewCaptionNone, .previewCaptionName, .previewCaptionDetails:
+            return (context.previewsShown ?? true) || context.viewerViewShown
         // One picture selected alone, or two among those selected, or one shown: Compare begins with them, or ends.
         case .compare:
             if let comparable = context.canCompare { return comparable }
@@ -679,7 +682,8 @@ public enum CommandAvailability {
             }.prefix(2).count
             return context.selectedPathsInViewOrder.count == 1 ? pictures == 1 : pictures == 2
         case .previewCaptionsUnder, .previewCaptionsOver:
-            return (context.previewsShown ?? true) && (context.previewCaptionsShown ?? true)
+            return ((context.previewsShown ?? true) || context.viewerViewShown)
+                && (context.previewCaptionsShown ?? true)
         // A preview view's background, or the Viewer view's own.
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
             return (context.previewsShown ?? true) || context.viewerViewShown

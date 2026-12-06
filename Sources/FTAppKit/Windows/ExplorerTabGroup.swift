@@ -353,7 +353,10 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     /// from, right after it.
     func openNewTab(from tab: MainWindowController) {
         guard !isBlocked, hasRoomForTab() else { return }
-        let snapshot = ExplorerTabs.newTab(from: tab.snapshot)
+        var snapshot = ExplorerTabs.newTab(from: tab.snapshot)
+        // In the Viewer where the active pane shows it, however it came there.
+        snapshot.viewMode = tab.activePane.viewForNewPane
+        snapshot.viewer = tab.activePane.viewerForNewPane
         let opened = MainWindowController(snapshot: snapshot, frame: tabFrame)
         insert(opened, after: tab, select: true)
         opened.applyNewTabView()
@@ -366,6 +369,9 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         var startup = tab.startupTab
         startup.path = path
         startup.favoritePath = nil
+        // In the Viewer where the active pane shows it, going back to the view that pane goes back to.
+        startup.viewMode = tab.activePane.viewForNewPane
+        startup.viewer = tab.activePane.viewerForNewPane
         let opened = MainWindowController(tab: startup, frame: tabFrame)
         opened.startSidebar(like: tab)
         opened.opensAsArrival = true
@@ -552,8 +558,10 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func openNewWindow(from tab: MainWindowController, path: String?, openedItem: OpenedItem? = nil) {
         // A new window has one pane: the active one's.
         var preference = tab.activePaneTab
-        // The window opens on the folder, as a new tab does: not on the file a Viewer view shows.
-        preference.viewer = nil
+        // The window opens on the folder, as a new tab does: not on the file a Viewer view shows, but in the Viewer
+        // view on nothing selected where the pane shows it, going back to the view the pane goes back to.
+        preference.viewMode = tab.activePane.viewForNewPane
+        preference.viewer = tab.activePane.viewerForNewPane
         if let path {
             preference.path = path
             preference.favoritePath = nil

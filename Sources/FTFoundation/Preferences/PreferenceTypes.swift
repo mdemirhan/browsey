@@ -749,7 +749,9 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     public var previewSidecars: PreviewSidecars
     /// The same for search results, apart from folders'.
     public var searchPreviewSidecars: PreviewSidecars
-    /// The Viewer view's own background behind pictures, and how its strip shows sidecar files.
+    /// The Viewer view's own captions under several items shown together, background behind pictures, and how its
+    /// strip shows sidecar files.
+    public var viewerCaptions: PreviewCaptions
     public var viewerBackground: PictureBackground
     public var viewerSidecars: SidecarMode
 
@@ -781,6 +783,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         rawFiles = preferences.textViewerSettings.rawFiles
         previewSidecars = preferences.previewSidecars
         searchPreviewSidecars = preferences.searchPreviewSidecars
+        viewerCaptions = preferences.viewerCaptions
         viewerBackground = preferences.viewerBackground
         viewerSidecars = preferences.viewerSidecars
     }
@@ -827,6 +830,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         take(\.searchMatchScope, \.searchMatchScope)
         take(\.searchRecursive, \.searchRecursive)
         take(\.searchSkipGitFolders, \.searchSkipGitFolders)
+        take(\.viewerCaptions, \.viewerCaptions)
         take(\.viewerBackground, \.viewerBackground)
         take(\.viewerSidecars, \.viewerSidecars)
         // Follow is the pane's alone: the app has none.
@@ -863,6 +867,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         shown.searchSkipGitFolders = searchSkipGitFolders
         shown.previewSidecars = previewSidecars
         shown.searchPreviewSidecars = searchPreviewSidecars
+        shown.viewerCaptions = viewerCaptions
         shown.viewerBackground = viewerBackground
         shown.viewerSidecars = viewerSidecars
         return shown

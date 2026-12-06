@@ -110,14 +110,24 @@ enum SymbolGlyph {
 
     /// Draws the symbol `name` in `color`, as large as fits in `rect` and centered there (a flipped context).
     static func draw(_ name: String, in rect: NSRect, color: NSColor, weight: NSFont.Weight = .regular) {
-        // A translucent palette color comes out with its alpha applied twice: the symbol is drawn in the opaque
-        // color, at the color's alpha.
+        guard let image = tinted(name, pointSize: rect.height, color: color, weight: weight) else { return }
+        draw(image, in: rect, color: color)
+    }
+
+    /// The symbol `name` at `pointSize`, in `color` made opaque: what `draw` draws, to keep where the same is drawn
+    /// again and again (a translucent palette color comes out with its alpha applied twice, so the color's alpha is
+    /// the fraction it is drawn at).
+    static func tinted(
+        _ name: String, pointSize: Double, color: NSColor, weight: NSFont.Weight = .regular
+    ) -> NSImage? {
         let resolved = color.usingColorSpace(.sRGB) ?? color
-        guard
-            let image = image(name, pointSize: rect.height, weight: weight)
-                .withSymbolConfiguration(
-                    NSImage.SymbolConfiguration(paletteColors: [resolved.withAlphaComponent(1)]))
-        else { return }
+        return image(name, pointSize: pointSize, weight: weight)
+            .withSymbolConfiguration(NSImage.SymbolConfiguration(paletteColors: [resolved.withAlphaComponent(1)]))
+    }
+
+    /// Draws `image`, a symbol `tinted` in `color`, as large as fits in `rect` and centered there (a flipped context).
+    static func draw(_ image: NSImage, in rect: NSRect, color: NSColor) {
+        let resolved = color.usingColorSpace(.sRGB) ?? color
         let scale = min(1, rect.width / image.size.width, rect.height / image.size.height)
         let size = NSSize(width: image.size.width * scale, height: image.size.height * scale)
         let fitted = NSRect(

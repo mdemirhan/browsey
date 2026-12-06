@@ -156,8 +156,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onExtendSelection: (_ forward: Bool) -> Bool = { _ in false }
     /// Whether the selection can run to another file (⇧→ and ⇧←): the Viewer view shows a file with another beside it.
     var canExtendSelection: () -> Bool = { false }
-    /// The filmstrip's empty part right-clicked: the window's menu for the folder shown.
-    var onFilmstripBackgroundMenu: () -> NSMenu? = { nil }
+    /// The window's menu for the folder shown, as a list's empty part gives it (New Folder, Paste, View As, Sort By):
+    /// for a right-click on the filmstrip's empty part, and on the large area with no item shown.
+    var onBackgroundMenu: () -> NSMenu? = { nil }
     /// The filmstrip's places on screen, as they come into view: the window asks for their tags.
     var onFilmstripShown: (Range<Int>) -> Void = { _ in }
     /// An item of the filmstrip dragged, by its place, from the event: the window drags it, or the selection it was in
@@ -177,7 +178,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// Make Select or Swap asked for in Compare: the window finds the pictures, and shows them
     /// (`showComparing(select:candidate:)`).
     var onCompareMove: (CompareMove) -> Void = { _ in }
-    /// The captions of several items shown together: those of the pane's Previews view.
+    /// The captions of several items shown together: the Viewer's own, as the pane or the folder's view keeps them.
     var placeCaptions: () -> (captions: PreviewCaption, place: PreviewCaptionPlace) = { (.name, .under) }
     /// A file's size as the pane's list has it, for the Details captions of several shown where an item has no
     /// exposure.
@@ -479,7 +480,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
         filmstrip.onChoose = { [weak self] index, click in self?.onFilmstripChoice(index, click) }
         filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
-        filmstrip.onBackgroundMenu = { [weak self] in self?.onFilmstripBackgroundMenu() }
+        filmstrip.onBackgroundMenu = { [weak self] in self?.onBackgroundMenu() }
         filmstrip.onOpen = { [weak self] index in self?.onFilmstripOpen(index) }
         filmstrip.onBeginDrag = { [weak self] index, event, selected in
             self?.onFilmstripDrag(index, event, selected) ?? false
@@ -2117,8 +2118,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             return true
         }
         switch (flags, key) {
-        case ([], "\r") where keyboardOutsideText && shownCard == .folder:
-            // A folder's card: Return goes into it, as its Open does.
+        case ([], "\r") where keyboardOutsideText && shownCard != nil:
+            // A card: Return does what its button does (a folder's goes into it, an app's opens it, an archive's
+            // extracts it), as Return opens what a list opens whatever Opening Files says.
             pressedCardButton()
             return true
         case ([], "\u{1b}") where keyboardOutsideText:

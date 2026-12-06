@@ -92,6 +92,16 @@ private func item(
                 == "/Users/demo/tmp/new-name/child/grandchild")
     }
 
+    // A folder renamed is the folder on screen still, followed to its new name; one trashed leaves for its parent,
+    // another folder.
+    @Test func saysWhetherTheFolderOnScreenWasFollowedToItsNewPlace() {
+        #expect(AfterWrite.refreshPlace(renamed, currentPath: "/Users/demo/tmp/old-name").followsMove)
+        #expect(!AfterWrite.refreshPlace(renamed, currentPath: "/Users/demo/elsewhere").followsMove)
+        let trashed = result(.trash, [item("/Users/demo/tmp/old-name", nil)])
+        let left = AfterWrite.refreshPlace(trashed, currentPath: "/Users/demo/tmp/old-name")
+        #expect(left.path == "/Users/demo/tmp" && !left.followsMove)
+    }
+
     @Test func fallsBackToTheParentPathAfterTrashingTheSelectedTreeFolder() {
         let trashed = result(.trash, [item("/Users/demo/tmp/old-name", nil)])
 

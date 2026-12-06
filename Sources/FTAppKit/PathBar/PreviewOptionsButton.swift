@@ -23,12 +23,7 @@ final class PreviewOptionsButton: NSView {
     var sidecarMode = SidecarMode.files {
         didSet { if sidecarMode != oldValue { show() } }
     }
-    /// Whether it is the Viewer view's: Background and Sidecar Files, `look` holding its background.
-    var isViewer = false {
-        didSet { if isViewer != oldValue { show() } }
-    }
-
-    private var groups: [PreviewOptionGroup] { isViewer ? PreviewOptionGroup.viewer : PreviewOptionGroup.all }
+    private var groups: [PreviewOptionGroup] { PreviewOptionGroup.all }
 
     static let symbol = "text.below.photo"
 
@@ -85,7 +80,7 @@ final class PreviewOptionsButton: NSView {
             }
         }
         button.menu = menu
-        button.setAccessibilityValue(isViewer ? look.background.title : look.captionsSummary)
+        button.setAccessibilityValue(look.captionsSummary)
         needsLayout = true
     }
 

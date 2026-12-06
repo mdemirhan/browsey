@@ -309,7 +309,10 @@ public enum ExplorerTabs {
         // Its pane is a new one: it starts with the filter mode chosen last, and so does its tree.
         new.filterMode = nil
         new.treeFilterMode = nil
-        new.viewer = nil
+        // In the Viewer view, as the active pane shows it, on nothing selected and following nothing, going back to the
+        // view that pane goes back to.
+        let viewer = snapshot.activePane == 1 ? snapshot.secondPane?.pane.viewer : snapshot.viewer
+        new.viewer = new.viewMode == .viewer ? ViewerPreference.newPane(from: viewer) : nil
         new.secondPane = nil
         new.activePane = 0
         new.paneSplit = nil

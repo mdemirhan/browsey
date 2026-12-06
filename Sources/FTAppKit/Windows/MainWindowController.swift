@@ -142,7 +142,7 @@ final class ExplorerTabWindow: NSWindow {
         // never reaches `performKeyEquivalent`. Held down in a viewer, its repeats do nothing more.
         if event.type == .keyDown, explorerTab?.viewerEscape(event) == true { return }
         if event.type == .keyDown, explorerTab?.viewerPagesKey(event) == true { return }
-        // Esc while Space's Viewer view is being made ready takes it back.
+        // Esc while the Viewer view is being made ready (Space, ⌘6) takes it back.
         if event.type == .keyDown, explorerTab?.escapeViewerOpening(event) == true { return }
         if event.type == .keyUp { explorerTab?.viewerKeyUp(event) }
         // A force click or a three-finger tap over text Live Text found would bring up Look Up, which may ask Apple's
@@ -315,7 +315,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var keptViewers: [ViewerPreference?] = []
     /// A Viewer view is asking whether to save its edits before its selection changes.
     var viewerAsking = false
-    /// Whether Space's Viewer view comes up once what it shows is ready (`openViewerWhenReady`): nil for while the
+    /// Whether the Viewer view comes up once what it shows is ready (`openViewerWhenReady`): nil for while the
     /// window is on screen, true for a test's window, which never is.
     var holdsViewerOpening: Bool?
     /// How the window's viewers and the Viewer view coming up read a file: one read for both, so a Viewer view that
@@ -709,15 +709,25 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Reveal in Folder: the folder a result is in opens, with the result selected and the list focused.
-    func revealSearchResult(_ path: String) {
+    /// `leavingViewer`: the result was shown in the Viewer view, which goes on in its folder as it does in any folder
+    /// gone to, and is then left there, the result selected in the view the pane goes back to (Reveal in Folder over
+    /// search results), leaving the results' own view as it was.
+    func revealSearchResult(_ path: String, leavingViewer: Bool = false) {
         AppMenuPresenter.shared.close()
         guard let parent = ExplorerTabs.parentDirectoryPath(path) else { return }
+        // The pane the command came from: another made active meanwhile isn't the one to leave its Viewer view.
+        let pane = activePane
         Task {
             // The result's folder as the disk spells it, which is how the folder on screen is known: a search may
             // have run from another spelling of it (/var for /private/var), and only the disk says the two are one.
             let target = await BlockingWork.run { DiskPath(parent).asOnDisk().string }
+            // Another pane made active meanwhile isn't the one to send.
+            guard pane === activePane else { return }
             let move: HistoryMove = !folderLetGo && samePath(target, folderPath) ? .replace : .push
-            guard await navigate(to: target, history: move) else { return }
+            guard await navigate(to: target, history: move), pane === activePane else { return }
+            // Edits not saved were asked about as the pane left the results; asked here where it didn't have to (the
+            // search ended meanwhile, the folder the one on screen).
+            if leavingViewer { guard await closeViewer(in: pane), pane === activePane else { return } }
             // By its name in the folder opened: the listing gives its rows the folder's real path, which may be spelled
             // otherwise than the one the search ran from (/private/var for /var). The row spelled exactly so comes
             // first, where the folder holds the name with its accent spelled both ways; one spelled the other way only
@@ -1679,8 +1689,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self.commandsChanged()
             }
         }
-        // The Viewer view's background and sidecars: a folder's view's that keeps them, or the pane's own, and the
-        // app's as set last.
+        // The Viewer view's captions, background and sidecars: a folder's view's that keeps them, or the pane's own,
+        // and the app's as set last.
+        content.onViewerCaptionsChanged = { [weak self, weak pane] captions in
+            guard let pane else { return }
+            if pane.folderViewKeeps(.viewerCaptions) {
+                pane.changeShownFolderView { $0.viewer?.captions = captions }
+            } else {
+                pane.changeOwnSettings { $0.viewerCaptions = captions }
+            }
+            if let self {
+                self.group?.tabChanged(self)
+                self.commandsChanged()
+            }
+        }
         content.onViewerBackgroundChanged = { [weak self, weak pane] background in
             guard let pane else { return }
             if pane.folderViewKeeps(.viewerBackground) {
@@ -1972,7 +1994,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         let context = commandContext
         let panels = group?.session.panels
         return ApplicationMenuState.build(
-            viewMode: shownViewMode, previewLook: content.previewLook,
+            viewMode: shownViewMode, previewLook: content.mode == .viewer ? content.viewerLook : content.previewLook,
             pictureBackground: content.pictureBackground, sortBy: activePane.shownSortBy,
             resultsSortBy: activePane.resultsSortBy, groupBy: activePane.activeGroupBy,
             groupReversed: activePane.activeGroupReversed,
@@ -2420,17 +2442,12 @@ extension MainWindowController: ExplorerWindowHandle {
             guard let layout = shownViewMode.previewsLayout else { return NSSound.beep() }
             setMode(layout.other.view)
         case .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
-            .previewCaptionsOver:
-            var look = content.previewLook
-            PreviewLook.apply(command, to: &look)
-            content.previewLookChanged(look)
-        case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
-            // The Viewer view's own.
+            .previewCaptionsOver, .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
+            // The Viewer view's own captions and background.
             if content.mode == .viewer {
-                var look = content.previewLook
-                look.background = content.pictureBackground
+                var look = content.viewerLook
                 PreviewLook.apply(command, to: &look)
-                content.viewerBackgroundChanged(look.background)
+                content.viewerLookChanged(look)
                 return
             }
             // The preview view's own, kept with its captions: on screen, or Preview Grid's from the other views.
@@ -2806,7 +2823,8 @@ extension MainWindowController: ExplorerWindowContext {
                 unsaved: activePane.shownFolderView?.hasUnsavedChanges == true))
         context.listIsGrouped = activePane.activeGroupBy != .none
         context.previewsShown = shownViewMode.isPreviews
-        context.previewCaptionsShown = content.previewLook.caption != .none
+        context.previewCaptionsShown =
+            (content.mode == .viewer ? content.viewerCaptions.caption : content.previewLook.caption) != .none
         context.listColumnsShown = shownViewMode == .details
         context.canCompare = canCompareNow
         context.viewerViewShown = viewerInView != nil

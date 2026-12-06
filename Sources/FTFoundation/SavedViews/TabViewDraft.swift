@@ -245,8 +245,8 @@ public struct TabViewDraft: Equatable, Sendable {
             keepsPanes = true
             panes = tab.panes.count
             forgetsSecondPane = false
-            // A pane in the Viewer starts in it, closing to the view under it, and keeps the Viewer's as it is now,
-            // whether it follows the other pane too: a look, a Viewer that follows, and one chosen as the view alike.
+            // A pane in the Viewer starts in it, closing to the view it goes back to, and keeps the Viewer's as it is
+            // now, whether it follows the other pane too: a Viewer that follows and one on its own selection alike.
             let viewOnly = { (state: PaneState) in
                 let opens = state.viewer != nil || state.viewerInPlace || state.settings.view == .viewer
                 return PaneKeeps(
@@ -379,10 +379,13 @@ public enum SavedViewText {
         }
     }
 
-    /// What a tab view keeps of the Viewer's look: "Viewer's background and sidecars", "Viewer's background".
+    /// What a tab view keeps of the Viewer's look: "Viewer's captions, background and sidecars", "Viewer's background".
     static func viewerLookName(_ look: ViewerKeeps) -> String? {
-        let parts = [look.background != nil ? "background" : nil, look.sidecars != nil ? "sidecars" : nil]
-            .compactMap { $0 }
+        let parts = [
+            look.captions != nil ? "captions" : nil, look.background != nil ? "background" : nil,
+            look.sidecars != nil ? "sidecars" : nil,
+        ]
+        .compactMap { $0 }
         return parts.isEmpty ? nil : "Viewer's " + listed(parts)
     }
 

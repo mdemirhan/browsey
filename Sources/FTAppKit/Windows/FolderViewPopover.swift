@@ -71,10 +71,10 @@ final class FolderViewPopover {
     static let leftPopUpWidth = 140.0
     static let leftDirectionWidth = 100.0
     /// Where a view's lines start, their checkboxes or names: under its checkbox's title; and the most lines a view
-    /// has (the Viewer's six: Background, Sidecar Files, Read or Edit, Picture Tools, Pointer Tool and RAW Files), the
-    /// room for which, as a line with a pop-up measures, the panel keeps whichever view shows.
+    /// has (the Viewer's seven: Captions, Background, Sidecar Files, Read or Edit, Picture Tools, Pointer Tool and RAW
+    /// Files), the room for which, as a line with a pop-up measures, the panel keeps whichever view shows.
     static let lineIndent = 20.0
-    static let mostLines = 6.0
+    static let mostLines = Double(ViewerKeeps.Part.allCases.count)
     /// Between the View's pop-up and the view the Viewer closes to.
     static let closesToGap = 16.0
 
@@ -459,8 +459,7 @@ final class FolderViewPopover {
             add(row(note, go, atEnd: true, height: 30), to: stack, spacingAfter: 8)
         }
 
-        // The folder's view: under a passing look, the view Esc goes back to and Save keeps. The look itself shows the
-        // Viewer's lines.
+        // What shows: each setting's value on screen, the Viewer's lines in the Viewer view.
         let current = pane.shownKeeps
         let keeps = view?.shown ?? FolderViewKeeps()
         let unsaved = Set(view?.unsaved ?? [])
@@ -475,9 +474,13 @@ final class FolderViewPopover {
         let left = column()
         let leftFoot = column()
         let leftWidth = Self.leftWidth
+        // The View the folder's own where it keeps one, the pane's Viewer view over it showing as it would anywhere;
+        // what shows where it keeps none.
+        var viewShown = current
+        if keeps.keeps(.view) { viewShown.take(.view, from: keeps) }
         add(
             card(
-                [viewRow(pane, current: current, kept: keeps.keeps(.view), changed: unsavedNote(.view))],
+                [viewRow(pane, current: viewShown, kept: keeps.keeps(.view), changed: unsavedNote(.view))],
                 width: leftWidth),
             to: left, width: leftWidth, spacingAfter: 10)
         add(sectionTitle("In Every View"), to: left, width: leftWidth, spacingAfter: 2)
@@ -872,6 +875,9 @@ final class FolderViewPopover {
     /// The captions' two pop-ups, what they show and where, side by side.
     static let previewCaptionWidth = 112.0
     static let previewPlaceWidth = 84.0
+    /// The Viewer's captions' pair takes the room of its other lines: what they show widened to fill it.
+    static let viewerCaptionWidth = viewerLineWidth - previewPlaceWidth - captionPairSpacing
+    static let captionPairSpacing = 6.0
 
     /// A preview view's lines, each kept on its own: its size, which can be typed, its captions (what, then where),
     /// the background behind its pictures and how it shows sidecars, in the order the toolbar's view menu and the
@@ -935,7 +941,7 @@ final class FolderViewPopover {
         sidecars.setAccessibilityLabel("\(layout.title) Sidecar Files")
         let pair = NSStackView(views: [caption, place])
         pair.orientation = .horizontal
-        pair.spacing = 6
+        pair.spacing = Self.captionPairSpacing
         let captionsKept = kept.keeps(captionsSetting)
         caption.isEnabled = captionsKept
         // Where nothing shows, there is no place to choose.
@@ -950,12 +956,35 @@ final class FolderViewPopover {
         }
     }
 
-    /// The Viewer's lines, each kept on its own: the background behind its pictures, how its strip shows sidecar
-    /// files, whether a text opens to be read or edited, the picture tools shown, the pointer tool and how RAW files
-    /// show. Follow is how two panes go together, not the folder's: a tab view keeps it.
+    /// The Viewer's lines, each kept on its own: the captions of several items shown together (what, then where), the
+    /// background behind its pictures, how its strip shows sidecar files, whether a text opens to be read or edited,
+    /// the picture tools shown, the pointer tool and how RAW files show. Follow is how two panes go together, not the
+    /// folder's: a tab view keeps it.
     private func viewerLines(
         _ look: ViewerKeeps, pane: BrowserPane, kept: FolderViewKeeps, changed: [FolderViewSetting: String]
     ) -> [NSView] {
+        let shownCaptions = look.captions ?? ViewerKeeps.firstCaptions
+        let captionChoices = PreviewCaption.allCases
+        let caption = popUp(
+            captionChoices.map(\.title), selected: captionChoices.firstIndex(of: shownCaptions.caption) ?? 0,
+            width: Self.viewerCaptionWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.viewerCaptions) { $0.viewer?.captions?.caption = captionChoices[index] }
+        }
+        caption.setAccessibilityIdentifier("folderViewPopover.viewerCaptions")
+        caption.setAccessibilityLabel("Viewer Captions")
+        let places = PreviewCaptionPlace.allCases
+        let place = popUp(
+            places.map(\.title), selected: places.firstIndex(of: shownCaptions.place) ?? 0,
+            width: Self.previewPlaceWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.viewerCaptions) { $0.viewer?.captions?.place = places[index] }
+        }
+        place.setAccessibilityIdentifier("folderViewPopover.viewerCaptionPlace")
+        place.setAccessibilityLabel("Viewer Captions Place")
+        let captions = NSStackView(views: [caption, place])
+        captions.orientation = .horizontal
+        captions.spacing = Self.captionPairSpacing
         let backgrounds = PictureBackground.allCases
         let background = popUp(
             backgrounds.map(\.title), selected: backgrounds.firstIndex(of: look.background ?? .window) ?? 0,
@@ -1014,10 +1043,17 @@ final class FolderViewPopover {
             (.viewerBackground, background), (.viewerSidecars, sidecars), (.viewerEditing, editing),
             (.pictureTools, tools), (.pointerTool, pointer), (.rawFiles, raw),
         ]
-        return lines.map { setting, control in
-            control.isEnabled = kept.keeps(setting)
-            return lineRow(setting, control, pane: pane, kept: kept.keeps(setting), changed: changed[setting])
-        }
+        let captionsKept = kept.keeps(.viewerCaptions)
+        caption.isEnabled = captionsKept
+        // Where nothing shows, there is no place to choose.
+        place.isEnabled = captionsKept && shownCaptions.caption != .none
+        let captionsLine = lineRow(
+            .viewerCaptions, captions, pane: pane, kept: captionsKept, changed: changed[.viewerCaptions])
+        return [captionsLine]
+            + lines.map { setting, control in
+                control.isEnabled = kept.keeps(setting)
+                return lineRow(setting, control, pane: pane, kept: kept.keeps(setting), changed: changed[setting])
+            }
     }
 
     /// A line of a view's options with a checkbox of its own, titled with its name and lined up under the view's

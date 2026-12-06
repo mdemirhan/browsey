@@ -157,8 +157,8 @@ extension ExplorerWindowlessTests {
             #expect(tab.panes.map(\.viewMode) == [.icons, .details])
         }
 
-        // A tab view keeps the Viewer's background and sidecars: applied, the pane takes them as its own, and the
-        // Viewer chosen there shows them; the tab view saved from the pane offers them, unchecked.
+        // A tab view keeps the Viewer's look: applied, the pane takes it as its own, and the Viewer chosen there shows
+        // it; the tab view saved from the pane offers it, unchecked, its captions with it.
         @Test func aTabViewGivesThePaneTheViewersLook() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
@@ -169,15 +169,17 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsViewer)
             #expect(pane.content.pictureBackground == .black && pane.content.foldsSidecars)
             let draft = TabViewDraft.Pane(state: pane.tabViewState, keeps: nil)
-            #expect(draft.values.viewer?.look == look && draft.keptLines(of: .viewer).kept == 0)
+            // Its captions as the pane has them, names under.
+            let shown = ViewerKeeps(captions: ViewerKeeps.firstCaptions, background: .black, sidecars: .fold)
+            #expect(draft.values.viewer?.look == shown && draft.keptLines(of: .viewer).kept == 0)
             var kept = draft
             kept.keep(.viewerBackground, true)
             #expect(kept.keeps.view.viewer == ViewerKeeps(background: .black), "a line kept alone")
             kept.keep(linesOf: .viewer, true)
-            #expect(kept.keeps.view.viewer == look, "its look alone: Read or Edit and the tools are rows of their own")
+            #expect(kept.keeps.view.viewer == shown, "its look alone: Read or Edit and the tools are rows of their own")
             #expect(
                 SavedViewText.parts(TabViewKeeps(pane: kept.keeps)).contains {
-                    $0.hasSuffix("Viewer's background and sidecars")
+                    $0.hasSuffix("Viewer's captions, background and sidecars")
                 })
         }
 
@@ -198,8 +200,8 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A tab view that opens the Viewer over Preview Grid shows the Look it keeps, which it gave the pane as the
-        // Viewer's own; Preview Grid keeps its own.
+        // A tab view that starts in the Viewer closing to Preview Grid shows the Look it keeps, which it gave the pane
+        // as the Viewer's own; Preview Grid keeps its own. The Viewer is the pane's view, as ⌘6 makes it.
         @Test func aTabViewOpeningTheViewerShowsTheLookItKeeps() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
@@ -209,8 +211,12 @@ extension ExplorerWindowlessTests {
                 view: FolderViewKeeps(view: .previewGrid, viewer: ViewerKeeps(background: .black)), opensViewer: true)
             await apply(TabViewKeeps(panes: 1, pane: keeps), to: tab)
             #expect(await waitUntil { pane.viewer != nil })
-            #expect(pane.viewerIsPassing && pane.viewMode == .previewGrid)
+            #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .previewGrid)
             #expect(pane.content.columnState.previewLooks.grid.background == .window)
+            // Given as the Viewer itself with the view it closes to, the pane closes to that view.
+            pane.takeTabViewSettings(
+                FolderViewKeeps(view: .viewer, viewerClosesTo: .details), sizes: nil, opensViewer: true)
+            #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .details)
             #expect(pane.content.pictureBackground == .black)
         }
 
@@ -555,7 +561,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A Viewer view following a list the tab view sends to another folder follows that list there, once it has
-        // arrived.
+        // arrived. The Viewer view is the pane's view at once; it follows once the list is there.
         @Test func aViewerWaitsForItsListsFolder() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -572,9 +578,8 @@ extension ExplorerWindowlessTests {
                 ]
             }
             tab.applyTabView(id: "v")
-            #expect(await waitUntil { tab.panes[0].viewer != nil })
-            #expect(samePath(tab.panes[1].folderPath, beta))
-            #expect(tab.panes[0].viewer?.follows == true)
+            #expect(await waitUntil { tab.panes[0].viewer?.follows == true })
+            #expect(samePath(tab.panes[1].folderPath, beta) && tab.panes[0].viewMode == .viewer)
         }
 
         // A tab view giving search results another view, over results shown in the Viewer view with edits not saved,
@@ -610,7 +615,8 @@ extension ExplorerWindowlessTests {
         }
 
         // A one-pane tab view applied with a following Viewer view active keeps that pane, as Two Panes would, on its
-        // own selection now; forgetting the second pane, Two Panes then opens a copy beside it.
+        // own selection now; forgetting the second pane, Two Panes then opens a copy beside it, in the Viewer view as
+        // the pane is, on its own selection.
         @Test func onePaneOverAnActiveViewerKeepsThatPane() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -630,7 +636,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.closedSecondPane == nil && tab.closedSecondViewer == nil)
             tab.perform(.toggleTwoPanes)
             #expect(await waitUntil { tab.panes.count == 2 })
-            #expect(tab.panes[1].viewer == nil)
+            #expect(tab.panes[1].viewMode == .viewer && tab.panes[1].viewer?.follows != true)
             #expect(tab.workspace.paneSplit == PaneSplit.even)
         }
 

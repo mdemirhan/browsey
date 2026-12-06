@@ -205,7 +205,7 @@ extension ExplorerWindowlessTests {
             return (pane, try #require(pane.viewer))
         }
 
-        // Open in Other Pane on a file: the other pane shows it in the Viewer view, a passing look, selected in its
+        // Open in Other Pane on a file: the other pane shows it in the Viewer view, its view from then on, selected in its
         // folder, and follows the list from then on: each file, and a folder, the list selects is selected there;
         // several, the same several, led by the same one, shown together; nothing, nothing, said so (the owner,
         // 2026-12-05). The keyboard stays in the list. Two Panes closes it as it closes any second pane, and brings it
@@ -220,7 +220,7 @@ extension ExplorerWindowlessTests {
 
             let (viewerPane, viewer) = try await openInOtherPane(tab)
             #expect(tab.showsTwoPanes && viewer.follows)
-            #expect(viewerPane.shownViewMode == .viewer && viewerPane.viewerIsPassing)
+            #expect(viewerPane.shownViewMode == .viewer && viewerPane.viewMode == .viewer)
             #expect(tab.activePane === list)
             #expect(await waitUntil { viewer.path == real(harness, "a.swift") && viewer.isText })
             #expect(viewerPane.content.selection.paths == [real(harness, "a.swift")])
@@ -402,7 +402,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A file the list selects in a folder that keeps its own view: the following pane stays in the Viewer view
-        // there, a passing look over the folder's view, following still.
+        // there, over the folder's view, following still.
         @Test func aFollowingPaneStaysInTheViewerOverAFolderView() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -423,8 +423,8 @@ extension ExplorerWindowlessTests {
                     tab.viewerOfView(in: viewerPane)?.path == real(harness, "Alpha/a.txt")
                         && viewerPane.shownViewMode == .viewer
                 })
-            #expect(tab.viewerOfView(in: viewerPane)?.follows == true && viewerPane.viewerIsPassing)
-            #expect(viewerPane.carriedMode == .details)
+            #expect(tab.viewerOfView(in: viewerPane)?.follows == true && viewerPane.viewMode == .viewer)
+            #expect(viewerPane.folderView?.shown.view == .details && viewerPane.viewAfterViewer == .details)
         }
 
         // A following pane closed with Two Panes, the list gone to another folder since, comes back in that folder,

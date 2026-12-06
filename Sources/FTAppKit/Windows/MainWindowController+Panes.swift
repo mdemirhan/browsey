@@ -59,18 +59,20 @@ extension MainWindowController {
         var history: (paths: [String], index: Int)?
         var view: TabViewState?
         var viewer: ViewerPreference?
+        var reopened = false
         if path == nil, reopening, let closed = closedSecondPane {
+            reopened = true
             viewer = closedSecondViewer
             start = closed.start
             history = (closed.history.paths, closed.history.index)
             view = closed.view
         } else if let path, path != source.shownFolderPath {
-            start = startupTab(of: source, path: path)
+            start = startupTab(of: source, path: path, asNewPane: true)
         } else {
             // A pane opened on the active pane's own folder is a copy of it, as Duplicate Tab copies a tab: its view,
             // order and sizes, its folder's filter mode, its filter bar, and its Back and Forward. What is typed (a
             // name, a search) and what is selected are left behind.
-            start = startupTab(of: source, path: source.shownFolderPath)
+            start = startupTab(of: source, path: source.shownFolderPath, asNewPane: true)
             start.filterMode = source.content.folderFilterMode
             start.filters = source.content.keptFilters
             history = (source.navigationHistory.paths, source.navigationHistory.index)
@@ -80,6 +82,9 @@ extension MainWindowController {
         let keyboard = paneWithKeyboard
         let pane = addSecondPane(start: start, history: history)
         if let view { pane.carry(view) }
+        // A new pane opened from one in the Viewer view starts in it, going back to the view that one goes back to; one
+        // opened again is as it was closed.
+        if !reopened, pane.viewMode == .viewer { pane.viewBeforeViewer = source.viewToGoBackTo }
         // Read first, so a Viewer view following the list into another folder goes there after that read.
         pane.ensureLoaded()
         if let viewer { restoreViewer(viewer, in: pane, beside: source) }
@@ -226,10 +231,13 @@ extension MainWindowController {
         window.setFrame(widened, display: true)
     }
 
-    /// A pane's place as a new pane starts from it: its view, order and hidden files, on `path`.
-    private func startupTab(of pane: BrowserPane, path: String) -> StartupTab {
+    /// A pane's place as a pane starts from it: its view, order and hidden files, on `path`. `asNewPane`: a new pane
+    /// opened from it, in the Viewer where it shows it however it came (`viewForNewPane`); else the pane itself, kept
+    /// as it is (closed with Two Panes), its own view.
+    private func startupTab(of pane: BrowserPane, path: String, asNewPane: Bool = false) -> StartupTab {
         StartupTab(
-            path: path, rootPath: treeRootPath, favoritePath: nil, viewMode: pane.viewMode,
+            path: path, rootPath: treeRootPath, favoritePath: nil,
+            viewMode: asNewPane ? pane.viewForNewPane : pane.viewMode,
             searchViewMode: pane.searchViewMode, sortBy: pane.sortBy, sortDirection: pane.sortDirection,
             includeHidden: pane.includeHidden, foldersFirst: pane.foldersFirst, favoritesExpanded: favoritesExpanded,
             locationsExpanded: locationsExpanded, viewSizes: pane.viewSizes, groupBy: pane.groupBy,

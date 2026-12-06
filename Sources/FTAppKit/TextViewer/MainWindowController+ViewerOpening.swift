@@ -21,7 +21,7 @@ final class ViewerOpening {
     let folder: String
     let view: ExplorerViewMode
     let searching: Bool
-    /// Brings the Viewer view up, as Space does.
+    /// Brings the Viewer view up, as Space and ⌘6 do.
     let enter: () -> Void
     /// What runs once it is up (Compare from a list), each press's own, in order.
     var followUps: [() -> Void] = []

@@ -197,7 +197,8 @@ extension PreviewLooks {
 }
 
 /// A preview view's options as its menus list them, group by group: Captions (what they show, then where), Background,
-/// then Sidecar Files, each the view's own. The toolbar's view menu and the status bar's options button both list
+/// then Sidecar Files, each the view's own; the Viewer view has the same, its own (its captions those of several items
+/// shown together: the owner, 2026-12-06). The toolbar's view menu and the status bar's options button both list
 /// these, so the two list the same.
 public struct PreviewOptionGroup {
     public let heading: String?
@@ -207,12 +208,6 @@ public struct PreviewOptionGroup {
         [
             PreviewOptionGroup(heading: "Captions", choices: PreviewCaption.allCases.map { ($0.title, $0.command) }),
             PreviewOptionGroup(heading: nil, choices: PreviewCaptionPlace.allCases.map { ($0.title, $0.command) }),
-        ] + viewer
-    }
-
-    /// The Viewer view's own: Background and Sidecar Files, as the preview views have them (it has no captions).
-    public static var viewer: [PreviewOptionGroup] {
-        [
             PreviewOptionGroup(
                 heading: "Background", choices: PictureBackground.allCases.map { ($0.title, $0.command) }),
             PreviewOptionGroup(heading: "Sidecar Files", choices: SidecarMode.allCases.map { ($0.title, $0.command) }),

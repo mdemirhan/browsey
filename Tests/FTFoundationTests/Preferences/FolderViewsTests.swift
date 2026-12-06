@@ -198,14 +198,15 @@ struct FolderViewsTests {
     }
 
     // The Viewer always closes to one of the other views, kept with the view: never the Viewer, never with another
-    // view; where none is given, List. Written only with the Viewer, and read back as written.
+    // view; where none is given, Icons, as a new window starts (the owner, 2026-12-06). Written only with the Viewer,
+    // and read back as written.
     @Test func theViewTheViewerClosesToIsKeptWithTheView() throws {
         var keeps = FolderViewKeeps(view: .viewer)
         #expect(keeps.viewerClosesTo == FolderViewKeeps.viewerClosesToFirst)
-        #expect(FolderViewKeeps(view: .viewer, viewerClosesTo: .viewer).viewerClosesTo == .details)
+        #expect(FolderViewKeeps(view: .viewer, viewerClosesTo: .viewer).viewerClosesTo == .icons)
         #expect(FolderViewKeeps(view: .icons, viewerClosesTo: .list).viewerClosesTo == nil)
         keeps.setViewerClosesTo(.viewer)
-        #expect(keeps.viewerClosesTo == .details)
+        #expect(keeps.viewerClosesTo == .icons)
         keeps.setViewerClosesTo(.previewRows)
         #expect(keeps.viewerClosesTo == .previewRows)
         // Kept as it was where the Viewer is chosen again with none given.
@@ -217,12 +218,12 @@ struct FolderViewsTests {
         var icons = keeps
         icons.setView(.icons)
         #expect(!String(decoding: try JSONEncoder().encode(icons), as: UTF8.self).contains("viewerClosesTo"))
-        // A file written before it was kept: the Viewer closes to List.
+        // A file written before it was kept: the Viewer closes to Icons.
         let earlier = try JSONDecoder().decode(FolderViewKeeps.self, from: Data(#"{"view":"viewer"}"#.utf8))
-        #expect(earlier.viewerClosesTo == .details)
+        #expect(earlier.viewerClosesTo == .icons)
         let unreadable = try JSONDecoder().decode(
             FolderViewKeeps.self, from: Data(#"{"view":"viewer","viewerClosesTo":"gallery"}"#.utf8))
-        #expect(unreadable.viewerClosesTo == .details && unreadable.view == .viewer)
+        #expect(unreadable.viewerClosesTo == .icons && unreadable.view == .viewer)
     }
 
     // A folder's view written before December 2026 kept every size whole: it is read as keeping each view's, and

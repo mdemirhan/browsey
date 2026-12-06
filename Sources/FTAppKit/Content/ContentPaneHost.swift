@@ -16,7 +16,9 @@ struct ListColumnState: Equatable {
     var previewLooks = PreviewLooks.defaults
     /// How each preview view shows a picture's sidecar files.
     var previewSidecars = PreviewSidecars.defaults
-    /// The Viewer view's own background behind pictures, and how its strip shows sidecar files.
+    /// The Viewer view's own captions of several items shown together, background behind pictures, and how its strip
+    /// shows sidecar files.
+    var viewerCaptions = ViewerKeeps.firstCaptions
     var viewerBackground = PictureBackground.window
     var viewerSidecars = SidecarMode.fold
 
@@ -30,6 +32,7 @@ struct ListColumnState: Equatable {
         previewSizes = preferences.previewPointSizes
         previewLooks = preferences.previewLooks
         previewSidecars = preferences.previewSidecars
+        viewerCaptions = preferences.viewerCaptions
         viewerBackground = preferences.viewerBackground
         viewerSidecars = preferences.viewerSidecars
     }

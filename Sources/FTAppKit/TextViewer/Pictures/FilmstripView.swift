@@ -76,6 +76,11 @@ final class FilmstripView: NSView {
     var onBeginDrag: (_ index: Int, _ event: NSEvent, _ selected: Bool) -> Bool = { _, _, _ in false }
     /// The places on screen, and a screen's width either side, as they come into view: their tags are asked for.
     var onShown: (Range<Int>) -> Void = { _ in }
+    /// The item at a path cut or copied to File Trail's clipboard, which its place shows as a list's item does.
+    var clipboardMark: (String) -> ContentClipboardMark? {
+        get { strip.clipboardMark }
+        set { strip.clipboardMark = newValue }
+    }
     private let scroll = NSScrollView()
     private let strip = FilmstripStrip()
 
@@ -112,6 +117,31 @@ final class FilmstripView: NSView {
 
     var items: [FilmstripItem] { strip.items }
     var current: Int? { strip.current }
+
+    /// The picture of the item at `path` as its place draws it, and where, in the window's coordinates: what Quick
+    /// Look zooms out of and a popover for the item hangs from. Nil where the strip doesn't show it on screen (hidden,
+    /// another folder's item, scrolled out of view).
+    func windowPicture(of path: String) -> (rect: NSRect, image: NSImage)? {
+        guard !isHidden, window != nil else { return nil }
+        let shown = DiskPath(path)
+        guard let index = strip.items.firstIndex(where: { DiskPath($0.path) == shown }) else { return nil }
+        let place = strip.rect(of: index)
+        guard strip.visibleRect.intersects(place) else { return nil }
+        let image = strip.picture(of: strip.items[index])
+        let drawn = FilmstripStrip.fitted(image.size, in: place.insetBy(dx: 3, dy: 3))
+        return (strip.convert(drawn, to: nil), image)
+    }
+
+    /// What is cut or copied changed: the places on screen are drawn again with their marks.
+    func clipboardMarksChanged() { strip.needsDisplay = true }
+
+    /// Where an item cut or copied shows its badge in `place`: its bottom right corner, the tags having the top right.
+    static func clipboardBadge(in place: NSRect) -> NSRect {
+        let side = clipboardBadgeSide
+        return NSRect(x: place.maxX - tagInset - side, y: place.maxY - tagInset - side, width: side, height: side)
+    }
+
+    static let clipboardBadgeSide: CGFloat = 16
 
     /// The middle of the place of the item at `index`, in the window's coordinates, where a press on it goes.
     func windowPoint(of index: Int) -> NSPoint {
@@ -337,6 +367,7 @@ final class FilmstripView: NSView {
 
 /// The strip itself: the places it shows, drawn in one pass, with their previews as they come.
 private final class FilmstripStrip: NSView {
+    var clipboardMark: (String) -> ContentClipboardMark? = { _ in nil }
     var items: [FilmstripItem] = [] {
         didSet {
             guard !retagging else { return }
@@ -563,7 +594,11 @@ private final class FilmstripStrip: NSView {
             }
             let picture = picture(of: item)
             let drawn = Self.fitted(picture.size, in: place.insetBy(dx: 3, dy: 3))
-            picture.draw(in: drawn, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
+            // Cut looks taken out already, as in the other views.
+            let mark = clipboardMark(item.path)
+            let fraction = mark == .cut ? CGFloat(ClipboardLayout.Mark.cutIconAlpha) : 1
+            picture.draw(
+                in: drawn, from: .zero, operation: .sourceOver, fraction: fraction, respectFlipped: true, hints: nil)
             if index == current {
                 let ring = NSBezierPath(roundedRect: place.insetBy(dx: 1, dy: 1), xRadius: 5, yRadius: 5)
                 ring.lineWidth = 2.5
@@ -599,7 +634,45 @@ private final class FilmstripStrip: NSView {
                 NSGraphicsContext.current?.cgContext.draw(
                     dots, in: backdrop.insetBy(dx: padding, dy: padding))
             }
+            if let mark { drawClipboardBadge(mark, in: place) }
         }
+    }
+
+    /// The badge of an item cut or copied, as the Icons view's (`ClipboardBadgeView`): the scissors or the copy glyph
+    /// in the accent on a circle of the background, ringed in the accent.
+    private func drawClipboardBadge(_ mark: ContentClipboardMark, in place: NSRect) {
+        let theme = AppearanceModel.shared.theme
+        let style = IconItemStyle.standard
+        let badge = FilmstripView.clipboardBadge(in: place)
+        let border = CGFloat(style.badgeBorderWidth)
+        let circle = NSBezierPath(ovalIn: badge.insetBy(dx: border / 2, dy: border / 2))
+        NSColor(theme.palette.bgBase).setFill()
+        circle.fill()
+        circle.lineWidth = border
+        NSColor(theme.accent.solidButton.withAlpha(style.badgeBorderAlpha)).setStroke()
+        circle.stroke()
+        let glyph = min(CGFloat(style.badgeGlyphSize), badge.width - 6)
+        let box = NSRect(x: badge.midX - glyph / 2, y: badge.midY - glyph / 2, width: glyph, height: glyph)
+        let accent = NSColor(theme.accent.solidButton)
+        guard let image = badgeGlyph(mark, side: glyph, accent: accent) else { return }
+        SymbolGlyph.draw(image, in: box, color: accent)
+    }
+
+    /// The badges' glyphs, made once for an accent and a size: the strip draws every place on screen each frame it
+    /// scrolls, and a symbol made for each would be made again and again.
+    private var badgeGlyphs: [ContentClipboardMark: NSImage] = [:]
+    private var badgeGlyphsAre: (accent: NSColor, side: CGFloat)?
+
+    private func badgeGlyph(_ mark: ContentClipboardMark, side: CGFloat, accent: NSColor) -> NSImage? {
+        if badgeGlyphsAre.map({ $0.accent != accent || $0.side != side }) ?? true {
+            badgeGlyphs = [:]
+            badgeGlyphsAre = (accent, side)
+        }
+        if let kept = badgeGlyphs[mark] { return kept }
+        let made = SymbolGlyph.tinted(
+            (mark == .cut ? CommandIcon.cut : .copy).symbolName, pointSize: side, color: accent)
+        badgeGlyphs[mark] = made
+        return made
     }
 
     /// Compare's select: a small "S" on the accent in the place's top left corner, as Lightroom marks its select, the
@@ -657,7 +730,7 @@ private final class FilmstripStrip: NSView {
     }
 
     /// `size` shrunk or grown to fit `rect`, in its middle.
-    private static func fitted(_ size: NSSize, in rect: NSRect) -> NSRect {
+    fileprivate static func fitted(_ size: NSSize, in rect: NSRect) -> NSRect {
         guard size.width > 0, size.height > 0 else { return rect }
         let scale = min(rect.width / size.width, rect.height / size.height)
         let fitted = NSSize(width: size.width * scale, height: size.height * scale)

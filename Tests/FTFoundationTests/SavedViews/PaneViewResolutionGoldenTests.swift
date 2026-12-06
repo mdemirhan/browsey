@@ -54,6 +54,7 @@ struct PaneViewResolutionGoldenTests {
             case .columns: keeps.columns.map { $0.visibility.kind ? "kind shown" : "kind hidden" } ?? "?"
             case .icons: keeps.sizes.iconSize.map { "\($0)" } ?? "?"
             case .compactList: keeps.sizes.compactListWidth.map { "\($0)" } ?? "?"
+            case .viewerCaptions: keeps.viewer?.captions.map { "\($0.caption.rawValue) \($0.place.rawValue)" } ?? "?"
             case .viewerBackground: keeps.viewer?.background?.rawValue ?? "?"
             case .viewerSidecars: keeps.viewer?.sidecars?.rawValue ?? "?"
             case .viewerEditing: keeps.viewer?.editing.map { $0 ? "edit" : "read" } ?? "?"

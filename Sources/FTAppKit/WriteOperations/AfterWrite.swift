@@ -34,22 +34,30 @@ enum AfterWrite {
     /// The folder on screen after a write: where a folder renamed or moved went,
     /// the folder holding one trashed or deleted.
     static func refreshPath(_ result: WriteOperationResult, currentPath: String) -> String {
+        refreshPlace(result, currentPath: currentPath).path
+    }
+
+    /// `refreshPath`, and whether it is the folder on screen itself, renamed or moved (or one it is inside), followed
+    /// to its new place: the same folder still, as opposed to the folder holding one trashed or deleted.
+    static func refreshPlace(_ result: WriteOperationResult, currentPath: String) -> (path: String, followsMove: Bool) {
         if result.action == .trash || result.action == .deleteImmediately {
             guard let impacted = deepestMatchingPath(sourcePaths(result.items), currentPath) else {
-                return currentPath
+                return (currentPath, false)
             }
-            return ExplorerTabs.parentDirectoryPath(impacted) ?? currentPath
+            return (ExplorerTabs.parentDirectoryPath(impacted) ?? currentPath, false)
         }
         // An Undo may have moved the folder on screen to the Trash (a New Folder undone).
         if isUndoOrRedo(result.action), let removed = deepestMatchingPath(trashedByUndo(result), currentPath) {
-            return ExplorerTabs.parentDirectoryPath(removed) ?? currentPath
+            return (ExplorerTabs.parentDirectoryPath(removed) ?? currentPath, false)
         }
         // A folder renamed or moved (by Move To, a drag, or Cut and Paste) is followed.
         if movedItems(result) {
-            guard let impacted = deepestMatchingSourceItem(result.items, currentPath) else { return currentPath }
-            return replacePathPrefix(currentPath, impacted.source, impacted.destination)
+            guard let impacted = deepestMatchingSourceItem(result.items, currentPath) else {
+                return (currentPath, false)
+            }
+            return (replacePathPrefix(currentPath, impacted.source, impacted.destination), true)
         }
-        return currentPath
+        return (currentPath, false)
     }
 
     /// Where the tree selection goes after a write; nil to leave it.

@@ -123,7 +123,7 @@ extension MainWindowController {
         }
         openViewerWhenReady(pane, then: then) { [weak self, weak pane] in
             guard let self, let pane else { return }
-            self.enterViewerPassing(pane)
+            self.enterViewer(pane)
         }
         return true
     }
@@ -138,11 +138,12 @@ extension MainWindowController {
         content.selectionChanged(Self.leading(content.selection, with: state.selected[0]))
     }
 
-    /// `pane` shows the Viewer view as a passing look (`BrowserPane.viewerIsPassing`), its view before the one Esc goes
-    /// back to; the keyboard in it, as in a view switched to.
-    private func enterViewerPassing(_ pane: BrowserPane) {
-        pane.viewBeforeViewer = pane.shownViewMode
-        pane.showViewerPassing()
+    /// `pane` shows the Viewer view, chosen as its view however it was asked for (Space, Return, a double-click, ⌘6, the
+    /// toolbar, the View menu: the owner, 2026-12-06), the view before the one Esc goes back to; the keyboard in it, as
+    /// in a view switched to.
+    private func enterViewer(_ pane: BrowserPane) {
+        guard pane.shownViewMode != .viewer else { return }
+        pane.setMode(.viewer)
         focusViewerView(of: pane)
     }
 
@@ -152,25 +153,23 @@ extension MainWindowController {
         viewFile()
     }
 
-    /// `pane` shows the folder in `mode`. Into the Viewer view, the view it leaves is the one Esc and ✕ go back to;
-    /// out of it, a file with edits not saved is asked about first, and Cancel keeps it.
+    /// `pane` shows the folder in `mode`. Into the Viewer view it comes up in one go, as Space brings it up
+    /// (`openViewerWhenReady`), the view it leaves the one Esc and ✕ go back to; out of it, a file with edits not saved
+    /// is asked about first, and Cancel keeps it.
     func switchView(of pane: BrowserPane, to mode: ExplorerViewMode) {
-        // A view chosen while Space's Viewer view is being made ready wins over it.
-        cancelViewerOpening(in: pane)
-        // ⌘6 over a passing look makes it the pane's view, saved as any view chosen is; the view under the look, as it
-        // is now (a folder's own, met since), is the one it closes to.
-        if mode == .viewer, pane.viewerIsPassing {
-            if pane.viewUnderLook != .viewer { pane.viewBeforeViewer = pane.viewUnderLook }
-            return pane.setMode(.viewer)
-        }
-        guard mode != pane.shownViewMode else { return }
         if mode == .viewer {
-            startAtTheFirstPage(of: pane)
-            pane.viewBeforeViewer = pane.shownViewMode
-            pane.setMode(mode)
-            focusViewerView(of: pane)
+            // A second ⌘6 while it is made ready brings it up at once.
+            guard pane.shownViewMode != .viewer || pane.viewerOpening != nil else { return }
+            if pane.viewerOpening == nil { startAtTheFirstPage(of: pane) }
+            openViewerWhenReady(pane) { [weak self, weak pane] in
+                guard let self, let pane else { return }
+                self.enterViewer(pane)
+            }
             return
         }
+        // Another view chosen while the Viewer view is being made ready wins over it.
+        cancelViewerOpening(in: pane)
+        guard mode != pane.shownViewMode else { return }
         guard let viewer = viewerOfView(in: pane), viewer.isDirty else { return pane.setMode(mode) }
         Task { [weak self, weak pane] in
             guard await viewer.confirmLeave(), let self, let pane, self.viewerOfView(in: pane) === viewer else {
@@ -642,16 +641,24 @@ extension MainWindowController {
         }
     }
 
-    /// A double-click in the filmstrip (`index`, the place of its second click): the item its first click selected, a
-    /// folder, opens, the pane staying in the Viewer view; a file is shown already.
+    /// A double-click in the filmstrip (`index`, the place of its second click): the item its first click selected
+    /// opens where the viewer doesn't show what is in it, as a list's double-click opens it whatever Opening Files
+    /// says (a folder goes in, the pane staying in the Viewer view; an app launches; an installer, a disk image, an
+    /// archive or a script opens); a file the viewer shows is shown already.
     func filmstripOpened(_ index: Int, in pane: BrowserPane) {
         // The item the first click chose, which leads the selection: the strip may have glided under the pointer
         // between the clicks, to bring that item into view.
-        guard let lead = viewerLead(of: pane), let entry = pane.content.listedEntry(at: lead), entry.isDirectoryLike
-        else { return }
+        guard let lead = viewerLead(of: pane), let entry = pane.content.listedEntry(at: lead) else { return }
         activate(pane)
-        // Going there asks about edits not saved first, as any way to another folder does.
-        go(to: entry.path)
+        let navigations = pane.navigationCount
+        whenTheViewerShows(entry) { [weak self, weak pane] shows in
+            // Still where it was double-clicked, the item leading still: a link's original read meanwhile.
+            guard !shows, let self, let pane, pane === self.activePane, pane.navigationCount == navigations,
+                self.viewerLead(of: pane).map({ samePath($0, entry.path) }) == true
+            else { return }
+            // A folder gone into asks about edits not saved first, as any way to another folder does.
+            self.open([entry])
+        }
     }
 
     /// A right-click in the filmstrip on the item at `index`: as in a list, an item not selected is selected first,

@@ -29,6 +29,8 @@ enum WindowWriteEvent: Equatable, Sendable {
 struct WriteEndRefresh: Equatable, Sendable {
     /// The folder the tab shows from now on: where the one on screen went, or its parent when it was removed.
     var path: String
+    /// `path` is the folder on screen itself (or one it is inside), renamed or moved: the same folder still.
+    var followsMove = false
     /// What to select once it is read: what the write made in it; nil to keep the selection.
     var selecting: [String]?
     /// Where the tree selection goes; nil to leave it.
@@ -358,8 +360,9 @@ final class ExplorerWriteSession: WriteOperationWindow {
         let refresh: WriteEndRefresh
         if let result = event.result {
             let replaced = Set(result.replacedPaths ?? [])
+            let place = AfterWrite.refreshPlace(result, currentPath: currentPath)
             refresh = WriteEndRefresh(
-                path: AfterWrite.refreshPath(result, currentPath: currentPath),
+                path: place.path, followsMove: place.followsMove,
                 selecting: startedInTabOnScreen
                     ? AfterWrite.selection(
                         result, currentPath: currentPath, isSearching: host.isSearching,

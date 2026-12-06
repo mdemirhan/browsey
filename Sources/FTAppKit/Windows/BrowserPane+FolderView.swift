@@ -6,6 +6,8 @@ import FTFoundation
 /// since, in that folder, of the columns and sizes every folder without its own shares.
 struct PaneSettingsOnArrival {
     var viewMode: ExplorerViewMode
+    /// The view the pane's Viewer view went back to, where it came in with the Viewer as its view.
+    var viewBeforeViewer: ExplorerViewMode?
     var sortBy: SortByPreference
     var sortDirection: SortDirectionPreference
     var foldersFirst: Bool
@@ -19,6 +21,7 @@ struct PaneSettingsOnArrival {
     @MainActor
     init(_ pane: BrowserPane) {
         viewMode = pane.viewMode
+        viewBeforeViewer = pane.viewBeforeViewer
         sortBy = pane.sortBy
         sortDirection = pane.sortDirection
         foldersFirst = pane.foldersFirst
@@ -50,7 +53,8 @@ struct SharedSettingChanges: Equatable {
     var previewCaptions: [PreviewsLayout: Change<PreviewCaptions>] = [:]
     var previewBackgrounds: [PreviewsLayout: Change<PictureBackground>] = [:]
     var previewSidecars: [PreviewsLayout: Change<SidecarMode>] = [:]
-    /// The Viewer's own background and sidecar choice.
+    /// The Viewer's own captions, background and sidecar choice.
+    var viewerCaptions: Change<PreviewCaptions>?
     var viewerBackground: Change<PictureBackground>?
     var viewerSidecars: Change<SidecarMode>?
     /// Read or Edit, the picture tools and the RAW options, the app's as chosen last.
@@ -92,6 +96,7 @@ struct SharedSettingChanges: Equatable {
             previewSidecars[layout] = Self.noted(
                 previewSidecars[layout], before.previewSidecars[layout], after.previewSidecars[layout])
         }
+        viewerCaptions = Self.noted(viewerCaptions, before.viewerCaptions, after.viewerCaptions)
         viewerBackground = Self.noted(viewerBackground, before.viewerBackground, after.viewerBackground)
         viewerSidecars = Self.noted(viewerSidecars, before.viewerSidecars, after.viewerSidecars)
         viewerEditing = Self.noted(
@@ -169,6 +174,10 @@ struct SharedSettingChanges: Equatable {
     func viewerPutBack(_ part: ViewerKeeps.Part, in now: AppPreferences) -> AppPreferences {
         var next = now
         switch part {
+        case .captions:
+            if let viewerCaptions, now.viewerCaptions == viewerCaptions.after {
+                next.viewerCaptions = viewerCaptions.before
+            }
         case .background:
             if let viewerBackground, now.viewerBackground == viewerBackground.after {
                 next.viewerBackground = viewerBackground.before
@@ -210,6 +219,7 @@ struct SharedSettingChanges: Equatable {
         previewCaptions = previewCaptions.filter { PreviewCaptions(now.previewLooks[$0.key]) == $0.value.after }
         previewBackgrounds = previewBackgrounds.filter { now.previewLooks[$0.key].background == $0.value.after }
         previewSidecars = previewSidecars.filter { now.previewSidecars[$0.key] == $0.value.after }
+        if let viewerCaptions, now.viewerCaptions != viewerCaptions.after { self.viewerCaptions = nil }
         if let viewerBackground, now.viewerBackground != viewerBackground.after { self.viewerBackground = nil }
         if let viewerSidecars, now.viewerSidecars != viewerSidecars.after { self.viewerSidecars = nil }
         if let viewerEditing, now.textViewerSettings.opensForEditing != viewerEditing.after {
@@ -249,6 +259,7 @@ struct SharedSettingChanges: Equatable {
 
     mutating func forget(_ part: ViewerKeeps.Part) {
         switch part {
+        case .captions: viewerCaptions = nil
         case .background: viewerBackground = nil
         case .sidecars: viewerSidecars = nil
         case .editing: viewerEditing = nil
@@ -288,13 +299,6 @@ extension BrowserPane {
     /// The content shows the pane's view. One taking away a Viewer view whose file has edits not saved asks about
     /// them first, the Viewer view staying meanwhile; Cancel keeps it as the pane's view, as if chosen again.
     private func showShownMode() {
-        // The folder's own view is the Viewer view (kept by it, or come with it): a look over it is no look any more.
-        if viewerIsPassing, carriedMode == .viewer { viewerIsPassing = false }
-        // A folder's own view bringing the Viewer view: the view it closes to is the one Esc goes back to, where the
-        // folder's view keeps one, else the view it was in.
-        if shownMode == .viewer, content.mode != .viewer {
-            viewBeforeViewer = folderViewShown(.view)?.viewerClosesTo ?? content.mode
-        }
         guard content.mode == .viewer, shownMode != .viewer, let tab else { return content.setMode(shownMode) }
         let now = tab.viewerViewMayGo(
             in: self,
@@ -304,10 +308,9 @@ extension BrowserPane {
                 self.folderViewChanged()
             },
             stay: { [weak self] in
-                // Cancel keeps the Viewer view as a passing look over the view now underneath, nothing written.
+                // Cancel keeps the Viewer view on screen: the pane's view, as if chosen again.
                 guard let self, self.searchStore?.showsResults != true, self.shownMode != .viewer else { return }
-                self.viewBeforeViewer = self.carriedMode
-                self.viewerIsPassing = true
+                self.keepViewerAsPanesView()
                 self.folderViewChanged()
             })
         if now { content.setMode(shownMode) }
@@ -374,6 +377,7 @@ extension BrowserPane {
         if let view = folderView { shown = view.shown.sizes.applied(to: shown) }
         // The Viewer's own look over the folder, each part it keeps; search results have the pane's.
         if let look = folderViewer {
+            if let captions = look.captions { shown.viewerCaptions = captions }
             if let background = look.background { shown.viewerBackground = background }
             if let sidecars = look.sidecars { shown.viewerSidecars = sidecars }
         }
@@ -389,10 +393,10 @@ extension BrowserPane {
     /// Every setting as on screen now, each view's size among them.
     var shownKeeps: FolderViewKeeps {
         let preferences = shownPreferences(tab.preferences)
-        // A passing look at the Viewer view is no view of the folder's: Remember View, Keep and a tab view saved meanwhile
-        // keep the view under it (the owner, 2026-12-05: a passing look saves nothing).
+        // The view on screen, the Viewer whichever way it came (the owner, 2026-12-06), closing to the view it goes
+        // back to here.
         return FolderViewKeeps(
-            view: keptMode, viewerClosesTo: viewAfterViewer, groupBy: shownGroupBy,
+            view: viewToKeep, viewerClosesTo: viewAfterViewer, groupBy: shownGroupBy,
             groupReversed: shownGroupReversed, sort: FolderViewSort(by: shownSortBy, direction: shownSortDirection),
             foldersFirst: shownFoldersFirst,
             columns: FolderViewColumns(
@@ -404,7 +408,8 @@ extension BrowserPane {
                     previewSizes: preferences.previewPointSizes, previewLooks: preferences.previewLooks,
                     previewSidecars: preferences.previewSidecars)),
             viewer: ViewerKeeps(
-                background: preferences.viewerBackground, sidecars: preferences.viewerSidecars,
+                captions: preferences.viewerCaptions, background: preferences.viewerBackground,
+                sidecars: preferences.viewerSidecars,
                 editing: viewerDefaults.editing, pictureTools: viewerSettings(tab.preferences).pictureTools,
                 pointerTool: viewerSettings(tab.preferences).pictureTools.pointer,
                 rawFiles: viewerSettings(tab.preferences).rawFiles))
@@ -506,7 +511,14 @@ extension BrowserPane {
         for setting in settings {
             switch setting {
             case .view:
-                viewMode = arrival.viewMode
+                // The Viewer the pane came in with, and has left since, stays left: putting it back would bring the
+                // Viewer back over the view just saved. The pane goes back to the view its Viewer went back to, as it
+                // would have, had it left the Viewer anywhere else.
+                if arrival.viewMode == .viewer, viewMode != .viewer {
+                    viewMode = PaneViewResolution.paneViewAfterViewer(arrival.viewBeforeViewer)
+                } else {
+                    viewMode = arrival.viewMode
+                }
             case .sort:
                 sortBy = arrival.sortBy
                 sortDirection = arrival.sortDirection
@@ -566,11 +578,13 @@ extension BrowserPane {
                     }
                 }
                 settingsOnArrival?.shared.forget(part, of: layout)
-            case .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools, .pointerTool, .rawFiles:
+            case .viewerCaptions, .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools, .pointerTool,
+                .rawFiles:
                 guard let part = setting.viewerPart else { break }
                 if let sizes = arrival.viewSizes {
                     setViewSize {
                         switch part {
+                        case .captions: $0.viewerCaptions = sizes.viewerCaptions
                         case .background: $0.viewerBackground = sizes.viewerBackground
                         case .sidecars: $0.viewerSidecars = sizes.viewerSidecars
                         case .editing: $0.viewerEditing = sizes.viewerEditing
@@ -584,6 +598,7 @@ extension BrowserPane {
                 let back = arrival.shared.viewerPutBack(part, in: now)
                 if back != now {
                     tab.updatePreferences {
+                        if back.viewerCaptions != now.viewerCaptions { $0.viewerCaptions = back.viewerCaptions }
                         if back.viewerBackground != now.viewerBackground { $0.viewerBackground = back.viewerBackground }
                         if back.viewerSidecars != now.viewerSidecars { $0.viewerSidecars = back.viewerSidecars }
                         if back.textViewerSettings.opensForEditing != now.textViewerSettings.opensForEditing {
@@ -717,15 +732,18 @@ extension BrowserPane {
     /// The value already on screen, chosen again, is no change: it doesn't start keeping the setting, and Save stays
     /// dimmed, as a setting changed back by hand is no change (a Keep box checked does keep it).
     func setFolderViewValue(_ setting: FolderViewSetting, _ change: (inout FolderViewKeeps) -> Void) {
-        // A view chosen there over a passing look is the folder's: the look gives way to it, as any view's change comes
-        // (`showShownMode`, which asks about edits not saved), also where it is the view under the look already.
-        let endsLook = setting == .view && viewerIsPassing
-        if endsLook { viewerIsPassing = false }
-        let current = shownKeeps
+        var current = shownKeeps
+        // The View there is the folder's own where it keeps one, under the pane's Viewer view too.
+        if setting == .view, let kept = folderViewShown(.view) { current.take(.view, from: kept) }
         var keeps = current
         change(&keeps)
+        // A view chosen there shows: the pane's Viewer view gives way to it, as to any view chosen, also where it is
+        // the folder's view already (`showShownMode` asks about edits not saved).
+        let leavesViewer =
+            setting == .view && keeps.view != .viewer && viewMode == .viewer && searchStore?.showsResults != true
+        if leavesViewer { viewMode = PaneViewResolution.paneViewAfterViewer(viewBeforeViewer) }
         guard keeps != current else {
-            if endsLook { showFolderView() }
+            if leavesViewer { showFolderView() }
             return
         }
         changeOnScreen { $0.shown.take(setting, from: keeps) }
@@ -768,6 +786,7 @@ enum FolderViewText {
         if let part = setting.viewerPart {
             guard let viewer = keeps.viewer else { return "" }
             switch part {
+            case .captions: return viewer.captions.map(captions) ?? ""
             case .background: return viewer.background?.title ?? ""
             case .sidecars: return viewer.sidecars?.title ?? ""
             case .editing: return viewer.editing.map { $0 ? "Edit" : "Read" } ?? ""
@@ -813,11 +832,15 @@ enum FolderViewText {
         captions.caption == .none ? captions.caption.title : "\(captions.caption.title) \(captions.place.title)"
     }
 
-    /// The Viewer's parts kept: "on Black · sidecars folded · Read · Filmstrip, Info · Zoom Tool · RAW Only · Edits",
+    /// The Viewer's parts kept: "Name Under · on Black · sidecars folded · Read · Filmstrip, Info · Zoom Tool · RAW Only
+    /// · Edits",
     /// with Follow where a tab view keeps it (`follows`). Three picture tools or more are counted; the pointer tool is
     /// named where there is one.
     static func viewer(_ keeps: ViewerKeeps, follows: Bool? = nil) -> String {
         var parts: [String] = []
+        if let captions = keeps.captions {
+            parts.append(captions.caption == .none ? "no captions" : self.captions(captions))
+        }
         if let background = keeps.background { parts.append("on \(background.title)") }
         if let sidecars = keeps.sidecars { parts.append(sidecars == .fold ? "sidecars folded" : "sidecars as files") }
         if let editing = keeps.editing { parts.append(editing ? "Edit" : "Read") }

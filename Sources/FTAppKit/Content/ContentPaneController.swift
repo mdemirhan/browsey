@@ -440,10 +440,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         container.stateView.onSearchSubfolders = onSearchSubfolders
         shell.onMovedToWindow = { [weak self] window in self?.observeWindow(window) }
         shell.pathBarRow.onSizeSlide = { [weak self] value, done in self?.sizeSlid(to: value, save: done) }
-        // In the Viewer view the options' look is its background alone.
+        // In the Viewer view the options' look is its own captions and background.
         shell.pathBarRow.onPreviewLook = { [weak self] look in
             guard let self else { return }
-            if mode == .viewer { viewerBackgroundChanged(look.background) } else { previewLookChanged(look) }
+            if mode == .viewer { viewerLookChanged(look) } else { previewLookChanged(look) }
         }
         shell.pathBarRow.onSidecarMode = { [weak self] mode in self?.sidecarModeChanged(mode) }
         shell.pathBarRow.onCalculateSize = { [weak self] in self?.askStatusSize(.calculate) }
@@ -499,13 +499,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func setMode(_ newMode: ExplorerViewMode) {
         guard newMode != mode || pane == nil else { return }
         let foldedBefore = foldsSidecars
-        let lookBefore = previewLook
+        let captionsBefore = viewerCaptions
         let backgroundBefore = pictureBackground
-        // The other view may have another background and captions (the Viewer its own background, several shown Preview
-        // Grid's captions): they are drawn again whichever way the pane goes. The bar shows a name typed as the view
+        // The other view may have another background (the Viewer its own): it is drawn again whichever way the pane
+        // goes. The bar shows a name typed as the view
         // has it (read only in the Viewer view).
         defer {
-            lookMayHaveChanged(from: lookBefore, background: backgroundBefore)
+            lookMayHaveChanged(viewerCaptions: captionsBefore, background: backgroundBefore)
             updateFilterBar()
         }
         // Preview Grid and Preview Rows are one pane laid out two ways: the other lays it out again with its own size
@@ -2434,8 +2434,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// The preview view on screen, or the one the pane would show: its options are the ones the size, the captions
-    /// and the sidecars act on. Preview Grid's in the other views; in the Viewer, whose background and sidecars are its
-    /// own, the captions several shown take.
+    /// and the sidecars act on. Preview Grid's in the other views, the Viewer's included, though its own options are
+    /// its own (`viewerLook`).
     var shownLayout: PreviewsLayout { mode.previewsLayout ?? .grid }
 
     /// The captions of the preview view on screen, as the pane keeps them.
@@ -2446,10 +2446,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func previewLookChanged(_ look: PreviewLook) {
         let layout = shownLayout
         guard look != columnState.previewLooks[layout] else { return }
-        let lookBefore = previewLook
+        let captionsBefore = viewerCaptions
         let backgroundBefore = pictureBackground
         columnState.previewLooks[layout] = look
-        lookMayHaveChanged(from: lookBefore, background: backgroundBefore)
+        lookMayHaveChanged(viewerCaptions: captionsBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         onPreviewLookChanged?(layout, look)
@@ -2508,12 +2508,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private func syncSizeSlider() {
         let bar = shell.pathBarRow
         let slider = bar.sizeSlider
-        // The Viewer view's options are its background and sidecars, held as a look of no captions.
-        bar.previewOptions.isViewer = mode == .viewer
-        bar.previewLook =
-            mode.isPreviews
-            ? previewLook
-            : mode == .viewer ? PreviewLook(caption: .none, background: columnState.viewerBackground) : nil
+        // The Viewer view's options are its own captions, background and sidecars.
+        bar.previewLook = mode.isPreviews ? previewLook : mode == .viewer ? viewerLook : nil
         bar.sidecarMode = sidecarModeShown
         switch mode {
         case .icons:
@@ -2566,7 +2562,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// What is behind the pictures of the preview view on screen, or Preview Grid's in the other views: the pane keeps
-    /// it with the view's captions. The Viewer view has its own, a passing look too (the owner, 2026-12-04 and
+    /// it with the view's captions. The Viewer view has its own, however it came (the owner, 2026-12-04 and
     /// 2026-12-05).
     var pictureBackground: PictureBackground { mode == .viewer ? columnState.viewerBackground : previewLook.background }
 
@@ -2574,10 +2570,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// view's with its captions.
     func viewerBackgroundChanged(_ background: PictureBackground) {
         guard background != columnState.viewerBackground else { return }
-        let lookBefore = previewLook
+        let captionsBefore = viewerCaptions
         let backgroundBefore = pictureBackground
         columnState.viewerBackground = background
-        lookMayHaveChanged(from: lookBefore, background: backgroundBefore)
+        lookMayHaveChanged(viewerCaptions: captionsBefore, background: backgroundBefore)
         syncSizeSlider()
         onViewerBackgroundChanged?(background)
     }
@@ -2585,19 +2581,49 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The Viewer view's background was chosen: the pane keeps it, and the app's from then on.
     var onViewerBackgroundChanged: ((PictureBackground) -> Void)?
 
-    /// What the viewer draws with changed: the background behind its pictures (the Viewer's own), or the captions
-    /// several shown take (Preview Grid's).
+    /// The Viewer view's own look, as its options show it: the captions of several items shown together, and the
+    /// background behind its pictures.
+    var viewerLook: PreviewLook {
+        PreviewLook(
+            caption: columnState.viewerCaptions.caption, captionPlace: columnState.viewerCaptions.place,
+            background: columnState.viewerBackground)
+    }
+
+    /// The Viewer view's captions, under several items shown together (the owner, 2026-12-06: its own, where they were
+    /// Preview Grid's).
+    var viewerCaptions: PreviewCaptions { columnState.viewerCaptions }
+
+    /// View ▸ Captions and Background Behind Pictures in the Viewer view, and its status bar's options: its own, which
+    /// the pane keeps, each part on its own.
+    func viewerLookChanged(_ look: PreviewLook) {
+        viewerCaptionsChanged(PreviewCaptions(look))
+        viewerBackgroundChanged(look.background)
+    }
+
+    /// The Viewer view's captions chosen: its own, which the pane keeps, as it keeps a preview view's.
+    func viewerCaptionsChanged(_ captions: PreviewCaptions) {
+        guard captions != columnState.viewerCaptions else { return }
+        columnState.viewerCaptions = captions
+        syncSizeSlider()
+        onViewerCaptionsChanged?(captions)
+        onViewerLookChanged?()
+    }
+
+    /// The Viewer view's captions were chosen: the pane keeps them, and the app's from then on.
+    var onViewerCaptionsChanged: ((PreviewCaptions) -> Void)?
+
+    /// What the viewer draws with changed: the background behind its pictures, or the captions of several shown, the
+    /// Viewer's own.
     var onViewerLookChanged: (() -> Void)?
 
-    private func lookMayHaveChanged(from before: PreviewLook, background backgroundBefore: PictureBackground) {
+    private func lookMayHaveChanged(
+        viewerCaptions captionsBefore: PreviewCaptions, background backgroundBefore: PictureBackground
+    ) {
         // Another view may draw over another background, the same as before or not: the messages are written on it.
         container.stateView.setBackground(pane?.itemsBackground ?? .window)
-        let now = previewLook
         let background = pictureBackground
         if background != backgroundBefore { pane?.pictureBackgroundChanged() }
-        guard
-            background != backgroundBefore || now.caption != before.caption || now.captionPlace != before.captionPlace
-        else { return }
+        guard background != backgroundBefore || viewerCaptions != captionsBefore else { return }
         onViewerLookChanged?()
     }
 
@@ -2625,10 +2651,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func setColumns(_ state: ListColumnState) {
         guard state != columnState else { return }
         let foldedBefore = foldsSidecars
-        let lookBefore = previewLook
+        let captionsBefore = viewerCaptions
         let backgroundBefore = pictureBackground
         columnState = state
-        lookMayHaveChanged(from: lookBefore, background: backgroundBefore)
+        lookMayHaveChanged(viewerCaptions: captionsBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         if foldsSidecars != foldedBefore { refold() }

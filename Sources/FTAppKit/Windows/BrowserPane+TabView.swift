@@ -78,17 +78,25 @@ extension BrowserPane {
     /// pane's own, which a tab view keeps and gives back, whatever the folder's view keeps of the Viewer.
     var tabViewState: PaneState {
         var settings = shownKeeps
-        // The folder's Viewer closed for now: the view on screen, as a look's is.
-        if keptMode == .viewer, carriedMode != .viewer, !viewerIsPassing { settings.setView(carriedMode) }
-        // A Viewer view following the other pane's selection; one on its own selection is the folder's, for a tab
-        // view: the Viewer view chosen is the pane's view (`settings.view`), a passing look over another view is that
-        // view, opening the Viewer over it (`viewerInPlace`), as a saved session brings it back.
-        let viewer = self.viewer.flatMap { viewer in
+        if shownMode == .viewer {
+            // The Viewer view on screen: the tab view starts in it, closing to the view the pane goes back to, the
+            // pane's own whatever the folder's view keeps, as the tab view is the pane's wherever it goes.
+            settings.setView(
+                .viewer,
+                closingTo: viewMode == .viewer ? PaneViewResolution.paneViewAfterViewer(viewBeforeViewer) : viewMode)
+        } else {
+            // The folder's own Viewer closed for now: the view on screen.
+            settings.setView(shownMode)
+        }
+        // The folder's Viewer view: one following the other pane's selection, or one on its own selection in place,
+        // as the pane's view (`settings.view`); never search results' Viewer view over the folder, which is theirs.
+        let overFolder = searchStore?.showsResults != true
+        let viewer = (overFolder ? self.viewer : nil).flatMap { viewer in
             viewer.follows ? PaneViewer(follows: true, editing: viewer.isEditing) : nil
         }
         return PaneState(
             folder: folderLetGo ? nil : folderPath, settings: settings, viewer: viewer,
-            viewerInPlace: self.viewer != nil && viewer == nil && viewerIsPassing, viewerDefaults: ownViewerDefaults,
+            viewerInPlace: shownMode == .viewer && viewer == nil, viewerDefaults: ownViewerDefaults,
             searchResults: searchResultsState, filters: content.keptFilters,
             pictureTools: tab.map { viewerSettings($0.preferences, own: true).pictureTools } ?? PictureToolsShown(),
             rawFiles: tab.map { viewerSettings($0.preferences, own: true).rawFiles } ?? RawFilesOptions())
@@ -118,7 +126,6 @@ extension BrowserPane {
         guard let search = searchStore else { return }
         search.session.setSort(keeps.sortBy, keeps.sortDirection)
         guard search.showsResults else { return }
-        viewerIsPassing = false
         content.setMode(keeps.view)
         content.setSearchGroupBy(keeps.groupBy)
         content.setSearchGroupReversed(keeps.groupReversed)
@@ -128,17 +135,14 @@ extension BrowserPane {
     /// The settings a tab view keeps of this pane, taken as a change by hand would take them, but into what the pane
     /// carries whatever the folder's view keeps: the view, order, grouping and Folders First are the pane's; columns
     /// and each view's size kept the pane's own and the app's from now on, as ones set by hand are.
-    /// `keepsViewer`: the tab view opens the Viewer view in this pane, which shows it already: the view given is the one
-    /// under it, the Viewer view staying a passing look over it, with its file and its edits.
-    func takeTabViewSettings(_ keeps: FolderViewKeeps, sizes: ViewSizesKeeps?, keepsViewer: Bool = false) {
-        if let view = keeps.view {
-            // A view a tab view gives the folder is chosen: a passing look at the folder gives way to it; one at search
-            // results, which the folder's view doesn't show, stays.
-            if keepsViewer, view != .viewer, shownViewMode == .viewer {
-                viewerIsPassing = true
-            } else if searchStore?.showsResults != true {
-                viewerIsPassing = false
-            }
+    /// `opensViewer`: the tab view starts this pane in the Viewer view, the pane's view from now on as ⌘6 makes it,
+    /// closing to the view given (or the pane's own, where it gives none).
+    func takeTabViewSettings(_ keeps: FolderViewKeeps, sizes: ViewSizesKeeps?, opensViewer: Bool = false) {
+        if opensViewer {
+            takeViewerAsPanesView(closingTo: keeps.view == .viewer ? keeps.viewerClosesTo : keeps.view)
+        } else if keeps.view == .viewer {
+            takeViewerAsPanesView(closingTo: keeps.viewerClosesTo)
+        } else if let view = keeps.view {
             viewMode = view
         }
         if let field = keeps.groupBy {
@@ -171,6 +175,7 @@ extension BrowserPane {
         }
         if let look = keeps.viewer {
             changeOwnSettings {
+                if let captions = look.captions { $0.viewerCaptions = captions }
                 if let background = look.background { $0.viewerBackground = background }
                 if let sidecars = look.sidecars { $0.viewerSidecars = sidecars }
             }
