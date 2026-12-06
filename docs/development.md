@@ -29,6 +29,7 @@ scripts/ci.sh --full               # all of it built from clean, and the release
 ```
 
 Each step prints one line, and the full logs are in `build/logs/`.
+Only the tests wait for another test run on the Mac: the build and the lints go on meanwhile.
 
 Open issues are in [state/known-issues.md](state/known-issues.md) and [state/battery.md](state/battery.md).
 

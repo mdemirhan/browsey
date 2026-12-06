@@ -15,19 +15,18 @@ source scripts/lib/old-name.sh
 # shellcheck source=lib/test-lock.sh
 source scripts/lib/test-lock.sh
 
-# One run at a time on this Mac, from any checkout or worktree (scripts/lib/test-lock.sh): the run starts again holding
-# the lock, once it is free.
+# One test run at a time on this Mac, from any checkout or worktree (scripts/lib/test-lock.sh): the tests wait for the
+# lock, once the build is done. The build and the lints don't hold it, so another run's tests aren't kept waiting for a
+# build from cold.
 if ! lock="$(test_lock_path)"; then
     echo "scripts/ci.sh: $PWD isn't a git checkout, so it can't wait its turn for the other runs" >&2
     exit 2
 fi
+ci_args="$*"
 no_lock=0
 for arg in "$@"; do [ "$arg" = --no-lock ] && no_lock=1; done
 if [ "$no_lock" = 1 ]; then
     echo "scripts/ci.sh: --no-lock: running beside whatever else tests on this Mac; a failure may be the other run's doing" >&2
-elif ! test_lock_held "$lock"; then
-    with_test_lock "scripts/ci.sh $*" "$PWD/scripts/ci.sh" "$@"
-    exit $?
 fi
 
 scope=""
@@ -206,8 +205,11 @@ fi
 # The library the test processes load so that they play no alert sounds: a test that presses a key nothing handles beeps
 # as the app would (tools/silent-alerts).
 silent_alerts="$PWD/build/silent-alerts.dylib"
+# The build holds no lock, so it may go on beside another run's tests, which a build at full speed stalls
+# (docs/process/debugging.md): it gives way to them, in the processor (nice) and on the disk (taskpolicy's throttled I/O),
+# and on a Mac with nothing else to do takes as long as ever.
 build_all() {
-    swift build --build-tests &&
+    taskpolicy -d throttle nice -n 10 swift build --build-tests &&
         xcrun clang -Wall -Wextra -fblocks -dynamiclib -framework AudioToolbox \
             -o "$silent_alerts" tools/silent-alerts/silent-alerts.c
 }
@@ -419,13 +421,33 @@ trap 'if [ -n "$format_pid" ]; then pkill -P "$format_pid"; kill "$format_pid"; 
 # sandbox_extension_consume lines.
 test_failures='^error:|: error: |^✘|Fatal error:|: the test process failed$'
 
+# locked <command...>: the command once no other test run on this Mac goes on (scripts/lib/test-lock.sh), holding the
+# lock until it ends; at once with --no-lock, or in a run that holds the lock already (the release's). When it started
+# is written to `lock_taken`, for the time it waited.
+lock_taken="$logs/.ci-lock-taken"
+locked() {
+    date +%s >"$lock_taken"
+    if [ "$no_lock" = 1 ] || test_lock_held "$lock"; then
+        "$@"
+        return
+    fi
+    with_test_lock "scripts/ci.sh${ci_args:+ $ci_args}" bash -c 'date +%s >"$0"; exec "$@"' "$lock_taken" "$@"
+}
+
+tests_asked="$(date +%s)"
+# Whose run the tests wait for, where the run is watched: the step's own output goes to its log.
+if [ "$build_failed" = 0 ] && [ "$bundles" != none ] && [ "$no_lock" = 0 ] && ! test_lock_held "$lock"; then
+    test_lock_wait_note "$lock"
+fi
 if [ "$build_failed" = 1 ]; then
     : >"$logs/test.log"
     echo "SKIP test (the build failed)" >>"$out"
 elif [ -n "$scope" ]; then
     rm -f "$logs/test.log"
     follow_tests "$logs/test.log"
-    step test "$test_failures" scoped_tests
+    export scope silent_alerts
+    export -f scoped_tests
+    step test "$test_failures" locked bash -c scoped_tests
     stop_following
 elif [ "$bundles" = none ]; then
     rm -rf "$logs/bundles"
@@ -435,7 +457,13 @@ else
     export logs windowless_processes windowless_times bundles silent_alerts
     export -f full_tests run_bundle watch_stalls windowless_groups record_windowless_times test_lines follow_tests \
         stop_following
-    step test "$test_failures" bash -c full_tests
+    step test "$test_failures" locked bash -c full_tests
+fi
+# The test step's time counts the wait for another run's tests: the summary says how much of it that was.
+if [ -f "$lock_taken" ]; then
+    waited=$(($(cat "$lock_taken") - tests_asked))
+    [ "$waited" -gt 0 ] && echo "note: the tests waited ${waited}s for another test run on this Mac" >>"$out"
+    rm -f "$lock_taken"
 fi
 # Test counts, from Swift Testing's summaries.
 clean_log="$(sed $'s/\x1b\\[[0-9;]*m//g' "$logs/test.log")"

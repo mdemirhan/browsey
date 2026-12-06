@@ -52,6 +52,8 @@ this file keeps why.
 - **One test run at a time on a Mac, by a lock every checkout shares** (2026-11-22).
   `scripts/ci.sh`, the release's tests of real windows and `scripts/with-test-lock.sh` take one lock, a file in the repository's git folder, which every worktree shares, and a run that waits says whose run it waits for.
   Before, each session put its runs behind a lock in its own scratch folder, which kept out only its own: two sessions' full runs overlapped, every test process stalled at once, and the run failed on waits that ran out.
+  `scripts/ci.sh` holds it for its tests only (2026-12-06): its build, from cold more than a minute in a new worktree, and the clean build and release app of `--full` kept every other run waiting.
+  The build gives way to another run's tests instead (lower priority, its disk work throttled), and the summary says how long the tests waited for the lock.
 - **The stop and crash recordings run through the write engine**, not only against themselves.
   A recording that ever can't is deleted with the tests that only describe it.
   The shape tests of the recordings stay, each saying what it guards.
