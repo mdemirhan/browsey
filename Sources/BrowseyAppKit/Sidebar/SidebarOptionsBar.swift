@@ -58,10 +58,27 @@ final class SidebarBarButton: SidebarPlainView {
     static let paddingX = 6.0
     static let gap = 4.0
 
+    private struct ImageKey: Hashable {
+        let name: String
+        let size: Double
+        let color: NSColor
+        let appearance: NSAppearance.Name?
+    }
+
+    /// Every bar's symbols, made once: a bar measures and draws its buttons on each change of the tree, and making a
+    /// symbol image is most of what that costs. Kept by the appearance drawn in as well, as a color can be one that
+    /// follows it.
+    private static var images: [ImageKey: NSImage] = [:]
+
     private func image(_ name: String, size: Double, color: NSColor) -> NSImage? {
+        let key = ImageKey(name: name, size: size, color: color, appearance: NSAppearance.currentDrawing().name)
+        if let kept = Self.images[key] { return kept }
         let configuration = NSImage.SymbolConfiguration(pointSize: size, weight: .medium)
             .applying(.init(paletteColors: [color]))
-        return NSImage(systemSymbolName: name, accessibilityDescription: nil)?.withSymbolConfiguration(configuration)
+        let symbol = NSImage(systemSymbolName: name, accessibilityDescription: nil)
+        let made = symbol?.withSymbolConfiguration(configuration)
+        Self.images[key] = made
+        return made
     }
 
     /// The width it wants: its padding, symbol, title and chevron.
