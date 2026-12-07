@@ -147,13 +147,20 @@ extension ExplorerWindowGUITests.ToolbarGUITests {
                 .folderTree, .back, .forward, .refresh, .title, .newFolder, .view, .folderView, .search, .up,
                 .hidden, .newTab, .infoPanel,
             ], harness)
+        // Laid out first, so the title's width is what the items leave it, not the least it can have.
+        harness.layout(tab)
         let title = try #require(toolbar.titleView)
         let field = try #require(tab.searchField)
         let layout = DesignTokens.toolbar
-        // Room for the field at its own width, with some to spare, and not for its wider one.
-        let spare = Double(title.frame.width) - layout.titleMinWidth
-        window.setContentSize(NSSize(width: window.contentLayoutRect.width - spare + 60, height: 600))
-        harness.layout(tab)
+        // Room for the field at its own width, with some to spare, and not for its wider one: widened from the
+        // narrowest window, where items wait in the » menu and the title is at its least, until every item is out and
+        // the title has 60 points to give. Widening, the items come back before the title takes any room.
+        var width = window.contentLayoutRect.width
+        while Double(title.frame.width) < layout.titleMinWidth + 60, width < 3000 {
+            width += 10
+            window.setContentSize(NSSize(width: width, height: 600))
+            harness.layout(tab)
+        }
         #expect(await waitUntil { toolbar.searchOpen && title.frame.width > layout.titleMinWidth + 30 })
         try await Task.sleep(for: .milliseconds(200))
 
