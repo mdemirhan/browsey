@@ -73,6 +73,9 @@ struct CopyPasteMoveCleanupTests {
         #expect(!fileSystem.exists("/source/dir/b.txt"))
         #expect(has(result, "/source/dir/a.txt", .failed, error: Self.copyNotWhole))
         #expect(has(result, "/source/dir/b.txt", .completed))
+        // The original kept at the end is the result's own reason too, never an empty one.
+        #expect(result.status == .partial)
+        #expect(result.error == Self.copyNotWhole)
     }
 
     @Test func keepsTheOriginalOfACopyCutShortOrOfALinkChanged() async throws {
@@ -247,6 +250,86 @@ struct CopyPasteMoveCleanupTests {
         #expect(result.items.map(\.sourceKind) == [.file])
         #expect(result.items.map(\.status) == [.failed])
         #expect(fileSystem.readNode("/source/dir/sub")?.size == 7)
+    }
+
+    /// What the result says of the folder `path` the move kept.
+    private func folderKept(_ result: CopyPasteOperationResult, _ path: String) -> String? {
+        result.items.first { $0.sourcePath == path && $0.error != nil }?.error
+    }
+
+    // Finder writes its view settings into the emptied folder as it is removed, and again once they are cleared away:
+    // the folder stays, and the result says so instead of calling it moved.
+    @Test func saysSoWhenTheEmptiedFolderStillCantBeRemovedOnceItsViewSettingsGo() async throws {
+        let fileSystem = folderOnAnotherDisk()
+        let report = try analyze(fileSystem, ["/source/dir"])
+        fileSystem.rmdirImpl = { path in
+            if path == "/source/dir" {
+                fileSystem.addFile("/source/dir/.DS_Store", .file(size: 1, dev: 2))
+                throw MockWriteServiceFileSystem.error(ENOTEMPTY, path)
+            }
+            try fileSystem.removeDirectly(path, recursive: false, force: false)
+        }
+
+        let result = try await move(fileSystem, report)
+
+        #expect(fileSystem.exists("/target/dir/a.txt"))
+        #expect(!fileSystem.exists("/source/dir/a.txt"))
+        #expect(fileSystem.exists("/source/dir"))
+        #expect(
+            folderKept(result, "/source/dir")
+                == "Its items were moved, but the original folder couldn’t be removed. The folder isn’t empty.")
+    }
+
+    // The emptied folder can't be read to see what keeps it: it stays, and the result says so.
+    @Test func saysSoWhenTheEmptiedFolderCantBeReadToSeeWhatKeepsIt() async throws {
+        let fileSystem = folderOnAnotherDisk()
+        let report = try analyze(fileSystem, ["/source/dir"])
+        let emptied = OSAllocatedUnfairLock(initialState: false)
+        fileSystem.rmdirImpl = { path in
+            if path == "/source/dir" {
+                emptied.withLock { $0 = true }
+                throw MockWriteServiceFileSystem.error(ENOTEMPTY, path)
+            }
+            try fileSystem.removeDirectly(path, recursive: false, force: false)
+        }
+        fileSystem.readdirImpl = { path in
+            if path == "/source/dir", emptied.withLock({ $0 }) {
+                throw MockWriteServiceFileSystem.error(EACCES, path)
+            }
+            return try fileSystem.readdirDirectly(path)
+        }
+
+        let result = try await move(fileSystem, report)
+
+        #expect(fileSystem.exists("/source/dir"))
+        #expect(
+            folderKept(result, "/source/dir")?.hasPrefix(
+                "Its items were moved, but the original folder couldn’t be removed.") == true)
+    }
+
+    // The emptied folder can't be looked at once its items went (its disk stopped answering): it isn't taken for gone,
+    // and the result says it stays.
+    @Test func saysSoWhenTheEmptiedFolderCantBeLookedAt() async throws {
+        let fileSystem = folderOnAnotherDisk()
+        let report = try analyze(fileSystem, ["/source/dir"])
+        let emptied = OSAllocatedUnfairLock(initialState: false)
+        fileSystem.rmImpl = { path, recursive, force in
+            try fileSystem.removeDirectly(path, recursive: recursive, force: force)
+            if (try? fileSystem.readdirDirectly("/source/dir"))?.isEmpty == true { emptied.withLock { $0 = true } }
+        }
+        fileSystem.lstatImpl = { path in
+            if path == "/source/dir", emptied.withLock({ $0 }) {
+                throw MockWriteServiceFileSystem.error(EIO, path)
+            }
+            return try fileSystem.lstatDirectly(path)
+        }
+
+        let result = try await move(fileSystem, report)
+
+        #expect(fileSystem.exists("/source/dir"))
+        #expect(
+            folderKept(result, "/source/dir")?.hasPrefix(
+                "Its items were moved, but the original folder couldn’t be removed.") == true)
     }
 
     @Test func keepsAnOriginalFolderWhoseOwnMetadataItsCopyCouldntTake() async throws {

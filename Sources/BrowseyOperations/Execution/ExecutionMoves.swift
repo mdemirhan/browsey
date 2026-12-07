@@ -278,7 +278,13 @@ func tryRemoveEmptySourceDirectory(
     onRemoved: () -> Void = {}
 ) -> String? {
     let sourcePath = node.node.sourcePath
-    let currentFingerprint = captureFingerprint(fileSystem, sourcePath)
+    let currentFingerprint: NodeFingerprint
+    do {
+        currentFingerprint = try captureFingerprintStrictly(fileSystem, sourcePath)
+    } catch {
+        // Not known to be gone (its disk didn't answer, say): it stays, and is said to.
+        return couldntRemoveMovedFolder(error)
+    }
     if !currentFingerprint.exists {
         return nil
     }
@@ -302,8 +308,13 @@ func tryRemoveEmptySourceDirectory(
         if code == .errno(ENOTEMPTY) || code == .errno(EEXIST) {
             return describeLeftInMovedFolder(node, fileSystem, keptNames, onRemoved)
         }
-        return "Its items were moved, but the original folder couldn’t be removed. \(describeCopyPasteError(error))"
+        return couldntRemoveMovedFolder(error)
     }
+}
+
+/// Why a moved folder whose items all went is still there.
+private func couldntRemoveMovedFolder(_ error: any Error) -> String {
+    "Its items were moved, but the original folder couldn’t be removed. \(describeCopyPasteError(error))"
 }
 
 private func plannedNames(_ node: ResolvedCopyPasteNode) -> Set<NameKeys.Exact> {
@@ -319,7 +330,13 @@ private func describeLeftInMovedFolder(
 ) -> String? {
     let planned = plannedNames(node)
     let sourcePath = node.node.sourcePath
-    let entries = (try? fileSystem.readdir(sourcePath)) ?? []
+    let entries: [String]
+    do {
+        entries = try fileSystem.readdir(sourcePath)
+    } catch {
+        // Gone meanwhile is gone. Otherwise what keeps it can't be seen: it stays, and is said to.
+        return errorCode(error) == .errno(ENOENT) ? nil : couldntRemoveMovedFolder(error)
+    }
     // Nobody's items: what Finder wrote to show the folder, and the AppleDouble files of items that were moved,
     // on a disk that keeps attributes in them (FAT, exFAT, SMB). An item the move left on purpose is never one,
     // nor is a "._name" file that is an item of its own (on APFS, or one that isn't AppleDouble data).
@@ -343,10 +360,14 @@ private func describeLeftInMovedFolder(
         for entry in entries {
             try? fileSystem.rm(NodePath.join(sourcePath, entry), recursive: false, force: true)
         }
-        if (try? fileSystem.rmdir(sourcePath)) != nil {
+        do {
+            try fileSystem.rmdir(sourcePath)
             onRemoved()
+            return nil
+        } catch {
+            // Gone meanwhile is gone; otherwise it stays (Finder wrote its view settings again, say), and is said to.
+            return errorCode(error) == .errno(ENOENT) ? nil : couldntRemoveMovedFolder(error)
         }
-        return nil
     }
     let newItems = entries.filter { !planned.contains(NameKeys.Exact($0)) && !isLeftover($0) }
     if newItems.isEmpty {

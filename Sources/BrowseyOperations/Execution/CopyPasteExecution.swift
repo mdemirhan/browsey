@@ -120,7 +120,8 @@ func executeCopyPasteFromAnalysisHere(_ run: CopyPasteRun) {
         operationId: run.operationId, report: run.report, mode: run.mode, startedAt: startedAt,
         finishedAt: run.now(), completedByteCount: shared.completedByteCount, totalBytes: context.totalBytes,
         items: itemResults, status: status,
-        error: encounteredError.map(describeCopyPasteError) ?? (cancelled ? cancelledMessage : nil))
+        error: encounteredError.map(describeCopyPasteError)
+            ?? (cancelled ? cancelledMessage : firstFailure(itemResults)))
     result.trashedPaths = shared.trashedPaths.isEmpty ? nil : shared.trashedPaths
     result.replacedPaths = shared.replacedPaths.isEmpty ? nil : shared.replacedPaths
     result.undoLog = undoLog
@@ -366,6 +367,12 @@ func emitProgress(
 
 /// Why the plan skips an item: the choice made for it or for all conflicts, or Replace Older's or Add Missing's own
 /// reason.
+/// The reason the first item that failed gives, for a result whose failures came item by item (inside folders, or
+/// originals that stayed once their copies were made), so its `error` is never empty while an item failed.
+private func firstFailure(_ items: [CopyPasteItemResult]) -> String? {
+    items.first { $0.status == .failed && $0.error?.isEmpty == false }?.error
+}
+
 private func plannedSkipReason(_ node: ResolvedCopyPasteNode) -> CopyPasteItemResult.SkipReason {
     if node.leftByAddMissing { return .addMissing }
     return switch node.replaceOlderSkip {

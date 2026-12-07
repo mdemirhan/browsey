@@ -119,9 +119,6 @@ not fixed yet.
 - **A tab added unread with the Info panel open asks for its item.**
   Merge All Windows and the tabs brought back at launch wait unread until they are shown;
   with the Info panel open, each still asks the disk for its folder's details as it is added.
-- **A moved folder that can't be read once its items are gone is taken for gone.**
-  After a move to another disk, the emptied original is looked at before it is removed (`tryRemoveEmptySourceDirectory`, `Execution/ExecutionMoves.swift`);
-  one that can't be read just then is left where it is without a word.
 - **A new folder inside a merge that a full disk ends has no line of its own in the result**, as with a Stop: its items are listed, not the folder.
 - **Always Open With answered by macOS after Browsey stopped waiting** (10 s) says "macOS didn’t answer.", and the apps listed for that kind stay as they were until the window is next brought forward (`OpenWithCatalog`).
 - **Stop on a folder size just as it finishes** shows no size until the folder is asked about again: the window forgets the answer the job already has (`WindowFolderSizes.cancel`).
