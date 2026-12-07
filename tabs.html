@@ -13,8 +13,8 @@
   <meta property="og:url" content="https://browsey.app/tabs.html">
   <meta property="og:image" content="https://browsey.app/img/two-panes.webp">
   <link rel="icon" href="icon.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=aedbacf5d0">
-  <script src="site.js?v=aedbacf5d0" defer></script>
+  <link rel="stylesheet" href="style.css?v=7de1c52cae">
+  <script src="site.js?v=7de1c52cae" defer></script>
 </head>
 <body class="layout-guide">
   <a class="skip" href="#content">Skip to content</a>
@@ -41,32 +41,30 @@
       <p class="lead">Tabs that keep everything as you left it, two panes in any tab, and layouts you save once and bring back with a key.</p>
     </div>
     <div class="page-body">
-      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li class="current"><a href="tabs.html" aria-current="page">Tabs & Panes</a><ul class="toc"><li><a href="#tabs">Tabs</a></li><li><a href="#two-panes">Two panes</a></li><li><a href="#save-a-layout-bring-it-back-with-a-key">Save a layout, bring it back with a key</a></li></ul></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li class="current"><a href="tabs.html" aria-current="page">Tabs & Panes</a><ul class="toc"><li><a href="#tabs">Tabs</a></li><li><a href="#two-panes">Two panes</a></li><li><a href="#save-a-layout-bring-it-back-with-a-key">Save a layout, bring it back with a key</a></li></ul></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
       <article class="prose">
         <h2 id="tabs">Tabs</h2>
-<p><kbd>⌘T</kbd> opens a tab. Each one keeps its own folder, history, folder tree, view, order and search, so a tab you come back to is exactly as you left it.</p>
+<p><kbd>⌘T</kbd> opens a tab on the folder you're in, in the same view, and <kbd>⌘N</kbd> opens a window the same way. Each tab keeps its own folder, history, view and search, so a tab you come back to is exactly as you left it.</p>
 <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/icon-view-tabs.webp" alt="A window with three tabs, a folder of photos in Icons view with ten photos selected by dragging a box around them" width="1000" height="593" loading="lazy" decoding="async"></button><figcaption>Three tabs, each with its own folder and view.</figcaption></figure>
 <table>
   <thead><tr><th>Keys</th><th>What they do</th></tr></thead>
   <tbody>
     <tr><td><kbd>⌘T</kbd></td><td>New tab</td></tr>
     <tr><td><kbd>⌃Tab</kbd> <kbd>⌃⇧Tab</kbd></td><td>Next and previous tab</td></tr>
-    <tr><td><kbd>⇧⌘T</kbd></td><td>Reopen the tab you closed, with its folders, views, selection, scroll and history</td></tr>
+    <tr><td><kbd>⇧⌘T</kbd></td><td>Reopen the tab you closed</td></tr>
+    <tr><td><kbd>⌘W</kbd></td><td>Close the active pane, or the tab when it has one pane</td></tr>
     <tr><td><kbd>⌥⌘W</kbd></td><td>Close the tab, both panes included</td></tr>
   </tbody>
 </table>
-<p>A window holds up to 25 tabs. Window ▸ Move Tab to New Window breaks a tab out, and Window ▸ Merge All Windows brings every window's tabs back into one.</p>
+<p>The Window menu can move a tab to a new window, or merge all windows into one.</p>
 
 <h2 id="two-panes">Two panes</h2>
-<p><kbd>⌘\</kbd> splits the tab into two panes, each with its own folder, history, view, filter and search. It's the quickest way to work between two folders: <a href="copy-and-move.html#between-two-panes">copy with F5 and move with F6</a>.</p>
+<p><kbd>⌘\</kbd> splits the tab into two panes, each with its own folder, history and view. It's the quickest way to work between two folders: <a href="copy-and-move.html#between-two-panes">copy with F5 and move with F6</a>.</p>
 <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/two-panes.webp" alt="Two panes side by side: photos in List view on the left, the Portfolio folder in Preview Rows on the right" width="1000" height="628" loading="lazy" decoding="async"></button><figcaption>The left pane in List view, the right one in Preview Rows.</figcaption></figure>
 <ul>
-  <li><strong>The active pane</strong> has a thin line along its top, bright while it has the keyboard. <kbd>Tab</kbd> moves between the folder tree and the two panes.</li>
-  <li><strong>Send a folder across.</strong> <kbd>⌥⌘↓</kbd> opens the selected folder in the other pane; <kbd>⌥</kbd>-click a folder in the tree does the same. Right-click for the <em>Other Pane</em> submenu.</li>
-  <li><strong>Show a file across.</strong> <kbd>⌥⌘↓</kbd> on a file shows it in the other pane's Viewer, which then follows what you select here. <a href="reading.html#follow">More on Follow</a>.</li>
-  <li><strong>Swap them</strong> with <kbd>⌘U</kbd>, or open a copy of the active pane beside it with View ▸ Duplicate Pane.</li>
-  <li><strong>Close one</strong> with <kbd>⌘W</kbd>, which closes the active pane and keeps the tab. <kbd>⌘\</kbd> brings it back as it was.</li>
-  <li>Showing hidden files (<kbd>⇧⌘.</kbd>) applies to both panes of a tab together.</li>
+  <li><strong>The active pane</strong> has a thin line along its top. <kbd>Tab</kbd> moves between the folder tree and the two panes.</li>
+  <li><strong>Send across.</strong> <kbd>⌥⌘↓</kbd> opens the selected folder in the other pane, or shows the selected file there in the Viewer, which then follows what you select. <a href="reading.html#follow">More on Follow</a>.</li>
+  <li><strong>Swap them</strong> with <kbd>⌘U</kbd>, open a copy of the active pane with View ▸ Duplicate Pane, and close the active one with <kbd>⌘W</kbd>.</li>
 </ul>
 
 <h2 id="save-a-layout-bring-it-back-with-a-key">Save a layout, bring it back with a key</h2>
@@ -74,18 +72,14 @@
 <table class="wrap">
   <thead><tr><th>Saved view</th><th>Keeps</th><th>Use it for</th></tr></thead>
   <tbody>
-    <tr><td><strong>Folder view</strong> <kbd>⌘J</kbd></td><td>How one folder looks, and optionally the folders inside it</td><td>Your photos always in Preview Grid, Downloads grouped by date added. See <a href="views.html#a-view-for-each-folder">Views and photos</a></td></tr>
-    <tr><td><strong>Tab view</strong> <kbd>⌥⌘1</kbd>–<kbd>⌥⌘5</kbd></td><td>A tab's layout: one or two panes, the divider, each pane's view, columns, filters and viewer, with or without their folders</td><td>A code review tab: the list on the left, the file following it on the right</td></tr>
-    <tr><td><strong>Window view</strong></td><td>A window of several tabs, each opening with a tab view, and optionally the window's size and panels</td><td>A whole project's workspace, opened in one step</td></tr>
+    <tr><td><strong>Folder view</strong> <kbd>⌘J</kbd></td><td>How one folder looks</td><td>Your photos always in Preview Grid. See <a href="views.html#a-view-for-each-folder">Views and photos</a></td></tr>
+    <tr><td><strong>Tab view</strong> <kbd>⌥⌘1</kbd>–<kbd>⌥⌘5</kbd></td><td>A tab's layout: one or two panes and each pane's view, with or without their folders</td><td>A code review tab: the list on the left, the file following it on the right</td></tr>
+    <tr><td><strong>Window view</strong></td><td>A window of several tabs</td><td>A whole project's workspace, opened in one step</td></tr>
   </tbody>
 </table>
-<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/tab-view.webp" alt="The Save Tab View sheet over a two-pane tab, choosing what to keep for the panes, the divider and each pane's view" width="1000" height="649" loading="lazy" decoding="async"></button><figcaption>Saving a tab view: tick what it keeps. What isn't ticked stays as the tab you apply it to already has it.</figcaption></figure>
-<ul>
-  <li>Save a tab view with Layout ▸ Save Tab View…, and apply it to any tab from the Layout menu or with <kbd>⌥⌘1</kbd> to <kbd>⌥⌘5</kbd>. Any tab view can be the one new tabs open with.</li>
-  <li>Layout opens a window view in a new window, or with <kbd>⌥</kbd> in place of the window you're in. The first five can be given keys in Settings → Shortcuts.</li>
-  <li>The Views window, from the Layout menu, lists folder views, tab views and window views together, to rename, reorder, edit or delete them.</li>
-</ul>
-<aside class="tip"><p><strong>Pick up where you left off.</strong> Settings can have Browsey reopen your windows, tabs and panes when it starts, each as you left it.</p></aside>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/tab-view.webp" alt="The Save Tab View sheet over a two-pane tab, choosing what to keep for the panes, the divider and each pane's view" width="1000" height="649" loading="lazy" decoding="async"></button><figcaption>Saving a tab view: tick what it keeps.</figcaption></figure>
+<p>Save and open tab views and window views from the Layout menu. Its Views window lists all three kinds, to rename, edit or delete them. Any tab view can be the one new tabs open with.</p>
+<aside class="tip"><p><strong>Pick up where you left off.</strong> Browsey reopens your windows, tabs and panes when it starts. Settings → General can turn that off.</p></aside>
 
         <a class="next-page" href="views.html"><span>Next</span>Views →</a>
       </article>

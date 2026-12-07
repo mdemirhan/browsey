@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Culling a shoot · Browsey Help</title>
+  <meta name="description" content="From a full card to the keepers, without leaving Browsey: a first pass with tag keys, focus and sharpness checked, bursts compared, the rejects in the Trash and the picks gathered.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://browsey.app/culling.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Culling a shoot · Browsey Help">
+  <meta property="og:description" content="From a full card to the keepers, without leaving Browsey: a first pass with tag keys, focus and sharpness checked, bursts compared, the rejects in the Trash and the picks gathered.">
+  <meta property="og:url" content="https://browsey.app/culling.html">
+  <meta property="og:image" content="https://browsey.app/img/two-panes.webp">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=7de1c52cae">
+  <script src="site.js?v=7de1c52cae" defer></script>
+</head>
+<body class="layout-guide">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>Browsey <em>Help</em></span></a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
+        <a class="download" href="https://github.com/mdemirhan/browsey/releases/latest">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="page-head">
+      <h1>Culling a shoot</h1>
+      <p class="lead">From a full card to the keepers, without leaving Browsey: a first pass with tag keys, focus and sharpness checked, bursts compared, the rejects in the Trash and the picks gathered.</p>
+    </div>
+    <div class="page-body">
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li class="current"><a href="culling.html" aria-current="page">Culling a Shoot</a><ul class="toc"><li><a href="#1-open-the-shoot-in-the-viewer">1. Open the shoot in the Viewer</a></li><li><a href="#2-a-first-pass-with-tag-keys">2. A first pass with tag keys</a></li><li><a href="#3-check-focus-and-sharpness">3. Check focus and sharpness</a></li><li><a href="#4-compare-the-bursts">4. Compare the bursts</a></li><li><a href="#5-gather-the-keepers">5. Gather the keepers</a></li></ul></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
+      <article class="prose">
+        <p>A day's shoot comes down to the handful worth keeping. Browsey reads your photos and RAW files where they are and leaves them as they are: nothing is imported into a catalog. Each step links to the part of the guide that says more.</p>
+
+<h2 id="1-open-the-shoot-in-the-viewer">1. Open the shoot in the Viewer</h2>
+<ol class="steps">
+  <li><strong>Open it</strong> Go to the shoot's folder and press <kbd>Space</kbd> on its first photo. The Viewer shows it large, with the rest of the folder in the filmstrip.</li>
+  <li><strong>Keep it that way</strong> Press <kbd>⌘J</kbd> and give the folder the Viewer as its own view.</li>
+  <li><strong>Sidecars come along</strong> An XMP sidecar goes wherever its photo goes. <a href="views.html#sidecar-files">Sidecar files</a></li>
+</ol>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/picture-viewer.webp" alt="A photo large in the Viewer, the rest of the shoot in the filmstrip under it" width="1000" height="659" loading="lazy" decoding="async"></button></figure>
+
+<h2 id="2-a-first-pass-with-tag-keys">2. A first pass with tag keys</h2>
+<p><kbd>⌥1</kbd> to <kbd>⌥5</kbd> tag a photo, and <kbd>⌥0</kbd> takes its tags off. In Settings → Shortcuts → Tags you can give each tag a plain letter in the Viewer, such as <kbd>P</kbd> for a pick.</p>
+<ol class="steps">
+  <li><strong>Move on by itself</strong> Turn on Show Next File After a Tag Key in the Viewer's ⋯ menu.</li>
+  <li><strong>Go through the shoot</strong> Press one key a photo. <kbd>⌘⌫</kbd> moves a reject to the Trash; <kbd>⌘Z</kbd> brings it back.</li>
+  <li><strong>Already rated elsewhere?</strong> Stars from Lightroom and other apps show on each photo, and the Filter Bar (<kbd>⇧⌘F</kbd>) can show only those with three stars or more.</li>
+</ol>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/ratings-filter.webp" alt="A shoot in Preview Grid with star ratings on the photos and the Filter Bar's Rating menu open" width="1000" height="659" loading="lazy" decoding="async"></button></figure>
+
+<h2 id="3-check-focus-and-sharpness">3. Check focus and sharpness</h2>
+<ul>
+  <li><strong><kbd>A</kbd> shows where the camera focused</strong>, and <kbd>⇧A</kbd> zooms straight there.</li>
+  <li><strong><kbd>Q</kbd> scores the photo</strong> for sharpness and quality, and flags closed eyes.</li>
+  <li><strong><kbd>⌃P</kbd> marks what's in focus</strong> in green.</li>
+  <li><strong><kbd>Z</kbd> zooms to the same spot in every photo</strong>, so you check the same eye frame after frame. <a href="photos.html#focus-and-scores">Focus and scores</a></li>
+</ul>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/viewer-scores.webp" alt="An owl with the camera's focus point on its eye and the Scores panel" width="1000" height="659" loading="lazy" decoding="async"></button></figure>
+
+<h2 id="4-compare-the-bursts">4. Compare the bursts</h2>
+<ol class="steps">
+  <li><strong>Start Compare</strong> Press <kbd>C</kbd> on the first frame of a burst: it stays on the left as the select, and the next frame shows on the right.</li>
+  <li><strong>Keep the better one</strong> <kbd>S</kbd> makes the right one the select and brings in the next frame. Both zoom and move together.</li>
+  <li><strong>Done</strong> At the end of the burst, the select is the frame to keep. <a href="photos.html#compare-two-shots">Compare two shots</a></li>
+</ol>
+<figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/picture-compare.webp" alt="Two frames of a burst side by side, the select on the left" width="1000" height="659" loading="lazy" decoding="async"></button></figure>
+
+<h2 id="5-gather-the-keepers">5. Gather the keepers</h2>
+<ul>
+  <li><strong>Show only the picks</strong> with the Filter Bar (<kbd>⇧⌘F</kbd>), by tag or rating.</li>
+  <li><strong>Move them in one go</strong> with File ▸ Move to… (<kbd>⇧⌘M</kbd>), or File ▸ New Folder with Selection.</li>
+  <li><strong>From several shoots at once</strong>, Edit ▸ Add to Copied Items gathers photos from one folder after another for one Paste. <a href="copy-and-move.html">Copying and moving</a></li>
+  <li><strong>See them as you edited them</strong> with Picture ▸ RAW Files ▸ Use Saved Edits, which shows the edits Lightroom and others saved. <a href="photos.html#raw-edits">RAW edits</a></li>
+</ul>
+<aside class="tip"><p><strong>Every key here can be changed</strong> in Settings → Shortcuts.</p></aside>
+
+        <a class="next-page" href="reading.html"><span>Next</span>Reading Files →</a>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
+      <ul>
+        <li><a href="https://github.com/mdemirhan/browsey/releases/latest">Download</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey">Source on GitHub</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/blob/main/docs/privacy.md">Privacy</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Screenshot">
+    <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    <img alt="">
+    <p class="lightbox-caption"></p>
+  </dialog>
+</body>
+</html>

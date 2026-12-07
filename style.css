@@ -163,6 +163,11 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 24px 64px; }
 .release-day { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--text-2); margin-left: 10px; white-space: nowrap; }
 .prose .release h4 { font-size: 18px; margin: 24px 0 8px; }
 .prose section.release > h3 { margin-top: 32px; }
+.hero-shot .shot { margin-bottom: 0; }
+/* The screenshot's foot is the window's shadow, room enough before the first section. */
+.hero + .section-title { margin-top: 8px !important; }
+.hero .hero-motto { font-size: 26px; font-weight: 600; color: var(--text); margin: -4px auto 16px; }
+.prose .release img { display: block; border-radius: 8px; margin: 16px 0; }
 details.release { border-top: 1px solid var(--border); }
 details.release:last-child { border-bottom: 1px solid var(--border); }
 details.release > summary { list-style: none; cursor: pointer; padding: 14px 0; display: flex; align-items: baseline; gap: 10px; }
