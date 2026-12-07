@@ -1,23 +1,40 @@
 // The Viewer's filmstrip: the size of its places and its captions
 import Foundation
 
-/// The filmstrip's captions: none (at first), or each item's name below its place. One line, the name alone: a strip's
-/// places are small, and Details' second line would take as much room again. None on top (the owner, 2026-12-07: on a
-/// strip's small places "i cannot read anything").
+/// The filmstrip's captions: none (at first), or each item's name below its place, on one line cut in the middle or on
+/// up to two (the owner, 2026-12-07: "two lines look nice as well"). The name alone: Details' line would take room a
+/// strip's small places don't have. None on top (the owner, 2026-12-07: on a strip's small places "i cannot read
+/// anything").
 public enum FilmstripCaption: String, Codable, CaseIterable, Sendable, Hashable {
-    case none, under
+    case none, oneLine, twoLines
+
+    /// As a file has it: "under", the one line of the first build to have names, read as one line.
+    public init?(saved: String) {
+        self.init(rawValue: saved == "under" ? "oneLine" : saved)
+    }
+
+    /// How many lines the names take below the places.
+    public var lineCount: Int {
+        switch self {
+        case .none: 0
+        case .oneLine: 1
+        case .twoLines: 2
+        }
+    }
 
     public var title: String {
         switch self {
         case .none: "None"
-        case .under: "Below"
+        case .oneLine: "One Line"
+        case .twoLines: "Two Lines"
         }
     }
 
     public var command: AppCommand {
         switch self {
         case .none: .filmstripCaptionNone
-        case .under: .filmstripCaptionsUnder
+        case .oneLine: .filmstripCaptionsOneLine
+        case .twoLines: .filmstripCaptionsTwoLines
         }
     }
 }
@@ -43,9 +60,9 @@ public struct FilmstripLook: Codable, Equatable, Sendable, Hashable {
         if let caption = FilmstripCaption.allCases.first(where: { $0.command == command }) { look.caption = caption }
     }
 
-    /// As a line names it: "64 pt, names below", "96 pt, no names".
+    /// As a line names it: "64 pt, no names", "96 pt, names on one line", "96 pt, names on two lines".
     public var summary: String {
-        "\(size) pt, \(caption == .none ? "no names" : "names below")"
+        "\(size) pt, \(caption == .none ? "no names" : "names on \(caption == .oneLine ? "one line" : "two lines")")"
     }
 
     private enum CodingKeys: String, CodingKey { case size, caption }
@@ -55,7 +72,7 @@ public struct FilmstripLook: Codable, Equatable, Sendable, Hashable {
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let size = SavedSize.number(try? container.decode(JSONNode.self, forKey: .size))
-        let caption = (try? container.decode(String.self, forKey: .caption)).flatMap(FilmstripCaption.init(rawValue:))
+        let caption = (try? container.decode(String.self, forKey: .caption)).flatMap(FilmstripCaption.init(saved:))
         self.init(
             size: size.map { AppPreferenceLimits.clampFilmstripSize($0) } ?? Self.first.size,
             caption: caption ?? Self.first.caption)
@@ -66,7 +83,7 @@ public struct FilmstripLook: Codable, Equatable, Sendable, Hashable {
     public static func sanitize(_ value: JSONNode?, _ fallback: FilmstripLook) -> FilmstripLook {
         guard let record = value?.object else { return fallback }
         let size = SavedSize.number(record["size"]).map { AppPreferenceLimits.clampFilmstripSize($0) }
-        let caption = record["caption"]?.string.flatMap(FilmstripCaption.init(rawValue:))
+        let caption = record["caption"]?.string.flatMap(FilmstripCaption.init(saved:))
         return FilmstripLook(size: size ?? fallback.size, caption: caption ?? fallback.caption)
     }
 }

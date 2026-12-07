@@ -51,8 +51,6 @@ final class FilmstripView: NSView {
     static let padding: CGFloat = 5
     /// The line along its top.
     static let border: CGFloat = 1
-    /// The line a name below takes under its place: its line, with the room above it and below.
-    static let captionRoom: CGFloat = 19
     /// The strip's height as it first is.
     static let height = height(for: .first)
     /// The band along its top by which its edge is dragged, over the line and the room above the places.
@@ -60,8 +58,13 @@ final class FilmstripView: NSView {
 
     /// The strip's height for `look`: its places, and the captions' line where they go below.
     static func height(for look: FilmstripLook) -> CGFloat {
-        border + padding + CGFloat(look.size) + (look.caption == .under ? captionRoom : 0) + padding
+        border + padding + CGFloat(look.size) + captionRoom(look.caption) + padding
     }
+
+    /// The room `caption`'s names take under the places.
+    static func captionRoom(_ caption: FilmstripCaption) -> CGFloat { FilmstripStrip.captionRoom(caption) }
+    /// The height of a line of the names.
+    static var captionLineHeight: CGFloat { FilmstripStrip.textLine }
 
     /// The strip's height as it shows now.
     var stripHeight: CGFloat { Self.height(for: look) }
@@ -768,20 +771,34 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
 
     // MARK: Captions
 
-    /// The names' text, as the preview views write theirs a size smaller, a strip's places being small: one line, cut
-    /// short in the middle as Finder cuts a name, so its start and its extension show.
+    /// The names' text, as the preview views write theirs a size smaller, a strip's places being small: on one line
+    /// cut short in the middle as Finder cuts a name, so its start and its extension show, or on up to two, the second
+    /// cut short at its end.
     private static let captionFont = ThemeFonts.sans(11)
-    /// The height of a name's line, and of the pill behind a selected one.
-    static let captionLine: CGFloat = 15
-    /// How far the pill reaches past the name on each side, and its corners, as in the preview views.
-    private static let pillPadding: CGFloat = 5
+    /// The height of a line of the names' text, as the text system lays a line out (its leading with it), so two
+    /// lines fit two of them.
+    static let textLine = ceil(NSLayoutManager().defaultLineHeight(for: captionFont))
+    /// How far the pill reaches past the name on each side and above and below it, and its corners.
+    private static let pillPadding = (x: CGFloat(3), y: CGFloat(1.5))
     private static let pillRadius: CGFloat = 4
-    private static let captionParagraph: NSParagraphStyle = {
+    /// The room above a name, between it and its place.
+    private static let captionGap: CGFloat = 3
+
+    /// The room the names take under the places: their lines and the pill's padding, and the room above them; the
+    /// strip's own padding below, so a name has as much room under it as above.
+    static func captionRoom(_ caption: FilmstripCaption) -> CGFloat {
+        guard caption != .none else { return 0 }
+        return captionGap + CGFloat(caption.lineCount) * textLine + 2 * pillPadding.y
+    }
+
+    private static func captionParagraph(_ caption: FilmstripCaption) -> NSParagraphStyle {
         let paragraph = NSMutableParagraphStyle()
-        paragraph.lineBreakMode = .byTruncatingMiddle
+        paragraph.lineBreakMode = caption == .twoLines ? .byWordWrapping : .byTruncatingMiddle
         paragraph.alignment = .center
         return paragraph
-    }()
+    }
+    private static let oneLineParagraph = captionParagraph(.oneLine)
+    private static let twoLinesParagraph = captionParagraph(.twoLines)
 
     /// What the strip is drawn on, for the names' color: light over Neutral Grey and Black; nil for the window's own.
     var pictureBackground: PictureBackground? {
@@ -796,7 +813,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     /// The name of the item at `index` below its place, in the colors a preview view's caption below has: the
     /// theme's text, light over grey or black, and a selected item's on the accent's pill, in its text color.
     private func drawCaption(at index: Int, place: NSRect) {
-        guard look.caption == .under else { return }
+        let lines = look.caption.lineCount
+        guard lines > 0 else { return }
         let theme = AppearanceModel.shared.theme
         let selected = index == current || members.contains(index)
         let pill =
@@ -813,28 +831,36 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
                 NSColor(theme.palette.textPrimary)
             }
         let color = pill.map { NSColor($0.text) } ?? plain
+        let paragraph = lines == 2 ? Self.twoLinesParagraph : Self.oneLineParagraph
         let attributes: [NSAttributedString.Key: Any] = [
-            .font: Self.captionFont, .foregroundColor: color, .paragraphStyle: Self.captionParagraph,
+            .font: Self.captionFont, .foregroundColor: color, .paragraphStyle: paragraph,
         ]
         let name = NSAttributedString(string: name(at: index), attributes: attributes)
         // As wide as the name, at most the place and half the gap either side less a point, so two selected side by
-        // side keep their pills apart, less the pill's padding.
-        let room = place.width + FilmstripView.gap - 2 - 2 * Self.pillPadding
-        let width = min(ceil(name.size().width), room)
-        let line = NSRect(
-            x: place.midX - width / 2, y: place.maxY + 3, width: width, height: Self.captionLine)
+        // side keep their pills apart, less the pill's padding; as tall as its lines, one or two.
+        let room = place.width + FilmstripView.gap - 2 - 2 * Self.pillPadding.x
+        // Laid out whole at that width: the widest line, and how many lines a name takes, two at most shown.
+        let measured =
+            lines == 2
+            ? name.boundingRect(
+                with: NSSize(width: room, height: .greatestFiniteMagnitude), options: [.usesLineFragmentOrigin]
+            ).size : name.size()
+        let width = min(ceil(measured.width), room)
+        let height = min(CGFloat(lines), max(1, (ceil(measured.height) / Self.textLine).rounded())) * Self.textLine
+        let text = NSRect(
+            x: place.midX - width / 2, y: place.maxY + Self.captionGap + Self.pillPadding.y, width: width,
+            height: height)
         if let background = pill?.background {
             NSColor(background).setFill()
-            NSBezierPath(
-                roundedRect: line.insetBy(dx: -Self.pillPadding, dy: 0), xRadius: Self.pillRadius,
-                yRadius: Self.pillRadius
-            ).fill()
+            // On whole pixels, so its edges are crisp at any scale: a centred name of odd width puts them on halves.
+            let shape = backingAlignedRect(
+                text.insetBy(dx: -Self.pillPadding.x, dy: -Self.pillPadding.y), options: .alignAllEdgesNearest)
+            NSBezierPath(roundedRect: shape, xRadius: Self.pillRadius, yRadius: Self.pillRadius).fill()
         }
-        let font = Self.captionFont
-        let textHeight = ceil(font.ascender - font.descender)
-        name.draw(
-            with: NSRect(x: line.minX, y: line.midY - textHeight / 2, width: line.width, height: textHeight),
-            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        // A little taller than its lines, as lines that fill a rect to the point aren't all laid out in it.
+        var drawn = text
+        drawn.size.height += 2
+        name.draw(with: drawn, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
     /// The badge of an item cut or copied, as the Icons view's (`ClipboardBadgeView`): the scissors or the copy glyph
@@ -978,7 +1004,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     /// above and below, its name below with it.
     private func takesPresses(_ index: Int) -> NSRect {
         var rect = rect(of: index).insetBy(dx: -FilmstripView.gap / 2, dy: -8)
-        if look.caption == .under { rect.size.height += FilmstripView.captionRoom }
+        rect.size.height += Self.captionRoom(look.caption)
         return rect
     }
 

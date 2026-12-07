@@ -1485,7 +1485,10 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.filmstripCaptionNone), "Show the Viewer’s filmstrip without names"),
         HelpShortcutItem(
-            group: .views, .command(.filmstripCaptionsUnder), "Put each name below its place in the Viewer’s filmstrip"),
+            group: .views, .command(.filmstripCaptionsOneLine), "Show each name on a line under the Viewer’s filmstrip"),
+        HelpShortcutItem(
+            group: .views, .command(.filmstripCaptionsTwoLines),
+            "Show each name on up to two lines under the Viewer’s filmstrip"),
         HelpShortcutItem(
             group: .views, .command(.pictureBackgroundWindow), "Show pictures on the window’s own background"),
         HelpShortcutItem(

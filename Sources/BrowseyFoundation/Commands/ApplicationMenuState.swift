@@ -289,7 +289,8 @@ public enum ApplicationMenu {
             case .previewCaptionsUnder: state.previewLook.captionPlace == .under
             case .previewCaptionsOver: state.previewLook.captionPlace == .over
             case .filmstripCaptionNone: state.filmstripCaption == .none
-            case .filmstripCaptionsUnder: state.filmstripCaption == .under
+            case .filmstripCaptionsOneLine: state.filmstripCaption == .oneLine
+            case .filmstripCaptionsTwoLines: state.filmstripCaption == .twoLines
             case .pictureBackgroundWindow: state.pictureBackground == .window
             case .pictureBackgroundNeutralGrey: state.pictureBackground == .neutralGrey
             case .pictureBackgroundBlack: state.pictureBackground == .black

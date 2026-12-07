@@ -417,7 +417,8 @@ import Testing
                     ("Preview Grid", nil), ("None", .previewCaptionNone), ("Name", .previewCaptionName),
                     ("Details", .previewCaptionDetails),
                     ("Below", .previewCaptionsUnder), ("On Top", .previewCaptionsOver),
-                    ("Filmstrip", nil), ("None", .filmstripCaptionNone), ("Below", .filmstripCaptionsUnder),
+                    ("Filmstrip", nil), ("None", .filmstripCaptionNone), ("One Line", .filmstripCaptionsOneLine),
+                    ("Two Lines", .filmstripCaptionsTwoLines),
                 ]
             ),
             (

@@ -11,7 +11,8 @@ struct FilmstripLookTests {
         #expect(FilmstripLook(size: 20).size == 48)
         #expect(FilmstripLook(size: 400).size == 160)
         #expect(AppPreferenceLimits.clampFilmstripSize(96.4) == 96)
-        #expect(FilmstripLook(size: 96, caption: .under).summary == "96 pt, names below")
+        #expect(FilmstripLook(size: 96, caption: .oneLine).summary == "96 pt, names on one line")
+        #expect(FilmstripLook(caption: .twoLines).summary == "64 pt, names on two lines")
         #expect(FilmstripLook.first.summary == "64 pt, no names")
     }
 
@@ -20,15 +21,17 @@ struct FilmstripLookTests {
         func read(_ text: String) throws -> FilmstripLook {
             try JSONDecoder().decode(FilmstripLook.self, from: Data(text.utf8))
         }
-        #expect(try read(#"{"size": 112, "caption": "under"}"#) == FilmstripLook(size: 112, caption: .under))
+        #expect(try read(#"{"size": 112, "caption": "twoLines"}"#) == FilmstripLook(size: 112, caption: .twoLines))
+        // Below, the one line of the first build to have names, is one line.
+        #expect(try read(#"{"caption": "under"}"#) == FilmstripLook(caption: .oneLine))
         // On Top, offered for a day, is no more: the captions as they first are.
         #expect(try read(#"{"size": 112, "caption": "over"}"#) == FilmstripLook(size: 112))
         #expect(try read(#"{"size": 1000}"#) == FilmstripLook(size: 160))
         #expect(try read(#"{"caption": "sideways"}"#) == .first)
-        let fallback = FilmstripLook(size: 80, caption: .under)
+        let fallback = FilmstripLook(size: 80, caption: .oneLine)
         #expect(
             FilmstripLook.sanitize(.object(["size": .number(120)]), fallback)
-                == FilmstripLook(size: 120, caption: .under))
+                == FilmstripLook(size: 120, caption: .oneLine))
         #expect(FilmstripLook.sanitize(.string("big"), fallback) == fallback)
         #expect(FilmstripLook.sanitize(nil, fallback) == fallback)
     }
@@ -36,10 +39,10 @@ struct FilmstripLookTests {
     // Its captions' commands set them; any other leaves them.
     @Test func itsCommandsSetItsCaptions() {
         var look = FilmstripLook.first
-        FilmstripLook.apply(.filmstripCaptionsUnder, to: &look)
-        #expect(look.caption == .under)
+        FilmstripLook.apply(.filmstripCaptionsOneLine, to: &look)
+        #expect(look.caption == .oneLine)
         FilmstripLook.apply(.previewCaptionsOver, to: &look)
-        #expect(look.caption == .under)
+        #expect(look.caption == .oneLine)
         FilmstripLook.apply(.filmstripCaptionNone, to: &look)
         #expect(look == .first)
     }

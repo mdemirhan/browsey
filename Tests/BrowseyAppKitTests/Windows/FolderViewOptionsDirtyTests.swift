@@ -175,7 +175,7 @@ extension ExplorerWindowlessTests {
                 Option(
                     name: "Viewer filmstrip", setting: .viewerFilmstrip,
                     change: { _, pane in
-                        pane.content.onViewerFilmstripChanged?(FilmstripLook(size: 96, caption: .under))
+                        pane.content.onViewerFilmstripChanged?(FilmstripLook(size: 96, caption: .twoLines))
                     },
                     changeBack: { _, pane in pane.content.onViewerFilmstripChanged?(.first) },
                     shown: { tab, pane in "\(pane.shownPreferences(tab.preferences).viewerFilmstrip)" }),

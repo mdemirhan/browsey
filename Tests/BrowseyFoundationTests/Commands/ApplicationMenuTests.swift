@@ -110,7 +110,8 @@ struct ApplicationMenuTests {
                 "previewCaptionNone": false, "previewCaptionName": true, "previewCaptionDetails": false,
                 "previewCaptionsUnder": true, "previewCaptionsOver": false,
                 // The filmstrip's captions, none at first.
-                "filmstripCaptionNone": true, "filmstripCaptionsUnder": false,
+                "filmstripCaptionNone": true, "filmstripCaptionsOneLine": false,
+                "filmstripCaptionsTwoLines": false,
                 "pictureBackgroundWindow": true,
                 "pictureBackgroundNeutralGrey": false, "pictureBackgroundBlack": false, "rememberFolderView": false,
                 "showFolderColumn": false, "showModifiedColumn": false, "showSizeColumn": false,

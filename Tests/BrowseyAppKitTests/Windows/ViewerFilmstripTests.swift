@@ -1,5 +1,5 @@
 // The Viewer's filmstrip has a size and captions of its own (the owner, 2026-12-07): View ▸ Captions ▸ Filmstrip and
-// the status bar's options choose its names, None or Below, in the Viewer view, its top edge dragged its size, said in
+// the status bar's options choose its names, None, One Line or Two Lines, in the Viewer view, its top edge dragged its size, said in
 // the status bar as it goes; the pane keeps them, and the app's as set last; a folder's view keeps them on its
 // Filmstrip line.
 import AppKit
@@ -28,7 +28,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "p2.jpg")) != nil })
             tab.perform(.viewAsIcons)
-            #expect(!tab.canPerform(.filmstripCaptionsUnder), "the Viewer's alone")
+            #expect(!tab.canPerform(.filmstripCaptionsOneLine), "the Viewer's alone")
             tab.activePane.content.select(paths: [real(harness, "p1.jpg")])
             tab.perform(.viewAsViewer)
             let viewer = try #require(tab.activePane.viewer)
@@ -50,15 +50,20 @@ extension ExplorerWindowlessTests {
             let strip = viewer.filmstrip
             #expect(strip.look == .first && strip.stripHeight == FilmstripView.height)
             #expect(checked(tab, .filmstripCaptionNone) == true)
-            #expect(tab.canPerform(.filmstripCaptionsUnder) && tab.canPerform(.filmstripCaptionNone))
-            tab.perform(.filmstripCaptionsUnder)
-            #expect(pane.content.viewerFilmstrip == FilmstripLook(caption: .under))
-            #expect(strip.look.caption == .under)
-            #expect(strip.stripHeight == FilmstripView.height + FilmstripView.captionRoom)
-            #expect(tab.preferences.viewerFilmstrip.caption == .under)
-            #expect(checked(tab, .filmstripCaptionsUnder) == true && checked(tab, .filmstripCaptionNone) == false)
+            #expect(tab.canPerform(.filmstripCaptionsOneLine) && tab.canPerform(.filmstripCaptionNone))
+            tab.perform(.filmstripCaptionsOneLine)
+            #expect(pane.content.viewerFilmstrip == FilmstripLook(caption: .oneLine))
+            #expect(strip.look.caption == .oneLine)
+            #expect(strip.stripHeight == FilmstripView.height + FilmstripView.captionRoom(.oneLine))
+            #expect(tab.preferences.viewerFilmstrip.caption == .oneLine)
+            #expect(checked(tab, .filmstripCaptionsOneLine) == true && checked(tab, .filmstripCaptionNone) == false)
             let bar = pane.content.contentShell.pathBarRow
-            #expect(bar.filmstripCaption == .under)
+            #expect(bar.filmstripCaption == .oneLine)
+            // Two lines: a line taller again.
+            tab.perform(.filmstripCaptionsTwoLines)
+            #expect(strip.look.caption == .twoLines)
+            #expect(strip.stripHeight == FilmstripView.height + FilmstripView.captionRoom(.twoLines))
+            #expect(checked(tab, .filmstripCaptionsTwoLines) == true)
             // None again: the strip as tall as at first.
             tab.perform(.filmstripCaptionNone)
             #expect(strip.look.caption == FilmstripCaption.none && strip.stripHeight == FilmstripView.height)
@@ -98,10 +103,10 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             pane.setFolderViewKeeps(.viewerFilmstrip, true)
             tab.perform(.updateFolderView)
-            tab.perform(.filmstripCaptionsUnder)
-            #expect(pane.folderView?.shown.viewer?.filmstrip?.caption == .under)
+            tab.perform(.filmstripCaptionsOneLine)
+            #expect(pane.folderView?.shown.viewer?.filmstrip?.caption == .oneLine)
             #expect(pane.folderView?.unsaved == [.viewerFilmstrip])
-            #expect(viewer.filmstrip.look.caption == .under)
+            #expect(viewer.filmstrip.look.caption == .oneLine)
             #expect(tab.preferences.viewerFilmstrip.caption == FilmstripCaption.none, "the folder's, not the pane's")
         }
     }

@@ -51,10 +51,10 @@ final class FolderViewPopover {
     static let lineHeight = 28.0
     static let leastRoom = 180.0
     /// Where every row's control starts, from the content's left edge (Tab View Options' too), and in the popover's
-    /// right column, under each view's options, past a line's checkbox, its name and its dot: room for "Picture Tools"
-    /// changed, whole.
+    /// right column, under each view's options, past a line's checkbox, its name and its dot: room for "Several Shown"
+    /// changed, whole (2026-12-07, 6 points more than "Picture Tools" needed, the popover as much wider).
     static let controlColumn = 128.0
-    static let linesControlColumn = 146.0
+    static let linesControlColumn = 152.0
     /// The room a name of a row needs before its control: its checkbox titled `title`, a changed dot after it, and the
     /// gap to the control.
     static func nameRoom(_ title: String) -> Double {

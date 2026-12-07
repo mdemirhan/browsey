@@ -43,19 +43,23 @@ import Testing
         }
     }
 
-    // The strip's height follows its look: its places' size, and a line more for names below. Its places are drawn
+    // The strip's height follows its look: its places' size, and a line or two more for names below. Its places are drawn
     // at that size, and its top edge is its own, over the scroll view, to drag.
     @Test func theLookSetsThePlacesAndTheHeight() {
         #expect(FilmstripView.height(for: .first) == FilmstripView.height)
         #expect(FilmstripView.height(for: FilmstripLook(size: 96)) == FilmstripView.height + 32)
         #expect(
-            FilmstripView.height(for: FilmstripLook(caption: .under))
-                == FilmstripView.height + FilmstripView.captionRoom)
+            FilmstripView.height(for: FilmstripLook(caption: .oneLine))
+                == FilmstripView.height + FilmstripView.captionRoom(.oneLine))
+        // Two lines take a line more than one.
+        #expect(
+            FilmstripView.captionRoom(.twoLines) - FilmstripView.captionRoom(.oneLine)
+                == FilmstripView.captionLineHeight)
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
         var heights: [CGFloat] = []
         strip.onHeightChanged = { heights.append(strip.stripHeight) }
-        strip.look = FilmstripLook(size: 112, caption: .under)
-        #expect(heights == [FilmstripView.height + 48 + FilmstripView.captionRoom])
+        strip.look = FilmstripLook(size: 112, caption: .oneLine)
+        #expect(heights == [FilmstripView.height + 48 + FilmstripView.captionRoom(.oneLine)])
         #expect(strip.placeRect(of: 1).minX == FilmstripView.inset + 112 + FilmstripView.gap)
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         container.addSubview(strip)
