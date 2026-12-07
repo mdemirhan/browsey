@@ -341,7 +341,10 @@ function whatsNewPage(): Page {
       // A heading in the notes ("Search") is in many releases: its id is the release's.
       .replace(/<h4>([\s\S]*?)<\/h4>/g, (_all, text) => `<h4 id="${id}-${slug(text)}">${text}</h4>`)
       .replaceAll(`href="${siteURL}"`, 'href="./"')
-      .replaceAll(`href="${siteURL}`, 'href="');
+      .replaceAll(`href="${siteURL}`, 'href="')
+      // A picture in the notes has the guide's full address, so GitHub's release page shows it too; here it is the
+      // site's own, and checked as every page's pictures are.
+      .replaceAll(`src="${siteURL}img/`, 'src="img/');
     const heading = `<h3 id="${id}">${releaseName(version.split(".")[0])} ${version} <span class="release-day">${when}</span></h3>`;
     return index < releasesShownWhole
       ? `<section class="release">${heading}${notes}</section>`
