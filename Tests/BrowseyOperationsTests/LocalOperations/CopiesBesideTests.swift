@@ -57,6 +57,48 @@ struct CopiesBesideTests {
         }
     }
 
+    // An item put at the name after the look and before the copy (another app, in that moment) is someone else's: the
+    // copy, refused as the name is taken, leaves it as it is.
+    @Test func anItemPutAtTheNameAsTheCopyBeginsIsLeftThere() throws {
+        try withTemporaryDirectory(prefix: "copies-beside") { root in
+            let source = root.appending("shared.xmp").path
+            try Files.write(source, "new")
+            let destination = root.path + "/raced.xmp"
+            let disk = UndoTestFileSystem(trashDir: root.path)
+            disk.copyFileImpl = { source, destination, stop in
+                try Files.write(destination, "theirs")
+                try disk.base.copyFile(source, destination, stop: stop, onProgress: nil)
+            }
+
+            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+
+            #expect(made.item.status == .failed)
+            #expect(made.step == nil)
+            #expect(Files.read(destination) == Array("theirs".utf8))
+        }
+    }
+
+    // A copy that fails part way leaves nothing under the new name, a locked one too: a copy of a locked file is
+    // locked, and is unlocked to be removed.
+    @Test func aLockedCopyThatFailsIsRemoved() throws {
+        try withTemporaryDirectory(prefix: "copies-beside") { root in
+            let source = root.appending("shared.xmp").path
+            try Files.write(source, "sidecar")
+            let destination = root.path + "/locked.xmp"
+            let disk = UndoTestFileSystem(trashDir: root.path)
+            disk.copyFileImpl = { source, destination, stop in
+                try disk.base.copyFile(source, destination, stop: stop, onProgress: nil)
+                try disk.base.setFlags(destination, UInt32(UF_IMMUTABLE))
+                throw NativeError.errno(EIO, syscall: "copyfile", path: source, dest: destination)
+            }
+
+            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+
+            #expect(made.item.status == .failed)
+            #expect(!Files.exists(destination))
+        }
+    }
+
     // A failed copy never removes what was at its name before: that is someone else's.
     @Test func aCopyOntoATakenNameLeavesTheItemThere() throws {
         try withTemporaryDirectory(prefix: "copies-beside") { root in

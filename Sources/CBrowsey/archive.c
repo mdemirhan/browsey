@@ -298,7 +298,8 @@ static int names_charset(int fd, browsey_archive_control *control, char *charset
         return -error;
     }
     int found = 0;
-    if (length > 0) {
+    // Stopped during the look through the names: the detector isn't asked, and the extraction ends at once after it.
+    if (length > 0 && !is_stopped(control)) {
         atomic_fetch_add(&control->names_asked, 1);
         found = control->detect_charset(names, length, charset, room) && charset[0] != '\0';
     }
@@ -1169,6 +1170,10 @@ int browsey_archive_extract(
                 int found = names_charset(fd, control, charset, sizeof(charset));
                 if (found < 0) {
                     result = -found;
+                    break;
+                }
+                if (is_stopped(control)) {
+                    result = ECANCELED;
                     break;
                 }
                 if (found) {

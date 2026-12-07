@@ -308,6 +308,9 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     a picture that fails keeps none of the others from it;
     and Stop begins no more pictures and writes nothing more, those being encoded told as not reached.
     Eight at once is to be measured on an idle Mac, and looked at again if it is much faster.
+  - **A camera's RAW is converted with no other RAW beside it** (the owner, 2026-12-07: "convert RAW sources one at a time and everything else 4 at once (2 for AVIF)"), pictures of other kinds going on beside it within the four (two).
+    macOS's RAW decoder crashed the app with several RAWs read at once (why facts are read one RAW at a time, in views.md), and a RAW's rendering takes near a gigabyte while it runs; the four at once were measured on JPEG and HEIC photos only.
+    Pictures are begun in the selection's order, so a RAW waiting for the one before it holds back what comes after it too.
 
 ## Tags
 

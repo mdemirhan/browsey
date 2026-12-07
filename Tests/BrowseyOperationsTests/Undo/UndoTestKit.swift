@@ -27,6 +27,7 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     var itemSizeImpl: ((String) throws -> ItemSize)?
     var chmodImpl: ((String, UInt32) throws -> Void)?
     var openArchiveImpl: ((String) throws -> Int32)?
+    var copyFileImpl: ((String, String, StopSignal?) throws -> Void)?
 
     /// The disk, with a Trash that is the folder `trashDir`.
     init(trashDir: String) {
@@ -86,6 +87,7 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     func copyFile(
         _ source: String, _ destination: String, stop: StopSignal?, onProgress: (@Sendable (Int64) -> Void)?
     ) throws {
+        if let copy = impl(\.copyFileImpl) { return try copy(source, destination, stop) }
         try base.copyFile(source, destination, stop: stop, onProgress: onProgress)
     }
     func getFlags(_ path: String) throws -> UInt32 { try impl(\.getFlagsImpl)?(path) ?? base.getFlags(path) }

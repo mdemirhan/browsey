@@ -390,17 +390,75 @@ private final class Encoded: @unchecked Sendable {
         let paths = (0..<10).map { "/Users/demo/\($0).png" }
         let handle = try await coordinator.convertImages(
             paths: paths, options: ImageConversionOptions(format: format), window: window,
-            encode: { _, _ in
+            encode: { path, _ in
                 inFlight.enter()
                 defer { inFlight.leave() }
-                // Long enough for the others to begin beside it.
-                usleep(30_000)
+                // The first pictures are held until as many as may be are encoded at once: the most at once is then
+                // reached whatever the Mac is doing, and never passed.
+                if let place = paths.firstIndex(of: path), place < most {
+                    try NativeTestFiles.waitUntil { inFlight.most >= most }
+                }
                 return Data([1])
             })
         let end = await window.ended(handle.operationId)
         #expect(end.status == .completed)
         #expect(inFlight.most == most)
         #expect(WriteCoordinator.picturesAtOnce(format) == most)
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // A camera's RAW is encoded with no other RAW beside it: macOS's RAW decoder crashed the app with several read at
+    // once, and a RAW's rendering takes near a gigabyte while it runs.
+    @Test func rawsAreEncodedOneAtATime() async throws {
+        let fileSystem = TestLocalFileSystem.stub()
+        let coordinator = WriteCoordinator.local(fileSystem)
+        let window = TestWindow()
+        let raws = InFlight()
+        let paths = ["a.arw", "b.dng", "c.nef", "d.cr2", "e.arw", "f.dng"].map { "/Users/demo/\($0)" }
+        let handle = try await coordinator.convertImages(
+            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            encode: { _, _ in
+                raws.enter()
+                defer { raws.leave() }
+                // Time for another to begin beside it, were it let: a RAW encoded alone passes whatever this is.
+                usleep(20_000)
+                return Data([1])
+            })
+        let end = await window.ended(handle.operationId)
+        #expect(end.status == .completed)
+        #expect(raws.most == 1)
+        #expect(end.result?.items.map(\.sourcePath) == paths.map(Optional.some))
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // Beside a RAW, pictures of other kinds are encoded as before, and everything is placed in the selection's order.
+    @Test func otherPicturesAreEncodedBesideARaw() async throws {
+        let fileSystem = TestLocalFileSystem.stub()
+        let coordinator = WriteCoordinator.local(fileSystem)
+        let window = TestWindow()
+        let raws = InFlight()
+        let others = InFlight()
+        let paths = ["a.arw", "b.png", "c.png", "d.arw", "e.png", "f.arw"].map { "/Users/demo/\($0)" }
+        let handle = try await coordinator.convertImages(
+            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            encode: { path, _ in
+                if WriteCoordinator.isRaw(path) {
+                    raws.enter()
+                    defer { raws.leave() }
+                    // The first RAW is held until a picture after it is encoded beside it.
+                    if path == paths[0] { try NativeTestFiles.waitUntil { others.most >= 1 } }
+                    return Data([1])
+                }
+                others.enter()
+                defer { others.leave() }
+                return Data([1])
+            })
+        let end = await window.ended(handle.operationId)
+        #expect(end.status == .completed)
+        #expect(raws.most == 1)
+        #expect(others.most >= 1)
+        let made = paths.map { NodePath.dirname($0) + "/" + NodePath.basename($0).split(separator: ".")[0] + ".jpg" }
+        #expect(end.result?.items.map(\.destinationPath) == made.map(Optional.some))
         await coordinator.shutDown(maxWaitMs: 0)
     }
 
@@ -442,13 +500,20 @@ private final class Encoded: @unchecked Sendable {
             for name in names { try Self.picture("\(root)/\(name)") }
             let t = UndoTest(root: root, trashDir: trashDir)
             let first = "\(root)/a.png"
+            let othersEncoded = InFlight()
             let end = try await t.finish(
                 t.coordinator.convertImages(
                     paths: names.map { "\(root)/\($0)" }, options: ImageConversionOptions(format: .heic),
                     window: t.window,
                     encode: { path, options in
-                        if path == first { usleep(200_000) }
-                        return try ImageConverter.convert(path, options)
+                        // The first is encoded last, once the three after it are.
+                        if path == first {
+                            try NativeTestFiles.waitUntil { othersEncoded.most >= names.count - 1 }
+                            return try ImageConverter.convert(path, options)
+                        }
+                        let data = try ImageConverter.convert(path, options)
+                        othersEncoded.enter()
+                        return data
                     }))
             #expect(end.status == .completed)
             #expect(

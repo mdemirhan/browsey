@@ -70,6 +70,13 @@ extension WriteCoordinator {
     /// took a quarter of one's time for JPEG and HEIC, at a few hundred MB more; AVIF at its size gained a fifth.
     nonisolated static func picturesAtOnce(_ format: ImageFormat) -> Int { format == .avif ? 2 : 4 }
 
+    /// Whether the picture at `path` is a camera's RAW, which is converted with no other RAW beside it (the owner,
+    /// 2026-12-07): macOS's RAW decoder crashed the app with several RAWs read at once, and a RAW's rendering takes
+    /// near a gigabyte while it runs. Pictures of other kinds go on beside it.
+    nonisolated static func isRaw(_ path: String) -> Bool {
+        PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst()))
+    }
+
     static func executeConvertImages(
         _ paths: [String], _ options: ImageConversionOptions, destination: String? = nil, targetPath: String?,
         _ operation: LocalWriteOperation,
@@ -88,9 +95,13 @@ extension WriteCoordinator {
         // How many pictures were begun, and those encoded that wait for their turn to be placed, by their place.
         var begun = 0
         var waiting: [Int: EncodedImage] = [:]
+        // A RAW being encoded: the next RAW waits for it, and what comes after that RAW with it, as pictures are begun in
+        // the selection's order.
+        var rawBeingEncoded = false
         await withTaskGroup(of: (Int, EncodedImage).self) { group in
             // Begins the next pictures, never more than `width` past the first not yet placed, so no more encoded
-            // files wait in memory than are encoded at once; none once Stop is pressed.
+            // files wait in memory than are encoded at once, and never a RAW while another is encoded; none once Stop
+            // is pressed.
             @MainActor func beginMore() {
                 while begun < paths.count, begun < items.count + width {
                     if signal.isStopped {
@@ -99,6 +110,10 @@ extension WriteCoordinator {
                     }
                     let index = begun
                     let path = paths[index]
+                    if isRaw(path) {
+                        if rawBeingEncoded { return }
+                        rawBeingEncoded = true
+                    }
                     begun += 1
                     operation.emit(
                         operation.progress(
@@ -117,6 +132,7 @@ extension WriteCoordinator {
             }
             beginMore()
             while let (index, encoded) = await group.next() {
+                if isRaw(paths[index]) { rawBeingEncoded = false }
                 waiting[index] = encoded
                 while let next = waiting.removeValue(forKey: items.count) {
                     let path = paths[items.count]

@@ -23,8 +23,13 @@ extension LocalOperations {
         do {
             try fileSystem.copyFile(source, destination, stop: stop, onProgress: nil)
         } catch {
-            if !wasThere, let made = try? fileSystem.lstat(destination), made.type == .file {
-                try? fileSystem.rm(destination, recursive: false, force: true)
+            // A name taken as the copy began is someone else's item, put there since the look before it: the copy,
+            // which never writes over an item, made nothing there. Otherwise what it made is removed, unlocked first,
+            // as a copy of a locked file is locked too.
+            if !wasThere, errorCode(error) != .errno(EEXIST), let made = try? fileSystem.lstat(destination),
+                made.type == .file
+            {
+                try? removeStagedItem(fileSystem, destination)
             }
             if isAbortError(error) {
                 return stoppedCopies([source])[0]
