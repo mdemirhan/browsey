@@ -183,6 +183,25 @@ struct InfoDetailsReaderTests {
         }
     }
 
+    // A movie's facts come from AVFoundation; a read no longer wanted asks it for nothing more and answers nothing,
+    // as AVFoundation would otherwise read on for an answer no one takes.
+    @Test func aMoviesFactsAreReadUnlessNoLongerWanted() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let movie = folder.appending("clip.mov")
+        try DatesTakenFixtures.clip.write(to: movie)
+        let read = InfoDetailsReader.AssetFacts()
+        await read.load(movie)
+        #expect(read.media?.seconds != nil)
+        let unwanted = InfoDetailsReader.AssetFacts()
+        let task = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            await unwanted.load(movie)
+        }
+        await task.value
+        #expect(unwanted.media == nil)
+    }
+
     @Test func theSignerAsPeopleKnowIt() {
         #expect(
             InfoDetailsReader.signer("Developer ID Application: Lumen Labs (ABCDE12345)") == "Developer ID · Lumen Labs"

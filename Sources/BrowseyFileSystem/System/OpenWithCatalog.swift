@@ -139,17 +139,19 @@ public final class OpenWithCatalog: @unchecked Sendable {
         NodePath.resolve(DiskPath(urlSpelling: url)?.string ?? "")
     }
 
-    /// The name Finder shows for an app, its version and bundle id; nil when there is no app.
+    /// The name Finder shows for an app, its version and bundle id; nil when there is no app. Its Info.plist is read
+    /// afresh each time: `Bundle(url:)` keeps the first one read for a path for the life of the app, so an app updated
+    /// while Browsey runs would keep its old version.
     static func appInfo(at url: URL) -> ApplicationInfo? {
         guard let isDirectory = try? url.resourceValues(forKeys: [.isDirectoryKey]).isDirectory, isDirectory else {
             return nil
         }
-        let bundle = Bundle(url: url)
+        let info = CFBundleCopyInfoDictionaryForURL(url as CFURL) as? [String: Any]
         var name = (try? url.resourceValues(forKeys: [.localizedNameKey]).localizedName) ?? ""
         if name.isEmpty { name = NodePath.basename(appKey(url)) }
         if name.lowercased().hasSuffix(".app") && name.count > 4 { name = String(name.dropLast(4)) }
-        let version = bundle?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String
-        let bundleId = bundle?.bundleIdentifier
+        let version = info?["CFBundleShortVersionString"] as? String
+        let bundleId = info?[kCFBundleIdentifierKey as String] as? String
         return ApplicationInfo(
             path: appKey(url), name: name, bundleId: bundleId.flatMap { $0.isEmpty ? nil : $0 },
             version: version.flatMap { $0.isEmpty ? nil : $0 })

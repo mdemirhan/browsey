@@ -349,8 +349,9 @@ public enum InfoDetailsReader {
             await box.load(URL(fileURLWithPath: path))
             done.signal()
         }
-        // Waited in steps, so a read no longer wanted lets go of its thread at once; AVFoundation is told to stop
-        // too, so it lets go of the file instead of reading on for an answer no one takes.
+        // Waited in steps, so a read no longer wanted lets go of its thread at once; the load is cancelled too, which
+        // tells AVFoundation to stop (`AssetFacts.load`), so it lets go of the file instead of reading on for an
+        // answer no one takes.
         let deadline = DispatchTime.now() + assetPatience
         while done.wait(timeout: .now() + 0.05) == .timedOut {
             if cancel.isCancelled || DispatchTime.now() >= deadline {
@@ -372,20 +373,33 @@ public enum InfoDetailsReader {
     }
 
     /// What AVFoundation reads of a movie or a sound file, handed from its task to the waiting thread.
-    private final class AssetFacts: @unchecked Sendable {
+    final class AssetFacts: @unchecked Sendable {
         private let lock = NSLock()
         private var value: InfoDetails.Media?
         var media: InfoDetails.Media? { lock.withLock { value } }
 
+        /// Reads the facts, unless its task is cancelled first. A cancel tells AVFoundation to stop loading
+        /// (`cancelLoading`), as a load already under way doesn't look at the task itself, and nothing more is asked
+        /// after it: a movie on a slow disk isn't read on for an answer no one takes.
         func load(_ url: URL) async {
             let asset = AVURLAsset(url: url)
+            await withTaskCancellationHandler {
+                await load(asset)
+            } onCancel: {
+                asset.cancelLoading()
+            }
+        }
+
+        private func load(_ asset: AVURLAsset) async {
             var media = InfoDetails.Media()
             if let duration = try? await asset.load(.duration), duration.isNumeric {
                 media.seconds = duration.seconds
             }
             var codecs: [String] = []
             var bits = 0.0
+            guard !Task.isCancelled else { return }
             for track in (try? await asset.load(.tracks)) ?? [] {
+                guard !Task.isCancelled else { return }
                 bits += Double((try? await track.load(.estimatedDataRate)) ?? 0)
                 for description in (try? await track.load(.formatDescriptions)) ?? [] {
                     let name = codecName(CMFormatDescriptionGetMediaSubType(description))
@@ -406,12 +420,14 @@ public enum InfoDetailsReader {
             }
             media.codecs = codecs
             if bits > 0 { media.bitRate = bits }
+            guard !Task.isCancelled else { return }
             for item in (try? await asset.load(.commonMetadata)) ?? [] {
                 guard let key = item.commonKey, let text = try? await item.load(.stringValue) else { continue }
                 if key == .commonKeyTitle { media.title = text }
                 if key == .commonKeyArtist { media.artist = text }
                 if key == .commonKeyAlbumName { media.album = text }
             }
+            guard !Task.isCancelled else { return }
             lock.withLock { value = media }
         }
     }

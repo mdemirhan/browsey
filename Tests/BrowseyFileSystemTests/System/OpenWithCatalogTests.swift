@@ -83,6 +83,38 @@ import os
         }
     }
 
+    // An app updated while Browsey runs (its Info.plist rewritten, or the bundle replaced) shows its new version and
+    // bundle id once the catalog forgets, not the first ones read for that path.
+    @Test func anAppUpdatedWhileTheAppRunsShowsItsNewVersion() throws {
+        try withTemporaryDirectory { root in
+            let appPath = root.appending("Updated.app").path
+            func install(version: String, id: String) throws {
+                let contents = appPath + "/Contents"
+                try FileManager.default.createDirectory(atPath: contents, withIntermediateDirectories: true)
+                let plist: [String: Any] = [
+                    "CFBundleIdentifier": id, "CFBundleShortVersionString": version, "CFBundlePackageType": "APPL",
+                ]
+                let data = try PropertyListSerialization.data(fromPropertyList: plist, format: .xml, options: 0)
+                try data.write(to: URL(fileURLWithPath: contents + "/Info.plist"))
+            }
+            try install(version: "1.0", id: "app.example.updated")
+            let catalog = OpenWithCatalog()
+            let first = try #require(catalog.lookup(paths: [], appPaths: [appPath]).appInfo.first ?? nil)
+            #expect(first.version == "1.0" && first.bundleId == "app.example.updated")
+            // Rewritten in place.
+            try install(version: "2.0", id: "app.example.updated")
+            catalog.forget()
+            let second = try #require(catalog.lookup(paths: [], appPaths: [appPath]).appInfo.first ?? nil)
+            #expect(second.version == "2.0")
+            // The whole bundle replaced, as an installer does.
+            try FileManager.default.removeItem(atPath: appPath)
+            try install(version: "3.1", id: "app.example.renamed")
+            catalog.forget()
+            let third = try #require(catalog.lookup(paths: [], appPaths: [appPath]).appInfo.first ?? nil)
+            #expect(third.version == "3.1" && third.bundleId == "app.example.renamed")
+        }
+    }
+
     // What the app reads is forgotten when a window comes forward, so an app installed while Browsey was in the
     // background shows.
     // Its own center: AppKit's views listen on the default one, and a test isn't on the main thread (a bundle crash).

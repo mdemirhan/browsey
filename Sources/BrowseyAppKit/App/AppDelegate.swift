@@ -339,6 +339,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             })
         self.folderWatches = folderWatches
         windows.folderWatches = folderWatches
+        DatesTaken.relievesMemoryPressure()
         let iconStore = FileIconStore()
         // The icons nearly every folder shows are drawn while the first window opens.
         iconStore.preloadGenericIcons()
@@ -349,8 +350,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         ExplorerServices.installed = ExplorerServices(
             directoryService: directoryService, iconStore: iconStore, clipboard: windows.clipboard,
             preferences: preferenceChannel, folderViews: folderViews)
+        // The sidebar lists a disk image's disk as soon as it is mounted, rather than when the disks' watcher settles.
         let diskImages = DiskImageOpener(
-            onMounted: {}, logError: { [weak logger] message in logger?.error(.text(message)) })
+            onMounted: { Task { @MainActor in SidebarVolumes.shared.refresh() } },
+            logError: { [weak logger] message in logger?.error(.text(message)) })
         self.diskImages = diskImages
         windows.mountDiskImage = { await diskImages.open($0) }
 
