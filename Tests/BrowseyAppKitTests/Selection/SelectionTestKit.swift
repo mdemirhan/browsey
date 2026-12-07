@@ -63,8 +63,11 @@ struct ListProbe {
 
     /// A press, the pointer moving through `moves`, and the release at the last of them (or where it went down). The
     /// events that follow the press are handed to the pane the way its event loop would take them.
+    /// `released` false: the release never reaches the window (something took the mouse while it was down); the
+    /// button is up once the moves are over.
     func press(
-        at point: NSPoint, moves: [NSPoint] = [], count: Int = 1, modifiers: NSEvent.ModifierFlags = []
+        at point: NSPoint, moves: [NSPoint] = [], count: Int = 1, modifiers: NSEvent.ModifierFlags = [],
+        released: Bool = true
     ) {
         guard let table else { return }
         for number in 1...max(1, count) {
@@ -74,12 +77,15 @@ struct ListProbe {
                     queue.append(event)
                 }
             }
-            if let up = MouseEvents.event(
-                .leftMouseUp, at: moves.last ?? point, in: window, clickCount: number, modifiers: modifiers)
+            if released,
+                let up = MouseEvents.event(
+                    .leftMouseUp, at: moves.last ?? point, in: window, clickCount: number, modifiers: modifiers)
             {
                 queue.append(up)
             }
             PointerTracker.source = { _, _, _ in queue.isEmpty ? nil : queue.removeFirst() }
+            // The button is held while the events it makes are still to come.
+            PointerTracker.buttonIsDown = { !queue.isEmpty }
             if let down = MouseEvents.event(
                 .leftMouseDown, at: point, in: window, clickCount: number, modifiers: modifiers)
             {
@@ -89,6 +95,7 @@ struct ListProbe {
         PointerTracker.source = { window, mask, until in
             window.nextEvent(matching: mask, until: until ?? .distantFuture, inMode: .eventTracking, dequeue: true)
         }
+        PointerTracker.buttonIsDown = { NSEvent.pressedMouseButtons & 1 != 0 }
     }
 
     func click(row: Int, count: Int = 1, modifiers: NSEvent.ModifierFlags = []) async {
@@ -100,13 +107,15 @@ struct ListProbe {
     }
 
     /// A drag from one point to another in a few steps.
-    func drag(from start: NSPoint, to end: NSPoint, modifiers: NSEvent.ModifierFlags = []) async {
+    func drag(
+        from start: NSPoint, to end: NSPoint, modifiers: NSEvent.ModifierFlags = [], released: Bool = true
+    ) async {
         let steps = 6
         let moves = (1...steps).map { step -> NSPoint in
             let fraction = Double(step) / Double(steps)
             return NSPoint(x: start.x + (end.x - start.x) * fraction, y: start.y + (end.y - start.y) * fraction)
         }
-        press(at: start, moves: moves, modifiers: modifiers)
+        press(at: start, moves: moves, modifiers: modifiers, released: released)
     }
 
     func click(name: String, count: Int = 1, modifiers: NSEvent.ModifierFlags = []) async {

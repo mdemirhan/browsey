@@ -71,7 +71,12 @@ struct GridProbe {
 
     /// A press and the release where it went down (or at the last move); the events that follow the press are handed to
     /// the pane the way its event loop would take them.
-    func press(at point: NSPoint, moves: [NSPoint] = [], count: Int = 1, modifiers: NSEvent.ModifierFlags = []) {
+    /// `released` false: the release never reaches the window (something took the mouse while it was down); the
+    /// button is up once the moves are over.
+    func press(
+        at point: NSPoint, moves: [NSPoint] = [], count: Int = 1, modifiers: NSEvent.ModifierFlags = [],
+        released: Bool = true
+    ) {
         guard let grid else { return }
         for number in 1...max(1, count) {
             var queue: [NSEvent] = []
@@ -80,12 +85,15 @@ struct GridProbe {
                     queue.append(event)
                 }
             }
-            if let up = MouseEvents.event(
-                .leftMouseUp, at: moves.last ?? point, in: window, clickCount: number, modifiers: modifiers)
+            if released,
+                let up = MouseEvents.event(
+                    .leftMouseUp, at: moves.last ?? point, in: window, clickCount: number, modifiers: modifiers)
             {
                 queue.append(up)
             }
             PointerTracker.source = { _, _, _ in queue.isEmpty ? nil : queue.removeFirst() }
+            // The button is held while the events it makes are still to come.
+            PointerTracker.buttonIsDown = { !queue.isEmpty }
             if let down = MouseEvents.event(
                 .leftMouseDown, at: point, in: window, clickCount: number, modifiers: modifiers)
             {
@@ -95,6 +103,7 @@ struct GridProbe {
         PointerTracker.source = { window, mask, until in
             window.nextEvent(matching: mask, until: until ?? .distantFuture, inMode: .eventTracking, dequeue: true)
         }
+        PointerTracker.buttonIsDown = { NSEvent.pressedMouseButtons & 1 != 0 }
     }
 
     /// A key pressed with the grid focused.

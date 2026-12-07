@@ -166,6 +166,12 @@ final class WorkspaceView: NSView {
     private var keyboardObservation: NSKeyValueObservation?
     private var keyObservers: [any NSObjectProtocol] = []
 
+    /// The observers go when the window does (`viewDidMoveToWindow`); a view freed while in a window takes them too.
+    isolated deinit {
+        if let titlebarObserver { NotificationCenter.default.removeObserver(titlebarObserver) }
+        for observer in keyObservers { NotificationCenter.default.removeObserver(observer) }
+    }
+
     /// Whether the active pane has the keyboard, and whether its window is in front: the line over it is lit, dimmed or
     /// grey. Asked each time the keyboard moves, the window comes or goes to the background, or the active pane changes.
     var activePaneKeyboard: () -> (hasKeyboard: Bool, windowActive: Bool) = { (true, true) }

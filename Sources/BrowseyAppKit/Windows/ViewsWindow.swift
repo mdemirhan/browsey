@@ -319,7 +319,7 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
 
     func outlineView(_ outlineView: NSOutlineView, viewFor tableColumn: NSTableColumn?, item: Any) -> NSView? {
         guard let node = item as? FolderViewNode else { return nil }
-        return FolderViewRowView(Self.summary(node.view))
+        return FolderViewRowView(node.summary, icon: node.icon)
     }
 
     func outlineViewSelectionDidChange(_ notification: Notification) { syncButtons() }
@@ -450,6 +450,14 @@ final class FolderViewNode {
     /// The customized folder it's listed under; nil at the top.
     let parent: String?
     var children: [FolderViewNode] = []
+    /// What its row shows, the folder looked for on the disk once for each time the rows are made again (`reload`),
+    /// not each time its row is drawn again as it scrolls back in.
+    @MainActor private(set) lazy var summary = ViewsWindowController.summary(view)
+    /// Its folder's icon, or a plain folder's when it isn't there; looked up once, as `summary`.
+    @MainActor private(set) lazy var icon: NSImage =
+        summary.missing == nil
+        ? NSWorkspace.shared.icon(forFile: NSString(string: summary.path).expandingTildeInPath)
+        : NSWorkspace.shared.icon(for: .folder)
 
     init(_ view: FolderView, parent: String?) {
         self.view = view
@@ -548,12 +556,9 @@ final class FolderViewRowView: NSTableCellView {
         }
     }
 
-    init(_ summary: ViewsWindowController.Summary) {
+    init(_ summary: ViewsWindowController.Summary, icon image: NSImage) {
         super.init(frame: .zero)
-        let icon = NSImageView(
-            image: summary.missing == nil
-                ? NSWorkspace.shared.icon(forFile: NSString(string: summary.path).expandingTildeInPath)
-                : NSWorkspace.shared.icon(for: .folder))
+        let icon = NSImageView(image: image)
         icon.imageScaling = .scaleProportionallyUpOrDown
         icon.alphaValue = summary.missing == nil ? 1 : 0.45
         missing = summary.missing != nil

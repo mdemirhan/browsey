@@ -144,7 +144,8 @@ extension ListViewController {
             let box = DragSelection.box(
                 from: (Double(start.x), Double(start.y)), to: (Double(inArea.x), Double(inArea.y)))
             marquee.show(NSRect(x: box.left, y: box.top, width: box.right - box.left, height: box.bottom - box.top))
-            table.addSubview(marquee, positioned: .above, relativeTo: nil)
+            // Rows made as the box scrolls the list come above it: it is put back on top.
+            if table.subviews.last !== marquee { table.addSubview(marquee, positioned: .above, relativeTo: nil) }
             end = (Double(inArea.x), Double(inArea.y))
             hits = marqueeHits(box: box, rowPaths: rowPaths, rowHeight: rowHeight)
             let touched = hits.map { DiskPath($0.path) }
@@ -190,8 +191,11 @@ extension ListViewController {
                     dragging = true
                 }
                 update()
-            } else if dragging {
-                autoScroll()
+            } else {
+                // A release the window never got (something took the mouse while it was down) ends the box as a
+                // release would, rather than leaving it to follow the pointer until the next click.
+                if !PointerTracker.buttonIsDown() { break }
+                if dragging { autoScroll() }
             }
         }
         // The selection's lead, which the arrow keys move from: the touched item nearest the pointer, or the last item

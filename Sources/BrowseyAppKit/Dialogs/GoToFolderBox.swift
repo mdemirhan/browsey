@@ -360,9 +360,13 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         apply(state.doubleClick(index))
     }
 
+    /// The pointer moved over row `index`: shown again only when that chose another row (what the hint and the
+    /// buttons say go by the row chosen); a move within the row chosen changes nothing on screen.
     func pointerMoved(over index: Int, at point: CGPoint) {
+        let chosen = state.selectedIndex
         state.pointerMoved(over: index, at: point)
         if let pointerWindow { Self.lastPointers.setObject(NSValue(point: point), forKey: pointerWindow) }
+        guard state.selectedIndex != chosen else { return }
         render()
     }
 

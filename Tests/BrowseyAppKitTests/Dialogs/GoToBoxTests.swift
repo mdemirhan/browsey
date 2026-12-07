@@ -500,6 +500,39 @@ extension ExplorerWindowlessTests {
             await close(harness)
         }
 
+        // The pointer moving within the row it chose leaves the box as it is; moving onto another row chooses that row
+        // and shows the box again.
+        @Test func thePointerMovingWithinTheRowItChoseChangesNothingOnScreen() throws {
+            let window = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 400, height: 300), styleMask: [.titled], backing: .buffered,
+                defer: true)
+            window.isReleasedWhenClosed = false
+            let places = ["/a/One", "/a/Two", "/a/Three"].map { path in
+                Place(
+                    path: path, name: NodePath.basename(path), displayPath: path, isFavorite: true, isVisited: true,
+                    score: 1)
+            }
+            let box = GoToFolderBox(
+                places: places, options: .goTo(currentPath: ""), timers: ManualTimers(), requestCompletions: { _ in [] }
+            )
+            box.frame = NSRect(x: 0, y: 0, width: 400, height: 300)
+            box.opened(in: window)
+            defer { box.closed() }
+            #expect(box.rowViews.count == 3)
+            box.pointerMoved(over: 1, at: CGPoint(x: 10, y: 10))
+            box.pointerMoved(over: 1, at: CGPoint(x: 12, y: 11))
+            #expect(box.state.selectedIndex == 1)
+            box.layoutSubtreeIfNeeded()
+            #expect(!box.needsLayout)
+            box.pointerMoved(over: 1, at: CGPoint(x: 14, y: 12))
+            #expect(!box.needsLayout)
+            #expect(box.rowViews.map(\.isSelected) == [false, true, false])
+            box.pointerMoved(over: 2, at: CGPoint(x: 14, y: 30))
+            #expect(box.state.selectedIndex == 2)
+            #expect(box.needsLayout)
+            #expect(box.rowViews.map(\.isSelected) == [false, false, true])
+        }
+
         // Where the pointer was over a box's list is kept for its window only while the window is there.
         @Test func thePointerOfAWindowThatWentIsNotKept() throws {
             let before = GoToFolderBox.rememberedPointerCount

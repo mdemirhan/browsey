@@ -52,6 +52,42 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A title wider than the card can be (a long name in a narrow window) is shortened in the middle, the card
+        // inside the window; a title that fits stays whole, the detail after it shortened first.
+        @Test func aLongTitleIsShortenedInTheMiddleAndTheCardStaysInTheWindow() throws {
+            let metrics = DesignTokens.toast
+            func card(_ title: String, message: String? = nil, action: String? = nil) -> ToastCardView {
+                let entry = Toasts.entry(
+                    id: "t", kind: .success, title: title, message: message, now: 0, actionTitle: action)
+                return ToastCardView(entry: entry, theme: AppearanceModel.shared.theme)
+            }
+            func title(of card: ToastCardView) throws -> ThemedText {
+                try #require(identified("toast.title", in: card).first as? ThemedText)
+            }
+            let name = String(repeating: "A long name of a file ", count: 6) + "end.txt"
+            for window in [CGFloat(320), 500, 1200] {
+                for action in [nil, "Show"] as [String?] {
+                    let long = card("Saved \u{201C}\(name)\u{201D} in \u{201C}Downloads\u{201D}", action: action)
+                    let size = long.fittingSize(availableWidth: window)
+                    #expect(Double(size.width) <= min(metrics.maxWidth, Double(window) - metrics.windowMargin) + 0.5)
+                    long.frame = NSRect(origin: .zero, size: size)
+                    long.layoutSubtreeIfNeeded()
+                    let field = try title(of: long)
+                    #expect(field.lineBreakMode == .byTruncatingMiddle)
+                    #expect(field.frame.maxX <= long.bounds.width)
+                    #expect(field.frame.width < field.naturalWidth)
+                }
+            }
+            // A short title stays whole; the detail after it gives way.
+            let short = card("Copied path", message: String(repeating: "a detail long enough ", count: 10))
+            let size = short.fittingSize(availableWidth: 500)
+            short.frame = NSRect(origin: .zero, size: size)
+            short.layoutSubtreeIfNeeded()
+            let field = try title(of: short)
+            #expect(field.frame.width == field.naturalWidth)
+            #expect(Double(size.width) <= Double(500) - metrics.windowMargin + 0.5)
+        }
+
         // (each goes after four seconds: ToastTimersTests; no more than three show: BrowseyFoundation's ToastsTests; the
         // cards follow the entries here and in the stack test)
         @Test func noNotificationComesWhenTheyAreTurnedOffAndThoseShowingGo() async throws {

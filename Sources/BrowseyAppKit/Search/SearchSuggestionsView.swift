@@ -127,6 +127,11 @@ final class SearchSuggestionsView: NSView, ThemeApplying {
         helpLink.frame = NSRect(
             x: bounds.width - inset - link.width, y: bounds.height - Self.padding - Self.footHeight + 1,
             width: link.width, height: Self.footHeight)
+        // The shadow of the rounded box it fills, given rather than found from what is drawn each time it redraws.
+        if floating {
+            let radius = CGFloat(DesignTokens.radii.menu)
+            layer?.shadowPath = CGPath(roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
+        }
     }
 
     override func draw(_ dirtyRect: NSRect) {

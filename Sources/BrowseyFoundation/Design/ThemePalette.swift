@@ -81,9 +81,6 @@ public struct ThemePalette: Equatable, Sendable {
     /// The ink of stripes and bars, drawn at a low alpha: the List's odd rows, the paste review's bars.
     public let neutralInk: RGBA
 
-    /// The edge and shadow of a push button.
-    public let pushButtonBezel: [ShadowLayer]
-
     /// A push button's fill.
     public let pushButtonBg: RGBA
 
@@ -180,10 +177,6 @@ public struct ThemePalette: Equatable, Sendable {
         getInfoMetaValueMuted: RGBA(r: 161, g: 161, b: 166),
         iconNeutral: RGBA(r: 110, g: 110, b: 115),
         neutralInk: RGBA(r: 0, g: 0, b: 0),
-        pushButtonBezel: [
-            ShadowLayer(x: 0, y: 0, blur: 0, spread: 0.5, color: RGBA(r: 0, g: 0, b: 0, alpha: 0.14)),
-            ShadowLayer(x: 0, y: 0.5, blur: 1.5, color: RGBA(r: 0, g: 0, b: 0, alpha: 0.1)),
-        ],
         pushButtonBg: RGBA(r: 255, g: 255, b: 255),
         pushButtonPressed: 0.94,
         scrim: RGBA(r: 0, g: 0, b: 0, alpha: 0.12),
@@ -241,10 +234,6 @@ public struct ThemePalette: Equatable, Sendable {
         getInfoMetaValueMuted: RGBA(r: 110, g: 110, b: 115),
         iconNeutral: RGBA(r: 161, g: 161, b: 166),
         neutralInk: RGBA(r: 255, g: 255, b: 255),
-        pushButtonBezel: [
-            ShadowLayer(x: 0, y: 0, blur: 0, spread: 0.5, color: RGBA(r: 255, g: 255, b: 255, alpha: 0.04)),
-            ShadowLayer(x: 0, y: 0.5, blur: 1.5, color: RGBA(r: 0, g: 0, b: 0, alpha: 0.1)),
-        ],
         pushButtonBg: RGBA(r: 242, g: 242, b: 245, alpha: 0.17),
         pushButtonPressed: 1.25,
         scrim: RGBA(r: 0, g: 0, b: 0, alpha: 0.32),

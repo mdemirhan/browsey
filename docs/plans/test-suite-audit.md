@@ -215,7 +215,7 @@ these pin frames, colors or sizes with no behavior behind them:
   The same numbers are pinned by the BrowseyFoundation layout tests and goldens.
   Replace each with one "the views take the model's frames" check.
 - Counts that break on every addition: `Automation/ScenarioTests.swift:115` (`== 77`), `Tests/BrowseyFoundationTests/Commands/ShortcutsTests.swift:20, 34`, `Commands/ToolbarItemsTests.swift:92-93`.
-- `Appearance/BoxShadowTests.swift:109` matches stand-in classes declared inside the test, never AppKit's.
+- `Windows/TabGroupTests.swift` (`theTabBarsPartsGoByTheirNames`, once in `BoxShadowTests`) matches stand-in classes declared inside the test, never AppKit's.
 - Leave the Settings frame tests and the dialog look tests: the owner kept them on purpose.
 
 ## Package 5: duplicates (needs the owner's yes)

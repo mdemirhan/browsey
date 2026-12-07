@@ -19,6 +19,10 @@ enum PointerTracker {
         window.nextEvent(matching: mask, until: until ?? .distantFuture, inMode: .eventTracking, dequeue: true)
     }
 
+    /// Whether the left button is held now: a loop that waits with a time limit stops when it went up unseen. A test
+    /// that holds its own events says so too.
+    static var buttonIsDown: () -> Bool = { NSEvent.pressedMouseButtons & 1 != 0 }
+
     static func next(in window: NSWindow, matching mask: NSEvent.EventTypeMask, until: Date? = nil) -> NSEvent? {
         source(window, mask, until)
     }

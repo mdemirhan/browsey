@@ -151,6 +151,9 @@ final class ToastCardView: NSView, ThemeApplying {
         icon = ToastIconView(theme: theme)
         icon.kind = entry.kind
         title = ThemedText(entry.title, style: Self.style(theme))
+        // A title wider than the card can be (a long file's name in a narrow window) keeps its start and its end, as
+        // Finder shortens a name.
+        title.lineBreakMode = .byTruncatingMiddle
         title.setAccessibilityIdentifier("toast.title")
         if let message = entry.message {
             let text = ThemedText(message, style: Self.style(theme))
@@ -199,7 +202,8 @@ final class ToastCardView: NSView, ThemeApplying {
     private var lineHeight: CGFloat { max(title.height(forWidth: 10_000), 0) }
 
     /// The card's size in a window `available` wide: as wide as its text, up to 420 and the window less a margin on
-    /// each side. The detail is shortened when they do not fit; the title stays whole.
+    /// each side. The detail is shortened first when they do not fit; the title stays whole while it fits by itself,
+    /// and is shortened in the middle only when it alone is wider than the card can be.
     func fittingSize(availableWidth: CGFloat) -> NSSize {
         let limit = min(metrics.maxWidth, Double(availableWidth) - metrics.windowMargin)
         let chrome =
@@ -208,7 +212,7 @@ final class ToastCardView: NSView, ThemeApplying {
         let titleWidth = Double(title.naturalWidth)
         let detailWidth = detail.map { Double($0.naturalWidth) } ?? 0
         var copy = titleWidth + (detail == nil ? 0 : metrics.bodyGap + detailWidth)
-        copy = min(copy, max(titleWidth, limit - chrome - actionSpace)) + actionSpace
+        copy = max(0, min(copy, limit - chrome - actionSpace)) + actionSpace
         let body = max(metrics.iconSize, Double(lineHeight))
         return NSSize(
             width: chrome + copy,

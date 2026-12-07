@@ -112,11 +112,19 @@ extension ExplorerWindowlessTests {
             #expect(picture.width > picture.height * 2.5)
             #expect(picture.minY - place.minY > 20)
 
-            func drag(from start: NSPoint, to end: NSPoint) -> [String] {
+            func drag(from start: NSPoint, to end: NSPoint, released: Bool = true) -> [String] {
                 previews.selectFromOutside([])
-                probe.press(at: probe.point(in: grid, at: start), moves: [probe.point(in: grid, at: end)])
+                probe.press(
+                    at: probe.point(in: grid, at: start), moves: [probe.point(in: grid, at: end)], released: released)
                 return probe.selectedNames
             }
+            // A release the window never gets ends the box as a release does, what it touched selected.
+            #expect(
+                drag(
+                    from: NSPoint(x: picture.minX - 4, y: picture.midY),
+                    to: NSPoint(x: picture.minX + 6, y: picture.midY + 8), released: false)
+                    == ["a.png"])
+            #expect(identified("marquee", in: grid).isEmpty)
             #expect(
                 drag(
                     from: NSPoint(x: picture.minX - 4, y: picture.midY),

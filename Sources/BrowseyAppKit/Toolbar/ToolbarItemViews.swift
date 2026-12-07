@@ -455,6 +455,12 @@ final class ToolbarSearchField: NSSearchField {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// A field freed while it is typed in (its window closed then) never ends editing: the observer of its editor's
+    /// caret goes with it.
+    isolated deinit {
+        if let selectionObserver { NotificationCenter.default.removeObserver(selectionObserver) }
+    }
+
     /// The ✕ is the app's (`TabSearch`). The system's item points the button at itself when it takes the field, and
     /// again as it goes into the toolbar, so this comes after that.
     func takeClearButton() {

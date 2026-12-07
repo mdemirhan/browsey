@@ -835,6 +835,30 @@ extension ExplorerWindowlessTests {
             #expect(window.shownLevels == [0, 1])
         }
 
+        // A row drawn again as it scrolls back in shows what was found of its folder when the rows were made: the disk
+        // is looked at once for each time the window lists the folders again, not for each row drawn.
+        @Test func aRowDrawnAgainShowsWhatTheListingFoundOfItsFolder() throws {
+            _ = NSApplication.shared
+            let folder = try TemporaryDirectory.shallow(prefix: "browsey-views-rows")
+            defer { folder.remove() }
+            let later = folder.appending("Later").path
+            let shared = SharedFolderViews()
+            shared.update(from: nil) { $0.set(FolderView(path: later, keeps: FolderViewKeeps(foldersFirst: false))) }
+            let window = ViewsWindowController(views: shared, open: { _ in })
+            window.reload()
+            func row() throws -> FolderViewNode {
+                try #require((window.tableView as? NSOutlineView)?.item(atRow: 0) as? FolderViewNode)
+            }
+            let listed = try row()
+            #expect(listed.summary.missing == "Not Found")
+            let icon = listed.icon
+            try FileManager.default.createDirectory(atPath: later, withIntermediateDirectories: false)
+            #expect(listed.summary.missing == "Not Found")
+            #expect(listed.icon === icon)
+            window.reload()
+            #expect(try row().summary.missing == nil)
+        }
+
         @Test func removeLeavesTheFoldersInsideAndRemoveWithSubfoldersTakesOnlyThoseInsideTheSelected() throws {
             _ = NSApplication.shared
             let shared = SharedFolderViews()

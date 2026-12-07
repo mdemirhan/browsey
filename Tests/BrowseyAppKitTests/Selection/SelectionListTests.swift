@@ -142,6 +142,18 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A release the window never gets (something took the mouse while it was down) ends the box as a release
+        // does: the rows it touched stay selected, with their lead, and the box is gone.
+        @Test func aMarqueeWhoseReleaseIsLostEndsAsAReleaseEndsIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, list) = try await harness.openList()
+            await list.drag(from: list.emptyPoint(belowRows: 4), to: list.center(ofRow: 1), released: false)
+            #expect(list.selectedNames == ["Beta", "Gamma", "note.txt"])
+            #expect(tab.content.selection.leadPath?.hasSuffix("Beta") == true)
+            #expect(identified("marquee", in: list.table as NSView?).isEmpty)
+            await harness.close()
+        }
+
         // The arrow keys move the lead and
         // select what they land on; ⇧ stretches; Home and End go to the ends; with nothing selected the first item.
         @Test func arrowKeysMoveTheSelection() async throws {

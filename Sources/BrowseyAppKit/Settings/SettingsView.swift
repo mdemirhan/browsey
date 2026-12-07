@@ -207,6 +207,11 @@ final class SettingsView: ThemedView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// A Settings window is made for each opening: its observer goes with it.
+    isolated deinit {
+        if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
+    }
+
     /// The view itself takes the keyboard when the window opens.
     override var acceptsFirstResponder: Bool { true }
 
