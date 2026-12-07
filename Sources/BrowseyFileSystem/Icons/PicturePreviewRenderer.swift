@@ -22,7 +22,8 @@ import os
 /// Each picture is made in the colour space of the screen it is drawn on (`screenColorSpace`), at 8 bits a colour in the
 /// order Core Animation takes as it is, where it is made, off the main thread: a picture in Display P3 or Adobe RGB left
 /// in its own space was converted by Core Animation on the main thread as each layer drew it, which held a scroll's
-/// frames up at the smallest sizes. One read back from the disk cache is drawn so too, as the screen may be another.
+/// frames up at the smallest sizes. It is kept on disk in a space of its own, whatever the screen (`keptSpace`), and one
+/// read back from the disk cache is drawn in the screen's space too, as the screen may be another.
 public struct PicturePreviewRenderer: ThumbnailRendering {
     /// How a picture is read from its file: what it holds of itself, large enough, and its image decoded at a size,
     /// turned as a sidecar says where one does (nil: as the file's own orientation says). A test's counts its calls.
@@ -142,11 +143,11 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         // for a while for a large one, two at most at once.
         var made =
             await BlockingWork.runUnlessCancelled {
-                reader.embedded(url, side, turn).flatMap { Self.kept($0, in: space.space) }
+                reader.embedded(url, side, turn).flatMap { Self.made($0, shownIn: space.space) }
             } ?? nil
         if made == nil, !Task.isCancelled {
             made = await QuickLookThumbnailRenderer.decodes.run {
-                reader.decoded(url, side, turn).flatMap { Self.kept($0, in: space.space) }
+                reader.decoded(url, side, turn).flatMap { Self.made($0, shownIn: space.space) }
             }
         }
         // Quick Look doesn't know a sidecar's turn: a picture ImageIO can't make isn't turned.
@@ -155,9 +156,34 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
             return await quickLook.renderThumbnail(path: path, size: size)
         }
         if let cache, let bucket, let source, let target = Self.fileSystemPath(url) {
-            cache.write(made, of: source, path: target, bucket: bucket)
+            cache.write(made.kept, of: source, path: target, bucket: bucket)
         }
-        return ThumbnailPicture(cgImage: made.image, isOpaque: made.isOpaque, averageColor: made.averageColor)
+        return ThumbnailPicture(cgImage: made.shown, isOpaque: made.kept.isOpaque, averageColor: made.kept.averageColor)
+    }
+
+    /// A picture made of a file: as it is kept on disk (`keptSpace`), and as it is shown on the screen it is made for,
+    /// drawn from that as a picture read back from the disk is.
+    struct Made: @unchecked Sendable {
+        var kept: PreviewDiskCache.Picture
+        var shown: CGImage
+    }
+
+    /// `image` kept for the disk in `keptSpace`, and drawn from that in `screen`, the space of the screen it is shown
+    /// on; nil when it can't be drawn.
+    static func made(_ image: CGImage, shownIn screen: CGColorSpace) -> Made? {
+        guard let kept = kept(image, in: keptSpace(of: image)),
+            let shown = drawn(kept.image, opaque: kept.isOpaque, in: screen)
+        else { return nil }
+        return Made(kept: kept, shown: shown)
+    }
+
+    /// The space a picture is kept in on disk, whatever screen it was made for, so a picture made for an sRGB screen
+    /// keeps its colours for a wide one: sRGB for a picture in sRGB, whose colours it holds already; Display P3 for any
+    /// other, wider ones clipped to it as the screens that show them are. Kept in the screen's space, a picture made
+    /// while its window was on an sRGB display came back clipped on a Mac's own P3 screen until the file changed.
+    static func keptSpace(of image: CGImage) -> CGColorSpace {
+        if let own = image.colorSpace, own.name == CGColorSpace.sRGB { return own }
+        return CGColorSpace(name: CGColorSpace.displayP3) ?? CGColorSpaceCreateDeviceRGB()
     }
 
     private static func fileSystemPath(_ url: URL) -> String? {

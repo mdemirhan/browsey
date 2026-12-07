@@ -374,32 +374,79 @@ import UniformTypeIdentifiers
     }
 
     // A picture read back from the disk cache is drawn in the screen's space as it is then, which may not be the one
-    // it was made in.
-    @Test func aPictureKeptOnDiskIsDrawnInTheScreensSpaceOfNow() async throws {
+    // it was made in; it is kept on disk in Display P3 whatever screen it was made for, so a colour outside sRGB made
+    // while its window was on an sRGB display keeps its colour on a P3 one. A picture in sRGB is kept in sRGB.
+    @Test func aPictureKeptOnDiskKeepsItsColoursForAnotherScreen() async throws {
         let root = try TemporaryDirectory()
         defer { root.remove() }
         let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
         let p3 = try #require(CGColorSpace(name: CGColorSpace.displayP3))
         let adobe = try #require(CGColorSpace(name: CGColorSpace.adobeRGB1998))
-        let file = root.appending("adobe.jpg")
-        try writeColor(file, type: .jpeg, space: adobe, [0.25, 0.6, 0.35])
+        let green = root.appending("green.png")
+        let plain = root.appending("plain.jpg")
+        let wide = root.appending("adobe.jpg")
+        try writeColor(green, type: .png, space: p3, [0, 1, 0])
+        try writeColor(plain, type: .jpeg, space: srgb, [0.8, 0.4, 0.2])
+        try writeColor(wide, type: .jpeg, space: adobe, [0.25, 0.6, 0.35])
         let cache = PreviewDiskCache(directory: DiskPath(root.appending("cache").path), limit: 1 << 30)
         let counted = Counted()
-        let made = PicturePreviewRenderer(
+        let onSRGB = PicturePreviewRenderer(
             quickLook: Asked(), diskCache: cache, reader: counted.reader, colorSpace: { srgb })
-        _ = await made.renderThumbnail(path: file.path, size: 256)
-        cache.waitForWork()
-        let read = PicturePreviewRenderer(
+        let onP3 = PicturePreviewRenderer(
             quickLook: Asked(), diskCache: cache, reader: counted.reader, colorSpace: { p3 })
-        let picture = try #require(await read.renderThumbnail(path: file.path, size: 256))
-        #expect(counted.decoded.count == 1)
-        let image = try #require(picture.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
-        #expect(image.colorSpace.map { CFEqual($0, p3) } == true)
-        // Made for sRGB, whose gamut its red is outside of, then kept as a JPEG at 0.8 and matched to P3: within a few
-        // levels of ColorSync's colour taken to sRGB, then to P3.
-        let shown = try middle(image)
-        let inSRGB = try matched([0.25, 0.6, 0.35], from: adobe, to: srgb).map { CGFloat(min(255, max(0, $0))) / 255 }
-        let expected = try matched(inSRGB, from: srgb, to: p3)
-        #expect(near(shown, expected, within: 3), "\(shown) \(expected)")
+        for file in [green, plain, wide] {
+            let made = try #require(await onSRGB.renderThumbnail(path: file.path, size: 256))
+            let image = try #require(made.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+            #expect(image.colorSpace.map { CFEqual($0, srgb) } == true, "shown in the screen's space")
+        }
+        cache.waitForWork()
+        let madeCount = counted.decoded.count
+
+        // Kept in Display P3, the pure P3 green made for sRGB comes back as itself on P3, within the JPEG's levels.
+        let greenSource = try #require(PreviewDiskCache.source(ofPath: green.path))
+        let keptGreen = try #require(cache.read(greenSource, bucket: 256))
+        #expect(keptGreen.image.colorSpace?.name == CGColorSpace.displayP3)
+        let plainSource = try #require(PreviewDiskCache.source(ofPath: plain.path))
+        #expect(try #require(cache.read(plainSource, bucket: 256)).image.colorSpace?.name == CGColorSpace.sRGB)
+
+        let shownGreen = try #require(await onP3.renderThumbnail(path: green.path, size: 256))
+        let greenImage = try #require(shownGreen.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        #expect(greenImage.colorSpace.map { CFEqual($0, p3) } == true)
+        let greenShown = try middle(greenImage)
+        #expect(greenShown[1] >= 250 && greenShown[0] <= 6 && greenShown[2] <= 6, "\(greenShown)")
+        // An Adobe RGB colour comes back as ColorSync gives it in P3, not as it was clipped for sRGB.
+        let shownWide = try #require(await onP3.renderThumbnail(path: wide.path, size: 256))
+        let wideImage = try #require(shownWide.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+        let expected = try matched([0.25, 0.6, 0.35], from: adobe, to: p3)
+        let wideShown = try middle(wideImage)
+        #expect(near(wideShown, expected, within: 3), "\(wideShown) \(expected)")
+        #expect(counted.decoded.count == madeCount, "read back from disk, not made again")
+    }
+
+    // An entry kept before pictures were kept in a space of their own (format 1, in the space of the screen it was
+    // made for) is a miss: made again, and replaced.
+    @Test func anEntryKeptInTheScreensSpaceIsMadeAgain() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let file = root.appending("photo.jpg")
+        #expect(TestPictures.write(file.path, type: UTType.jpeg.identifier, width: 600, height: 400))
+        let cache = PreviewDiskCache(directory: DiskPath(root.appending("cache").path), limit: 1 << 30)
+        let counted = Counted()
+        let renderer = PicturePreviewRenderer(quickLook: Asked(), diskCache: cache, reader: counted.reader)
+        _ = try #require(await renderer.renderThumbnail(path: file.path, size: 256))
+        cache.waitForWork()
+        let source = try #require(PreviewDiskCache.source(ofPath: file.path))
+        let entry = cache.entryPath(source, bucket: 256)
+        var bytes = try Data(contentsOf: URL(fileURLWithPath: entry))
+        // The format, a little-endian UInt16 after the magic.
+        #expect(bytes[4] == 2 && bytes[5] == 0)
+        bytes[4] = 1
+        try bytes.write(to: URL(fileURLWithPath: entry))
+        #expect(cache.read(source, bucket: 256) == nil)
+        let total = counted.total
+        _ = try #require(await renderer.renderThumbnail(path: file.path, size: 256))
+        #expect(counted.total > total)
+        cache.waitForWork()
+        #expect(cache.read(source, bucket: 256) != nil)
     }
 }

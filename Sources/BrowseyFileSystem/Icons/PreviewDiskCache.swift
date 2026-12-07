@@ -453,7 +453,9 @@ public final class PreviewDiskCache: Sendable {
 struct EntryHeader {
     static let size = 56
     static let magic: UInt32 = 0x5650_5446  // "FTPV"
-    static let format: UInt16 = 1
+    /// 2: pictures kept in sRGB or Display P3 (`PicturePreviewRenderer.keptSpace`), no longer in the space of the
+    /// screen they were made for; an entry of 1 is a miss, made again.
+    static let format: UInt16 = 2
 
     var source: PreviewDiskCache.Source
     var bucket: Int
