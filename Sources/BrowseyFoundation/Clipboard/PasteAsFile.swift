@@ -45,7 +45,8 @@ public enum PasteAsFileImageFormat: String, Sendable, Equatable, CaseIterable {
 public enum PasteAsFileChoice: Equatable, Sendable {
     case image(PasteAsFileImageFormat)
     case text
-    /// Files copied in another app: their icon and name are on the clipboard too, and are never written.
+    /// Files copied in Browsey or another app: their names are on the clipboard too, and are never written; Paste
+    /// pastes the files.
     case files
     case nothing
 
@@ -160,9 +161,10 @@ public enum PasteAsFile {
 
     /// Nothing on the clipboard can be written.
     public static let nothingTitle = "The clipboard has no image or text"
-    /// Files copied in another app, which Browsey can't paste.
-    public static let filesTitle = "Can\u{2019}t paste files from another app"
-    public static let filesMessage = "Drag them in instead"
+    /// Files on the clipboard, copied in Browsey or another app: Paste pastes them, under `pasteKey` when it has one.
+    public static func filesTitle(pasteKey: String?) -> String {
+        pasteKey.map { "Use \($0) to paste copied files" } ?? "Use Edit \u{25B8} Paste to paste copied files"
+    }
     /// Before a password manager's private text is written to a file.
     public static let concealedTitle = "The clipboard holds private text, such as a password. Save it in a file?"
     public static let concealedMessage =

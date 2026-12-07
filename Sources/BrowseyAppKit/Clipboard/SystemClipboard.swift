@@ -2,7 +2,8 @@ import AppKit
 import BrowseyFoundation
 
 /// The system's clipboard as Paste as File reads it: what it would write, worked out again only once the clipboard
-/// has changed, and the bytes it writes. File Copy, Cut and Paste never read it; they use the app's own clipboard.
+/// has changed, and the bytes it writes. File Copy, Cut and Paste keep the app's own clipboard in step with it
+/// (`SystemFileClipboard`).
 /// The menus ask what it would write each time they open, so that is told from the clipboard's types where they say,
 /// with nothing read; the bytes are read off the main thread, when the file is made.
 @MainActor
@@ -18,16 +19,26 @@ final class SystemClipboard {
         self.pasteboard = pasteboard
     }
 
-    /// The system's clipboard; in a debug build driven by a scenario, the one `BROWSEY_SYSTEM_CLIPBOARD` names
-    /// instead, so trying Paste as File leaves this Mac's clipboard as it was.
+    /// The system's clipboard; in a debug build driven by a scenario (`--automation`, `--snapshot`), a clipboard of
+    /// its own, the one `BROWSEY_SYSTEM_CLIPBOARD` names or `scenarioPasteboardName`, so a scene that copies, cuts or
+    /// pastes leaves this Mac's clipboard as it was: Browsey writes what it copies on the system's clipboard.
     nonisolated static var appPasteboard: NSPasteboard {
         #if DEBUG
             if let name = ProcessInfo.processInfo.environment["BROWSEY_SYSTEM_CLIPBOARD"], !name.isEmpty {
                 return NSPasteboard(name: NSPasteboard.Name(name))
             }
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("--automation") || arguments.contains("--snapshot") {
+                return NSPasteboard(name: NSPasteboard.Name(scenarioPasteboardName))
+            }
         #endif
         return .general
     }
+
+    #if DEBUG
+        /// The clipboard a scenario run uses when `BROWSEY_SYSTEM_CLIPBOARD` names none.
+        nonisolated static let scenarioPasteboardName = "app.browsey.scenario-clipboard"
+    #endif
 
     /// What Paste as File would write now, for the menus. Only an image with text beside it has its text read, as
     /// the text decides which of the two it is; text alone is taken as text unread.

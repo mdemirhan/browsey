@@ -31,8 +31,12 @@ final class TabClipboard {
     /// Back, the marks an Add put on or switched for an Add.
     func marksChanged() {
         guard let tab else { return }
-        let contents = tab.services.clipboard.contents
-        let flashing = flash.changed(to: contents)
+        let clipboard = tab.services.clipboard
+        let contents = clipboard.contents
+        // Files another app copied are marked without a flash: the flash says "you just did this", and the person
+        // did nothing here.
+        let changed = flash.changed(to: contents)
+        let flashing: ClipboardFlashTracker.Flash = clipboard.isTakingIn ? .none : changed
         let marks = marks?.flashing(flashing.paths)
         let flashes = flashing != .none && marks != nil
         for pane in tab.panes { pane.content.clipboardMarksChanged(marks, flash: flashes) }
@@ -40,7 +44,8 @@ final class TabClipboard {
         // An emptied clipboard closes its list (and a later Copy doesn't open it again).
         if let menu {
             if let summary = ClipboardRules.describe(contents) {
-                menu.update(summary, putBackCount: putBackCount)
+                menu.showsPutBackDot = clipboard.offersPutBack
+                menu.update(summary, putBackCount: putBackCount, offersCopyAgain: clipboard.isOnlyHere)
                 list?.setSize(menu.fittingSize(viewportWidth: Double(tab.window?.contentView?.bounds.width ?? 0)))
             } else {
                 close()
@@ -57,8 +62,12 @@ final class TabClipboard {
         if isOpen {
             close()
         } else {
-            open(from: button)
-            openedByClick = isOpen
+            // What another app copied since is taken in first, so the list shows what ⌘V pastes.
+            tab?.afterLookingAtSystemClipboard { [weak self, weak button] in
+                guard let self, let button, !isOpen else { return }
+                open(from: button)
+                openedByClick = isOpen
+            }
         }
     }
 
@@ -66,7 +75,10 @@ final class TabClipboard {
     /// opens under the top right of the window.
     func show() {
         guard let tab, !isOpen else { return }
-        open(from: tab.explorerToolbar.button(.clipboard) ?? NSView())
+        tab.afterLookingAtSystemClipboard { [weak self] in
+            guard let self, let tab = self.tab, !isOpen else { return }
+            open(from: tab.explorerToolbar.button(.clipboard) ?? NSView())
+        }
     }
 
     private func open(from button: NSView) {
@@ -75,12 +87,12 @@ final class TabClipboard {
         else { return }
         tab.undoHistoryUI.close()
         AppMenuPresenter.shared.close()
-        let display = ShortcutDisplay(
-            shortcuts: ShortcutCommands.resolve(tab.preferences.shortcutOverrides),
-            returnKeyAction: tab.preferences.returnKeyAction)
-        let hint = display.label(.paste).map { "Paste with \($0)" } ?? "Ready to paste"
-        let view = ClipboardMenuView(summary: summary, pasteHint: hint, putBackCount: putBackCount)
+        let hint = tab.pasteKeyLabel.map { "Paste with \($0)" } ?? "Ready to paste"
+        let view = ClipboardMenuView(
+            summary: summary, pasteHint: hint, putBackCount: putBackCount,
+            offersCopyAgain: tab.services.clipboard.isOnlyHere)
         view.iconStore = tab.services.iconStore
+        view.showsPutBackDot = tab.services.clipboard.offersPutBack
         view.onReveal = { [weak self] path in
             self?.close()
             self?.tab?.revealClipboardItem(path)
@@ -88,6 +100,7 @@ final class TabClipboard {
         view.onRemove = { [weak self] path in self?.remove(path) }
         view.onClear = { [weak self] in self?.tab?.clearClipboard() }
         view.onPutBack = { [weak self] in self?.tab?.putBackClipboard() }
+        view.onCopyAgain = { [weak self] in self?.tab?.copyClipboardAgainForOtherApps() }
         view.onSetMode = { [weak self] path, mode in self?.tab?.setClipboardMode([path], to: mode) }
         view.onKeepName = { [weak self] path in self?.tab?.keepClipboardName(of: path) }
         menu = view
@@ -146,6 +159,9 @@ final class TabClipboard {
         case .putBack:
             tab?.putBackClipboard()
             return true
+        case .copyAgain:
+            tab?.copyClipboardAgainForOtherApps()
+            return true
         }
     }
 
@@ -167,6 +183,46 @@ final class TabClipboard {
 }
 
 extension MainWindowController {
+    /// Runs `then` once the clipboard holds what was copied last, in any app: at once when nothing was copied since the
+    /// last look, as almost always (Browsey looks each time it becomes the active app); otherwise once files another
+    /// app copied are taken in. Paste, Move Items Here, the Adds and the clipboard's list go through it; Clear looks
+    /// too, quietly (`clearClipboard`).
+    func afterLookingAtSystemClipboard(_ then: @escaping @MainActor () -> Void) {
+        let clipboard = services.clipboard
+        guard clipboard.hasUnlookedChange else {
+            then()
+            return
+        }
+        Task { @MainActor [weak self] in
+            let taken = await clipboard.lookAtSystem()
+            guard let self else { return }
+            if let taken { clipboardTookIn(taken) }
+            then()
+        }
+    }
+
+    /// Files another app copied took the place of the list. Nothing is said, as the button and the marks show them,
+    /// unless they replaced a list built with Add: the toast says so, with Put Back.
+    func clipboardTookIn(_ taken: SharedClipboard.TakenIn) {
+        guard let kept = taken.kept else { return }
+        NotificationOverlay.push(
+            .success, title: ClipboardTexts.takenInMessage(count: taken.count, replaced: kept.picks.count),
+            in: window, action: (ClipboardTexts.putBackButton, { [weak self] in self?.putBackClipboard() }))
+    }
+
+    /// Copy Again for Other Apps, from the clipboard's list.
+    func copyClipboardAgainForOtherApps() {
+        services.clipboard.copyAgainForOtherApps()
+    }
+
+    /// Paste's key as the menus show it ("⌘V"), or nil when it has none.
+    var pasteKeyLabel: String? {
+        ShortcutDisplay(
+            shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides),
+            returnKeyAction: preferences.returnKeyAction
+        ).label(.paste)
+    }
+
     /// The marks follow the clipboard and the setting.
     func clipboardMarksChanged() {
         clipboardUI.marksChanged()
@@ -177,8 +233,25 @@ extension MainWindowController {
         clipboardUI.show()
     }
 
-    /// `clearClipboard`: the clipboard is emptied, in every window.
+    /// `clearClipboard`: the clipboard is emptied, in every window: what was copied last, files another app copied
+    /// taken in first, so what Clear empties is what ⌘V would paste. The look is quiet: no toast offers to put back a
+    /// list Clear is about to let go of. Something put on the clipboard while it looked (a Copy, an Add) is what was
+    /// done last, and isn't cleared.
     func clearClipboard() {
+        let clipboard = services.clipboard
+        guard clipboard.hasUnlookedChange else {
+            clearNow()
+            return
+        }
+        let asked = clipboard.deliberateChanges
+        Task { @MainActor [weak self] in
+            _ = await clipboard.lookAtSystem()
+            guard clipboard.deliberateChanges == asked else { return }
+            self?.clearNow()
+        }
+    }
+
+    private func clearNow() {
         services.clipboard.set(.empty, from: windowID)
         clipboardChanged()
     }
@@ -246,15 +319,19 @@ extension MainWindowController {
             actions.putOnClipboard(
                 action == .cut ? .cut : .copy, paths: subject.paths, entries: contextMenuClipboardEntries(subject))
         case .paste:
-            let home = DiskPath.home.string
-            let world = ContextMenuWorld(
-                homePath: home, currentPath: shownFolderPath, isSearchMode: searchRootPath != nil,
-                writeLocked: isWriteLocked)
-            guard
-                let destination = ContextMenuRules.pasteDestination(
-                    subject, world, clipboardSourcePaths: services.clipboard.contents.sourcePaths)
-            else { return }
-            Task { await actions.pasteFromClipboard(into: destination) }
+            // What was copied last, in any app: files copied in Finder are taken in first.
+            afterLookingAtSystemClipboard { [weak self] in
+                guard let self else { return }
+                let home = DiskPath.home.string
+                let world = ContextMenuWorld(
+                    homePath: home, currentPath: shownFolderPath, isSearchMode: searchRootPath != nil,
+                    writeLocked: isWriteLocked)
+                guard
+                    let destination = ContextMenuRules.pasteDestination(
+                        subject, world, clipboardSourcePaths: services.clipboard.contents.sourcePaths)
+                else { return }
+                Task { await actions.pasteFromClipboard(into: destination) }
+            }
         default: break
         }
     }
@@ -267,8 +344,12 @@ extension MainWindowController {
         guard !subject.paths.isEmpty else { return }
         switch action {
         case .addToCopied, .addToCut:
-            addToClipboard(
-                action == .addToCut ? .cut : .copy, paths: subject.paths, entries: contextMenuClipboardEntries(subject))
+            let mode: ClipboardMode = action == .addToCut ? .cut : .copy
+            let paths = subject.paths
+            let entries = contextMenuClipboardEntries(subject)
+            afterLookingAtSystemClipboard { [weak self] in
+                self?.addToClipboard(mode, paths: paths, entries: entries)
+            }
         case .switchClipboardMode:
             let contents = services.clipboard.contents
             guard let mode = subject.paths.compactMap({ contents.pick(at: $0)?.mode }).first else { return }

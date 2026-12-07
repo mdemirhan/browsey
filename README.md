@@ -111,15 +111,15 @@
 Finder's keys, Quick Look, tabs, Finder tags, drag and drop and the sidebar all work the way you expect. Three differences are worth knowing on day one:
 
 - <kbd>Space</kbd> opens the file in Browsey's own viewer, right in the pane. Quick Look is on <kbd>⌘Y</kbd>, and you can give it <kbd>Space</kbd> in Settings if you prefer.
-- <kbd>⌘X</kbd> really cuts. Browsey keeps its own clipboard for files, so it can remember what was cut and let you gather files from several folders.
+- <kbd>⌘X</kbd> really cuts, and you can gather files from several folders before you paste. Files you copy in Browsey paste in Finder and other apps, and files copied there paste here.
 - Typing in a folder filters it to the names with those letters, rather than jumping to one. <kbd>Esc</kbd> shows everything again.
 
 [More on what's the same and what's different →](https://browsey.app/getting-started.html#coming-from-finder)
 
 ## FAQ
 
-**Why does Browsey use its own clipboard for files?**
-The Mac's clipboard holds a plain list of files, with no idea of "cut". Browsey's own clipboard knows what was cut and what was copied, lets you gather files from several folders into one paste, follows files you rename or move before pasting, and lets you check and change what's waiting from the toolbar's Clipboard button. To move files between Browsey and other apps, drag them. To move a picture or text in or out of other apps, use **Paste as File** (<kbd>⇧⌘V</kbd>), **Copy Contents** (<kbd>⇧⌘C</kbd>) and **Copy Path**.
+**Does copy and paste work between Browsey and other apps?**
+Yes. Files you copy or cut in Browsey paste in Finder, Mail, Messages and any other app, and files copied there paste in Browsey with <kbd>⌘V</kbd> (<kbd>⌥⌘V</kbd> moves them, as in Finder). On top of the Mac's clipboard, Browsey knows what was cut and what was copied, lets you gather files from several folders into one paste, follows files you rename or move before pasting, and shows what's waiting on the toolbar's Clipboard button. Finder has no cut for files, so files cut in Browsey and pasted in Finder are copied; <kbd>⌥⌘V</kbd> there moves them. Copying text or a picture never takes your files off Browsey's clipboard. To save a picture or text from another app as a file, use **Paste as File** (<kbd>⇧⌘V</kbd>); to copy a file's picture or text into one, **Copy Contents** (<kbd>⇧⌘C</kbd>).
 
 **Why is there no built-in SFTP or FTP, and no automatic update check?**
 Browsey makes no network connections of its own: no analytics, no update checks, and no pictures fetched from the web for a Markdown file. Installed with Homebrew, `brew upgrade` brings each new version. Servers you connect to in macOS (SMB, AFP, WebDAV and others) show in the sidebar under Locations and work like any disk, as do iCloud and other synced folders.

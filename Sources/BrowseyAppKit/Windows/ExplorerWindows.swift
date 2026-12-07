@@ -153,6 +153,26 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         clipboard.sendToOtherWindows = { [unowned self] senderID, _ in
             for tab in allTabs where tab.windowID != senderID { tab.clipboardChanged() }
         }
+        clipboard.lookRequested = { [weak self] in self?.lookAtSystemClipboard() }
+        // What another app copied is looked at when Browsey becomes the active app, and when the menu bar opens (a
+        // copy made by a tool in the background while Browsey was in front), so the clipboard button, the marks and
+        // Paste show what ⌘V pastes. Nothing is read when nothing was copied since.
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.lookAtSystemClipboard() }
+            })
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
+            ) { [weak self] notification in
+                let menu = (notification.object as AnyObject?).map(ObjectIdentifier.init)
+                MainActor.assumeIsolated {
+                    guard let menu, let bar = NSApp.mainMenu, menu == ObjectIdentifier(bar) else { return }
+                    self?.lookAtSystemClipboard()
+                }
+            })
         observers.append(
             NSWorkspace.shared.notificationCenter.addObserver(
                 forName: NSWorkspace.didUnmountNotification, object: nil, queue: .main
@@ -210,6 +230,16 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         if followed != before {
             clipboard.set(followed, follows: before.capturedAt, from: nil)
             CutItemsLeftNotice.show(from: before, to: followed, in: controller.frontWindow()?.selected?.window)
+        }
+    }
+
+    /// Takes in files another app copied since the last look (`SharedClipboard.lookAtSystem`); the window in front
+    /// says so when they replaced a list built with Add.
+    func lookAtSystemClipboard() {
+        guard clipboard.hasUnlookedChange else { return }
+        Task { [weak self] in
+            guard let taken = await self?.clipboard.lookAtSystem() else { return }
+            self?.controller.frontWindow()?.selected?.clipboardTookIn(taken)
         }
     }
 

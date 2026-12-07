@@ -88,11 +88,11 @@ The longer story is in git.
 - **The Info panel is a plain split item**, not the system's inspector item.
   The toolbar lays its material over plain items only;
   as an inspector the panel's own color showed through the toolbar in dark mode.
-- **File Copy, Cut and Paste use the app's own clipboard**, the one the toolbar's clipboard button lists, not the system's.
-  Its list follows its items as they are moved and renamed, keeps each item's mark of copy or cut, and can be added to from several folders ("Each item on the clipboard keeps what it was put there for");
-  the system's clipboard holds a fixed list of addresses and has no cut (inferred: the decision came first with no reason written).
-  Kept on 2026-11-21, with no bridge to the system's clipboard.
-  What it means for people is in known-issues.md.
+- **File Copy, Cut and Paste go through the system's clipboard, and the app keeps its own beside it** (the owner, 2026-12-08; [records/system-clipboard.md](records/system-clipboard.md)).
+  The app's own, the one the toolbar's clipboard button lists, keeps what the system's can't: each item's mark of copy or cut, gathering from several folders, its items followed as they are moved and renamed ("Each item on the clipboard keeps what it was put there for"), and Put Back.
+  What is done to put files on it is written on the system's clipboard as Finder writes a copy, so other apps paste it; files another app copied take its place as copies; text or a picture copied anywhere leaves it as it is.
+  The button always shows what ⌘V pastes. How the two are kept in step is "The system's clipboard keeps in step with the app's" in [decisions/file-operations.md](decisions/file-operations.md).
+  Replaced the app's own clipboard alone, "not the system's" (kept on 2026-11-21 with no bridge): files couldn't be copied or pasted between Browsey and other apps, the friction reviews of the app named most.
   Copy Path puts text on the system's clipboard, and Copy Contents a file's image or text.
 - **What moves is followed by what is known, never by a guess** (the owner, 2026-11-22).
   What Browsey itself renames or moves is followed everywhere, on every disk, by what the write says of where each item went: tabs and panes, their Back and Forward, the folders' views, the clipboard's list, the selection, search results, and the file a viewer shows.

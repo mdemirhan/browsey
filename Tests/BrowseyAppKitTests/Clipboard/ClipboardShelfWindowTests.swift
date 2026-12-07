@@ -44,6 +44,30 @@ struct SharedClipboardPutBackTests {
         #expect(!clipboard.putBack(from: nil))
     }
 
+    /// The badge and the row's dot show while a list was just kept and not yet put back: Put Back clears them,
+    /// though the list it replaced can be put back in turn; a Copy over a list never added to keeps nothing.
+    @Test func theDotShowsUntilPutBack() {
+        let clipboard = SharedClipboard()
+        #expect(!clipboard.offersPutBack)
+        clipboard.set(gathered(), from: nil)
+        clipboard.replace(with: ClipboardRules.set(.copy, ["/c/z"], capturedAt: "t3"), from: nil)
+        #expect(clipboard.offersPutBack)
+        #expect(clipboard.putBack(from: nil))
+        #expect(clipboard.previous != nil)
+        #expect(!clipboard.offersPutBack)
+        // Swapped back by Put Back again, the dot stays off: nothing new was kept, the person did it.
+        #expect(clipboard.putBack(from: nil))
+        #expect(!clipboard.offersPutBack)
+        clipboard.replace(with: ClipboardRules.set(.copy, ["/d/w"], capturedAt: "t4"), from: nil)
+        #expect(!clipboard.offersPutBack)
+        clipboard.set(gathered(), from: nil)
+        clipboard.replace(with: ClipboardRules.set(.copy, ["/e/v"], capturedAt: "t5"), from: nil)
+        #expect(clipboard.offersPutBack)
+        // Clear lets go of what was kept, and of the dot.
+        clipboard.set(.empty, from: nil)
+        #expect(!clipboard.offersPutBack)
+    }
+
     /// Clear Clipboard means it: there is nothing to put back after it.
     @Test func clearingTheClipboardLetsGoOfWhatWasKept() {
         let clipboard = SharedClipboard()

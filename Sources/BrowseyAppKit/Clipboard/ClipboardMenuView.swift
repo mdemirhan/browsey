@@ -1,15 +1,17 @@
 // The clipboard's list under its button, in a system popover, with the count, the hint, the items under their folders
-// (cut ones and copied ones apart when it holds both), Clear Clipboard, and Put Back after a Copy or Cut replaced a
-// clipboard built with Add
+// (cut ones and copied ones apart when it holds both), Copy Again for Other Apps once something else was copied, Clear
+// Clipboard, and Put Back after a Copy or Cut replaced a clipboard built with Add
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 
 /// The content of the clipboard menu: the header, the breakdown, the list of ten 24 pt rows (virtualized, the top
 /// folder heading pinned over it, a scrollbar of its own while it scrolls), Clear Clipboard and, when there is one to
-/// put back, Put Back. On a clipboard holding both, the list is in two parts, Cut then Copied, as ⌘V runs. Each row
-/// has its mark, which switches it between the two, and a menu of its own. The system's popover draws what is behind
-/// it. The keyboard never goes into it: the keys come to it through the window while it is open.
+/// put back, Put Back. Once something other than files was copied after the list was last on the system's clipboard,
+/// a note under the header says it pastes in Browsey only, and Copy Again for Other Apps sits above Clear Clipboard.
+/// On a clipboard holding both, the list is in two parts, Cut then Copied, as ⌘V runs. Each row has its mark, which
+/// switches it between the two, and a menu of its own. The system's popover draws what is behind it. The keyboard never
+/// goes into it: the keys come to it through the window while it is open.
 final class ClipboardMenuView: NSView {
     private(set) var model: ClipboardMenuModel
     private(set) var summary: BrowseyFoundation.ClipboardSummary
@@ -19,6 +21,11 @@ final class ClipboardMenuView: NSView {
     var onRemove: (String) -> Void = { _ in }
     var onClear: () -> Void = {}
     var onPutBack: () -> Void = {}
+    var onCopyAgain: () -> Void = {}
+    /// Put Back's row has the red dot the clipboard button's badge has: a list was just kept, and not yet put back.
+    var showsPutBackDot = false {
+        didSet { if showsPutBackDot != oldValue { apply() } }
+    }
     /// The item is to be copied or moved as the mode says from now on.
     var onSetMode: (String, ClipboardMode) -> Void = { _, _ in }
     /// The item keeps its own name, and the other of its name is pasted under another (Use This One Instead).
@@ -28,31 +35,45 @@ final class ClipboardMenuView: NSView {
     private let title = ClipboardMenuText(identifier: "clipboardPopover.title")
     private let hint = ClipboardMenuText(identifier: "clipboardPopover.hint")
     private let breakdown = ClipboardMenuText(identifier: "clipboardPopover.breakdown")
+    /// "Pastes in Browsey only", with why in its tooltip.
+    private let note = ClipboardMenuText(identifier: "clipboardPopover.note")
     private let list = ClipboardMenuList()
     private let pinned = ClipboardMenuHeadingRow(pinned: true)
     private let clear = ClipboardMenuClearRow()
     private let putBack = ClipboardMenuClearRow(identifier: "clipboardPopover.putBack")
+    private let copyAgain = ClipboardMenuClearRow(identifier: "clipboardPopover.copyAgain")
     private var rowViews: [Int: NSView] = [:]
 
     private static var padding: Double { DesignTokens.menu.padding }
     private static var border: Double { DesignTokens.menu.borderWidth }
 
-    init(summary: BrowseyFoundation.ClipboardSummary, pasteHint: String, putBackCount: Int? = nil) {
+    init(
+        summary: BrowseyFoundation.ClipboardSummary, pasteHint: String, putBackCount: Int? = nil,
+        offersCopyAgain: Bool = false
+    ) {
         self.summary = summary
         self.pasteHint = pasteHint
-        model = ClipboardMenuModel(items: summary.items, putBackCount: putBackCount)
+        model = ClipboardMenuModel(items: summary.items, putBackCount: putBackCount, offersCopyAgain: offersCopyAgain)
         super.init(frame: .zero)
         setAccessibilityElement(true)
         setAccessibilityRole(.menu)
         setAccessibilityLabel("Clipboard")
         setAccessibilityIdentifier("clipboardPopover")
-        for view in [title, hint, breakdown, list, pinned, clear, putBack] as [NSView] { addSubview(view) }
+        for view in [title, hint, breakdown, note, list, pinned, copyAgain, clear, putBack] as [NSView] {
+            addSubview(view)
+        }
+        note.passesPointer = false
+        note.toolTip = ClipboardTexts.onlyHereNoteTooltip
+        copyAgain.title = ClipboardTexts.copyAgainTitle
+        copyAgain.toolTip = ClipboardTexts.copyAgainTooltip
         list.onScroll = { [weak self] delta in self?.scroll(by: delta) }
         pinned.onScroll = { [weak self] delta in self?.scroll(by: delta) }
         clear.onHover = { [weak self] in self?.setActive(self?.model.clearIndex ?? -1) }
         clear.onClick = { [weak self] in self?.onClear() }
         putBack.onHover = { [weak self] in self?.setActive(self?.model.putBackIndex ?? -1) }
         putBack.onClick = { [weak self] in self?.onPutBack() }
+        copyAgain.onHover = { [weak self] in self?.setActive(self?.model.copyAgainIndex ?? -1) }
+        copyAgain.onClick = { [weak self] in self?.onCopyAgain() }
         model.opened()
         apply()
     }
@@ -64,9 +85,11 @@ final class ClipboardMenuView: NSView {
     // MARK: Contents
 
     /// The clipboard changed while the menu is open: the active row keeps its place.
-    func update(_ summary: BrowseyFoundation.ClipboardSummary, putBackCount: Int? = nil) {
+    func update(
+        _ summary: BrowseyFoundation.ClipboardSummary, putBackCount: Int? = nil, offersCopyAgain: Bool = false
+    ) {
         self.summary = summary
-        model.setItems(summary.items, putBackCount: putBackCount)
+        model.setItems(summary.items, putBackCount: putBackCount, offersCopyAgain: offersCopyAgain)
         let height = model.contentHeight - model.listHeight
         model.scrollTop = max(0, min(model.scrollTop, height))
         apply()
@@ -84,9 +107,16 @@ final class ClipboardMenuView: NSView {
         breakdown.set(
             details.joined(separator: " \u{B7} "), font: ChromeColors.font(size: DesignTokens.typeScale.small))
         breakdown.textColor = NSColor(palette.contextMenuShortcut)
+        note.isHidden = !model.offersCopyAgain
+        note.set(ClipboardTexts.onlyHereNote, font: ChromeColors.font(size: DesignTokens.typeScale.small))
+        note.textColor = NSColor(palette.contextMenuShortcut)
+        copyAgain.isHidden = !model.offersCopyAgain
+        copyAgain.isActive = model.activeIndex == model.copyAgainIndex
+        copyAgain.applyTheme(theme)
         clear.isActive = model.activeIndex == model.clearIndex
         clear.applyTheme(theme)
         putBack.isHidden = model.putBackCount == nil
+        putBack.showsDot = showsPutBackDot
         putBack.title = ClipboardTexts.putBackTitle(model.putBackCount ?? 0)
         putBack.isActive = model.activeIndex == model.putBackIndex
         putBack.applyTheme(theme)
@@ -100,6 +130,7 @@ final class ClipboardMenuView: NSView {
         let layout = ClipboardLayout.Menu.self
         var content = layout.headerPaddingHorizontal * 2 + title.textWidth + layout.headerGap + hint.textWidth
         if !breakdown.isHidden { content = max(content, layout.headerPaddingHorizontal * 2 + breakdown.textWidth) }
+        if !note.isHidden { content = max(content, layout.headerPaddingHorizontal * 2 + note.textWidth) }
         let font = ChromeColors.font(size: DesignTokens.typeScale.body)
         for item in summary.items {
             let name = ceil((item.name as NSString).size(withAttributes: [.font: font]).width)
@@ -110,6 +141,7 @@ final class ClipboardMenuView: NSView {
                     + (model.scrolls ? layout.scrollbarWidth : 0))
         }
         content = max(content, clear.naturalWidth)
+        if !copyAgain.isHidden { content = max(content, copyAgain.naturalWidth) }
         if !putBack.isHidden { content = max(content, putBack.naturalWidth) }
         let maxWidth = min(layout.maxWidth, viewportWidth - layout.viewportInset)
         let width = max(layout.minWidth, min(maxWidth, content + 2 * Self.padding + 2 * Self.border))
@@ -120,6 +152,7 @@ final class ClipboardMenuView: NSView {
         let layout = ClipboardLayout.Menu.self
         var height = 2 * layout.headerPaddingVertical + title.lineHeight
         if !breakdown.isHidden { height += breakdown.lineHeight + layout.breakdownPaddingBottom }
+        if !note.isHidden { height += note.lineHeight + layout.breakdownPaddingBottom }
         return height
     }
 
@@ -129,7 +162,12 @@ final class ClipboardMenuView: NSView {
 
     private var totalHeight: Double {
         2 * Self.padding + 2 * Self.border + headerHeight + 2 * separatorHeight + model.listHeight
-            + DesignTokens.menu.rowHeight * (model.putBackCount == nil ? 1 : 2)
+            + DesignTokens.menu.rowHeight * Double(footerRows)
+    }
+
+    /// The rows after the list: Clear Clipboard, with Copy Again for Other Apps and Put Back when they are offered.
+    private var footerRows: Int {
+        1 + (model.offersCopyAgain ? 1 : 0) + (model.putBackCount == nil ? 0 : 1)
     }
 
     // MARK: Layout and drawing
@@ -159,12 +197,21 @@ final class ClipboardMenuView: NSView {
                 x: inset, y: y, width: width, height: breakdown.lineHeight + layout.breakdownPaddingBottom)
             y += breakdown.lineHeight + layout.breakdownPaddingBottom
         }
+        if !note.isHidden {
+            note.leadingInset = layout.headerPaddingHorizontal
+            note.frame = NSRect(x: inset, y: y, width: width, height: note.lineHeight + layout.breakdownPaddingBottom)
+            y += note.lineHeight + layout.breakdownPaddingBottom
+        }
         y += separatorHeight
         list.frame = NSRect(x: inset, y: y, width: width, height: model.listHeight)
         list.scrolls = model.scrolls
         let pinnedWidth = width - (model.scrolls ? layout.scrollbarWidth : 0)
         pinned.frame = NSRect(x: inset, y: y, width: pinnedWidth, height: layout.rowHeight)
         y += model.listHeight + separatorHeight
+        if !copyAgain.isHidden {
+            copyAgain.frame = NSRect(x: inset, y: y, width: width, height: DesignTokens.menu.rowHeight)
+            y += DesignTokens.menu.rowHeight
+        }
         clear.frame = NSRect(x: inset, y: y, width: width, height: DesignTokens.menu.rowHeight)
         y += DesignTokens.menu.rowHeight
         putBack.frame = NSRect(x: inset, y: y, width: width, height: DesignTokens.menu.rowHeight)
@@ -227,6 +274,7 @@ final class ClipboardMenuView: NSView {
         list.scrollTop = model.scrollTop
         list.contentHeight = model.contentHeight
         list.needsDisplay = true
+        copyAgain.isActive = model.activeIndex == model.copyAgainIndex
         clear.isActive = model.activeIndex == model.clearIndex
         putBack.isActive = model.activeIndex == model.putBackIndex
     }
@@ -349,7 +397,10 @@ final class ClipboardMenuText: NSTextField {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    override func hitTest(_ point: NSPoint) -> NSView? { nil }
+    /// The pointer goes through to the menu, as for every text of it but one with a tooltip (the note).
+    var passesPointer = true
+
+    override func hitTest(_ point: NSPoint) -> NSView? { passesPointer ? nil : super.hitTest(point) }
 
     func set(_ text: String, font: NSFont) {
         stringValue = text
@@ -816,6 +867,17 @@ final class ClipboardMenuRemoveButton: NSView {
 /// The Clear Clipboard row, and the Put Back row under it.
 final class ClipboardMenuClearRow: NSView {
     private let label: ClipboardMenuText
+    /// The red dot at the row's end, as the system's badge on the clipboard button: Put Back's row has it, so the dot
+    /// on the button is found here.
+    var showsDot = false {
+        didSet {
+            needsDisplay = true
+            needsLayout = true
+        }
+    }
+    static let dotSide = 7.0
+    /// Between the title and the dot, at the least.
+    static let dotGap = 10.0
     var title = "Clear Clipboard" {
         didSet { setAccessibilityLabel(title) }
     }
@@ -850,20 +912,37 @@ final class ClipboardMenuClearRow: NSView {
 
     var naturalWidth: Double {
         ClipboardLayout.Menu.clearPaddingLeading + label.textWidth + DesignTokens.menu.rowPaddingTrailing
+            + (showsDot ? Self.dotGap + Self.dotSide : 0)
     }
 
     override func layout() {
         super.layout()
+        let room = showsDot ? Self.dotGap + Self.dotSide + DesignTokens.menu.rowPaddingTrailing : 0
         label.frame = NSRect(
             x: ClipboardLayout.Menu.clearPaddingLeading, y: (bounds.height - label.lineHeight) / 2,
-            width: max(0, bounds.width - ClipboardLayout.Menu.clearPaddingLeading), height: label.lineHeight)
+            width: max(0, bounds.width - ClipboardLayout.Menu.clearPaddingLeading - room), height: label.lineHeight)
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        guard isActive else { return }
-        let radius = DesignTokens.radii.control
-        NSColor(AppearanceModel.shared.theme.accent.solidButton).setFill()
-        NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+        if isActive {
+            let radius = DesignTokens.radii.control
+            NSColor(AppearanceModel.shared.theme.accent.solidButton).setFill()
+            NSBezierPath(roundedRect: bounds, xRadius: radius, yRadius: radius).fill()
+        }
+        guard showsDot else { return }
+        let side = Self.dotSide
+        let dot = NSRect(
+            x: bounds.maxX - DesignTokens.menu.rowPaddingTrailing - side, y: (bounds.height - side) / 2,
+            width: side, height: side)
+        NSColor.systemRed.setFill()
+        NSBezierPath(ovalIn: dot).fill()
+        // On the row's highlight, a ring of the title's color keeps it apart from the accent.
+        if isActive {
+            NSColor(AppearanceModel.shared.theme.accent.onSolid).setStroke()
+            let ring = NSBezierPath(ovalIn: dot.insetBy(dx: -0.75, dy: -0.75))
+            ring.lineWidth = 1.5
+            ring.stroke()
+        }
     }
 
     override func updateTrackingAreas() {

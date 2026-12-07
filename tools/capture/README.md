@@ -45,6 +45,11 @@ by a scratch scenario:
   drawn, watched every frame, and the rows gone; `wheelTree` (`{"step": "wheelTree", "by": 40}`) turns the wheel over
   it and says how far the rows moved; `pointerOffTree` takes the pointer off it and says how far the selected row
   moved as the tree tidied, at worst and frame by frame as drawn.
+- The run has a system's clipboard of its own, emptied as it starts, so a scene that copies leaves this Mac's alone.
+  `{"step": "systemClipboard", "action": "files", "paths": ["/…/a.txt"]}` copies files on it as Finder would, `"text"`
+  with `"text"` copies text, `"clear"` empties it, `"look"` has Browsey look at it as it does on becoming the active app,
+  and `"read"` changes nothing; each says in its message what the system's clipboard holds and what Browsey's does
+  ("system: a.txt · Browsey: 1 to copy (a.txt) · only here · put back 2").
 - Pictures, and Screen Recording for them: below.
 - No before and after pictures for the owner, and no waiting for a look to be approved: look, say in the report what was
   checked and anything that seems off, and commit.

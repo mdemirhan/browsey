@@ -377,6 +377,16 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         ExplorerServices.installed = ExplorerServices(
             directoryService: directoryService, iconStore: iconStore, clipboard: windows.clipboard,
             preferences: preferenceChannel, folderViews: folderViews)
+        // Copy, Cut and Paste of files go through the system's clipboard, so other apps paste what Browsey copies and
+        // Browsey pastes what they copy.
+        let systemClipboard = SystemClipboard.appPasteboard
+        #if DEBUG
+            // A scenario's own clipboard starts empty, so what one scene copied isn't taken in by the next.
+            if systemClipboard.name.rawValue == SystemClipboard.scenarioPasteboardName {
+                systemClipboard.clearContents()
+            }
+        #endif
+        windows.clipboard.system = SystemFileClipboard(pasteboard: systemClipboard)
         // The sidebar lists a disk image's disk as soon as it is mounted, rather than when the disks' watcher settles.
         // An image being opened is listed in the Activity list, whose Stop ends it: one on a share that stopped
         // answering would otherwise hold it for good.
@@ -426,6 +436,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         quit.hooks.shutDown = { [weak self] in
             // The running operation stops (not Empty Trash), waited for up to 15 s; the folder sizes stop measuring.
             await self?.writeOperations?.shutDown()
+            // What was just copied reaches the system's clipboard, so other apps paste it after the quit; waited for
+            // up to 3 s, a write of tens of thousands of files taking seconds.
+            await self?.explorerWindows?.clipboard.system?.settled(within: .seconds(3))
             self?.folderWatches?.stopAll()
             // No search goes on walking the disk while the app quits.
             SearchRuntime.shared.close()

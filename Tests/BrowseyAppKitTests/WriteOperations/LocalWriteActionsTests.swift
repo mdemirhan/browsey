@@ -762,12 +762,14 @@ private final class Fixture {
         await fixture.close()
     }
 
-    @Test func filesCopiedInAnotherAppAreOnlyToldOf() async throws {
+    /// Files on the clipboard are Paste's: the toast says so, and nothing is written.
+    @Test func filesOnTheClipboardPointToPaste() async throws {
         let fixture = try Fixture()
         fixture.pasteboard.clearContents()
         fixture.pasteboard.writeObjects([URL(fileURLWithPath: fixture.path("Share")) as NSURL])
         #expect(await Self.paste(fixture) == .cancelled)
-        #expect(fixture.toasts == [PasteAsFile.filesTitle])
+        // No window here, so no key to name.
+        #expect(fixture.toasts == [PasteAsFile.filesTitle(pasteKey: nil)])
         #expect(fixture.ends.isEmpty)
         await fixture.close()
     }

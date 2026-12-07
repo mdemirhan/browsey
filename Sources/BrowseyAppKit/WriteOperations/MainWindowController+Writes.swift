@@ -62,20 +62,30 @@ extension MainWindowController {
         case .cutSelection, .editCut:
             actions.putOnClipboard(.cut, paths: clipboardSourcePaths, entries: clipboardSourceEntries)
         case .addToCopied, .addToCut:
-            addToClipboard(
-                command == .addToCut ? .cut : .copy, paths: clipboardSourcePaths, entries: clipboardSourceEntries)
+            // Added to what was copied last, in any app: files copied in Finder are taken in first.
+            let mode: ClipboardMode = command == .addToCut ? .cut : .copy
+            let paths = clipboardSourcePaths
+            let entries = clipboardSourceEntries
+            afterLookingAtSystemClipboard { [weak self] in
+                self?.addToClipboard(mode, paths: paths, entries: entries)
+            }
         case .removeFromClipboard:
             removeFromClipboard(clipboardSourcePaths)
         case .pasteSelection, .editPaste, .moveItemsHere:
             // Pastes into the folder on screen from the keyboard or menu bar, whatever is selected; never into
             // search results or the Trash. Move Items Here moves every item, as Finder's does after Copy.
+            // What was copied last is pasted, in any app: files copied in Finder are taken in first.
             // With nothing on the clipboard, or nowhere to paste, the key beeps, as a key that can't act does.
-            guard let destination = pasteDestinationPath, !services.clipboard.contents.sourcePaths.isEmpty else {
-                NSSound.beep()
-                return true
-            }
             let moveAll = command == .moveItemsHere
-            Task { await actions.pasteFromClipboard(into: destination, moveAll: moveAll) }
+            afterLookingAtSystemClipboard { [weak self] in
+                guard let self, let destination = pasteDestinationPath,
+                    !services.clipboard.contents.sourcePaths.isEmpty
+                else {
+                    NSSound.beep()
+                    return
+                }
+                Task { await actions.pasteFromClipboard(into: destination, moveAll: moveAll) }
+            }
         case .duplicateSelection:
             let paths = selectedPaths
             guard !paths.isEmpty else { return true }

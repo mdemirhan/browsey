@@ -22,6 +22,8 @@ public enum ClipboardMenuKeyResult: Equatable, Sendable {
     case remove(String)
     case clear
     case putBack
+    /// Copy Again for Other Apps: the list goes on the system's clipboard again.
+    case copyAgain
 }
 
 /// The keys of the menu.
@@ -35,20 +37,26 @@ public struct ClipboardMenuModel: Equatable, Sendable {
     public private(set) var rows: [ClipboardMenuRow] = []
     /// The items in the order the list shows them, which the arrow keys go through.
     public private(set) var orderedItems: [ClipboardItem] = []
-    /// The row the keys are on: an item's index, `clearIndex` for Clear Clipboard, `putBackIndex` for Put Back, -1
-    /// for none.
+    /// The row the keys are on: an item's index, `copyAgainIndex` for Copy Again for Other Apps, `clearIndex` for Clear
+    /// Clipboard, `putBackIndex` for Put Back, -1 for none.
     public var activeIndex = -1
     /// How far the list is scrolled.
     public var scrollTop = 0.0
     /// A clipboard built with Add that a Copy or Cut replaced can be put back: how many items it held, or nil.
     public private(set) var putBackCount: Int?
+    /// Something other than files was copied since Browsey's list was last on the system's clipboard: other apps paste
+    /// that, and Copy Again for Other Apps puts the list there again.
+    public private(set) var offersCopyAgain = false
 
-    public init(items: [ClipboardItem] = [], putBackCount: Int? = nil) {
-        setItems(items, putBackCount: putBackCount)
+    public init(items: [ClipboardItem] = [], putBackCount: Int? = nil, offersCopyAgain: Bool = false) {
+        setItems(items, putBackCount: putBackCount, offersCopyAgain: offersCopyAgain)
     }
 
-    /// Clear Clipboard's index, after the last item.
-    public var clearIndex: Int { orderedItems.count }
+    /// Copy Again for Other Apps' index, after the last item, while it is offered.
+    public var copyAgainIndex: Int? { offersCopyAgain ? orderedItems.count : nil }
+
+    /// Clear Clipboard's index, after the last item and Copy Again for Other Apps.
+    public var clearIndex: Int { orderedItems.count + (offersCopyAgain ? 1 : 0) }
 
     /// Put Back's index, after Clear Clipboard, while there is one to put back.
     public var putBackIndex: Int? { putBackCount == nil ? nil : clearIndex + 1 }
@@ -64,10 +72,9 @@ public struct ClipboardMenuModel: Equatable, Sendable {
     /// own mark, and the parts' counts say what ⌘V will do: an item that went to the other part as it was clicked put
     /// another under the pointer, and a second click, to switch it back, switched that one. The list is in its parts
     /// again the next time it opens.
-    public mutating func setItems(_ items: [ClipboardItem], putBackCount: Int? = nil) {
+    public mutating func setItems(_ items: [ClipboardItem], putBackCount: Int? = nil, offersCopyAgain: Bool = false) {
         if keepPlaces(items) {
-            self.putBackCount = putBackCount
-            if activeIndex > lastIndex { activeIndex = lastIndex }
+            setRows(putBackCount: putBackCount, offersCopyAgain: offersCopyAgain)
             return
         }
         var rows: [ClipboardMenuRow] = []
@@ -92,7 +99,24 @@ public struct ClipboardMenuModel: Equatable, Sendable {
         }
         self.rows = rows
         orderedItems = ordered
+        setRows(putBackCount: putBackCount, offersCopyAgain: offersCopyAgain)
+    }
+
+    /// The rows after the items. One that comes or goes before the row the keys are on moves it with that row, so the
+    /// keys stay on the row they were on (Clear Clipboard stays Clear Clipboard as Copy Again comes or goes). When the
+    /// row the keys are on is the one that goes, they are on none: a second Return then does nothing, where it would
+    /// have cleared the clipboard from the row that took its place.
+    private mutating func setRows(putBackCount: Int?, offersCopyAgain: Bool) {
+        let items = orderedItems.count
+        if offersCopyAgain != self.offersCopyAgain, activeIndex >= items {
+            if self.offersCopyAgain, activeIndex == items {
+                activeIndex = -1
+            } else {
+                activeIndex += offersCopyAgain ? 1 : -1
+            }
+        }
         self.putBackCount = putBackCount
+        self.offersCopyAgain = offersCopyAgain
         if activeIndex > lastIndex { activeIndex = lastIndex }
     }
 
@@ -186,7 +210,9 @@ public struct ClipboardMenuModel: Equatable, Sendable {
     /// Brings the active row into view, as the keys do (the pointer never scrolls the list). The pinned heading
     /// covers one row.
     public mutating func revealActiveRow() {
-        guard activeIndex >= 0, activeIndex < clearIndex, let row = rowIndex(ofItem: activeIndex) else { return }
+        guard activeIndex >= 0, activeIndex < orderedItems.count, let row = rowIndex(ofItem: activeIndex) else {
+            return
+        }
         let height = ClipboardLayout.Menu.rowHeight
         let top = Double(row - 1) * height
         let bottom = Double(row + 1) * height
@@ -214,6 +240,7 @@ public struct ClipboardMenuModel: Equatable, Sendable {
             revealActiveRow()
             return .handled
         case .enter, .space:
+            if activeIndex == copyAgainIndex { return .copyAgain }
             if activeIndex == clearIndex { return .clear }
             if activeIndex == putBackIndex { return .putBack }
             if orderedItems.indices.contains(activeIndex) { return .reveal(orderedItems[activeIndex].path) }

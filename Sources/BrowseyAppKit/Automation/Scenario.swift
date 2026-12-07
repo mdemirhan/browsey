@@ -97,6 +97,11 @@
             case picture(
                 action: String, at: CGPoint, to: CGPoint?, count: Int, item: String?, modifiers: [String],
                 milliseconds: Int, ofShown: Bool)
+            /// The run's system's clipboard, as another app would use it: "files" copies `paths` (absolute, or from
+            /// `~`), as Finder's copy does; "text" copies `text`; "clear" empties it; "look" has Browsey look at it, as
+            /// it does when it becomes the active app; "read" changes nothing. The message says what the system's
+            /// clipboard holds and what Browsey's does.
+            case systemClipboard(action: String, paths: [String], text: String?)
 
             /// The step's name as written in the file.
             var kind: String {
@@ -130,6 +135,7 @@
                 case .treeState: "treeState"
                 case .viewerOpening: "viewerOpening"
                 case .picture: "picture"
+                case .systemClipboard: "systemClipboard"
                 }
             }
         }
@@ -280,6 +286,16 @@
                 return .snapshot(name: try string("name"))
             case "rootTree":
                 return .rootTree(path: try string("path"))
+            case "systemClipboard":
+                let action = try string("action")
+                guard ["files", "text", "clear", "look", "read"].contains(action) else {
+                    throw fail("\"action\" is files, text, clear, look or read")
+                }
+                let paths = step["paths"] as? [String] ?? []
+                if action == "files", paths.isEmpty { throw fail("\"files\" needs \"paths\"") }
+                let text = step["text"] as? String
+                if action == "text", text == nil { throw fail("\"text\" needs \"text\"") }
+                return .systemClipboard(action: action, paths: paths, text: text)
             case "paneSplit":
                 return .paneSplit(share: try number("share"))
             case "windowShot":

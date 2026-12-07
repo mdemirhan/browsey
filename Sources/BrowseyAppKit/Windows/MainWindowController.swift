@@ -2839,7 +2839,7 @@ extension MainWindowController: ExplorerWindowContext {
             listShowsItems: !content.entryPaths.isEmpty,
             hasSelectedEntry: !entries.isEmpty,
             selectedTreeTargetPath: sidebar.selectedTreeTargetPath,
-            clipboardHasItems: services.clipboard.contents.hasItems,
+            clipboardHasItems: services.clipboard.contents.hasItems || services.clipboard.mayHaveFilesToTakeIn,
             selectionOnClipboard: services.clipboard.contents.holdsAny(of: clipboardSourcePaths),
             pasteDestinationPath: pasteDestinationPath,
             isSearchMode: searchRootPath != nil, openItemLimit: preferences.openItemLimit,

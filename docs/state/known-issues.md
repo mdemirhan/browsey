@@ -16,13 +16,13 @@ That leaves some folders different from Finder:
 - **Changes inside a folder**: the icon changes when the folder around it is next read, not as they happen.
 - **The tree, Info for the current folder and the clipboard list**: these don't know the count, so every plain folder has the sheet.
 
-## Copy, Cut and Paste of files stay inside Browsey
+## Files copied in other apps, on a macOS that asks first
 
-Browsey keeps the files you copy or cut on a clipboard of its own, by design: the one the toolbar's clipboard button lists.
-So files copied or cut in Browsey can't be pasted in Finder or other apps, and files copied in Finder or another app can't be pasted in Browsey.
-Drag them between apps instead.
-Copy Path puts the paths on the system's clipboard as text, and text in fields is copied and pasted as anywhere else.
-An image or text copied in another app can be saved as a new file with Edit ▸ Paste as File (⇧⌘V), and the image or text of a file put on the system's clipboard with Edit ▸ Copy Contents (⇧⌘C).
+Files copied in Finder or another app are taken in only where macOS lets Browsey read the clipboard without asking, as macOS 27.2.1 does.
+On a macOS that asks first, or where Browsey isn't allowed, they are left as copied text is: Browsey's list stays and ⌘V pastes it, and Browsey's own copies still go out to other apps.
+Showing such files on the clipboard button before they are read, and reading them only on Paste, the Adds or the list, waits until such a macOS can be tried ("The system's clipboard keeps in step with the app's" in [decisions/file-operations.md](../decisions/file-operations.md)).
+
+## Paste as File and Copy Contents
 
 Paste as File leaves two things for later:
 

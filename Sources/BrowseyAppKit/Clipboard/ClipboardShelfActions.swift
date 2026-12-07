@@ -71,7 +71,8 @@ extension MainWindowController {
         // A sidecar is moved only with every picture of its, copied while one stays.
         let next = settlingSidecarIntents(added, of: paths, at: stamp)
         if next != current {
-            clipboard.set(next, from: windowID)
+            // An Add puts files on the clipboard, as a Copy does: other apps paste the list as it is now.
+            clipboard.set(next, from: windowID, systemWrite: .always)
             clipboardChanged()
         }
         if let message = ClipboardTexts.addMessage(report, clipboard: next) {

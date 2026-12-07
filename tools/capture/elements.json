@@ -337,6 +337,8 @@
     "clipboard popover remove button": {"swift": "clipboardPopover.item.remove"},
     "clipboard popover clear": {"swift": "clipboardPopover.clear"},
     "clipboard popover put back": {"swift": "clipboardPopover.putBack"},
+    "clipboard popover copy again": {"swift": "clipboardPopover.copyAgain"},
+    "clipboard popover note": {"swift": "clipboardPopover.note"},
     "clipboard popover section": {"swift": "clipboardPopover.section"},
     "clipboard popover item mark": {"swift": "clipboardPopover.item.mark"},
     "clipboard popover item note": {"swift": "clipboardPopover.item.note"},

@@ -1,4 +1,4 @@
-import AppKit
+@preconcurrency import AppKit
 import BrowseyFoundation
 import BrowseyOperations
 
@@ -29,6 +29,11 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
     private var clipboardCut = false
     /// What the clipboard button says.
     private var clipboardSummary: BrowseyFoundation.ClipboardSummary?
+    /// How many items the clipboard that can be put back holds, or nil.
+    private var clipboardPutBackCount: Int?
+    /// The clipboard button's badge while a clipboard can be put back: the system's dot, drawn by macOS outside the
+    /// glass.
+    static var putBackBadge: NSItemBadge { .indicator }
     private var observation: ExplorerWindowObservation?
     private var identifiersObservation: NSKeyValueObservation?
     private var sheetObservers: [NSObjectProtocol] = []
@@ -311,9 +316,11 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
         guard let context else { return }
         savedItems = ToolbarItems.sanitizeTopItems(
             .array(context.preferences.topToolbarItems.map { .string($0.rawValue) }))
-        clipboardSummary = ClipboardRules.describe(context.services.clipboard.contents)
+        let clipboard = context.services.clipboard
+        clipboardSummary = ClipboardRules.describe(clipboard.contents)
         clipboardCount = clipboardSummary?.count ?? 0
         clipboardCut = clipboardSummary?.mode == .cut
+        clipboardPutBackCount = clipboard.offersPutBack ? clipboard.previous?.picks.count : nil
         applySavedOrder()
         refreshStates()
     }
@@ -410,10 +417,18 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
                     } else {
                         clipboard.set(count: clipboardCount, cut: clipboardCut)
                     }
-                    // The title is the label ("notes.md copied", "3 items copied"); the name says how many.
-                    button.tooltip = clipboardSummary?.label ?? ""
-                    if let summary = clipboardSummary { button.setAccessibilityLabel(summary.accessibilityLabel) }
                 }
+                // The system's badge while a clipboard can be put back: it draws it outside the glass, beside other
+                // buttons and in a toolbar of any order.
+                let badge: NSItemBadge? = clipboardPutBackCount == nil ? nil : Self.putBackBadge
+                if item.badge != badge { item.badge = badge }
+                // The title is the label ("notes.md copied", "3 items copied"); the name says how many. A clipboard
+                // that can be put back is said under it.
+                let label = clipboardSummary?.label ?? ""
+                button.tooltip =
+                    clipboardPutBackCount.map { [label, ClipboardTexts.putBackTooltip($0)] }
+                    .map { $0.filter { !$0.isEmpty }.joined(separator: "\n") } ?? label
+                if let summary = clipboardSummary { button.setAccessibilityLabel(summary.accessibilityLabel) }
                 // Only while something is copied, or the toolbar is being customized: it can then be moved, put beside
                 // other buttons or taken off like any other.
                 let hidden = clipboardCount == 0 && !showsHiddenButtons

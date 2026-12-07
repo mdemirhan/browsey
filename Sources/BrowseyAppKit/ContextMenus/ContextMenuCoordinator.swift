@@ -17,7 +17,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         await SystemActions.setDefaultApplication(applicationPath: $0, contentType: $1)
     }
     /// Where Copy Path puts the paths; tests give it a private pasteboard.
-    var pasteboard: NSPasteboard = .general
+    var pasteboard: NSPasteboard = SystemClipboard.appPasteboard
     /// A file operation chosen in a menu (cut, copy, paste, move, rename, duplicate, new folder, trash, delete
     /// immediately, empty trash). The window carries it out for what the menu acts on.
     var fileOperation: (ContextMenuActionID, ContextMenuSubject) -> Void = { _, _ in }
@@ -168,6 +168,8 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         for subject: ContextMenuSubject, hidden: Set<ContextMenuActionID>,
         keyShown: ((ShortcutCommandID) -> Bool)?
     ) -> ContextMenuSession? {
+        // What another app copied is taken in behind the menu, for the button and the marks; its Paste looks first.
+        if tab.services.clipboard.hasUnlookedChange { tab.services.clipboard.lookRequested() }
         var world = ContextMenuWorld(
             homePath: home, currentPath: tab.shownFolderPath, isSearchMode: tab.searchRootPath != nil,
             favoritePaths: tab.sidebarController.model.favorites.map(\.path),
@@ -232,10 +234,12 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     /// A file operation is running, in this window or another: asked of the window each time, so a tab opened while
     /// one runs knows it too.
     var isWriteOperationLocked: Bool { tab.isWriteLocked }
-    /// Something is on the clipboard.
+    /// The clipboard holds items, or the system's clipboard holds files a look would take in: a right-click on a
+    /// window of an app not in front opens its menu without Browsey becoming active, so it hasn't looked yet. Paste
+    /// looks first.
     var clipboardHasItems: Bool {
-        if case .ready = tab.services.clipboard.contents { return true }
-        return false
+        let clipboard = tab.services.clipboard
+        return clipboard.contents.hasItems || clipboard.mayHaveFilesToTakeIn
     }
 
     // MARK: ContextMenuResponder

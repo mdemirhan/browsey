@@ -230,9 +230,31 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     Conflicts with what is already in the folder pasted into stay in the paste's review.
   - **An item switched in the open list stays on its row**, with its new mark, and the list is in its parts again the next time it opens, so a second click doesn't switch another item.
   - Show Clipboard has no key to begin with (⌃⌘V until 2026-12-04, the owner): the toolbar's button opens the list, and Settings → Shortcuts can give it one.
+- **The system's clipboard keeps in step with the app's** (the owner, 2026-12-08; [records/system-clipboard.md](../records/system-clipboard.md), which has every case and what was weighed).
+  Three promises: files copied in any app paste in any other; the clipboard button shows what ⌘V pastes; copying text or a picture never takes files off the clipboard.
+  - **What puts files on the clipboard always writes the system's**: Copy, Cut, the Adds, Put Back and Copy Again for Other Apps write every item's address, a folder's ending in a slash, and their names as text, as Finder writes a copy (`SystemFileClipboard.write`).
+    What only tidies the list (an item taken off, followed to where it went, Clear, a paste that used it up) writes only while the system's clipboard still holds the list, by its change count, and only when its files change: it never writes over something copied elsewhere since. A switch between copy and cut writes nothing.
+    Writes run off the main thread, in the order asked for (an item per file: 10,000 took 0.3 s on the main thread), and one another app's copy came ahead of leaves that copy; reading another app's files is off the main thread too.
+  - **Cut items are written too**: Finder has no cut for files, so ⌘V there copies them and ⌥⌘V moves them; one Finder moves leaves the list by "Each cut item follows its own rule".
+    Every item on the list is written, a shared sidecar to be copied (as a picture of it stays) among them, so Finder's ⌘V copies it with its picture; Finder's ⌥⌘V would move it too, as Finder can't copy one item and move another. Left for the owner's choice: leaving such sidecars off the system's clipboard, as a drag out does, which would keep Finder's ⌥⌘V from taking one from its RAW but leave it out of Finder's ⌘V.
+    Not writing them would leave something older for Finder to paste, and clearing the clipboard would dim its Paste with no reason given; a copy keeps the original.
+  - **Files another app copied take the place of the list, as copies, as a Copy would**: Browsey looks when it becomes the active app, when the menu bar or a right-click menu opens, and before Paste, Move Items Here, the Adds and the list, never in the background; a command waits for a look under way. The menus offer Paste for files a look would take in, from the clipboard's kinds, before the look ends.
+    A folder and an item inside it keep the folder; two of one name are kept as Keep Both, nothing asked; their marks don't flash; a list built with Add is kept for Put Back, and the toast says so ("3 items copied in another app replaced the 7 you gathered", with Put Back).
+    What Browsey copied before a quit is taken in after a relaunch as copies, never as a cut. Files that aren't there are not taken in.
+  - **Text, a picture or nothing copied leaves the list**: ⌘V still pastes it, and its list then says "Pastes in Browsey only" (its tooltip "You copied something after these."), with Copy Again for Other Apps above Clear Clipboard (its tooltip "Finder and other apps will paste these items."), which writes the list again.
+    Its words are the owner's ("Copy Again for Other Apps"); not "Copy to System Pasteboard", a developer's word that says there are two clipboards.
+  - **While Put Back is there, the clipboard button has the system's badge** (`NSToolbarItem.badge`, its dot), and its tooltip says how ("Put back the 7 items before from the list").
+    macOS draws it outside the toolbar's glass, in its own red, right beside other buttons in a toolbar of any order.
+    Put Back's row in the list has the same red dot at its end (the owner), so the dot on the button is found there.
+    Put Back clears both (the owner): the batch came back, though the list it replaced can still be put back in turn from the footer, without a dot.
+    Not chosen: a mark of the app's own (the glass clips everything inside the button to its shape, and its arrow was Undo's icon); the counts swapping as they change (the owner: no animation); another icon for the button (it already says copy, cut or both).
+  - **Where macOS would ask before Browsey reads the clipboard, or refuses** (`accessBehavior` other than `.alwaysAllow`; macOS 27.2.1 asks nothing), files copied elsewhere are left as text is, and the list stays: the button never shows files ⌘V can't paste. Going out works either way.
+    Showing such files before they are read, and reading them only when asked, is left until a macOS that asks can be tried (the owner, 2026-12-08): known-issues.md.
+  - **No setting** (the owner, 2026-12-07): every case follows the same three promises, and a switch to keep the clipboards apart would bring back the friction this removes. A setting on by default, to turn off if macOS asks before every read, was turned down: macOS's own Allow ends the question.
+  - **A scenario run uses a clipboard of its own** (`SystemClipboard.appPasteboard`), emptied as it starts, so the guide's scenes that copy and cut leave this Mac's clipboard alone. Tests give one of their own or none.
 - **Paste as File saves the image or text on the system's clipboard as a new file** (⇧⌘V) in the folder on screen, named "Pasted Image.png" or "Pasted Text.txt" and opened for naming;
   Undo moves it to the Trash.
-  It is the only command that reads the system's clipboard.
+  Files there, copied in Browsey or another app, are Paste's: a toast says so with Paste's key ("Use ⌘V to paste copied files"), and nothing is written.
   - **Not ⌥⌘V**, Finder's Move Item Here: pressed after ⌘C out of habit, it would write whatever the system's clipboard held.
   - **Plain text wins over an image**, as a copy from a document carries a picture of it too, unless the text is only an address (a browser's Copy Image) or only white space.
   - **An image keeps the bytes it was copied as** (PNG, JPEG, HEIC, GIF), the first in the clipboard's order;
@@ -240,7 +262,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     Text is written as plain UTF-8.
     No settings: forcing PNG makes photos several times larger, and forcing JPEG blurs screenshots' text and drops transparency.
   - **Nothing is asked first**, as the file is new and can be undone, except before writing what a password manager marked as private (`org.nspasteboard.ConcealedType`): Cancel is the default there.
-    Files copied in another app are refused with a toast, never written as their icon or name.
+    Files on the clipboard are never written as their names: the toast points to Paste.
   - **A folder's right-click menu writes into that folder** (the owner, 2026-12-02): "Paste Image as File into Folder" (or Text) sits under its Paste into Folder, for one folder of the list, a tree row or a favorite, and is left out where Paste into Folder is (search results, the Trash, an alias or a package).
     ⇧⌘V still writes into the folder on screen whatever is selected, as ⌘V pastes there: a folder is often selected only because the arrow keys passed it, and the key would put the file where it can't be seen.
     So the folder's item shows no key.

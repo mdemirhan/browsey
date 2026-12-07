@@ -27,7 +27,7 @@ navTitle: Copying & Moving
 <p><kbd>⌘C</kbd> copies, <kbd>⌘X</kbd> cuts and <kbd>⌘V</kbd> pastes, as you'd expect for text. Cut items are marked with scissors until you paste them, and the Clipboard button in the toolbar lists what's waiting.</p>
 <shot name="cut-paste" alt="Four JavaScript files cut with Command-X, marked with scissors, and the toolbar's clipboard popover listing them" caption="Cut files stay marked, and the Clipboard button lists them."></shot>
 
-<aside class="note"><p><strong>Why Browsey has its own clipboard for files.</strong> The Mac's clipboard has no idea of “cut”. Browsey's own knows what was cut and what was copied, and lets you gather files from many folders. To move files between Browsey and other apps, drag them.</p></aside>
+<aside class="note"><p><strong>Works with the Mac's clipboard.</strong> Files you copy or cut in Browsey paste in Finder and other apps, and files copied there paste here. Browsey also knows what was cut and lets you gather files from many folders, which the Mac's clipboard can't.</p></aside>
 
 <h2 id="gather">Gather files from many folders</h2>
 <p>Collect files from all over the disk, then paste them in one go:</p>
@@ -44,7 +44,10 @@ navTitle: Copying & Moving
 </clip>
 <p>The Clipboard button's list lets you switch an item between cut and copied, or take it off. <kbd>⌥⌘V</kbd> (<em>Move Items Here</em>) moves everything on the clipboard.</p>
 
-<h2>With other apps</h2>
+<h2 id="with-other-apps">With other apps</h2>
+<p><kbd>⌘C</kbd> and <kbd>⌘V</kbd> work between Browsey and any other app. Files copied in Finder paste here with <kbd>⌘V</kbd> as copies, and <kbd>⌥⌘V</kbd> moves them, as in Finder. Finder has no cut for files, so files you cut in Browsey are copied when you paste them in Finder; <kbd>⌥⌘V</kbd> there moves them.</p>
+<p>Copying text or a picture somewhere else never takes your files off Browsey's clipboard: <kbd>⌘V</kbd> still pastes them here. Other apps paste what you copied last, and the Clipboard button's list says <em>Pastes in Browsey only</em>, with <strong>Copy Again for Other Apps</strong> to hand your files back to them.</p>
+<p>If a copy, in Browsey or another app, replaces a batch you gathered, the toast offers <strong>Put Back</strong>, and a red dot on the Clipboard button, and on <strong>Put Back</strong> in its list, stays until you bring the batch back.</p>
 <table class="wrap">
   <thead><tr><th>Keys</th><th>What they do</th></tr></thead>
   <tbody>

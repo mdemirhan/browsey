@@ -367,6 +367,29 @@ extension ClipboardTexts {
 
     public static let putBackButton = "Put Back"
 
+    /// The toast when files copied in another app replaced a clipboard built with Add, which Put Back brings back: "3
+    /// items copied in another app replaced the 7 you gathered".
+    public static func takenInMessage(count taken: Int, replaced: Int) -> String {
+        let gathered = replaced == 1 ? "the item you gathered" : "the \(FormatLocale.count(replaced)) you gathered"
+        return "\(count(taken)) copied in another app replaced \(gathered)"
+    }
+
+    /// The clipboard button's tooltip while a clipboard can be put back, under what it holds.
+    public static func putBackTooltip(_ count: Int) -> String {
+        count == 1
+            ? "Put back the item before from the list"
+            : "Put back the \(FormatLocale.count(count)) items before from the list"
+    }
+
+    /// The note under the list's header once something other than files was copied after the list was last on the
+    /// system's clipboard, and its tooltip, which says why.
+    public static let onlyHereNote = "Pastes in Browsey only"
+    public static let onlyHereNoteTooltip = "You copied something after these."
+
+    /// The list's row that puts the list on the system's clipboard again, and its tooltip.
+    public static let copyAgainTitle = "Copy Again for Other Apps"
+    public static let copyAgainTooltip = "Finder and other apps will paste these items."
+
     /// The toast of a Put Back.
     public static func putBackMessage(_ clipboard: CopyPasteClipboard) -> String {
         "Put back \(count(clipboard.picks.count)) on the clipboard"

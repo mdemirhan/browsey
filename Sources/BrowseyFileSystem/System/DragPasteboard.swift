@@ -34,13 +34,29 @@ public enum DragPasteboard {
         let changeCount = pasteboard.changeCount
         let urls =
             pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        return DragPasteboardContents(changeCount: changeCount, paths: paths(of: urls))
+    }
+
+    /// The files `urls` name, each once, in order: Finder's file references (`file:///.file/id=…`) as their paths,
+    /// which asks the disk, and anything but a file's address left out.
+    static func paths(of urls: [URL]) -> [String] {
         var seen = Set<DiskPath>()
         var paths: [String] = []
-        for url in urls {
+        for url in urls where url.isFileURL {
             let path = (url as NSURL).filePathURL.flatMap { DiskPath(urlSpelling: $0)?.string } ?? ""
             if !path.isEmpty, seen.insert(DiskPath(path)).inserted { paths.append(path) }
         }
-        return DragPasteboardContents(changeCount: changeCount, paths: paths)
+        return paths
+    }
+
+    /// The files a clipboard's items name, from the addresses read off them (`public.file-url`), or where there are
+    /// none, from the list of paths older apps write (`NSFilenamesPboardType`): each once, in order, a path as its
+    /// address spells it (`draggedIn` respells it as the disk has it). A file reference asks the disk, so this runs off
+    /// the main thread.
+    public static func paths(fileURLStrings: [String], legacyPaths: [String]) -> [String] {
+        if !fileURLStrings.isEmpty { return paths(of: fileURLStrings.compactMap(URL.init(string:))) }
+        var seen = Set<DiskPath>()
+        return legacyPaths.filter { $0.utf16.first == 0x2F && seen.insert(DiskPath($0)).inserted }
     }
 
     /// How a path is on disk, for `draggedIn`: whether it is a link, a folder, and for a link what it points to.

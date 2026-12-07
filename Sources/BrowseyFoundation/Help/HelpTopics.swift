@@ -371,7 +371,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Copy, cut, paste",
                             description:
-                                "Paste and New Folder go into the folder on screen; right-click another folder to paste into it. The clipboard for files is Browsey’s own: drag files to other apps."
+                                "Paste and New Folder go into the folder on screen; right-click another folder to paste into it."
                         ),
                         HelpRow(
                             label: "Gather from several folders",
@@ -421,6 +421,16 @@ extension HelpContent {
                 HelpSection(
                     title: "To and from other apps", guide: "copy-and-move.html#with-other-apps",
                     rows: [
+                        HelpRow(
+                            label: "Files",
+                            description:
+                                "Files copied here paste in Finder and other apps, and files copied there paste here, as copies; {moveItemsHere} moves them. Finder has no cut, so it copies what you cut here."
+                        ),
+                        HelpRow(
+                            label: "Text in between",
+                            description:
+                                "Copying text or a picture leaves your files on the clipboard: Paste still pastes them here. The Clipboard button’s list then offers to copy them again for other apps."
+                        ),
                         HelpRow(
                             label: "Image or text as a file",
                             description:

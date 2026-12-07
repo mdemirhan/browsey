@@ -316,6 +316,9 @@
                 sidebar.rootTree(at: path)
                 try? await Task.sleep(for: .milliseconds(300))
                 return Outcome(.ok)
+            case .systemClipboard(let action, let paths, let text):
+                guard let controller = currentController else { return Outcome(.failed, "no explorer window") }
+                return await systemClipboard(action, paths: paths, text: text, controller: controller)
             case .paneSplit(let share):
                 guard let controller = currentController else { return Outcome(.failed, "no explorer window") }
                 controller.workspace.setPaneSplit(share)

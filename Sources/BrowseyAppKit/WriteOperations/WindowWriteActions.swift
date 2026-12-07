@@ -562,7 +562,7 @@ final class WindowWriteActions {
     func pasteAsFile(in folder: String, from clipboard: SystemClipboard) async -> CopyLikeOutcome {
         let contents = await clipboard.read()
         if contents.choice == .files {
-            dialogs.toast(PasteAsFile.filesTitle, PasteAsFile.filesMessage, window)
+            dialogs.toast(PasteAsFile.filesTitle(pasteKey: tab?.pasteKeyLabel), nil, window)
             return .cancelled
         }
         guard let name = PasteAsFile.fileName(contents.choice), var data = contents.data else {
