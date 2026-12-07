@@ -891,7 +891,12 @@ final class PictureLoader {
             let job = next
             running.append(job)
             let work = work
-            let urgent = !job.ahead || !running.contains { $0.id != job.id && $0.ahead }
+            // A RAW's rendering, which takes the one turn for that, runs as soon as the file shown's work whatever it
+            // is for: a step may land on a file whose rendering then waits for that turn, which lifts no work begun
+            // at a lower priority (a rendering begun at `.utility` took 3.3 s against 0.45 s, the file shown waiting
+            // behind it, 2026-12-07). Only one runs at a time, so it holds nothing else of the file shown's back.
+            let urgent =
+                job.rendersRaw || !job.ahead || !running.contains { $0.id != job.id && $0.ahead }
             let asked = PictureJob(step: job.step, path: job.path, wants: job.wants, kept: kept, whole: whole)
             Task { [weak self] in
                 let made = await PictureWork.run(qos: urgent ? .userInitiated : .utility) { work(asked) }
@@ -987,7 +992,7 @@ final class PictureLoader {
         }
         // Another job for the file may have ended while this one ran: what each made is kept.
         let made = cache.peek(key)?.adding(result.versions) ?? result.versions
-        cache.write(made, for: key)
+        let isKept = keepMade(made, for: key)
         let ahead = job.ahead && shown != key
         keep(result, of: job, made: made)
         // The RAW's own rendering, after the embedded JPEG has been shown, and the whole asked for now: as the file
@@ -1005,13 +1010,32 @@ final class PictureLoader {
             wants.whole = shownWants?.key == key && shownWants!.wants.whole
             wants.wholeNow = shownWants?.key == key && shownWants!.wants.wholeNow
         }
-        if (job.step == .first && made.header != nil && (wants.rendered || made.asksRendering(wants))) || wants.wholeNow
+        // Let go as it ended (stepped past, with no room for it): nothing goes on from it.
+        if isKept,
+            (job.step == .first && made.header != nil && (wants.rendered || made.asksRendering(wants)))
+                || wants.wholeNow
         {
             schedule(job.path, wants: wants, ahead: stillAhead, starts: false)
         }
         for listener in (listeners[key] ?? [:]).values { listener(made) }
         fitParts()
         pump()
+    }
+
+    /// Keeps what a step made of `key`'s file. Of a file a viewer wants, as the cache keeps anything, the least recently
+    /// used going past the budget. Of a file no viewer wants any more (stepped past while its work ran), only in the
+    /// room the files no viewer wants leave: it never pushes out the pictures of a file wanted, which would be made
+    /// again, and is let go where it would. Kept otherwise, a step back finds it. Whether it was kept.
+    private func keepMade(_ made: PictureVersions, for key: PictureKey) -> Bool {
+        guard !isWanted(key) else {
+            cache.write(made, for: key)
+            return true
+        }
+        cache.remove(key)
+        guard made.bytes <= budget - partsHeld - cache.cost(where: isWanted) else { return false }
+        cache.trim(to: budget - partsHeld - made.bytes) { !self.isWanted($0) }
+        cache.write(made, for: key)
+        return true
     }
 
     /// Keeps the whole `job` made, of the version of the file kept (`made`), for the slot that shows the file, which

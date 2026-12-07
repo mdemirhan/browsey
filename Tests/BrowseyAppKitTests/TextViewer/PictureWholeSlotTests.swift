@@ -25,6 +25,10 @@ private final class StepLog: @unchecked Sendable {
 
     func askedWhole(_ path: String) -> Bool { lock.withLock { begun.contains { $0.path == path && $0.whole } } }
 
+    func askedWhole(_ path: String, _ step: PictureLoader.Step) -> Bool {
+        lock.withLock { begun.contains { $0.path == path && $0.step == step && $0.whole } }
+    }
+
     func count(_ path: String, _ step: PictureLoader.Step) -> Int {
         lock.withLock { begun.filter { $0.path == path && $0.step == step }.count }
     }
@@ -269,6 +273,63 @@ extension ExplorerWindowlessTests {
             let drawn = slot.imageView.detailImage
             slot.imageView.actualSize()
             #expect(slot.imageView.detailImage === drawn)
+        }
+
+        // With More, a RAW landed on by a fast step is rendered at the screen's size only, so stepping on leaves no whole
+        // rendering running for the next file to wait for; its whole comes by a step of its own once it has rested.
+        @Test func withMoreAFastStepRendersTheScreensSizeOnlyUntilItRests() async throws {
+            let folder = try TemporaryDirectory()
+            defer { folder.remove() }
+            let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
+            var rules = PictureWholeRules()
+            // Long enough that a step after a picture made at the screen's size comes before it, however busy the Mac.
+            rules.rest = .seconds(2)
+            let (pictures, window, steps, _) = viewer(rules: rules)
+            defer { withExtendedLifetime(window) {} }
+            pictures.memory = .more
+            let landed = ContinuousClock.now
+            let slot = try await show(a, in: pictures)
+            #expect(steps.askedWhole(a.path, .render), "landed on at rest: rendered whole with its picture")
+            _ = try await show(b, in: pictures)
+            try #require(ContinuousClock.now - landed < rules.rest, "the step came fast")
+            #expect(steps.count(b.path, .render) == 1 && !steps.askedWhole(b.path, .render))
+            #expect(await waitUntil(timeout: .seconds(60)) { isWhole(slot, 1600, 1200) })
+            #expect(steps.count(b.path, .whole) == 1 && steps.count(b.path, .render) == 1)
+        }
+
+        // With More, a RAW landed on by a fast step whose rendering hasn't begun when it has rested is rendered whole
+        // with its picture, once: no rendering of its own for the whole.
+        @Test func withMoreAFastStepRestedBeforeItsRenderingBeginsIsRenderedWholeOnce() async throws {
+            let folder = try TemporaryDirectory()
+            defer { folder.remove() }
+            let (a, b) = (try dng(folder, "a.dng"), try dng(folder, "b.dng"))
+            var rules = PictureWholeRules()
+            rules.rest = .seconds(2)
+            let steps = StepLog()
+            let held = WholeGate()
+            let loader = PictureLoader(pressure: MemoryPressure(), physicalMemory: 16 << 30, wholeRules: rules) { job in
+                // The file stepped to has its header read only once it has rested.
+                if job.path == b.path, job.step == .first { held.wait() }
+                steps.add(job)
+                return PictureLoader.work(job)
+            }
+            let (pictures, window) = viewer(on: loader)
+            defer { withExtendedLifetime(window) {} }
+            pictures.memory = .more
+            let landed = ContinuousClock.now
+            let slot = try await show(a, in: pictures)
+            pictures.show(b.path, modified: nil, fit: .opening, scale: 1)
+            try #require(ContinuousClock.now - landed < rules.rest, "the step came fast")
+            try await Task.sleep(for: rules.rest + .milliseconds(300))
+            #expect(steps.count(b.path, .render) == 0)
+            held.open()
+            #expect(
+                await waitUntil(timeout: .seconds(60)) {
+                    slot.drawn != nil && slot.drawn?.image === slot.versions.rendered?.image
+                        && isWhole(slot, 1600, 1200)
+                })
+            #expect(steps.count(b.path, .render) == 1 && steps.askedWhole(b.path, .render))
+            #expect(steps.count(b.path, .whole) == 0)
         }
 
         // With More, a JPEG fitted shows its picture at the screen's size as soon as before, its whole waiting for a
@@ -758,6 +819,32 @@ extension ExplorerWindowlessTests {
             try await Task.sleep(for: .milliseconds(500))
             #expect(await waitUntil(timeout: .seconds(60)) { loader.workCount == 0 })
             #expect(steps.count(a.path, .whole) + steps.count(a.path, .render) == made)
+        }
+
+        // A JPEG cut short shows what it holds and, zoomed in, has its whole or its area made from that, with nothing
+        // left asked; a file that only bears a picture's name says it can't be shown.
+        @Test func aDamagedFileZoomedInShowsWhatItHolds() async throws {
+            let folder = try TemporaryDirectory()
+            defer { folder.remove() }
+            let whole = folder.url.appending(path: "whole.jpg")
+            try TestPictures.writeJPEG(width: 1600, height: 1200, color: .green, to: whole)
+            let data = try Data(contentsOf: whole)
+            let cut = folder.url.appending(path: "cut.jpg")
+            try data.prefix(data.count / 2).write(to: cut)
+            let noise = folder.url.appending(path: "noise.jpg")
+            try Data((0..<20_000).map { UInt8(truncatingIfNeeded: ($0 &* 2_654_435_761) >> 7) }).write(to: noise)
+            let (pictures, window, _, loader) = viewer()
+            defer { withExtendedLifetime(window) {} }
+            let slot = try await show(cut, in: pictures)
+            try await zoomedIn(slot)
+            #expect(
+                await waitUntil(timeout: .seconds(60)) {
+                    loader.workCount == 0 && !loader.wholeComing(of: cut.path, adjustments: .none)
+                })
+            #expect(slot.drawn != nil)
+            pictures.show(noise.path, modified: nil, fit: .opening, scale: 1)
+            #expect(await waitUntil(timeout: .seconds(60)) { slot.cannotDraw })
+            #expect(slot.drawn == nil && loader.workCount == 0)
         }
 
         private func isBlue(_ image: CGImage?) -> Bool {

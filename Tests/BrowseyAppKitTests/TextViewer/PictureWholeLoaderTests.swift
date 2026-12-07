@@ -373,8 +373,10 @@ private final class Steps: @unchecked Sendable {
         let a = loader.load("/a.dng", wants: wants(whole: true, now: true), ahead: false) { _ in }
         #expect(await waitUntil { steps.count("/a.dng", .whole) == 1 })
         let b = loader.load("/b.dng", wants: wants(whole: true, now: true), ahead: false) { _ in }
-        // b's whole waits for a's turn; two files read ahead meanwhile push b's pictures out.
-        for path in ["/c.jpg", "/d.jpg"] { loader.load(path, wants: wants(), ahead: true) }
+        // b's whole waits for a's turn; two files read ahead meanwhile, wanted as a viewer's are, push b's pictures out.
+        let ahead = ["/c.jpg", "/d.jpg"]
+        loader.keep(only: ["/a.dng", "/b.dng"] + ahead, for: ObjectIdentifier(steps))
+        for path in ahead { loader.load(path, wants: wants(), ahead: true) }
         // Its picture at the screen's size is let go (its file read again from the start, its rendering waiting).
         #expect(await waitUntil { loader.versions(of: "/b.dng")?.rendered == nil })
         gate.open()
@@ -650,5 +652,54 @@ private final class Steps: @unchecked Sendable {
         #expect(whole.image.width == 400 && whole.image.height == 300)
         let color = try #require(TestPictures.middleColor(of: whole.image))
         #expect(color.red > 0.7 && color.green < 0.4 && color.blue < 0.4, "\(color)")
+    }
+
+    // Damaged files, made by the loader's own work: a JPEG cut short is made at the screen's size and whole from what
+    // it holds, or refused, never looped on; bytes that only bear a picture's name, and an empty RAW, end as files
+    // nothing can be made of, and a RAW whose data is cut short as one whose rendering was tried. No step is left
+    // running or waiting, and asked again, nothing begins again.
+    @Test func damagedFilesEndTheirWork() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let whole = folder.url.appending(path: "whole.jpg")
+        try TestPictures.writeJPEG(width: 1600, height: 1200, color: .green, to: whole)
+        let jpeg = try Data(contentsOf: whole)
+        let cut = folder.url.appending(path: "cut.jpg")
+        try jpeg.prefix(jpeg.count / 3).write(to: cut)
+        let noise = folder.url.appending(path: "noise.jpg")
+        try Data((0..<40_000).map { UInt8(truncatingIfNeeded: ($0 &* 2_654_435_761) >> 7) }).write(to: noise)
+        let dng = folder.url.appending(path: "cut.dng")
+        let raw = try #require(
+            TestPictures.dng(width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300))
+        try raw.prefix(raw.count / 2).write(to: dng)
+        let empty = folder.url.appending(path: "empty.dng")
+        try Data().write(to: empty)
+
+        let loader = PictureLoader(pressure: MemoryPressure())
+        let screen = CGSize(width: 800, height: 600)
+        let asked = PictureWants(
+            embedded: true, rendered: true, room: screen, hdr: false, whole: true, wholeNow: true)
+        for url in [cut, noise, dng, empty] {
+            let name = url.lastPathComponent
+            loader.load(url.path, wants: asked, ahead: false) { _ in }
+            #expect(await waitUntil(timeout: .seconds(60)) { loader.workCount == 0 }, "\(name)")
+            let kept = try #require(loader.versions(of: url.path), "\(name)")
+            #expect(kept.headerTried, "\(name)")
+            loader.load(url.path, wants: asked, ahead: false)
+            #expect(await waitUntil(timeout: .seconds(60)) { loader.workCount == 0 }, "\(name)")
+            loader.load(url.path, wants: asked, ahead: false)
+            #expect(loader.workCount == 0, "\(name): asked a third time, nothing begins")
+        }
+        #expect(loader.versions(of: noise.path)?.isUnreadable == true)
+        #expect(loader.versions(of: empty.path)?.isUnreadable == true)
+        // What a JPEG cut short holds is made at the screen's size, its whole made or refused.
+        let cutKept = try #require(loader.versions(of: cut.path))
+        #expect(cutKept.header != nil && cutKept.renderTried)
+        #expect(
+            loader.keptWhole(of: cut.path) != nil || loader.wholeRefused(of: cut.path, adjustments: .none)
+                || cutKept.rendered == nil)
+        // A RAW cut short: its header read, its rendering tried.
+        let dngKept = try #require(loader.versions(of: dng.path))
+        #expect(dngKept.header == nil || dngKept.renderTried)
     }
 }

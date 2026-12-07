@@ -45,6 +45,26 @@ private final class Order: @unchecked Sendable {
     var begun: [String] { lock.withLock { started } }
 }
 
+/// The priority each step of the work ran at, told from the thread it ran on.
+private final class QoSSeen: @unchecked Sendable {
+    struct Seen: CustomStringConvertible {
+        let step: String
+        let path: String
+        let qos: qos_class_t
+        var description: String { "\(step) \(path) \(qos.rawValue)" }
+    }
+
+    private let lock = NSLock()
+    private var all: [Seen] = []
+
+    func note(_ step: String, _ path: String) {
+        let seen = Seen(step: step, path: path, qos: qos_class_self())
+        lock.withLock { all.append(seen) }
+    }
+
+    var seen: [Seen] { lock.withLock { all } }
+}
+
 /// Work for each path held until the test ends it: what began, in order, what runs now, oldest first, and how many
 /// ended, told from off the main thread.
 private final class HeldWork: @unchecked Sendable {
@@ -802,8 +822,11 @@ private final class HeldWork: @unchecked Sendable {
         var heard: [PictureVersions] = []
         let x = loader.load("/x.arw", wants: wants(), ahead: false) { heard.append($0) }
         #expect(await waitUntil { loader.versions(of: "/x.arw")?.embedded != nil })
-        // The files ahead fill the budget: x's header and embedded JPEG are let go before its rendering begins.
-        for index in 0..<4 { loader.load("/\(index).jpg", wants: wants(), ahead: true) }
+        // The files ahead, wanted as a viewer's are, fill the budget: x's header and embedded JPEG are let go before its
+        // rendering begins.
+        let ahead = (0..<4).map { "/\($0).jpg" }
+        loader.keep(only: ["/y.arw", "/x.arw"] + ahead, for: ObjectIdentifier(renders))
+        for path in ahead { loader.load(path, wants: wants(), ahead: true) }
         #expect(await waitUntil { loader.versions(of: "/x.arw") == nil })
         held.open()
         #expect(
@@ -959,6 +982,81 @@ private final class HeldWork: @unchecked Sendable {
         #expect(order.begun.first == "/shown.arw")
         #expect(renders.has("/next.arw") && renders.has("/after.arw") && !renders.has("/far.arw"))
         #expect(loader.versions(of: "/far.arw")?.embeddedTried == true)
+    }
+
+    // Work for a file stepped past while it ran is kept only in the room the files no viewer wants leave: it never
+    // pushes out the pictures of the files wanted, and is kept, for a step back, where there is room.
+    @Test func workForAFileSteppedPastPushesOutNoFileWanted() async throws {
+        let picture = try #require(TestPictures.image(width: 100, height: 100, color: .green))
+        let bytes = picture.bytesPerRow * picture.height
+        for (room, keepsStale) in [(3, false), (4, true)] {
+            let held = Gate()
+            let work: PictureLoader.Work = { job in
+                if job.path == "/x.jpg" { held.wait() }
+                var made = job.kept
+                made.header = PictureHeader(pixelSize: CGSize(width: 100, height: 100))
+                made.headerTried = true
+                made.longestSide = 100
+                made.rendered = DecodedPicture(image: picture, isHDR: false)
+                made.renderTried = true
+                return PictureMade(made)
+            }
+            let loader = PictureLoader(memoryLimit: room * bytes, pressure: MemoryPressure(), work: work)
+            let viewer = ObjectIdentifier(loader)
+            loader.keep(only: ["/x.jpg"], for: viewer)
+            loader.load("/x.jpg", wants: wants(), ahead: true)
+            #expect(await waitUntil { loader.workCount == 1 })
+            let wanted = ["/a.jpg", "/b.jpg", "/c.jpg"]
+            loader.keep(only: wanted, for: viewer)
+            for path in wanted { loader.load(path, wants: wants(), ahead: true) }
+            #expect(await waitUntil { wanted.allSatisfy { loader.versions(of: $0)?.rendered != nil } })
+            held.open()
+            #expect(await waitUntil { loader.workCount == 0 })
+            #expect(wanted.allSatisfy { loader.versions(of: $0)?.rendered != nil }, "room for \(room)")
+            #expect((loader.versions(of: "/x.jpg") != nil) == keepsStale, "room for \(room)")
+            #expect(loader.memoryUsed <= room * bytes)
+        }
+    }
+
+    // A RAW's rendering ahead runs at the file shown's priority even when it begins beside other work ahead, as the
+    // file shown may come to wait for the one turn it holds; the rest of the work ahead keeps the lower one.
+    @Test func aRenderingAheadRunsAtTheFileShownsPriority() async throws {
+        let qos = QoSSeen()
+        let work: PictureLoader.Work = { job in
+            var made = job.kept
+            switch job.step {
+            case .first:
+                qos.note("first", job.path)
+                let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: true)
+                made.header = header
+                made.headerTried = true
+                made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
+                made.embedded = TestPictures.image(width: 8, height: 8, color: .red).map {
+                    DecodedPicture(image: $0, isHDR: false)
+                }
+                made.embeddedTried = true
+                // Long enough that the files ahead's first steps run beside the renderings ahead.
+                Thread.sleep(forTimeInterval: 0.08)
+            case .render:
+                qos.note("render", job.path)
+                Thread.sleep(forTimeInterval: 0.03)
+                made.renderTried = true
+            case .whole:
+                break
+            }
+            return PictureMade(made)
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        loader.use(.more)
+        loader.load("/shown.arw", wants: wants(), ahead: false) { _ in }
+        let ahead = (1...6).map { "/ahead\($0).arw" }
+        for path in ahead { loader.load(path, wants: wants(), ahead: true) }
+        #expect(await waitUntil { loader.workCount == 0 })
+        let renders = qos.seen.filter { $0.step == "render" }
+        #expect(renders.count == 7)
+        #expect(renders.allSatisfy { $0.qos == QOS_CLASS_USER_INITIATED }, "\(renders)")
+        // Some first steps ahead began beside others ahead, at the lower priority.
+        #expect(qos.seen.contains { $0.step == "first" && $0.qos == QOS_CLASS_UTILITY }, "\(qos.seen)")
     }
 
     // A RAW shown and left before its rendering began (its viewer closed, or a Viewer view that didn't come up, while

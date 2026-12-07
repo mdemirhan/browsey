@@ -69,6 +69,15 @@ final class PictureSlot {
     private var token: Int?
     /// Counts the pictures shown: what is heard for one shown before is no longer this slot's.
     private var shows = 0
+    /// When another file was last shown: a step that comes sooner than `PictureWholeRules.rest` after it is one of
+    /// several fast ones.
+    private var shownAt: ContinuousClock.Instant?
+    /// The file shown was landed on by a step that came fast, and hasn't rested since: with More, its RAW is rendered at
+    /// the screen's size only until it has, not whole with it (`currentWants`), so a step past it leaves no whole
+    /// rendering running that the next file's rendering waits for.
+    private var steppingFast = false
+    /// The rest after a fast step, which then asks for the whole with the rendering, where that hasn't begun.
+    private var landingRest: Task<Void, Never>?
     /// The file's date as the viewer read it, for a picture begun before the file was read (`confirm`).
     private var readModified: Date?
     /// J: the embedded JPEG rather than the RAW rendered, for this picture.
@@ -373,6 +382,13 @@ final class PictureSlot {
         let number = shows
         editsCheck?.cancel()
         editsCheck = nil
+        landingRest?.cancel()
+        landingRest = nil
+        if !again {
+            let now = ContinuousClock.now
+            steppingFast = shownAt.map { now - $0 < loader.wholeRules.rest } ?? false
+            shownAt = now
+        }
         largestRoomAsked = 0
         readModified = nil
         detailWork.cancel()
@@ -475,7 +491,23 @@ final class PictureSlot {
         hearingKept = false
         guard shows == number else { return loader.stopListening(path, token) }
         self.token = token
+        if steppingFast { restAfterFastStep(path, number) }
         onChange()
+    }
+
+    /// Once the file landed on by a fast step has rested, its RAW is rendered whole with its picture at the screen's
+    /// size where that rendering hasn't begun (More): asked for again, which the rendering waiting takes. One begun
+    /// meanwhile stays at the screen's size, and its whole comes by a step of its own (`askWholeAfterRest`).
+    private func restAfterFastStep(_ path: String, _ number: Int) {
+        let rest = loader.wholeRules.rest
+        landingRest = Task { [weak self] in
+            try? await Task.sleep(for: rest)
+            guard !Task.isCancelled, let self, self.shows == number else { return }
+            self.landingRest = nil
+            self.steppingFast = false
+            guard self.memory == .more, !self.versions.renderTried, self.versions.header?.isRaw != false else { return }
+            self.loader.load(path, wants: self.currentWants, ahead: false)
+        }
     }
 
     /// The file shown was moved or renamed to `new`: the picture follows it, its zoom, place and turn kept, so what
@@ -553,11 +585,11 @@ final class PictureSlot {
     }
 
     /// What is asked of the loader now: the RAW rendered unless only its embedded JPEG is wanted. With More, a RAW is
-    /// rendered whole with its picture at the screen's size where it is rendered anyway, as that costs little more; a
-    /// whole asked for is made now.
+    /// rendered whole with its picture at the screen's size where it is rendered anyway, as that costs little more,
+    /// unless it was landed on by a fast step and hasn't rested since (`steppingFast`); a whole asked for is made now.
     private var currentWants: PictureWants {
         let (size, hdr) = room()
-        let withPicture = memory == .more && makesWholes && !prefersEmbedded && !wholeLetGo
+        let withPicture = memory == .more && makesWholes && !prefersEmbedded && !wholeLetGo && !steppingFast
         return PictureWants(
             embedded: rawFiles.show.showsEmbedded || prefersEmbedded || isUnsupported, rendered: !prefersEmbedded,
             room: size, hdr: hdr, whole: withPicture || wholeAsked != nil, wholeNow: wholeAsked != nil,

@@ -37,8 +37,10 @@ struct PictureWholeRules: Equatable, Sendable {
     /// 0.64 s whole, a 50 MP A1), then the whole; below it, an area takes nearly as long as the whole.
     var areaFirstShare: CGFloat = 0.5
     /// How long a picture rests before its whole is asked for after its area, or fitted with More, and before a whole
-    /// made fitted is drawn: a step before then begins no rendering that couldn't be stopped, and hands nothing to the
-    /// screen.
+    /// made fitted is drawn: a step before then begins no whole rendering that couldn't be stopped, and hands nothing to
+    /// the screen. With More, a RAW landed on by a step that came sooner than this after the one before is rendered at
+    /// the screen's size only, its whole joining that rendering once it has rested where it hasn't begun yet
+    /// (`PictureSlot.steppingFast`); one landed on at rest is rendered whole with it at once.
     var rest: Duration = .milliseconds(500)
 
     /// The pixels `header` is counted as: twice its own when made with the light above white, which takes 8 bytes a
