@@ -9,9 +9,11 @@ import Testing
 
 @testable import BrowseyAppKit
 
-// Some tests hold the writer or a read behind a gate: a mistake there must end the run, not hold the test lock.
+// Some tests hold the writer or a read behind a gate: a mistake there must end the run, not hold the test lock. Three
+// minutes, as a time limit that only stops a hang is (docs/process/debugging.md): in a full run the main actor these
+// tests wait on is kept busy by the other suites, and one minute was passed.
 @MainActor
-@Suite(.timeLimit(.minutes(1)))
+@Suite(.timeLimit(.minutes(3)))
 struct SystemClipboardBridgeTests {
     /// A system's clipboard of the test's own, and real files on disk, which another app's copy names.
     @MainActor
@@ -269,24 +271,15 @@ struct SystemClipboardBridgeTests {
 
     // MARK: Order, held in place
 
-    /// A gate the writer's queue or a read waits at until the test opens it, at most thirty seconds, so a test that
+    /// A gate the writer's queue or a read waits at until the test opens it, at most two minutes, so a test that
     /// never opens it fails rather than hangs.
     private final class Gate: @unchecked Sendable {
         private let semaphore = DispatchSemaphore(value: 0)
         private let limit: Double
         /// `limit`: how long it holds at most, in seconds.
-        init(limit: Double = 30) { self.limit = limit }
+        init(limit: Double = 120) { self.limit = limit }
         func wait() { _ = semaphore.wait(timeout: .now() + limit) }
         func open() { semaphore.signal() }
-    }
-
-    /// Waits, a little at a time, until `condition` holds, at most two seconds.
-    private func until(_ condition: () -> Bool) async -> Bool {
-        for _ in 0..<400 {
-            if condition() { return true }
-            try? await Task.sleep(for: .milliseconds(5))
-        }
-        return condition()
     }
 
     /// ⌘V while Browsey's look at what Finder copied is still reading it waits for that look, and pastes Finder's
@@ -300,7 +293,7 @@ struct SystemClipboardBridgeTests {
         let gate = Gate()
         rig.system.beforeRead = { gate.wait() }
         let first = Task { await rig.clipboard.lookAtSystem() }
-        #expect(await until { rig.system.link.lookedAt == rig.pasteboard.changeCount })
+        #expect(await waitUntil { rig.system.link.lookedAt == rig.pasteboard.changeCount })
         // The look has begun reading: Paste and the Adds must wait for it.
         #expect(rig.clipboard.hasUnlookedChange)
         let second = Task { await rig.clipboard.lookAtSystem() }
@@ -323,7 +316,7 @@ struct SystemClipboardBridgeTests {
         let writing = Gate()
         rig.system.beforeRead = { reading.wait() }
         let look = Task { await rig.clipboard.lookAtSystem() }
-        #expect(await until { rig.system.link.lookedAt == rig.pasteboard.changeCount })
+        #expect(await waitUntil { rig.system.link.lookedAt == rig.pasteboard.changeCount })
         rig.system.beforeWrite = { writing.wait() }
         rig.clipboard.replace(with: ClipboardRules.set(.copy, [mine], capturedAt: "t"), from: nil)
         reading.open()
@@ -402,7 +395,7 @@ struct SystemClipboardBridgeTests {
     @Test func aWaitWithATimeLimitStopsAtIt() async throws {
         let rig = try Rig()
         let a = try rig.make("a.txt")
-        let writing = Gate(limit: 50)
+        let writing = Gate()
         rig.system.beforeWrite = { writing.wait() }
         rig.clipboard.replace(with: ClipboardRules.set(.copy, [a], capturedAt: "t"), from: nil)
         await rig.system.settled(within: .milliseconds(100))
@@ -414,7 +407,7 @@ struct SystemClipboardBridgeTests {
 
         // A waiter the writes let go before its limit isn't let go again when the limit comes: a second resume would
         // crash.
-        let second = Gate(limit: 50)
+        let second = Gate()
         rig.system.beforeWrite = { second.wait() }
         rig.clipboard.replace(with: ClipboardRules.set(.cut, [a], capturedAt: "u"), from: nil)
         async let waited: Void = rig.system.settled(within: .milliseconds(300))
