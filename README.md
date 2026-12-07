@@ -41,19 +41,16 @@
   <tr>
     <td width="33%" valign="top">
       <a href="https://browsey.app/getting-started.html"><img src="docs/screenshots/two-panes.png" alt="Getting started"></a><br>
-      <sub>GUIDE 1</sub><br>
       <a href="https://browsey.app/getting-started.html"><strong>Getting started</strong></a><br>
       Install, find your way around the window, and learn the handful of keys that make Browsey fast.
     </td>
     <td width="33%" valign="top">
       <a href="https://browsey.app/finding-files.html"><img src="docs/screenshots/filter.png" alt="Finding files"></a><br>
-      <sub>GUIDE 2</sub><br>
       <a href="https://browsey.app/finding-files.html"><strong>Finding files</strong></a><br>
       Jump to a folder with Go To, type to filter, narrow with the Filter Bar, and find any file in moments, with results as you type.
     </td>
     <td width="33%" valign="top">
       <a href="https://browsey.app/copy-and-move.html"><img src="docs/screenshots/cut-paste.png" alt="Copying and moving"></a><br>
-      <sub>GUIDE 3</sub><br>
       <a href="https://browsey.app/copy-and-move.html"><strong>Copying and moving</strong></a><br>
       Copy between two panes with one key, cut and paste for real, gather files from many folders, and undo anything.
     </td>
@@ -61,24 +58,29 @@
   <tr>
     <td width="33%" valign="top">
       <a href="https://browsey.app/views.html"><img src="docs/screenshots/preview-grid.png" alt="Views and photos"></a><br>
-      <sub>GUIDE 4</sub><br>
       <a href="https://browsey.app/views.html"><strong>Views and photos</strong></a><br>
       Six views, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.
     </td>
     <td width="33%" valign="top">
       <a href="https://browsey.app/photos.html"><img src="docs/screenshots/picture-compare.png" alt="Viewing and culling photos"></a><br>
-      <sub>GUIDE 5</sub><br>
       <a href="https://browsey.app/photos.html"><strong>Viewing and culling photos</strong></a><br>
       Check focus and exposure with one key, compare shots side by side, and sort a shoot with tag keys.
     </td>
     <td width="33%" valign="top">
       <a href="https://browsey.app/culling.html"><img src="docs/screenshots/picture-viewer.png" alt="Culling a shoot"></a><br>
-      <sub>GUIDE 6</sub><br>
       <a href="https://browsey.app/culling.html"><strong>Culling a shoot</strong></a><br>
       From a full card to the keepers: a first pass with tag keys, focus and sharpness checked, bursts compared, the picks gathered.
     </td>
   </tr>
 </table>
+
+<h3 align="center">More guides</h3>
+
+- **[Tabs, panes and windows](https://browsey.app/tabs.html)**: Tabs that keep everything as you left it, two panes in any tab, and layouts you bring back with a key.
+- **[Reading and editing files](https://browsey.app/reading.html)**: Code, Markdown, PDFs, Office files and media right in the pane, with a quick edit when you need one.
+- **[Renaming, converting and archives](https://browsey.app/renaming.html)**: Rename one file or a whole shoot, convert images, and make and open archives in place.
+- **[Sizes and information](https://browsey.app/sizes.html)**: Measure folders, see where the space went, and read everything a file can tell you.
+- **[Keys and settings](https://browsey.app/keys.html)**: Run any command by name, give it the keys you want, and make Browsey work your way.
 
 <h2 align="center">What Browsey can do</h2>
 

@@ -163,6 +163,9 @@ main { max-width: 1180px; margin: 0 auto; padding: 0 24px 64px; }
 .release-day { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--text-2); margin-left: 10px; white-space: nowrap; }
 .prose .release h4 { font-size: 18px; margin: 24px 0 8px; }
 .prose section.release > h3 { margin-top: 32px; }
+.hero-shot .shot { margin-bottom: 0; }
+/* The screenshot's foot is the window's shadow, room enough before the first section. */
+.hero + .section-title { margin-top: 8px !important; }
 .hero .hero-motto { font-size: 26px; font-weight: 600; color: var(--text); margin: -4px auto 16px; }
 .prose .release img { display: block; border-radius: 8px; margin: 16px 0; }
 details.release { border-top: 1px solid var(--border); }
@@ -306,6 +309,10 @@ figcaption, .switcher-caption { font-size: 14.5px; color: var(--text-2); margin:
 .card-text { padding: 18px 20px 22px; }
 .card-text h3 { margin: 0 0 6px !important; font-size: 19px; }
 .card-text p { margin: 0 !important; color: var(--text-2); font-size: 15.5px; line-height: 1.5; }
+.more-guides { text-align: center; font-size: 22px !important; margin: 48px 0 16px !important; }
+.cards.more { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; }
+.cards.more .card-text h3 { font-size: 17px; }
+.cards.more .card-text p { font-size: 14.5px; }
 .card-step { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.06em; color: var(--accent); }
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 16px; }
