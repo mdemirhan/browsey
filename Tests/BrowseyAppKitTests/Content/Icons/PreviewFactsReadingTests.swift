@@ -1,6 +1,7 @@
 // Reading the facts of a folder's pictures ahead: a list read in its order and told in batches, the files in view
 // told at once and read before the rest, a new list in the place of the old, stop, pause, a file in iCloud only
-// read again, and a file changed since it was read read again
+// read again, a file changed since it was read read again, and RAWs read one at a time with the other files read
+// beside them
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
@@ -11,28 +12,46 @@ import Testing
 
 @MainActor
 @Suite struct PreviewFactsReadingTests {
-    /// Stands for the reads of the files: notes each path read, can be held at one, and finds what `found` says.
+    /// Stands for the reads of the files: notes each path read, can be held at some, finds what `found` says, and
+    /// counts the most read at once, and the most RAWs.
     private final class Reads: @unchecked Sendable {
         private let lock = NSLock()
         private var paths: [String] = []
-        private var held: String?
+        private var held: Set<String> = []
         private let release = DispatchSemaphore(value: 0)
+        private var reading = 0
+        private var readingRaws = 0
+        private var mostAtOnce = 0
+        private var mostRawsAtOnce = 0
         var found: @Sendable (String) -> PreviewFacts.Found = { _ in .facts(PreviewFacts(width: 3, height: 2)) }
         var delay: TimeInterval = 0
 
         var read: [String] { lock.withLock { paths } }
+        /// The most files read at once, and the most RAWs.
+        var most: (all: Int, raws: Int) { lock.withLock { (mostAtOnce, mostRawsAtOnce) } }
 
-        /// The read of `path` waits until `letGo`.
-        func hold(_ path: String) { lock.withLock { held = path } }
+        /// The read of `path` waits until `letGo`, one held read let go each time.
+        func hold(_ path: String) { lock.withLock { _ = held.insert(path) } }
         func letGo() { release.signal() }
 
         func callAsFunction(_ path: String) -> PreviewFacts.Found {
+            let isRaw = path.hasSuffix(".arw")
             let holds = lock.withLock { () -> Bool in
                 paths.append(path)
-                return held == path
+                reading += 1
+                mostAtOnce = max(mostAtOnce, reading)
+                if isRaw {
+                    readingRaws += 1
+                    mostRawsAtOnce = max(mostRawsAtOnce, readingRaws)
+                }
+                return held.contains(path)
             }
             if holds { release.wait() }
             if delay > 0 { Thread.sleep(forTimeInterval: delay) }
+            lock.withLock {
+                reading -= 1
+                if isRaw { readingRaws -= 1 }
+            }
             return found(path)
         }
     }
@@ -51,7 +70,10 @@ import Testing
         }
     }
 
-    private func names(_ count: Int) -> [String] { (0..<count).map { String(format: "%04d.jpg", $0) } }
+    /// RAWs, read one at a time, in the list's order.
+    private func names(_ count: Int, _ ext: String = "arw") -> [String] {
+        (0..<count).map { String(format: "%04d.", $0) + ext }
+    }
 
     private func reading(_ reads: Reads, cache: PreviewFactsCache) -> (PreviewFactsReading, Told) {
         let reading = PreviewFactsReading(cache: cache) { path, _ in reads(path) }
@@ -76,7 +98,7 @@ import Testing
         let cache = PreviewFactsCache()
         let (reading, told) = reading(reads, cache: cache)
         let all = names(600)
-        reading.read(wanted(all + ["0001.jpg"]))
+        reading.read(wanted(all + ["0001.arw"]))
         #expect(reading.isReading)
         // Where the reading and the lanes were, if it doesn't end: it once stopped after 571 files with no thread
         // reading (2026-11-30).
@@ -84,7 +106,8 @@ import Testing
         #expect(ended, "\(reading.state); \(BlockingWork.counts)")
         #expect(told.all == all)
         #expect(told.batches.count > 1 && told.batches.allSatisfy { !$0.isEmpty })
-        let entry = stamped("0599.jpg")
+        #expect(reads.most.all == 1)
+        let entry = stamped("0599.arw")
         #expect(cache.facts(of: DiskPath(entry.path), PreviewFactsCache.Stamp(entry))??.aspect == 1.5)
     }
 
@@ -120,26 +143,27 @@ import Testing
         let reads = Reads()
         let cache = PreviewFactsCache()
         let (reading, told) = reading(reads, cache: cache)
-        reads.hold("/f/a.jpg")
-        reading.read(wanted(["a.jpg", "b.jpg", "c.jpg"]))
-        #expect(await waitUntil { reads.read == ["/f/a.jpg"] })
-        reading.read(wanted(["d.jpg", "e.jpg"]))
+        reads.hold("/f/a.arw")
+        reading.read(wanted(["a.arw", "b.arw", "c.arw"]))
+        #expect(await waitUntil { reads.read == ["/f/a.arw"] })
+        // The new list's RAWs wait for the one the old list's reader reads, and go once it is let go.
+        reading.read(wanted(["d.arw", "e.arw"]))
         reads.letGo()
-        #expect(await waitUntil { !reading.isReading })
-        #expect(told.all == ["d.jpg", "e.jpg"])
-        #expect(!reads.read.contains("/f/b.jpg"))
-        let a = stamped("a.jpg")
+        #expect(await waitUntil { !reading.isReading && told.all.count == 2 })
+        #expect(told.all == ["d.arw", "e.arw"])
+        #expect(!reads.read.contains("/f/b.arw"))
+        let a = stamped("a.arw")
         #expect(cache.facts(of: DiskPath(a.path), PreviewFactsCache.Stamp(a)) == nil)
 
-        reads.hold("/f/f.jpg")
-        reading.read(wanted(["f.jpg", "g.jpg"]))
-        #expect(await waitUntil { reads.read.last == "/f/f.jpg" })
+        reads.hold("/f/f.arw")
+        reading.read(wanted(["f.arw", "g.arw"]))
+        #expect(await waitUntil { reads.read.last == "/f/f.arw" })
         reading.stop()
         #expect(!reading.isReading)
         reads.letGo()
         try? await Task.sleep(for: .milliseconds(200))
-        #expect(told.all == ["d.jpg", "e.jpg"])
-        #expect(!reads.read.contains("/f/g.jpg"))
+        #expect(told.all == ["d.arw", "e.arw"])
+        #expect(!reads.read.contains("/f/g.arw"))
     }
 
     // Paused, the list is held after the file being read, and goes on from there once resumed.
@@ -147,16 +171,16 @@ import Testing
         let reads = Reads()
         let cache = PreviewFactsCache()
         let (reading, told) = reading(reads, cache: cache)
-        reads.hold("/f/a.jpg")
-        reading.read(wanted(["a.jpg", "b.jpg", "c.jpg"]))
-        #expect(await waitUntil { reads.read == ["/f/a.jpg"] })
+        reads.hold("/f/a.arw")
+        reading.read(wanted(["a.arw", "b.arw", "c.arw"]))
+        #expect(await waitUntil { reads.read == ["/f/a.arw"] })
         reading.pause()
         reads.letGo()
         #expect(await waitUntil { !reading.isReading })
-        #expect(told.all == ["a.jpg"] && reads.read == ["/f/a.jpg"])
+        #expect(told.all == ["a.arw"] && reads.read == ["/f/a.arw"])
         reading.resume()
         #expect(await waitUntil { !reading.isReading && told.all.count == 3 })
-        #expect(told.all == ["a.jpg", "b.jpg", "c.jpg"])
+        #expect(told.all == ["a.arw", "b.arw", "c.arw"])
     }
 
     // A file in iCloud only has no facts for now, which are not kept as known: the next list read holds it again,
@@ -231,13 +255,13 @@ import Testing
         let reads = Reads()
         let cache = PreviewFactsCache()
         let (reading, told) = reading(reads, cache: cache)
-        reading.read(wanted(["a.jpg", "b.jpg"]))
+        reading.read(wanted(["a.arw", "b.arw"]))
         #expect(await waitUntil { !reading.isReading })
-        #expect(told.all == ["a.jpg", "b.jpg"])
-        reading.add(wanted(["a.jpg"]))
-        reading.readFirst(wanted(["b.jpg"]))
+        #expect(told.all == ["a.arw", "b.arw"])
+        reading.add(wanted(["a.arw"]))
+        reading.readFirst(wanted(["b.arw"]))
         #expect(await waitUntil { !reading.isReading })
-        #expect(told.all == ["a.jpg", "b.jpg"])
+        #expect(told.all == ["a.arw", "b.arw"])
 
         func changed(_ name: String) -> PreviewFactsReading.Wanted {
             var entry = stamped(name)
@@ -245,13 +269,13 @@ import Testing
             return .init(key: DiskPath(entry.path), path: entry.path, stamp: PreviewFactsCache.Stamp(entry))
         }
         reads.found = { _ in .facts(PreviewFacts(width: 2, height: 3)) }
-        reading.add([changed("a.jpg")])
+        reading.add([changed("a.arw")])
         #expect(await waitUntil { told.all.count == 3 })
-        reading.readFirst([changed("b.jpg")])
+        reading.readFirst([changed("b.arw")])
         #expect(await waitUntil { told.all.count == 4 })
         #expect(await waitUntil { !reading.isReading })
-        #expect(told.all == ["a.jpg", "b.jpg", "a.jpg", "b.jpg"])
-        var entry = stamped("a.jpg")
+        #expect(told.all == ["a.arw", "b.arw", "a.arw", "b.arw"])
+        var entry = stamped("a.arw")
         entry.modifiedMs = (entry.modifiedMs ?? 0) + 1000
         #expect(cache.facts(of: DiskPath(entry.path), PreviewFactsCache.Stamp(entry))??.height == 3)
     }
@@ -349,17 +373,133 @@ import Testing
         let cache = PreviewFactsCache()
         let (reading, told) = reading(reads, cache: cache)
         reading.stuckAfter = .milliseconds(150)
-        reads.hold("/f/b.jpg")
-        reading.read(wanted(["a.jpg", "b.jpg", "c.jpg", "d.jpg"]))
+        reads.hold("/f/b.arw")
+        reading.read(wanted(["a.arw", "b.arw", "c.arw", "d.arw"]))
         // The file read before the stuck one is told, and the files after it are read by another reader; the stuck
         // one is the file whose read is slow.
-        #expect(await waitUntil { Set(told.all) == ["a.jpg", "c.jpg", "d.jpg"] })
-        let b = stamped("b.jpg")
+        #expect(await waitUntil { Set(told.all) == ["a.arw", "c.arw", "d.arw"] })
+        let b = stamped("b.arw")
         #expect(reading.stuckFiles(longerThan: .milliseconds(100)) == [DiskPath(b.path)])
         #expect(!reads.read.isEmpty && reading.isReading)
         reads.letGo()
         #expect(await waitUntil { !reading.isReading })
-        #expect(Set(told.all) == ["a.jpg", "b.jpg", "c.jpg", "d.jpg"] && told.all.count == 4)
+        #expect(Set(told.all) == ["a.arw", "b.arw", "c.arw", "d.arw"] && told.all.count == 4)
+    }
+
+    // RAWs are read one at a time, as macOS's RAW decoder crashed with several at once; the files that aren't RAWs are
+    // read beside them by a second reader, in their order. A RAW held doesn't hold them, and the next RAW waits for it.
+    @Test func rawsAreReadOneAtATimeAndTheOtherFilesBesideThem() async {
+        let reads = Reads()
+        let cache = PreviewFactsCache()
+        let (reading, told) = reading(reads, cache: cache)
+        reads.hold("/f/a.arw")
+        reading.read(wanted(["a.arw", "b.arw", "c.jpg", "d.heic", "e.arw", "f.pdf"]))
+        #expect(await waitUntil { Set(told.all) == ["c.jpg", "d.heic", "f.pdf"] })
+        #expect(reading.readers == 1, "the reader of the files that aren't RAWs stopped once they were read")
+        #expect(!reads.read.contains("/f/b.arw") && !reads.read.contains("/f/e.arw"))
+        #expect(reads.read.filter { !$0.hasSuffix(".arw") } == ["/f/c.jpg", "/f/d.heic", "/f/f.pdf"])
+        reads.letGo()
+        #expect(await waitUntil { !reading.isReading })
+        #expect(told.all.filter { $0.hasSuffix(".arw") } == ["a.arw", "b.arw", "e.arw"])
+        #expect(Set(told.all).count == 6 && told.all.count == 6)
+        #expect(reads.most.raws == 1)
+    }
+
+    // A folder of files that aren't RAWs is read by two readers at once, each file once, a file held by one not
+    // holding the other.
+    @Test func filesThatArentRawsAreReadByTwoReaders() async {
+        let reads = Reads()
+        reads.delay = 0.0005
+        let cache = PreviewFactsCache()
+        let (reading, told) = reading(reads, cache: cache)
+        let all = names(300, "jpg")
+        reads.hold("/f/" + all[0])
+        reading.read(wanted(all))
+        #expect(await waitUntil { told.all.count == 299 })
+        #expect(!told.all.contains(all[0]) && reading.isReading)
+        reads.letGo()
+        #expect(await waitUntil { !reading.isReading })
+        #expect(Set(told.all) == Set(all) && told.all.count == 300)
+        #expect(reads.most.all == 2 && reads.most.raws == 0)
+    }
+
+    // With two readers the files in view still go first: both readers, held, take them next once let go, and nothing
+    // else is read while they are held there too.
+    @Test func theFilesInViewGoFirstWithTwoReaders() async {
+        let reads = Reads()
+        let cache = PreviewFactsCache()
+        let (reading, _) = reading(reads, cache: cache)
+        let all = names(100, "jpg")
+        for name in [all[0], all[1], all[80], all[81]] { reads.hold("/f/" + name) }
+        reading.read(wanted(all))
+        #expect(await waitUntil { Set(reads.read) == ["/f/" + all[0], "/f/" + all[1]] })
+        reading.readFirst(wanted([all[80], all[81]]))
+        reads.letGo()
+        reads.letGo()
+        let first = Set([all[0], all[1], all[80], all[81]].map { "/f/" + $0 })
+        #expect(await waitUntil { Set(reads.read) == first })
+        #expect(reads.read.count == 4)
+        reads.letGo()
+        reads.letGo()
+        #expect(await waitUntil { !reading.isReading })
+        #expect(Set(reads.read) == Set(all.map { "/f/" + $0 }) && reads.read.count == 100)
+    }
+
+    // A RAW held past `stuckAfter` (its disk stopped answering) lets the next RAW go, as any file held so does: the
+    // RAWs behind it aren't held with it.
+    @Test func aStuckRawLetsTheNextRawGo() async {
+        let reads = Reads()
+        let cache = PreviewFactsCache()
+        let (reading, told) = reading(reads, cache: cache)
+        reading.stuckAfter = .milliseconds(150)
+        reads.hold("/f/a.arw")
+        reading.read(wanted(["a.arw", "b.jpg", "c.arw", "d.arw"]))
+        #expect(await waitUntil { Set(told.all) == ["b.jpg", "c.arw", "d.arw"] })
+        #expect(reads.most.raws == 2, "the one held, and the next one by one at a time")
+        reads.letGo()
+        #expect(await waitUntil { !reading.isReading })
+        #expect(Set(told.all) == ["a.arw", "b.jpg", "c.arw", "d.arw"] && told.all.count == 4)
+    }
+
+    // A new list's RAWs wait for the RAW an earlier list's reader still reads, then are read: the list replaced doesn't
+    // leave two RAWs read at once, nor the new list unread.
+    @Test func aNewListsRawsWaitForTheRawOfTheListBefore() async {
+        let reads = Reads()
+        let cache = PreviewFactsCache()
+        let (reading, told) = reading(reads, cache: cache)
+        reads.hold("/f/a.arw")
+        reading.read(wanted(["a.arw", "x.arw"]))
+        #expect(await waitUntil { reads.read == ["/f/a.arw"] })
+        reading.read(wanted(["b.arw", "c.jpg", "d.arw"]))
+        // The new list's readers read what they may and stop: none is left to read a RAW beside the one held.
+        #expect(await waitUntil { told.all == ["c.jpg"] && !reading.isReading })
+        #expect(reads.read == ["/f/a.arw", "/f/c.jpg"], "no RAW read beside the one held")
+        reads.letGo()
+        #expect(await waitUntil { !reading.isReading && told.all.count == 3 })
+        #expect(told.all == ["c.jpg", "b.arw", "d.arw"])
+        #expect(reads.most.raws == 1 && !reads.read.contains("/f/x.arw"))
+    }
+
+    // Many RAWs and other files, mixed and read quickly: never two RAWs at once, never more than two readers, each file
+    // told once, the files in view first of their kind, then the rest in their order.
+    @Test func aMixedFolderReadsOneRawAtATime() async {
+        let reads = Reads()
+        reads.delay = 0.0002
+        let cache = PreviewFactsCache()
+        let (reading, told) = reading(reads, cache: cache)
+        let all = (0..<400).map { String(format: "%04d.", $0) + ($0 % 3 == 0 ? "jpg" : "arw") }
+        reading.read(wanted(all))
+        reading.readFirst(wanted(Array(all[200..<220])))
+        #expect(await waitUntil { !reading.isReading })
+        #expect(Set(told.all) == Set(all) && told.all.count == 400)
+        #expect(reads.most.raws == 1 && reads.most.all <= 2)
+        // Asked for in view before either reader began: the RAWs in view, then the rest from the top, one by one. (The
+        // other files are read by two readers, which may note them in another order than they took them: the test of
+        // two readers holds them to show theirs.)
+        let isRaw = { (name: String) in name.hasSuffix(".arw") }
+        let rawsInView = all[200..<220].filter(isRaw)
+        let raws = rawsInView + all.filter(isRaw).filter { !rawsInView.contains($0) }
+        #expect(reads.read.filter(isRaw) == raws.map { "/f/" + $0 })
     }
 
     // Many files in view are told a frame's worth at a time as they are read, so the rows in view come in as their
