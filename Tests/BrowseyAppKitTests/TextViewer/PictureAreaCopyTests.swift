@@ -144,6 +144,43 @@ struct PictureAreaCopyTests {
         #expect(blue.blue > 200 && blue.red < 60, "\(blue)")
     }
 
+    // A part of a JPEG turned by its EXIF orientation, made at a share of its pixels (decoded smaller, cut where it is
+    // stored, then turned), is the same part upright as at its own pixels: a quarter right (6, its stored left half,
+    // red, on top) and a quarter left (8), a part across the two halves at a half and a quarter.
+    @Test func aPartOfATurnedJPEGAtAShareIsThePartUpright() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let stored = try halves(width: 800, height: 400, space: srgb, left: [1, 0, 0, 1], right: [0, 0, 1, 1])
+        for orientation in [6, 8] {
+            let url = folder.appending(path: "turned-\(orientation).jpg")
+            try write(stored, to: url, as: .jpeg, [kCGImagePropertyOrientation: orientation])
+            let header = try #require(PictureReader.header(url, path: url.path))
+            #expect(header.pixelSize == CGSize(width: 400, height: 800))
+            // From a quarter of the way down to three quarters: the top half of it one colour, the bottom the other.
+            let rect = CGRect(x: 0, y: 200, width: 400, height: 400)
+            let full = try #require(PictureReader.part(url, header: header, rect: rect, hdr: false, develop: .plain))
+            #expect(full.image.width == 400 && full.image.height == 400)
+            let top = try redAndBlue(full.image, x: 200, y: 100)
+            let bottom = try redAndBlue(full.image, x: 200, y: 300)
+            #expect(abs(top.red - bottom.red) > 150, "\(orientation): \(top) \(bottom)")
+            if orientation == 6 { #expect(top.red > 200 && bottom.blue > 200, "\(top) \(bottom)") }
+            for share in [0.5, 0.25] as [CGFloat] {
+                let part = try #require(
+                    PictureReader.part(url, header: header, rect: rect, hdr: false, resolution: share, develop: .plain))
+                let side = Int(400 * share)
+                #expect(part.image.width == side && part.image.height == side, "\(orientation) at \(share)")
+                let partTop = try redAndBlue(part.image, x: side / 2, y: side / 4)
+                let partBottom = try redAndBlue(part.image, x: side / 2, y: side * 3 / 4)
+                for (made, expected) in [(partTop, top), (partBottom, bottom)] {
+                    #expect(
+                        abs(made.red - expected.red) < 30 && abs(made.blue - expected.blue) < 30,
+                        "\(orientation) at \(share): \(made) against \(expected)")
+                }
+            }
+        }
+    }
+
     // A CMYK JPEG, which a PNG can't hold, and a float TIFF are copied too, in RGB.
     @Test func picturesAPNGCantHoldAsTheyAreAreCopiedInRGB() throws {
         let folder = try folder()

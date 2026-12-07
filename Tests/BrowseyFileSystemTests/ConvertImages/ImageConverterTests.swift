@@ -925,6 +925,28 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         }
     }
 
+    // A camera's RAW that carries no preview at all is converted from its sensor's data the same way, at its size and
+    // a smaller one, in every format.
+    @Test func aRAWWithNoPreviewIsConvertedFromItsOwnData() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let dng = folder.appending("bare.dng")
+        try TestPictures.writeDNG(width: 600, height: 400, raw: .red, embedded: nil, embeddedWidth: 0, to: dng)
+        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 600, height: 400))
+        for format in ImageFormat.allCases {
+            for size in [ImageSize.actual, .fitWithin(200)] {
+                let label = "\(format) \(size)"
+                let written = try await Written(converted(dng.path, ImageConversionOptions(format: format, size: size)))
+                #expect(written.type == format.typeIdentifier, "\(label)")
+                let expected =
+                    size == .actual ? PixelSize(width: 600, height: 400) : PixelSize(width: 200, height: 133)
+                #expect(written.size == expected, "\(label)")
+                let color = try #require(TestPictures.middleColor(of: try written.upright))
+                #expect(color.red > 0.8 && color.green < 0.6 && color.blue < 0.6, "\(label) \(color)")
+            }
+        }
+    }
+
     // A file cut short or empty, named as a picture: refused when what is left isn't a picture ImageIO opens (an empty
     // file, a JPEG cut inside its header, a HEIC or a RAW cut in half), in every format; a JPEG cut in its data is
     // what the system shows of it, the rows it lacks gray, at its own size. The sheet never sees what it can't size.
