@@ -98,6 +98,14 @@ public struct ActivityItem: Equatable, Sendable, Identifiable {
         self.isWaiting = isWaiting
         self.isAutomatic = isAutomatic
     }
+
+    /// The same row as shown: its id compared byte for byte, as a disk image's names its file, and two names a disk
+    /// keeps apart (an accent composed or not) are two rows.
+    public static func == (left: ActivityItem, right: ActivityItem) -> Bool {
+        ExactBytes.equal(left.id, right.id) && left.kind == right.kind && left.title == right.title
+            && left.detail == right.detail && left.progress == right.progress && left.isWaiting == right.isWaiting
+            && left.isAutomatic == right.isAutomatic
+    }
 }
 
 /// How something the Activity list showed ended, for its row, which stays while the list is open.

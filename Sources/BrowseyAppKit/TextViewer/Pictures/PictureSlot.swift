@@ -1817,7 +1817,7 @@ final class PictureSlot {
                 return
             }
             self.textLooksAsked += 1
-            self.textWork.run { [weak self] _ in
+            self.textWork.run { [weak self] isCurrent in
                 // Still the look wanted, once its turn comes: one asked for since takes its place unbegun.
                 @MainActor func wanted() -> Bool {
                     guard let self, let reading = self.textReading else { return false }
@@ -1825,7 +1825,9 @@ final class PictureSlot {
                 }
                 guard wanted() else { return }
                 let found = await reader(image, quarters)
-                guard let self, wanted() else { return }
+                // A look stopped as it ran found nothing to keep, whatever is wanted now: turned and back, or Live Text
+                // off and on, the same picture's look asked for since starts once this one ends.
+                guard let self, isCurrent(), wanted() else { return }
                 self.textReading = nil
                 var byTurn = self.textFound?.image === image ? self.textFound?.byTurn ?? [:] : [:]
                 byTurn[quarters] = .some(found)

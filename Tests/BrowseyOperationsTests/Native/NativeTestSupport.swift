@@ -135,6 +135,9 @@ enum NativeTestFiles {
             if Date() > deadline {
                 throw OperationError("Timed out waiting for the condition.")
             }
+            // Asleep, not spinning: a wait held on one of the system's shared threads counts as blocked while it sleeps,
+            // so the work it waits for is given a thread of its own, however few cores the Mac has.
+            usleep(1_000)
         }
     }
 

@@ -348,6 +348,40 @@ extension ExplorerWindowlessTests {
             #expect(looks.images.last === slot.drawn?.image)
         }
 
+        // Live Text turned off and on while a look runs: the look stopped finds nothing to keep, even when it comes back
+        // after the same picture's look is asked for again, which then runs in its turn rather than being taken for
+        // done with nothing found.
+        @Test func aLookStoppedAndAskedAgainForTheSamePictureRunsAgain() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeJPEG(width: 600, height: 400, color: .red, to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let looks = TextLooks()
+            var stopped = 0
+            slot.textReader = { image, _ in
+                looks.started(image)
+                defer { looks.ended() }
+                guard looks.images.count == 1 else { return nil }
+                // The first look runs until stopped, then comes back only once the look asked again waits.
+                while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+                stopped += 1
+                while !slot.isReadingText { try? await Task.sleep(for: .milliseconds(10)) }
+                return nil
+            }
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { looks.images.count == 1 })
+            try press("t", 17, in: tab)
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { stopped == 1 && looks.images.count == 2 })
+            #expect(looks.mostAtOnce == 1)
+            #expect(await waitUntil { !slot.isReadingText })
+        }
+
         // A RAW's text found in its embedded JPEG stays over it while the RAW rendered in its place is looked at, the
         // two the same shape, so the outlines don't blink off and on; turned, the text of the turn before doesn't show
         // meanwhile.

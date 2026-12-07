@@ -31,6 +31,23 @@ public enum MountTable {
         }
     }
 
+    /// The mount of `mounts` that holds `path`, as spelled: the one with the longest mount path that is the path or a
+    /// folder above it, compared ignoring case as the startup disk does. Nothing is asked of a disk, so a share that
+    /// stopped answering can't hold this up; a path through a link to another disk is told by where the link is.
+    public static func mount(holding path: String, in mounts: [Mount]) -> Mount? {
+        let key = path.lowercased()
+        var holding: Mount?
+        for mount in mounts {
+            let mountKey = mount.path.lowercased()
+            let inside = key == mountKey || key.hasPrefix(mountKey.hasSuffix("/") ? mountKey : mountKey + "/")
+            // The longest mount path holds it, lengths counted in UTF-16 units.
+            if inside && (holding == nil || mount.path.utf16.count > (holding?.path.utf16.count ?? 0)) {
+                holding = mount
+            }
+        }
+        return holding
+    }
+
     /// The path with every link followed and every "." and ".." resolved, as `realpath` gives it; throws when it
     /// can't be.
     public static func realPath(_ path: String) throws -> String {
@@ -50,17 +67,7 @@ public func makeDiskHasTrash(
     realPath: @escaping @Sendable (String) throws -> String = MountTable.realPath
 ) -> @Sendable (String) -> Bool {
     { path in
-        let key = realPathOf(path, realPath).lowercased()
-        var holding: Mount?
-        for mount in listMounts() {
-            let mountKey = mount.path.lowercased()
-            let inside = key == mountKey || key.hasPrefix(mountKey.hasSuffix("/") ? mountKey : mountKey + "/")
-            // The longest mount path holds it, lengths counted in UTF-16 units.
-            if inside && (holding == nil || mount.path.utf16.count > (holding?.path.utf16.count ?? 0)) {
-                holding = mount
-            }
-        }
-        return holding?.isLocal ?? true
+        MountTable.mount(holding: realPathOf(path, realPath), in: listMounts())?.isLocal ?? true
     }
 }
 

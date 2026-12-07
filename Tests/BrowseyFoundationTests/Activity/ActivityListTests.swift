@@ -133,4 +133,16 @@ struct ActivityListTests {
         #expect(ActivityList.indicator(items) == ActivityIndicator(progress: nil, isWaiting: true, moreCount: 0))
         #expect(ActivityList.indicator(items)?.countLabel == nil)
     }
+
+    // Two disk images whose names differ only in an accent's form are two rows, not one row unchanged.
+    @Test func rowsWhoseIdsDifferOnlyInAnAccentsFormDiffer() {
+        let composed = ActivityItem(
+            id: "diskImage:/v/caf\u{E9}.dmg", kind: .diskImage, title: "caf\u{E9}.dmg", detail: "Opening",
+            progress: nil,
+            isWaiting: false)
+        var decomposed = composed
+        decomposed.id = "diskImage:/v/cafe\u{301}.dmg"
+        #expect(composed != decomposed)
+        #expect(composed == composed)
+    }
 }

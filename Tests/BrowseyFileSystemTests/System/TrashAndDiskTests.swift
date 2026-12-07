@@ -26,6 +26,24 @@ private func linksAt(_ links: [String: String]) -> @Sendable (String) throws -> 
 
 private struct NoSuchFile: Error {}
 
+// The mount that holds a path, by the table alone: the longest mount path above it, a disk whose name starts like
+// another's apart; and on this Mac, its own disks are local, from the table the system keeps.
+@Suite struct MountHoldingTests {
+    @Test func theLongestMountAboveAPathHoldsIt() {
+        #expect(MountTable.mount(holding: "/Volumes/Share/a/b", in: mounts)?.path == "/Volumes/Share")
+        #expect(MountTable.mount(holding: "/Volumes/Share 2/a", in: mounts)?.path == "/Volumes/Share 2")
+        #expect(MountTable.mount(holding: "/System/Volumes/Data/mnt/nas/x", in: mounts)?.isLocal == false)
+        #expect(MountTable.mount(holding: "/Users/demo", in: mounts)?.path == "/")
+        #expect(MountTable.mount(holding: "/Volumes/share/a", in: mounts)?.path == "/Volumes/Share")
+        #expect(MountTable.mount(holding: "relative", in: mounts) == nil)
+    }
+
+    @Test func thisMacsOwnDisksAreLocal() {
+        #expect(VolumeTokens.isLocal(NSHomeDirectory()))
+        #expect(VolumeTokens.isLocal("/"))
+    }
+}
+
 @Suite struct DiskHasTrashTests {
     let diskHasTrash = makeDiskHasTrash(listMounts: { mounts }, realPath: linksAt([:]))
 
