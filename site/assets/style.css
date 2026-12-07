@@ -185,6 +185,15 @@ section.release + details.release { margin-top: 48px; }
 .prose strong { font-weight: 600; }
 
 code { font: 0.86em/1.4 ui-monospace, "SF Mono", Menlo, monospace; background: var(--code-bg); padding: 2px 6px; border-radius: 6px; white-space: nowrap; }
+.copy-code { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; background: var(--code-bg); border-radius: 6px; padding-right: 2px; vertical-align: middle; }
+.copy-code code { background: none; padding-right: 2px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.copy-button {
+  display: inline-flex; align-items: center; justify-content: center; flex: none; width: 24px; height: 24px; padding: 0;
+  border: 0; border-radius: 5px; background: none; color: var(--text-2); cursor: pointer;
+}
+.copy-button:hover { color: var(--text); background: rgb(127 127 127 / 0.16); }
+.copy-button.copied { color: var(--accent); }
+.copy-button svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
 
 kbd {
   display: inline-block; min-width: 1.6em; text-align: center;
@@ -287,6 +296,7 @@ figcaption, .switcher-caption { font-size: 14.5px; color: var(--text-2); margin:
 .button:hover { text-decoration: none; opacity: 0.9; }
 .button.primary { background: var(--ink); color: #fff; }
 .button.secondary { background: var(--bg-soft); color: var(--text); border: 1px solid var(--border); }
+.hero-brew { font-size: 15px !important; margin: 20px auto 0 !important; }
 .hero-meta { font-size: 14px !important; margin: 16px auto 0 !important; }
 .hero-shot { margin: 40px auto 0; max-width: 1100px; }
 @media (max-width: 600px) {
