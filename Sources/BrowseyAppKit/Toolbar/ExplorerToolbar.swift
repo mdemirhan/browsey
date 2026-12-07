@@ -347,6 +347,10 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
     /// The system's customizing sheet is up.
     var isCustomizing: Bool { toolbar.customizationPaletteIsRunning }
 
+    /// The sheet is up, or about to come up: the empty clipboard and Undo History buttons show.
+    private var showsHiddenButtons: Bool { isCustomizing || sheetComing }
+    private var sheetComing = false
+
     private func refresh(
         _ item: NSToolbarItem, _ id: ToolbarItemID, _ canPerform: @escaping (AppCommand) -> Bool
     ) {
@@ -412,7 +416,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
                 }
                 // Only while something is copied, or the toolbar is being customized: it can then be moved, put beside
                 // other buttons or taken off like any other.
-                let hidden = clipboardCount == 0 && !isCustomizing
+                let hidden = clipboardCount == 0 && !showsHiddenButtons
                 if hidden { button.letKeyboardGo() }
                 item.isHidden = hidden
             case .undo, .redo:
@@ -420,7 +424,7 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
                 button.isEnabled = canPerform(undo ? .undo : .redo) && hasUndo(undo ? .undo : .redo)
             case .undoHistory:
                 // Only while there is something to undo or redo, or the toolbar is being customized, as the clipboard's.
-                let hidden = !hasUndoHistory && !isCustomizing
+                let hidden = !hasUndoHistory && !showsHiddenButtons
                 if hidden { button.letKeyboardGo() }
                 item.isHidden = hidden
             default:
@@ -821,7 +825,20 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
 
     func beginCustomizing() {
         guard !isCustomizing else { return }
-        runCustomizationPalette(toolbar)
+        customizing { runCustomizationPalette(toolbar) }
+    }
+
+    /// Brings up the sheet by `start`, the empty clipboard and Undo History buttons shown first. A hidden item shown
+    /// once the sheet is up gets a capsule in the sheet's look, which the system keeps after the sheet, with no glass
+    /// behind the buttons put beside it.
+    func customizing(_ start: () -> Void) {
+        guard !isCustomizing else { return start() }
+        sheetComing = true
+        refreshStates()
+        start()
+        sheetComing = false
+        // Up, the sheet keeps them; refused, they go again.
+        refreshStates()
     }
 
     // MARK: Items

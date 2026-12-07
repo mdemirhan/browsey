@@ -209,6 +209,52 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // The empty clipboard and Undo History buttons show while the toolbar is customized, from before the sheet
+        // comes up, by the menus' Customize Toolbar… and the toolbar's right-click alike. A hidden item shown once the
+        // sheet is up gets a capsule in the sheet's look, which the system keeps after the sheet: buttons put beside it
+        // there (the default toolbar has the clipboard alone after the title) would have no glass behind them. Private
+        // class and key: there is no public way to ask how the system draws a capsule.
+        @Test(arguments: [false, true], [ToolbarItemID.clipboard, .undoHistory])
+        func buttonsPutBesideAnEmptyButtonInTheSheetHaveGlass(byRightClick: Bool, empty: ToolbarItemID) async throws {
+            let harness = try ExplorerHarness.windowless(inWindowServer: true)
+            let tab = try await harness.open()
+            let window = try #require(tab.window)
+            window.setContentSize(NSSize(width: 1400, height: 500))
+            harness.layout(tab)
+            setItems(tab, ToolbarItems.defaultTopItems.map { $0 == .clipboard ? empty : $0 }, harness)
+            let toolbar = tab.explorerToolbar
+            let native = toolbar.toolbar
+            #expect(toolbar.item(empty)?.isHidden == true)
+            // The toolbar's right-click menu sends the window this.
+            if byRightClick { window.runToolbarCustomizationPalette(nil) } else { tab.perform(.customizeToolbar) }
+            #expect(await waitUntil { window.attachedSheet != nil })
+            #expect(toolbar.item(empty)?.isHidden == false)
+            let index = try #require(native.items.firstIndex { ExplorerToolbar.itemID($0.itemIdentifier) == empty })
+            native.insertItem(withItemIdentifier: ExplorerToolbar.identifier(.quickLook), at: index)
+            #expect(await waitUntil { harness.store.preferences().topToolbarItems.contains(.quickLook) })
+            window.endSheet(try #require(window.attachedSheet))
+            #expect(await waitUntil { window.attachedSheet == nil })
+            let frameView = try #require(window.contentView?.superview)
+            #expect(await waitUntil { toolbar.button(.quickLook) != nil })
+            let quickLook = try #require(toolbar.button(.quickLook))
+            let back = try #require(toolbar.button(.back))
+            func capsule(_ button: NSView) -> NSView? {
+                frameView.layoutSubtreeIfNeeded()
+                return Views.all(NSView.self, in: frameView).first {
+                    String(describing: type(of: $0)) == "NSToolbarPlatterView" && button.isDescendant(of: $0)
+                }
+            }
+            #expect(await waitUntil { capsule(quickLook) != nil })
+            let added = try #require(capsule(quickLook))
+            let plain = try #require(capsule(back))
+            // Asked of a capsule that lacks it, the key would stop the whole run.
+            let variant = NSSelectorFromString("variant")
+            try #require(added.responds(to: variant) && plain.responds(to: variant), "the capsule has no variant")
+            #expect(added.value(forKey: "variant") as? Int == plain.value(forKey: "variant") as? Int)
+            #expect(await waitUntil { toolbar.item(empty)?.isHidden == true })
+            await harness.close()
+        }
+
         // The clipboard button, with its count, shares a capsule with the buttons beside it, as the Undo History button
         // does: the system gives a button with a title a capsule of its own, so the count is not its title. The icon
         // keeps to the leading side, the count 2 after it.

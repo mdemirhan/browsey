@@ -36,6 +36,12 @@ final class ExplorerTabWindow: NSWindow {
         return refusingFieldEditor
     }
 
+    /// The toolbar's right-click Customize Toolbar…, the system's: the toolbar readies its items first.
+    override func runToolbarCustomizationPalette(_ sender: Any?) {
+        guard let toolbar = explorerTab?.explorerToolbar else { return super.runToolbarCustomizationPalette(sender) }
+        toolbar.customizing { super.runToolbarCustomizationPalette(sender) }
+    }
+
     /// What the Window menu calls the window: its tab's label. The title itself stays the folder's name, which the
     /// toolbar shows.
     var windowsMenuTitle: String? {
@@ -2193,7 +2199,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: Customize Toolbar
 
-    /// The system's sheet (View ▸ Customize Toolbar…, View Options, the toolbar's right-click).
+    /// The system's sheet, from View ▸ Customize Toolbar…, the command palette and the scenarios. The toolbar's
+    /// right-click comes in by the window's `runToolbarCustomizationPalette`.
     func beginCustomizingToolbar() {
         AppMenuPresenter.shared.close()
         explorerToolbar.beginCustomizing()
