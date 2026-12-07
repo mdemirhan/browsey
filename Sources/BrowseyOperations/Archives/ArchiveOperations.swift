@@ -274,8 +274,9 @@ extension WriteCoordinator {
 
     static func endUndoLog(_ steps: [UndoStep], anyMade: Bool) -> UndoLog? {
         guard anyMade else { return nil }
-        // As for a copy: undoing it would mean deleting it, on a disk without a Trash.
-        return steps.isEmpty ? .notUndoable(reason: .noTrash) : .undoable(units: [UndoUnit(steps: steps)])
+        // As for a copy: undoing it would mean deleting it, on a disk without a Trash. One unit per item made, so
+        // one that was replaced or that the Trash refuses doesn't keep the others from the Trash.
+        return steps.isEmpty ? .notUndoable(reason: .noTrash) : .undoable(units: steps.map { UndoUnit(steps: [$0]) })
     }
 
     static func emitEnd(

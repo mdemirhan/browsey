@@ -400,6 +400,74 @@ import Testing
         }
     }
 
+    /// "<name>.zip" in `root`, of a folder `name` holding one file; the folder itself is made elsewhere and gone.
+    static func folderZip(_ name: String, in root: String) throws -> String {
+        let maker = try TemporaryDirectory(prefix: "browsey-zip-maker")
+        defer { maker.remove() }
+        try FileManager.default.createDirectory(atPath: "\(maker.path)/\(name)", withIntermediateDirectories: false)
+        try UndoDisk.write("\(maker.path)/\(name)/inside.txt", name)
+        try run("/usr/bin/ditto", ["-c", "-k", "--keepParent", name, "\(root)/\(name).zip"], in: maker.path)
+        return "\(root)/\(name).zip"
+    }
+
+    @Test func undoAfterRedoOfAnExtractPutsItBackAndTakesItAwayAgain() async throws {
+        try await withUndoFolder { root, trashDir in
+            let zip = try Self.finderZip(in: root)
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let before = t.snapshot()
+            try await Self.extract(t, [zip])
+            let after = t.snapshot()
+            try await t.undo()
+            #expect(t.snapshot() == before)
+            #expect(t.history.menu().redo == "Extract")
+            try await t.undo(.redo)
+            #expect(t.snapshot() == after)
+            #expect(try Self.text("\(root)/Photos/sub/b.txt") == "b")
+            #expect(Self.attribute("\(root)/Photos/a.txt", "com.example.tag") == "kept")
+            try await t.undo()
+            #expect(t.snapshot() == before)
+            await t.shutDown()
+        }
+    }
+
+    @Test func anExtractReplacedSinceDoesntKeepTheOthersOfItsRunFromTheTrash() async throws {
+        try await withUndoFolder { root, trashDir in
+            let zips = try ["A", "B", "C"].map { try Self.folderZip($0, in: root) }
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let end = try await Self.extract(t, zips)
+            #expect(end.status == .completed)
+            #expect(try Self.names(root) == ["A", "A.zip", "B", "B.zip", "C", "C.zip"])
+            // "B" is replaced by a folder of the same name: Undo leaves that one, and takes the others away.
+            try FileManager.default.removeItem(atPath: "\(root)/B")
+            try FileManager.default.createDirectory(atPath: "\(root)/B", withIntermediateDirectories: false)
+            try UndoDisk.write("\(root)/B/someone else.txt", "theirs")
+            try await t.undo()
+            #expect(try Self.names(root) == ["A.zip", "B", "B.zip", "C.zip"])
+            #expect(try Self.text("\(root)/B/someone else.txt") == "theirs")
+            #expect(t.inTrash().count == 2)
+            await t.shutDown()
+        }
+    }
+
+    @Test func anExtractTheTrashRefusesDoesntKeepTheOthersOfItsRunFromIt() async throws {
+        try await withUndoFolder { root, trashDir in
+            let zips = try ["A", "B", "C"].map { try Self.folderZip($0, in: root) }
+            let trash = UndoTestFileSystem.folderTrash(trashDir)
+            let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
+                fileSystem.trashImpl = { path in
+                    guard NodePath.basename(path) != "B" else { throw OperationError("The Trash refused it.") }
+                    return try trash(path)
+                }
+            }
+            try await Self.extract(t, zips)
+            let undone = try await t.undo()
+            #expect(undone.status == .partial)
+            #expect(try Self.names(root) == ["A.zip", "B", "B.zip", "C.zip"])
+            #expect(t.inTrash().count == 2)
+            await t.shutDown()
+        }
+    }
+
     // MARK: Compress
 
     @Test func compressMakesAFinderZipThatDittoTakesApartWithItsAttributes() async throws {
@@ -479,6 +547,25 @@ import Testing
             try await t.undo()
             #expect(try Self.names(root) == ["one.txt"])
             #expect(t.inTrash() == ["1-one.txt.zip"])
+            await t.shutDown()
+        }
+    }
+
+    @Test func redoOfACompressPutsTheZipBackWhole() async throws {
+        try await withUndoFolder { root, trashDir in
+            try UndoDisk.write("\(root)/one.txt", "1")
+            let t = UndoTest(root: root, trashDir: trashDir)
+            try await Self.compress(t, ["\(root)/one.txt"])
+            let after = t.snapshot()
+            try await t.undo()
+            #expect(try Self.names(root) == ["one.txt"])
+            #expect(t.history.menu().redo == "Compress")
+            try await t.undo(.redo)
+            #expect(t.snapshot() == after)
+            // The file may carry attributes of the system's own, which then have a `__MACOSX/._one.txt` too.
+            let listed = try Self.run("/usr/bin/zipinfo", ["-1", "\(root)/one.txt.zip"]).split(separator: "\n")
+            #expect(listed.filter { !$0.hasPrefix("__MACOSX/") } == ["one.txt"])
+            #expect(try Self.run("/usr/bin/unzip", ["-p", "\(root)/one.txt.zip", "one.txt"]) == "1")
             await t.shutDown()
         }
     }
