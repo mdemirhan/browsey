@@ -126,13 +126,14 @@ extension ExplorerWindowlessTests {
 
             try click("The other", in: viewer)
             #expect(await waitUntil { viewer.path == real(harness, "other.md") && viewer.isText })
-            #expect(viewer.previewText.string.hasPrefix("Other"))
+            // Its Preview is made off the main thread: shown once made, at its top.
+            #expect(await waitUntil { viewer.previewText.string.hasPrefix("Other") })
             #expect(clip.bounds.origin.y == 0)
 
             scrollDown()
             tab.stepFile(by: -1)
             #expect(await waitUntil { viewer.path == real(harness, "notes.md") && viewer.isText })
-            #expect(viewer.previewText.string.hasPrefix("Notes"))
+            #expect(await waitUntil { viewer.previewText.string.hasPrefix("Notes") })
             #expect(clip.bounds.origin.y == 0)
         }
 
