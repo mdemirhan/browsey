@@ -64,10 +64,18 @@ public enum TextDecoding {
     /// The text and its format, or nil for a file that isn't text in any encoding read here. Line breaks come back as
     /// `\n`; `format.lineEnding` says what Save writes.
     public static func decode(_ data: Data) -> (text: String, format: TextFormat)? {
-        guard let (encoding, bomLength) = encoding(of: data) else { return nil }
+        guard case (var encoding, let bomLength)? = encoding(of: data) else { return nil }
         // A slice, not a copy: a file of 50 MB isn't held twice while it is decoded.
         let body = bomLength > 0 ? data.dropFirst(bomLength) : data
-        guard let raw = String(data: body, encoding: encoding) else { return nil }
+        var decoded = String(data: body, encoding: encoding)
+        // UTF-8 by its start, with a byte past it that UTF-8 can't read: read whole as Windows Latin 1, as a file
+        // whose start had that byte is (the owner, 2026-12-07). Only with no mark, which names the encoding, and no
+        // zero byte anywhere, which no text file has.
+        if decoded == nil, encoding == .utf8, bomLength == 0, !body.contains(0) {
+            encoding = .windowsCP1252
+            decoded = String(data: body, encoding: encoding)
+        }
+        guard let raw = decoded else { return nil }
         let ending = lineEnding(of: raw)
         let text: String =
             switch ending {

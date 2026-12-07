@@ -662,6 +662,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Save is ⌘S, only in the pane that shows the file, written beside the file and put in its place so it keeps its permissions, tags and dates.
     Edited means the text differs from the file.
     Leaving a file with edits asks: another file selected, its pane sent to another folder, another view, leaving the Viewer view, closing the pane, the tab or the window, and quitting ("Edits not saved are asked about whenever the selection would leave them").
+  - **A text's encoding is told from its bytes**: a byte-order mark names it; without one, UTF-8; a file UTF-8 can't read anywhere, with no zero byte, is Windows Latin 1, written back so on Save (the owner, 2026-12-07).
+    Before, only the first 8 KB were looked at, so a file whose byte UTF-8 can't read came later opened in Quick Look, read only; now it opens as text, to read and edit.
+    The cost, accepted: a legacy file in another single-byte encoding (Cyrillic, Greek, Central European) shows its letters wrong instead of in Quick Look, as one whose odd byte came first already did.
   - **The keyboard goes into the text when its pane is focused**, and a click anywhere in the viewer makes its pane active and gives it the keyboard.
     In Read the arrows, Space, Home and End move the text, and Tab goes on to the next pane.
     Esc in Edit goes to Read and Return in Read goes to Edit, for that file only;

@@ -57,6 +57,24 @@ import Testing
         #expect(TextDecoding.encode(text, as: format) == data)
     }
 
+    // A file whose first 8 KB read as UTF-8 and whose byte past them doesn't is read whole as Windows Latin 1, as one
+    // with that byte at its start is (the owner, 2026-12-07), and is written back as it was.
+    @Test func aByteUTF8CantReadPastTheStartReadsTheFileAsWindowsLatin1() throws {
+        let data = Data(repeating: 0x61, count: TextDecoding.sniffLength * 2) + Data([0x63, 0x61, 0x66, 0xE9, 0x0A])
+        let (text, format) = try #require(TextDecoding.decode(data))
+        #expect(text.hasSuffix("café\n") && text.utf8.count == TextDecoding.sniffLength * 2 + 6)
+        #expect(format.encoding == .windowsCP1252 && !format.hasBOM)
+        #expect(TextDecoding.encode(text, as: format) == data)
+    }
+
+    // The fallback takes neither a file whose mark names its encoding nor one with a zero byte, however late.
+    @Test func aMarkOrAZeroByteKeepsALateBadByteFromWindowsLatin1() {
+        let late = Data(repeating: 0x61, count: TextDecoding.sniffLength * 2)
+        #expect(TextDecoding.decode(Data([0xEF, 0xBB, 0xBF]) + late + Data([0xE9, 0x0A])) == nil)
+        #expect(TextDecoding.decode(late + Data([0x00, 0xE9, 0x0A])) == nil)
+        #expect(TextDecoding.decode(late + Data([0xE9, 0x0A, 0x00])) == nil)
+    }
+
     @Test func aCharacterTheEncodingCantHoldCantBeWritten() {
         #expect(TextDecoding.encode("日本", as: TextFormat(encoding: .windowsCP1252)) == nil)
     }
