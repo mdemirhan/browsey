@@ -1193,6 +1193,99 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { widths() == [20, 40] }, "\(widths())")
         }
 
+        // Markdown's Preview is made off the main actor (the owner, 2026-12-07). Made again from the same file (edits
+        // read back here), the Preview it showed stays on screen until the new one is made, never empty; a Preview made
+        // for text asked for before another is let go when it comes after; what the find bar looks for is found in the
+        // one made, and marked there.
+        @Test func thePreviewIsMadeOffTheMainActorAndKeepsWhatItShowedUntilThen() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "# Notes\n\nThe lighthouse.\n".write(
+                to: harness.folder.appending("notes.md"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            let notes = real(harness, "notes.md")
+            #expect(await waitUntil { pane.content.listedEntry(at: notes) != nil })
+            select(notes, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.previewText.string.contains("The lighthouse.") }, "\(shown(viewer))")
+            // The next Previews are made only when let go, one at a time, in the order they were asked for.
+            let gates = PreviewGates()
+            // Whatever the test finds, nothing is left held.
+            defer { gates.letGoOfAll() }
+            let made = viewer.makePreview
+            viewer.makePreview = { markdown, theme, size, file, images in
+                gates.wait(for: markdown)
+                return made(markdown, theme, size, file, images)
+            }
+
+            // Edited, then read: the Preview shown before stays while the new one is made.
+            viewer.setEditing(true)
+            viewer.textView.insertText("First edit. ", replacementRange: NSRange(location: 9, length: 0))
+            viewer.setEditing(false)
+            #expect(await waitUntil { gates.asked.count == 1 })
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(
+                viewer.previewText.string.contains("The lighthouse.") && !viewer.previewText.string.contains("First"))
+
+            // Asked again before it is made: the one asked for first, made last, is let go.
+            viewer.setEditing(true)
+            viewer.textView.insertText("Second edit. ", replacementRange: NSRange(location: 9, length: 0))
+            viewer.setEditing(false)
+            #expect(await waitUntil { gates.asked.count == 2 })
+            tab.perform(.focusFileSearch)
+            viewer.findBar.field.stringValue = "edit"
+            viewer.findBar.onChange("edit")
+            gates.letGo(1)
+            #expect(await waitUntil { viewer.previewText.string.contains("Second edit.") })
+            #expect(viewer.previewFind.matchCount == 2, "found in the Preview made, not in the one before")
+            let first = (viewer.previewText.string as NSString).range(of: "edit")
+            #expect(
+                viewer.previewView.layoutManager?.temporaryAttribute(
+                    .backgroundColor, atCharacterIndex: first.location, effectiveRange: nil) != nil)
+            gates.letGo(0)
+            #expect(await waitUntil { gates.made == 2 })
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(viewer.previewText.string.contains("Second edit. First edit."), "the one asked for first is let go")
+            #expect(viewer.previewFind.matchCount == 2)
+        }
+
+        // Stepped from one Markdown file's Preview to another's, the one before shows while the next is made, for as long
+        // as the Viewer view coming up waits at most, then none: another file's Preview never stays over this one.
+        @Test func anotherFilesPreviewGivesWayOnceTheViewerWouldHaveCome() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "# One\n\nThe first file.\n".write(
+                to: harness.folder.appending("a1.md"), atomically: true, encoding: .utf8)
+            try "# Two\n\nThe second file.\n".write(
+                to: harness.folder.appending("a2.md"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            // After a.swift and before b.json, the next of each other.
+            let first = real(harness, "a1.md")
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "a2.md")) != nil })
+            select(first, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.previewText.string.contains("The first file.") }, "\(shown(viewer))")
+            let gates = PreviewGates()
+            defer { gates.letGoOfAll() }
+            let made = viewer.makePreview
+            viewer.makePreview = { markdown, theme, size, file, images in
+                gates.wait(for: markdown)
+                return made(markdown, theme, size, file, images)
+            }
+            #expect(tab.stepFile(by: 1))
+            #expect(await waitUntil { gates.asked.count == 1 })
+            #expect(viewer.previewText.string.contains("The first file."), "kept while the next is made")
+            let limit = MainWindowController.viewerOpeningLimit
+            try await Task.sleep(for: limit + .milliseconds(150))
+            #expect(viewer.previewText.length == 0, "\(viewer.previewText.string)")
+            gates.letGo(0)
+            #expect(await waitUntil { viewer.previewText.string.contains("The second file.") })
+        }
+
         // The Preview's find bar open as its picture is read: the Preview drawn again with the picture in place of its
         // description, the matches are marked where they now are and the count says how many are left. (Read again
         // for its picture, the file is found in again from its first match, as a file shown anew is.)
@@ -1248,7 +1341,8 @@ extension ExplorerWindowlessTests {
                 }
                 return runs
             }
-            // No picture yet: its description is text, and found.
+            // No picture yet: its description is text, and found, once the Preview, made off the main actor, shows.
+            #expect(await waitUntil { preview.string.contains("Lighthouse") })
             #expect(pictures() == 0)
             tab.perform(.focusFileSearch)
             viewer.findBar.field.stringValue = "lighthouse"
@@ -2155,6 +2249,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.finder === viewer.previewFind && viewer.hasKeyboard }, "\(shown(viewer))")
+            // The Preview is made off the main actor: it shows once made.
+            #expect(await waitUntil { viewer.previewView.string.contains("lighthouse") })
 
             tab.perform(.focusFileSearch)
             #expect(!viewer.findBar.isHidden)
@@ -2871,4 +2967,39 @@ private final class PageServer: NSObject, WKURLSchemeHandler {
     }
 
     func webView(_ webView: WKWebView, stop task: any WKURLSchemeTask) {}
+}
+
+/// Holds each Markdown Preview being made until the test lets it go, by the order it was asked for.
+private final class PreviewGates: @unchecked Sendable {
+    private let lock = NSLock()
+    private var gates: [DispatchSemaphore] = []
+    private var texts: [String] = []
+    private var finished = 0
+    private var letGoOf = Set<Int>()
+
+    var asked: [String] { lock.withLock { texts } }
+    var made: Int { lock.withLock { finished } }
+
+    /// Called off the main actor, as the Preview is made: waits until let go.
+    func wait(for markdown: String) {
+        let gate = DispatchSemaphore(value: 0)
+        lock.withLock {
+            gates.append(gate)
+            texts.append(markdown)
+        }
+        gate.wait()
+        lock.withLock { finished += 1 }
+    }
+
+    func letGo(_ index: Int) {
+        // One not asked for (a test that failed before it was) is nothing to let go.
+        let gate = lock.withLock {
+            gates.indices.contains(index) && letGoOf.insert(index).inserted ? gates[index] : nil
+        }
+        gate?.signal()
+    }
+
+    func letGoOfAll() {
+        for index in lock.withLock({ gates.indices }) { letGo(index) }
+    }
 }

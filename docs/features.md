@@ -315,6 +315,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   press Return to jump into Edit mode at your reading line, and `Esc` to return to the preview at the same spot.
   Local images render inline;
   remote web images are never fetched for privacy and display their alt description instead.
+  Even a very large Markdown file is laid out in the background, so the window never waits for it.
 - **PDFs, Office documents, presentations and media**: keyboard-ready immediately on open, with smooth scrolling, `↑`/`↓` for presentation slides, `⌥←`/`⌥→` for panning wide pages or seeking five seconds in audio/video, `Space` to play/pause media, Go to Page (`⌥⌘G`), zoom (`⌘+`, `⌘−`, `⌘0`), and Zoom to Fit (`⌘9`, carried across stepped files).
   `⌘F` searches with highlighted matches in text, PDFs, Word, Excel, OpenDocument, RTF (rendered formatted), and Markdown previews, and text can be selected and copied from PDFs, Word files, and spreadsheets.
 - **Action cards for non-previewable items**: apps, installers, disk images, archives, web links, and aliases show their icon, metadata, key detail (app version, URL, or alias target), and a primary action button (*Open*, *Mount*, *Extract*, *Show Original*).

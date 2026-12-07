@@ -907,6 +907,11 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     one past that is told by its size in pixels and not decoded.
     A picture that is a symbolic link is read as its original.
     Before, every picture showed as its description.
+  - **Markdown's Preview is made off the main thread** (the owner, 2026-12-07): the parse and the text's attributes take about a second for a megabyte of Markdown, and a Preview made on the main thread held the window that long on every file shown, every picture landing and every theme or size changed.
+    Made again from the same file (its pictures read, its theme or size changed, edits let go or read back), the Preview it showed stays until the new one replaces it, never empty.
+    A file shown first leans on the Viewer view's wait as it comes up ("It comes up in one go"); stepped to from another file's Preview, that one shows while the next is made, for as long as that wait at most, then nothing, so another file's Preview never stays over it.
+    A Preview made for text asked for before another is let go; the find bar finds in the one made.
+    Before, it was made on the main thread.
   - **A link in Markdown's Preview opens what it names, in the app where it can** (the owner, 2026-11-23).
     A relative path is read from the file's folder, as a picture's is.
     `#name` goes to that heading of the file, by the name GitHub gives it (its text in lowercase, spaces as hyphens, punctuation left out; a second heading of the same text `-1`), with no step of Back;

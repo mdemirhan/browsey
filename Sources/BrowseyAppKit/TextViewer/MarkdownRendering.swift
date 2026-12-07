@@ -7,22 +7,34 @@ import BrowseyFoundation
 /// (`MarkdownLink`). A table is a table: each cell a paragraph in its own block of an `NSTextTable`, the header row
 /// bold on the code background, each column aligned as the Markdown says, which the Preview's text view draws as it
 /// lays out with TextKit 1.
-@MainActor
 enum MarkdownRendering {
     /// The line of the Markdown a piece of the Preview comes from, counted from 1: the source and the Preview keep
     /// their place between them by it.
     static let sourceLine = NSAttributedString.Key("Browsey.markdownSourceLine")
 
+    @MainActor
     static func render(_ markdown: String, theme: TextViewerTheme, fontSize: Double) -> NSAttributedString {
         render(markdown, theme: theme, fontSize: fontSize, file: nil, images: MarkdownImages()).text
     }
 
-    /// `file`: the Markdown file's own address, which a picture's relative path is read from; `images`: the pictures
-    /// read so far. `named`: the pictures on the disk it names, each once, in order; `untried`: those of them `images`
-    /// hasn't tried.
+    /// The Preview of `markdown`, ready to show: `made`, then its pictures' cells put in (`dress`).
+    @MainActor
     static func render(
         _ markdown: String, theme: TextViewerTheme, fontSize: Double, file: URL?, images: MarkdownImages
     ) -> (text: NSAttributedString, named: [URL], untried: [URL]) {
+        let made = made(markdown, theme: theme, fontSize: fontSize, file: file, images: images)
+        return (dress(made.text), made.named, made.untried)
+    }
+
+    /// The Preview of `markdown`, made on any thread: the parse and the text's attributes, which take about a second
+    /// for a megabyte of Markdown, are the viewer's to make off the main actor. Its pictures are places
+    /// (`MarkdownPicture`) whose cells AppKit makes only on the main actor, which `dress` puts in there.
+    /// `file`: the Markdown file's own address, which a picture's relative path is read from; `images`: the pictures
+    /// read so far. `named`: the pictures on the disk it names, each once, in order; `untried`: those of them `images`
+    /// hasn't tried.
+    nonisolated static func made(
+        _ markdown: String, theme: TextViewerTheme, fontSize: Double, file: URL?, images: MarkdownImages
+    ) -> MarkdownPreview {
         var named: [URL] = []
         var untried: [URL] = []
         func found(_ url: URL, image: NSImage?) {
@@ -33,7 +45,9 @@ enum MarkdownRendering {
             allowsExtendedAttributes: false, interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible,
             appliesSourcePositionAttributes: true)
         guard let parsed = try? AttributedString(markdown: markdown, options: options, baseURL: file) else {
-            return (NSAttributedString(string: markdown, attributes: [.foregroundColor: NSColor(theme.text)]), [], [])
+            return MarkdownPreview(
+                text: NSAttributedString(string: markdown, attributes: [.foregroundColor: NSColor(theme.text)]),
+                named: [], untried: [])
         }
         let result = NSMutableAttributedString()
         let text = NSColor(theme.text)
@@ -243,10 +257,7 @@ enum MarkdownRendering {
                         }
                         result.append(NSAttributedString(string: shown, attributes: attributes))
                         shown = ""
-                        let sized = (image.copy() as? NSImage) ?? image
-                        sized.size = picture.size(of: image.size)
-                        let attachment = NSTextAttachment()
-                        attachment.attachmentCell = MarkdownImageCell(picture: sized)
+                        let attachment = MarkdownPicture(image, size: picture.size(of: image.size))
                         var pictured = attributes
                         pictured[.attachment] = attachment
                         result.append(NSAttributedString(string: "\u{FFFC}", attributes: pictured))
@@ -263,10 +274,9 @@ enum MarkdownRendering {
             defer { previousImage = image == nil ? nil : picture.map { ($0, block) } }
             if let image {
                 guard previousImage?.url != picture || previousImage?.block != block else { continue }
-                let attachment = NSTextAttachment()
                 // Starting a list item, it hangs from the bullet's line, so the bullet is at its top.
                 let ascent = prefix.isEmpty ? nil : ((attributes[.font] as? NSFont) ?? body).ascender
-                attachment.attachmentCell = MarkdownImageCell(picture: image, hangsFrom: ascent)
+                let attachment = MarkdownPicture(image, hangsFrom: ascent)
                 // The line is the picture's height: the text's line spacing under a tall picture is a gap.
                 let tight = (paragraph.copy() as? NSMutableParagraphStyle) ?? paragraph
                 tight.lineHeightMultiple = 1
@@ -289,7 +299,27 @@ enum MarkdownRendering {
             result.append(NSAttributedString(string: "\n", attributes: lineBreak))
             emptyCells(from: lastCell, to: nil)
         }
-        return (result, named, untried)
+        return MarkdownPreview(text: result, named: named, untried: untried)
+    }
+
+    /// `text` with each picture's cell put in, made at the size its place says: on the main actor, where AppKit makes
+    /// cells. A picture is copied to be given a size of its own, so the one read stays as it was.
+    @MainActor
+    @discardableResult
+    static func dress(_ text: NSAttributedString) -> NSAttributedString {
+        text.enumerateAttribute(.attachment, in: NSRange(location: 0, length: text.length)) { value, _, _ in
+            // Asked for its cell, an attachment makes one of its own: whether it is dressed is kept apart.
+            guard let place = value as? MarkdownPicture, !place.isDressed else { return }
+            place.isDressed = true
+            var picture = place.picture
+            if let size = place.size {
+                let sized = (picture.copy() as? NSImage) ?? picture
+                sized.size = size
+                picture = sized
+            }
+            place.attachmentCell = MarkdownImageCell(picture: picture, hangsFrom: place.hangsFrom)
+        }
+        return text
     }
 
     /// Where the Preview `text` shows the Markdown's line `line` (from 1): the start of the last piece that begins on
@@ -319,6 +349,33 @@ enum MarkdownRendering {
         }
         return found
     }
+}
+
+/// The Preview made off the main actor (`MarkdownRendering.made`), handed to it whole: the text isn't changed after it
+/// is made, but by `dress` on the main actor once it is there.
+struct MarkdownPreview: @unchecked Sendable {
+    let text: NSAttributedString
+    let named: [URL]
+    let untried: [URL]
+}
+
+/// Where a picture goes in the Preview's text, made with the text off the main actor: the picture read, the size an
+/// HTML `<img>` gives it (nil for its own) and the height it hangs from; its cell is put in on the main actor (`dress`).
+final class MarkdownPicture: NSTextAttachment {
+    let picture: NSImage
+    let size: NSSize?
+    let hangsFrom: CGFloat?
+    /// Its cell is put in (`dress`), on the main actor only.
+    nonisolated(unsafe) var isDressed = false
+
+    init(_ picture: NSImage, size: NSSize? = nil, hangsFrom: CGFloat? = nil) {
+        self.picture = picture
+        self.size = size
+        self.hangsFrom = hangsFrom
+        super.init(data: nil, ofType: nil)
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 }
 
 /// A cell of a Markdown table: which table, and where in it.

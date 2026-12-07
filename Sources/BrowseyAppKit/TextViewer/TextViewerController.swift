@@ -205,6 +205,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var loadNumber = 0
     /// How the file is read: `ViewerFile.read`, or a test's, which changes the disk around a read.
     var readFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
+    /// How Markdown's Preview is made, off the main actor: `MarkdownRendering.made`, or a test's, which takes its time.
+    var makePreview: @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview = {
+        MarkdownRendering.made($0, theme: $1, fontSize: $2, file: $3, images: $4)
+    }
     /// Counts what `changedOnDisk` asked of the disk: only the last answer is taken.
     private var diskChecks = 0
     private var stopWatching: (@Sendable () -> Void)?
@@ -228,7 +232,17 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private(set) lazy var previewFind = TextViewFind { [weak self] in self?.previewView }
     /// The pictures the Markdown names, read from the disk as the Preview finds them: the text shows first, and the
     /// Preview is drawn again with them.
-    private var previewImages = MarkdownImages()
+    private var previewImages = MarkdownImages() {
+        didSet { imagesRead += 1 }
+    }
+    /// Counts the changes to `previewImages`, which a Preview made from them names (`PreviewMade`).
+    private var imagesRead = 0
+    /// What the Preview on screen was made from, nil for none: one asked for again from the same is shown already.
+    private var previewShows: PreviewMade?
+    /// The Preview being made off the main actor (`renderPreview`), and what waits for it to show (`whenPreviewShown`).
+    private var previewMaking: (made: PreviewMade, task: Task<Void, Never>, then: [() -> Void])?
+    /// Counts the Previews asked for: one made after another was asked for is let go.
+    private var previewsAsked = 0
     /// The file was read again after it changed on disk: its pictures are read again too, and the ones read before
     /// stay in the Preview until then, so it keeps its place.
     private var previewImagesAreStale = false
@@ -1118,7 +1132,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         watch(file.path)
         if let heading = pendingHeading {
             pendingHeading = nil
-            showHeading(heading)
+            whenPreviewShown { [weak self] in self?.showHeading(heading) }
         }
         // The text, or the viewer itself for a file that isn't text, so Esc and Tab reach it.
         if focus {
@@ -1171,6 +1185,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         setText("")
         savedText = ""
         previewView.textStorage?.setAttributedString(NSAttributedString())
+        previewShows = nil
         keptZoom = [:]
         keptMiddle = nil
         documentFitsWidth = true
@@ -1245,6 +1260,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         file = nil
         previewImages = MarkdownImages()
         previewImagesAreStale = false
+        // The Preview made for the file before, and what waited for it, aren't this file's.
+        letGoOfPreviewMaking()
         imagesReading?.cancel()
         imagesReading = nil
         switchPlace = nil
@@ -1330,8 +1347,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             showBody(language.hasPreview && showsPreview && !isEditing ? .preview : .text)
             if place == nil {
                 // Its Preview starts at its top too: drawn anew, it would stay where the last file's was scrolled to.
-                previewView.setSelectedRange(NSRange(location: 0, length: 0))
-                previewView.scrollLineToTop(0)
+                whenPreviewShown { [weak self] in
+                    self?.previewView.setSelectedRange(NSRange(location: 0, length: 0))
+                    self?.previewView.scrollLineToTop(0)
+                }
             }
         case .other:
             if file.isPicture {
@@ -1476,16 +1495,20 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             mediaViewIfMade?.isHidden = true
             mediaViewIfMade?.show(nil)
         }
-        if shown == .preview { renderPreview() }
+        if shown == .preview { renderPreview(keepingWhatShows: before == .preview) }
         // The find bar goes on into a PDF, a document or the Preview, each looking again once it shows (a PDF and a
-        // document as they load); text has the system's own, and the rest have nothing to find.
+        // document as they load, the Preview once it is made); text has the system's own, and the rest have nothing
+        // to find.
         if findBarShows {
             switch shown {
             case .pdf, .quickLook:
                 break
             case .preview:
                 prepareFindBar()
-                previewFind.find(findBar.field.stringValue)
+                whenPreviewShown { [weak self] in
+                    guard let self, self.findBarShows, self.shownBody == .preview else { return }
+                    self.previewFind.find(self.findBar.field.stringValue)
+                }
             default:
                 closeFind()
             }
@@ -1557,17 +1580,97 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         showBody(.message)
     }
 
-    private func renderPreview() {
-        let fileURL = filePath.map { DiskPath($0).url(isDirectory: false) }
-        let rendered = MarkdownRendering.render(
-            textView.string, theme: currentTheme, fontSize: settings.fontSize, file: fileURL, images: previewImages)
-        previewView.textStorage?.setAttributedString(rendered.text)
-        previewView.backgroundColor = NSColor(currentTheme.background)
-        if previewImagesAreStale, fileURL != nil {
-            readImages(rendered.named, again: true)
-        } else {
-            readImages(rendered.untried, again: false)
+    /// What a Preview is made from: the file and its text as typed or read (`changes`), the theme, the size and the
+    /// pictures read. The same again makes the same Preview.
+    private struct PreviewMade: Equatable {
+        let file: Int
+        let changes: Int
+        let theme: TextViewerTheme
+        let fontSize: Double
+        let imagesRead: Int
+    }
+
+    /// The Preview of the text as it is now, made off the main actor (`MarkdownRendering.made`): a megabyte of Markdown
+    /// takes about a second to parse and lay out in attributes, which held the window on every file shown and every
+    /// picture landing (the owner, 2026-12-07). What shows meanwhile: the same file's Preview as it was, until the new
+    /// one replaces it, so a picture landing, a theme or a size never blanks it; another file's, stepped from in the
+    /// Preview, for at most `MainWindowController.viewerOpeningLimit`, as the Viewer view coming up waits, then nothing;
+    /// what wasn't on screen (`keepingWhatShows` false), nothing at once. One asked for from what the Preview on screen
+    /// was made from is shown already. Once it shows, what waits for it runs (`whenPreviewShown`).
+    private func renderPreview(keepingWhatShows: Bool = true) {
+        let made = PreviewMade(
+            file: loadNumber, changes: changes, theme: currentTheme, fontSize: settings.fontSize,
+            imagesRead: imagesRead)
+        if previewMaking?.made == made { return }
+        let waiting = previewMaking?.then ?? []
+        previewMaking?.task.cancel()
+        previewMaking = nil
+        previewsAsked += 1
+        let asked = previewsAsked
+        if previewShows == made {
+            for work in waiting { work() }
+            return
         }
+        if previewShows?.file != loadNumber {
+            if keepingWhatShows && previewShows != nil {
+                let limit = MainWindowController.viewerOpeningLimit
+                Task { [weak self] in
+                    try? await Task.sleep(for: limit)
+                    guard let self, asked == self.previewsAsked, self.previewMaking != nil else { return }
+                    self.clearPreview()
+                }
+            } else {
+                clearPreview()
+            }
+        }
+        let markdown = textView.string
+        let fileURL = filePath.map { DiskPath($0).url(isDirectory: false) }
+        let images = previewImages
+        let make = makePreview
+        let task = Task { [weak self] in
+            let preview = await BlockingWork.run { make(markdown, made.theme, made.fontSize, fileURL, images) }
+            guard let self, asked == self.previewsAsked, !Task.isCancelled else { return }
+            self.showPreview(preview, madeFrom: made, fileURL: fileURL)
+        }
+        previewMaking = (made, task, waiting)
+    }
+
+    /// A Preview made, shown in place of what the Preview showed, then the pictures it names that aren't read are read,
+    /// what waited for it runs (the place it is scrolled to among them), and what the find bar looks for is looked for
+    /// in it again, as the matches found in the text before would mark the wrong characters.
+    private func showPreview(_ preview: MarkdownPreview, madeFrom made: PreviewMade, fileURL: URL?) {
+        let waiting = previewMaking?.then ?? []
+        previewMaking = nil
+        previewView.textStorage?.setAttributedString(MarkdownRendering.dress(preview.text))
+        previewView.backgroundColor = NSColor(made.theme.background)
+        previewShows = made
+        if previewImagesAreStale, fileURL != nil {
+            readImages(preview.named, again: true)
+        } else {
+            readImages(preview.untried, again: false)
+        }
+        for work in waiting { work() }
+        previewFind.textChanged()
+    }
+
+    /// The Preview empty, on the theme's background, while the file's own is made.
+    private func clearPreview() {
+        previewView.textStorage?.setAttributedString(NSAttributedString())
+        previewView.backgroundColor = NSColor(currentTheme.background)
+        previewShows = nil
+    }
+
+    /// Runs `work` once the Preview shows the text as it is now: at once where it does, else once it is made.
+    private func whenPreviewShown(_ work: @escaping () -> Void) {
+        guard previewMaking != nil else { return work() }
+        previewMaking?.then.append(work)
+    }
+
+    /// The Preview being made, and what waited for it, let go: another file is shown.
+    private func letGoOfPreviewMaking() {
+        previewMaking?.task.cancel()
+        previewMaking = nil
+        previewsAsked += 1
     }
 
     /// The pictures the Preview names and hasn't read, read off the main actor and out of Swift's shared threads
@@ -1603,13 +1706,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             guard changes, !self.previewScroll.isHidden else { return }
             let place = self.previewScroll.contentView.bounds.origin
             self.renderPreview()
-            defer { self.previewFind.textChanged() }
-            if let shown = self.headingShown, shown.place == place.y {
-                self.showHeading(shown.name)
-                return
+            self.whenPreviewShown { [weak self] in
+                guard let self, !self.previewScroll.isHidden else { return }
+                if let shown = self.headingShown, shown.place == place.y {
+                    self.showHeading(shown.name)
+                    return
+                }
+                self.previewScroll.contentView.scroll(to: place)
+                self.previewScroll.reflectScrolledClipView(self.previewScroll.contentView)
             }
-            self.previewScroll.contentView.scroll(to: place)
-            self.previewScroll.reflectScrolledClipView(self.previewScroll.contentView)
         }
     }
 
@@ -1690,6 +1795,19 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             ? coloring.line(at: textView.firstCharacterShown) + 1
             : MarkdownRendering.sourceLine(at: previewView.firstCharacterShown, in: previewView.attributedString())
         showBody(shown)
+        // The Preview placed once it shows the text: at once where it was made from the text as it is.
+        guard fromPreview else {
+            whenPreviewShown { [weak self] in self?.place(atLine: line, before: before, fromSource: true) }
+            return
+        }
+        place(atLine: line, before: before, fromSource: false)
+    }
+
+    /// The one shown placed where the other was: at the line `line` was at the top of the one left (`before` its
+    /// place), or where it was at the last switch where nothing has scrolled or changed since.
+    private func place(atLine line: Int?, before: CGFloat, fromSource: Bool) {
+        let sourceClip = scrollView.contentView
+        let previewClip = previewScroll.contentView
         view.layoutSubtreeIfNeeded()
         if let place = switchPlace, place.changes == changes, before == (fromSource ? place.source : place.preview) {
             let (scroll, clip) = fromSource ? (previewScroll, previewClip) : (scrollView, sourceClip)
@@ -1828,7 +1946,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             scrollView.reflectScrolledClipView(scrollView.contentView)
             if !previewScroll.isHidden {
                 renderPreview()
-                previewFind.textChanged()
             }
             isDirty = false
             refreshChrome()
@@ -2582,7 +2699,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         coloring.theme = theme
         if !previewScroll.isHidden {
             renderPreview()
-            previewFind.textChanged()
         }
         refreshChrome()
     }
