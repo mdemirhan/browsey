@@ -97,6 +97,7 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   An operation undone past such an entry must find the very item it acted on, not another of the same name and kind, and is refused otherwise, as the operation in between may have put another item there.
   Operations after every such entry, and Redo, still take an item of the same kind under the same name, for a document another app saved by replacing its file;
   an item with no id (FAT, exFAT) goes by kind, as there is nothing else to go by.
+  Undo looks for what it must ask twice, as it starts and again just before it acts, kept so (the owner, 2026-12-07): the second look is what refuses to number a name taken in between, and skipping it when the first found nothing would turn an Undo refused whole into one done in part, for a speed not measured.
   Replaced emptying the history, which made an ordinary move to a USB stick cost every earlier Undo.
 - **A merge is undone item by item** (the owner, 2026-11-26).
   A folder pasted into one of its name already there is one Undo, named for the folder picked ("Move of “Photos”"), and each item it put in is undone on its own, as an item picked would be: a copy goes to the Trash, a moved item goes back, a Replace inside puts back what it replaced, and a folder merged inside is a merge of its own.
@@ -298,6 +299,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   - **Only the system's ImageIO, with no library added**: it reads WebP and JPEG XL but writes neither;
     WebP through libwebp was put off.
     Stop while a picture is encoded writes nothing of it.
+    A PNG cut short and made smaller comes out blank, kept so (the owner, 2026-12-07): ImageIO says such a file is whole, so only a full decode before each resize would tell it (about 130 ms a 45 MP JPEG, a second a PNG), for a file no one meets but by a copy cut off; the original stays, and one written at its own size from nothing is refused.
   - **Four pictures are converted at once, two when the new files are AVIF** (the owner, 2026-12-07; replaced one at a time).
     Measured on eight 45 MP photos: four at once took a quarter of one's time for JPEG and HEIC, at a few hundred MB more at most;
     AVIF's encoder already works on several threads, so at its own size more at once gained a fifth and only added memory.
