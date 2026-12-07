@@ -2,8 +2,9 @@
 import Foundation
 
 /// A disk that is slow to answer, for trying by hand how the app does on one, in a debug build only:
-/// `BROWSEY_SLOW_DISK_MS` makes each read of a file's header or picture wait that many milliseconds, and the files
-/// named in `BROWSEY_STUCK_FILES` (comma-separated names) wait three seconds, as a share that stopped answering does.
+/// `BROWSEY_SLOW_DISK_MS` makes each read of a file's header or picture, and each save of a text in the viewer, wait
+/// that many milliseconds, and the files named in `BROWSEY_STUCK_FILES` (comma-separated names) wait three seconds, as a
+/// share that stopped answering does.
 /// What is kept on this Mac (the previews' and the facts' caches) isn't slowed. A release build reads at once.
 public enum SlowDiskForTrying {
     #if DEBUG
@@ -15,7 +16,7 @@ public enum SlowDiskForTrying {
             })
     #endif
 
-    /// Waits before `path` is read, as the slow disk would.
+    /// Waits before `path` is read or written, as the slow disk would.
     public static func wait(before path: String) {
         #if DEBUG
             if !stuck.isEmpty, stuck.contains(NodePath.basename(path)) { Thread.sleep(forTimeInterval: 3) }

@@ -448,7 +448,7 @@ extension ExplorerWindowlessTests {
 
             viewer.setEditing(true)
             viewer.textView.insertText("// top\n", replacementRange: NSRange(location: 0, length: 0))
-            #expect(viewer.save())
+            #expect(await viewer.saveAndWait())
             #expect(try FileManager.default.contentsOfDirectory(atPath: real(harness)).contains("A.swift"))
             #expect(try String(contentsOfFile: renamed, encoding: .utf8) == "// top\nlet a = 1\n")
         }
@@ -513,7 +513,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.panes[0].content.listedEntry(at: real(harness) + "/a.swift") == nil })
             try await Task.sleep(for: .seconds(InfoMetrics.fetchDelay + 0.3))
             #expect(viewer.path == moved && viewer.isDirty)
-            #expect(viewer.save())
+            #expect(await viewer.saveAndWait())
             #expect(try String(contentsOfFile: moved, encoding: .utf8) == "// top\nlet a = 1\n")
             #expect(!FileManager.default.fileExists(atPath: real(harness) + "/a.swift"))
 
@@ -549,7 +549,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { edited.gone == .missing })
             #expect(edited.isDirty && edited.textView.string == "// kept\nlet a = 1\n")
 
-            #expect(!edited.save())
+            edited.save()
             let asked = "\u{201C}a.swift\u{201D} is no longer there."
             #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == asked })
             #expect(!FileManager.default.fileExists(atPath: a), "nothing is written before the answer")

@@ -19,6 +19,8 @@ final class ViewerHeaderView: NSView {
         var canEdit = true
         var isEditing: Bool
         var isDirty: Bool
+        /// A save under way, once it has run long enough to say so; nil otherwise.
+        var saving: Saving?
         var hasPreview: Bool
         var showsPreview: Bool
         var languageID: String
@@ -60,6 +62,12 @@ final class ViewerHeaderView: NSView {
         var tagNames: [String] = []
         /// The rating of the picture named, as its XMP says: its stars after its tags; nil for none.
         var rating: XMPRating?
+    }
+
+    /// A save under way: "Saving…" in place of "Edited", and Save dimmed unless there are edits made since it began,
+    /// which it doesn't write.
+    struct Saving: Equatable {
+        var canSaveMore: Bool
     }
 
     struct Keys: Equatable {
@@ -170,6 +178,10 @@ final class ViewerHeaderView: NSView {
     private let ratingLabel = FlushTextField(labelWithString: "")
     /// The tags after the name as they read, "" while none show.
     var tagsShown: String { tagsView.isHidden ? "" : tagsView.text }
+    /// What the bar says after the name of edits not saved, "Edited" or "Saving…"; "" for none.
+    var editedShown: String { editedLabel.isHidden ? "" : editedLabel.stringValue }
+    /// Save in the bar: nil while it isn't shown, otherwise whether it can be pressed.
+    var saveButtonEnabled: Bool? { saveButton.isHidden ? nil : saveButton.isEnabled }
     /// The stars shown, for a test; "" for none.
     var ratingShown: String { ratingLabel.isHidden ? "" : ratingLabel.stringValue }
     private let previousButton = NSButton()
@@ -615,6 +627,7 @@ final class ViewerHeaderView: NSView {
         }
         ratingLabel.isHidden = next.rating == nil
         editedLabel.isHidden = !next.isDirty
+        editedLabel.stringValue = next.saving == nil ? "Edited" : "Saving\u{2026}"
         previousButton.isHidden = next.position == nil
         nextButton.isHidden = previousButton.isHidden
         // Dimmed at the ends: the steps stop there.
@@ -633,6 +646,7 @@ final class ViewerHeaderView: NSView {
         followButton.isHidden = !next.canFollow
         followButton.state = next.follows ? .on : .off
         saveButton.isHidden = !next.isDirty
+        saveButton.isEnabled = next.saving?.canSaveMore ?? true
         previewSwitch.isHidden = !next.hasPreview || next.isEditing
         previewSwitch.selectedSegment = next.showsPreview ? 1 : 0
         editSwitch.isHidden = !next.isText || !next.canEdit
@@ -774,7 +788,7 @@ final class ViewerHeaderView: NSView {
         let menu = bar.menu
         // Only what applies to the file shown: text's items for text, a picture's zooms for a picture.
         if state.isText {
-            bar.add("Save", .save, key: state.keys.save, enabled: state.isDirty)
+            bar.add("Save", .save, key: state.keys.save, enabled: state.isDirty && state.saving?.canSaveMore ?? true)
             bar.add("Revert to Saved", .revert, enabled: state.isDirty)
         }
         // Markdown's Source or Preview, which a narrow bar leaves out.
@@ -1237,6 +1251,8 @@ final class ViewerConflictBar: NSView {
     }
 
     static let height = 34.0
+    /// What it says, as shown last.
+    private(set) var kind: Kind?
     var onKeepMine: () -> Void = {}
     var onUseDisk: () -> Void = {}
     /// Keep My Edits only puts the bar away: the next Save writes the edits over the other app's change.
@@ -1270,6 +1286,7 @@ final class ViewerConflictBar: NSView {
 
     /// Shown as `kind` says: a file that went has no file on disk to use, nor anything to keep edits over.
     func show(_ kind: Kind) {
+        self.kind = kind
         switch kind {
         case .changed:
             label.stringValue = Self.changedText

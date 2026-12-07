@@ -337,8 +337,11 @@ extension MainWindowController {
         DispatchQueue.main.asyncAfter(deadline: .now() + InfoMetrics.fetchDelay) { [weak self, weak pane] in
             MainActor.assumeIsolated {
                 guard let self, let pane, number == self.viewerFollowNumber else { return }
-                if self.viewerAsking || self.isDialogOpen { return self.follow(pane, number: number) }
                 guard let follower = self.follower(of: pane) else { return }
+                // Either pane asking, or waiting for its save: the selection followed may still be taken back.
+                if follower.viewerAsking || pane.viewerAsking || self.isDialogOpen {
+                    return self.follow(pane, number: number)
+                }
                 self.showFollowed(pane, in: follower)
             }
         }
@@ -735,12 +738,26 @@ extension MainWindowController {
         pane.leaveViewer()
     }
 
-    /// Whether every pane's file may be left: each with edits asks in turn.
+    /// Whether every pane's file may be left: each with edits asks in turn, until none has any, a pane's edited while
+    /// another's question or save was waited for too, or one asked about already edited again.
     func confirmLeavingViewers() async -> Bool {
-        for pane in panes {
-            if let viewer = pane.viewer, viewer.isDirty {
-                guard await viewer.confirmLeave() else { return false }
-            }
+        await Self.confirmLeaving { [weak self] in self?.panes.compactMap(\.viewer) ?? [] }
+    }
+
+    /// Asks about each viewer with edits of those `viewers` lists as it is now, in turn, until none has any; `before`
+    /// runs before each is asked about. A viewer let go of with its edits (one in no window says yes without asking)
+    /// isn't asked again: the rest are, edited again while another was waited for. True once all are saved or dropped,
+    /// false on Cancel or a save that failed.
+    static func confirmLeaving(
+        _ viewers: () -> [TextViewerController], before: (TextViewerController) -> Void = { _ in }
+    ) async -> Bool {
+        var letGoDirty: [TextViewerController] = []
+        while let viewer = viewers().first(where: { viewer in
+            viewer.isDirty && !letGoDirty.contains { $0 === viewer }
+        }) {
+            before(viewer)
+            guard await viewer.confirmLeave() else { return false }
+            if viewer.isDirty { letGoDirty.append(viewer) }
         }
         return true
     }
@@ -756,13 +773,28 @@ extension MainWindowController {
     /// Asks about each file with edits in `window`'s tabs (nil: every window's), its tab brought forward: true once all
     /// are saved or dropped, false on Cancel.
     static func confirmUnsavedFiles(in window: NSWindow?) async -> Bool {
-        for tab in tabsWithUnsavedFiles(in: window) {
-            // A window in the Dock comes out, so its question is seen: the tab group's, whichever of its tabs asks.
-            if let group = tab.group, group.isMinimized { group.restore() }
-            tab.window?.makeKeyAndOrderFront(nil)
-            guard await tab.confirmLeavingViewers() else { return false }
-        }
-        return true
+        // Every viewer of those tabs, as they are at each turn: a file edited while another's question or save was
+        // waited for is asked about too, in whichever tab.
+        // A window's tabs as its tab group has them at each turn: the tab the window was closed from may close
+        // meanwhile, and its window no longer lists the others.
+        let group = window.flatMap { ($0 as? ExplorerTabWindow)?.explorerTab?.group }
+        var tabOf: [ObjectIdentifier: MainWindowController] = [:]
+        return await confirmLeaving(
+            {
+                let tabs = group.map { $0.tabs.filter(\.hasUnsavedViewer) } ?? tabsWithUnsavedFiles(in: window)
+                return tabs.flatMap { tab in
+                    tab.panes.compactMap(\.viewer).map { viewer in
+                        tabOf[ObjectIdentifier(viewer)] = tab
+                        return viewer
+                    }
+                }
+            },
+            before: { viewer in
+                guard let tab = tabOf[ObjectIdentifier(viewer)] else { return }
+                // A window in the Dock comes out, so its question is seen: the tab group's, whichever of its tabs asks.
+                if let group = tab.group, group.isMinimized { group.restore() }
+                tab.window?.makeKeyAndOrderFront(nil)
+            })
     }
 
     /// The keys every command has, as Settings → Shortcuts sets them, and as the menus write them: resolved once for
@@ -899,13 +931,24 @@ extension MainWindowController {
 
     /// Runs `action` once the viewer of `pane`, if it has edits, may be left.
     func afterLeavingViewer(of pane: BrowserPane?, _ action: @escaping (MainWindowController) -> Void) {
-        guard let viewer = pane?.viewer, viewer.isDirty else {
+        afterLeavingViewer(of: { [weak pane] _ in pane }, action)
+    }
+
+    /// Runs `action` once the viewer of the pane `pane` names, if it has edits, may be left. The pane is named again
+    /// once the question is answered, or a save waited for, as the panes may have changed meanwhile (the other pane
+    /// focused, or the two swapped): a viewer with edits it names then is asked about in turn. One let go of with its
+    /// edits (in no window, which says yes without asking) isn't asked again (`letGoDirty`).
+    func afterLeavingViewer(
+        of pane: @escaping (MainWindowController) -> BrowserPane?, _ action: @escaping (MainWindowController) -> Void,
+        letGoDirty: [TextViewerController] = []
+    ) {
+        guard let viewer = pane(self)?.viewer, viewer.isDirty, !letGoDirty.contains(where: { $0 === viewer }) else {
             action(self)
             return
         }
         Task { [weak self] in
             guard await viewer.confirmLeave(), let self else { return }
-            action(self)
+            self.afterLeavingViewer(of: pane, action, letGoDirty: viewer.isDirty ? letGoDirty + [viewer] : letGoDirty)
         }
     }
 

@@ -136,6 +136,10 @@ final class BrowserPane {
     /// The file the Viewer view coming up read first, while it comes up: its viewer shows it in the same pass, or waits
     /// for that read where it isn't over.
     var viewerReadAhead: ViewerReadAhead?
+    /// The Viewer view is asking whether its edits may go (or waiting for their save) before its selection changes or
+    /// it gives way: what asks again meanwhile goes on once the answer is in. The pane's own, so the other pane's
+    /// Viewer view isn't held up while this one's save is waited for.
+    var viewerAsking = false
     /// Where another app moved or renamed the file the Viewer view shows, until the list shows it there and selects
     /// it: the selection follows the file, as the viewer does.
     var viewerFileMovedTo: (from: String, to: String)?

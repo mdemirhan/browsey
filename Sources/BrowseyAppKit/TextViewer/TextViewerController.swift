@@ -36,9 +36,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard isText, let path else { return false }
         return !Paths.isInsideTrash(path, homePath: DiskPath.home.string)
     }
+    /// The text differs from the file, or a save of it is under way: whatever would leave the file asks about it
+    /// (`confirmLeave`), which waits for the save first.
     private(set) var isDirty = false
     /// The text as the file has it: Undo back to it leaves nothing to save.
-    private var savedText: NSString = ""
+    private var savedText: NSString = "" {
+        didSet { textBase += 1 }
+    }
+    /// Counts what the edits are measured against changing: the text read or saved (`savedText`), or edits let go. A
+    /// save that finds it changed since it began leaves the edits as they are (`saveEnded`).
+    private var textBase = 0
     /// Markdown shows its preview while reading.
     private(set) var showsPreview = true
     /// The file's place among the folder's files: "3 of 12".
@@ -209,6 +216,19 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var makePreview: @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview = {
         MarkdownRendering.made($0, theme: $1, fontSize: $2, file: $3, images: $4)
     }
+    /// How the text is written over its file, off the main thread (`BlockingWork`): `ViewerFile.save` (the text, its
+    /// format, the path and whether a file that went is put back), or a test's, which holds it as a disk that stopped
+    /// answering would, or fails.
+    var writeFile: @Sendable (String, TextFormat, String, Bool) throws -> ViewerFile.Written = {
+        try ViewerFile.save($0, as: $1, to: $2, puttingBack: $3)
+    }
+    /// How long a save runs before the bar says "Saving…": a save that ends sooner changes nothing on screen but the
+    /// edits it saved.
+    var slowSaveDelay: Duration = .milliseconds(500)
+    /// The save under way, one at a time (`startSave`).
+    private var saving: Saving?
+    /// Counts the saves begun: one let go of (another file shown) is told from the one under way.
+    private var savesBegun = 0
     /// Counts what `changedOnDisk` asked of the disk: only the last answer is taken.
     private var diskChecks = 0
     private var stopWatching: (@Sendable () -> Void)?
@@ -217,6 +237,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private let header = ViewerHeaderView()
     /// The tags the bar shows after the file's name, as they read.
     var tagsShown: String { header.tagsShown }
+    /// What the bar says of edits not saved, "Edited" or "Saving…", and its Save button: nil while it isn't shown,
+    /// otherwise whether it can be pressed.
+    var saveShown: (edited: String, button: Bool?) { (header.editedShown, header.saveButtonEnabled) }
+    /// What the bar over the text says of the file on disk, while it shows: another app changed it, or it went.
+    var conflictShown: ViewerConflictBar.Kind? {
+        guard let bar = conflictBarIfMade, !bar.isHidden else { return nil }
+        return bar.kind
+    }
     private let body = ViewerBodyView()
     /// The bar that says the file changed on disk or went while edited, made the first time it is needed.
     private var conflictBarIfMade: ViewerConflictBar?
@@ -1258,6 +1286,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         stopWatching = nil
         conflictBarIfMade?.isHidden = true
         gone = nil
+        // A save still under way is no longer this file's to show: it ends on its own, and says so only if it fails.
+        letGoOfSave()
         // The mouse held on the picture before lets go first, so the zoom kept for this file is the one from
         // before the hold, not its 100%.
         letGoOfHolds()
@@ -1307,10 +1337,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func reload() {
         guard let path = filePath else { return }
         let number = loadNumber
+        let saves = savesBegun
         let readFile = readFile
         Task { [weak self] in
             let file = await readFile(path)
             guard let self, number == self.loadNumber else { return }
+            // A save begun meanwhile, under way or ended, wrote the file over what was read: the disk is looked at again
+            // once it ends (`saveEnded`).
+            guard saves == self.savesBegun else { return }
             // Moved, renamed or deleted between the look that asked for this read and the read: the file shown stays,
             // with what it is known by, and the disk is asked where it is now.
             guard file.wasThere else { return self.changedOnDisk() }
@@ -1876,27 +1910,39 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     func textDidChange(_ notification: Notification) {
+        let couldSave = canSave
         changes += 1
-        let text = (textView.textStorage?.string ?? "") as NSString
-        let dirty = text.length != savedText.length || !text.isEqual(to: savedText as String)
-        if dirty != isDirty {
+        // While a save runs the file isn't as the text is yet, whatever is typed: leaving waits for it.
+        let dirty = saving != nil || textDiffersFromFile
+        if dirty != isDirty || canSave != couldSave {
             isDirty = dirty
             refreshChrome()
         }
         refreshFooter()
     }
 
+    /// The text differs from the file as it was read or last saved.
+    private var textDiffersFromFile: Bool {
+        let text = (textView.textStorage?.string ?? "") as NSString
+        return text.length != savedText.length || !text.isEqual(to: savedText as String)
+    }
+
     func textViewDidChangeSelection(_ notification: Notification) {
         refreshFooter()
     }
 
-    /// Save, from the bar, its menu or the key: writes the text over the file. A file that went while shown is never
-    /// written back unasked: the question says so, and Save there puts it back where it was. False when it is asked.
-    @discardableResult
-    func save() -> Bool {
-        guard let gone else { return write() }
-        guard isText, let window = view.window else { return false }
+    /// Save, from the bar, its menu or the key: writes the text over the file, off the main thread (`startSave`). Asked
+    /// for while a save runs, it saves once that one ends, if there are edits made meanwhile; otherwise it does
+    /// nothing. A file that went while shown is never written back unasked: the question says so, and Save there puts
+    /// it back where it was.
+    func save() {
+        guard let gone, saving == nil else {
+            startSave()
+            return
+        }
+        guard isText, let window = view.window else { return }
         let title = Self.goneTitle(gone, fileName ?? "")
+        let number = loadNumber
         Task { [weak self] in
             let answer = await InWindowAlerts.ask(
                 title: title, message: "Save puts it back where it was, with your changes.",
@@ -1904,10 +1950,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     AlertButtonSpec("Cancel", .plain, answer: false),
                     AlertButtonSpec("Save", .default, answer: true),
                 ], escape: false, in: window)
-            guard answer, let self, self.gone != nil else { return }
-            self.write()
+            guard answer, let self, number == self.loadNumber, self.gone != nil else { return }
+            self.startSave(puttingBack: true)
         }
-        return false
+    }
+
+    /// Saves the text as it is now and waits for it, after the save under way: true once the file has the text.
+    /// `puttingBack`: a file that went is put back where it was, as whatever asked said it would be.
+    func saveAndWait(puttingBack: Bool = false) async -> Bool {
+        guard startSave(puttingBack: puttingBack) else { return false }
+        return await savesEnded() == .written
     }
 
     /// "“Notes.txt” was moved to the Trash." or "“Notes.txt” is no longer there."
@@ -1918,47 +1970,225 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// Writes the text over the file, or where the file was if it went. A failure says why and keeps the edits.
+    // MARK: Saving
+
+    /// A save under way: written off the main thread, as a disk may not answer for long (a share that stopped), so
+    /// nothing else waits for it but what would leave the file.
+    private struct Saving {
+        /// Which save this is (`savesBegun`).
+        let number: Int
+        /// The text's `changes` as it began: a change since is an edit it doesn't write.
+        let changes: Int
+        /// Where the file was as it began, which it writes.
+        let startedAt: String
+        /// The file it writes, where Browsey moved it since (`fileMoved`): written before it was moved, the file the
+        /// viewer shows is the one with the text.
+        var path: String
+        /// It ran long enough for the bar to say "Saving…".
+        var shown = false
+        /// Save was asked for again meanwhile, for edits made since: once this one ends, the text is saved again.
+        var again = false
+        /// What it ends with, which leaving waits for (`savesEnded`).
+        let task: Task<SaveEnd, Never>
+        /// Says "Saving…" once `slowSaveDelay` has gone by.
+        let slow: Task<Void, Never>
+    }
+
+    /// How a save ended.
+    enum SaveEnd: Equatable, Sendable {
+        /// The file has the text it began with.
+        case written
+        /// It couldn't be written, which an alert says: the edits stay.
+        case failed
+        /// Written or not, it is no longer the text shown's: another file shows, or what the edits are measured against
+        /// changed meanwhile (the file read again, the edits let go, the file moved). The edits stay as they are.
+        case letGo
+    }
+
+    /// A save is under way.
+    var isSaving: Bool { saving != nil }
+
+    /// Save would write what isn't written yet: edits, none of them being saved already or asked to be after it.
+    var canSave: Bool {
+        guard isDirty else { return false }
+        guard let saving else { return true }
+        return !saving.again && saving.changes != changes
+    }
+
+    /// Writes the text as it is now over the file, or where the file was if it went, off the main thread. One at a
+    /// time: asked for while one runs, the text is saved again once it ends, if it was changed since it began. The
+    /// edits count as unsaved while it runs, so whatever would leave the file waits for it (`confirmLeave`), and the
+    /// file's watch is held back meanwhile, the disk looked at once it ends: the app's own write is never taken for
+    /// another app's. A failure says why and keeps the edits.
+    /// False when there is nothing to save, a file with no text; true when a save began, or one under way is to save
+    /// what is asked.
+    /// `shown`: the bar says "Saving…" from the start, for a save that follows one that said so. `puttingBack`: a
+    /// file known to have gone is put back where it was, as the person was asked; otherwise one not where it was
+    /// isn't written anew (`ViewerFile.write`).
     @discardableResult
-    private func write() -> Bool {
+    private func startSave(shown: Bool = false, puttingBack: Bool = false) -> Bool {
         guard let path = filePath, isText else { return false }
-        do {
-            knownModified = try ViewerFile.write(textView.string, as: format, to: path)
-            savedText = NSString(string: textView.string)
-            isDirty = false
-            conflictBarIfMade?.isHidden = true
-            // What is written is the file from now on: put in place of the one there, or back where one was.
-            file?.identity = ViewerFileIdentity(path: path)
-            gone = nil
-            refreshChrome()
-            return true
-        } catch {
-            if let window = view.window {
-                InWindowAlerts.notice(
-                    title: "“\(fileName ?? "")” couldn’t be saved.", message: error.localizedDescription, in: window)
+        if saving != nil {
+            if canSave {
+                saving?.again = true
+                refreshChrome()
             }
-            return false
+            return true
         }
+        // A copy of the text and of how many changes made it: what is typed meanwhile stays an edit.
+        let text = textView.string
+        let format = format
+        let base = textBase
+        let name = fileName ?? ""
+        let write = writeFile
+        // Put back where it was only once it was known to have gone, and asked for (`save`, `confirmLeave`).
+        let puttingBack = puttingBack && gone != nil
+        savesBegun += 1
+        let number = savesBegun
+        // A look at the disk begun before isn't taken: the save's own write would answer it. One is taken after.
+        diskChecks += 1
+        let task = Task { [weak self] () -> SaveEnd in
+            let outcome = await BlockingWork.run { () -> Result<ViewerFile.Written, any Error> in
+                Result { try write(text, format, path, puttingBack) }
+            }
+            guard let self else {
+                if case .success = outcome { return .written }
+                return .failed
+            }
+            return self.saveEnded(outcome, number: number, text: text, base: base, name: name)
+        }
+        let delay = slowSaveDelay
+        let slow = Task { [weak self] in
+            try? await Task.sleep(for: delay)
+            guard !Task.isCancelled, let self, self.saving?.number == number else { return }
+            self.saving?.shown = true
+            self.refreshChrome()
+        }
+        saving = Saving(
+            number: number, changes: changes, startedAt: path, path: path, shown: shown, task: task, slow: slow)
+        if !isDirty {
+            isDirty = true
+            refreshChrome()
+        }
+        return true
+    }
+
+    /// The save `number` ended with `outcome`, of `text`, begun with the edits measured against `base`.
+    private func saveEnded(
+        _ outcome: Result<ViewerFile.Written, any Error>, number: Int, text: String, base: Int, name: String
+    ) -> SaveEnd {
+        guard let ended = saving, ended.number == number else {
+            // Let go of as another file showed: it says only that it failed.
+            guard case .failure(let error) = outcome else { return .letGo }
+            tellSaveFailed(name, error)
+            return .failed
+        }
+        ended.slow.cancel()
+        saving = nil
+        // Still the text it began from, and the file it wrote: where Browsey moved it since (`fileMoved`). Written
+        // where it was, the file went before it was replaced, and the write said so.
+        let same = base == textBase && filePath.map { samePath($0, ended.path) } == true
+        let end: SaveEnd
+        switch outcome {
+        case .success(let written) where same:
+            knownModified = written.modified
+            savedText = NSString(string: text)
+            // What is written is the file from now on: put in place of the one there, or back where one was. Moved by
+            // Browsey since, it was known again where it went (`follow`), which a disk without file ids knows only by
+            // its path: the identity the write took where it was isn't that, nor, renamed before the write replaced it
+            // (a change of letter case on a disk that ignores it), the one taken then. It is taken again where the file
+            // is now, by the look at the disk after the save.
+            file?.identity = samePath(ended.startedAt, ended.path) ? written.identity : nil
+            gone = nil
+            conflictBarIfMade?.isHidden = true
+            end = .written
+        case .success:
+            end = .letGo
+        case .failure(let error):
+            // Named as the bar names it now: Browsey may have renamed it meanwhile.
+            tellSaveFailed(fileName ?? name, error)
+            end = .failed
+        }
+        // What was typed during the save stays an edit.
+        isDirty = textDiffersFromFile
+        if ended.again, end == .written, isDirty {
+            // Save asked for again meanwhile: the edits made since are saved now, the bar still saying so if it did. Not
+            // after a failure, which said so. The disk is looked at once that one ends.
+            startSave(shown: ended.shown)
+        } else {
+            // The disk looked at now, against what was written: what the watch told of meanwhile was held back for this.
+            changedOnDisk()
+        }
+        refreshChrome()
+        return end
+    }
+
+    /// The save under way is no longer the text shown's (another file shows): it goes on to its end on its own, as a
+    /// write once begun can't be called back, and says only that it failed.
+    private func letGoOfSave() {
+        saving?.slow.cancel()
+        saving = nil
+    }
+
+    /// Waits for the save under way and any asked for after it: how the last ended, `.written` with none.
+    private func savesEnded() async -> SaveEnd {
+        var end = SaveEnd.written
+        while let saving { end = await saving.task.value }
+        return end
+    }
+
+    private func tellSaveFailed(_ name: String, _ error: any Error) {
+        guard let window = view.window else { return }
+        InWindowAlerts.notice(
+            title: "“\(name)” couldn’t be saved.", message: error.localizedDescription, in: window)
     }
 
     private enum LeaveAnswer: Equatable, Sendable { case save, discard, cancel }
 
-    /// The question about the edits asked last, while it is open: what it asked counts until it is answered.
-    private var leaveQuestion: (number: Int, open: Bool) = (0, false)
+    /// The questions about edits open in each window, by the window: what they asked counts until each is answered.
+    /// One window's, whichever of its panes' viewers asks: two panes asking at once would put a second question over
+    /// the first, which a click meant for the first might answer.
+    private static var leaveQuestionsOpen: [ObjectIdentifier: Int] = [:]
 
-    /// Whether the file may be left: true at once without edits; with edits, after Save or Don't Save. Asked once at a
-    /// time: what asks while the question is on screen (a second click, a key held) is answered as Cancel, the first
-    /// question's answer standing for what it was asked for. Once it is gone from the screen another may be asked,
-    /// though the first's answer hasn't reached its asker yet.
+    /// Whether the file may be left: true at once without edits; with edits, after Save or Don't Save. A save under way
+    /// is waited for first: it may leave nothing to ask about, and one that fails keeps the file on screen, its alert
+    /// saying why. Edits typed while the question's own Save ran are asked about in turn: the text left on screen is
+    /// never let go unasked. Asked once at a time in a window: what asks while a question is on screen (a second click,
+    /// a key held, the other pane's file) is answered as Cancel, the first question's answer standing for what it was
+    /// asked for, and the other file staying on screen with its edits. Once it is gone from the screen another may be
+    /// asked, though the first's answer hasn't reached its asker yet.
     func confirmLeave() async -> Bool {
-        guard isDirty, let window = view.window else { return true }
-        if leaveQuestion.open, DialogScrim.front(in: window) != nil { return false }
-        let number = leaveQuestion.number + 1
-        leaveQuestion = (number, true)
-        defer { if leaveQuestion.number == number { leaveQuestion.open = false } }
+        while true {
+            if saving != nil, await savesEnded() == .failed { return false }
+            guard isDirty, let window = view.window else { return true }
+            // What the question says: a file that went is put back only where it said so.
+            let wasGone = gone != nil
+            guard let answer = await askToLeave(in: window) else { return false }
+            switch answer {
+            case .save:
+                // Gone while the question was open: asked again, saying so, before it is put back.
+                if gone != nil, !wasGone { continue }
+                guard await saveAndWait(puttingBack: wasGone) else { return false }
+            case .discard:
+                discardEdits()
+                return true
+            case .cancel: return false
+            }
+        }
+    }
+
+    /// Save, Don't Save or Cancel, asked of the edits; nil while the question asked before is still on screen.
+    private func askToLeave(in window: NSWindow) async -> LeaveAnswer? {
+        let id = ObjectIdentifier(window)
+        if Self.leaveQuestionsOpen[id, default: 0] > 0, DialogScrim.front(in: window) != nil { return nil }
+        Self.leaveQuestionsOpen[id, default: 0] += 1
+        defer {
+            let left = Self.leaveQuestionsOpen[id, default: 1] - 1
+            Self.leaveQuestionsOpen[id] = left > 0 ? left : nil
+        }
         // A file that went says so: Save puts it back where it was.
         let title = gone.map { Self.goneTitle($0, fileName ?? "") + " Save your changes where it was?" }
-        let answer = await InWindowAlerts.ask(
+        return await InWindowAlerts.ask(
             title: title ?? "Save changes to “\(fileName ?? "")”?",
             message: "Your changes are lost if you don’t save them.",
             buttons: [
@@ -1966,24 +2196,23 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 AlertButtonSpec("Cancel", .plain, answer: LeaveAnswer.cancel),
                 AlertButtonSpec("Save", .default, answer: LeaveAnswer.save),
             ], escape: .cancel, in: window)
-        switch answer {
-        case .save: return write()
-        case .discard:
-            // The edits go, the text back as the file has it, its place kept: a viewer that stays on screen after
-            // all (a folder that couldn't be opened) never shows edits let go as if they were saved.
-            let place = (textView.selectedRange(), scrollView.contentView.bounds.origin)
-            setText(savedText as String)
-            textView.setSelectedRange(NSRange(location: min(place.0.location, savedText.length), length: 0))
-            scrollView.contentView.scroll(to: place.1)
-            scrollView.reflectScrolledClipView(scrollView.contentView)
-            if !previewScroll.isHidden {
-                renderPreview()
-            }
-            isDirty = false
-            refreshChrome()
-            return true
-        case .cancel: return false
+    }
+
+    /// Don't Save: the edits go.
+    private func discardEdits() {
+        // The edits go, the text back as the file has it, its place kept: a viewer that stays on screen after
+        // all (a folder that couldn't be opened) never shows edits let go as if they were saved.
+        let place = (textView.selectedRange(), scrollView.contentView.bounds.origin)
+        setText(savedText as String)
+        textView.setSelectedRange(NSRange(location: min(place.0.location, savedText.length), length: 0))
+        scrollView.contentView.scroll(to: place.1)
+        scrollView.reflectScrolledClipView(scrollView.contentView)
+        if !previewScroll.isHidden {
+            renderPreview()
         }
+        textBase += 1
+        isDirty = false
+        refreshChrome()
     }
 
     // MARK: The bar and the viewer's keys
@@ -2413,9 +2642,20 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         textView.performTextFinderAction(item)
     }
 
-    /// The file as it is on disk in place of the edits, as one change Undo takes back.
+    /// The file as it is on disk in place of the edits, as one change Undo takes back. Asked for while a save runs, it
+    /// goes back to the file as the save leaves it, once it ends.
     func revertToSaved() {
         guard isDirty else { return }
+        if saving != nil {
+            let number = loadNumber
+            Task { [weak self] in
+                // Held weakly while waiting: a save on a disk that stopped answering may take long.
+                while let pending = self?.saving?.task { _ = await pending.value }
+                guard let self, number == self.loadNumber else { return }
+                self.revertToSaved()
+            }
+            return
+        }
         guard let gone else {
             useFileOnDisk()
             return
@@ -2458,6 +2698,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func changedOnDisk() {
         // Several shown have no file of their own to check: their pictures are each read as theirs change.
         guard let path = filePath, !pictures.showsSeveral else { return }
+        // A save under way writes the file itself: the disk is looked at once it ends (`saveEnded`), against the date
+        // it wrote, so its own write is never taken for another app's change, nor its new file for the old one gone.
+        guard saving == nil else { return }
         diskChecks += 1
         let number = diskChecks
         let identity = file?.identity
@@ -2639,6 +2882,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func fileMoved(from old: String, to new: String) {
         let shownItself = path.map { samePath($0, old) } ?? false
         file?.path = new
+        // A save under way writes the file where it was: written before the move, it is this file.
+        if let writing = saving?.path, samePath(writing, old) { saving?.path = new }
         if shownItself {
             path = new
             if shownBody == .image { pictures.moved(from: old, to: new) }
@@ -2656,18 +2901,24 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         view.needsLayout = true
     }
 
-    /// The file's text in place of the edits, as one change Undo takes back.
+    /// The file's text in place of the edits, as one change Undo takes back: as a save under way leaves it, once it
+    /// ends.
     private func useFileOnDisk() {
         conflictBarIfMade?.isHidden = true
         view.needsLayout = true
-        guard let path = filePath else { return }
         let number = loadNumber
         let readFile = readFile
         Task { [weak self] in
+            // Held weakly while waiting: a save on a disk that stopped answering may take long.
+            while let pending = self?.saving?.task { _ = await pending.value }
+            guard let path = self?.filePath, number == self?.loadNumber, let saves = self?.savesBegun else { return }
             let file = await readFile(path)
             guard let self, number == self.loadNumber, case .text(let text, let format, _, _) = file.content else {
                 return
             }
+            // A save begun during the read, under way or ended, wrote the edits over what was read: the file is read
+            // again after it.
+            guard saves == self.savesBegun else { return self.useFileOnDisk() }
             self.format = format
             self.knownModified = file.modified
             let whole = NSRange(location: 0, length: self.textView.string.utf16.count)
@@ -2770,7 +3021,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         header.update(
             ViewerHeaderView.State(
                 name: name, follows: follows, isText: isText, canEdit: canEdit,
-                isEditing: isEditing, isDirty: isDirty, hasPreview: isText && language.hasPreview,
+                isEditing: isEditing, isDirty: isDirty,
+                saving: saving?.shown == true ? ViewerHeaderView.Saving(canSaveMore: canSave) : nil,
+                hasPreview: isText && language.hasPreview,
                 showsPreview: showsPreview, languageID: language.id,
                 position: position.map {
                     ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)

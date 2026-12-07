@@ -190,7 +190,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.fileName == "a.txt alias")
 
             viewer.textView.string = "second\n"
-            #expect(viewer.save())
+            #expect(await viewer.saveAndWait())
             #expect(try String(contentsOfFile: path(window, "a.txt"), encoding: .utf8) == "second\n")
             #expect(Links.isFinderAlias(path(window, "a.txt alias")))
             await window.close()

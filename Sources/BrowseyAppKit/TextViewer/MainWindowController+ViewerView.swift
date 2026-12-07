@@ -188,13 +188,12 @@ extension MainWindowController {
     ) -> Bool {
         guard let viewer = viewerOfView(in: pane), viewer.isDirty else { return true }
         // Asked already: what asks again goes on once the answer is in, from where it is asked from.
-        guard !viewerAsking else { return false }
-        viewerAsking = true
+        guard !pane.viewerAsking else { return false }
+        pane.viewerAsking = true
         Task { [weak self, weak pane] in
             let leaves = await viewer.confirmLeave()
-            guard let self else { return }
-            self.viewerAsking = false
-            guard let pane, self.viewerOfView(in: pane) === viewer else { return }
+            pane?.viewerAsking = false
+            guard let self, let pane, self.viewerOfView(in: pane) === viewer else { return }
             if leaves { return leave() }
             stay()
             // The selection may have moved meanwhile (the folder read again): it names the file kept on screen again,
@@ -380,13 +379,12 @@ extension MainWindowController {
     /// The selection moved off a file whose edits aren't saved: Save, Don't Save or Cancel, once. Cancel selects the
     /// file again; otherwise the selection, as it is by then, shows.
     private func askBeforeLeaving(_ viewer: TextViewerController, in pane: BrowserPane) {
-        guard !viewerAsking else { return }
-        viewerAsking = true
+        guard !pane.viewerAsking else { return }
+        pane.viewerAsking = true
         Task { [weak self, weak pane] in
             let leave = await viewer.confirmLeave()
-            guard let self else { return }
-            self.viewerAsking = false
-            guard let pane, self.viewerOfView(in: pane) === viewer else { return }
+            pane?.viewerAsking = false
+            guard let self, let pane, self.viewerOfView(in: pane) === viewer else { return }
             if leave {
                 self.viewerSelectionChanged(in: pane)
             } else if let kept = viewer.path, pane.content.position(of: kept) == nil {

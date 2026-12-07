@@ -319,8 +319,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var viewerFollowNumber = 0
     /// What the window last saved of its panes' viewers (`viewersChanged`).
     var keptViewers: [ViewerPreference?] = []
-    /// A Viewer view is asking whether to save its edits before its selection changes.
-    var viewerAsking = false
     /// Whether the Viewer view comes up once what it shows is ready (`openViewerWhenReady`): nil for while the
     /// window is on screen, true for a test's window, which never is.
     var holdsViewerOpening: Bool?
@@ -1319,7 +1317,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// keyboard is.
     func paletteKeyCommandCanRun(_ id: ShortcutCommandID) -> Bool? {
         switch id {
-        case .saveViewerFile: commandViewer?.isDirty == true
+        case .saveViewerFile: commandViewer?.canSave == true
         case .nextViewerFile, .previousViewerFile: canStepFile(by: id == .nextViewerFile ? 1 : -1)
         case .firstViewerFile, .lastViewerFile: canStepFile(by: id == .lastViewerFile ? 1 : -1, toEnd: true)
         case _ where TextViewerController.pictureCommands.contains(id):
@@ -1335,7 +1333,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func runPaletteKeyCommand(_ id: ShortcutCommandID) -> Bool {
         switch id {
         case .saveViewerFile:
-            guard let viewer = commandViewer, viewer.isDirty else { return false }
+            guard let viewer = commandViewer, viewer.canSave else { return false }
             viewer.save()
             return true
         case .nextViewerFile, .previousViewerFile:
@@ -2629,8 +2627,8 @@ extension MainWindowController: ExplorerWindowHandle {
         case .mergeAllWindows: group?.mergeAllWindows(into: self)
         case .saveTabView: presentTabViewOptions()
         case .saveWindowView: group?.saveWindowView(from: self)
-        case .toggleTwoPanes: afterLeavingViewer(of: otherPane) { $0.toggleTwoPanes() }
-        case .duplicatePane: afterLeavingViewer(of: paneDuplicatePaneReplaces) { $0.duplicatePane() }
+        case .toggleTwoPanes: afterLeavingViewer(of: { $0.otherPane }, { $0.toggleTwoPanes() })
+        case .duplicatePane: afterLeavingViewer(of: { $0.paneDuplicatePaneReplaces }, { $0.duplicatePane() })
         case .viewFile: viewFile()
         case .switchToOtherPane: switchToOtherPane()
         case .openSelectionInOtherPane:
@@ -2645,7 +2643,7 @@ extension MainWindowController: ExplorerWindowHandle {
         // The pane that isn't active goes, its file's edits asked about first; the active one stays.
         case .closeOtherPane:
             guard showsTwoPanes else { return NSSound.beep() }
-            afterLeavingViewer(of: otherPane) { $0.closeOtherPane() }
+            afterLeavingViewer(of: { $0.otherPane }, { $0.closeOtherPane() })
         case .showFolderInOtherPane: openSecondPane(at: shownFolderPath)
         case .goToOtherPaneFolder:
             if let other = otherPane, !other.shownFolderPath.isEmpty { go(to: other.shownFolderPath) }

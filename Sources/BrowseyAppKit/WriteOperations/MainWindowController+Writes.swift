@@ -612,10 +612,8 @@ extension MainWindowController {
     /// Whether the edits of the files Viewer views show among `paths` may go: at once without any, after Save or Don't
     /// Save for each, in turn, with some; Cancel to any keeps them all.
     func editsMayGo(of paths: [String]) async -> Bool {
-        for edited in editedViewers(among: paths) where edited.isDirty {
-            guard await edited.confirmLeave() else { return false }
-        }
-        return true
+        // As they are at each turn: a file edited while another's question or save was waited for is asked about too.
+        await Self.confirmLeaving { [weak self] in self?.editedViewers(among: paths) ?? [] }
     }
 
     /// The edits of the files Viewer views show among `paths` are dropped: they are deleted for good, as was confirmed.

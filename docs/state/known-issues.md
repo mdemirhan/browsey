@@ -115,7 +115,7 @@ not fixed yet.
   It did not come back in 23 more runs of the same scenario, with or without another disk mounted, and the log says nothing.
   Cause not known.
 - **A read that never answers keeps a thread.**
-  Listings, details and item lookups read the disk out of Swift's shared pool (`BlockingWork`, `Listing/DirectoryService.swift`), so a disk that hangs for good no longer stops the app's other work.
+  Listings, details, item lookups and the viewer's reads and saves of a file go to the disk out of Swift's shared pool (`BlockingWork`, `Listing/DirectoryService.swift`), so a disk that hangs for good no longer stops the app's other work.
   Each read it holds still keeps a thread, and only so many run at once (32 or more of those asked for now, 16 of those that may wait, the details and tags of rows), the rest waiting without one: that many reads held at once hold up the reads of their kind that come after them, other folders' too, until the disk gives up, but never an eject, a file operation or anything else the app runs on a dispatch queue.
   A preview read for a row scrolled past while it waits its turn is passed over, never begun (`BlockingWork.runUnlessCancelled`); the details and tags of rows are not, as nothing stops their reads when rows go off screen.
 - **A tab added unread with the Info panel open asks for its item.**

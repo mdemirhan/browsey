@@ -168,8 +168,10 @@ struct ViewerFile: @unchecked Sendable {
 
     /// Writes `text` over the file at `path` as `format` says. The file is written beside its original and then put in
     /// its place, which keeps the original's permissions, tags and dates as the system's replace does; a link is
-    /// followed to the file it names.
-    static func write(_ text: String, as format: TextFormat, to path: String) throws -> Date? {
+    /// followed to the file it names. `puttingBack`: the file is known to have gone (to the Trash, or deleted), and
+    /// asked to be put back where it was; otherwise one no longer there isn't written anew, as it went while it was
+    /// being saved (moved, renamed or deleted) and wherever it is now hasn't the text.
+    static func write(_ text: String, as format: TextFormat, to path: String, puttingBack: Bool) throws -> Date? {
         guard let data = TextDecoding.encode(text, as: format) else {
             throw ViewerSaveError.encoding(format.encodingName)
         }
@@ -183,20 +185,40 @@ struct ViewerFile: @unchecked Sendable {
         try data.write(to: temporary)
         if access(DiskPath(path).string, F_OK) == 0 {
             _ = try manager.replaceItemAt(url, withItemAt: temporary)
-        } else {
+        } else if puttingBack {
             // A file that went (to the Trash, or deleted) is put back where it was: there is nothing to replace.
             try manager.moveItem(at: temporary, to: url)
+        } else {
+            throw ViewerSaveError.notThere
         }
         return (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate
+    }
+
+    /// What a save left on the disk: the file's date as written, and the file as what it is now, which the write put
+    /// in place of the one there (or back where one was).
+    struct Written: Sendable {
+        var modified: Date?
+        var identity: ViewerFileIdentity?
+    }
+
+    /// `write`, then the file's identity as it now is. Every step asks the disk, which may not answer for long (a share
+    /// that stopped): the viewer runs it off the main thread (`BlockingWork`).
+    static func save(_ text: String, as format: TextFormat, to path: String, puttingBack: Bool) throws -> Written {
+        SlowDiskForTrying.wait(before: path)
+        let modified = try write(text, as: format, to: path, puttingBack: puttingBack)
+        return Written(modified: modified, identity: ViewerFileIdentity(path: path))
     }
 }
 
 enum ViewerSaveError: LocalizedError {
     case encoding(String)
+    /// The file isn't where it was, to be written over: moved, renamed or deleted.
+    case notThere
 
     var errorDescription: String? {
         switch self {
         case .encoding(let name): "Some characters can’t be written in \(name), the file’s encoding."
+        case .notThere: "It was moved, renamed or deleted. Your changes haven’t been saved."
         }
     }
 }
