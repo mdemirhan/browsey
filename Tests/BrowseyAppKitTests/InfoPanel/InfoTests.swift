@@ -38,6 +38,36 @@ extension ExplorerWindowlessTests {
             info?.update()
         }
 
+        // A press on the panel after its tab has gone, while something still holds the controller (the popped-out
+        // panel is the app's), does nothing and doesn't reach for the tab.
+        @Test func aPressOnThePanelAfterTheTabHasGoneDoesNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            var info: InfoController?
+            weak var gone: MainWindowController?
+            do {
+                let tab = try await harness.open()
+                info = tab.infoController
+                gone = tab
+            }
+            await harness.close()
+            #expect(await waitUntil(timeout: .seconds(10)) { gone == nil })
+            let panel = try #require(info?.panel)
+            let anchor = NSView()
+            panel.onClose()
+            panel.onPopOut()
+            panel.onShowOriginal("/x/original")
+            panel.onOpen()
+            panel.onOpenWithMenu(anchor)
+            panel.onOpensWithMenu(anchor)
+            panel.onEditTags(anchor)
+            panel.onEditPermissions(anchor)
+            panel.onShowAllMetadata(anchor)
+            panel.onCalculate()
+            panel.onRecalculate()
+            panel.onCancel()
+            panel.onCopyText("text", "Name")
+        }
+
         // Always Open With can be answered after the tab has gone: the app becomes the kind's and the item opens,
         // without reaching for the tab.
         @Test func anOpenWithAnsweredAfterTheTabHasGoneStillOpens() async throws {

@@ -153,36 +153,56 @@ final class InfoController {
     }
 
     /// The panel this controller shows into: its window's, or the one in a window of its own while this tab drives it.
+    /// Each press reaches the window through `liveHost`, not the unowned `host`: the popped-out panel is the app's,
+    /// and a press on it that came after this tab went does nothing.
     private func wirePanel(_ panel: InfoPanelView) {
         panel.iconStore = host.services.iconStore
-        panel.onClose = { [weak self] in self?.host.updatePanels { $0.propertiesOpen = false } }
+        panel.onClose = { [weak self] in self?.liveHost?.updatePanels { $0.propertiesOpen = false } }
         panel.onPopOut = { [weak self, weak panel] in
-            guard let panel else { return }
-            self?.host.setInfoPanelPoppedOut(!panel.isPoppedOut)
+            guard let panel, let host = self?.liveHost else { return }
+            host.setInfoPanelPoppedOut(!panel.isPoppedOut)
         }
-        panel.onShowOriginal = { [weak self] original in self?.host.revealOriginal(original) }
+        panel.onShowOriginal = { [weak self] original in self?.liveHost?.revealOriginal(original) }
         panel.onOpen = { [weak self] in
-            guard let self, !self.isHolding, let path = self.resolved?.item.path else { return }
+            guard let self, self.liveHost != nil, !self.isHolding, let path = self.resolved?.item.path else { return }
             self.actions.openExternally(path)
         }
-        panel.onOpenWithMenu = { [weak self] anchor in self?.presentOpenWith(from: anchor, changeDefault: false) }
-        panel.onOpensWithMenu = { [weak self] anchor in self?.presentOpenWith(from: anchor, changeDefault: true) }
+        panel.onOpenWithMenu = { [weak self] anchor in
+            guard let self, self.liveHost != nil else { return }
+            self.presentOpenWith(from: anchor, changeDefault: false)
+        }
+        panel.onOpensWithMenu = { [weak self] anchor in
+            guard let self, self.liveHost != nil else { return }
+            self.presentOpenWith(from: anchor, changeDefault: true)
+        }
         panel.onEditTags = { [weak self] anchor in
-            guard let self, !self.tagPaths.isEmpty else { return }
-            self.host.editTags(self.tagPaths, from: anchor)
+            guard let self, let host = self.liveHost, !self.tagPaths.isEmpty else { return }
+            host.editTags(self.tagPaths, from: anchor)
         }
         panel.onEditPermissions = { [weak self] anchor in
-            guard let self, !self.permissionPaths.isEmpty else { return }
-            self.host.editPermissions(self.permissionPaths, from: anchor)
+            guard let self, let host = self.liveHost, !self.permissionPaths.isEmpty else { return }
+            host.editPermissions(self.permissionPaths, from: anchor)
         }
         panel.onShowAllMetadata = { [weak self] anchor in
-            guard let self, let path = self.metadataPath else { return }
-            self.host.showAllMetadata(path, from: anchor)
+            guard let self, let host = self.liveHost, let path = self.metadataPath else { return }
+            host.showAllMetadata(path, from: anchor)
         }
-        panel.onCalculate = { [weak self] in self?.calculate(forced: false) }
-        panel.onRecalculate = { [weak self] in self?.calculate(forced: true) }
-        panel.onCancel = { [weak self] in self?.cancelCalculating() }
-        panel.onCopyText = { [weak self] text, what in _ = self?.actions.copy(text, what: what) }
+        panel.onCalculate = { [weak self] in
+            guard let self, self.liveHost != nil else { return }
+            self.calculate(forced: false)
+        }
+        panel.onRecalculate = { [weak self] in
+            guard let self, self.liveHost != nil else { return }
+            self.calculate(forced: true)
+        }
+        panel.onCancel = { [weak self] in
+            guard let self, self.liveHost != nil else { return }
+            self.cancelCalculating()
+        }
+        panel.onCopyText = { [weak self] text, what in
+            guard let self, self.liveHost != nil else { return }
+            _ = self.actions.copy(text, what: what)
+        }
     }
 
     /// The item the panel describes.
