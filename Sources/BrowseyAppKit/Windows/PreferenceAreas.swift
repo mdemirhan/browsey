@@ -57,9 +57,9 @@ extension PreferenceKey {
             .searchCompactListWidth, .searchIconSize, .searchPreviewSizes:
             .columns
         case .previewLooks, .searchPreviewLooks, .previewSidecars, .searchPreviewSidecars, .viewerCaptions,
-            .viewerBackground, .viewerSidecars:
+            .viewerBackground, .viewerSidecars, .viewerFilmstrip:
             // The menus check each preview view's captions and background, and how it shows sidecars; the Viewer
-            // view's captions, background and sidecars too.
+            // view's captions, background, sidecars and filmstrip's captions too.
             [.columns, .commands]
         case .shortcutOverrides:
             // The size slider names the keys of the size commands.
@@ -92,7 +92,7 @@ extension PreferenceKey {
             .treeWidth, .inspectorWidth, .restoreSessionOnStartup, .openTabs, .activeTabIndex, .treeRootPath,
             .lastVisitedPath, .lastVisitedFavoritePath, .favoritesExpanded, .locationsExpanded,
             .batchRenameSettings, .batchRenamePresets, .listFilterMatch, .treeFilterMatch, .convertImagesSettings,
-            .textViewerSettings, .tabViews, .windowViews, .newTabViewID:
+            .textViewerSettings, .tabViews, .windowViews, .newTabViewID, .leavesViewerInAnotherFolder:
             .commands
         }
     }

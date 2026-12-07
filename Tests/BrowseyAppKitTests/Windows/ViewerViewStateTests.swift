@@ -384,11 +384,13 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsViewer)
             #expect(await waitUntil { bar.fileStatus?.isEmpty == false })
             let options = bar.previewOptions
-            #expect(!options.isHidden && options.headings == ["Captions", "Background", "Sidecar Files"])
+            #expect(
+                !options.isHidden
+                    && options.headings == ["Captions", "Filmstrip Captions", "Background", "Sidecar Files"])
             #expect(
                 options.checkedTitles == [
-                    PreviewCaption.name.title, PreviewCaptionPlace.under.title, pane.content.pictureBackground.title,
-                    pane.content.sidecarModeShown.title,
+                    PreviewCaption.name.title, PreviewCaptionPlace.under.title, FilmstripCaption.none.title,
+                    pane.content.pictureBackground.title, pane.content.sidecarModeShown.title,
                 ])
             bar.needsLayout = true
             bar.layoutSubtreeIfNeeded()

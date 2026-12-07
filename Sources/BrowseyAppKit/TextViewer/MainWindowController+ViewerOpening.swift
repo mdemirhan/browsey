@@ -191,9 +191,10 @@ extension MainWindowController {
         let content = pane.content
         guard let place = content.position(of: lead) else { return }
         let entries = content.entries
-        let half = Int(width / (FilmstripView.place + FilmstripView.gap)) / 2 + 1
+        let side = content.viewerFilmstrip.size
+        let half = Int(width / (CGFloat(side) + FilmstripView.gap)) / 2 + 1
         let range = max(0, place - half)..<min(entries.count, place + half + 1)
-        let size = ThumbnailStore.pixelSize(forIconSize: Double(FilmstripView.place))
+        let size = ThumbnailStore.pixelSize(forIconSize: Double(side))
         let listing = NSObject()
         // The file shown first, then outward from it, as they are drawn.
         for index in range.sorted(by: { abs($0 - place) < abs($1 - place) }) {

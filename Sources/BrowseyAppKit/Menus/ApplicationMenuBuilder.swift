@@ -205,6 +205,12 @@ enum ApplicationMenuBuilder {
             for place in PreviewCaptionPlace.allCases {
                 captionsMenu.addItem(context.command(place.command, place.title))
             }
+            // The Viewer's filmstrip's own, under a heading of their own, dimmed outside the Viewer view.
+            captionsMenu.addItem(.separator())
+            captionsMenu.addItem(.sectionHeader(title: "Filmstrip"))
+            for choice in FilmstripCaption.allCases {
+                captionsMenu.addItem(context.command(choice.command, choice.title))
+            }
             captions.submenu = captionsMenu
             menu.addItem(captions)
             let background = NSMenuItem(title: "Background Behind Pictures", action: nil, keyEquivalent: "")

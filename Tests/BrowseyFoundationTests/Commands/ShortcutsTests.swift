@@ -94,8 +94,9 @@ struct ShortcutsTests {
         #expect(
             keyless.map(\.id) == [
                 .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
-                .previewCaptionsOver, .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack,
-                .toggleFoldersFirst, .sidecarsAsFiles, .sidecarsFolded, .showFolderColumn, .showModifiedColumn,
+                .previewCaptionsOver, .filmstripCaptionNone, .filmstripCaptionsUnder, .filmstripCaptionsOver,
+                .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack, .toggleFoldersFirst,
+                .sidecarsAsFiles, .sidecarsFolded, .showFolderColumn, .showModifiedColumn,
                 .showCreatedColumn, .showLastOpenedColumn, .showAddedColumn, .showDateTakenColumn, .showSizeColumn,
                 .showKindColumn, .showCategoryColumn, .showTagsColumn, .showPermissionsColumn, .updateFolderView,
                 .revertFolderView, .manageFolderViews, .toggleTreePinnedParents, .toggleTreeBackButton,
@@ -533,7 +534,8 @@ struct ShortcutsTests {
             (.viewAsPreviewGrid, ["Cmd+4"]), (.viewAsPreviewRows, ["Cmd+5"]), (.viewAsViewer, ["Cmd+6"]),
             (.compare, ["Ctrl+Cmd+Y"]),
             (.previewCaptionNone, []), (.previewCaptionName, []), (.previewCaptionDetails, []),
-            (.previewCaptionsUnder, []), (.previewCaptionsOver, []), (.pictureBackgroundWindow, []),
+            (.previewCaptionsUnder, []), (.previewCaptionsOver, []), (.filmstripCaptionNone, []),
+            (.filmstripCaptionsUnder, []), (.filmstripCaptionsOver, []), (.pictureBackgroundWindow, []),
             (.pictureBackgroundNeutralGrey, []), (.pictureBackgroundBlack, []),
             (.increaseSize, ["Cmd+Plus", "Cmd+="]), (.decreaseSize, ["Cmd+-"]), (.resetSize, ["Cmd+0"]),
             (.zoomToFit, ["Cmd+9"]),

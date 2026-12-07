@@ -1706,6 +1706,18 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self.commandsChanged()
             }
         }
+        content.onViewerFilmstripChanged = { [weak self, weak pane] look in
+            guard let pane else { return }
+            if pane.folderViewKeeps(.viewerFilmstrip) {
+                pane.changeShownFolderView { $0.viewer?.filmstrip = look }
+            } else {
+                pane.changeOwnSettings { $0.viewerFilmstrip = look }
+            }
+            if let self {
+                self.group?.tabChanged(self)
+                self.commandsChanged()
+            }
+        }
         content.onViewerBackgroundChanged = { [weak self, weak pane] background in
             guard let pane else { return }
             if pane.folderViewKeeps(.viewerBackground) {
@@ -2030,6 +2042,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             sidecarMode: content.sidecarModeShown,
             folderTree: preferences.folderTree, treeSingleClickExpand: preferences.singleClickExpandTreeItems,
             treeFavoritesApart: preferences.favoritesPlacement == .separate,
+            filmstripCaption: content.viewerFilmstrip.caption,
             canRun: availabilityMemo.answering(context))
     }
 
@@ -2400,8 +2413,10 @@ extension MainWindowController: ExplorerWindowHandle {
     static let keepsListKeyboard: Set<AppCommand> = Set(
         AppCommand.allCases.filter { command in
             let name = command.rawValue
-            return ["viewAs", "previewCaption", "sidecars", "pictureBackground", "sortBy", "groupBy"]
-                .contains { name.hasPrefix($0) }
+            return [
+                "viewAs", "previewCaption", "filmstripCaption", "sidecars", "pictureBackground", "sortBy", "groupBy",
+            ]
+            .contains { name.hasPrefix($0) }
         }
     ).union([
         .increaseSize, .decreaseSize, .resetSize, .toggleHiddenFiles, .toggleFoldersFirst, .reverseGroupOrder,
@@ -2443,6 +2458,12 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsPreviewRows: setMode(.previewRows)
         case .viewAsViewer: setMode(.viewer)
         case .compare: compareSelection()
+        case .filmstripCaptionNone, .filmstripCaptionsUnder, .filmstripCaptionsOver:
+            // The Viewer view's filmstrip's own.
+            guard content.mode == .viewer else { return NSSound.beep() }
+            var look = content.viewerFilmstrip
+            FilmstripLook.apply(command, to: &look)
+            content.viewerFilmstripChanged(look)
         case .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
             // The Viewer view's own captions and background.

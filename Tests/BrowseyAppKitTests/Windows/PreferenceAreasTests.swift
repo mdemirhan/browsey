@@ -21,6 +21,7 @@ import Testing
             .searchColumnWidths, .compactListWidth, .iconSize, .previewPointSizes, .shortcutOverrides,
             .searchCompactListWidth, .searchIconSize, .searchPreviewSizes, .previewLooks, .searchPreviewLooks,
             .previewSidecars, .searchPreviewSidecars, .viewerCaptions, .viewerBackground, .viewerSidecars,
+            .viewerFilmstrip,
         ]
         // Only the lists read the widths, the sizes, the kinds whose previews show and whether pictures show their
         // format: the toolbar, the Info panel and the menus read every other key.

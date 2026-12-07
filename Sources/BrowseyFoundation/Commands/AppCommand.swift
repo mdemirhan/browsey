@@ -114,6 +114,9 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case previewCaptionDetails
     case previewCaptionsUnder
     case previewCaptionsOver
+    case filmstripCaptionNone
+    case filmstripCaptionsUnder
+    case filmstripCaptionsOver
     case pictureBackgroundWindow
     case pictureBackgroundNeutralGrey
     case pictureBackgroundBlack

@@ -68,6 +68,12 @@ final class PathBarRowView: NSView {
     }
     /// A way of showing sidecars chosen in the bar.
     var onSidecarMode: (SidecarMode) -> Void = { _ in }
+    /// The Viewer view's filmstrip's captions, which the options list in it; nil in the other views.
+    var filmstripCaption: FilmstripCaption? {
+        didSet { previewOptions.filmstripCaption = filmstripCaption }
+    }
+    /// The filmstrip's captions chosen in the bar.
+    var onFilmstripCaption: (FilmstripCaption) -> Void = { _ in }
     /// The size the slider sets, in points ("64 pt"): it shows over the status text while the slider moves, and fades
     /// shortly after it stops.
     let sizeLabel = TextBoxField(labelWithString: "")
@@ -423,6 +429,10 @@ final class PathBarRowView: NSView {
         }
         previewOptions.onSidecarMode = { [weak self] mode in
             self?.onSidecarMode(mode)
+            self?.onFocusContent()
+        }
+        previewOptions.onFilmstripCaption = { [weak self] caption in
+            self?.onFilmstripCaption(caption)
             self?.onFocusContent()
         }
         addSubview(previewOptions)

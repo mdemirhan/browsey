@@ -43,6 +43,29 @@ import Testing
         }
     }
 
+    // The strip's height follows its look: its places' size, and a line more for names below; names on top take
+    // none. Its places are drawn at that size, and its top edge is its own, over the scroll view, to drag.
+    @Test func theLookSetsThePlacesAndTheHeight() {
+        #expect(FilmstripView.height(for: .first) == FilmstripView.height)
+        #expect(FilmstripView.height(for: FilmstripLook(size: 96)) == FilmstripView.height + 32)
+        #expect(
+            FilmstripView.height(for: FilmstripLook(caption: .under))
+                == FilmstripView.height + FilmstripView.captionRoom)
+        #expect(FilmstripView.height(for: FilmstripLook(caption: .over)) == FilmstripView.height)
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
+        var heights: [CGFloat] = []
+        strip.onHeightChanged = { heights.append(strip.stripHeight) }
+        strip.look = FilmstripLook(size: 112, caption: .under)
+        #expect(heights == [FilmstripView.height + 48 + FilmstripView.captionRoom])
+        #expect(strip.placeRect(of: 1).minX == FilmstripView.inset + 112 + FilmstripView.gap)
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        container.addSubview(strip)
+        strip.frame = NSRect(x: 0, y: 100, width: 400, height: strip.stripHeight)
+        strip.layoutSubtreeIfNeeded()
+        #expect(strip.hitTest(strip.convert(NSPoint(x: 200, y: 2), to: container)) === strip, "the edge")
+        #expect(strip.hitTest(strip.convert(NSPoint(x: 200, y: 40), to: container)) !== strip, "the places")
+    }
+
     // Items came or went in the folder shown (Move to Trash, Undo, another app's file): the previews of those still
     // listed stay, not dropped to be asked for anew, and the file that was shown stays where it was on screen; the
     // strip of another folder starts over, the file shown in its middle.

@@ -406,16 +406,18 @@ import Testing
     }
 
     // The preview views' captions, and what is behind pictures, each a submenu of View under the five views, with no keys
-    // until one is chosen.
+    // until one is chosen; the Viewer's filmstrip's captions under a Filmstrip heading of the Captions submenu.
     @Test func choosesThePreviewsCaptionsAndBackgroundFromTheirSubmenus() {
         let (built, _) = build()
         let view = submenu(built.menu, "View")
-        let submenus: [(String, [(String, AppCommand)])] = [
+        let submenus: [(String, [(String, AppCommand?)])] = [
             (
                 "Captions",
                 [
                     ("None", .previewCaptionNone), ("Name", .previewCaptionName), ("Details", .previewCaptionDetails),
                     ("Below", .previewCaptionsUnder), ("On Top", .previewCaptionsOver),
+                    ("Filmstrip", nil), ("None", .filmstripCaptionNone), ("Below", .filmstripCaptionsUnder),
+                    ("On Top", .filmstripCaptionsOver),
                 ]
             ),
             (
@@ -433,9 +435,11 @@ import Testing
                 continue
             }
             #expect(titles(menu).filter { $0 != "-" && !$0.isEmpty } == expected.map(\.0))
-            for (title, command) in expected {
-                let found = item(menu, title)
-                #expect(found.identifier?.rawValue == command.rawValue)
+            // By place, as the filmstrip's choices have the captions' titles; a heading sends nothing.
+            let items = menu.items.filter { !$0.isSeparatorItem && !$0.title.isEmpty }
+            for (found, (title, command)) in zip(items, expected) {
+                #expect(found.title == title)
+                #expect(found.identifier?.rawValue == command?.rawValue, "\(title)")
                 #expect(accelerator(found) == nil)
             }
         }

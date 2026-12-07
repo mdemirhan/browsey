@@ -190,9 +190,16 @@ extension ExplorerWindowlessTests {
             #expect(
                 order.firstIndex(of: "tabViewOptions.viewerCaptionPlace")
                     == order.firstIndex(of: "tabViewOptions.viewerCaptions").map { $0 + 1 })
+            // Then the Filmstrip line, its size and its captions, then Background.
+            #expect(
+                order.firstIndex(of: "tabViewOptions.keep.viewerFilmstrip")
+                    == order.firstIndex(of: "tabViewOptions.viewerCaptionPlace").map { $0 + 1 })
+            #expect(
+                order.firstIndex(of: "tabViewOptions.filmstripCaptions")
+                    == order.firstIndex(of: "tabViewOptions.filmstripSize").map { $0 + 1 })
             #expect(
                 order.firstIndex(of: "tabViewOptions.keep.viewerBackground")
-                    == order.firstIndex(of: "tabViewOptions.viewerCaptionPlace").map { $0 + 1 })
+                    == order.firstIndex(of: "tabViewOptions.filmstripCaptions").map { $0 + 1 })
             #expect(
                 order.firstIndex(of: "tabViewOptions.viewerBackground")
                     == order.firstIndex(of: "tabViewOptions.keep.viewerBackground").map { $0 + 1 })

@@ -957,7 +957,7 @@ final class FolderViewPopover {
     }
 
     /// The Viewer's lines, each kept on its own: the captions of several items shown together (what, then where), the
-    /// background behind its pictures, how its strip shows sidecar files, whether a text opens to be read or edited,
+    /// filmstrip's size, which can be typed, and its captions, the background behind its pictures, how its strip shows sidecar files, whether a text opens to be read or edited,
     /// the picture tools shown, the pointer tool and how RAW files show. Follow is how two panes go together, not the
     /// folder's: a tab view keeps it.
     private func viewerLines(
@@ -985,6 +985,7 @@ final class FolderViewPopover {
         let captions = NSStackView(views: [caption, place])
         captions.orientation = .horizontal
         captions.spacing = Self.captionPairSpacing
+        let filmstrip = filmstripLine(look.filmstrip ?? .first, pane: pane, kept: kept.keeps(.viewerFilmstrip))
         let backgrounds = PictureBackground.allCases
         let background = popUp(
             backgrounds.map(\.title), selected: backgrounds.firstIndex(of: look.background ?? .window) ?? 0,
@@ -1049,11 +1050,43 @@ final class FolderViewPopover {
         place.isEnabled = captionsKept && shownCaptions.caption != .none
         let captionsLine = lineRow(
             .viewerCaptions, captions, pane: pane, kept: captionsKept, changed: changed[.viewerCaptions])
-        return [captionsLine]
+        let filmstripLine = lineRow(
+            .viewerFilmstrip, filmstrip, pane: pane, kept: kept.keeps(.viewerFilmstrip),
+            changed: changed[.viewerFilmstrip])
+        return [captionsLine, filmstripLine]
             + lines.map { setting, control in
                 control.isEnabled = kept.keeps(setting)
                 return lineRow(setting, control, pane: pane, kept: kept.keeps(setting), changed: changed[setting])
             }
+    }
+
+    /// The Filmstrip line's controls: the size of its places, which can be typed, then its captions.
+    private func filmstripLine(_ look: FilmstripLook, pane: BrowserPane, kept: Bool) -> NSView {
+        let box = SizeComboBox(valid: AppPreferenceLimits.clampFilmstripSize)
+        let range = AppPreferenceLimits.filmstripSizeRange
+        box.show(Array(stride(from: range.lowerBound, through: range.upperBound, by: 16)), value: look.size)
+        box.chosen = { [weak pane] value in
+            pane?.setFolderViewValue(.viewerFilmstrip) { $0.viewer?.filmstrip?.size = value }
+        }
+        box.setAccessibilityIdentifier("folderViewPopover.filmstripSize")
+        box.setAccessibilityLabel("Filmstrip Size")
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.widthAnchor.constraint(equalToConstant: Self.previewPlaceWidth).isActive = true
+        box.isEnabled = kept
+        sizeBox = box
+        let choices = FilmstripCaption.allCases
+        let caption = popUp(
+            choices.map(\.title), selected: choices.firstIndex(of: look.caption) ?? 0, width: Self.viewerCaptionWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.viewerFilmstrip) { $0.viewer?.filmstrip?.caption = choices[index] }
+        }
+        caption.setAccessibilityIdentifier("folderViewPopover.filmstripCaptions")
+        caption.setAccessibilityLabel("Filmstrip Captions")
+        caption.isEnabled = kept
+        let pair = NSStackView(views: [box, caption])
+        pair.orientation = .horizontal
+        pair.spacing = Self.captionPairSpacing
+        return pair
     }
 
     /// A line of a view's options with a checkbox of its own, titled with its name and lined up under the view's

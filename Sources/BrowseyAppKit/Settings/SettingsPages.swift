@@ -160,6 +160,11 @@ final class SettingsPageView: NSView {
             behavior, "Show available space in every folder",
             "Otherwise the status bar shows how much room is left on a disk at its top folder and when it is selected.",
             \.showAvailableSpace)
+        toggle(
+            behavior, "Leave the Viewer when going to another folder",
+            "The folder shows in the view its pane had before the Viewer, or in its own saved view. Follow, Open in "
+                + "Other Pane and a link to a file keep the Viewer.",
+            \.leavesViewerInAnotherFolder)
         popup(
             behavior, "Use more memory, disk and processor for speed",
             "More makes pictures further ahead in the viewer, renders camera RAWs ahead and the picture shown at full "

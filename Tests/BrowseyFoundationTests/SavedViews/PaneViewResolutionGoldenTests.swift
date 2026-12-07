@@ -55,6 +55,7 @@ struct PaneViewResolutionGoldenTests {
             case .icons: keeps.sizes.iconSize.map { "\($0)" } ?? "?"
             case .compactList: keeps.sizes.compactListWidth.map { "\($0)" } ?? "?"
             case .viewerCaptions: keeps.viewer?.captions.map { "\($0.caption.rawValue) \($0.place.rawValue)" } ?? "?"
+            case .viewerFilmstrip: keeps.viewer?.filmstrip.map { "\($0.size) \($0.caption.rawValue)" } ?? "?"
             case .viewerBackground: keeps.viewer?.background?.rawValue ?? "?"
             case .viewerSidecars: keeps.viewer?.sidecars?.rawValue ?? "?"
             case .viewerEditing: keeps.viewer?.editing.map { $0 ? "edit" : "read" } ?? "?"

@@ -53,8 +53,9 @@ struct SharedSettingChanges: Equatable {
     var previewCaptions: [PreviewsLayout: Change<PreviewCaptions>] = [:]
     var previewBackgrounds: [PreviewsLayout: Change<PictureBackground>] = [:]
     var previewSidecars: [PreviewsLayout: Change<SidecarMode>] = [:]
-    /// The Viewer's own captions, background and sidecar choice.
+    /// The Viewer's own captions, filmstrip, background and sidecar choice.
     var viewerCaptions: Change<PreviewCaptions>?
+    var viewerFilmstrip: Change<FilmstripLook>?
     var viewerBackground: Change<PictureBackground>?
     var viewerSidecars: Change<SidecarMode>?
     /// Read or Edit, the picture tools and the RAW options, the app's as chosen last.
@@ -97,6 +98,7 @@ struct SharedSettingChanges: Equatable {
                 previewSidecars[layout], before.previewSidecars[layout], after.previewSidecars[layout])
         }
         viewerCaptions = Self.noted(viewerCaptions, before.viewerCaptions, after.viewerCaptions)
+        viewerFilmstrip = Self.noted(viewerFilmstrip, before.viewerFilmstrip, after.viewerFilmstrip)
         viewerBackground = Self.noted(viewerBackground, before.viewerBackground, after.viewerBackground)
         viewerSidecars = Self.noted(viewerSidecars, before.viewerSidecars, after.viewerSidecars)
         viewerEditing = Self.noted(
@@ -178,6 +180,10 @@ struct SharedSettingChanges: Equatable {
             if let viewerCaptions, now.viewerCaptions == viewerCaptions.after {
                 next.viewerCaptions = viewerCaptions.before
             }
+        case .filmstrip:
+            if let viewerFilmstrip, now.viewerFilmstrip == viewerFilmstrip.after {
+                next.viewerFilmstrip = viewerFilmstrip.before
+            }
         case .background:
             if let viewerBackground, now.viewerBackground == viewerBackground.after {
                 next.viewerBackground = viewerBackground.before
@@ -220,6 +226,7 @@ struct SharedSettingChanges: Equatable {
         previewBackgrounds = previewBackgrounds.filter { now.previewLooks[$0.key].background == $0.value.after }
         previewSidecars = previewSidecars.filter { now.previewSidecars[$0.key] == $0.value.after }
         if let viewerCaptions, now.viewerCaptions != viewerCaptions.after { self.viewerCaptions = nil }
+        if let viewerFilmstrip, now.viewerFilmstrip != viewerFilmstrip.after { self.viewerFilmstrip = nil }
         if let viewerBackground, now.viewerBackground != viewerBackground.after { self.viewerBackground = nil }
         if let viewerSidecars, now.viewerSidecars != viewerSidecars.after { self.viewerSidecars = nil }
         if let viewerEditing, now.textViewerSettings.opensForEditing != viewerEditing.after {
@@ -260,6 +267,7 @@ struct SharedSettingChanges: Equatable {
     mutating func forget(_ part: ViewerKeeps.Part) {
         switch part {
         case .captions: viewerCaptions = nil
+        case .filmstrip: viewerFilmstrip = nil
         case .background: viewerBackground = nil
         case .sidecars: viewerSidecars = nil
         case .editing: viewerEditing = nil
@@ -378,6 +386,7 @@ extension BrowserPane {
         // The Viewer's own look over the folder, each part it keeps; search results have the pane's.
         if let look = folderViewer {
             if let captions = look.captions { shown.viewerCaptions = captions }
+            if let filmstrip = look.filmstrip { shown.viewerFilmstrip = filmstrip }
             if let background = look.background { shown.viewerBackground = background }
             if let sidecars = look.sidecars { shown.viewerSidecars = sidecars }
         }
@@ -408,8 +417,8 @@ extension BrowserPane {
                     previewSizes: preferences.previewPointSizes, previewLooks: preferences.previewLooks,
                     previewSidecars: preferences.previewSidecars)),
             viewer: ViewerKeeps(
-                captions: preferences.viewerCaptions, background: preferences.viewerBackground,
-                sidecars: preferences.viewerSidecars,
+                captions: preferences.viewerCaptions, filmstrip: preferences.viewerFilmstrip,
+                background: preferences.viewerBackground, sidecars: preferences.viewerSidecars,
                 editing: viewerDefaults.editing, pictureTools: viewerSettings(tab.preferences).pictureTools,
                 pointerTool: viewerSettings(tab.preferences).pictureTools.pointer,
                 rawFiles: viewerSettings(tab.preferences).rawFiles))
@@ -582,13 +591,14 @@ extension BrowserPane {
                     }
                 }
                 settingsOnArrival?.shared.forget(part, of: layout)
-            case .viewerCaptions, .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools, .pointerTool,
-                .rawFiles:
+            case .viewerCaptions, .viewerFilmstrip, .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools,
+                .pointerTool, .rawFiles:
                 guard let part = setting.viewerPart else { break }
                 if let sizes = arrival.viewSizes {
                     setViewSize {
                         switch part {
                         case .captions: $0.viewerCaptions = sizes.viewerCaptions
+                        case .filmstrip: $0.viewerFilmstrip = sizes.viewerFilmstrip
                         case .background: $0.viewerBackground = sizes.viewerBackground
                         case .sidecars: $0.viewerSidecars = sizes.viewerSidecars
                         case .editing: $0.viewerEditing = sizes.viewerEditing
@@ -603,6 +613,7 @@ extension BrowserPane {
                 if back != now {
                     tab.updatePreferences {
                         if back.viewerCaptions != now.viewerCaptions { $0.viewerCaptions = back.viewerCaptions }
+                        if back.viewerFilmstrip != now.viewerFilmstrip { $0.viewerFilmstrip = back.viewerFilmstrip }
                         if back.viewerBackground != now.viewerBackground { $0.viewerBackground = back.viewerBackground }
                         if back.viewerSidecars != now.viewerSidecars { $0.viewerSidecars = back.viewerSidecars }
                         if back.textViewerSettings.opensForEditing != now.textViewerSettings.opensForEditing {
@@ -791,6 +802,7 @@ enum FolderViewText {
             guard let viewer = keeps.viewer else { return "" }
             switch part {
             case .captions: return viewer.captions.map(captions) ?? ""
+            case .filmstrip: return viewer.filmstrip.map(filmstrip) ?? ""
             case .background: return viewer.background?.title ?? ""
             case .sidecars: return viewer.sidecars?.title ?? ""
             case .editing: return viewer.editing.map { $0 ? "Edit" : "Read" } ?? ""
@@ -836,6 +848,11 @@ enum FolderViewText {
         captions.caption == .none ? captions.caption.title : "\(captions.caption.title) \(captions.place.title)"
     }
 
+    /// The filmstrip's size and captions: "64 pt", "96 pt, Names Below".
+    static func filmstrip(_ look: FilmstripLook) -> String {
+        look.caption == .none ? "\(look.size) pt" : "\(look.size) pt, Names \(look.caption.title)"
+    }
+
     /// The Viewer's parts kept: "Name Under · on Black · sidecars folded · Read · Filmstrip, Info · Zoom Tool · RAW Only
     /// · Edits",
     /// with Follow where a tab view keeps it (`follows`). Three picture tools or more are counted; the pointer tool is
@@ -845,6 +862,7 @@ enum FolderViewText {
         if let captions = keeps.captions {
             parts.append(captions.caption == .none ? "no captions" : self.captions(captions))
         }
+        if let filmstrip = keeps.filmstrip { parts.append("filmstrip \(self.filmstrip(filmstrip))") }
         if let background = keeps.background { parts.append("on \(background.title)") }
         if let sidecars = keeps.sidecars { parts.append(sidecars == .fold ? "sidecars folded" : "sidecars as files") }
         if let editing = keeps.editing { parts.append(editing ? "Edit" : "Read") }

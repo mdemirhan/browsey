@@ -40,15 +40,47 @@ struct FilmstripItem: Equatable {
 /// It never takes the keyboard, which stays the viewer's. Only the places on
 /// screen and a screen's width either side are drawn and asked for their previews, which come from the Icons view's
 /// cache of Quick Look's previews, so a folder of thousands costs what a screen of it does.
+/// Its places are the size its look says, which dragging its top edge changes, with each item's name below its place
+/// or on top of its picture where the look has captions (the owner, 2026-12-07).
 final class FilmstripView: NSView {
-    static let place: CGFloat = 64
+    /// A place's side as the strip first is (`FilmstripLook.first`).
+    static let place = CGFloat(AppPreferenceLimits.filmstripSizeDefault)
     static let gap: CGFloat = 6
     static let inset: CGFloat = 10
     /// The room above and below a place.
     static let padding: CGFloat = 5
     /// The line along its top.
     static let border: CGFloat = 1
-    static let height: CGFloat = border + padding + place + padding
+    /// The line a caption below takes under its place: one line of the captions' text and the room above it.
+    static let captionRoom: CGFloat = 15
+    /// The strip's height as it first is.
+    static let height = height(for: .first)
+    /// The band along its top by which its edge is dragged, over the line and the room above the places.
+    static let edgeGrip: CGFloat = 5
+
+    /// The strip's height for `look`: its places, and the captions' line where they go below.
+    static func height(for look: FilmstripLook) -> CGFloat {
+        border + padding + CGFloat(look.size) + (look.caption == .under ? captionRoom : 0) + padding
+    }
+
+    /// The strip's height as it shows now.
+    var stripHeight: CGFloat { Self.height(for: look) }
+
+    /// Its places' size and captions: the Viewer's own, as the pane or the folder's view keeps them.
+    var look = FilmstripLook.first {
+        didSet {
+            guard look != oldValue else { return }
+            strip.look = look
+            layoutStrip()
+            followCurrent()
+            strip.askForShown()
+            if Self.height(for: look) != Self.height(for: oldValue) { onHeightChanged() }
+        }
+    }
+    /// The strip's height changed with its look: its container lays it out again.
+    var onHeightChanged: () -> Void = {}
+    /// Its top edge dragged to another size, as it goes (`done` false) and once let go: the pane keeps the last.
+    var onResize: (_ size: Int, _ done: Bool) -> Void = { _, _ in }
 
     /// Where `count` tags go in `place`: its top right corner, on a dark backdrop, whatever the place draws, so the
     /// tags along the strip line up, as a file's icon fills its place and a picture may not.
@@ -97,6 +129,7 @@ final class FilmstripView: NSView {
         scroll.automaticallyAdjustsContentInsets = false
         scroll.contentView.postsBoundsChangedNotifications = true
         addSubview(scroll)
+        strip.look = look
         strip.onChoose = { [weak self] index, click in self?.onChoose(index, click) }
         strip.onMenu = { [weak self] index in self?.onMenu(index) }
         strip.onBackgroundMenu = { [weak self] in self?.onBackgroundMenu() }
@@ -127,9 +160,9 @@ final class FilmstripView: NSView {
         guard let index = strip.items.firstIndex(where: { DiskPath($0.path) == shown }) else { return nil }
         let place = strip.rect(of: index)
         guard strip.visibleRect.intersects(place) else { return nil }
-        let image = strip.picture(of: strip.items[index])
-        let drawn = FilmstripStrip.fitted(image.size, in: place.insetBy(dx: 3, dy: 3))
-        return (strip.convert(drawn, to: nil), image)
+        let item = strip.items[index]
+        let image = strip.picture(of: item)
+        return (strip.convert(strip.pictureRect(image, of: item, in: place), to: nil), image)
     }
 
     /// What is cut or copied changed: the places on screen are drawn again with their marks.
@@ -248,8 +281,9 @@ final class FilmstripView: NSView {
     }
 
     private func layoutStrip() {
-        let width = Self.inset * 2 + CGFloat(strip.items.count) * (Self.place + Self.gap) - Self.gap
-        strip.frame = NSRect(x: 0, y: 0, width: max(width, scroll.bounds.width), height: Self.height - Self.border)
+        let place = CGFloat(look.size)
+        let width = Self.inset * 2 + CGFloat(strip.items.count) * (place + Self.gap) - Self.gap
+        strip.frame = NSRect(x: 0, y: 0, width: max(width, scroll.bounds.width), height: stripHeight - Self.border)
         strip.needsDisplay = true
     }
 
@@ -275,8 +309,9 @@ final class FilmstripView: NSView {
         guard let current = strip.current else { return }
         let visible = scroll.contentView.bounds
         guard visible.width > 0 else { return centerCurrent() }
-        let room = CGFloat(Self.margin) * (Self.place + Self.gap)
-        let wanted = strip.rect(of: current).insetBy(dx: -min(room, max(0, (visible.width - Self.place) / 2)), dy: 0)
+        let place = CGFloat(look.size)
+        let room = CGFloat(Self.margin) * (place + Self.gap)
+        let wanted = strip.rect(of: current).insetBy(dx: -min(room, max(0, (visible.width - place) / 2)), dy: 0)
         if wanted.minX < visible.minX {
             move(to: wanted.minX, animated: true)
         } else if wanted.maxX > visible.maxX {
@@ -327,10 +362,42 @@ final class FilmstripView: NSView {
         NSRect(x: 0, y: 0, width: bounds.width, height: Self.border).fill()
     }
 
-    /// The places of `count` that `shown`, a part of the strip, shows, and a screen's width either side: none past
-    /// the last, where the strip is scrolled further than its places go (a list grown shorter, before the strip is
-    /// laid out again).
-    static func range(shown: NSRect, count: Int) -> Range<Int> {
+    // MARK: Its size, by its top edge
+
+    /// The band along the top that drags the strip's edge, in its own coordinates.
+    private var edgeRect: NSRect { NSRect(x: 0, y: 0, width: bounds.width, height: Self.edgeGrip) }
+
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        // The edge is the strip's own, over the scroll view under its line.
+        if !isHidden, let superview, edgeRect.contains(convert(point, from: superview)) { return self }
+        return super.hitTest(point)
+    }
+
+    override func resetCursorRects() {
+        addCursorRect(edgeRect, cursor: .frameResize(position: .top, directions: .all))
+    }
+
+    /// Dragged up the strip grows, down it shrinks, a point of size for a point dragged, within its sizes; it is drawn
+    /// at each size as it goes, and the pane keeps the one let go at.
+    override func mouseDown(with event: NSEvent) {
+        guard edgeRect.contains(convert(event.locationInWindow, from: nil)) else { return super.mouseDown(with: event) }
+        let start = event.locationInWindow.y
+        let startSize = look.size
+        while let window, let next = PointerTracker.next(in: window, matching: [.leftMouseUp, .leftMouseDragged]) {
+            let size = AppPreferenceLimits.clampFilmstripSize(Double(startSize) + next.locationInWindow.y - start)
+            if size != look.size {
+                look.size = size
+                onResize(size, false)
+            }
+            if next.type == .leftMouseUp { break }
+        }
+        if look.size != startSize { onResize(look.size, true) }
+    }
+
+    /// The places of `count` that `shown`, a part of the strip, shows, and a screen's width either side, for places
+    /// of `place` points: none past the last, where the strip is scrolled further than its places go (a list grown
+    /// shorter, before the strip is laid out again).
+    static func range(shown: NSRect, count: Int, place: CGFloat = place) -> Range<Int> {
         guard count > 0 else { return 0..<0 }
         let visible = shown.insetBy(dx: -max(shown.width, 1), dy: 0)
         let step = place + gap
@@ -365,13 +432,34 @@ final class FilmstripView: NSView {
     private(set) var listsShown = 0
 }
 
-/// The strip itself: the places it shows, drawn in one pass, with their previews as they come.
-private final class FilmstripStrip: NSView {
+/// The strip itself: the places it shows, drawn in one pass, with their previews and their names as they come.
+private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     var clipboardMark: (String) -> ContentClipboardMark? = { _ in nil }
+    /// The size of its places and its captions.
+    var look = FilmstripLook.first {
+        didSet {
+            guard look != oldValue else { return }
+            // Previews made for another size are drawn until those of this one come, asked for as their places show.
+            if pixelSize(of: look) != pixelSize(of: oldValue) {
+                for handle in loads.values { handle.cancel() }
+                loads = [:]
+                outdated = Set(previews.keys)
+            }
+            tipsShown = nil
+            needsDisplay = true
+        }
+    }
+    /// A place's side.
+    private var place: CGFloat { CGFloat(look.size) }
+    /// The previews kept that were made for another size of place, drawn until their own size's come.
+    private var outdated: Set<String> = []
+
+    private func pixelSize(of look: FilmstripLook) -> Int { ThumbnailStore.pixelSize(forIconSize: Double(look.size)) }
     var items: [FilmstripItem] = [] {
         didSet {
             guard !retagging else { return }
             tags = [:]
+            tipsShown = nil
             dropMark = nil
             for handle in loads.values { handle.cancel() }
             loads = [:]
@@ -380,6 +468,7 @@ private final class FilmstripStrip: NSView {
             guard keepsListing else {
                 previews = [:]
                 standIns = []
+                outdated = []
                 listing = NSObject()
                 return
             }
@@ -390,6 +479,7 @@ private final class FilmstripStrip: NSView {
             let listed = Set(items.lazy.filter { before[$0.path] == $0.icon }.map(\.path))
             previews = previews.filter { listed.contains($0.key) }
             standIns = standIns.filter { listed.contains($0) }
+            outdated = outdated.filter { listed.contains($0) }
         }
     }
 
@@ -470,14 +560,14 @@ private final class FilmstripStrip: NSView {
 
     func rect(of index: Int) -> NSRect {
         NSRect(
-            x: FilmstripView.inset + CGFloat(index) * (FilmstripView.place + FilmstripView.gap),
-            y: FilmstripView.padding, width: FilmstripView.place, height: FilmstripView.place)
+            x: FilmstripView.inset + CGFloat(index) * (place + FilmstripView.gap), y: FilmstripView.padding,
+            width: place, height: place)
     }
 
     /// The places on screen, and a screen's width either side: what the strip's scroll view shows of it, which is
     /// known before the strip is in a window or shown.
     private var shownRange: Range<Int> {
-        FilmstripView.range(shown: (superview as? NSClipView)?.bounds ?? visibleRect, count: items.count)
+        FilmstripView.range(shown: (superview as? NSClipView)?.bounds ?? visibleRect, count: items.count, place: place)
     }
 
     /// Asks for the previews of the places shown, and takes back those asked for places scrolled away from. The
@@ -493,12 +583,13 @@ private final class FilmstripStrip: NSView {
         }
         if previews.keys.contains(where: { !wanted.contains($0) }) {
             previews = previews.filter { wanted.contains($0.key) }
+            outdated = outdated.filter { wanted.contains($0) }
         }
-        let size = ThumbnailStore.pixelSize(forIconSize: Double(FilmstripView.place))
+        let size = pixelSize(of: look)
         // The places on screen first, outward from the file shown (or from the nearest place on screen to it), then
         // those either side of the screen: the store makes them in the order asked.
         let clip = (superview as? NSClipView)?.bounds ?? visibleRect
-        let step = FilmstripView.place + FilmstripView.gap
+        let step = place + FilmstripView.gap
         let first = max(range.lowerBound, Int(((clip.minX - FilmstripView.inset) / step).rounded(.down)))
         let last = min(range.upperBound - 1, Int(((clip.maxX - FilmstripView.inset) / step).rounded(.down)))
         let onScreen = first <= last ? first...last : nil
@@ -510,12 +601,15 @@ private final class FilmstripStrip: NSView {
             let (a, b) = (onScreen?.contains($0) == true, onScreen?.contains($1) == true)
             return a != b ? a : abs($0 - middle) < abs($1 - middle)
         }
-        for index in order where previews[items[index].path] == nil && loads[items[index].path] == nil {
+        for index in order
+        where (previews[items[index].path] == nil || outdated.contains(items[index].path))
+            && loads[items[index].path] == nil
+        {
             let item = items[index]
             loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
                 [weak self] picture in
                 guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
-                let standIn = self.standIns.remove(item.path) != nil
+                let standIn = (self.standIns.remove(item.path) != nil) || (self.outdated.remove(item.path) != nil)
                 guard let picture else {
                     // None of the strip's own: a stand-in drawn meanwhile goes, for the kind's icon.
                     if standIn {
@@ -541,6 +635,30 @@ private final class FilmstripStrip: NSView {
             drawnRange = range
             needsDisplay = true
         }
+        showTips(range)
+    }
+
+    // MARK: Names on hover
+
+    /// The places whose names show on hover, and at what size: given again only when either changes.
+    private var tipsShown: (range: Range<Int>, size: Int)?
+
+    /// Each place of `range` shows its item's name on hover, whatever the captions show: a strip's places are small,
+    /// and a name below or on top is cut short in the middle.
+    private func showTips(_ range: Range<Int>) {
+        if let tipsShown, tipsShown.range == range, tipsShown.size == look.size { return }
+        tipsShown = (range, look.size)
+        removeAllToolTips()
+        for index in range { addToolTip(takesPresses(index), owner: self, userData: nil) }
+    }
+
+    /// The name of the item at `index`, as its caption and its tip show it.
+    func name(at index: Int) -> String { (items[index].path as NSString).lastPathComponent }
+
+    func view(
+        _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint, userData data: UnsafeMutableRawPointer?
+    ) -> String {
+        index(at: point).map(name(at:)) ?? ""
     }
 
     /// The previews of `changed` are asked for again: those on screen now, the old ones shown until the new come, and
@@ -559,18 +677,21 @@ private final class FilmstripStrip: NSView {
             for (index, item) in items.enumerated()
             where !range.contains(index) && changed.contains(DiskPath(item.path)) {
                 previews[item.path] = nil
+                outdated.remove(item.path)
             }
         } else {
             let shown = Set(items[range].lazy.map(\.path))
             previews = previews.filter { shown.contains($0.key) }
+            outdated = outdated.filter { shown.contains($0) }
         }
-        let size = ThumbnailStore.pixelSize(forIconSize: Double(FilmstripView.place))
+        let size = pixelSize(of: look)
         for index in range where isChanged(items[index].path) {
             let item = items[index]
             loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
                 [weak self] picture in
                 guard let self, let picture, self.items.indices.contains(index), self.items[index].path == item.path
                 else { return }
+                self.outdated.remove(item.path)
                 self.previews[item.path] = picture.image
                 self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
             }
@@ -593,7 +714,7 @@ private final class FilmstripStrip: NSView {
                 NSBezierPath(roundedRect: place, xRadius: 6, yRadius: 6).fill()
             }
             let picture = picture(of: item)
-            let drawn = Self.fitted(picture.size, in: place.insetBy(dx: 3, dy: 3))
+            let drawn = pictureRect(picture, of: item, in: place)
             // Cut looks taken out already, as in the other views.
             let mark = clipboardMark(item.path)
             let fraction = mark == .cut ? CGFloat(ClipboardLayout.Mark.cutIconAlpha) : 1
@@ -611,6 +732,7 @@ private final class FilmstripStrip: NSView {
                 accent.withAlphaComponent(0.55).setStroke()
                 ring.stroke()
             }
+            if look.caption != .none { drawCaption(at: index, place: place, drawn: drawn) }
             if index == selectMark { drawSelectMark(in: place, accent: accent) }
             if let drop {
                 let look = DropHighlight.iconLook(drop, theme: AppearanceModel.shared.theme)
@@ -634,8 +756,61 @@ private final class FilmstripStrip: NSView {
                 NSGraphicsContext.current?.cgContext.draw(
                     dots, in: backdrop.insetBy(dx: padding, dy: padding))
             }
-            if let mark { drawClipboardBadge(mark, in: place) }
+            // Above a name on top, which has the place's foot.
+            let badgeRoom =
+                look.caption == .over
+                ? NSRect(x: place.minX, y: place.minY, width: place.width, height: place.height - Self.captionLine)
+                : place
+            if let mark { drawClipboardBadge(mark, in: badgeRoom) }
         }
+    }
+
+    // MARK: Captions
+
+    /// The captions' text: one line, cut short in the middle as Finder cuts a name, so its start and its extension
+    /// show.
+    private static let captionFont = NSFont.systemFont(ofSize: 10)
+    /// The height of a line of it.
+    static let captionLine: CGFloat = 13
+    private static let captionParagraph: NSParagraphStyle = {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingMiddle
+        paragraph.alignment = .center
+        return paragraph
+    }()
+
+    /// Where a place draws `picture`: in its middle, a little inside it; an icon with its name on top keeps the name
+    /// below it inside the place, as in the preview views, a fade on its light shapes spoiling them.
+    func pictureRect(_ picture: NSImage, of item: FilmstripItem, in place: NSRect) -> NSRect {
+        var room = place.insetBy(dx: 3, dy: 3)
+        if look.caption == .over, previews[item.path] == nil { room.size.height -= Self.captionLine }
+        return Self.fitted(picture.size, in: room)
+    }
+
+    /// The name of the item at `index` below its place, or on top of its picture's foot on a dark fade, white, as a
+    /// preview view's caption on top; on top of an icon, below it inside its place.
+    private func drawCaption(at index: Int, place: NSRect, drawn: NSRect) {
+        let name = name(at: index)
+        let line = Self.captionLine
+        var color = index == current || members.contains(index) ? NSColor.labelColor : NSColor.secondaryLabelColor
+        let rect: NSRect
+        switch look.caption {
+        case .none: return
+        case .under:
+            rect = NSRect(x: place.minX - 2, y: place.maxY + 2, width: place.width + 4, height: line)
+        case .over where previews[items[index].path] != nil:
+            let fade = NSRect(x: drawn.minX, y: max(drawn.minY, drawn.maxY - line - 6), width: drawn.width, height: 0)
+            let shade = NSRect(x: fade.minX, y: fade.minY, width: fade.width, height: drawn.maxY - fade.minY)
+            NSGradient(starting: .clear, ending: NSColor.black.withAlphaComponent(0.6))?.draw(in: shade, angle: 90)
+            rect = NSRect(x: drawn.minX + 2, y: drawn.maxY - line - 1, width: max(0, drawn.width - 4), height: line)
+            color = .white
+        case .over:
+            rect = NSRect(x: place.minX, y: place.maxY - line - 2, width: place.width, height: line)
+        }
+        NSAttributedString(
+            string: name,
+            attributes: [.font: Self.captionFont, .foregroundColor: color, .paragraphStyle: Self.captionParagraph]
+        ).draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
     /// The badge of an item cut or copied, as the Icons view's (`ClipboardBadgeView`): the scissors or the copy glyph
@@ -774,13 +949,20 @@ private final class FilmstripStrip: NSView {
         return onMenu(index)
     }
 
+    /// What takes presses for the item at `index`: its place, the near half of the gap on either side and the room
+    /// above and below, its name below with it.
+    private func takesPresses(_ index: Int) -> NSRect {
+        var rect = rect(of: index).insetBy(dx: -FilmstripView.gap / 2, dy: -8)
+        if look.caption == .under { rect.size.height += FilmstripView.captionRoom }
+        return rect
+    }
+
     /// The place of the file at `point`, the near half of the gap on either side with it; nil past the files.
     func index(at point: NSPoint) -> Int? {
-        let step = FilmstripView.place + FilmstripView.gap
+        let step = place + FilmstripView.gap
         // Each file's place reaches half the gap on either side of it.
         let index = Int(((point.x - FilmstripView.inset + FilmstripView.gap / 2) / step).rounded(.down))
-        guard items.indices.contains(index), rect(of: index).insetBy(dx: -FilmstripView.gap / 2, dy: -8).contains(point)
-        else { return nil }
+        guard items.indices.contains(index), takesPresses(index).contains(point) else { return nil }
         return index
     }
 }

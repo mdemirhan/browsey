@@ -556,7 +556,17 @@ extension MainWindowController {
         pane.content.onViewerLookChanged = { [weak pane] in
             guard let pane, let viewer = pane.viewer else { return }
             viewer.pictureBackground = pane.content.pictureBackground
+            viewer.filmstrip.look = pane.content.viewerFilmstrip
             viewer.lookSeveral()
+        }
+        // The filmstrip's size and captions, the Viewer's own as the pane or the folder's view keeps them; its edge
+        // dragged, the strip shows each size as it goes, and the pane keeps the one let go at.
+        viewer.filmstrip.look = pane.content.viewerFilmstrip
+        viewer.filmstrip.onResize = { [weak pane] size, done in
+            guard done, let content = pane?.content else { return }
+            var look = content.viewerFilmstrip
+            look.size = size
+            content.viewerFilmstripChanged(look)
         }
         viewer.onShowsNextAfterTagKeyChange = { [weak self] on in
             self?.updatePreferences { $0.selectNextAfterTagKey = on }

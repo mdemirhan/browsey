@@ -158,7 +158,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A tab view keeps the Viewer's look: applied, the pane takes it as its own, and the Viewer chosen there shows
-        // it; the tab view saved from the pane offers it, unchecked, its captions with it.
+        // it; the tab view saved from the pane offers it, unchecked, its captions and filmstrip with it.
         @Test func aTabViewGivesThePaneTheViewersLook() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
@@ -170,7 +170,8 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.pictureBackground == .black && pane.content.foldsSidecars)
             let draft = TabViewDraft.Pane(state: pane.tabViewState, keeps: nil)
             // Its captions as the pane has them, names under.
-            let shown = ViewerKeeps(captions: ViewerKeeps.firstCaptions, background: .black, sidecars: .fold)
+            let shown = ViewerKeeps(
+                captions: ViewerKeeps.firstCaptions, filmstrip: .first, background: .black, sidecars: .fold)
             #expect(draft.values.viewer?.look == shown && draft.keptLines(of: .viewer).kept == 0)
             var kept = draft
             kept.keep(.viewerBackground, true)
@@ -179,7 +180,7 @@ extension ExplorerWindowlessTests {
             #expect(kept.keeps.view.viewer == shown, "its look alone: Read or Edit and the tools are rows of their own")
             #expect(
                 SavedViewText.parts(TabViewKeeps(pane: kept.keeps)).contains {
-                    $0.hasSuffix("Viewer's captions, background and sidecars")
+                    $0.hasSuffix("Viewer's captions, filmstrip, background and sidecars")
                 })
         }
 

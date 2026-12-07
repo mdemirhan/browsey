@@ -200,20 +200,29 @@ extension PreviewLooks {
 
 /// A preview view's options as its menus list them, group by group: Captions (what they show, then where), Background,
 /// then Sidecar Files, each the view's own; the Viewer view has the same, its own (its captions those of several items
-/// shown together: the owner, 2026-12-06). The toolbar's view menu and the status bar's options button both list
-/// these, so the two list the same.
+/// shown together: the owner, 2026-12-06), with its filmstrip's captions after its own (the owner, 2026-12-07). The
+/// toolbar's view menu and the status bar's options button both list these, so the two list the same.
 public struct PreviewOptionGroup {
     public let heading: String?
     public let choices: [(title: String, command: AppCommand)]
 
-    public static var all: [PreviewOptionGroup] {
-        [
+    /// A preview view's groups, or the Viewer view's (`viewer`).
+    public static func all(viewer: Bool) -> [PreviewOptionGroup] {
+        var groups = [
             PreviewOptionGroup(heading: "Captions", choices: PreviewCaption.allCases.map { ($0.title, $0.command) }),
             PreviewOptionGroup(heading: nil, choices: PreviewCaptionPlace.allCases.map { ($0.title, $0.command) }),
-            PreviewOptionGroup(
-                heading: "Background", choices: PictureBackground.allCases.map { ($0.title, $0.command) }),
-            PreviewOptionGroup(heading: "Sidecar Files", choices: SidecarMode.allCases.map { ($0.title, $0.command) }),
         ]
+        if viewer {
+            groups.append(
+                PreviewOptionGroup(
+                    heading: "Filmstrip Captions", choices: FilmstripCaption.allCases.map { ($0.title, $0.command) }))
+        }
+        groups.append(
+            PreviewOptionGroup(
+                heading: "Background", choices: PictureBackground.allCases.map { ($0.title, $0.command) }))
+        groups.append(
+            PreviewOptionGroup(heading: "Sidecar Files", choices: SidecarMode.allCases.map { ($0.title, $0.command) }))
+        return groups
     }
 }
 

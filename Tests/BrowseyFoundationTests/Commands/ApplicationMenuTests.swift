@@ -103,7 +103,10 @@ struct ApplicationMenuTests {
                 "toggleTreeSingleClickExpand": false, "toggleTreeFavoritesApart": false,
                 "viewAsPreviewGrid": false, "viewAsPreviewRows": false, "viewAsViewer": false,
                 "previewCaptionNone": false, "previewCaptionName": true, "previewCaptionDetails": false,
-                "previewCaptionsUnder": true, "previewCaptionsOver": false, "pictureBackgroundWindow": true,
+                "previewCaptionsUnder": true, "previewCaptionsOver": false,
+                // The filmstrip's captions, none at first.
+                "filmstripCaptionNone": true, "filmstripCaptionsUnder": false, "filmstripCaptionsOver": false,
+                "pictureBackgroundWindow": true,
                 "pictureBackgroundNeutralGrey": false, "pictureBackgroundBlack": false, "rememberFolderView": false,
                 "showFolderColumn": false, "showModifiedColumn": false, "showSizeColumn": false,
                 "showKindColumn": false, "showCategoryColumn": false,

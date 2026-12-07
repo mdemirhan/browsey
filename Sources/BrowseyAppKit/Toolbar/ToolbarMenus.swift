@@ -202,7 +202,7 @@ extension ExplorerToolbar {
         }
         var rows: [AppMenuItem] = []
         // The Viewer view's own captions, background and sidecars, which it has as the preview views do.
-        let groups = mode == .viewer || mode.isPreviews ? PreviewOptionGroup.all : []
+        let groups = mode == .viewer || mode.isPreviews ? PreviewOptionGroup.all(viewer: mode == .viewer) : []
         for group in groups {
             rows += [.separator] + (group.heading.map { [.heading($0)] } ?? [])
             rows += group.choices.map { row($0.title, $0.command) }

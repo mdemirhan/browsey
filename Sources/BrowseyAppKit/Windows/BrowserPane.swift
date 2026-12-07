@@ -1264,13 +1264,18 @@ final class BrowserPane {
         // own.
         if !followedHere, opensAnotherFolder { followedTo = nil }
         followingTo = nil
+        // Settings → General ▸ Leave the Viewer when going to another folder: every folder gone to shows as if the
+        // Viewer was left there, but where a file is shown in its folder.
+        let leavesViewer = viewerWasShown && !showsFileHere && tab.preferences.leavesViewerInAnotherFolder
         // Nothing to show where neither the folder left nor this one has a view: the common case does no more work.
-        if opensAnotherFolder, folderView != nil || view != nil {
+        if opensAnotherFolder, folderView != nil || view != nil || leavesViewer {
             folderView = view
-            if viewerWasShown, !showsFileHere, let kept = folderViewShown(.view)?.view, kept != .viewer {
+            let keepsAnother = folderViewShown(.view)?.view.map { $0 != .viewer } ?? false
+            if viewerWasShown, !showsFileHere, leavesViewer || keepsAnother {
                 // A folder whose own view is another than the Viewer shows it, as over any view (the owner,
                 // 2026-12-07): the pane's Viewer view is left as Esc leaves it, the pane going back to the view it
-                // was in before, so the Viewer doesn't come back in the next folder.
+                // was in before, so the Viewer doesn't come back in the next folder. With the setting on, any folder
+                // does; one whose own view is the Viewer still shows it.
                 if viewMode == .viewer {
                     viewMode = PaneViewResolution.paneViewAfterViewer(viewBeforeViewer)
                     settingsOnArrival?.viewMode = viewMode

@@ -486,6 +486,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             self?.onFilmstripDrag(index, event, selected) ?? false
         }
         filmstrip.onShown = { [weak self] range in self?.onFilmstripShown(range) }
+        // Another size or captions below: the picture gives the strip its room.
+        filmstrip.onHeightChanged = { [weak self] in self?.layoutViews() }
         filmstrip.isHidden = true
         pictures.settings = settings
         root.addSubview(header)
@@ -2736,7 +2738,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         var hidden = fullScreen
         if fullScreen, let pointer {
             let near = ViewerHeaderView.height + 16
-            hidden = pointer.y > near && pointer.y < view.bounds.height - FilmstripView.height - 16
+            hidden = pointer.y > near && pointer.y < view.bounds.height - filmstrip.stripHeight - 16
         } else if fullScreen {
             hidden = barsHidden
         }
@@ -2813,10 +2815,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             findBar.frame = NSRect(x: 0, y: top, width: bounds.width, height: ViewerFindBar.height)
             top += ViewerFindBar.height
         }
-        let strip = filmstrip.isHidden ? 0 : FilmstripView.height
+        let stripHeight = filmstrip.stripHeight
+        let strip = filmstrip.isHidden ? 0 : stripHeight
         let bodyHeight = max(0, bounds.height - top - strip)
         body.frame = NSRect(x: 0, y: top, width: bounds.width, height: bodyHeight)
-        filmstrip.frame = NSRect(x: 0, y: top + bodyHeight, width: bounds.width, height: FilmstripView.height)
+        filmstrip.frame = NSRect(x: 0, y: top + bodyHeight, width: bounds.width, height: stripHeight)
         let parts: [NSView?] = [
             scrollView, previewScroll, message, quickLook, pdfViewIfMade, pictures.stage, mediaViewIfMade, cardIfMade,
         ]

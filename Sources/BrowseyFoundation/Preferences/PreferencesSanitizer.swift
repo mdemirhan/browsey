@@ -168,6 +168,7 @@ public enum PreferencesSanitizer {
         sizes.viewerCaptions = viewerCaptions(record, sizes.viewerCaptions)
         sizes.viewerBackground = choice(record, "viewerBackground", sizes.viewerBackground)
         sizes.viewerSidecars = choice(record, "viewerSidecars", sizes.viewerSidecars)
+        sizes.viewerFilmstrip = FilmstripLook.sanitize(record["viewerFilmstrip"], sizes.viewerFilmstrip)
         return sizes
     }
 
@@ -430,6 +431,9 @@ public enum PreferencesSanitizer {
             viewerCaptions: viewerCaptions(record, defaults.viewerCaptions),
             viewerBackground: choice(record, "viewerBackground", defaults.viewerBackground),
             viewerSidecars: choice(record, "viewerSidecars", defaults.viewerSidecars),
+            viewerFilmstrip: FilmstripLook.sanitize(record["viewerFilmstrip"], defaults.viewerFilmstrip),
+            leavesViewerInAnotherFolder: bool(
+                record, "leavesViewerInAnotherFolder", defaults.leavesViewerInAnotherFolder),
             notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),

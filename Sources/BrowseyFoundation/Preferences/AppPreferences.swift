@@ -47,6 +47,13 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var viewerCaptions: PreviewCaptions
     public var viewerBackground: PictureBackground
     public var viewerSidecars: SidecarMode
+    /// The Viewer view's filmstrip, its places' size and its captions, as set last in any pane: 64 points and no
+    /// captions at first.
+    public var viewerFilmstrip: FilmstripLook
+    /// Settings → General ▸ Leave the Viewer when going to another folder: off at first, the Viewer going on into a
+    /// folder with no view of its own; on, every folder gone to shows as if the Viewer was left there, a file shown in
+    /// its folder (Follow, Open in Other Pane, a link) keeping it.
+    public var leavesViewerInAnotherFolder: Bool
     public var notificationsEnabled: Bool
     /// Items that were copied or cut flash and keep a mark, in the folder tree and the file list.
     public var markClipboardItems: Bool
@@ -157,6 +164,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             previewSidecars: .defaults,
             searchPreviewSidecars: .defaults,
             viewerCaptions: ViewerKeeps.firstCaptions, viewerBackground: .window, viewerSidecars: .fold,
+            viewerFilmstrip: .first, leavesViewerInAnotherFolder: false,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [], previewFormatBadges: false,
             autoCalculateFolderSizes: true, showAvailableSpace: false, folderTreeOpen: true, propertiesOpen: false,

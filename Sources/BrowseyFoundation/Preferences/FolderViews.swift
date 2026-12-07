@@ -4,12 +4,13 @@ import Foundation
 /// (with the one the Viewer closes to, where it is the Viewer), the three that hold in every view, then each view's
 /// own options in the toolbar's order, each a setting of its own: the Icons view's icon size, the List's columns, the
 /// Compact List's column width, each preview view's size, captions, background and sidecars, and the Viewer's
-/// captions, background, sidecars, Read or Edit, picture tools, pointer tool and RAW files.
+/// captions, filmstrip, background, sidecars, Read or Edit, picture tools, pointer tool and RAW files.
 public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
     case view, groupBy, sort, foldersFirst, icons, columns, compactList
     case previewGridSize, previewGridCaptions, previewGridBackground, previewGridSidecars
     case previewRowsSize, previewRowsCaptions, previewRowsBackground, previewRowsSidecars
-    case viewerCaptions, viewerBackground, viewerSidecars, viewerEditing, pictureTools, pointerTool, rawFiles
+    case viewerCaptions, viewerFilmstrip, viewerBackground, viewerSidecars, viewerEditing, pictureTools, pointerTool,
+        rawFiles
 
     /// What the Folder Views list tags it with.
     public var label: String {
@@ -23,6 +24,7 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         case .columns: return "Columns"
         case .compactList: return "Compact List"
         case .viewerCaptions: return "Viewer Captions"
+        case .viewerFilmstrip: return "Viewer Filmstrip"
         case .viewerBackground: return "Viewer Background"
         case .viewerSidecars: return "Viewer Sidecar Files"
         case .viewerEditing: return "Read or Edit"
@@ -40,6 +42,7 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         case .previewGridCaptions, .previewRowsCaptions, .viewerCaptions: "Captions"
         case .previewGridBackground, .previewRowsBackground, .viewerBackground: "Background"
         case .previewGridSidecars, .previewRowsSidecars, .viewerSidecars: "Sidecar Files"
+        case .viewerFilmstrip: "Filmstrip"
         case .viewerEditing: "Read or Edit"
         case .pictureTools: "Picture Tools"
         case .pointerTool: "Pointer Tool"
@@ -60,8 +63,8 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         case .compactList: .list
         case .previewGridSize, .previewGridCaptions, .previewGridBackground, .previewGridSidecars: .previewGrid
         case .previewRowsSize, .previewRowsCaptions, .previewRowsBackground, .previewRowsSidecars: .previewRows
-        case .viewerCaptions, .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools, .pointerTool,
-            .rawFiles:
+        case .viewerCaptions, .viewerFilmstrip, .viewerBackground, .viewerSidecars, .viewerEditing, .pictureTools,
+            .pointerTool, .rawFiles:
             .viewer
         }
     }
@@ -112,6 +115,7 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
     public static func viewer(_ part: ViewerKeeps.Part) -> FolderViewSetting {
         switch part {
         case .captions: .viewerCaptions
+        case .filmstrip: .viewerFilmstrip
         case .background: .viewerBackground
         case .sidecars: .viewerSidecars
         case .editing: .viewerEditing
@@ -125,6 +129,7 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
     public var viewerPart: ViewerKeeps.Part? {
         switch self {
         case .viewerCaptions: .captions
+        case .viewerFilmstrip: .filmstrip
         case .viewerBackground: .background
         case .viewerSidecars: .sidecars
         case .viewerEditing: .editing
@@ -158,20 +163,22 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
 }
 
 /// The Viewer's own, which a folder's view and a tab view keep, each part on its own (nil: the pane's own stays): the
-/// captions of several items shown together, the background behind its pictures and how its strip shows sidecar
-/// files, however the Viewer came; Read or Edit; the
+/// captions of several items shown together, the filmstrip's size and captions, the background behind its pictures and
+/// how its strip shows sidecar files, however the Viewer came; Read or Edit; the
 /// picture tools; the pointer tool; and how RAW files show. A tab view keeps the last four on rows of its own
 /// (`PaneKeeps.viewerEditing`, `PaneKeeps.pictureTools`, `PaneKeeps.pointerTool`, `PaneKeeps.rawFiles`), and leaves
 /// them out here.
 public struct ViewerKeeps: Codable, Equatable, Sendable {
     /// Its parts, in the order its lines show.
     public enum Part: String, CaseIterable, Sendable {
-        case captions, background, sidecars, editing, pictureTools, pointerTool, rawFiles
+        case captions, filmstrip, background, sidecars, editing, pictureTools, pointerTool, rawFiles
     }
 
     /// What the captions of several items shown together show, and where (the owner, 2026-12-06: the Viewer's own,
     /// where they were Preview Grid's).
     public var captions: PreviewCaptions?
+    /// The filmstrip's size and captions, on a line of their own (the owner, 2026-12-07).
+    public var filmstrip: FilmstripLook?
     public var background: PictureBackground?
     public var sidecars: SidecarMode?
     /// Whether a text opens to be edited.
@@ -187,11 +194,12 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
 
     /// The pointer tool is `pointerTool`, never the one `pictureTools` has.
     public init(
-        captions: PreviewCaptions? = nil, background: PictureBackground? = nil, sidecars: SidecarMode? = nil,
-        editing: Bool? = nil, pictureTools: PictureToolsShown? = nil, pointerTool: PointerTool? = nil,
-        rawFiles: RawFilesOptions? = nil
+        captions: PreviewCaptions? = nil, filmstrip: FilmstripLook? = nil, background: PictureBackground? = nil,
+        sidecars: SidecarMode? = nil, editing: Bool? = nil, pictureTools: PictureToolsShown? = nil,
+        pointerTool: PointerTool? = nil, rawFiles: RawFilesOptions? = nil
     ) {
         self.captions = captions
+        self.filmstrip = filmstrip
         self.background = background
         self.sidecars = sidecars
         self.editing = editing
@@ -206,7 +214,7 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
     }
 
     private enum CodingKeys: String, CodingKey {
-        case captions, background, sidecars, editing, pictureTools, pointerTool, rawFiles
+        case captions, filmstrip, background, sidecars, editing, pictureTools, pointerTool, rawFiles
     }
 
     /// Each read on its own: one the file doesn't have, or the app doesn't know, isn't kept. A file written before
@@ -217,6 +225,9 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
         let tools = try? container.decode(JSONNode.self, forKey: .pictureTools)
         self.init(
             captions: try? container.decode(PreviewCaptions.self, forKey: .captions),
+            filmstrip: (try? container.decode(JSONNode.self, forKey: .filmstrip)).flatMap {
+                $0.object == nil ? nil : FilmstripLook.sanitize($0, .first)
+            },
             background: try? container.decode(PictureBackground.self, forKey: .background),
             sidecars: try? container.decode(SidecarMode.self, forKey: .sidecars),
             editing: try? container.decode(Bool.self, forKey: .editing),
@@ -248,6 +259,7 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
     public func encode(to encoder: any Encoder) throws {
         var container = encoder.container(keyedBy: CodingKeys.self)
         try container.encodeIfPresent(captions, forKey: .captions)
+        try container.encodeIfPresent(filmstrip, forKey: .filmstrip)
         try container.encodeIfPresent(background, forKey: .background)
         try container.encodeIfPresent(sidecars, forKey: .sidecars)
         try container.encodeIfPresent(editing, forKey: .editing)
@@ -256,10 +268,11 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
         try container.encodeIfPresent(rawFiles, forKey: .rawFiles)
     }
 
-    /// Each part as the Viewer first is: names under several shown together, on the window's background, sidecars
-    /// folded, a text read, the picture tools, the pointer tool and RAW files as they first are.
+    /// Each part as the Viewer first is: names under several shown together, the filmstrip as it first is, on the
+    /// window's background, sidecars folded, a text read, the picture tools, the pointer tool and RAW files as they
+    /// first are.
     public static let first = ViewerKeeps(
-        captions: ViewerKeeps.firstCaptions, background: .window, sidecars: .fold, editing: false,
+        captions: ViewerKeeps.firstCaptions, filmstrip: .first, background: .window, sidecars: .fold, editing: false,
         pictureTools: PictureToolsShown(),
         pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions())
 
@@ -272,17 +285,21 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
     public static let firstCaptions = PreviewCaptions(caption: .name, place: .under)
 
     /// The look alone, as a tab view keeps it here.
-    public var look: ViewerKeeps { ViewerKeeps(captions: captions, background: background, sidecars: sidecars) }
+    public var look: ViewerKeeps {
+        ViewerKeeps(captions: captions, filmstrip: filmstrip, background: background, sidecars: sidecars)
+    }
 
     /// Keeps no part.
     public var isEmpty: Bool {
-        captions == nil && background == nil && sidecars == nil && editing == nil && pictureTools == nil
+        captions == nil && filmstrip == nil && background == nil && sidecars == nil && editing == nil
+            && pictureTools == nil
             && pointerTool == nil && rawFiles == nil
     }
 
     public func keeps(_ part: Part) -> Bool {
         switch part {
         case .captions: captions != nil
+        case .filmstrip: filmstrip != nil
         case .background: background != nil
         case .sidecars: sidecars != nil
         case .editing: editing != nil
@@ -296,6 +313,7 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
     public mutating func take(_ part: Part, from other: ViewerKeeps?) {
         switch part {
         case .captions: captions = other?.captions
+        case .filmstrip: filmstrip = other?.filmstrip
         case .background: background = other?.background
         case .sidecars: sidecars = other?.sidecars
         case .editing: editing = other?.editing

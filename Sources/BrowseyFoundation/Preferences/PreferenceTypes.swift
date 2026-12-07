@@ -754,6 +754,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     public var viewerCaptions: PreviewCaptions
     public var viewerBackground: PictureBackground
     public var viewerSidecars: SidecarMode
+    /// The Viewer view's filmstrip: its places' size and its captions.
+    public var viewerFilmstrip: FilmstripLook
 
     /// The app's own: those set last.
     public init(_ preferences: AppPreferences) {
@@ -786,6 +788,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         viewerCaptions = preferences.viewerCaptions
         viewerBackground = preferences.viewerBackground
         viewerSidecars = preferences.viewerSidecars
+        viewerFilmstrip = preferences.viewerFilmstrip
     }
 
     /// `preferences` with what differs between `before` and these set to these: what a change from `before` writes
@@ -833,6 +836,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         take(\.viewerCaptions, \.viewerCaptions)
         take(\.viewerBackground, \.viewerBackground)
         take(\.viewerSidecars, \.viewerSidecars)
+        take(\.viewerFilmstrip, \.viewerFilmstrip)
         // Follow is the pane's alone: the app has none.
         if before.viewerEditing != viewerEditing { next.textViewerSettings.opensForEditing = viewerEditing }
         next.textViewerSettings.pictureTools = pictureTools.changes(
@@ -870,6 +874,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         shown.viewerCaptions = viewerCaptions
         shown.viewerBackground = viewerBackground
         shown.viewerSidecars = viewerSidecars
+        shown.viewerFilmstrip = viewerFilmstrip
         return shown
     }
 }

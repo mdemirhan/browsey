@@ -100,13 +100,15 @@ struct TabViewDraftTests {
         draft[.onePane].set(follows: false)
         #expect(draft.keeps.pane?.viewerFollows == false)
         #expect(draft.keeps.pane?.viewerEditing == nil && draft.keeps.pane?.pictureTools == nil)
-        #expect(draft[.onePane].keptLines(of: .viewer) == (kept: 2, of: 8))
+        #expect(draft[.onePane].keptLines(of: .viewer) == (kept: 2, of: 9))
         draft[.onePane].keep(linesOf: .viewer, true)
         #expect(
             draft.keeps.pane
                 == PaneKeeps(
                     view: FolderViewKeeps(
-                        viewer: ViewerKeeps(captions: ViewerKeeps.firstCaptions, background: .black, sidecars: .fold)),
+                        viewer: ViewerKeeps(
+                            captions: ViewerKeeps.firstCaptions, filmstrip: .first, background: .black, sidecars: .fold)
+                    ),
                     viewerFollows: false, viewerEditing: false, pictureTools: PictureToolsShown(),
                     pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions()))
         draft[.onePane].keep(linesOf: .viewer, false)

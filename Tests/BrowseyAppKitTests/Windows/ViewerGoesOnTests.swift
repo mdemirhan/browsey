@@ -3,7 +3,8 @@
 // Viewer left as Esc leaves it (the owner, 2026-12-07), unless the pane goes there to show a file (Follow, Open in
 // Other Pane, a Markdown link). Esc goes back to the view the pane had before it, never to one a folder's view showed
 // on the way; new panes, tabs and windows go back to the same; leaving it over search results leaves their own view
-// as it was.
+// as it was. With Settings → General ▸ Leave the Viewer when going to another folder, every folder shows as if the
+// Viewer was left there, a file shown in its folder still keeping it.
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
@@ -196,6 +197,55 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.viewerOfView(in: other)?.path == file })
             #expect(other.content.mode == .viewer && other.viewMode == .viewer && other.showingFileIn == nil)
             #expect(other.viewAfterViewer == .details)
+        }
+
+        // With Leave the Viewer when going to another folder, a folder with no view of its own shows the view the pane
+        // had before the Viewer, and the next folder too; one whose own view is the Viewer still shows it.
+        @Test func theSettingLeavesTheViewerInEveryFolder() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            let inner = real(harness, "Alpha/Inner")
+            await giveView(.viewer, to: inner, in: tab)
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = true }
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(pane.viewMode == .viewer)
+            tab.go(to: real(harness, "Alpha"))
+            #expect(await arrive(tab, at: real(harness, "Alpha")))
+            #expect(pane.content.mode == .icons && pane.viewMode == .icons && tab.viewerInView == nil)
+            tab.go(to: inner)
+            #expect(await arrive(tab, at: inner))
+            #expect(pane.content.mode == .viewer)
+            tab.go(to: real(harness, "Beta"))
+            #expect(await arrive(tab, at: real(harness, "Beta")))
+            #expect(pane.content.mode == .icons && pane.viewMode == .icons)
+            // Off, as at first, the Viewer goes on into a folder with no view.
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
+            tab.perform(.viewAsViewer)
+            tab.go(to: real(harness, "Alpha"))
+            #expect(await arrive(tab, at: real(harness, "Alpha")))
+            #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
+        }
+
+        // With the setting on, a file sent to the other pane is still shown there in its Viewer view.
+        @Test func theSettingKeepsTheViewerForAFileShownInItsFolder() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = true }
+            let source = tab.activePane
+            let other = tab.openSecondPane()
+            #expect(await waitUntil { other.firstReadFinished && !other.isNavigating })
+            tab.focusPane(other)
+            tab.perform(.viewAsViewer)
+            tab.focusPane(source)
+            let file = real(harness, "Alpha/a.jpg")
+            tab.openFileInOtherPane(file)
+            #expect(await waitUntil { samePath(other.shownFolderPath, real(harness, "Alpha")) && !other.isNavigating })
+            #expect(await waitUntil { tab.viewerOfView(in: other)?.path == file })
+            #expect(other.content.mode == .viewer && other.viewMode == .viewer)
         }
 
         // The Viewer left in a folder with a view of its own goes back to the view the pane had, never to the one that

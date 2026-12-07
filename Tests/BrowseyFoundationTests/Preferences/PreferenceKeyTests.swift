@@ -56,6 +56,7 @@ struct PreferenceKeyTests {
                  "sidecars": "fold", "searchPreviewSidecars": {"grid": "fold", "rows": "fold"},
                  "viewerCaptions": {"caption": "details", "place": "over"},
                  "viewerBackground": "black", "viewerSidecars": "files",
+                 "viewerFilmstrip": {"size": 112, "caption": "over"}, "leavesViewerInAnotherFolder": true,
                  "tabViews": [{"id": "tab-1", "name": "Compare", "keeps": {"panes": 2}}],
                  "windowViews": [{"id": "window-1", "name": "Research", "tabs": ["tab-1", null]}],
                  "newTabViewID": "tab-1", "memoryForSpeed": "more"}
@@ -65,7 +66,7 @@ struct PreferenceKeyTests {
     @Test func namesEveryFieldOfThePreferencesOnce() throws {
         let encoded = try #require(try JSONNode.of(AppPreferences.defaults()).object)
         #expect(Set(encoded.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 85)
+        #expect(PreferenceKey.allCases.count == 87)
         #expect(PreferenceKey(\AppPreferences.theme) == .theme)
         #expect(PreferenceKey(\AppPreferences.terminalApp) == .terminalApp)
         #expect(PreferenceKey(\AppPreferences.detailColumnWidths.name) == nil)

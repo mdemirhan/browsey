@@ -173,6 +173,13 @@ extension ExplorerWindowlessTests {
                     changeBack: { _, pane in pane.content.onViewerCaptionsChanged?(ViewerKeeps.firstCaptions) },
                     shown: { tab, pane in "\(pane.shownPreferences(tab.preferences).viewerCaptions)" }),
                 Option(
+                    name: "Viewer filmstrip", setting: .viewerFilmstrip,
+                    change: { _, pane in
+                        pane.content.onViewerFilmstripChanged?(FilmstripLook(size: 96, caption: .under))
+                    },
+                    changeBack: { _, pane in pane.content.onViewerFilmstripChanged?(.first) },
+                    shown: { tab, pane in "\(pane.shownPreferences(tab.preferences).viewerFilmstrip)" }),
+                Option(
                     name: "Viewer background", setting: .viewerBackground,
                     change: { _, pane in pane.content.onViewerBackgroundChanged?(.black) },
                     changeBack: { _, pane in pane.content.onViewerBackgroundChanged?(.window) },

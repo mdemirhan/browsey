@@ -176,6 +176,7 @@ extension BrowserPane {
         if let look = keeps.viewer {
             changeOwnSettings {
                 if let captions = look.captions { $0.viewerCaptions = captions }
+                if let filmstrip = look.filmstrip { $0.viewerFilmstrip = filmstrip }
                 if let background = look.background { $0.viewerBackground = background }
                 if let sidecars = look.sidecars { $0.viewerSidecars = sidecars }
             }

@@ -19,6 +19,7 @@ struct ListColumnState: Equatable {
     /// The Viewer view's own captions of several items shown together, background behind pictures, and how its strip
     /// shows sidecar files.
     var viewerCaptions = ViewerKeeps.firstCaptions
+    var viewerFilmstrip = FilmstripLook.first
     var viewerBackground = PictureBackground.window
     var viewerSidecars = SidecarMode.fold
 
@@ -33,6 +34,7 @@ struct ListColumnState: Equatable {
         previewLooks = preferences.previewLooks
         previewSidecars = preferences.previewSidecars
         viewerCaptions = preferences.viewerCaptions
+        viewerFilmstrip = preferences.viewerFilmstrip
         viewerBackground = preferences.viewerBackground
         viewerSidecars = preferences.viewerSidecars
     }

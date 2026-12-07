@@ -379,10 +379,12 @@ public enum SavedViewText {
         }
     }
 
-    /// What a tab view keeps of the Viewer's look: "Viewer's captions, background and sidecars", "Viewer's background".
+    /// What a tab view keeps of the Viewer's look: "Viewer's captions, filmstrip, background and sidecars", "Viewer's
+    /// background".
     static func viewerLookName(_ look: ViewerKeeps) -> String? {
         let parts = [
-            look.captions != nil ? "captions" : nil, look.background != nil ? "background" : nil,
+            look.captions != nil ? "captions" : nil, look.filmstrip != nil ? "filmstrip" : nil,
+            look.background != nil ? "background" : nil,
             look.sidecars != nil ? "sidecars" : nil,
         ]
         .compactMap { $0 }

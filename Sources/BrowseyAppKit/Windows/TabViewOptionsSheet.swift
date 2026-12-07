@@ -403,7 +403,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     }
 
     /// The Viewer's lines, each kept on its own: its look (the captions of several items shown together, what then
-    /// where; the background behind its pictures; how its strip shows sidecars), whether a text opens to be read or
+    /// where; the filmstrip's size and captions; the background behind its pictures; how its strip shows sidecars), whether a text opens to be read or
     /// edited, Follow, the picture tools shown, the pointer tool and how RAW files show.
     private lazy var viewerCaptionPopUp = popUp(
         PreviewCaption.allCases.map(\.title), label: "Viewer Captions",
@@ -432,6 +432,35 @@ final class TabViewOptionsSheet: SavedViewSheet {
     }
     /// The Viewer's captions as the pane's page shows them.
     private var shownViewerCaptions = ViewerKeeps.firstCaptions
+    /// The filmstrip's size, typed or chosen, kept as it is typed, as Return saves the sheet at once; then its
+    /// captions.
+    private lazy var filmstripSizeBox: SizeComboBox = {
+        let box = SizeComboBox(valid: AppPreferenceLimits.clampFilmstripSize)
+        box.chosen = { [weak self] value in
+            guard let self else { return }
+            var look = shownFilmstrip
+            look.size = value
+            changePane { $0.set(.viewerFilmstrip) { $0.viewer?.filmstrip = look } }
+        }
+        box.typed = box.chosen
+        box.setAccessibilityIdentifier("\(identifierPrefix).filmstripSize")
+        box.setAccessibilityLabel("Filmstrip Size")
+        box.translatesAutoresizingMaskIntoConstraints = false
+        box.widthAnchor.constraint(equalToConstant: FolderViewPopover.previewPlaceWidth).isActive = true
+        return box
+    }()
+    private lazy var filmstripCaptionPopUp = popUp(
+        FilmstripCaption.allCases.map(\.title), label: "Filmstrip Captions",
+        width: FolderViewPopover.viewerLineWidth - FolderViewPopover.previewPlaceWidth - Self.pairSpacing,
+        id: "filmstripCaptions"
+    ) { [weak self] index in
+        guard let self else { return }
+        var look = shownFilmstrip
+        look.caption = FilmstripCaption.allCases[index]
+        changePane { $0.set(.viewerFilmstrip) { $0.viewer?.filmstrip = look } }
+    }
+    /// The filmstrip as the pane's page shows it.
+    private var shownFilmstrip = FilmstripLook.first
     /// Between the two pop-ups of a pair (`pair`).
     private static let pairSpacing = 8.0
     private lazy var viewerBackgroundPopUp = popUp(
@@ -488,6 +517,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     /// The Viewer's lines, with the setting each keeps; Follow's none, as a folder's view has no Follow.
     private lazy var viewerRows: [(setting: FolderViewSetting?, row: KeepRow)] = [
         (.viewerCaptions, lineRow(.viewerCaptions, pair(viewerCaptionPopUp, viewerCaptionPlacePopUp))),
+        (.viewerFilmstrip, lineRow(.viewerFilmstrip, pair(filmstripSizeBox, filmstripCaptionPopUp))),
         (.viewerBackground, lineRow(.viewerBackground, viewerBackgroundPopUp)),
         (.viewerSidecars, lineRow(.viewerSidecars, viewerSidecarsPopUp)),
         (.viewerEditing, lineRow(.viewerEditing, editPopUp)),
@@ -900,6 +930,12 @@ final class TabViewOptionsSheet: SavedViewSheet {
         viewerCaptionPopUp.selectItem(at: PreviewCaption.allCases.firstIndex(of: captions.caption) ?? 0)
         viewerCaptionPlacePopUp.selectItem(at: PreviewCaptionPlace.allCases.firstIndex(of: captions.place) ?? 0)
         shownViewerCaptions = captions
+        let filmstrip = viewer.filmstrip ?? .first
+        let range = AppPreferenceLimits.filmstripSizeRange
+        filmstripSizeBox.show(
+            Array(stride(from: range.lowerBound, through: range.upperBound, by: 16)), value: filmstrip.size)
+        filmstripCaptionPopUp.selectItem(at: FilmstripCaption.allCases.firstIndex(of: filmstrip.caption) ?? 0)
+        shownFilmstrip = filmstrip
         viewerBackgroundPopUp.selectItem(
             at: PictureBackground.allCases.firstIndex(of: viewer.background ?? .window) ?? 0)
         viewerSidecarsPopUp.selectItem(at: SidecarMode.allCases.firstIndex(of: viewer.sidecars ?? .fold) ?? 0)

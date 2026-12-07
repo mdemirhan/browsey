@@ -446,6 +446,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if mode == .viewer { viewerLookChanged(look) } else { previewLookChanged(look) }
         }
         shell.pathBarRow.onSidecarMode = { [weak self] mode in self?.sidecarModeChanged(mode) }
+        shell.pathBarRow.onFilmstripCaption = { [weak self] caption in
+            guard let self else { return }
+            var look = viewerFilmstrip
+            look.caption = caption
+            viewerFilmstripChanged(look)
+        }
         shell.pathBarRow.onCalculateSize = { [weak self] in self?.askStatusSize(.calculate) }
         shell.pathBarRow.onRecalculateSize = { [weak self] in self?.askStatusSize(.recalculate) }
         shell.pathBarRow.onStopSize = { [weak self] in self?.askStatusSize(.stop) }
@@ -500,12 +506,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard newMode != mode || pane == nil else { return }
         let foldedBefore = foldsSidecars
         let captionsBefore = viewerCaptions
+        let filmstripBefore = viewerFilmstrip
         let backgroundBefore = pictureBackground
         // The other view may have another background (the Viewer its own): it is drawn again whichever way the pane
         // goes. The bar shows a name typed as the view
         // has it (read only in the Viewer view).
         defer {
-            lookMayHaveChanged(viewerCaptions: captionsBefore, background: backgroundBefore)
+            lookMayHaveChanged(viewerCaptions: captionsBefore, filmstrip: filmstripBefore, background: backgroundBefore)
             updateFilterBar()
         }
         // Preview Grid and Preview Rows are one pane laid out two ways: the other lays it out again with its own size
@@ -2447,9 +2454,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let layout = shownLayout
         guard look != columnState.previewLooks[layout] else { return }
         let captionsBefore = viewerCaptions
+        let filmstripBefore = viewerFilmstrip
         let backgroundBefore = pictureBackground
         columnState.previewLooks[layout] = look
-        lookMayHaveChanged(viewerCaptions: captionsBefore, background: backgroundBefore)
+        lookMayHaveChanged(viewerCaptions: captionsBefore, filmstrip: filmstripBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         onPreviewLookChanged?(layout, look)
@@ -2510,6 +2518,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let slider = bar.sizeSlider
         // The Viewer view's options are its own captions, background and sidecars.
         bar.previewLook = mode.isPreviews ? previewLook : mode == .viewer ? viewerLook : nil
+        bar.filmstripCaption = mode == .viewer ? viewerFilmstrip.caption : nil
         bar.sidecarMode = sidecarModeShown
         switch mode {
         case .icons:
@@ -2571,9 +2580,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func viewerBackgroundChanged(_ background: PictureBackground) {
         guard background != columnState.viewerBackground else { return }
         let captionsBefore = viewerCaptions
+        let filmstripBefore = viewerFilmstrip
         let backgroundBefore = pictureBackground
         columnState.viewerBackground = background
-        lookMayHaveChanged(viewerCaptions: captionsBefore, background: backgroundBefore)
+        lookMayHaveChanged(viewerCaptions: captionsBefore, filmstrip: filmstripBefore, background: backgroundBefore)
         syncSizeSlider()
         onViewerBackgroundChanged?(background)
     }
@@ -2612,18 +2622,36 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The Viewer view's captions were chosen: the pane keeps them, and the app's from then on.
     var onViewerCaptionsChanged: ((PreviewCaptions) -> Void)?
 
+    /// The Viewer view's filmstrip: its places' size and its captions (the owner, 2026-12-07).
+    var viewerFilmstrip: FilmstripLook { columnState.viewerFilmstrip }
+
+    /// The filmstrip's captions chosen (View ▸ Captions ▸ Filmstrip, the status bar's options), or its size dragged:
+    /// the pane keeps them, as it keeps the Viewer's captions.
+    func viewerFilmstripChanged(_ look: FilmstripLook) {
+        guard look != columnState.viewerFilmstrip else { return }
+        columnState.viewerFilmstrip = look
+        syncSizeSlider()
+        onViewerFilmstripChanged?(look)
+        onViewerLookChanged?()
+    }
+
+    /// The filmstrip's size or captions were chosen: the pane keeps them, and the app's from then on.
+    var onViewerFilmstripChanged: ((FilmstripLook) -> Void)?
+
     /// What the viewer draws with changed: the background behind its pictures, or the captions of several shown, the
     /// Viewer's own.
     var onViewerLookChanged: (() -> Void)?
 
     private func lookMayHaveChanged(
-        viewerCaptions captionsBefore: PreviewCaptions, background backgroundBefore: PictureBackground
+        viewerCaptions captionsBefore: PreviewCaptions, filmstrip filmstripBefore: FilmstripLook,
+        background backgroundBefore: PictureBackground
     ) {
         // Another view may draw over another background, the same as before or not: the messages are written on it.
         container.stateView.setBackground(pane?.itemsBackground ?? .window)
         let background = pictureBackground
         if background != backgroundBefore { pane?.pictureBackgroundChanged() }
-        guard background != backgroundBefore || viewerCaptions != captionsBefore else { return }
+        guard background != backgroundBefore || viewerCaptions != captionsBefore || viewerFilmstrip != filmstripBefore
+        else { return }
         onViewerLookChanged?()
     }
 
@@ -2652,9 +2680,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard state != columnState else { return }
         let foldedBefore = foldsSidecars
         let captionsBefore = viewerCaptions
+        let filmstripBefore = viewerFilmstrip
         let backgroundBefore = pictureBackground
         columnState = state
-        lookMayHaveChanged(viewerCaptions: captionsBefore, background: backgroundBefore)
+        lookMayHaveChanged(viewerCaptions: captionsBefore, filmstrip: filmstripBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
         if foldsSidecars != foldedBefore { refold() }

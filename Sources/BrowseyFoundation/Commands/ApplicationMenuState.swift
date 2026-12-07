@@ -9,6 +9,8 @@ public struct ApplicationMenuState: Equatable, Sendable {
     public var previewLook: PreviewLook
     /// What is behind pictures, which View ▸ Background Behind Pictures checks.
     public var pictureBackground: PictureBackground
+    /// The Viewer's filmstrip's captions, which View ▸ Captions ▸ Filmstrip checks.
+    public var filmstripCaption = FilmstripCaption.none
     public var sortBy: SortByPreference
     /// The order of search results while they show, which View ▸ Sort By checks in place of `sortBy`.
     public var resultsSortBy: SearchResultsSortByPreference?
@@ -110,7 +112,8 @@ public struct ApplicationMenuState: Equatable, Sendable {
         shownSearchColumns: Set<OptionalSearchColumnKey>? = nil,
         clipboardCutCount: Int = 0, clipboardCopiedCount: Int = 0, fileShown: Bool = false,
         fileShowsText: Bool = false, sidecarMode: SidecarMode = .files, folderTree: FolderTreeOptions = .defaults,
-        treeSingleClickExpand: Bool = false, treeFavoritesApart: Bool = false, canRun: (AppCommand) -> Bool
+        treeSingleClickExpand: Bool = false, treeFavoritesApart: Bool = false,
+        filmstripCaption: FilmstripCaption = .none, canRun: (AppCommand) -> Bool
     ) -> ApplicationMenuState {
         // A text field's Undo and Redo are always there, even in a dialog or while a file operation runs: they only
         // change its text.
@@ -137,6 +140,7 @@ public struct ApplicationMenuState: Equatable, Sendable {
         state.treeSingleClickExpand = treeSingleClickExpand
         state.treeFavoritesApart = treeFavoritesApart
         state.sidecarMode = sidecarMode
+        state.filmstripCaption = filmstripCaption
         return state
     }
 }
@@ -284,6 +288,9 @@ public enum ApplicationMenu {
             case .previewCaptionDetails: state.previewLook.caption == .details
             case .previewCaptionsUnder: state.previewLook.captionPlace == .under
             case .previewCaptionsOver: state.previewLook.captionPlace == .over
+            case .filmstripCaptionNone: state.filmstripCaption == .none
+            case .filmstripCaptionsUnder: state.filmstripCaption == .under
+            case .filmstripCaptionsOver: state.filmstripCaption == .over
             case .pictureBackgroundWindow: state.pictureBackground == .window
             case .pictureBackgroundNeutralGrey: state.pictureBackground == .neutralGrey
             case .pictureBackgroundBlack: state.pictureBackground == .black
