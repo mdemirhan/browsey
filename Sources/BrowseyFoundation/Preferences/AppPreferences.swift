@@ -42,8 +42,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// The same for search results, apart from folders': as files at first.
     public var searchPreviewSidecars: PreviewSidecars
     /// The Viewer view's own captions under several items shown together, background behind pictures and how its
-    /// strip shows sidecar files, as set last in any pane: names under them, the window's background and the files at
-    /// first.
+    /// strip shows sidecar files, as set last in any pane: names under them, the window's background and sidecars folded
+    /// into their pictures at first.
     public var viewerCaptions: PreviewCaptions
     public var viewerBackground: PictureBackground
     public var viewerSidecars: SidecarMode

@@ -444,7 +444,7 @@
           {
             "group": "search",
             "shortcut": "Cmd+Shift+F",
-            "description": "Show or hide the filter bar: names, tags, category, date, extension"
+            "description": "Show or hide the filter bar: names, tags, rating, category, date, extension"
           },
           {
             "group": "views",
@@ -1041,7 +1041,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -1904,7 +1904,7 @@
           {
             "group": "search",
             "shortcut": "Cmd+Shift+F",
-            "description": "Show or hide the filter bar: names, tags, category, date, extension"
+            "description": "Show or hide the filter bar: names, tags, rating, category, date, extension"
           },
           {
             "group": "views",
@@ -2495,7 +2495,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -3499,7 +3499,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -4541,7 +4541,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -5563,7 +5563,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -6635,7 +6635,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -7586,7 +7586,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -8619,7 +8619,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -9680,7 +9680,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -10689,7 +10689,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -11761,7 +11761,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -12812,7 +12812,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -13867,7 +13867,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -14913,7 +14913,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -15916,7 +15916,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],
@@ -17032,7 +17032,7 @@
                 }
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["Opening", "Open in Terminal"]]
+              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Cards"], ["Opening", "Open in Terminal"]]
             },
             {
               "shortcuts": [],

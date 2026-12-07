@@ -42,7 +42,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Start with `/` or `~` to enter a path directly, with Tab completion.
 - **The path bar**: click any segment to jump there, click a `›` separator to list sibling folders at that level, or double-click the bar to type a path with live suggestions like Go To.
 - **Back and Forward** keep multi-step history: press and hold either button to pick from the folders it leads to.
-- **The Go menu** includes Home, Documents, Desktop, Downloads, Library, Macintosh HD, Applications, and the Trash, matching Finder, each customizable in Shortcuts.
+- **The Go menu** includes Home, Documents, Desktop, Downloads, Library, Macintosh HD, Applications, and the Trash, matching Finder, with Finder's keys (`⇧⌘H` Home, `⇧⌘O` Documents, `⇧⌘D` Desktop, `⌥⌘L` Downloads, `⇧⌘A` Applications), each customizable in Shortcuts.
 - **Live folder updates**: files added, renamed, or removed by other apps appear as they happen.
 
 ## Tabs, panes, windows and saved views
@@ -54,18 +54,18 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 ### Tabs and dual panes
 
 - **Tabs**, up to 25 per window, each keeping its own folder, history, folder tree, view, sort order, and search.
-  `⌘T` opens a tab on the folder you're in, with the same items selected and the list scrolled to the same place; `⇧⌘T` reopens the last closed tab as you left it.
+  `⌘T` opens a tab on the folder you're in, with the same items selected and the list scrolled to the same place, and `⌘N` a window the same way; `⇧⌘T` reopens the last closed tab as you left it.
 - **Two panes** in any tab (`⌘\`), each with its own folder, history, view, filter, and search.
   `F5` copies the selection to the other pane and `F6` moves it;
   `⌥⌘↓` opens the selected folder in the other pane, or shows the selected file there in the Viewer, and `⌘U` swaps the two panes.
-- **Duplicate Pane**, in the View menu and available as a toolbar button (with no key to begin with; one can be given in Settings → Shortcuts), opens a copy of the active pane beside it with the same folder, view, and history, replacing the other pane if two are already open.
+- **Duplicate Pane**, in the View menu and available as a toolbar button (with no key to begin with; one can be given in Settings → Shortcuts), opens a copy of the active pane beside it with the same folder, view, history, selection, and scroll, replacing the other pane if two are already open.
 - **Working across panes**: `Tab` cycles through the folder tree, left pane, and right pane;
   `⌥`-click a folder in the tree to open it in the other pane;
   drag files straight across;
   right-click for the *Other Pane* submenu (or *Open in Other Pane* in a single-pane tab).
   Showing hidden files applies to both panes of a tab together.
 - **Active-pane indicator**: a thin line along the top of the active pane stays bright while the pane has keyboard focus and dims when the sidebar or search field does.
-- **Closing panes and tabs**: `⌘W` closes the active pane when a tab has two, or closes the tab when it has one;
+- **Closing panes and tabs**: `⌘W` closes the active pane when a tab has two, or closes the tab when it has one, in every view, the Viewer included;
   `⌥⌘W` closes the entire tab with both panes.
   `⌘\` brings a closed pane back as it was.
 - **Windows**, each with its own tabs: break a tab out into its own window, or merge all windows back into one.
@@ -109,6 +109,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 <p align="center">
   <img src="screenshots/advanced-search.png" alt="The Advanced Search sheet showing a multi-condition query (ext:jsx,js modified:30d skip:node_modules) with syntax tinting, a plain-English breakdown, and clickable condition chips" width="900">
 </p>
+
 - **Cheap-first evaluation**: metadata not present in a directory listing is read only for items that passed earlier checks, cheapest first, without ever opening file contents.
   Results narrow after a short pause in typing rather than on every keystroke.
 
@@ -118,7 +119,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Dates, sizes, and tags are read in the background whenever results are grouped or sorted by them.
 - **Results in any view**, keeping their own columns, sizes, and sort order per pane separate from normal folders, plus a built-in filter field to trim results by name or folder without re-searching.
   Search stops at 50,000 results.
-- **Independent per-tab searches**: each tab keeps its own search running in the background while you work elsewhere, and Go ▸ Show Last Search Results brings back the previous result set.
+- **Independent per-tab searches**: each tab keeps its own search running in the background while you work elsewhere, and Edit ▸ Show Last Search Results brings back the previous result set.
 - **Stable results**: items you move away or delete leave the list, items you rename stay in place, and external additions show a *Search Again* prompt instead of resetting your list unexpectedly.
 
 ### Filtering the current folder
@@ -193,8 +194,8 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Single-item archives extract that item directly;
   multi-item archives extract into a folder named after the archive.
 - **Encodings and security**: non-UTF-8 zip filenames (such as Windows zips from Japanese, Chinese, Korean, or Western European systems) are decoded automatically, internet quarantine attributes are preserved on everything extracted, and password-protected archives notify you and name Archive Utility.
-- **Convert Images**: batch-convert selected images to JPEG, HEIC, PNG, TIFF, or AVIF, at Actual Size or scaled down (longest side, percentage, or custom width and height — never upscaled), with options to keep or strip metadata and GPS location, saved beside the originals or into another folder you choose.
-  Converted copies are saved beside the originals (numbered if needed) without modifying originals;
+- **Convert Images**: batch-convert selected images to JPEG, HEIC, PNG, TIFF, or AVIF, at Actual Size or scaled down (longest side, percentage, or custom width and height — never upscaled), with options to keep or strip metadata and GPS location.
+  Converted copies are saved beside the originals or into another folder you choose (numbered if needed), never modifying the originals;
   transparent images converted to JPEG receive a white background, and animated images export their first frame.
 - **Cancelable and undoable**: compression, extraction, and image conversion can all be stopped mid-way and reversed with a single `⌘Z`.
 
@@ -208,7 +209,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **Icons** displays Quick Look previews for photos, PDFs, and documents at your chosen size.
   Settings → Previews toggles previews on or off by file kind so code or text files can show plain icons instead.
-- **List** includes Name, Date Modified, Size, and Kind by default, plus optional Category, Date Created, Date Added, Date Last Opened, Date Taken, and Permissions columns.
+- **List** includes Name, Date Modified, Size, and Kind by default, plus optional Category, Date Created, Date Added, Date Last Opened, Date Taken, Tags, and Permissions columns.
   Right-click any header (or open View ▸ Columns) to toggle columns, drag headers to reorder them, and resize widths independently per pane.
 - **Compact List** packs large folders into multi-column lists of names.
 - **Viewer (`⌘6`)** shows the selected file large over a filmstrip of the folder, as a sixth view: see [The Viewer](#the-viewer).
@@ -229,15 +230,15 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   **Preview Grid** places each item in a uniform square with captions for fast picking;
   **Preview Rows** keeps every picture uncropped in its natural aspect ratio, filling edge-to-edge rows like Photos.
   Each mode remembers its own size, captions, background, and sidecar preference.
-- **Captions and badges**: show None, Name, or Details (exposure settings `1/250 s · f/8 · ISO 100` for photos, or size and page count for PDFs), placed under or overlaid at the foot of each thumbnail.
-  Mixed-format folders display format badges (RAW, HEIC, PDF, etc.), and Finder tags appear as colored dots.
+- **Captions and badges**: show None, Name, or Details (exposure settings `1/250 s · f/8 · ISO 100` for photos, or size and page count for PDFs), placed under or overlaid at the foot of each thumbnail; Preview Grid starts with the name below each picture, Preview Rows with the name on top of it.
+  With *Show the format on pictures* turned on in Settings → Previews (off at first), folders of pictures in more than one format show each one's format (RAW, JPG, HEIC); Finder tags appear as colored dots.
 - **Fast loading and disk cache**: each tile displays the picture's average color immediately and fades the image in over it.
   Photos and camera RAWs (via their embedded JPEG) are read directly and cached on disk (1 GB by default, or up to 2 GB with *Use more memory, disk and processor for speed* in Settings → General), so revisited folders appear instantly even after relaunch.
   Documents, videos, and cloud-only files display Quick Look previews.
 - **Background Behind Pictures** (View menu, status-bar options, toolbar view menu): choose Window, neutral 18% grey, or black per preview mode;
   the Viewer has its own.
 - **Sidecar Files** (View menu and status-bar options): in Preview Grid, Preview Rows and the Viewer's filmstrip, each with its own choice, display editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files or fold them into their paired photos.
-  Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, or moved to the Trash.
+  Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, moved to the Trash, or dragged out to Finder or another app.
   A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them gives it a copy, and moving one to the Trash leaves the sidecar with the other.
   Search results have their own choice: folded, each picture found takes its sidecars, found by the search's walk though it didn't match them.
 - **Ratings from Lightroom, Capture One, Bridge and others**: the stars and rejections written in a photo's XMP (its sidecar or its own) show at each picture's bottom left in Preview Grid and Rows, in the viewer's bar, Compare's captions and the info over a picture; labels, keywords, title, caption, creator and copyright are in the Info panel's Rating & Keywords. They are read, never written.
@@ -256,7 +257,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **Grouping in every view**: group by name, dates (including **Date Taken** by day with item counts), size, kind, category, or tag, with items sorted inside each group and an option to reverse group order.
   Search results can group by folder too, and folder views remember grouping.
-- **Sorting**: sort by name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken, size, kind, or tags, with optional *Folders First* (also in the toolbar's Sort menu) and hidden files toggled on `⇧⌘.` (or from the toolbar's view menu).
+- **Sorting**: sort by name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken, size, kind, category, or tags, with optional *Folders First* (also in the toolbar's Sort menu) and hidden files toggled on `⇧⌘.` (or from the toolbar's view menu).
 - **Locale-aware names and dates**: names sort naturally according to your language (`file2` before `file10`), macOS document packages (such as Keynote files) appear as single items, and recent dates read naturally ("24 min ago", "Yesterday, 6:03 PM").
 - **Finder tags**: shown as colored dots, by name in the Tags column, in tooltips, and in the Info panel.
   Assign tag colors from the File or right-click menu, or open **Tags…** to apply or remove any named tag on your Mac (with mixed-state dashes across multi-selections).
@@ -275,7 +276,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **`Space` opens it, as `⌘6` does**: `Space` (Open in Viewer), and Return or a double-click set to Show in Viewer, switch to the Viewer as `⌘6` and the toolbar do, each coming up in one go with the file already drawn; `Esc` goes back to the view you were in. Whichever way it came, it's the pane's view: Remember View, a folder's Keep box and Save Tab View keep it, and a new tab, window or pane opened from it starts in it, on the same file.
   Quick Look stays on `⌘Y` (or give `Space` to Quick Look in Settings → Shortcuts).
 - **Selecting is looking**: `→` and `←` select the next and previous item, of any kind, folders too, as in every view; `⇧→` and `⇧←` extend the selection, over text being read too; with several selected, they show together and the arrows move among them ("3 of 12 selected"). With nothing selected the Viewer says so, and `→` shows the first item.
-  `Esc` goes back a step at a time (a find bar, Edit, Compare, then the view before: the folder's own view where it has one, otherwise the view the pane was in, or Icons), and Back and Forward go between folders, as in every view.
+  `Esc` goes back a step at a time (a find bar, Edit, Compare, then the view before: the folder's own view where it has one, otherwise the view the pane was in, or Icons), and Back and Forward go between folders, as in every view. `⌘W` closes the pane, as in every view.
 - **`⌘A` selects what is in front**: with one file shown, all of its text, a PDF's, a document's, the text Live Text found in a picture, or the whole picture as Select Area's area, ready for `⌘C`; with several shown together, or nothing selected, every item in the filmstrip. Over a movie, a sound or a folder's card there is nothing to select.
 - **The filmstrip is the list**: the same items in the same order, after your filters, hidden files and sidecars, the selection ringed.
 - **Size and names in the filmstrip**: drag its top edge to make its pictures bigger or smaller, the size shown in the status bar as you drag, and show each item's name below it on one line or two (View ▸ Captions ▸ Filmstrip, or the status bar's options), the selection's names on the accent as in Preview Grid; hover over a picture for its full name. Each pane keeps its own, and a folder's view or a tab view can keep them too.
@@ -346,7 +347,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
     From any other view, `⌃⌘Y` (View ▸ Compare) switches to the Viewer in Compare.
     `S` makes the candidate the new select and moves on to the next shot, stopping with the last shot the candidate, and `⇧S` swaps the two, so a burst is culled to its best in one pass.
   - `L`: **Sync Pictures** (above).
-- **Filmstrip, culling and HDR**: a filmstrip runs along the bottom for jumping directly to any shot, `⌘⌫` moves what is selected to the Trash and advances to the next, HDR images render with display headroom, and backdrops follow Window, neutral grey, or black, the viewer's bars and status bar turning dark over grey and black so the photo isn't framed in glare.
+- **Filmstrip, culling and HDR**: a filmstrip runs along the bottom for jumping directly to any shot (`F` hides or shows it), `⌘⌫` moves what is selected to the Trash and advances to the next, HDR images render with display headroom, and backdrops follow Window, neutral grey, or black, the viewer's bars and status bar turning dark over grey and black so the photo isn't framed in glare.
   Each pane remembers its active viewer tools with its tab, and new panes inherit the last used set.
 
 ## Sizes and information
@@ -355,10 +356,10 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Where a size isn't known, the status bar offers *Calculate size* in its place; a measured size has a refresh button beside it, which turns into a small stop ring while it is measured again, the size staying in place.
   Sorted by Size in List view, each row displays a proportional bar.
   Manual size requests queue ahead of automatic reads without canceling each other, and measured sizes update across all open windows.
-- **Available space**: the status bar says how much room is left on a disk at its top folder and when it is selected, or in every folder with *Show available space in every folder* in Settings.
+- **Available space**: the status bar says how much room is left on a disk at its top folder and when it is selected, or in every folder with *Show available space in every folder* in Settings → General.
 - **Honest measurements**: folders that change mid-read are skipped, unreadable folders count as empty (matching Finder), external edits wait until you click Calculate Size or refresh, and queued folders display "Waiting…".
 - **Zero browsing overhead**: nothing is measured automatically while you browse so large folders open instantaneously.
-  When the Info panel is visible, selected folders inside your Home directory measure automatically (configurable in Settings).
+  When the Info panel is visible, selected folders inside your Home directory, and apps anywhere, measure automatically (*Calculate folder sizes automatically* in Settings → General).
 - **Activity indicator**: a progress ring at the end of the toolbar title fills during copies, moves, deletes, or size calculations (with `+N` when additional tasks run or wait).
   Click it to inspect every active and queued task with a *Stop* button;
   finished rows stay dimmed in place while the popover is open so *Stop* never shifts under your pointer.

@@ -507,7 +507,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tags",
                             description:
-                                "Right-click for Finder’s colors, or choose Tags… ({editTags}) for any tag. The tag keys, {tagKey1} to {tagKey5}, put a tag on with one key; Settings → Shortcuts → Tags changes them."
+                                "Right-click for Finder’s colors, or choose Tags… ({editTags}) for any tag. The tag keys, {tagKey1} to {tagKey5}, put a tag on with one key, and {removeAllTags} takes them all off; Settings → Shortcuts → Tags changes them."
                         ),
                     ]
                 ),
@@ -522,7 +522,7 @@ extension HelpContent {
                         HelpRow(
                             label: "New tab",
                             description:
-                                "{newTab} opens a tab on the folder you are in, up to \(AppPreferenceLimits.openTabsLimit) in a window."
+                                "{newTab} opens a tab on the folder you are in, with the same items selected, up to \(AppPreferenceLimits.openTabsLimit) in a window."
                         ),
                         HelpRow(label: "Open in New Tab", description: "Right-click a folder, or ⌘-double-click it."),
                         HelpRow(
@@ -538,7 +538,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Closing",
                             description:
-                                "{closePane} closes the tab, or the pane you are in when it has two; {closeTab} closes both. {reopenClosedTab} brings it back as it was."
+                                "{closePane} closes the tab, or the pane you are in when it has two, in the Viewer too; {closeTab} closes both. {reopenClosedTab} brings it back as it was."
                         ),
                     ]
                 ),
@@ -614,7 +614,7 @@ extension HelpContent {
                         HelpRow(
                             label: "The views",
                             description:
-                                "{viewAsIcons} Icons, {viewAsDetails} List, {viewAsList} Compact List, {viewAsPreviewGrid} Preview Grid, {viewAsPreviewRows} Preview Rows and {viewAsViewer} Viewer, the selected file large over a strip of the folder. The first five each keep their own size and captions."
+                                "{viewAsIcons} Icons, {viewAsDetails} List, {viewAsList} Compact List, {viewAsPreviewGrid} Preview Grid, {viewAsPreviewRows} Preview Rows and {viewAsViewer} Viewer, the selected file large over a strip of the folder. Each keeps its own size and captions."
                         ),
                         HelpRow(
                             label: "Size",
@@ -647,7 +647,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Captions",
                             description:
-                                "In Preview Grid and Preview Rows, View ▸ Captions shows nothing, the name, or the name and the exposure, below each picture or on it. The Viewer has its own, for several pictures shown together."
+                                "In Preview Grid and Preview Rows, View ▸ Captions shows nothing, the name, or the name and the exposure, below each picture or on it. In the Viewer the same menu has Several Shown, for pictures shown together, and Filmstrip, its names on one line or two."
                         ),
                         HelpRow(
                             label: "Background",
@@ -725,16 +725,18 @@ extension HelpContent {
                         HelpRow(
                             label: "RAW files",
                             description:
-                                "The camera’s JPEG shows at once, then the RAW; {viewerRawPreview} switches between them."
+                                "The camera’s JPEG shows at once, then the RAW; {viewerRawPreview} switches between them, and RAW Files in the Picture menu chooses what the pane’s RAWs show."
                         ),
                         HelpRow(
                             label: "RAW edits",
                             description:
-                                "Use Saved Edits shows a RAW with its Lightroom or Capture One edits; Auto-Adjust adjusts the rest. In the Picture menu."
+                                "Under RAW Files in the Picture menu, Use Saved Edits shows a RAW with its Lightroom, Camera Raw or Capture One edits, and Auto-Adjust adjusts the rest. Each pane keeps its own."
                         ),
                         HelpRow(
                             label: "Filmstrip",
-                            description: "{viewerFilmstrip} shows the folder’s files in a strip under the picture."),
+                            description:
+                                "{viewerFilmstrip} shows the folder’s files in a strip under the picture; drag its top edge to make its pictures bigger or smaller."
+                        ),
                     ]
                 ),
                 HelpSection(
@@ -820,7 +822,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tag keys",
                             description:
-                                "{tagKey1} to {tagKey5} put a tag on with one press. Settings → Shortcuts → Tags changes them, and gives each a key for the viewer alone."
+                                "{tagKey1} to {tagKey5} put a tag on with one press, and {removeAllTags} takes them all off. Settings → Shortcuts → Tags changes them, and gives each a key for the viewer alone."
                         ),
                         HelpRow(
                             label: "On to the next",
@@ -854,7 +856,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Open in Viewer",
                             description:
-                                "{viewFile} shows the selected file in the Viewer, a view of the folder; ← and → select the next or the previous one, and Esc goes back to the view before. Settings → Shortcuts can give Space to Quick Look."
+                                "{viewFile} shows the selected file in the Viewer, a view of the folder; ← and → select the next or the previous one, and Esc goes back to the view before, from the sidebar too. It stays as you go to other folders, unless one keeps a view of its own or Settings → General → Leave the Viewer when going to another folder is on. Settings → Shortcuts can give Space to Quick Look."
                         ),
                         HelpRow(
                             label: "Quick Look",
@@ -866,11 +868,12 @@ extension HelpContent {
                         HelpRow(
                             label: "The bar",
                             description:
-                                "Read or Edit, Save, Follow and its ⋯ menu; right-click the bar to choose its buttons."),
+                                "Read or Edit, Save, Follow, the Picture menu for pictures and the ⋯ menu; right-click the bar to choose its buttons."
+                        ),
                         HelpRow(
                             label: "Cards",
                             description:
-                                "An app, installer, disk image, archive or link shows a card with one button: Open, Mount, Extract or Show Original."
+                                "An app, installer, disk image, archive or link shows a card with one button: Open, Mount, Extract or Show Original. A folder’s card says how many items it holds, and Open goes in."
                         ),
                         HelpRow(
                             label: "The file’s commands",
@@ -1085,7 +1088,7 @@ extension HelpContent {
         HelpTopic(
             id: .shortcuts, title: "Keyboard shortcuts",
             intro:
-                "Every shortcut, grouped by what it is for, with the keys you gave. View ▸ Command Palette… runs any command by name, and Settings → Shortcuts changes the keys.",
+                "Every shortcut, grouped by what it is for, with the keys you gave. View ▸ Command Palette… runs any command by name. Settings → Shortcuts changes the keys, and its keyboard button finds the command that has the keys you press.",
             sections: []),
     ]
 
@@ -1248,7 +1251,7 @@ extension HelpContent {
             "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"),
         HelpShortcutItem(
             group: .photos, .command(.viewerUseSavedEdits),
-            "Show RAWs with the edits Lightroom or Capture One saved for them, in this pane"),
+            "Show RAWs with the edits Lightroom, Camera Raw or Capture One saved for them, in this pane"),
         HelpShortcutItem(
             group: .photos, .command(.viewerAutoAdjust),
             "Adjust the RAWs that have no saved edits automatically, in this pane"),
@@ -1457,7 +1460,7 @@ extension HelpContent {
             "In previews and the Viewer, fold sidecars into pictures, which go with them"),
         HelpShortcutItem(
             group: .search, .command(.toggleFilterBar),
-            "Show or hide the filter bar: names, tags, category, date, extension"),
+            "Show or hide the filter bar: names, tags, rating, category, date, extension"),
         HelpShortcutItem(
             group: .search, .command(.togglePinFilter), "Keep the typed name as a filter in every folder"),
         HelpShortcutItem(group: .search, .command(.clearFilters), "Take every name and value off the filter bar"),

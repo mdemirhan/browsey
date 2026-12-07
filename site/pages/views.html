@@ -24,49 +24,52 @@ navTitle: Views
     <tr><td><strong>Viewer</strong> <kbd>⌘6</kbd></td><td>One file at a time, large, the folder in a filmstrip under it: culling a shoot, reading through code or documents</td></tr>
   </tbody>
 </table>
-<p>The slider in the status bar, <kbd>⌘+</kbd> and <kbd>⌘−</kbd>, or a pinch on the trackpad make icons and previews bigger or smaller, from 64 to 512 points in the preview views. <kbd>⌘0</kbd> goes back to the default size. Each view keeps its own size, and each pane its own sizes. In the Viewer, the same keys zoom the file.</p>
+<p>The slider in the status bar, <kbd>⌘+</kbd> and <kbd>⌘−</kbd>, or a pinch on the trackpad make icons and previews bigger or smaller. <kbd>⌘0</kbd> goes back to the default size. Each view keeps its own size, and each pane its own sizes. In the Viewer, the same keys zoom the file.</p>
 <shot name="previews" alt="The photos folder in Preview Rows at a larger size, each photo uncropped in rows that fill the pane" caption="Preview Rows made larger: fewer photos to a row, each still uncropped."></shot>
 <aside class="tip"><p><strong>In List view, right-click a column heading</strong> to show or hide columns such as Date Taken, Date Added, Category or Permissions, or drag a heading sideways to move its column.</p></aside>
 
-<h2>The Viewer</h2>
-<p>The Viewer shows the selected file large, with the folder's items in a filmstrip under it. It's a view like the others: the selection is the same in every view, so switch to the Viewer with <kbd>⌘6</kbd>, look, and switch back with the same files selected.</p>
+<h2 id="the-viewer">The Viewer</h2>
+<p>The Viewer shows the selected file large, with the folder's items in a filmstrip under it. It's a view like the others: the selection is the same in every view, so switch to the Viewer with <kbd>⌘6</kbd>, look, and switch back with the same files selected. It works over search results too.</p>
 <ul>
   <li><strong><kbd>Space</kbd> or <kbd>⌘6</kbd>.</strong> Either one switches to the Viewer, which comes up in one go with the file already drawn, and <kbd>Esc</kbd> goes back to the view you were in. <kbd>⌘J</kbd> can make it a folder's view.</li>
   <li><strong>The Viewer goes with you.</strong> Go to another folder any way you like (the sidebar, the path bar, a folder in the filmstrip, Enclosing Folder, Back) and you stay in the Viewer, except in a folder saved with another view of its own, which shows that view (<kbd>⌘6</kbd> or <kbd>Space</kbd> brings the Viewer back). Search results keep their view to themselves, the Viewer too: a folder opened from them, or the folder you searched once you clear the search, shows its own view. To leave the Viewer whenever you go to another folder, turn on Settings → General ▸ Leave the Viewer when going to another folder. <kbd>Esc</kbd> shows the folder's view, whether the keyboard is in the list or the sidebar.</li>
-  <li><strong>Selecting is looking.</strong> <kbd>→</kbd> and <kbd>←</kbd> select the next and previous item, folders too; a click in the filmstrip selects, and <kbd>⌘</kbd>-click and <kbd>⇧</kbd>-click add to the selection, as in a list.</li>
+  <li id="filmstrip"><strong>The filmstrip is the list:</strong> the same items in the same order, after your filters, hidden files and sidecars, the selection ringed. Drag its top edge to make its pictures bigger or smaller, and choose View ▸ Captions ▸ Filmstrip ▸ One Line or Two Lines to show each item's name; hover over a picture for its full name. <kbd>F</kbd> hides or shows it. Each pane keeps its own, and a folder's view or a tab view can keep it too.</li>
+  <li><strong>Selecting is looking.</strong> <kbd>→</kbd> and <kbd>←</kbd> select the next and previous item, folders too; a click in the filmstrip selects, and <kbd>⌘</kbd>-click and <kbd>⇧</kbd>-click add to the selection, as in a list. Several selected show together (see <a href="photos.html#see-several-at-once">See several at once</a>).</li>
   <li><strong>Everything works on the selection</strong>, as in a list: sort, show hidden files, filter, paste, rename, move to the Trash. Folders are in the filmstrip too; select one and Open goes inside, staying in the Viewer. A double-click in the filmstrip opens what a double-click in a list opens, a photo following what Settings → Files → Opening Files says for the preview views, <kbd>Return</kbd> on an app's or an archive's card does what its button does, and what you cut or copy is marked in the filmstrip.</li>
+  <li><strong>Drag, drop and right-click as in a list.</strong> Drag from the filmstrip to move or copy what's selected, and drop files on the Viewer to put them in the folder shown, or on a folder in the filmstrip to put them there. The filmstrip's right-click menu is the list's; the large picture's has the file's own commands too.</li>
+  <li><strong>Filters, not typing.</strong> The Filter Bar (<kbd>⇧⌘F</kbd>) narrows the filmstrip as it narrows a list. Letters in the Viewer are its tools, so typing a name doesn't filter there.</li>
   <li><strong><kbd>⌘A</kbd> selects what's in front.</strong> With one file shown, all of its text, ready for <kbd>⌘C</kbd>, or the whole photo (see <a href="photos.html#pointer-tools">Select Area</a>); with several shown together, or nothing selected, every item in the filmstrip.</li>
 </ul>
 <p>What the Viewer shows of each kind of file is in <a href="photos.html">Viewing and culling photos</a> and <a href="reading.html">Reading and editing files</a>.</p>
 
 <h2>Captions on pictures</h2>
-<p>In Preview Grid and Preview Rows, the captions can show nothing, the name, or the name with the details: shutter speed, aperture and ISO for a photo, size and pages for a PDF. They sit below each picture or over its foot. Choose them from View ▸ Captions or the status bar. The Viewer has captions of its own, under several photos shown side by side.</p>
+<p>In Preview Grid and Preview Rows, the captions can show nothing, the name, or the name with the details: shutter speed, aperture and ISO for a photo, size and pages for a PDF. They sit below each picture or over its foot. Choose them from View ▸ Captions or the status bar. Preview Grid starts with the name below each picture, and Preview Rows with the name over each picture's foot, so its rows stay one surface of pictures. The Viewer has captions of its own, under several photos shown side by side, and its filmstrip can show names too (<a href="#filmstrip">above</a>).</p>
 <switcher label="Captions">
   <shot name="captions-none" tab="None" alt="Preview Grid with no captions under the photos" caption="No captions: nothing but the pictures."></shot>
   <shot name="captions-name" tab="Name" alt="Preview Grid with each photo's name under it" caption="The name under each picture."></shot>
   <shot name="captions-details" tab="Details" alt="Preview Grid with each photo's name and its exposure under it" caption="The name and a second line: 1/250 s · f/8 · ISO 100 for a photo."></shot>
   <shot name="captions-on-top" tab="Details on top" alt="Preview Grid with the names and exposures over the foot of each photo" caption="The same captions over the foot of each picture, so the pictures get the room."></shot>
 </switcher>
-<p>Finder tags show as dots at a picture's top right, and stars or a rejection from Lightroom, Capture One, Bridge and other apps at its bottom left. Settings → Previews can also show each picture's format, such as RAW or JPG, where a folder holds more than one.</p>
+<p>Finder tags show as dots at a picture's top right, and stars or a rejection from Lightroom, Capture One, Bridge and other apps at its bottom left; the Viewer shows them in its bar. Browsey reads them and never changes them, and the Filter Bar's Rating menu narrows by them. Settings → Previews can also show each picture's format, such as RAW or JPG, where a folder holds more than one.</p>
 
 <h2>The background behind pictures</h2>
-<p>A bright window around a photo changes how you see it. View ▸ Background Behind Pictures puts the preview views on the window's own background, a neutral grey, or black. Each preview view has its own, and so does the Viewer, which a folder's view can keep with the Viewer's options.</p>
+<p>A bright window around a photo changes how you see it. View ▸ Background Behind Pictures puts the preview views on the window's own background, a neutral grey, or black. Each preview view has its own, and so does the Viewer, which a folder's view can keep with the Viewer's options. Over grey or black, the Viewer's bars and status bar turn dark too, so the photo isn't framed in glare.</p>
 <switcher label="Background">
   <shot name="background-window" tab="Window" alt="Preview Rows on the window's light background" caption="Window: the pane's own background."></shot>
   <shot name="background-grey" tab="Neutral grey" alt="Preview Rows on an 18 percent neutral grey" caption="Neutral grey: an 18% grey, like a photographer's grey card, the same in light and dark."></shot>
   <shot name="background-black" tab="Black" alt="Preview Rows on black" caption="Black: nothing around the pictures but the pictures."></shot>
 </switcher>
 
-<h2>Sidecar files</h2>
-<p>Lightroom, Capture One and other editors keep their edits in sidecar files beside your photos: XMP, AAE and the like. In the preview views and the Viewer's filmstrip, View ▸ Sidecar Files can show them as files of their own, or fold each into its photo, each view with its own choice. Drag the divider to compare.</p>
+<h2 id="sidecar-files">Sidecar files</h2>
+<p>Lightroom, Capture One and other editors keep their edits in sidecar files beside your photos: XMP, AAE and the like. In the preview views and the Viewer's filmstrip, View ▸ Sidecar Files can show them as files of their own, or fold each into its photo, each view with its own choice. The Viewer folds them at first. Search results have a choice of their own: folded, each picture found brings its sidecars along, even where the search didn't match them. Drag the divider to compare.</p>
 <beforeafter label="Sidecar files" caption="Folded, each photo with a sidecar shows an XMP badge, and the sidecars leave the grid.">
   <shot name="sidecars-as-files" tab="As files" alt="Preview Grid with XMP sidecar files shown between the photos"></shot>
   <shot name="sidecars-folded" tab="Folded" alt="Preview Grid with the sidecars folded into their photos, each marked with an XMP badge"></shot>
 </beforeafter>
-<p>A folded sidecar goes wherever its photo goes: copy, move, rename or move the photo to the Trash, and the sidecar comes along. When a RAW and its JPEG share one, it stays with whichever is left.</p>
+<p>A folded sidecar goes wherever its photo goes: copy, move, rename or move the photo to the Trash, or drag it to Finder or another app, and the sidecar comes along. When a RAW and its JPEG share one, it stays with whichever is left.</p>
 
 <h2>A view for each folder</h2>
-<p>Press <kbd>⌘J</kbd> in any folder to give it a view of its own: the view, the grouping, the order, Folders First, and each view's own options: the icon size, the List's columns, the Compact List's width, each preview view's size, captions, background and sidecars, and the Viewer's captions, background, sidecars, Read or Edit, picture tools, pointer tool and RAW files. Choose which of them the folder keeps, line by line, and with <strong>Apply to Subfolders</strong>, the folders inside it follow too.</p>
+<p>Press <kbd>⌘J</kbd> in any folder to give it a view of its own: the view, the grouping, the order, Folders First, and each view's own options: the icon size, the List's columns, the Compact List's width, each preview view's size, captions, background and sidecars, and the Viewer's captions, filmstrip, background, sidecars, Read or Edit, picture tools, pointer tool and RAW files. Choose which of them the folder keeps, line by line, and with <strong>Apply to Subfolders</strong>, the folders inside it follow too.</p>
 <shot name="folder-view" alt="A project folder grouped by Date Modified, with the Folder View Options popover keeping View, Group By, Sort By and Apply to Subfolders" caption="This folder keeps List view, grouped by date, for itself and every folder inside it."></shot>
 <ul>
   <li><strong>Each view's options, a view at a time.</strong> Click a view's icon under <strong>Each View's Options</strong> to see and set its options; a check on an icon means the folder keeps all that view's options, a dash some of them. Each of a preview view's lines and each of the Viewer's has a checkbox of its own: a folder can keep Preview Grid's grey background without its size, or just the Viewer's picture tools or RAW Files, and leave the rest as you have it everywhere else.</li>
