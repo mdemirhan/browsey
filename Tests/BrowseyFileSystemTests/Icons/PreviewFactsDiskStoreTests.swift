@@ -12,11 +12,12 @@ import os
 @Suite struct PreviewFactsDiskStoreTests {
     private func store(
         _ directory: TemporaryDirectory, limit: Int = 100, encrypted: (@Sendable (String) -> Bool)? = { _ in false },
-        ownVolume: String? = "own", now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 }
+        ownVolume: String? = "own", now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 },
+        onLocalDisk: @escaping @Sendable (String) -> Bool = { _ in true }
     ) -> PreviewFactsDiskStore {
         PreviewFactsDiskStore(
             directory: DiskPath(directory.url.appending(path: "facts").path), limit: limit, now: now,
-            ownVolume: ownVolume, encrypted: encrypted)
+            ownVolume: ownVolume, encrypted: encrypted, onLocalDisk: onLocalDisk)
     }
 
     private let stamp = PreviewFactsDiskStore.Stamp(modifiedMs: 1_700_000_000_000, sizeBytes: 4096)
@@ -75,6 +76,30 @@ import os
         later.record(folder: folder, name: "c.jpg", .init(stamp: stamp, found: .none))
         later.flush()
         #expect(store(directory).load(folder: folder).keys.sorted() == ["Café.jpg", "a.jpg", "c.jpg"])
+    }
+
+    // A folder on a share isn't listed to let go of files gone from it (the listing would hold quit while a share that
+    // stopped answering times out): it keeps them, as the store's limit bounds. A real folder is on this Mac's disk.
+    @Test func aSharesFolderIsNotListedToLetGoOfFilesGone() throws {
+        #expect(VolumeTokens.isLocal(NSTemporaryDirectory()))
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let pictures = try TemporaryDirectory()
+        defer { pictures.remove() }
+        let folder = pictures.path
+        for name in ["a.jpg", "b.jpg"] {
+            #expect(FileManager.default.createFile(atPath: folder + "/" + name, contents: Data([1])))
+        }
+        let onShare = store(directory, onLocalDisk: { _ in false })
+        for name in ["a.jpg", "b.jpg"] {
+            onShare.record(folder: folder, name: name, .init(stamp: stamp, found: .facts(facts)))
+        }
+        onShare.flush()
+        try FileManager.default.removeItem(atPath: folder + "/b.jpg")
+        let later = store(directory, onLocalDisk: { _ in false })
+        later.record(folder: folder, name: "a.jpg", .init(stamp: stamp, found: .none))
+        later.flush()
+        #expect(store(directory).load(folder: folder).keys.sorted() == ["a.jpg", "b.jpg"])
     }
 
     // A picture's rating and the turn its sidecar gives it are kept, with its sidecars' stamp: read back as written, and

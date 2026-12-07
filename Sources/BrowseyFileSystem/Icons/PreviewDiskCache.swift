@@ -537,6 +537,12 @@ enum VolumeTokens {
 
     static func token(ofPath path: String) -> String? { volume(ofPath: path)?.token }
 
+    /// Whether the volume `path` is on is a disk of this Mac's, not a share on the network; false when it can't be told.
+    static func isLocal(_ path: String) -> Bool {
+        var info = statfs()
+        return statfs(path, &info) == 0 && info.f_flags & UInt32(MNT_LOCAL) != 0
+    }
+
     static func volume(ofPath path: String) -> Volume? {
         var info = statfs()
         guard statfs(path, &info) == 0 else { return nil }

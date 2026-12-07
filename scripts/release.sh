@@ -325,7 +325,7 @@ with_test_lock "the release's tests of real windows" \
     BROWSEY_EXIT_LOG="${PWD}/build/logs/release-gui-tests.exit.txt" \
     "$(xcrun --find swift)" test --no-parallel --filter GUITests >>"${GUI_LOG}" 2>&1 &
 GUI_TESTS=$!
-watch_stalls "${GUI_LOG}" "${GUI_TESTS}" &
+watch_stalls "${GUI_LOG}" "${GUI_TESTS}" release.sh &
 GUI_STALLS=$!
 tail -n +1 -f "${GUI_LOG}" &
 GUI_FOLLOW=$!

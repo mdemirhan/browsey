@@ -129,15 +129,18 @@ public final class PreviewFactsDiskStore: Sendable {
     private let now: @Sendable () -> TimeInterval
     private let givenVolume: String?
     private let encrypted: (@Sendable (String) -> Bool)?
+    private let onLocalDisk: @Sendable (String) -> Bool
     private let firstWalkAfter: TimeInterval
 
     /// A store in `directory` of `limit` folders at most. `now` is the clock its dates are read by; `ownVolume` the
     /// token of the volume it is on (found from `directory` when nil); `encrypted` says whether a folder's volume is
-    /// encrypted (a test's stands for one); `firstWalkAfter` how long after `walkSoon` the first trim waits.
+    /// encrypted (a test's stands for one); `onLocalDisk` whether a folder is on a disk of this Mac's rather than a
+    /// share (by its volume's flags when nil); `firstWalkAfter` how long after `walkSoon` the first trim waits.
     public init(
         directory: DiskPath, limit: Int = 20_000,
         now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 }, ownVolume: String? = nil,
-        encrypted: (@Sendable (String) -> Bool)? = nil, firstWalkAfter: TimeInterval = 30,
+        encrypted: (@Sendable (String) -> Bool)? = nil,
+        onLocalDisk: (@Sendable (String) -> Bool)? = nil, firstWalkAfter: TimeInterval = 30,
         writeAfter: TimeInterval = 1, writeWithin: TimeInterval = 30
     ) {
         self.writeAfter = writeAfter
@@ -148,6 +151,7 @@ public final class PreviewFactsDiskStore: Sendable {
         self.now = now
         givenVolume = ownVolume
         self.encrypted = encrypted
+        self.onLocalDisk = onLocalDisk ?? { VolumeTokens.isLocal($0) }
         self.firstWalkAfter = firstWalkAfter
     }
 
@@ -251,7 +255,9 @@ public final class PreviewFactsDiskStore: Sendable {
             .flatMap { $0.version == Self.formatVersion && $0.path == folder ? $0 : nil }
             ?? Folder(version: Self.formatVersion, path: folder, files: [:])
         // Files gone from the folder since go, so a folder whose files come and go doesn't keep every one it ever held.
-        if !stored.files.isEmpty, let names = Self.names(inFolder: folder) {
+        // Only on a disk of this Mac's: the folder is listed on the queue quit waits on, and a share that stopped
+        // answering would hold quit there; a share's folder keeps what it had, within the store's limit.
+        if !stored.files.isEmpty, onLocalDisk(folder), let names = Self.names(inFolder: folder) {
             stored.files = stored.files.filter { names.contains($0.key) }
         }
         for (name, kept) in files { stored.files[name] = File(kept) }

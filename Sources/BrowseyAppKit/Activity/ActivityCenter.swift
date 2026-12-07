@@ -35,9 +35,12 @@ final class ActivityCenter {
     var runs: () -> [FolderSizeRunActivity] = { FolderSizeService.shared.activeRuns }
     var stopRun: (String) -> Void = { FolderSizeService.shared.stopRun($0) }
     var runCompleted: (String) -> Bool? = { FolderSizeService.shared.runCompleted($0) }
-    /// The disk images being opened, in the order they were, and how those that ended did, by their rows' ids.
+    /// The disk images being opened, in the order they were, and how the last of those that ended did, for their rows
+    /// in a list still open: told apart by their paths' bytes, as two names a disk keeps apart may be spelled alike.
     private var diskImages: [String] = []
-    private var diskImageEnds: [String: ActivityOutcome] = [:]
+    private var diskImageEnds: [(path: DiskPath, outcome: ActivityOutcome)] = []
+    /// How many ends of disk images are kept: a row shows its end as the list hears of it, so only the latest matter.
+    static let diskImageEndsKept = 16
     /// Stops opening a disk image; the app sets it to its opener's Stop.
     var stopDiskImage: ((String) -> Void)?
     private var refreshQueued = false
@@ -79,20 +82,28 @@ final class ActivityCenter {
 
     /// A disk image began being opened (`ended` nil), or ended so.
     func diskImageOpening(_ path: String, ended: DiskImageOpenResponse.Status?) {
-        let id = ActivityList.diskImageID(path)
+        let image = DiskPath(path)
+        diskImageEnds.removeAll { $0.path == image }
         if let ended {
-            diskImages.removeAll { ActivityList.diskImageID($0) == id }
-            diskImageEnds[id] =
+            diskImages.removeAll { DiskPath($0) == image }
+            let outcome: ActivityOutcome =
                 switch ended {
                 case .opened, .handedOff, .busy: .completed
                 case .stopped: .stopped
                 case .failed: .failed
                 }
+            diskImageEnds.append((image, outcome))
+            if diskImageEnds.count > Self.diskImageEndsKept { diskImageEnds.removeFirst() }
         } else {
             diskImages.append(path)
-            diskImageEnds[id] = nil
         }
         queueRefresh()
+    }
+
+    /// The disk image a row of one lists, by its path's bytes.
+    private static func diskImage(of item: ActivityItem) -> DiskPath {
+        let prefix = ActivityList.diskImageID("")
+        return DiskPath(String(decoding: item.id.utf8.dropFirst(prefix.utf8.count), as: UTF8.self))
     }
 
     private func queueRefresh() {
@@ -138,7 +149,8 @@ final class ActivityCenter {
         case .folderSizeRun:
             return runCompleted(item.id).map { $0 ? .completed : .stopped }
         case .diskImage:
-            return diskImageEnds[item.id]
+            let image = Self.diskImage(of: item)
+            return diskImageEnds.last { $0.path == image }?.outcome
         }
     }
 
@@ -156,7 +168,8 @@ final class ActivityCenter {
         case .folderSizeRun:
             stopRun(item.id)
         case .diskImage:
-            guard let path = diskImages.first(where: { ActivityList.diskImageID($0) == item.id }) else { return }
+            let image = Self.diskImage(of: item)
+            guard let path = diskImages.first(where: { DiskPath($0) == image }) else { return }
             stopDiskImage?(path)
         }
         refresh()

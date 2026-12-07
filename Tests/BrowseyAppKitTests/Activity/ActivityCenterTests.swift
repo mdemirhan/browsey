@@ -43,4 +43,30 @@ struct ActivityCenterTests {
         center.refresh()
         #expect(center.outcome(of: try #require(center.items.first)) == nil)
     }
+
+    // Two images whose names differ only in how an accent is spelled are two images: each row's Stop and end are its
+    // own. Only the latest ends are kept, as a row shows its end as the list hears of it.
+    @Test func imagesSpelledApartAreApartAndOnlyTheLatestEndsAreKept() throws {
+        let center = center()
+        var stopped: [String] = []
+        center.stopDiskImage = { stopped.append($0) }
+        let composed = "/Volumes/X/caf\u{E9}.dmg"
+        let decomposed = "/Volumes/X/cafe\u{301}.dmg"
+        center.diskImageOpening(composed, ended: nil)
+        center.diskImageOpening(decomposed, ended: nil)
+        center.refresh()
+        #expect(center.items.count == 2)
+        let second = center.items[1]
+        center.stop(second)
+        #expect(stopped.map { Array($0.utf8) } == [Array(decomposed.utf8)])
+        center.diskImageOpening(decomposed, ended: .stopped)
+        center.refresh()
+        #expect(center.items.count == 1, "the other one is still being opened")
+        #expect(center.outcome(of: second) == .stopped)
+        #expect(center.outcome(of: center.items[0]) == nil)
+        for index in 0...ActivityCenter.diskImageEndsKept {
+            center.diskImageOpening("/Volumes/X/\(index).dmg", ended: .failed)
+        }
+        #expect(center.outcome(of: second) == nil, "let go once enough images ended since")
+    }
 }

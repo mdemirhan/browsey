@@ -178,10 +178,15 @@ public final class ResponseCache: @unchecked Sendable {
     private var state: State
     private let clock: @Sendable () -> Double
 
-    /// `clock` tells the time in milliseconds.
-    /// `clock` tells the time in milliseconds; by default the time since the Mac started, which a clock set back by hand
-    /// or by the network doesn't move, so a listing is never kept past its few seconds.
-    public init(clock: @escaping @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime * 1000 }) {
+    /// Milliseconds since the Mac started, the time it slept included.
+    public static let monotonicMilliseconds: @Sendable () -> Double = {
+        Double(clock_gettime_nsec_np(CLOCK_MONOTONIC)) / 1_000_000
+    }
+
+    /// `clock` tells the time in milliseconds; by default the time since the Mac started, its sleep counted
+    /// (`CLOCK_MONOTONIC`, which a clock set back by hand or by the network doesn't move either), so a listing is never
+    /// kept past its few seconds, nor counted fresh after a sleep of hours as the uptime, which stops in sleep, would.
+    public init(clock: @escaping @Sendable () -> Double = ResponseCache.monotonicMilliseconds) {
         self.clock = clock
         state = State(
             directory: TTLCache(maxEntries: Self.maxDirectorySnapshots, ttl: Self.ttlMilliseconds),

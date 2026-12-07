@@ -302,7 +302,7 @@ full_tests() {
         # the threads of one whose wait gave up (BROWSEY_WAIT_SAMPLES, the windowless harness's `waitUntil`).
         BROWSEY_EXIT_LOG="$dir/$name.exit.txt" BROWSEY_WAIT_SAMPLES="$dir" run_bundle "$@" --xunit-output "$dir/$name.xml" >>"$dir/$name.log" 2>&1 &
         pids+=($!)
-        watch_stalls "$dir/$name.log" "$!" &
+        watch_stalls "$dir/$name.log" "$!" ci.sh &
         disown $!
     }
     # finish <index>: waits for that process once; a failed one fails the run.
