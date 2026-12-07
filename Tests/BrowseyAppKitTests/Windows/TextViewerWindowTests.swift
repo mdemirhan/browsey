@@ -1286,6 +1286,33 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.previewText.string.contains("The second file.") })
         }
 
+        // Stepped onto another Markdown file with the find bar open, its Preview is searched once as it shows, not again
+        // as the text it replaces would be.
+        @Test func aPreviewSteppedOntoWithFindOpenIsSearchedOnce() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "# One\n\nThe first file.\n".write(
+                to: harness.folder.appending("a1.md"), atomically: true, encoding: .utf8)
+            try "# Two\n\nThe second file, a file again.\n".write(
+                to: harness.folder.appending("a2.md"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "a2.md")) != nil })
+            select(real(harness, "a1.md"), in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.previewText.string.contains("The first file.") }, "\(shown(viewer))")
+            tab.perform(.focusFileSearch)
+            viewer.findBar.field.stringValue = "file"
+            viewer.findBar.onChange("file")
+            #expect(await waitUntil { viewer.previewFind.matchCount == 1 })
+            let before = viewer.previewFind.searches
+            #expect(tab.stepFile(by: 1))
+            #expect(await waitUntil { viewer.previewFind.matchCount == 2 }, "\(shown(viewer))")
+            #expect(viewer.previewText.string.contains("The second file"))
+            #expect(viewer.previewFind.searches - before == 1)
+        }
+
         // The Preview's find bar open as its picture is read: the Preview drawn again with the picture in place of its
         // description, the matches are marked where they now are and the count says how many are left. (Read again
         // for its picture, the file is found in again from its first match, as a file shown anew is.)

@@ -230,6 +230,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     let previewView = ViewerTextView(usingTextLayoutManager: false)
     /// Finds in Markdown's Preview, which the system's find bar would leave for the source.
     private(set) lazy var previewFind = TextViewFind { [weak self] in self?.previewView }
+    /// What waited for the Preview being shown searched it (`showPreview`).
+    private var previewSearchedAsShown = false
     /// The pictures the Markdown names, read from the disk as the Preview finds them: the text shows first, and the
     /// Preview is drawn again with them.
     private var previewImages = MarkdownImages() {
@@ -1514,6 +1516,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 whenPreviewShown { [weak self] in
                     guard let self, self.findBarShows, self.shownBody == .preview else { return }
                     self.previewFind.find(self.findBar.field.stringValue)
+                    self.previewSearchedAsShown = true
                 }
             default:
                 closeFind()
@@ -1639,8 +1642,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             !images.hasTried, ahead.text == markdown
         {
             if let preview = ahead.made {
-                previewMaking = (made, Task {}, waiting)
-                return showPreview(preview, madeFrom: made, fileURL: fileURL)
+                return showPreview(preview, madeFrom: made, fileURL: fileURL, then: waiting)
             }
             let task = Task { [weak self] in
                 let preview = await ahead.making.value
@@ -1662,8 +1664,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// A Preview made, shown in place of what the Preview showed, then the pictures it names that aren't read are read,
     /// what waited for it runs (the place it is scrolled to among them), and what the find bar looks for is looked for
     /// in it again, as the matches found in the text before would mark the wrong characters.
-    private func showPreview(_ preview: MarkdownPreview, madeFrom made: PreviewMade, fileURL: URL?) {
-        let waiting = previewMaking?.then ?? []
+    /// `then`: what waited for it besides what waits for the Preview being made, if one is.
+    private func showPreview(
+        _ preview: MarkdownPreview, madeFrom made: PreviewMade, fileURL: URL?, then: [() -> Void] = []
+    ) {
+        let waiting = (previewMaking?.then ?? []) + then
         previewMaking = nil
         previewView.textStorage?.setAttributedString(MarkdownRendering.dress(preview.text))
         previewView.backgroundColor = NSColor(made.theme.background)
@@ -1673,8 +1678,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         } else {
             readImages(preview.untried, again: false)
         }
+        previewSearchedAsShown = false
         for work in waiting { work() }
-        previewFind.textChanged()
+        // A find run as it showed (a file stepped onto with the find bar open) has looked in it already; else what is
+        // looked for is looked for again in the text drawn anew.
+        if !previewSearchedAsShown { previewFind.textChanged() }
     }
 
     /// The Preview empty, on the theme's background, while the file's own is made.

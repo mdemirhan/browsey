@@ -67,6 +67,8 @@ final class TextViewFind: ViewerFinding {
     private var observers: [any NSObjectProtocol] = []
     /// What is looked for, while a find goes on: looked for again in the text set in place of the one searched.
     private var query: String?
+    /// How many times the whole text was searched, for a test.
+    private(set) var searches = 0
 
     /// The characters marked on each side of those in view, at least: a scroll within them marks nothing anew.
     static let marginCharacters = 4_000
@@ -86,6 +88,7 @@ final class TextViewFind: ViewerFinding {
             return
         }
         query = text
+        searches += 1
         ranges = Self.matches(of: text, in: view)
         marked = view
         matchIndex = ranges.isEmpty ? nil : 0
@@ -106,6 +109,7 @@ final class TextViewFind: ViewerFinding {
         if length > 0 { paint(view, [NSRange(location: 0, length: length)], nil) }
         markedSpan = nil
         markedShown = nil
+        searches += 1
         ranges = Self.matches(of: query, in: view)
         matchIndex = ranges.isEmpty ? nil : min(index ?? 0, ranges.count - 1)
         if !ranges.isEmpty, observers.isEmpty { follow(view) }

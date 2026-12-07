@@ -49,6 +49,29 @@ struct MarkdownRenderingTests {
         #expect(bold(found[5].font) == false, "a body cell isn't")
     }
 
+    // Bold, italic, both, and bold code keep their faces when the Preview is made off the main thread, as the viewer
+    // makes it: by the fonts' descriptors, never the main thread's font manager.
+    @Test func emphasisKeepsItsFacesMadeOffTheMainThread() async throws {
+        let theme = TextViewerTheme.light[0]
+        let made = await Task.detached {
+            MarkdownRendering.made(
+                "**bold** *italic* ***both*** **`code`** plain", theme: theme, fontSize: 13, file: nil,
+                images: MarkdownImages())
+        }.value.text
+        let string = made.string as NSString
+        func traits(_ word: String) -> NSFontDescriptor.SymbolicTraits? {
+            let range = string.range(of: word)
+            guard range.location != NSNotFound else { return nil }
+            return (made.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont)?.fontDescriptor
+                .symbolicTraits
+        }
+        #expect(traits("bold")?.contains(.bold) == true && traits("bold")?.contains(.italic) == false)
+        #expect(traits("italic")?.contains(.italic) == true && traits("italic")?.contains(.bold) == false)
+        #expect(traits("both")?.isSuperset(of: [.bold, .italic]) == true)
+        #expect(traits("code")?.isSuperset(of: [.bold, .monoSpace]) == true)
+        #expect(traits("plain")?.isDisjoint(with: [.bold, .italic]) == true)
+    }
+
     // A cell left empty is a cell of its own, so the cells after it stay in their columns: first, in the middle and
     // last in a row, in the header row, and in the table's last row.
     @Test func anEmptyCellKeepsTheCellsAfterItInTheirColumns() throws {

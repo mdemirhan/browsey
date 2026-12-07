@@ -26,6 +26,15 @@ enum MarkdownRendering {
         return (dress(made.text), made.named, made.untried)
     }
 
+    /// `font` with `trait` added (bold, italic), by its descriptor: the font manager, which is the main thread's
+    /// alone, isn't asked, as the Preview is made off it. `font` itself when the family has no such face.
+    nonisolated static func withTrait(_ trait: NSFontDescriptor.SymbolicTraits, of font: NSFont) -> NSFont {
+        let descriptor = font.fontDescriptor
+        return NSFont(
+            descriptor: descriptor.withSymbolicTraits(descriptor.symbolicTraits.union(trait)), size: font.pointSize)
+            ?? font
+    }
+
     /// The Preview of `markdown`, made on any thread: the parse and the text's attributes, which take about a second
     /// for a megabyte of Markdown, are the viewer's to make off the main actor. Its pictures are places
     /// (`MarkdownPicture`) whose cells AppKit makes only on the main actor, which `dress` puts in there.
@@ -205,12 +214,10 @@ enum MarkdownRendering {
                     attributes[.backgroundColor] = codeBackground
                 }
                 if inline.contains(.stronglyEmphasized) {
-                    attributes[.font] = NSFontManager.shared.convert(
-                        attributes[.font] as? NSFont ?? body, toHaveTrait: .boldFontMask)
+                    attributes[.font] = withTrait(.bold, of: attributes[.font] as? NSFont ?? body)
                 }
                 if inline.contains(.emphasized) {
-                    attributes[.font] = NSFontManager.shared.convert(
-                        attributes[.font] as? NSFont ?? body, toHaveTrait: .italicFontMask)
+                    attributes[.font] = withTrait(.italic, of: attributes[.font] as? NSFont ?? body)
                 }
                 if inline.contains(.strikethrough) {
                     attributes[.strikethroughStyle] = NSUnderlineStyle.single.rawValue
