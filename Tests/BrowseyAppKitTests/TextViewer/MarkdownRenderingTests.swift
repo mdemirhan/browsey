@@ -182,6 +182,7 @@ struct MarkdownRenderingTests {
             markdown, theme: theme, fontSize: 13, file: file, images: MarkdownImages())
         let gone = folder.url.appendingPathComponent("gone.png")
         #expect(first.untried == [cat, dog, gone].map(\.standardizedFileURL), "each once, the web's not at all")
+        #expect(first.named == first.untried)
         #expect(pictures(first.text).isEmpty)
         #expect(first.text.string.contains("a cat"))
 
@@ -189,6 +190,7 @@ struct MarkdownRenderingTests {
         #expect(read.bytes > 0)
         let second = MarkdownRendering.render(markdown, theme: theme, fontSize: 13, file: file, images: read)
         #expect(second.untried.isEmpty, "what wasn't read isn't asked for again")
+        #expect(second.named == first.named, "named still, to be read again with the file")
         #expect(
             pictures(second.text) == [
                 NSSize(width: 40, height: 20), NSSize(width: 10, height: 30), NSSize(width: 40, height: 20),
@@ -198,6 +200,22 @@ struct MarkdownRenderingTests {
         for text in ["a badge", "gone"] { #expect(string.contains(text), "\(text) keeps its text") }
         #expect(string.contains("•\t\u{FFFC}"), "a list item keeps its bullet before its picture")
         #expect(paragraphs(second.text).first { $0.text == "\u{FFFC}" }?.style?.lineHeightMultiple == 1)
+    }
+
+    // A read of a file's pictures stops between two pictures once it is cancelled, as when another file shows: none
+    // after is read or counted as tried.
+    @Test func aCancelledReadOfPicturesReadsNoMore() throws {
+        let folder = try TemporaryDirectory()
+        defer { try? FileManager.default.removeItem(at: folder.url) }
+        let urls = (0..<3).map { folder.url.appendingPathComponent("p\($0).png") }
+        for url in urls { try png(width: 10, height: 10).write(to: url) }
+        let whole = MarkdownImages.read(urls, spent: 0)
+        #expect(whole.hasPictures && urls.allSatisfy { whole[$0] != nil })
+        let cancel = ReadCancel()
+        cancel.cancel()
+        let stopped = MarkdownImages.read(urls, spent: 0, cancel: cancel)
+        #expect(!stopped.hasPictures && stopped.bytes == 0)
+        #expect(urls.allSatisfy { !stopped.tried($0) }, "nothing after the stop is taken as unreadable")
     }
 
     // A picture is shrunk to fit what is left of its line from where it starts, and never made larger.
@@ -311,7 +329,7 @@ struct MarkdownRenderingTests {
         #expect(first.text.string.contains("Search & results"), "its description until it is read")
         #expect(!first.text.string.contains("<p"), "the tags around a picture go")
 
-        #expect(MarkdownImages.named(in: markdown, file: file) == first.untried)
+        #expect(first.named == first.untried)
         let read = MarkdownImages.read(first.untried, spent: 0)
         #expect(read[shot] != nil)
         let second = MarkdownRendering.render(markdown, theme: theme, fontSize: 13, file: file, images: read)

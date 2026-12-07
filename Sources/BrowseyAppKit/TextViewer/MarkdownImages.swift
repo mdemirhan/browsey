@@ -1,5 +1,6 @@
 import AppKit
 import BrowseyFileSystem
+import BrowseyFoundation
 import UniformTypeIdentifiers
 
 /// The pictures a Markdown file's Preview shows, read from the disk once its text is on screen: a path relative to the
@@ -23,31 +24,17 @@ struct MarkdownImages: Sendable {
     /// Whether `url` (standardized) has been read or found unreadable.
     func tried(_ url: URL) -> Bool { images[url] != nil || unread.contains(url) }
 
-    /// The pictures on the disk that `markdown` names, each once, in order; `file`: the Markdown file's own address.
-    nonisolated static func named(in markdown: String, file: URL) -> [URL] {
-        let options = AttributedString.MarkdownParsingOptions(
-            allowsExtendedAttributes: false, interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible)
-        guard let parsed = try? AttributedString(markdown: markdown, options: options, baseURL: file) else {
-            return []
-        }
-        var named: [URL] = []
-        for run in parsed.runs {
-            let inline = run.inlinePresentationIntent ?? []
-            let urls =
-                inline.contains(.blockHTML) || inline.contains(.inlineHTML)
-                ? MarkdownHTML.files(in: String(parsed[run.range].characters), file: file)
-                : run.imageURL.flatMap { $0.isFileURL ? [$0.absoluteURL.standardizedFileURL] : nil } ?? []
-            for url in urls where !named.contains(url) { named.append(url) }
-        }
-        return named
-    }
+    /// Whether any picture was read: with none, the Preview shows each one named as its text.
+    var hasPictures: Bool { !images.isEmpty }
 
     /// Reads `urls`, off the main actor, as long as what is read stays within the budget with `spent` already taken.
     /// A picture that wouldn't fit is told by its size in pixels and not decoded: a file of a hundred photos reads
-    /// the ones it shows.
-    nonisolated static func read(_ urls: [URL], spent: Int) -> MarkdownImages {
+    /// the ones it shows. Once `cancel` is cancelled (another file shown) no more are read: those read so far are
+    /// given.
+    nonisolated static func read(_ urls: [URL], spent: Int, cancel: ReadCancel = ReadCancel()) -> MarkdownImages {
         var read = MarkdownImages()
         for url in urls {
+            if cancel.isCancelled { break }
             guard let (image, cost) = picture(at: url, room: budget - spent - read.bytes) else {
                 read.unread.insert(url)
                 continue

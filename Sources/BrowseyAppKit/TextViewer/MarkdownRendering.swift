@@ -18,16 +18,22 @@ enum MarkdownRendering {
     }
 
     /// `file`: the Markdown file's own address, which a picture's relative path is read from; `images`: the pictures
-    /// read so far. `untried`: the pictures on the disk it names that `images` hasn't tried, each once, in order.
+    /// read so far. `named`: the pictures on the disk it names, each once, in order; `untried`: those of them `images`
+    /// hasn't tried.
     static func render(
         _ markdown: String, theme: TextViewerTheme, fontSize: Double, file: URL?, images: MarkdownImages
-    ) -> (text: NSAttributedString, untried: [URL]) {
+    ) -> (text: NSAttributedString, named: [URL], untried: [URL]) {
+        var named: [URL] = []
         var untried: [URL] = []
+        func found(_ url: URL, image: NSImage?) {
+            if !named.contains(url) { named.append(url) }
+            if image == nil, !images.tried(url), !untried.contains(url) { untried.append(url) }
+        }
         let options = AttributedString.MarkdownParsingOptions(
             allowsExtendedAttributes: false, interpretedSyntax: .full, failurePolicy: .returnPartiallyParsedIfPossible,
             appliesSourcePositionAttributes: true)
         guard let parsed = try? AttributedString(markdown: markdown, options: options, baseURL: file) else {
-            return (NSAttributedString(string: markdown, attributes: [.foregroundColor: NSColor(theme.text)]), [])
+            return (NSAttributedString(string: markdown, attributes: [.foregroundColor: NSColor(theme.text)]), [], [])
         }
         let result = NSMutableAttributedString()
         let text = NSColor(theme.text)
@@ -230,11 +236,7 @@ enum MarkdownRendering {
                         shown += words
                     case .picture(let picture):
                         let image = picture.url.flatMap { $0.isFileURL ? images[$0] : nil }
-                        if let url = picture.url, url.isFileURL, image == nil, !images.tried(url),
-                            !untried.contains(url)
-                        {
-                            untried.append(url)
-                        }
+                        if let url = picture.url, url.isFileURL { found(url, image: image) }
                         guard let image else {
                             shown += picture.alt
                             continue
@@ -255,12 +257,12 @@ enum MarkdownRendering {
             }
             // A picture read takes the place of its text. Its text may be several runs (`![a *b*](c.png)`): the
             // picture goes in once, for the first.
-            let named = run.imageURL.flatMap { $0.isFileURL ? $0.absoluteURL.standardizedFileURL : nil }
-            let image = named.flatMap { images[$0] }
-            if let named, image == nil, !images.tried(named), !untried.contains(named) { untried.append(named) }
-            defer { previousImage = image == nil ? nil : named.map { ($0, block) } }
+            let picture = run.imageURL.flatMap { $0.isFileURL ? $0.absoluteURL.standardizedFileURL : nil }
+            let image = picture.flatMap { images[$0] }
+            if let picture { found(picture, image: image) }
+            defer { previousImage = image == nil ? nil : picture.map { ($0, block) } }
             if let image {
-                guard previousImage?.url != named || previousImage?.block != block else { continue }
+                guard previousImage?.url != picture || previousImage?.block != block else { continue }
                 let attachment = NSTextAttachment()
                 // Starting a list item, it hangs from the bullet's line, so the bullet is at its top.
                 let ascent = prefix.isEmpty ? nil : ((attributes[.font] as? NSFont) ?? body).ascender
@@ -287,7 +289,7 @@ enum MarkdownRendering {
             result.append(NSAttributedString(string: "\n", attributes: lineBreak))
             emptyCells(from: lastCell, to: nil)
         }
-        return (result, untried)
+        return (result, named, untried)
     }
 
     /// Where the Preview `text` shows the Markdown's line `line` (from 1): the start of the last piece that begins on

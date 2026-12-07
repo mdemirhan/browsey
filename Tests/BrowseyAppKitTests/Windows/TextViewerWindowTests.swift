@@ -1176,6 +1176,16 @@ extension ExplorerWindowlessTests {
                 to: harness.folder.appending("notes.md"), atomically: true, encoding: .utf8)
             #expect(await waitUntil { widths() == [40] }, "\(widths())")
 
+            // Read again with its picture gone: the picture shown before gives way to its text.
+            try FileManager.default.removeItem(at: harness.folder.appending("one.png"))
+            try "# Notes\n\n![one](one.png)\n\n\n".write(
+                to: harness.folder.appending("notes.md"), atomically: true, encoding: .utf8)
+            #expect(await waitUntil { widths().isEmpty && viewer.previewText.string.contains("one") }, "\(widths())")
+            try png(40).write(to: harness.folder.appending("one.png"))
+            try "# Notes\n\n![one](one.png)\n\n".write(
+                to: harness.folder.appending("notes.md"), atomically: true, encoding: .utf8)
+            #expect(await waitUntil { widths() == [40] }, "\(widths())")
+
             viewer.setEditing(true)
             viewer.textView.insertText("![two](two.png)\n\n", replacementRange: NSRange(location: 9, length: 0))
             viewer.setEditing(false)

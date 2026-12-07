@@ -239,6 +239,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var changes = 0
     /// The file whose pictures are being read (its `loadNumber`), so one read goes at a time.
     private var readingImagesFor: Int?
+    /// That read, stopped between two pictures once another file is shown.
+    private var imagesReading: Task<Void, Never>?
     /// The heading a link went to, and where the Preview was once there: pictures read after it move it down, and it
     /// is gone to again while nothing has scrolled since.
     private var headingShown: (name: String?, place: CGFloat)?
@@ -1243,6 +1245,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         file = nil
         previewImages = MarkdownImages()
         previewImagesAreStale = false
+        imagesReading?.cancel()
+        imagesReading = nil
         switchPlace = nil
         isDirty = false
         isEditing = false
@@ -1559,15 +1563,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             textView.string, theme: currentTheme, fontSize: settings.fontSize, file: fileURL, images: previewImages)
         previewView.textStorage?.setAttributedString(rendered.text)
         previewView.backgroundColor = NSColor(currentTheme.background)
-        if previewImagesAreStale, let fileURL {
-            readImages(MarkdownImages.named(in: textView.string, file: fileURL), again: true)
+        if previewImagesAreStale, fileURL != nil {
+            readImages(rendered.named, again: true)
         } else {
             readImages(rendered.untried, again: false)
         }
     }
 
-    /// The pictures the Preview names and hasn't read, read off the main actor, one read at a time; the Preview is
-    /// drawn again with them, where it was. `again`: every picture the file names, read in place of those read
+    /// The pictures the Preview names and hasn't read, read off the main actor and out of Swift's shared threads
+    /// (`BlockingWork`), one read at a time, stopped once another file shows; the Preview is drawn again with them,
+    /// where it was, when it changes by them. `again`: every picture the file names, read in place of those read
     /// before.
     private func readImages(_ urls: [URL], again: Bool) {
         guard readingImagesFor != loadNumber else { return }
@@ -1579,14 +1584,23 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let number = loadNumber
         let spent = again ? 0 : previewImages.bytes
         readingImagesFor = number
-        Task { [weak self] in
-            let read = await Task.detached(priority: .userInitiated) { MarkdownImages.read(urls, spent: spent) }
-                .value
+        imagesReading = Task { [weak self] in
+            let cancel = ReadCancel()
+            let read = await withTaskCancellationHandler {
+                await BlockingWork.run { MarkdownImages.read(urls, spent: spent, cancel: cancel) }
+            } onCancel: {
+                cancel.cancel()
+            }
             guard let self else { return }
-            if self.readingImagesFor == number { self.readingImagesFor = nil }
-            guard number == self.loadNumber else { return }
+            if self.readingImagesFor == number {
+                self.readingImagesFor = nil
+                self.imagesReading = nil
+            }
+            guard number == self.loadNumber, !Task.isCancelled else { return }
+            // None read, and none shown before that these take the place of: the Preview would be drawn the same.
+            let changes = read.hasPictures || (again && self.previewImages.hasPictures)
             if again { self.previewImages = read } else { self.previewImages.add(read) }
-            guard !self.previewScroll.isHidden else { return }
+            guard changes, !self.previewScroll.isHidden else { return }
             let place = self.previewScroll.contentView.bounds.origin
             self.renderPreview()
             if let shown = self.headingShown, shown.place == place.y {
