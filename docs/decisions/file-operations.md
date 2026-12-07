@@ -67,6 +67,10 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   A move found in place, a rename put back, a folder put in place: shown under "Work was cut short when Browsey last stopped", in a dialog of their own.
   Each message is told once, so an entry whose record can't be removed doesn't repeat itself every minute.
 
+- **A paste looks at the destination for every item, inside a folder that has no conflict too**, kept so (the owner, 2026-12-08).
+  Skipping the look inside a folder copied whole, where nothing can be in the way, was measured at 50 to 60 ms saved for 100,000 files on APFS, against a change to the code that decides what conflicts.
+  Looked at again only if a measurement on an SMB share shows a real slowdown.
+
 ## Replace Older
 
 - **Replace Older brings a copy up to date, and is offered only where dates can be trusted** (2026-11-19).

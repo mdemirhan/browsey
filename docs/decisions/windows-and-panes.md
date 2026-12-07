@@ -495,3 +495,5 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   Where the user goes (the folder, the view, the tabs, the window) waits up to 5 minutes.
   What is unwritten is written at quit, a file whose text hasn't changed is not written again, and a crash loses at most 30 s of changes.
   Replaced a write 150 ms after each pause, so ⌘+ pressed six times wrote the state file six times.
+  The store holds its lock while it makes each file's text and writes it, kept so (the owner, 2026-12-08): a save of the real files takes about 1 to 3 ms, at most twice a minute, and writing outside the lock would need a queue of its own, a count so an older write can't land after a newer one, and quit waiting for a write under way, more to go wrong than the milliseconds it would spare.
+  Looked at again only if `scripts/stalls.sh` shows the main thread waiting on that lock.
