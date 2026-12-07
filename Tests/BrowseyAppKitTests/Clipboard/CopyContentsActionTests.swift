@@ -447,6 +447,87 @@ import UniformTypeIdentifiers
         #expect(fixture.toastTitles == ["Copied text"])
     }
 
+    // Something copied in another app while a slow read runs stays on the clipboard: the copy writes nothing, its
+    // "Copying…" ends, and nothing is said, as for a later copy.
+    @Test func whatWasCopiedElsewhereDuringASlowReadStays() async {
+        let fixture = Fixture()
+        let started = AsyncStream<Void>.makeStream()
+        let release = AsyncStream<Void>.makeStream()
+        fixture.action.slowDelay = .milliseconds(1)
+        fixture.action.read = { _, _ in
+            started.continuation.yield()
+            for await _ in release.stream { break }
+            return .success(.text("late", rtf: nil))
+        }
+        let copy = Task { await fixture.action.copy("/Volumes/Slow/notes.txt") }
+        for await _ in started.stream { break }
+        while !fixture.toastTitles.contains("Copying\u{2026}") { await Task.yield() }
+        fixture.board.clearContents()
+        fixture.board.setString("copied in Safari", forType: .string)
+        release.continuation.yield()
+
+        #expect(!(await copy.value))
+        #expect(fixture.board.string(forType: .string) == "copied in Safari")
+        #expect(fixture.toasts.entries.isEmpty, "\(fixture.toastTitles)")
+        #expect(fixture.notices.shown.isEmpty)
+        // Asked again, it copies.
+        fixture.action.read = { _, _ in .success(.text("again", rtf: nil)) }
+        #expect(await fixture.action.copy("/Volumes/Slow/notes.txt"))
+        #expect(fixture.board.string(forType: .string) == "again")
+    }
+
+    // Two tabs copying onto the one clipboard: the copy asked for last lands, whichever is read first. Read first, it
+    // lands and the earlier one, read after, writes nothing over it; read last, the earlier one read first gives way
+    // to it.
+    @Test func betweenTwoTabsTheCopyAskedForLastLands() async {
+        let board = Self.privateBoard()
+        defer { board.releaseGlobally() }
+        let toasts = ToastCenter()
+        func tab() -> CopyContentsAction {
+            let action = CopyContentsAction(pasteboard: { board }, window: { nil }, toasts: { toasts })
+            action.notices = NoticeSpy()
+            action.slowDelay = .seconds(60)
+            return action
+        }
+        func held(_ action: CopyContentsAction) -> (started: AsyncStream<Void>, release: () -> Void) {
+            let started = AsyncStream<Void>.makeStream()
+            let gate = AsyncStream<Void>.makeStream()
+            action.read = { path, _ in
+                started.continuation.yield()
+                for await _ in gate.stream { break }
+                return .success(.text(NodePath.basename(path), rtf: nil))
+            }
+            return (started.stream, { gate.continuation.yield() })
+        }
+
+        // The earlier copy read last.
+        let (first, second) = (tab(), tab())
+        let firstRead = held(first)
+        let earlier = Task { await first.copy("/a/earlier.txt") }
+        for await _ in firstRead.started { break }
+        second.read = { path, _ in .success(.text(NodePath.basename(path), rtf: nil)) }
+        #expect(await second.copy("/b/later.txt"))
+        firstRead.release()
+        #expect(!(await earlier.value))
+        #expect(board.string(forType: .string) == "later.txt")
+
+        // The earlier copy read first.
+        let (third, fourth) = (tab(), tab())
+        let thirdRead = held(third)
+        let fourthRead = held(fourth)
+        let before = Task { await third.copy("/a/before.txt") }
+        for await _ in thirdRead.started { break }
+        let after = Task { await fourth.copy("/b/after.txt") }
+        for await _ in fourthRead.started { break }
+        thirdRead.release()
+        #expect(!(await before.value))
+        #expect(board.string(forType: .string) == "later.txt")
+        fourthRead.release()
+        #expect(await after.value)
+        #expect(board.string(forType: .string) == "after.txt")
+        #expect(toasts.entries.map(\.title) == ["Copied text", "Copied text"])
+    }
+
     // Where a link leads is found as the disk spells it: the file's real path, an accent stored composed kept so.
     @Test func whereALinkLeadsIsSpelledAsTheDiskHasIt() async throws {
         let fixture = Fixture()

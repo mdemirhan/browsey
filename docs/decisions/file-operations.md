@@ -296,6 +296,9 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   - **Before copying a name that usually holds a password or a key** (`.env`, `.netrc`, `.npmrc`, `*.pem`, `*.key`, private SSH keys, but not their `.pub`) it asks, Cancel the default, and marks the text as private so clipboard history apps leave it out.
     A link is asked about for its own name or for the name of what it points to;
     a name whose extension says image never is.
+  - **The copy asked for last, in any tab or window, is the one that lands, and never over what was copied meanwhile** (2026-12-08).
+    A copy read from a slow disk while another tab's copy landed, or while something was copied in another app, writes nothing: its "Copying…" ends, and nothing is said, as Copy Area does.
+
 
 ## Share and Convert Images
 
