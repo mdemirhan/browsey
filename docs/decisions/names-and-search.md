@@ -184,6 +184,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   free from the same read.
   The list under the field offers me, root and the people of this Mac, the accounts it keeps itself and never a directory's on the network, read once for as long as the app runs;
   a name typed is asked of the system once (2026-11-25, after a review: both were asked at every key typed, which a Mac joined to a company's directory can take seconds to answer).
+  The people are read in the background from the first key typed in a search (2026-12-07).
+  A name typed is still asked as the search is read, on the main thread, kept so (the owner, 2026-12-07): asked in the background, a name not answered yet would have to be taken as a user, and Return would search for it instead of saying it can't be read; only a Mac joined to a company's directory waits for it, once a name.
   `ext:none` is a name without an extension, `ext:.none` the extension itself;
   from the name.
   `is:downloaded` is the quarantine mark a browser or Mail gives what it downloads (not `curl`'s, and gone once `xattr -d` takes it off), and `from:` any part of an address the item was downloaded from, case aside, as Get Info's Where from: both from the list of attribute names the tags already read (about 3.5 µs, shared), and `from:` reads the addresses only of an item that has them.

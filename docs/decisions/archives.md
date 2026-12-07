@@ -33,6 +33,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     In other archives, or where no encoding fits, such bytes stay `%XX`.
   - **Data that isn't what the archive says it holds (a checksum that doesn't match) fails and leaves nothing**, but for gzip, whose checksum libarchive doesn't look at.
     A folder that takes nothing new refuses before anything is extracted or compressed.
+    There is no guard against an archive made to fill the disk (the owner, 2026-12-07): an extract that fills it fails and takes away everything it wrote, the archive kept as it was, and a release's tests extract onto a small disk image to hold it so.
+    A cap on the size or count an archive claims would refuse real archives to stop a case no one meets by chance; damaged and cut-short archives of every kind read are refused as unreadable, which the tests check.
   - **A hole an archive names (a sparse file: a disk image) costs nothing** on a disk that keeps holes.
     On one that doesn't, it is refused when the disk hasn't room for it, and otherwise written a piece at a time, so Stop ends it.
   - **Protected archives are refused for now**, with Archive Utility named.

@@ -32,6 +32,7 @@ this file keeps why.
   A golden's expected outputs are edited by hand, never regenerated from the code's own output, as a regenerated golden tests nothing.
   Whoever makes a change updates the goldens it moves, without asking the owner (2026-11-20): each new value is checked against what the change should do, and one that doesn't follow from it is a bug to look into.
   A golden is deleted only with the owner's yes.
+  The tests of the golden helpers and the goldens' shapes run in every run, not only in a release's (the owner, 2026-12-07): they take milliseconds, and a slip in a helper would make every golden test pass for the wrong reason.
   Six of them (shortcuts, command availability, preferences, the toolbar, right-click menus, Help) are written as bases and each case's changes to its base (`Tests/BrowseyTestSupport/GoldenChanges.swift`), so what every case shares changes in one place;
   they are edited by hand in the bases and in the cases that differ.
   One exception: a new input field whose value follows from a case's other inputs may be added to every case by script, as `listShowsItems` was.

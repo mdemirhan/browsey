@@ -25,6 +25,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     It has no key to begin with (the owner, 2026-12-04: ⌥⌘\\ until then, used too rarely to keep a key a slip of ⌥ away from Two Panes'); Settings → Shortcuts can give it one.
     It is an item of its own, as an item that only ⌥ shows is hard to find.
     Its toolbar button is in Customize Toolbar only.
+  - **The divider between the panes moves with the pointer only** (the owner, 2026-12-07): a drag, and a double-click to share the room evenly.
+    It takes no keyboard and is no stop in the Tab order, as Finder's split views aren't; the tree's and the Info panel's resizers, which ←/→ move, stay as they are.
+    Weighed after a review found the two kinds of divider unlike.
   - **Copy and Move to Other Pane are F5 and F6 only**, which the window handles;
     the menus show them beside the items and never take them (the owner, 2026-11-21).
     On most Mac keyboards F5 and F6 need fn.
@@ -227,6 +230,8 @@ The plan they were built from, with the reasons for each and what was dropped, i
   Opening a folder never opens or closes its own row: a folded or closed row stays so until a hand opens it, so nothing opens by itself; a folded row whose folder is opened keeps its trail.
   A folded row keeps the folders open inside it and a trail to the last one used, which a click opens, and ⌘↓ (Open Selected Item) on the row too, where Return stays opening and closing it (the owner, 2026-12-02); ← closes it and what it kept, and on a folded row drawn as a closed one (no trail, nothing open inside) also goes to its parent, as on a closed row (the owner, 2026-12-02).
   The trail is plain grey text, in a pill only under the pointer, and the chevron is a closed row's, in its color too: a closed row never has a trail, so the trail is the mark (the owner, 2026-12-02, after a doubled chevron read as "skip ahead" and a pill at rest looked uneven).
+  A click on the trail looks once on the disk, as it is pressed, for the folder it opens, and for its parent when that folder is gone (the owner, 2026-12-07, kept as it is):
+  the selection lands with the click, and the folder opened next is read on the same disk at once anyway, so a disk that doesn't answer holds the window there whatever this look does.
 - **A long folder is one of more than 9 subfolders; on the path it shows one unbroken run of two on each side**, stretched for the folders open in it (folded ones too), those shown by hand and the other pane's way, with one "N more" above and one below; one folder left out is shown rather than counted.
   A click on "N more" shows its own folders only, until the folder is closed.
   "N more" is a row the arrow keys stop on (the owner, 2026-12-02): it opens nothing; → or Return shows its folders and goes on to the first, ← goes to its folder.

@@ -55,6 +55,12 @@ Open faults are in [known-issues.md](known-issues.md).
   The identical copies were merged;
   these differ and stay apart: the drag rules' volume root (it counts UTF-16 units), the disk-image name trim and the application path trim (different whitespace sets), and `Date.epochMilliseconds`, which rounds in BrowseyFoundation and rounds down in BrowseyFileSystem.
 
+## Appearance
+
+- **Increase Contrast for the app's own colors** (the owner, 2026-12-07: later, not declined).
+  System controls and colors follow it already; the app's own palette (borders, secondary text, the surfaces it draws itself) is chosen by light or dark alone (`WindowMetrics.appearance(of:)`), so with Increase Contrast on they keep their usual contrast.
+  Reduce Transparency needs nothing: the glass and the materials are the system's, which it makes opaque.
+
 ## Tests
 
 - **The six in-memory file systems in the tests.**
