@@ -62,7 +62,7 @@ public struct NavigationHistory: Equatable, Sendable {
 
     /// Whether `place` is still as it was: the same folder at the same position.
     public func holds(_ place: Place) -> Bool {
-        paths.indices.contains(place.index) && paths[place.index] == place.path
+        paths.indices.contains(place.index) && DiskPath(paths[place.index]) == DiskPath(place.path)
     }
 
     /// A folder was opened and drawn.

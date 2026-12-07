@@ -355,6 +355,32 @@ struct GoToBoxStateTests {
         #expect(last.selectedIndex == before.count - 2)
     }
 
+    // Two folders whose names differ only in how an accent is spelled are two folders to the disk, and to the box:
+    // the subfolder spelled the other way is still listed, and forgetting one place forgets only that spelling.
+    @Test func placesSpelledApartByAnAccentAreApart() {
+        let composed = "/Users/demo/caf\u{E9}"
+        let decomposed = "/Users/demo/cafe\u{301}"
+        var state = GoToBoxState(
+            places: [Self.place(composed, "caf\u{E9}", 5)],
+            subfolders: [GoToCompletion(path: decomposed, name: "cafe\u{301}")])
+        _ = state.setText("caf")
+        #expect(state.rows.map { Array($0.path.utf8) } == [Array(composed.utf8), Array(decomposed.utf8)])
+        var both = GoToBoxState(places: [
+            Self.place(composed, "caf\u{E9}", 5), Self.place(decomposed, "cafe\u{301}", 4),
+        ])
+        both.forgetPlace(decomposed)
+        #expect(both.rows.map { Array($0.path.utf8) } == [Array(composed.utf8)])
+    }
+
+    // A name that starts with a combining mark makes one Character with the slash before it: the slash still splits
+    // the path, so the ".." before it is followed.
+    @Test func resolvesAPathWhoseNameStartsWithACombiningMark() {
+        let resolved = GoToBoxState.resolve("../\u{301}b", homePath: Self.home, currentPath: "/Users/demo/src/browsey")
+        #expect(Array(resolved.utf8) == Array("/Users/demo/src/\u{301}b".utf8))
+        let kept = GoToBoxState.resolve("/a/\u{301}b/", homePath: Self.home, currentPath: "/")
+        #expect(Array(kept.utf8) == Array("/a/\u{301}b/".utf8))
+    }
+
     // ".", "..", "./…" and "../…" are paths from the folder on screen; "~" and "." and ".." are followed.
     @Test func resolvesPathsFromTheFolderOnScreen() {
         let home = Self.home

@@ -2,7 +2,7 @@
 import Foundation
 
 /// A timer that has been scheduled; `cancel()` stops it if it has not fired.
-public final class TimerToken: @unchecked Sendable {
+public final class TimerToken: Sendable {
     private let onCancel: @Sendable () -> Void
 
     public init(onCancel: @escaping @Sendable () -> Void) {

@@ -202,7 +202,7 @@ public struct GoToBoxState: Equatable, Sendable {
     /// last row when it was the last), so that ⌘⌫ again forgets the next folder down rather than the one at the top.
     public mutating func forgetPlace(_ path: String) {
         let at = selectedIndex
-        places.removeAll { $0.path == path }
+        places.removeAll { DiskPath($0.path) == DiskPath(path) }
         letGoOfRow()
         rebuild(reselect: false)
         if at >= 0, !rows.isEmpty { selectedIndex = min(at, rows.count - 1) }
@@ -216,7 +216,7 @@ public struct GoToBoxState: Equatable, Sendable {
         self.places = places
         rebuild(reselect: false)
         guard let shown else { return }
-        if let index = rows.firstIndex(where: { $0.path == shown }) {
+        if let index = rows.firstIndex(where: { DiskPath($0.path) == DiskPath(shown) }) {
             selectedIndex = index
         } else {
             letGoOfRow()
@@ -251,7 +251,7 @@ public struct GoToBoxState: Equatable, Sendable {
                     nameRanges: match.nameRanges, isFavorite: match.place.isFavorite,
                     canForget: match.place.canForget)
             }
-            rows += subfolderRows(skipping: Set(rows.map(\.path)))
+            rows += subfolderRows(skipping: Set(rows.map { DiskPath($0.path) }))
         }
         // What is typed decides what is selected: the best place while a name is typed (and before, for Go To),
         // nothing while a path is typed until ↓ picks a completion. Re-evaluated when the text, the mode or the
@@ -262,9 +262,9 @@ public struct GoToBoxState: Equatable, Sendable {
 
     /// The folders in the folder on screen whose names match what is typed, after the places and none of them again:
     /// by name alone, as the folder they are in would match them all.
-    private func subfolderRows(skipping listed: Set<String>) -> [GoToRow] {
+    private func subfolderRows(skipping listed: Set<DiskPath>) -> [GoToRow] {
         guard hasQuery, !subfolders.isEmpty else { return [] }
-        let candidates = subfolders.filter { !listed.contains($0.path) }.map {
+        let candidates = subfolders.filter { !listed.contains(DiskPath($0.path)) }.map {
             Place(path: $0.path, name: $0.name, displayPath: $0.name, isFavorite: false, isVisited: false, score: 0)
         }
         return Places.rank(candidates, query: listText).map { match in
@@ -391,17 +391,20 @@ public struct GoToBoxState: Equatable, Sendable {
             guard !currentPath.isEmpty else { return expanded }
             joined = currentPath + "/" + expanded
         }
-        var parts: [Substring] = []
-        for part in joined.split(separator: "/", omittingEmptySubsequences: true) {
-            if part == "." { continue }
-            if part == ".." {
+        // Split at each slash byte, as the disk does: a name that starts with a combining mark makes one Character with
+        // the slash before it, and split by Characters it would hide that slash and the ".." before it.
+        let slash = UInt8(ascii: "/")
+        var parts: [Substring.UTF8View] = []
+        for part in joined.utf8.split(separator: slash, omittingEmptySubsequences: true) {
+            if part.elementsEqual(".".utf8) { continue }
+            if part.elementsEqual("..".utf8) {
                 _ = parts.popLast()
                 continue
             }
             parts.append(part)
         }
-        let path = "/" + parts.joined(separator: "/")
-        return joined.hasSuffix("/") && path != "/" ? path + "/" : path
+        let path = "/" + parts.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "/")
+        return joined.utf8.last == slash && path != "/" ? path + "/" : path
     }
 
     /// The folder a submitted text names, as `resolve` reads it, without a "/" at its end.

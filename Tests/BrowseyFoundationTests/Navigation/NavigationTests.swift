@@ -68,6 +68,13 @@ struct NavigationHistoryPlaceTests {
         history.record("/d", mode: .push)
         #expect(!history.holds(place))
     }
+
+    // A folder spelled with its accent apart (NFD) is another folder than the one spelled composed (NFC).
+    @Test func aPlaceHoldsOnlyTheFolderSpelledAsItWas() {
+        let history = NavigationHistory(paths: ["/a", "/caf\u{E9}"], index: 1)
+        #expect(history.holds(.init(index: 1, path: "/caf\u{E9}")))
+        #expect(!history.holds(.init(index: 1, path: "/cafe\u{301}")))
+    }
 }
 
 struct OpenItemsTests {

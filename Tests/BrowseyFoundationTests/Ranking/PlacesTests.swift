@@ -120,6 +120,9 @@ struct PlacesTests {
         #expect(Places.isPathQuery(".."))
         #expect(!Places.isPathQuery(".config"))
         #expect(!Places.isPathQuery("..."))
+        // A name that starts with a combining mark after the slash: the slash still ends "..".
+        #expect(Places.isPathQuery("../\u{301}b"))
+        #expect(!Places.isPathQuery(".\u{301}x"))
         #expect(Places.abbreviate("/Users/demo/src", homePath: Self.home) == "~/src")
         #expect(Places.abbreviate(Self.home, homePath: Self.home) == "~")
         #expect(Places.abbreviate("/Users/demolition", homePath: Self.home) == "/Users/demolition")

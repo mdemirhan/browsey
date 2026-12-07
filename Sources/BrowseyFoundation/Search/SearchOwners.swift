@@ -1,6 +1,6 @@
-// The users `owner:` can name: the people of this Mac for the list under the field, read once, and the user each
-// word names, asked of the system once a word. A Mac joined to a company's directory can take seconds to answer
-// either, and both are asked for as the search is typed.
+// The users `owner:` can name: the people of this Mac for the list under the field, read once in the background, and
+// the user each word names, asked of the system once a word. A Mac joined to a company's directory can take seconds to
+// answer a name, which is asked as the search is read, on the thread that reads it.
 import Darwin
 import Foundation
 import OpenDirectory
@@ -9,8 +9,22 @@ import os
 public enum SearchOwners {
     /// The people who sign in to this Mac, by name: the accounts this Mac keeps itself, never a directory's on the
     /// network, read once for as long as the app runs (about 30 ms). An account made since shows after the next
-    /// launch; its name can be typed meanwhile.
+    /// launch; its name can be typed meanwhile. Read off the main thread from the first key typed in a search
+    /// (`prepare`), so the list under `owner:` doesn't wait for the system; asked before that read is done, this waits
+    /// for it, as a `static let` is made once.
     public static let people: [(name: String, id: uid_t)] = readPeople()
+
+    private static let preparing = OSAllocatedUnfairLock(initialState: false)
+
+    /// Starts reading `people` in the background, once.
+    public static func prepare() {
+        let first = preparing.withLock { started in
+            defer { started = true }
+            return !started
+        }
+        guard first else { return }
+        DispatchQueue.global(qos: .utility).async { _ = people }
+    }
 
     private static func readPeople() -> [(name: String, id: uid_t)] {
         guard let node = try? ODNode(session: ODSession.default(), name: "/Local/Default"),

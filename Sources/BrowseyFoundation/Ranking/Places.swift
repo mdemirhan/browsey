@@ -148,9 +148,10 @@ public enum Places {
         let trimmed = JSString.trimmedStart(query)
         if JSString.hasPrefix(trimmed, "/") || JSString.hasPrefix(trimmed, "~") { return true }
         // A path from the folder on screen: ".", "..", "./…" and "../…". A name that only starts with a dot
-        // (".config") is still a name.
-        let first = trimmed.split(separator: "/", maxSplits: 1, omittingEmptySubsequences: false).first ?? ""
-        return first == "." || first == ".."
+        // (".config") is still a name. Split at the slash byte: a name after it that starts with a combining mark makes
+        // one Character with it.
+        let first = trimmed.utf8.prefix { $0 != UInt8(ascii: "/") }
+        return first.elementsEqual(".".utf8) || first.elementsEqual("..".utf8)
     }
 
     /// The places matching `query`, best first. Each word typed must be found, in the name or failing

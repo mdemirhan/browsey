@@ -88,6 +88,8 @@ public struct SearchQuerySuggestions: Equatable, Sendable {
         listsWordsForNewWord: Bool = false,
         offersConditionWords: Bool = true, now: Date = Date(), calendar: Calendar = .current
     ) -> SearchQuerySuggestions? {
+        // The people `owner:` lists are read by then, off the main thread.
+        SearchOwners.prepare()
         let words = SearchQuery.words(query, calendar: calendar)
         guard let word = words.first(where: { caret >= $0.range.location && caret <= NSMaxRange($0.range) }) else {
             // A new word: after nothing or a whole condition, another condition is likely, so every word is listed;
