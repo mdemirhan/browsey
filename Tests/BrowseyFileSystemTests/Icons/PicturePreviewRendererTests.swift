@@ -152,6 +152,19 @@ import UniformTypeIdentifiers
         #expect(quickLook.paths.isEmpty)
     }
 
+    // A RAW that holds no preview gives none of its own at any size, asked at its own size or more too, where ImageIO
+    // would decode its sensor's data outside the turn decodes take: its picture is made from the image (`decoded`).
+    @Test func aRawWithNoPreviewGivesNoneOfItsOwnAtAnySize() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let url = root.appending("bare.dng")
+        try TestPictures.writeDNG(width: 600, height: 400, raw: .green, embedded: nil, embeddedWidth: 0, to: url)
+        for side in [256, 599, 600, 601, 1024] {
+            #expect(PicturePreviewRenderer.embedded(url, side: side) == nil, "\(side)")
+        }
+        #expect(PicturePreviewRenderer.decoded(url, side: 256) != nil)
+    }
+
     // The file's own picture is taken when it has nine tenths of the pixels across asked for: 500 across serves 555
     // (4,995 tenths), not 556; then the image itself is read, at the size asked. Asked past the RAW's own size, the
     // JPEG is measured against the RAW's size.

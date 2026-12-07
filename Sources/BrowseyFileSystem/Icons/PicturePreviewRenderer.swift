@@ -243,9 +243,13 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         let wanted = longest > 0 ? min(side, longest) : side
         // Only the one the file holds is taken. Both keys that make a thumbnail from the image itself are said to be
         // off: left out, ImageIO decodes the image of a file that holds none (a JPEG, a PNG, a RAW without a preview).
+        // And it is asked a pixel smaller than the image at most: asked at the image's own size or more, ImageIO
+        // decodes the image whatever the keys say (a RAW's sensor's data, outside the turn decodes take), where a
+        // picture of its own the image's size is only made a pixel smaller.
+        let asked = longest > 1 ? min(side, longest - 1) : side
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageIfAbsent: false, kCGImageSourceCreateThumbnailFromImageAlways: false,
-            kCGImageSourceCreateThumbnailWithTransform: turn == nil, kCGImageSourceThumbnailMaxPixelSize: side,
+            kCGImageSourceCreateThumbnailWithTransform: turn == nil, kCGImageSourceThumbnailMaxPixelSize: asked,
             kCGImageSourceShouldCacheImmediately: true, kCGImageSourceDecodeRequest: kCGImageSourceDecodeToSDR,
         ]
         guard let own = CGImageSourceCreateThumbnailAtIndex(source, index, options as CFDictionary),
