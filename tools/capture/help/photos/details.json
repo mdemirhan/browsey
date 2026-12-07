@@ -1,0 +1,16 @@
+{
+  "Great horned owl.jpg": {
+    "camera": ["SONY", "ILCE-1", "FE 600mm F4 GM OSS"],
+    "exposure": [0.002, 4, 800, 600],
+    "focus": [789, 354, 200, 170]
+  },
+  "Meyers Creek.jpg": {
+    "camera": ["FUJIFILM", "X-T5", "XF16-55mmF2.8 R LM WR"],
+    "exposure": [0.004, 8, 160, 35]
+  },
+  "Red fox.jpg": {
+    "camera": ["SONY", "ILCE-1", "FE 600mm F4 GM OSS"],
+    "exposure": [0.0016, 4, 640, 600],
+    "focus": [665, 278, 240, 120]
+  }
+}

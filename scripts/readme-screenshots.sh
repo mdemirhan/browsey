@@ -14,7 +14,11 @@
 # and lands in docs/screenshots/<name>.png. A scene of the guide's may take several pictures, each windowShot by its
 # own name, so that pictures to compare are of one window. A scene's "setup" list asks for what the project needs
 # beyond the fixture: hideRaw (the empty raw/ folder out of photos), sidecars (XMP sidecars and tags on five photos),
-# gather (two shoots and a Keepers folder to gather into), portfolio (a Portfolio folder of six photos, as two-panes has). When the UI changes, run this again and every picture is
+# gather (two shoots and a Keepers folder to gather into), portfolio (a Portfolio folder of six photos, as two-panes has),
+# guidePhotos (the guide's own photos in photos: an owl with a focus point on its eye and a trail sign, from
+# tools/capture/help/photos), ratings (XMP sidecars rating eight photos, one rejected), rawEdits (a real RAW in photos, the
+# owner's, with its XMP sidecar and the Capture One session settings that hold its edits, copied from
+# $cache/guide-raw: tools/capture/help/photos/SOURCES.md). When the UI changes, run this again and every picture is
 # taken again; a
 # scene whose step no longer works fails by name. At the end it names any picture README.md, docs/features.md or the
 # guide on the web (site/pages) shows that no scene makes, and any picture in docs/screenshots that none of them shows.
@@ -36,6 +40,8 @@ out=build/readme-shots
 folder=build/readme-app
 app="$PWD/$folder/Browsey.app"
 home_root="$cache/readme-home"
+# The real RAW the guide's RAW edits scene shows, kept in $cache/guide-raw with its Capture One settings.
+guide_raw=2023_08_07_164049_1.ARW
 
 others="$(find /Volumes -mindepth 1 -maxdepth 1 ! -lname / 2>/dev/null || true)"
 if [ -n "$others" ] && [ -z "${BROWSEY_SHOTS_ANY_DISK:-}" ]; then
@@ -52,7 +58,10 @@ fi
 # The grant in Privacy & Security goes by the signature: build-app.sh signs a debug app with a Developer ID identity, so
 # it lasts from one build to the next. Ad hoc, it would be asked again at every run.
 scripts/build-app.sh debug --out "$folder"
-if ! codesign -dvv "$app" 2>&1 | grep -q '^Authority=Developer ID Application'; then
+# Read whole before it is searched: under pipefail, grep -q leaving at the first match could stop codesign mid-write
+# and fail the check on an app signed as it should be.
+signature="$(codesign -dvv "$app" 2>&1)"
+if ! grep -q '^Authority=Developer ID Application' <<<"$signature"; then
     echo "The app isn't signed with a Developer ID Application identity: set MACOS_SIGN_IDENTITY to the name or SHA-1 of a code signing identity in the keychain, or unlock it." >&2
     exit 1
 fi
@@ -108,8 +117,11 @@ if [ ${#scenes[@]} -eq 0 ]; then
     done
 fi
 
-# The pictures a scene takes: the names of its windowShot and marqueeShot steps. Its setup: the words of its "setup".
-shots_of() { python3 -c 'import json, sys; print(" ".join(s["name"] for s in json.load(open(sys.argv[1]))["steps"] if s["step"] in ("windowShot", "marqueeShot")))' "$1"; }
+# The pictures a scene takes: the names of its windowShot and marqueeShot steps, and of a picture step's menuShot. Its setup: the words of its "setup".
+shots_of() { python3 -c 'import json, sys; print(" ".join(s["name"] for s in json.load(open(sys.argv[1]))["steps"] if s["step"] in ("windowShot", "marqueeShot") or s.get("action") == "menuShot"))' "$1"; }
+# A scene's "split": pictures each made of two it takes, half of each ({before, after, name, stacked, at, labels}), a
+# line each: side by side, or with "stacked" the before on top, the divider "at" that share across (the middle at first).
+split_of() { python3 -c 'import json, sys; [print("\t".join([s["before"], s["after"], s["name"], "stacked" if s.get("stacked") else "side", str(s.get("at", 0.5))] + s.get("labels", []))) for s in json.load(open(sys.argv[1])).get("split", [])]' "$1"; }
 setup_of() { python3 -c 'import json, sys; print(" ".join(json.load(open(sys.argv[1])).get("setup", [])))' "$1"; }
 
 mkdir -p "$out" "$dest"
@@ -189,6 +201,31 @@ PY
             cp -p "$project/photos/$name.jpg" "$project/Shoots/Tuesday/"
         done
     fi
+    # The guide's own photos join the others in photos, with camera details and the owl's focus point.
+    if has guidePhotos; then
+        touch -r "$project/photos" "$out/photos-time"
+        build/readme-photos --place "$project/photos" tools/capture/help/photos
+    fi
+    # Ratings as Lightroom, Capture One and Bridge write them, in sidecars: three photos of five stars and more of
+    # fewer, one rejected, the rest unrated.
+    if has ratings; then
+        touch -r "$project/photos" "$out/photos-time"
+        build/readme-photos --rating 5 "$project/photos/Fjord morning.jpg" "$project/photos/Milford Sound.jpg" "$project/photos/Fuji at dawn.jpg"
+        build/readme-photos --rating 4 "$project/photos/Lake Wanaka.jpg" "$project/photos/Cape Point.jpg"
+        build/readme-photos --rating 3 "$project/photos/Thingvellir.jpg"
+        build/readme-photos --rating 2 "$project/photos/Coast road.jpg"
+        build/readme-photos --rating -1 "$project/photos/Harbor sunrise.jpg"
+    fi
+    # A real RAW with the edits Capture One saved for it, for Use Saved Edits: a session's CaptureOne/Settings… folder
+    # beside it, as Capture One keeps one. Too large for the repository, it waits in the cache.
+    if has rawEdits; then
+        if [ ! -f "$cache/guide-raw/$guide_raw" ]; then
+            echo "  $scene needs $cache/guide-raw/$guide_raw (tools/capture/help/photos/SOURCES.md)" >&2
+        else
+            touch -r "$project/photos" "$out/photos-time"
+            cp -pR "$cache/guide-raw/." "$project/photos/"
+        fi
+    fi
     # By `open`, so that macOS asks about Screen Recording for this app, not for whatever started the script.
     # Launch Services can refuse while the scene before is still going away, or, as the first launch after the app is
     # signed again, hand the scene to a copy it still counts as running: `open` then says the app "was already
@@ -217,6 +254,21 @@ PY
         rm -rf "$project/Shoots" "$project/Keepers"
         touch -r "$out/project-time" "$project"
     fi
+    if has guidePhotos; then
+        for photo in tools/capture/help/photos/*.jpg; do rm -f "$project/photos/$(basename "$photo")"; done
+        touch -r "$out/photos-time" "$project/photos"
+    fi
+    if has ratings; then
+        for name in "Fjord morning" "Milford Sound" "Fuji at dawn" "Lake Wanaka" "Cape Point" "Thingvellir" "Coast road" "Harbor sunrise"; do
+            rm -f "$project/photos/$name.xmp"
+        done
+        touch -r "$out/photos-time" "$project/photos"
+    fi
+    if has rawEdits && [ -f "$cache/guide-raw/$guide_raw" ]; then
+        (cd "$cache/guide-raw" && find . -type f) | while read -r copied; do rm -f "$project/photos/${copied#./}"; done
+        rm -rf "$project/photos/CaptureOne"
+        touch -r "$out/photos-time" "$project/photos"
+    fi
     if [ "$scene" = preview-grid ] || has sidecars; then
         for name in "Alpine lake" "Arrabida coast" "Cape Point" "Coast road" "Desert dusk"; do
             rm -f "$project/photos/$name.xmp"
@@ -234,6 +286,14 @@ PY
     for shot in $shots; do [ -f "$out/$scene/$shot.png" ] || missing="$missing $shot"; done
     if [ -n "$shots" ] && [ -z "$missing" ] && ! grep -qE '"status" *: *"(failed|timeout|unsupported)"' "$out/$scene/report.json"; then
         for shot in $shots; do cp "$out/$scene/$shot.png" "$dest/$shot.png"; done
+        while IFS=$'\t' read -r before after name layout at labels_left labels_right; do
+            [ -n "$name" ] || continue
+            flag=(--at "$at")
+            [ "$layout" = stacked ] && flag+=(--stacked)
+            build/readme-photos --split ${flag[@]+"${flag[@]}"} "$out/$scene/$before.png" "$out/$scene/$after.png" "$dest/$name.png" \
+                ${labels_left:+"$labels_left"} ${labels_right:+"$labels_right"}
+            shots="$shots $name"
+        done < <(split_of "$file")
         echo "PASS $scene ($shots)"
     else
         echo "FAIL $scene: see $out/$scene${missing:+ (not taken:$missing)}"
@@ -243,7 +303,7 @@ done
 
 # Every picture some scene makes, of either folder.
 made="$(for f in tools/capture/readme/*.json tools/capture/help/*.json; do
-    if [ -f "$f" ] && [ "$(basename "$f")" != visited-folders.json ]; then shots_of "$f"; fi
+    if [ -f "$f" ] && [ "$(basename "$f")" != visited-folders.json ]; then shots_of "$f"; split_of "$f" | cut -f3; fi
 done | tr ' ' '\n' | sort -u)"
 
 # What the pages show against what the scenes make: the README, features.md, and the guide on the web (site/pages,

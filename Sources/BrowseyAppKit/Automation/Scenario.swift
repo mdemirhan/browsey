@@ -341,8 +341,11 @@
                     return CGPoint(x: pair[0], y: pair[1])
                 }
                 let action = try string("action")
-                guard ["click", "drag", "menu", "hold"].contains(action) else { throw fail("unknown action \(action)") }
-                let item = step["item"] as? String
+                guard ["click", "drag", "menu", "hold", "menuShot"].contains(action) else {
+                    throw fail("unknown action \(action)")
+                }
+                // A menu's shot takes its picture's name where the menu's item would go.
+                let item = action == "menuShot" ? try string("name") : step["item"] as? String
                 guard let at = try point("at") else { throw fail("missing \"at\"") }
                 let to = try point("to")
                 if action == "drag", to == nil { throw fail("a drag needs \"to\"") }

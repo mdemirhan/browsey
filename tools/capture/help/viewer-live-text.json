@@ -1,0 +1,99 @@
+{
+  "name": "viewer-live-text",
+  "description": "Live Text over a trail sign, all its text selected with Command-A, and the right-click menu open on it with Copy",
+  "setup": [
+    "hideRaw",
+    "guidePhotos"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1180,
+      "height": 740
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "dark",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "viewerBackground": "black",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "command",
+      "id": "pictureBackgroundBlack"
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "select",
+      "names": [
+        "Meyers Creek.jpg"
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "command",
+      "id": "viewFile"
+    },
+    {
+      "step": "wait",
+      "ms": 3000
+    },
+    {
+      "step": "command",
+      "id": "viewerLiveText"
+    },
+    {
+      "step": "wait",
+      "ms": 6000
+    },
+    {
+      "step": "key",
+      "key": "a",
+      "modifiers": [
+        "cmd"
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "picture",
+      "action": "menuShot",
+      "at": [
+        0.392,
+        0.49
+      ],
+      "name": "viewer-live-text"
+    }
+  ]
+}

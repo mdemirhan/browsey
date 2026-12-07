@@ -309,8 +309,9 @@
         /// The mouse on the picture `viewer` shows alone, at shares of it as drawn (past 0 and 1 off its edges), or with
         /// `ofShown` of the part of it on screen, as a zoomed picture shows: a
         /// click, a drag (over `milliseconds`, a step a frame, where given), a press held `milliseconds`, or the menu
-        /// a right-click would show (found, not shown), with `modifiers` held. The message says what Live Text has
-        /// selected, Select Area's area and the pointer tool after.
+        /// a right-click would show (found, not shown), with `modifiers` held; or, for `menuShot`, that menu shown and
+        /// the window taken with it open, as `windowShot` takes it, into the picture `item` names, then closed. The
+        /// message says what Live Text has selected, Select Area's area and the pointer tool after.
         func picture(
             _ action: String, at: CGPoint, to: CGPoint?, count: Int, item: String? = nil,
             modifiers: NSEvent.ModifierFlags = [], milliseconds: Int = 0, ofShown: Bool = false,
@@ -359,6 +360,40 @@
                     await MouseEvents.press(
                         at: start, in: window, holdMilliseconds: max(milliseconds, 400), modifiers: modifiers)
                 else { return Outcome(.failed, "could not make the mouse events") }
+            case "menuShot":
+                guard let item else { return Outcome(.failed, "a menu's shot needs \"name\"") }
+                if let failure = rootedElsewhere(window) { return Outcome(.failed, failure) }
+                guard let event = MouseEvents.event(.rightMouseDown, at: start, in: window) else {
+                    return Outcome(.failed, "could not make the mouse event")
+                }
+                var view: NSView? = window.contentView?.superview?.hitTest(start)
+                var found: (menu: NSMenu, view: NSView)?
+                while let candidate = view, found == nil {
+                    if let menu = candidate.menu(for: event) { found = (menu, candidate) }
+                    view = candidate.superview
+                }
+                guard let found else { return Outcome(.failed, "\(said); no menu") }
+                _ = await AutomationFocus.ensure(window)
+                // The menu tracks the mouse in a loop of its own until it closes: the picture is taken from inside
+                // that loop, once the menu is drawn, and the menu closed after it.
+                // The step runs from the main queue, which takes no other job until it returns, so a task can't fire
+                // while the menu is open; a run-loop timer does, in the menu's own loop.
+                let file = options.out.appendingPathComponent(item + ".png")
+                let shot = MenuShot(menu: found.menu)
+                let timer = Timer(timeInterval: 0.7, repeats: false) { _ in
+                    MainActor.assumeIsolated {
+                        shot.outcome = WindowShot.take(window, to: file, screenOver: true)
+                        shot.menu.cancelTracking()
+                    }
+                }
+                RunLoop.main.add(timer, forMode: .common)
+                found.menu.popUp(positioning: nil, at: found.view.convert(start, from: nil), in: found.view)
+                timer.invalidate()
+                guard shot.outcome.status == .ok else { return shot.outcome }
+                said +=
+                    "; menu shown and taken: "
+                    + found.menu.items.filter { !$0.isHidden && !$0.isSeparatorItem }
+                    .map(\.title).joined(separator: ", ")
             default:
                 guard let event = MouseEvents.event(.rightMouseDown, at: start, in: window) else {
                     return Outcome(.failed, "could not make the mouse event")
@@ -423,6 +458,14 @@
                                 $0.alphaValue, $0.isHiddenOrHasHiddenAncestor ? " hidden" : "")
                         } ?? "none"
                     }.joined(separator: ", "))
+        }
+
+        /// The menu a menu's shot shows, and the picture taken from inside its loop.
+        @MainActor final class MenuShot {
+            let menu: NSMenu
+            var outcome = Outcome(.failed, "the menu closed before its picture was taken")
+
+            init(menu: NSMenu) { self.menu = menu }
         }
 
         // MARK: Dialogs

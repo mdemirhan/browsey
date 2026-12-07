@@ -1,0 +1,98 @@
+{
+  "name": "viewer-select-area",
+  "description": "Select Area drawn on a photo, with its handles and its size in the picture's pixels",
+  "setup": [
+    "hideRaw"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1180,
+      "height": 740
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "dark",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "viewerBackground": "black",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "command",
+      "id": "pictureBackgroundBlack"
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "select",
+      "names": [
+        "Milford Sound.jpg"
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "command",
+      "id": "viewFile"
+    },
+    {
+      "step": "wait",
+      "ms": 2500
+    },
+    {
+      "step": "command",
+      "id": "viewerSelectArea"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "picture",
+      "action": "drag",
+      "at": [
+        0.36,
+        0.2
+      ],
+      "to": [
+        0.66,
+        0.62
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "windowShot",
+      "name": "viewer-select-area"
+    }
+  ]
+}

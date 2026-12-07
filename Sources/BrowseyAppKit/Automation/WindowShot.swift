@@ -11,7 +11,9 @@
         /// A little more than a window's corners, whatever the macOS.
         private static let cornerRadius = 28.0
 
-        static func take(_ window: NSWindow, to file: URL) -> AutomationRunner.Outcome {
+        /// `screenOver`: what the screen shows over the window's frame goes on top however the window is, as for a
+        /// menu open over it, a window of its own that isn't the window's child.
+        static func take(_ window: NSWindow, to file: URL, screenOver: Bool = false) -> AutomationRunner.Outcome {
             guard window.backingScaleFactor == 2 else {
                 return AutomationRunner.Outcome(.failed, "the README's screenshots need a Retina display")
             }
@@ -20,7 +22,7 @@
             }
             // A sheet or a popover is a window of its own, which `screencapture -l` leaves out of its parent's image: what
             // the screen shows over the window's frame goes on top.
-            guard window.attachedSheet != nil || !(window.childWindows ?? []).isEmpty else {
+            guard screenOver || window.attachedSheet != nil || !(window.childWindows ?? []).isEmpty else {
                 return AutomationRunner.Outcome(.ok)
             }
             let screenFile = file.deletingPathExtension().appendingPathExtension("screen.png")

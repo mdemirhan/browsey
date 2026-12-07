@@ -1,6 +1,6 @@
 {
   "name": "viewer-tools",
-  "description": "A photo in the viewer on black, then with its histogram, its exposure warnings and the info over it",
+  "description": "A photo in the viewer on black, then with its histogram, its exposure warnings and the info over it, and the histogram with the exposure warnings together",
   "setup": [
     "hideRaw"
   ],
@@ -96,6 +96,24 @@
     {
       "step": "windowShot",
       "name": "viewer-exposure"
+    },
+    {
+      "step": "key",
+      "key": "h",
+      "modifiers": []
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "viewer-histogram-exposure"
+    },
+    {
+      "step": "key",
+      "key": "h",
+      "modifiers": []
     },
     {
       "step": "key",

@@ -1,0 +1,94 @@
+{
+  "name": "viewer-raw-edits",
+  "description": "A real RAW in the Viewer as the camera made it, then with the edits Capture One saved for it (RAW · Edits (C1)), and the two halves side by side",
+  "setup": [
+    "hideRaw",
+    "rawEdits"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1180,
+      "height": 740
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "dark",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "viewerBackground": "black",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewAsPreviewGrid"
+    },
+    {
+      "step": "command",
+      "id": "pictureBackgroundBlack"
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "select",
+      "names": [
+        "2023_08_07_164049_1.ARW"
+      ]
+    },
+    {
+      "step": "wait",
+      "ms": 600
+    },
+    {
+      "step": "command",
+      "id": "viewFile"
+    },
+    {
+      "step": "wait",
+      "ms": 6000
+    },
+    {
+      "step": "windowShot",
+      "name": "viewer-raw-before"
+    },
+    {
+      "step": "command",
+      "id": "viewerUseSavedEdits"
+    },
+    {
+      "step": "wait",
+      "ms": 8000
+    },
+    {
+      "step": "windowShot",
+      "name": "viewer-raw-edits"
+    }
+  ],
+  "split": [
+    {
+      "before": "viewer-raw-before",
+      "after": "viewer-raw-edits",
+      "name": "viewer-raw-split"
+    }
+  ]
+}

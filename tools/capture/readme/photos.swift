@@ -9,6 +9,16 @@
 // Extra modes used by scripts/readme-screenshots.sh for individual scenes:
 //   --burst <dest-folder> <src-folder>   copy every .jpg in <src-folder> into <dest-folder> with consecutive-second EXIF
 //   --tag <tag-name> <file...>           attach a macOS Finder tag to each given file
+//   --place <dest-folder> <src-folder>   copy every .jpg in <src-folder> into <dest-folder> with the camera details,
+//                                        and the focus point, its details.json gives it (tools/capture/help/photos)
+//   --rating <stars> <picture...>        write an XMP sidecar beside each picture with that rating (-1 is rejected), as
+//                                        Lightroom, Capture One and Bridge write one
+//   --split [--stacked] [--at <share>] <before.png> <after.png> <out.png> [<first label> <second label>]
+//                                        two shots of one window put together: the window as in <after>, its picture
+//                                        the left half of <before>'s and the right half of <after>'s (with --stacked,
+//                                        the top half and the bottom half), with a divider and the labels ("Before"
+//                                        and "After" at first) over each half; --at puts the divider that far across
+//                                        (or down) the picture, the middle (0.5) at first
 import AppKit
 import ImageIO
 
@@ -145,23 +155,27 @@ func cameraDetails(_ index: Int, taken: Date) -> [CFString: Any] {
 func exifProperties(
     camera: (String, String, String),
     exposure: (time: Double, fNumber: Double, iso: Int, focal: Double),
-    taken: Date
+    taken: Date,
+    subjectArea: [Int]? = nil
 ) -> [CFString: Any] {
     let stamp = DateFormatter()
     stamp.locale = Locale(identifier: "en_US_POSIX")
     stamp.dateFormat = "yyyy:MM:dd HH:mm:ss"
     let when = stamp.string(from: taken)
+    var exif: [CFString: Any] = [
+        kCGImagePropertyExifExposureTime: exposure.time, kCGImagePropertyExifFNumber: exposure.fNumber,
+        kCGImagePropertyExifISOSpeedRatings: [exposure.iso], kCGImagePropertyExifFocalLength: exposure.focal,
+        kCGImagePropertyExifLensModel: camera.2, kCGImagePropertyExifDateTimeOriginal: when,
+        kCGImagePropertyExifDateTimeDigitized: when, kCGImagePropertyExifExposureProgram: 3,
+    ]
+    // Where the camera focused, as EXIF's SubjectArea gives it: the middle, width and height of a box in the pixels.
+    if let subjectArea { exif[kCGImagePropertyExifSubjectArea] = subjectArea }
     return [
         kCGImagePropertyTIFFDictionary: [
             kCGImagePropertyTIFFMake: camera.0, kCGImagePropertyTIFFModel: camera.1,
             kCGImagePropertyTIFFDateTime: when,
         ],
-        kCGImagePropertyExifDictionary: [
-            kCGImagePropertyExifExposureTime: exposure.time, kCGImagePropertyExifFNumber: exposure.fNumber,
-            kCGImagePropertyExifISOSpeedRatings: [exposure.iso], kCGImagePropertyExifFocalLength: exposure.focal,
-            kCGImagePropertyExifLensModel: camera.2, kCGImagePropertyExifDateTimeOriginal: when,
-            kCGImagePropertyExifDateTimeDigitized: when, kCGImagePropertyExifExposureProgram: 3,
-        ],
+        kCGImagePropertyExifDictionary: exif,
     ]
 }
 
@@ -192,6 +206,183 @@ extension Optional {
     }
 }
 
+/// What details.json says of a picture of the guide's own: the camera, lens, exposure and focus point it is given.
+struct PlacedDetails: Decodable {
+    /// The maker, the model and the lens.
+    var camera: [String]
+    /// The exposure time in seconds, the f-number, the ISO and the focal length in millimetres.
+    var exposure: [Double]
+    /// Where the camera focused: the middle, width and height of a box in the picture's pixels, as EXIF's SubjectArea.
+    var focus: [Int]?
+}
+
+/// Copies every .jpg of `source` into `destination` with the details `source`'s details.json gives it, each taken a
+/// few minutes after the one before on the morning of 2026-09-28, its date a minute after it was taken.
+func place(into destination: URL, from source: URL) throws {
+    let details = try JSONDecoder().decode(
+        [String: PlacedDetails].self, from: Data(contentsOf: source.appendingPathComponent("details.json")))
+    let names = try FileManager.default.contentsOfDirectory(atPath: source.path).filter { $0.hasSuffix(".jpg") }
+        .sorted()
+    let morning = ISO8601DateFormatter().date(from: "2026-09-28T07:12:00Z") ?? Date()
+    for (index, name) in names.enumerated() {
+        guard let about = details[name], about.camera.count == 3, about.exposure.count == 4 else {
+            throw CocoaError(
+                .fileReadCorruptFile, userInfo: [NSFilePathErrorKey: "details.json has nothing of \(name)"])
+        }
+        let taken = morning.addingTimeInterval(Double(index * 7) * 60)
+        let exposure = (
+            time: about.exposure[0], fNumber: about.exposure[1], iso: Int(about.exposure[2]), focal: about.exposure[3]
+        )
+        let data = try withProperties(
+            source.appendingPathComponent(name),
+            properties: exifProperties(
+                camera: (about.camera[0], about.camera[1], about.camera[2]), exposure: exposure, taken: taken,
+                subjectArea: about.focus))
+        let target = destination.appendingPathComponent(name)
+        try data.write(to: target)
+        try FileManager.default.setAttributes(
+            [.modificationDate: taken.addingTimeInterval(60)], ofItemAtPath: target.path)
+    }
+}
+
+/// Writes `picture`'s sidecar, of its name with .xmp, rating it `stars` (-1 is rejected), with the picture's date.
+func writeRating(_ stars: Int, beside picture: URL) throws {
+    let packet = """
+        <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+        <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="\(stars)"/>
+        </rdf:RDF></x:xmpmeta>
+
+        """
+    let sidecar = picture.deletingPathExtension().appendingPathExtension("xmp")
+    try Data(packet.utf8).write(to: sidecar)
+    let date = try FileManager.default.attributesOfItem(atPath: picture.path)[.modificationDate]
+    try FileManager.default.setAttributes([.modificationDate: date as Any], ofItemAtPath: sidecar.path)
+}
+
+/// The picture's rectangle in two shots of one window, in pixels from the top left: where they differ across much of a
+/// row and much of a column, which the window around it (the same in both but for a badge or a button) never does.
+func pictureRect(_ before: NSBitmapImageRep, _ after: NSBitmapImageRep) -> CGRect? {
+    let (width, height) = (after.pixelsWide, after.pixelsHigh)
+    guard before.pixelsWide == width, before.pixelsHigh == height else { return nil }
+    func differs(_ x: Int, _ y: Int) -> Bool {
+        guard let a = before.colorAt(x: x, y: y), let b = after.colorAt(x: x, y: y) else { return false }
+        return abs(a.redComponent - b.redComponent) + abs(a.greenComponent - b.greenComponent)
+            + abs(a.blueComponent - b.blueComponent) > 0.02
+    }
+    // Every fourth pixel is enough to find the edges, at a quarter of the time.
+    let step = 4
+    var rows: [Int] = []
+    for y in stride(from: 0, to: height, by: step) {
+        let count = stride(from: 0, to: width, by: step).filter { differs($0, y) }.count
+        if Double(count) > Double(width / step) * 0.15 { rows.append(y) }
+    }
+    var columns: [Int] = []
+    for x in stride(from: 0, to: width, by: step) {
+        let count = stride(from: 0, to: height, by: step).filter { differs(x, $0) }.count
+        if Double(count) > Double(height / step) * 0.15 { columns.append(x) }
+    }
+    guard let top = rows.first, let bottom = rows.last, let left = columns.first, let right = columns.last else {
+        return nil
+    }
+    return CGRect(x: left, y: top, width: right - left + step, height: bottom - top + step)
+}
+
+/// `after` with the left half of its picture taken from `before` (`stacked`, the top half), a divider between the
+/// halves with a handle on it, and `labels` over each half, written as a PNG to `out`. `at`: how far across (stacked,
+/// down) the picture the divider goes.
+func split(
+    before beforeFile: URL, after afterFile: URL, to out: URL, labels: (String, String), stacked: Bool, at: Double = 0.5
+) throws {
+    guard let before = NSBitmapImageRep(data: try Data(contentsOf: beforeFile)),
+        let after = NSBitmapImageRep(data: try Data(contentsOf: afterFile))
+    else { throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: afterFile.path]) }
+    guard let rect = pictureRect(before, after) else {
+        throw CocoaError(.fileReadCorruptFile, userInfo: [NSFilePathErrorKey: "the two shots show no picture apart"])
+    }
+    let (width, height) = (after.pixelsWide, after.pixelsHigh)
+    guard
+        let base = NSBitmapImageRep(
+            bitmapDataPlanes: nil, pixelsWide: width, pixelsHigh: height, bitsPerSample: 8, samplesPerPixel: 4,
+            hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
+        let context = NSGraphicsContext(bitmapImageRep: base)
+    else { throw CocoaError(.fileWriteUnknown) }
+    // Drawn in pixels, from the bottom left as AppKit draws.
+    let whole = NSRect(x: 0, y: 0, width: width, height: height)
+    let picture = NSRect(x: rect.minX, y: CGFloat(height) - rect.maxY, width: rect.width, height: rect.height)
+    // Side by side, the before is the picture's left half; stacked, its top half (the higher y, drawn from the bottom).
+    let middle = (stacked ? picture.maxY - picture.height * at : picture.minX + picture.width * at).rounded()
+    let beforeHalf =
+        stacked
+        ? NSRect(x: picture.minX, y: middle, width: picture.width, height: picture.maxY - middle)
+        : NSRect(x: picture.minX, y: picture.minY, width: middle - picture.minX, height: picture.height)
+    NSGraphicsContext.saveGraphicsState()
+    NSGraphicsContext.current = context
+    after.draw(in: whole)
+    NSGraphicsContext.saveGraphicsState()
+    beforeHalf.clip()
+    before.draw(in: whole)
+    NSGraphicsContext.restoreGraphicsState()
+    // The divider and its round handle, as the guide's own before-and-after draws them.
+    let scale = 2.0
+    NSColor.white.setFill()
+    (stacked
+        ? NSRect(x: picture.minX, y: middle - scale, width: picture.width, height: scale * 2)
+        : NSRect(x: middle - scale, y: picture.minY, width: scale * 2, height: picture.height)).fill()
+    // The handle low on the divider, clear of the subject a photo has in its middle.
+    let center =
+        stacked
+        ? NSPoint(x: picture.minX + picture.width * 0.25, y: middle)
+        : NSPoint(x: middle, y: picture.minY + picture.height * 0.25)
+    let handle = NSRect(x: center.x - 18 * scale, y: center.y - 18 * scale, width: 36 * scale, height: 36 * scale)
+    let shadow = NSShadow()
+    shadow.shadowColor = NSColor.black.withAlphaComponent(0.35)
+    shadow.shadowBlurRadius = 6 * scale
+    NSGraphicsContext.saveGraphicsState()
+    shadow.set()
+    NSBezierPath(ovalIn: handle).fill()
+    NSGraphicsContext.restoreGraphicsState()
+    let arrows = NSBezierPath()
+    for side in [-1.0, 1.0] {
+        // Chevrons pointing along the way the divider moves: left and right, or up and down.
+        if stacked {
+            let tip = NSPoint(x: handle.midX, y: handle.midY + side * 11 * scale)
+            arrows.move(to: NSPoint(x: tip.x - 6 * scale, y: tip.y - side * 6 * scale))
+            arrows.line(to: tip)
+            arrows.line(to: NSPoint(x: tip.x + 6 * scale, y: tip.y - side * 6 * scale))
+        } else {
+            let tip = NSPoint(x: handle.midX + side * 11 * scale, y: handle.midY)
+            arrows.move(to: NSPoint(x: tip.x - side * 6 * scale, y: tip.y + 6 * scale))
+            arrows.line(to: tip)
+            arrows.line(to: NSPoint(x: tip.x - side * 6 * scale, y: tip.y - 6 * scale))
+        }
+    }
+    arrows.lineWidth = 2.5 * scale
+    arrows.lineCapStyle = .round
+    arrows.lineJoinStyle = .round
+    NSColor(white: 0.25, alpha: 1).setStroke()
+    arrows.stroke()
+    // The labels, on dark pills: at the picture's top corners side by side; stacked, at the top left of each half.
+    let attributes: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 15 * scale, weight: .semibold), .foregroundColor: NSColor.white,
+    ]
+    for (text, leftSide) in [(labels.0, true), (labels.1, false)] {
+        let string = text as NSString
+        let size = string.size(withAttributes: attributes)
+        let top = stacked && !leftSide ? middle - 2 * scale : picture.maxY
+        let pill = NSRect(
+            x: leftSide || stacked
+                ? picture.minX + 16 * scale : picture.maxX - 16 * scale - size.width - 24 * scale,
+            y: top - 16 * scale - size.height - 12 * scale, width: size.width + 24 * scale,
+            height: size.height + 12 * scale)
+        NSColor.black.withAlphaComponent(0.55).setFill()
+        NSBezierPath(roundedRect: pill, xRadius: pill.height / 2, yRadius: pill.height / 2).fill()
+        string.draw(at: NSPoint(x: pill.minX + 12 * scale, y: pill.minY + 6 * scale), withAttributes: attributes)
+    }
+    NSGraphicsContext.restoreGraphicsState()
+    guard let data = base.representation(using: .png, properties: [:]) else { throw CocoaError(.fileWriteUnknown) }
+    try data.write(to: out)
+}
+
 let args = Array(CommandLine.arguments.dropFirst())
 if args.first == "--tag" {
     let tagName = args[1]
@@ -206,6 +397,24 @@ if args.first == "--tag" {
         let url = URL(fileURLWithPath: path)
         try (url as NSURL).setResourceValue([] as [String], forKey: .tagNamesKey)
     }
+} else if args.first == "--place" {
+    try place(into: URL(fileURLWithPath: args[1]), from: URL(fileURLWithPath: args[2]))
+} else if args.first == "--rating" {
+    guard let stars = Int(args[1]), (-1...5).contains(stars) else { fatalError("--rating takes -1 to 5") }
+    for path in args.dropFirst(2) { try writeRating(stars, beside: URL(fileURLWithPath: path)) }
+} else if args.first == "--split" {
+    var rest = Array(args.dropFirst())
+    let stacked = rest.contains("--stacked")
+    rest.removeAll { $0 == "--stacked" }
+    var at = 0.5
+    if let index = rest.firstIndex(of: "--at"), index + 1 < rest.count, let share = Double(rest[index + 1]) {
+        at = min(max(share, 0.05), 0.95)
+        rest.removeSubrange(index...(index + 1))
+    }
+    let labels = rest.count >= 5 ? (rest[3], rest[4]) : ("Before", "After")
+    try split(
+        before: URL(fileURLWithPath: rest[0]), after: URL(fileURLWithPath: rest[1]), to: URL(fileURLWithPath: rest[2]),
+        labels: labels, stacked: stacked, at: at)
 } else if args.first == "--burst" {
     let dest = URL(fileURLWithPath: args[1])
     let src = URL(fileURLWithPath: args[2])
