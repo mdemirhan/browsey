@@ -559,9 +559,7 @@ extension MainWindowController {
             viewer.filmstrip.look = pane.content.viewerFilmstrip
             viewer.lookSeveral()
         }
-        // The filmstrip's size and captions, the Viewer's own as the pane or the folder's view keeps them; its edge
-        // dragged, the strip shows each size as it goes, and the pane keeps the one let go at.
-        viewer.filmstrip.look = pane.content.viewerFilmstrip
+        // Its edge dragged, the strip shows each size as it goes, and the pane keeps the one let go at.
         viewer.filmstrip.onResize = { [weak pane] size, done in
             guard let content = pane?.content else { return }
             // The size said in the status bar as it goes, as a view's size is while its slider moves.
@@ -708,6 +706,9 @@ extension MainWindowController {
         viewer.opensForEditing = pane.viewerDefaults.editing
         viewer.readFile = readViewerFile
         viewer.pictureBackground = pane.content.pictureBackground
+        // The filmstrip's size and captions, the Viewer's own as the pane or the folder's view keeps them: changed
+        // while a kept Viewer was away (a folder's view, a tab view), it comes back with them.
+        viewer.filmstrip.look = pane.content.viewerFilmstrip
         viewer.showsNextAfterTagKey = preferences.selectNextAfterTagKey
         viewer.pictures.memory = preferences.memoryForSpeed
         pane.viewer = viewer

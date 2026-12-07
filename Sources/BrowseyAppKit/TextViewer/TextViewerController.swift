@@ -2558,6 +2558,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         cardIfMade?.background = pictureBackground
         updateFilmstripShown()
         updateChromeLook()
+        filmstrip.themeChanged()
         coloring.theme = theme
         if !previewScroll.isHidden { renderPreview() }
         refreshChrome()

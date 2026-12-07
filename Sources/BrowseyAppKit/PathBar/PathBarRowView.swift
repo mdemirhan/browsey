@@ -30,6 +30,12 @@ final class PathBarRowView: NSView {
             sizeLabel.isHidden = showsFile || sizeLabel.isHidden
             folderViewButton.isHidden = folderViewMark == nil || isEditing
             fileStatusLabel.isHidden = !showsFile
+            // A note said over a file goes with it: no file's status shows, so none comes back over the next file.
+            if !showsFile {
+                fileNoteHide?.cancel()
+                fileNoteHide = nil
+                fileNote = nil
+            }
             fileStatusLabel.stringValue = fileNote ?? fileStatus ?? ""
             needsLayout = true
         }

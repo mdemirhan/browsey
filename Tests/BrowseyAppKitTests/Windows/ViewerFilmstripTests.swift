@@ -93,6 +93,12 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsIcons)
             tab.perform(.viewAsViewer)
             #expect(try #require(pane.viewer).filmstrip.look.size == 96)
+            // Changed while the Viewer was away (as a folder's view or a tab view changes it), the kept Viewer comes
+            // back with the change.
+            tab.perform(.viewAsIcons)
+            pane.content.viewerFilmstripChanged(FilmstripLook(size: 120, caption: .twoLines))
+            tab.perform(.viewAsViewer)
+            #expect(try #require(pane.viewer).filmstrip.look == FilmstripLook(size: 120, caption: .twoLines))
         }
 
         // A folder's view that keeps the Filmstrip line takes a change made there, on screen until Save.

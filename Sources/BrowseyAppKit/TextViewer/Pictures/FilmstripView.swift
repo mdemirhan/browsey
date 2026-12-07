@@ -171,6 +171,9 @@ final class FilmstripView: NSView {
     /// What is cut or copied changed: the places on screen are drawn again with their marks.
     func clipboardMarksChanged() { strip.needsDisplay = true }
 
+    /// The app's theme or accent changed: the names and the selection's pills, drawn in their colors, are drawn again.
+    func themeChanged() { strip.needsDisplay = true }
+
     /// Where an item cut or copied shows its badge in `place`: its bottom right corner, the tags having the top right.
     static func clipboardBadge(in place: NSRect) -> NSRect {
         let side = clipboardBadgeSide
@@ -618,7 +621,10 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
                 [weak self] picture in
                 guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
-                let standIn = (self.standIns.remove(item.path) != nil) || (self.outdated.remove(item.path) != nil)
+                // Both let go of: a stand-in can be outdated too, its strip resized while its own was made.
+                let wasStandIn = self.standIns.remove(item.path) != nil
+                let wasOutdated = self.outdated.remove(item.path) != nil
+                let standIn = wasStandIn || wasOutdated
                 guard let picture else {
                     // None of the strip's own: a stand-in drawn meanwhile goes, for the kind's icon.
                     if standIn {
@@ -714,7 +720,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         let accent = NSColor.controlAccentColor
         for index in shownRange {
             let place = rect(of: index)
-            guard place.intersects(dirtyRect) else { continue }
+            // With its name below and its pill, which reach past the place.
+            guard takesPresses(index).intersects(dirtyRect) else { continue }
             let item = items[index]
             let drop = dropMark.flatMap { $0.index == index ? $0.state : nil }
             if let drop {

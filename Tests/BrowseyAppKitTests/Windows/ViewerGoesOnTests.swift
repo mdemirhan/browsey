@@ -230,6 +230,26 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
         }
 
+        // With the setting on, the folder on screen renamed is the same folder still: the pane follows it in the Viewer.
+        @Test func theSettingKeepsTheViewerWhenItsFolderIsRenamed() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = true }
+            let alpha = real(harness, "Alpha")
+            tab.go(to: alpha)
+            #expect(await arrive(tab, at: alpha))
+            pane.content.select(paths: [real(harness, "Alpha/a.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(pane.content.mode == .viewer)
+            let renamed = real(harness, "Alpha Renamed")
+            try FileManager.default.moveItem(atPath: alpha, toPath: renamed)
+            pane.followOnScreen([PathMove(from: alpha, to: renamed)])
+            #expect(await arrive(tab, at: renamed))
+            #expect(pane.content.mode == .viewer && pane.viewMode == .viewer)
+        }
+
         // With the setting on, a file sent to the other pane is still shown there in its Viewer view.
         @Test func theSettingKeepsTheViewerForAFileShownInItsFolder() async throws {
             let harness = try ExplorerHarness.windowless()

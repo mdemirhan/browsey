@@ -1270,8 +1270,10 @@ final class BrowserPane {
         if !followedHere, opensAnotherFolder { followedTo = nil }
         followingTo = nil
         // Settings → General ▸ Leave the Viewer when going to another folder: every folder gone to shows as if the
-        // Viewer was left there, but where a file is shown in its folder.
-        let leavesViewer = viewerWasShown && !showsFileHere && tab.preferences.leavesViewerInAnotherFolder
+        // Viewer was left there, but where a file is shown in its folder; only where something sent the pane there,
+        // not following its folder renamed or moved, or the disk (a folder gone, a disk ejected).
+        let leavesViewer =
+            viewerWasShown && !showsFileHere && cause == .command && tab.preferences.leavesViewerInAnotherFolder
         // Nothing to show where neither the folder left nor this one has a view: the common case does no more work.
         if opensAnotherFolder, folderView != nil || view != nil || leavesViewer {
             folderView = view
