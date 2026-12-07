@@ -146,6 +146,29 @@ struct UndoMergeTests {
         }
     }
 
+    // A folder whose access rules keep even its owner from changing its attributes: made again, it gets its date back
+    // all the same, as the rules go on after it, and nothing is said lost.
+    @Test func putsTheDateBackOnAFolderMadeAgainWhoseRulesKeepItsAttributesFromChanging() async throws {
+        try await withUndoFolder { root, trashDir in
+            let (src, dst) = try folders(root, source: ["a.txt"], destination: ["old.txt"])
+            try NativeFS.utimes("\(src)/F", atimeMs: 1_600_000_000_000, mtimeMs: 1_600_000_000_000)
+            try addAccessRule("\(src)/F", "everyone deny writeattr")
+            let acl = try #require(try NativeFS.getAcl("\(src)/F"))
+            let t = UndoTest(root: root, trashDir: trashDir)
+            try await t.paste(.cut, ["\(src)/F"], into: dst)
+            #expect(!UndoDisk.exists("\(src)/F"))
+
+            let undone = try await t.undo()
+
+            #expect(undone.status == .completed)
+            #expect(UndoDisk.names("\(src)/F") == ["a.txt"])
+            #expect(Disk.lstat("\(src)/F")?.mtimeMs == 1_600_000_000_000)
+            #expect(try NativeFS.getAcl("\(src)/F") == acl)
+            #expect(items(undone).allSatisfy { $0.error == nil })
+            await t.shutDown()
+        }
+    }
+
     // An empty folder merged into one of its name by a move is only removed: Undo makes it again, Redo removes it.
     @Test func makesAnEmptyFolderAMergingMoveRemovedAgain() async throws {
         try await withUndoFolder { root, trashDir in

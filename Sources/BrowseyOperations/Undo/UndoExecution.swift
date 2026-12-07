@@ -1020,14 +1020,16 @@ public enum UndoExecution {
         guard let stats = try? fileSystem.lstat(made.path), stats.isDirectory,
             made.id == nil || itemIdOf(stats) == made.id
         else { return true }
+        // The access rules go on after the mode and date: a rule that denies the owner a change of attributes would
+        // otherwise keep the date from being put back. The flags go last, as a locked folder takes no change at all.
         var restored = true
-        if let acl = attributes.acl {
-            restored = (try? fileSystem.setAcl(made.path, acl)) != nil && restored
-        }
         restored = (try? FolderMetadata.preserveMode(made.path, attributes.mode, fileSystem.chmod)) != nil && restored
         restored =
             (try? FolderMetadata.preserveTimestamps(made.path, attributes.mtimeMs, fileSystem.utimes)) != nil
             && restored
+        if let acl = attributes.acl {
+            restored = (try? fileSystem.setAcl(made.path, acl)) != nil && restored
+        }
         if let flags = attributes.flags, flags != 0 {
             restored = (try? fileSystem.setFlags(made.path, flags)) != nil && restored
         }
@@ -1093,7 +1095,18 @@ public enum UndoExecution {
         return (gone, doneItem(folder.path, nil, nil))
     }
 
-    // MARK: Tags
+    // MARK: Tags and permissions
+
+    /// Before item `index` of a step that sets one item after another (tags, permissions): the progress moves to it,
+    /// with the step's items done so far counted, so a step of thousands of items moves as it goes (its first item is
+    /// told with the step itself); then whether a Stop ends the step there, the items from it on left as they are for
+    /// the next try.
+    private static func itemStopsHere(_ index: Int, _ path: String, _ doneSoFar: Int, _ context: RunContext) -> Bool {
+        if index > 0 {
+            context.options.onStepStart?(path, context.completedCount + doneSoFar)
+        }
+        return context.options.signal.isStopped
+    }
 
     /// `setTagsBack`: each item given the tags it had (`after`, as the reversed step holds it) where it still has the
     /// ones it was left with (`before`); one whose tags were changed since is left as it is. What is done is what the
@@ -1105,7 +1118,13 @@ public enum UndoExecution {
         var done: [TagsUndoItem] = []
         var leftover: [TagsUndoItem] = []
         var allMissing = true
-        for item in planned {
+        var stopped = false
+        for (index, item) in planned.enumerated() {
+            if itemStopsHere(index, item.path, done.count, context) {
+                leftover += planned[index...].map(\.reversed)
+                stopped = true
+                break
+            }
             if let refusal = UndoPlan.checkTags(fileSystem, item, exactItems: context.options.exactItems) {
                 if refusal.retry {
                     leftover.append(item.reversed)
@@ -1133,6 +1152,9 @@ public enum UndoExecution {
             }
         }
         let produced: UndoStep? = done.isEmpty ? nil : .tags(items: done)
+        if stopped {
+            return .stopped(produced: produced, items: items, leftover: .tags(items: leftover))
+        }
         if !leftover.isEmpty {
             return .failed(produced: produced, items: items, leftover: .tags(items: leftover))
         }
@@ -1154,7 +1176,13 @@ public enum UndoExecution {
         var done: [PermissionsUndoItem] = []
         var leftover: [PermissionsUndoItem] = []
         var allMissing = true
-        for item in planned {
+        var stopped = false
+        for (index, item) in planned.enumerated() {
+            if itemStopsHere(index, item.path, done.count, context) {
+                leftover += planned[index...].map(\.reversed)
+                stopped = true
+                break
+            }
             // Told by its own path both ways: nothing moved, so the item isn't taken for one that went away.
             if let refusal = UndoPlan.checkPermissions(fileSystem, item, exactItems: context.options.exactItems) {
                 if refusal.retry {
@@ -1186,6 +1214,9 @@ public enum UndoExecution {
             }
         }
         let produced: UndoStep? = done.isEmpty ? nil : .permissions(items: done)
+        if stopped {
+            return .stopped(produced: produced, items: items, leftover: .permissions(items: leftover))
+        }
         if !leftover.isEmpty {
             return .failed(produced: produced, items: items, leftover: .permissions(items: leftover))
         }
