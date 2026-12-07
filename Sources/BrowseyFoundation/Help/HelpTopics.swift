@@ -821,7 +821,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tag keys",
                             description:
-                                "{tagKey1} to {tagKey5} add a tag with one press; {removeAllTags} takes them off. Change them in Settings → Shortcuts → Tags."
+                                "{tagKey1} to {tagKey5} put a tag on with one press, and {removeAllTags} takes them all off. Settings → Shortcuts → Tags changes them, and gives each a key for the viewer alone."
                         ),
                         HelpRow(
                             label: "On to the next",
@@ -1251,7 +1251,7 @@ extension HelpContent {
             "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"),
         HelpShortcutItem(
             group: .photos, .command(.viewerUseSavedEdits),
-            "Show RAWs with the edits Lightroom, Camera Raw or Capture One saved for them, in this pane"),
+            "Show RAWs with the edits saved in Lightroom, Camera Raw or Capture One"),
         HelpShortcutItem(
             group: .photos, .command(.viewerAutoAdjust),
             "Adjust the RAWs that have no saved edits automatically, in this pane"),

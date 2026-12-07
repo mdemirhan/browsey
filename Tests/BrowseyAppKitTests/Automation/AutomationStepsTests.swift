@@ -138,7 +138,7 @@
                         case .expectSheet(let name):
                             #expect(elements.identifiers[name] != nil, "\(scene) names \"\(name)\"")
                         case .command(let id):
-                            #expect(AutomationCommands.supported.contains(id), "\(scene) runs \"\(id)\"")
+                            #expect(AutomationCommands.runs(id), "\(scene) runs \"\(id)\"")
                         case .windowShot(let name), .marqueeShot(_, _, let name):
                             #expect(pictures[name] == nil, "\(scene) and \(pictures[name] ?? "") both take \(name)")
                             pictures[name] = scene

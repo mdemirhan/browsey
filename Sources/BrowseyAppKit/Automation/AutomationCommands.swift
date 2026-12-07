@@ -57,6 +57,13 @@
         /// The ids `run` carries out: every command but the zoom ones.
         static let supported: Set<String> = all.subtracting(leftToTheSystem)
 
+        /// Whether `run` carries out `id`: one of the window's commands it supports, or a command the window's keys run
+        /// (the viewer's tools among them), as the command palette runs it.
+        static func runs(_ id: String) -> Bool {
+            supported.contains(id)
+                || (!all.contains(id) && ShortcutCommandID(rawValue: id) != nil && AppCommand(rawValue: id) == nil)
+        }
+
         /// Carries out a command through the window's own command handler, as the menu bar reaches it. Keyboard
         /// Shortcuts opens the Help window, as the menu does; Browsey Help, the guide on the web, is only reported.
         static func run(_ id: String, controller: MainWindowController, window: NSWindow) -> AutomationRunner.Outcome {

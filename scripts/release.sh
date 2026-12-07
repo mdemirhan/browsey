@@ -186,10 +186,10 @@ if [[ -n "${LATEST_ON_GITHUB}" && "${GH_READY}" == 1 ]]; then
         if [[ "${ANSWER}" == true ]]; then LATEST_STATE=draft; else LATEST_STATE=published; fi
     elif grep -iq "release not found" <<<"${ANSWER}"; then
         LATEST_STATE=missing
-        # The releases up to 2.3.1, under the app's old name, came with the repository's copy as tags; their GitHub
-        # releases are in the old repository (docs/decisions.md, "The app is called Browsey"), so they are out.
-        IFS=. read -r last_major last_minor last_patch <<<"${LATEST_ON_GITHUB}"
-        if ((last_major < 2 || (last_major == 2 && (last_minor < 3 || (last_minor == 3 && last_patch <= 1))))); then
+        # The releases made under the app's old name, up to 2.3.1, came with the repository's copy as tags: tags of
+        # commits before the rename. Their GitHub releases are in the old repository (docs/decisions.md, "The app is
+        # called Browsey"), so they are out.
+        if git merge-base --is-ancestor "${LATEST_TAG}" cb6847278a7fd1879dfa405061e9eace0bf70dac 2>/dev/null; then
             LATEST_STATE=published
         fi
     else
