@@ -278,7 +278,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewFile())
             let viewer = try #require(tab.viewerInView)
             #expect(await waitUntil { viewer.showsPicture })
-            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(tab.stepFile(by: 1))
             #expect(await waitUntil { viewer.path == real(harness, "p2.jpg") && viewer.showsPicture })
             #expect(viewer.pdfViewIfMade == nil && viewer.mediaViewIfMade == nil && viewer.cardIfMade == nil)
             #expect(viewer.findBarIfMade == nil)

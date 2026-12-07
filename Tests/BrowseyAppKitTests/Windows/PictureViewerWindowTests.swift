@@ -1190,7 +1190,7 @@ extension ExplorerWindowlessTests {
             try press("c", 8, in: tab)
             #expect(await waitUntil { viewer.isComparing })
             #expect(tab.viewerSelectAll(in: pane) == .items)
-            #expect(tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(tab.selectAllInViewer(of: pane))
             #expect(pane.content.selection.paths.count == pane.content.entries.count)
             #expect(viewer.settings.pictureTools.pointer == .selectArea && !viewer.pictures.hasAreaSelected)
             // Two pictures shown together: every item too.
@@ -2265,7 +2265,7 @@ extension ExplorerWindowlessTests {
             // From the last file, the one before it shows: the steps don't go round to the first.
             let files = tab.viewerStrip(of: tab.activePane).files
             let (last, beforeLast) = (try #require(files.last), files[files.count - 2])
-            while tab.stepFile(by: 1, beeps: false) {}
+            while tab.stepFile(by: 1) {}
             #expect(await waitUntil { viewer.path == last })
             tab.perform(.trashSelection)
             #expect(await waitUntil { viewer.path == beforeLast }, "\(viewer.path ?? "")")
@@ -3117,7 +3117,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { slot.isReadingText })
             #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing)
             #expect(tab.menuState.disabledCommands.contains(.editSelectAll))
-            #expect(!tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(!tab.selectAllInViewer(of: pane))
             #expect(viewer.settings.pictureTools.pointer == .liveText && !slot.panel.area.isActive)
             gate.isOpen = true
             #expect(await waitUntil { slot.pictureText != nil })

@@ -1875,10 +1875,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             return true
         }
         // ⇧→ and ⇧←: the selection grows or shrinks by one item at each press, held down too, as ← and → step, the
-        // items shown with it; at an end the key beeps. Over text being edited they go on to the text.
+        // items shown with it; at an end the key does nothing, quietly, as ← and →. Over text being edited they go on
+        // to the text.
         if let command, Self.extendSelectionCommands.contains(command) {
             guard hasKeyboard, !keyStaysWithText(event), pictureCommandApplies(command) else { return false }
-            if !runPictureCommand(command), !event.isARepeat { NSSound.beep() }
+            runPictureCommand(command)
             return true
         }
         // The picture's tools, for every file: a tool that doesn't apply beeps.

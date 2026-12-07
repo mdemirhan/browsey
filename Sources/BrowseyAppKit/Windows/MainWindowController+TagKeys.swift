@@ -127,8 +127,8 @@ extension MainWindowController {
             // The Viewer view steps on, as → does; Compare's candidate through the pictures, past the select.
             guard viewerOfView(in: pane) === viewer, viewer.timesPutAway == target.viewerPutAway else { return false }
             // Nothing to step to after it (Compare's last picture, a text after it): the one before, where asked.
-            if target.after != nil, stepFile(by: 1, beeps: false) { return true }
-            return orBefore || target.after == nil ? stepFile(by: -1, beeps: false) : false
+            if target.after != nil, stepFile(by: 1) { return true }
+            return orBefore || target.after == nil ? stepFile(by: -1) : false
         } else if pane.content.position(of: next) != nil {
             pane.content.select(paths: [next])
             return true

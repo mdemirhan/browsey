@@ -125,10 +125,8 @@ extension TextViewerController {
         default:
             return false
         }
-        guard let next else {
-            NSSound.beep()
-            return true
-        }
+        // Past the first or the last, or the row above or below none: nothing, quietly, as a list's arrows at its ends.
+        guard let next else { return true }
         onSeveralLead(next)
         return true
     }

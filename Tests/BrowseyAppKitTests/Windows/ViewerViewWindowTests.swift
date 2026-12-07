@@ -65,7 +65,7 @@ extension ExplorerWindowlessTests {
             let viewer = try viewer(tab)
             #expect(!viewer.follows && viewer.path == real(harness, "p2.jpg"))
             #expect(pane.navigationHistory == history, "no step of Back")
-            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(tab.stepFile(by: 1))
             #expect(await waitUntil { viewer.path == real(harness, "p3.jpg") })
             #expect(pane.content.selection.paths == [real(harness, "p3.jpg")])
             #expect(await tab.closeViewer(in: pane))
@@ -88,7 +88,7 @@ extension ExplorerWindowlessTests {
             let viewer = try viewer(tab)
             #expect(await waitUntil { viewer.showsNothing && viewer.messageTitle == "No Selection" })
             #expect(pane.content.selection.isEmpty && viewer.path == nil)
-            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(tab.stepFile(by: 1))
             #expect(await waitUntil { pane.content.selection.paths == [real(harness, "Alpha")] })
             #expect(await waitUntil { viewer.shownCard == .folder })
             let checked = ApplicationMenu.itemStates(tab.menuState, window: .init(explorerFocused: true))
@@ -185,16 +185,16 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsViewer)
             let viewer = try viewer(tab)
             #expect(await waitUntil { viewer.shownCard == .folder })
-            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(tab.stepFile(by: 1))
             #expect(pane.content.selection.paths == [real(harness, "note.txt")])
             #expect(await waitUntil { viewer.path == real(harness, "note.txt") })
-            #expect(tab.stepFile(by: -1, beeps: false), "back to the folder before")
+            #expect(tab.stepFile(by: -1), "back to the folder before")
             #expect(pane.content.selection.paths == [real(harness, "Gamma")])
             #expect(await waitUntil { viewer.shownCard == .folder })
-            #expect(tab.stepFile(by: 1, toEnd: true, beeps: false))
+            #expect(tab.stepFile(by: 1, toEnd: true))
             #expect(pane.content.selection.paths == [real(harness, "t.txt")])
             #expect(!tab.canStepFile(by: 1))
-            #expect(tab.stepFile(by: -1, toEnd: true, beeps: false))
+            #expect(tab.stepFile(by: -1, toEnd: true))
             #expect(pane.content.selection.paths == [real(harness, "Alpha")])
             #expect(!tab.canStepFile(by: -1))
             pane.content.select(paths: [real(harness, "note.txt")])
@@ -218,13 +218,13 @@ extension ExplorerWindowlessTests {
             #expect(viewer.path == real(harness, "t.txt"), "the lead, the last selected")
             #expect(viewer.positionIsOfSelection && viewer.position.map { $0.index == 3 && $0.count == 4 } == true)
             #expect(viewer.filmstrip.members.count == 3, "the rest of the selection ringed")
-            #expect(!tab.stepFile(by: 1, beeps: false), "the last selected")
+            #expect(!tab.stepFile(by: 1), "the last selected")
             for name in ["p3.jpg", "p1.jpg", "Alpha"] {
-                #expect(tab.stepFile(by: -1, beeps: false))
+                #expect(tab.stepFile(by: -1))
                 #expect(
                     pane.content.selection.paths == chosen && pane.content.selection.leadPath == real(harness, name))
             }
-            #expect(!tab.stepFile(by: -1, beeps: false), "the first selected")
+            #expect(!tab.stepFile(by: -1), "the first selected")
         }
 
         // MARK: The filmstrip
@@ -277,9 +277,9 @@ extension ExplorerWindowlessTests {
             // Nothing selected in the folder opened, as in every view: the Viewer says so, and → selects its first
             // item, its folder, then the file after it.
             #expect(await waitUntil { inside.showsNothing && inside.messageTitle == "No Selection" })
-            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(tab.stepFile(by: 1))
             #expect(await waitUntil { inside.shownCard == .folder })
-            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(tab.stepFile(by: 1))
             #expect(await waitUntil { inside.path.map(NodePath.basename) == "in.txt" })
             // Back is a folder step, to the folder before, the Viewer view kept.
             tab.goBack(nil)
@@ -591,7 +591,7 @@ extension ExplorerWindowlessTests {
             tab.focusPane(pane)
             #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing && !tab.canPerform(.editSelectAll))
             #expect(tab.menuState.disabledCommands.contains(.editSelectAll))
-            #expect(!tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(!tab.selectAllInViewer(of: pane))
             #expect(try tab.keyOfDimmedItem(commandA()))
             // Held down, the window keeps taking it.
             #expect(try tab.keyOfDimmedItem(commandA(repeating: true)))
@@ -602,7 +602,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == real(harness, "t.txt") && viewer.textView.string == "words\n" })
             #expect(tab.viewerSelectAll(in: pane) == .text && tab.canPerform(.editSelectAll))
             #expect(try !tab.keyOfDimmedItem(commandA()))
-            #expect(tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(tab.selectAllInViewer(of: pane))
             #expect(viewer.textView.selectedRange() == NSRange(location: 0, length: 6))
             #expect(pane.content.selection.paths == [real(harness, "t.txt")])
             // A key held down selects once: its repeats select nothing again.
@@ -668,7 +668,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.path == real(harness, "p1.jpg") && viewer.comparePath == real(harness, "p2.jpg"))
             #expect(names(pane.content.selection.paths) == ["p1.jpg", "p2.jpg"])
             #expect(pane.content.selection.leadPath == real(harness, "p2.jpg"))
-            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(tab.stepFile(by: 1))
             #expect(await waitUntil { viewer.comparePath == real(harness, "p3.jpg") })
             #expect(names(pane.content.selection.paths) == ["p1.jpg", "p3.jpg"])
             #expect(names(tab.selectedPaths) == ["p1.jpg", "p3.jpg"])
@@ -749,10 +749,10 @@ extension ExplorerWindowlessTests {
             let viewer = try viewer(tab)
             #expect(await waitUntil { viewer.isComparing })
             #expect(viewer.path == chosen[0] && viewer.comparePath == chosen[1])
-            #expect(tab.stepFile(by: 1, beeps: false))
+            #expect(tab.stepFile(by: 1))
             #expect(await waitUntil { viewer.comparePath == chosen[2] })
             #expect(pane.content.selection.paths == chosen)
-            #expect(!tab.stepFile(by: 1, beeps: false), "the last selected picture")
+            #expect(!tab.stepFile(by: 1), "the last selected picture")
         }
 
         // Several selected show together in the Viewer, every kind (the owner, 2026-12-05): Space shows them, a
@@ -1124,13 +1124,13 @@ extension ExplorerWindowlessTests {
             viewer.setEditing(true)
             viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
             #expect(viewer.isDirty)
-            #expect(tab.stepFile(by: -1, beeps: false))
+            #expect(tab.stepFile(by: -1))
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
             #expect(await waitUntil { tab.frontAlert == nil })
             #expect(viewer.path == real(harness, "t.txt") && viewer.isDirty)
             #expect(pane.content.selection.paths == [real(harness, "t.txt")])
-            #expect(tab.stepFile(by: -1, beeps: false))
+            #expect(tab.stepFile(by: -1))
             #expect(await waitUntil { tab.frontAlert != nil })
             try #require(tab.frontAlert?.buttons.first { $0.title == "Don\u{2019}t Save" }).performClick(nil)
             #expect(await waitUntil { viewer.path == real(harness, "p5.jpg") })

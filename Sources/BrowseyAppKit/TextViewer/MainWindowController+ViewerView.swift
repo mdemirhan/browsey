@@ -503,17 +503,14 @@ extension MainWindowController {
     /// next or previous item of the list, folders too, as a list's arrows go (the owner, 2026-12-06), selected alone;
     /// with several selected, the lead moves among them, the selection kept, or with several shown among every item
     /// shown, across their pages. In Compare the candidate steps, past the select. Nothing selected, → selects the
-    /// first item and ← the last. At an end the key beeps, as a list's arrows stop at its ends. False when it didn't
-    /// step; `beeps` false for a step tried quietly.
+    /// first item and ← the last. At an end the key does nothing, quietly, as a list's arrows stop at its ends. False
+    /// when it didn't step.
     @discardableResult
-    func stepFile(by step: Int, toEnd: Bool = false, beeps: Bool = true) -> Bool {
+    func stepFile(by step: Int, toEnd: Bool = false) -> Bool {
         guard let pane = panes.first(where: { viewerOfView(in: $0) != nil && $0.viewer === commandViewer }),
-            let viewer = viewerOfView(in: pane)
+            let viewer = viewerOfView(in: pane),
+            let next = stepTarget(by: step, toEnd: toEnd, in: pane)
         else { return false }
-        guard let next = stepTarget(by: step, toEnd: toEnd, in: pane) else {
-            if beeps { NSSound.beep() }
-            return false
-        }
         viewer.lastStepForward = step > 0
         changeViewerSelection(in: pane, to: next)
         return true

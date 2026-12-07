@@ -2252,7 +2252,7 @@ extension ExplorerWindowlessTests {
             select(e, in: tab)
             #expect(await waitUntil { viewer.path == e && tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing })
             #expect(!tab.canPerform(.editSelectAll))
-            #expect(!tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(!tab.selectAllInViewer(of: pane))
             // Markdown read: all of its Preview, or of its source where it shows that.
             let m = real(harness, "m.md")
             select(m, in: tab)
@@ -2289,7 +2289,7 @@ extension ExplorerWindowlessTests {
             while ContinuousClock.now < deadline, !selectedPage {
                 // The keyboard on Quick Look's preview itself, outside its page: Select All takes it into the page.
                 if let preview = viewer.quickLook.preview { #expect(window.makeFirstResponder(preview)) }
-                if tab.viewerSelectAll(in: pane) == .text, tab.selectAllInViewer(of: pane, beeps: false) {
+                if tab.viewerSelectAll(in: pane) == .text, tab.selectAllInViewer(of: pane) {
                     selectedPage = await selected().contains("The document's words")
                 }
                 if !selectedPage { try? await Task.sleep(for: .milliseconds(100)) }
@@ -2303,13 +2303,13 @@ extension ExplorerWindowlessTests {
             select(k, in: tab)
             #expect(await waitUntil { viewer.path == k })
             #expect(tab.viewerSelectAll(in: pane) == ViewerSelectAll.nothing && !tab.canPerform(.editSelectAll))
-            #expect(!tab.selectAllInViewer(of: pane, beeps: false) && pane.content.selection.paths == [k])
+            #expect(!tab.selectAllInViewer(of: pane) && pane.content.selection.paths == [k])
             // A PDF with no text in it, as a scan has none: Select All selects nothing there, and says so.
             let b = real(harness, "b.pdf")
             select(b, in: tab)
             #expect(await waitUntil { viewer.path == b && viewer.pdfView.document != nil })
             #expect(tab.viewerSelectAll(in: pane) == .text)
-            #expect(!tab.selectAllInViewer(of: pane, beeps: false) && pane.content.selection.paths == [b])
+            #expect(!tab.selectAllInViewer(of: pane) && pane.content.selection.paths == [b])
             #expect(window.firstResponder === viewer.pdfView)
             // A sound: nothing to select.
             let s = real(harness, "s.wav")
@@ -2329,7 +2329,7 @@ extension ExplorerWindowlessTests {
                 fontSelects = tab.viewerSelectAll(in: pane) != ViewerSelectAll.nothing || tab.canPerform(.editSelectAll)
                 try? await Task.sleep(for: .milliseconds(100))
             }
-            #expect(!fontSelects && !tab.selectAllInViewer(of: pane, beeps: false))
+            #expect(!fontSelects && !tab.selectAllInViewer(of: pane))
             // RTF, which Quick Look shows as text that can't be selected: nothing to select, though Find finds in it.
             let r = real(harness, "r.rtf")
             select(r, in: tab)

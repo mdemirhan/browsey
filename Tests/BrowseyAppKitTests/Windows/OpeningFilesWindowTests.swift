@@ -210,10 +210,10 @@ extension ExplorerWindowlessTests {
                 #expect(viewer.positionIsOfSelection)
                 #expect(pane.content.selection.paths == before.paths, "the selection stays while the lead moves")
                 #expect(pane.content.selection.leadPath == path)
-                if index < selected.count - 1 { #expect(tab.stepFile(by: 1, beeps: false)) }
+                if index < selected.count - 1 { #expect(tab.stepFile(by: 1)) }
             }
-            #expect(!tab.stepFile(by: 1, beeps: false), "the steps stop at the last selected")
-            #expect(tab.stepFile(by: -1, beeps: false))
+            #expect(!tab.stepFile(by: 1), "the steps stop at the last selected")
+            #expect(tab.stepFile(by: -1))
             // Cut and Copy act on the selection, as in any view.
             #expect(tab.clipboardSourcePaths == selected)
             // The strip is the list: every item, the folder among them.

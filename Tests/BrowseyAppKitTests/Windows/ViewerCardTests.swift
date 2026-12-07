@@ -139,10 +139,10 @@ extension ExplorerWindowlessTests {
                 let place = pane.content.position(of: real(harness, name))
                 #expect(viewer.position.map { $0.index == place && $0.count == pane.content.entries.count } == true)
                 seen.append(viewer.fileName ?? "")
-                if index < files.count - 1 { #expect(tab.stepFile(by: 1, beeps: false)) }
+                if index < files.count - 1 { #expect(tab.stepFile(by: 1)) }
             }
             #expect(seen == files)
-            #expect(!tab.stepFile(by: 1, beeps: false), "the steps stop at the last file")
+            #expect(!tab.stepFile(by: 1), "the steps stop at the last file")
             // The bar shows no picture tools over a card.
             #expect(viewer.shownCard != nil && !viewer.showsPicture)
         }
