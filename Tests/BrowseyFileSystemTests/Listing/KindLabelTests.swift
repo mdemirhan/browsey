@@ -31,6 +31,21 @@ import Testing
         #expect(labeler.label(for: .file, path: "/Users/demo/Other.pdf") == "PDF document")
         #expect(asked.count == 2)
     }
+
+    // A kind given only in the type's own words, as when Spotlight doesn't answer for a moment on a busy Mac ("text"
+    // for a .txt), is this file's alone: the next file of the extension asks again and gets the system's own, which is
+    // kept.
+    @Test func aKindInTheTypesOwnWordsIsNotKeptForItsExtension() {
+        let asked = LockedCount()
+        let labeler = KindLabeler(settledDescriber: { _ in
+            asked.add()
+            return asked.count == 1 ? ("text", false) : ("Plain Text Document", true)
+        })
+        #expect(labeler.label(for: .file, path: "/Users/demo/a.txt") == "text")
+        #expect(labeler.label(for: .file, path: "/Users/demo/b.txt") == "Plain Text Document")
+        #expect(labeler.label(for: .file, path: "/Users/demo/c.txt") == "Plain Text Document")
+        #expect(asked.count == 2)
+    }
 }
 
 private final class LockedCount: @unchecked Sendable {

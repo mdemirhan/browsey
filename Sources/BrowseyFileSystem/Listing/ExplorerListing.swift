@@ -6,13 +6,27 @@ import Foundation
 /// called "MD File" and the like.
 public final class KindLabeler: @unchecked Sendable {
     public typealias Describer = @Sendable (String) -> String?
+    /// A describer that says too whether its answer stands for every file of the extension (`settled`): one that is
+    /// only the type's own words, given because the system's own kind couldn't be read just then, isn't kept.
+    typealias SettledDescriber = @Sendable (String) -> (kind: String, settled: Bool)?
 
-    private let describer: Describer?
+    private let describer: SettledDescriber?
     private let lock = NSLock()
     private var byExtension: [String: String] = [:]
 
+    /// `describer`'s every answer is kept for its extension.
     public init(describer: Describer?) {
-        self.describer = describer
+        guard let describer else {
+            self.describer = nil
+            return
+        }
+        self.describer = { path -> (kind: String, settled: Bool)? in
+            describer(path).map { (kind: $0, settled: true) }
+        }
+    }
+
+    init(settledDescriber: SettledDescriber?) {
+        self.describer = settledDescriber
     }
 
     /// The system's own kind strings (`FileKind`): one labeler for the app's life, so each search by kind and each
@@ -20,23 +34,25 @@ public final class KindLabeler: @unchecked Sendable {
     /// string per extension and content type met.
     public static let system: KindLabeler = {
         let byContentType = FileKind.ByContentType()
-        return KindLabeler(describer: { byContentType.kind(forPath: $0) })
+        return KindLabeler(settledDescriber: { byContentType.answer(forPath: $0) })
     }()
 
     /// What the system calls a file's kind, or nil.
     func describe(path: @autoclosure () -> String, fileExtension: String) -> String? {
         guard let describer else { return nil }
-        if fileExtension.isEmpty { return describer(path()) }
+        if fileExtension.isEmpty { return describer(path())?.kind }
         lock.lock()
         if let known = byExtension[fileExtension] {
             lock.unlock()
             return known
         }
         lock.unlock()
-        let described = describer(path())
-        // One file the system couldn't describe (gone, or not readable) says nothing of the others with its extension:
-        // only a kind found is kept for them, or one such file would name every file of its kind for the app's life.
-        guard let described else { return nil }
+        // One file the system couldn't describe (gone, or not readable), or described only in its type's own words
+        // because Spotlight didn't answer just then (a busy Mac), says nothing of the others with its extension: only
+        // a kind settled is kept for them, or one such file would name every file of its kind for the app's life
+        // ("text" for every .txt in place of "Plain Text Document").
+        guard let (described, settled) = describer(path()) else { return nil }
+        guard settled else { return described }
         lock.lock()
         byExtension[fileExtension] = described
         lock.unlock()

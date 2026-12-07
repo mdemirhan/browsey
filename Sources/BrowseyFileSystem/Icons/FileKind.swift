@@ -102,15 +102,26 @@ public enum FileKind {
         private var kinds: [String: String] = [:]
 
         func kind(forPath path: String) -> String? {
+            answer(forPath: path)?.kind
+        }
+
+        /// The kind, and whether it is Spotlight's own (`settled`), which every file of the type is called; one in other
+        /// words (Spotlight couldn't read the file, or didn't answer just then) is for this file alone.
+        func answer(forPath path: String) -> (kind: String, settled: Bool)? {
             guard let path = clipped(path) else { return nil }
             guard access(path, R_OK) == 0,
                 let type = try? DiskPath(path).url(isDirectory: false)
                     .resourceValues(forKeys: [.contentTypeKey]).contentType?.identifier
-            else { return FileKind.kind(forPath: path) }
-            if let known = lock.withLock({ kinds[type] }) { return known }
-            guard let spotlight = spotlightKind(ofPath: path) else { return fallbackKind(ofPath: path) }
+            else {
+                // A file it can't type: Spotlight's word for it stands as before; the type's own words don't.
+                return spotlightKind(ofPath: path).map { ($0, true) } ?? fallbackKind(ofPath: path).map { ($0, false) }
+            }
+            if let known = lock.withLock({ kinds[type] }) { return (known, true) }
+            guard let spotlight = spotlightKind(ofPath: path) else {
+                return fallbackKind(ofPath: path).map { ($0, false) }
+            }
             lock.withLock { kinds[type] = spotlight }
-            return spotlight
+            return (spotlight, true)
         }
     }
 }
