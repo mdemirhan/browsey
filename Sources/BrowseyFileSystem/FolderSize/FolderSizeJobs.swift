@@ -212,9 +212,11 @@ public final class FolderSizeJobs {
     var makeJobId: () -> String = FolderSizeJobs.randomJobId
 
     /// `homePath`: where the home folder is (tests use their own): its Trash is where deleted items go.
+    /// `pressure`: what tells it macOS is short of memory (a test's own; the app's by default).
     public init(
         native: any FolderSizeNative, homePath: String = DiskPath.home.string,
-        onSettled: ((Int?, String) -> Void)? = nil, onStored: (() -> Void)? = nil
+        onSettled: ((Int?, String) -> Void)? = nil, onStored: (() -> Void)? = nil,
+        pressure: MemoryPressure = .shared
     ) {
         self.native = native
         self.homePath = homePath
@@ -224,7 +226,15 @@ public final class FolderSizeJobs {
         self.onSettled = onSettled
         self.onStored = onStored
         FolderSizeWrites.register(self)
+        // No cap (the owner, 2026-12-07): the sizes kept go only when macOS is very short of memory, all of them, as
+        // half of them would leave folders inside a measured one without sizes all the same. A warning keeps them.
+        pressure.subscribe(self) { [weak self] level in
+            if level == .critical { self?.cache.removeAll() }
+        }
     }
+
+    /// How many folder sizes are kept.
+    var keptSizeCount: Int { cache.size }
 
     // MARK: Write interaction
 

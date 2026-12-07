@@ -115,9 +115,11 @@ private func settle() async {
 @MainActor @Suite(.serialized) struct FolderSizeJobsTests {
     private func make(
         _ native: MockNative, homePath: String = NSHomeDirectory(), onSettled: ((Int?, String) -> Void)? = nil,
-        onStored: (() -> Void)? = nil
+        onStored: (() -> Void)? = nil, pressure: MemoryPressure = MemoryPressure()
     ) -> FolderSizeJobs {
-        let jobs = FolderSizeJobs(native: native, homePath: homePath, onSettled: onSettled, onStored: onStored)
+        // A pressure of the test's own, which only it tells: the Mac's memory doesn't reach these tests.
+        let jobs = FolderSizeJobs(
+            native: native, homePath: homePath, onSettled: onSettled, onStored: onStored, pressure: pressure)
         // Ids that can't repeat: the tests that count jobs start hundreds within a millisecond, where two of
         // the app's ids (the millisecond and 24 random bits) are the same about once in 400 runs, and the
         // second job replaces the first.
@@ -280,6 +282,33 @@ private func settle() async {
         let status = jobs.getStatus(jobId: measured.jobId)
         #expect(status.status == .ready)
         #expect(status.sizeBytes == 1000)
+    }
+
+    // The sizes kept have no cap: macOS short of memory keeps them all, very short lets them all go, and a folder is
+    // measured and kept again after.
+    @Test func everySizeKeptGoesOnlyWhenMemoryIsVeryShort() async {
+        let native = MockNative()
+        let pressure = MemoryPressure()
+        let jobs = make(native, pressure: pressure)
+        for path in ["/Users/demo/Project", "/Users/demo/Music"] {
+            _ = start(jobs, path)
+            native.resolveActive()
+            await settle()
+        }
+        // The two, and the folder inside that the measurement gave.
+        #expect(jobs.keptSizeCount == 3)
+        pressure.tell(.warning)
+        #expect(jobs.keptSizeCount == 3)
+        #expect(jobs.cachedSize("/Users/demo/Project") == 1000 && jobs.cachedSize("/Users/demo/Music") == 1000)
+        pressure.tell(.critical)
+        #expect(jobs.keptSizeCount == 0)
+        #expect(jobs.cachedSize("/Users/demo/Project") == nil && jobs.cachedSize("/Users/demo/Music") == nil)
+        // Asked for again, it is measured again and kept.
+        let again = start(jobs, "/Users/demo/Music")
+        #expect(again.status == .running)
+        native.resolveActive()
+        await settle()
+        #expect(jobs.cachedSize("/Users/demo/Music") == 1000)
     }
 
     // A trashed 5 GB folder replaced by an empty one of the same name showed 5 GB.

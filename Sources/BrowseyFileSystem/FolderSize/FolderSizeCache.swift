@@ -1,7 +1,8 @@
 import Foundation
 
-/// The folder sizes known. All are kept: a measurement's sizes are what the folders inside it show, and
-/// one let go would show none until the folder holding it is measured again. Measuring the home folder
+/// The folder sizes known. All are kept, with no cap: a measurement's sizes are what the folders inside it show,
+/// and one let go would show none until the folder holding it is measured again. Only when macOS says memory is
+/// very short are they all let go (`removeAll`, which `FolderSizeJobs` asks for). Measuring the home folder
 /// stores hundreds of thousands, so what a write changed is found from the paths it changed, not by
 /// looking at every size: each folder is listed under the folder holding it.
 public final class FolderSizeCache {
@@ -69,6 +70,14 @@ public final class FolderSizeCache {
             }
             forgetAtOrInsideOne(changed)
         }
+    }
+
+    /// Every size let go, as when macOS is very short of memory: each folder is measured again when next asked for. A
+    /// write that runs goes on noting what is stored from now on.
+    public func removeAll() {
+        sizes = [:]
+        children = [:]
+        if recorded != nil { recorded = [] }
     }
 
     /// The sizes of `paths` and of everything inside them.

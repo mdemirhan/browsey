@@ -142,6 +142,26 @@ private struct RandomCache {
         #expect(cache.get(decomposed)?.sizeBytes == 2)
     }
 
+    // Every size let go: none is found, by itself or by walking from a folder that held one, and what is stored
+    // after is kept and found as before; a write under way notes only what is stored from then on.
+    @Test func lettingEverySizeGoLeavesNothingToFindAndKeepsWhatComesAfter() {
+        let cache = FolderSizeCache()
+        cache.store("/a", stats(3))
+        cache.store("/a/b", stats(2))
+        cache.store("/a/b/c", stats(1))
+        cache.startRecording()
+        cache.store("/x", stats(9))
+        cache.removeAll()
+        #expect(cache.size == 0 && cache.entries().isEmpty && cache.recordedCount == 0)
+        #expect(!cache.has("/a") && !cache.has("/a/b/c") && !cache.has("/x"))
+        cache.forgetAtOrInside(["/a"])
+        cache.store("/a/b", stats(5))
+        #expect(cache.recordedCount == 1)
+        cache.forgetAffected(["/a/b/new.txt"])
+        #expect(!cache.has("/a/b") && cache.size == 0)
+        cache.stopRecording()
+    }
+
     @Suite struct WhileAWriteRuns {
         @Test func forgetsOfTheSizesStoredMeanwhileThoseOfTheFoldersHoldingWhatItRemoved() {
             let cache = FolderSizeCache()

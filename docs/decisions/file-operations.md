@@ -161,6 +161,8 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   Stop on any of the selected folders, one the app measures by itself or one asked for with Calculate Size or the refresh button, ends the rest until the selection changes, and what was stopped isn't started again: Stop means stop (the owner, 2026-11-25, after a review; it was Stop on the app's own measurement only, so a size asked for and stopped was measured again by itself a moment later, with one folder selected too).
   A selected folder whose size is forgotten after a change under it is measured again by itself, whoever measured it before (the owner, 2026-11-25; it was measured again only when the app hadn't measured it for this selection).
   Replaced: one item selected, or none, only.
+- **The folder sizes measured are all kept, with no cap, until macOS says memory is very short** (the owner, 2026-12-07), when every one is let go and each folder is measured again when next asked for.
+  A size let go leaves the folders inside a measured one without sizes until it is measured again, so none goes on a warning, and no count or age lets one go, though a measurement of the home folder keeps hundreds of thousands.
 - **Folder sizes changed outside the app stay as they were measured** (2026-11-16) until measured again;
   the app's own writes still adjust or forget them.
   Dropped: forgetting or marking the sizes of folders the watchers see change.
