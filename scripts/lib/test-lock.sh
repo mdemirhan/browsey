@@ -8,6 +8,14 @@
 #
 # BROWSEY_TEST_LOCK names the lock a process runs under: a run started by one that holds it (the release's
 # scripts/ci.sh) goes on without waiting for itself.
+#
+# The holder's lines in the lock file say who holds it and since when, for a run that waits and for
+# scripts/test-lock-watch.sh, which tells a run held too long or stalled from one meant to be long or quiet:
+#   <name> in <folder> (process <pid>, since <HH:MM:SS>)
+#   taken: <seconds since 1970>
+#   expects: <minutes> min: <why>     (BROWSEY_TEST_EXPECT_MINUTES and BROWSEY_TEST_EXPECT_WHY, both or neither)
+#   may idle: <why>                    (BROWSEY_TEST_MAY_IDLE: it may wait with no CPU, a measurement's settle)
+# scripts/with-test-lock.sh sets them from --expect, --why and --may-idle.
 
 # The lock file of the checkout the shell is in.
 test_lock_path() {
@@ -42,10 +50,18 @@ with_test_lock() {
         return
     fi
     test_lock_wait_note "$lock"
-    # The holder writes who it is into the lock file, for the note of a run that waits.
+    # The holder writes who it is into the lock file, for the note of a run that waits and for the watch.
     /usr/bin/lockf -k "$lock" /bin/bash -c '
-        printf "%s in %s (process %s, since %s)\n" "$1" "$PWD" "$$" "$(date +%H:%M:%S)" >"$2"
+        {
+            printf "%s in %s (process %s, since %s)\n" "$1" "$PWD" "$$" "$(date +%H:%M:%S)"
+            printf "taken: %s\n" "$(date +%s)"
+            if [ -n "${BROWSEY_TEST_EXPECT_MINUTES-}" ]; then
+                printf "expects: %s min: %s\n" "$BROWSEY_TEST_EXPECT_MINUTES" "${BROWSEY_TEST_EXPECT_WHY-}"
+            fi
+            if [ -n "${BROWSEY_TEST_MAY_IDLE-}" ]; then printf "may idle: %s\n" "$BROWSEY_TEST_MAY_IDLE"; fi
+        } >"$2"
         export BROWSEY_TEST_LOCK="$2"
+        unset BROWSEY_TEST_EXPECT_MINUTES BROWSEY_TEST_EXPECT_WHY BROWSEY_TEST_MAY_IDLE
         shift 2
         exec "$@"' with-test-lock "$name" "$lock" "$@"
 }
