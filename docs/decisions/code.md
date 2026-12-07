@@ -154,11 +154,14 @@ this file keeps why.
 ## The docs
 
 - **The README shares the guide's home page** (the owner, 2026-12-04: the guide's home page reads better than the README did, and a README that only pointed to the guide was a worry).
-  `README.md` has the home page's "Start here", "What Browsey can do" and "Coming from Finder?", the same words, pictures and order, with every link going to the guide on the web; GitHub shows a README without styles or scripts, so its cards and tiles are tables.
+  `README.md` has the home page's "Start here" and "Coming from Finder?", the same words, pictures and order, with every link going to the guide on the web; GitHub shows a README without styles or scripts, so its cards are a table.
   Its top and bottom are its own, for people deciding whether to try the app (the owner, the same day: "Get to know Browsey" was not the README's start): an introduction of what Browsey is, "Why switch to Browsey", the FAQ, and a footer with the license, the issues, privacy and building from source.
   They say what the app does for people, not how it does it ("search that's instant and always finds what's there", not that it walks the disk).
-  The shared sections change together, and `site/build.ts` fails when a guide, capability or heading of them is missing from the README, or a README link goes to a page or section the guide doesn't have.
+  The shared sections change together, and `site/build.ts` fails when a guide or heading of them is missing from the README, or a README link goes to a page or section the guide doesn't have.
   Replaced the long product page of the README, whose tour of features is the guide's now.
+  - **"Start here" has a card for every guide; "What Browsey can do" is gone** (the owner, 2026-12-07).
+    Its tiles each pointed to a guide and said again what the guide's card says, and they had fallen behind the app; the guides' cards, with their pictures, are the one tour, and the README's "Why switch to Browsey" makes the case for trying it.
+    Replaced "Start here" with the six everyday guides, numbered, and the capability tiles under it.
 
 - **Each sentence of a document is a line of its own** (the owner, 2026-11-26).
   In the Markdown in `docs/`, a paragraph or a list item puts each sentence on a line, and each clause after a semicolon outside parentheses;

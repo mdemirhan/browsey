@@ -506,7 +506,7 @@ for (const [pageName, links] of linksByPage) {
 }
 
 // The README shares the home page's sections after its introduction (CLAUDE.md, "The guide on the web and the README"):
-// each link of it into the site goes to a page and section there is, and each guide, capability and heading of those
+// each link of it into the site goes to a page and section there is, and each guide and heading of those
 // sections is in it. Its own introduction, Why switch, FAQ and footer are its own.
 {
   // What the README shows: a comment naming a section doesn't count as having it.

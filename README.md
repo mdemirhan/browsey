@@ -1,8 +1,8 @@
 <!-- The README's own: this introduction, "Why switch to Browsey", the FAQ and the footer. Shared with the guide's
-     home page (site/pages/index.html), and changed with it in the same commit: "Start here", "What Browsey can do"
-     and "Coming from Finder?", each link going to the guide on the web (CLAUDE.md, "The guide on the web and the
-     README"). site/build.ts fails when a guide, capability or heading of those sections is missing here, or a link here
-     goes to a page or section the guide doesn't have. -->
+     home page (site/pages/index.html), and changed with it in the same commit: "Start here" and "Coming from Finder?",
+     each link going to the guide on the web (CLAUDE.md, "The guide on the web and the README"). site/build.ts fails
+     when a guide or heading of those sections is missing here, or a link here goes to a page or section the guide
+     doesn't have. -->
 
 <p align="center">
   <img src="Resources/AppIcon.svg" alt="" width="96" height="96">
@@ -35,7 +35,7 @@
 
 <h2 align="center">Start here</h2>
 
-<p align="center">Short guides to what you'll do every day. Each takes about five minutes.</p>
+<p align="center">A short guide to each part of Browsey, each about five minutes. <a href="https://browsey.app/features.html">All features</a> lists everything, area by area.</p>
 
 <table>
   <tr>
@@ -57,6 +57,11 @@
   </tr>
   <tr>
     <td width="33%" valign="top">
+      <a href="https://browsey.app/tabs.html"><img src="docs/screenshots/tab-view.png" alt="Tabs, panes and windows"></a><br>
+      <a href="https://browsey.app/tabs.html"><strong>Tabs, panes and windows</strong></a><br>
+      Tabs that keep everything as you left it, two panes in any tab, and layouts you bring back with a key.
+    </td>
+    <td width="33%" valign="top">
       <a href="https://browsey.app/views.html"><img src="docs/screenshots/preview-grid.png" alt="Views and photos"></a><br>
       <a href="https://browsey.app/views.html"><strong>Views and photos</strong></a><br>
       Six views, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.
@@ -66,86 +71,36 @@
       <a href="https://browsey.app/photos.html"><strong>Viewing and culling photos</strong></a><br>
       Check focus and exposure with one key, compare shots side by side, and sort a shoot with tag keys.
     </td>
+  </tr>
+  <tr>
     <td width="33%" valign="top">
       <a href="https://browsey.app/culling.html"><img src="docs/screenshots/picture-viewer.png" alt="Culling a shoot"></a><br>
       <a href="https://browsey.app/culling.html"><strong>Culling a shoot</strong></a><br>
       From a full card to the keepers: a first pass with tag keys, focus and sharpness checked, bursts compared, the picks gathered.
     </td>
-  </tr>
-</table>
-
-<h3 align="center">More guides</h3>
-
-- **[Tabs, panes and windows](https://browsey.app/tabs.html)**: Tabs that keep everything as you left it, two panes in any tab, and layouts you bring back with a key.
-- **[Reading and editing files](https://browsey.app/reading.html)**: Code, Markdown, PDFs, Office files and media right in the pane, with a quick edit when you need one.
-- **[Renaming, converting and archives](https://browsey.app/renaming.html)**: Rename one file or a whole shoot, convert images, and make and open archives in place.
-- **[Sizes and information](https://browsey.app/sizes.html)**: Measure folders, see where the space went, and read everything a file can tell you.
-- **[Keys and settings](https://browsey.app/keys.html)**: Run any command by name, give it the keys you want, and make Browsey work your way.
-
-<h2 align="center">What Browsey can do</h2>
-
-<p align="center">A tour of the main capabilities, each with a guide of its own. <a href="https://browsey.app/features.html">All features</a> lists everything, area by area.</p>
-
-<table>
-  <tr>
-    <td width="50%" valign="top">
-      ◫ &nbsp;<strong>Two panes and a real folder tree</strong><br>
-      Split any tab with <kbd>⌘\</kbd> and work in two folders at once. Save layouts and bring them back with a key.<br>
-      <a href="https://browsey.app/tabs.html">Tabs, panes and windows →</a>
+    <td width="33%" valign="top">
+      <a href="https://browsey.app/reading.html"><img src="docs/screenshots/markdown-pane.png" alt="Reading and editing files"></a><br>
+      <a href="https://browsey.app/reading.html"><strong>Reading and editing files</strong></a><br>
+      Code, Markdown, PDFs, Office files and media right in the pane, with a quick edit when you need one.
     </td>
-    <td width="50%" valign="top">
-      🔍 &nbsp;<strong>Search as you type</strong><br>
-      Results appear as you type, with nothing to wait for, and always include what's there. Add conditions like <code>size:&gt;10mb</code> or <code>modified:7d</code>.<br>
-      <a href="https://browsey.app/finding-files.html#search">Finding files →</a>
+    <td width="33%" valign="top">
+      <a href="https://browsey.app/renaming.html"><img src="docs/screenshots/batch-rename.png" alt="Renaming, converting and archives"></a><br>
+      <a href="https://browsey.app/renaming.html"><strong>Renaming, converting and archives</strong></a><br>
+      Rename one file or a whole shoot, convert images, and make and open archives in place.
     </td>
   </tr>
   <tr>
-    <td width="50%" valign="top">
-      ✂️ &nbsp;<strong>True cut, and a clipboard you add to</strong><br>
-      <kbd>⌘X</kbd> then <kbd>⌘V</kbd> moves files. Gather items from many folders and paste them all at once.<br>
-      <a href="https://browsey.app/copy-and-move.html#gather">Copying and moving →</a>
+    <td width="33%" valign="top">
+      <a href="https://browsey.app/sizes.html"><img src="docs/screenshots/folder-sizes.png" alt="Sizes and information"></a><br>
+      <a href="https://browsey.app/sizes.html"><strong>Sizes and information</strong></a><br>
+      Measure folders, see where the space went, and read everything a file can tell you.
     </td>
-    <td width="50%" valign="top">
-      🖼️ &nbsp;<strong>Photo browsing</strong><br>
-      Preview Grid and Preview Rows show large thumbnails with exposure captions, ratings from Lightroom, and tag dots.<br>
-      <a href="https://browsey.app/views.html#captions-on-pictures">Views and photos →</a>
+    <td width="33%" valign="top">
+      <a href="https://browsey.app/keys.html"><img src="docs/screenshots/settings-shortcuts.png" alt="Keys and settings"></a><br>
+      <a href="https://browsey.app/keys.html"><strong>Keys and settings</strong></a><br>
+      Run any command by name, give it the keys you want, and make Browsey work your way.
     </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      📷 &nbsp;<strong>RAW viewer and culling</strong><br>
-      Press <kbd>Space</kbd> on a photo. Check focus, exposure and the histogram, compare two shots, and tag picks with one key.<br>
-      <a href="https://browsey.app/photos.html">Viewing and culling photos →</a>
-    </td>
-    <td width="50%" valign="top">
-      📄 &nbsp;<strong>Read and edit in place</strong><br>
-      Highlighted code in nearly 80 languages, rendered Markdown, PDFs and Office files, right in the pane.<br>
-      <a href="https://browsey.app/reading.html">Reading and editing files →</a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      🗂️ &nbsp;<strong>A view for every folder</strong><br>
-      Give a folder its own view, sort and grouping with <kbd>⌘J</kbd>, and save whole tabs and windows as layouts.<br>
-      <a href="https://browsey.app/views.html#a-view-for-each-folder">Views and photos →</a>
-    </td>
-    <td width="50%" valign="top">
-      ✏️ &nbsp;<strong>Batch rename and convert</strong><br>
-      Rename a shoot with counters or the date taken, and convert images to JPEG, HEIC, PNG, TIFF or AVIF.<br>
-      <a href="https://browsey.app/renaming.html">Renaming, converting and archives →</a>
-    </td>
-  </tr>
-  <tr>
-    <td width="50%" valign="top">
-      📊 &nbsp;<strong>Folder sizes and full info</strong><br>
-      Measure a folder and everything in it in one pass, and read every detail of a file in the Info panel.<br>
-      <a href="https://browsey.app/sizes.html">Sizes and information →</a>
-    </td>
-    <td width="50%" valign="top">
-      ⌨️ &nbsp;<strong>Your keys, your way</strong><br>
-      Run any command by name with <kbd>⇧⌘P</kbd>, and give any command up to two keys of your own.<br>
-      <a href="https://browsey.app/keys.html">Keys and settings →</a>
-    </td>
+    <td width="33%" valign="top"></td>
   </tr>
 </table>
 
