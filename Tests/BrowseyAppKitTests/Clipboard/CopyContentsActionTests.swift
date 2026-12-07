@@ -2,10 +2,12 @@
 // and said around it
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import ImageIO
 import Testing
 import UniformTypeIdentifiers
+import os
 
 @testable import BrowseyAppKit
 
@@ -77,6 +79,100 @@ import UniformTypeIdentifiers
         #expect(type == "public.tiff" && data == tiff)
         let size = try #require(png.flatMap(Self.size(ofPNG:)))
         #expect(size == (2, 4))
+    }
+
+    // A PNG copy is made of a picture as large as the viewer makes one whole: 50 megapixels and 16,384 pixels on a
+    // side, a RAW by the Mac's memory (37 megapixels on any Mac, a 50 MP one from 16 GB).
+    @Test func aPNGCopyIsMadeOnlyWithinTheViewersRulesForAWholePicture() {
+        let gigabyte: UInt64 = 1 << 30
+        #expect(FileContents.makesPNG(width: 10_000, height: 5_000, isRaw: false, physicalMemory: 8 * gigabyte))
+        #expect(!FileContents.makesPNG(width: 10_000, height: 5_001, isRaw: false, physicalMemory: 128 * gigabyte))
+        #expect(FileContents.makesPNG(width: 16_384, height: 100, isRaw: false, physicalMemory: 8 * gigabyte))
+        #expect(!FileContents.makesPNG(width: 16_385, height: 100, isRaw: false, physicalMemory: 128 * gigabyte))
+        #expect(FileContents.makesPNG(width: 7_400, height: 5_000, isRaw: true, physicalMemory: 8 * gigabyte))
+        #expect(!FileContents.makesPNG(width: 8_640, height: 5_760, isRaw: true, physicalMemory: 8 * gigabyte))
+        #expect(FileContents.makesPNG(width: 8_640, height: 5_760, isRaw: true, physicalMemory: 16 * gigabyte))
+    }
+
+    // A 20,000-pixel square scan, a few megabytes of TIFF, goes on as its own bytes alone: no PNG is made, which
+    // decoded it whole at 1.6 GB and took 5 GB and 10 s to write. Read in well under a second, its pixels never
+    // decoded.
+    @Test func aHugeScanIsCopiedAsItsOwnBytesWithNoPNG() throws {
+        let folder = Folder()
+        let path = folder.path + "/scan.tiff"
+        try TestPictures.writeFlatTIFF(path, width: 20_000, height: 20_000)
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: path))
+        let before = Self.footprint()
+        let peak = OSAllocatedUnfairLock(initialState: before)
+        let sampling = OSAllocatedUnfairLock(initialState: true)
+        let sampler = Thread {
+            while sampling.withLock({ $0 }) {
+                let now = Self.footprint()
+                peak.withLock { $0 = max($0, now) }
+                usleep(2_000)
+            }
+        }
+        sampler.start()
+        let started = ContinuousClock.now
+        let read = FileContents.readNow(path, guess: .image)
+        let took = ContinuousClock.now - started
+        sampling.withLock { $0 = false }
+        let grew = peak.withLock { $0 } - before
+
+        #expect(read == .success(.image(type: "public.tiff", data: bytes, png: nil)))
+        #expect(took < .seconds(2), "\(took)")
+        // The file's 6 MB, read once, and ImageIO's look at its header: never its 400 MB of pixels.
+        #expect(grew < 200 << 20, "grew by \(grew >> 20) MB")
+    }
+
+    // A RAW named by its extension is read as one: a Sony ARW, which ImageIO takes for a TIFF with no picture when
+    // given its bytes alone, is copied as its own bytes under its own type. Within the RAW rule its PNG copy is made
+    // in its turn; past it (a 50 MP ARW on an 8 GB Mac), its own bytes alone.
+    @Test func aSonyRawIsReadAsARaw() throws {
+        let arw = NSHomeDirectory() + "/Library/Caches/browsey-dev/guide-raw/2023_08_07_164049_1.ARW"
+        try #require(FileManager.default.fileExists(atPath: arw), "the guide's fixtures aren't made")
+        let bytes = try Data(contentsOf: URL(fileURLWithPath: arw))
+        #expect(
+            FileContents.readNow(arw, guess: .image, physicalMemory: 8 << 30)
+                == .success(.image(type: "com.sony.arw-raw-image", data: bytes, png: nil)))
+        guard case .raw(let type, let data) = FileContents.readFile(arw, guess: .image, physicalMemory: 64 << 30) else {
+            Issue.record("not handed back to have its PNG made")
+            return
+        }
+        #expect(type == "com.sony.arw-raw-image" && data == bytes)
+        // Its PNG at all its 50 megapixels takes seconds and gigabytes: a release's large-file run makes it.
+        guard ProcessInfo.processInfo.environment["BROWSEY_LARGE_FILE_TESTS"] == "1" else { return }
+        let size = try #require(FileContents.rawPNG(data, type: type).flatMap(Self.size(ofPNG:)))
+        #expect(size.0 * size.1 > 40_000_000, "\(size)")
+    }
+
+    // A small RAW (a DNG) is copied as its own bytes and a PNG of it rendered, through the read the app makes, its
+    // PNG in its turn with the viewer's RAWs.
+    @Test func aRawWithinItsRuleGetsAPNGCopy() async throws {
+        let folder = Folder()
+        let path = folder.path + "/small.dng"
+        try TestPictures.writeDNG(path)
+        let read = await FileContents.read(path, guess: .image)
+        guard case .success(.image(let type, let data, let png)) = read else {
+            Issue.record("not read as an image: \(read)")
+            return
+        }
+        #expect(type == "com.adobe.raw-image")
+        #expect(data == (try Data(contentsOf: URL(fileURLWithPath: path))))
+        let size = try #require(png.flatMap(Self.size(ofPNG:)))
+        #expect(size.0 > 0 && size.1 > 0)
+    }
+
+    /// The process's memory footprint now, as Activity Monitor counts it.
+    nonisolated static func footprint() -> Int {
+        var info = task_vm_info_data_t()
+        var count = mach_msg_type_number_t(MemoryLayout<task_vm_info_data_t>.size / MemoryLayout<natural_t>.size)
+        let result = withUnsafeMutablePointer(to: &info) {
+            $0.withMemoryRebound(to: integer_t.self, capacity: Int(count)) {
+                task_info(mach_task_self_, task_flavor_t(TASK_VM_INFO), $0, &count)
+            }
+        }
+        return result == KERN_SUCCESS ? Int(info.phys_footprint) : 0
     }
 
     @Test func aFileNamedAsAnImageThatIsntOneSaysSo() {

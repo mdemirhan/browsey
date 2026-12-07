@@ -290,6 +290,10 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     A kind that is neither is left out of the right-click menu.
   - **An image goes on as its own bytes**, with a PNG copy for any format but PNG and JPEG, as many apps read only PNG;
     the file's address never goes on.
+    The file is read as the type its extension names first, so a Sony ARW is read as the RAW it is (2026-12-08; ImageIO took one given its bytes alone for a TIFF with no picture, and refused it).
+    **The PNG copy is made only of a picture as large as the Viewer makes one whole** (`PictureWholeRules`: 50 megapixels and 16,384 pixels on a side, a RAW of 37 megapixels on any Mac and a larger one by its memory, 2026-12-08): a larger one goes on as its own bytes alone, under its type (a TIFF still pastes almost everywhere), as decoding a 20,000-pixel scan whole for its PNG took 5 GB and 10 s.
+    A RAW's PNG is rendered in its turn with the RAWs the Viewer renders, one at a time, as Copy Area's is.
+    Apps that read only PNG get nothing of a picture past those sizes.
     **Text is read as UTF-8, or UTF-16 with its byte-order mark**, anything else refused rather than guessed;
     SVG is copied as its markup, RTF with its styles, a link as what it points to.
     Up to 10 MB of text and 100 MB of image.
@@ -298,7 +302,6 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     a name whose extension says image never is.
   - **The copy asked for last, in any tab or window, is the one that lands, and never over what was copied meanwhile** (2026-12-08).
     A copy read from a slow disk while another tab's copy landed, or while something was copied in another app, writes nothing: its "Copying…" ends, and nothing is said, as Copy Area does.
-
 
 ## Share and Convert Images
 

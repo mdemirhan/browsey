@@ -54,10 +54,17 @@ struct PictureWholeRules: Equatable, Sendable {
     /// `largePicturePixels`. `hdr`: made with the light above white.
     func allows(_ header: PictureHeader, hdr: Bool, physicalMemory: UInt64) -> Bool {
         guard header.frames == 1, header.readsInImageIO else { return false }
-        let size = header.pixelSize
+        return allowsSize(
+            header.pixelSize, isRaw: header.isRaw, pixels: pixels(header, hdr: hdr), physicalMemory: physicalMemory)
+    }
+
+    /// Whether a picture of `size`, a RAW where `isRaw`, counted as `pixels`, may be made at all its pixels on a Mac
+    /// with `physicalMemory`: no longer on a side than the GPU draws, a RAW unless large on a Mac of less memory, any
+    /// other up to `largePicturePixels`. What a picture is otherwise (an animation) is the caller's: Copy Contents
+    /// makes its PNG of a picture by these too.
+    func allowsSize(_ size: CGSize, isRaw: Bool, pixels: CGFloat, physicalMemory: UInt64) -> Bool {
         guard size.width > 0, size.height > 0, max(size.width, size.height) <= longestSide else { return false }
-        if header.isRaw {
-            let pixels = pixels(header, hdr: hdr)
+        if isRaw {
             guard pixels > largeRawPixels else { return true }
             let needed = Double(largeRawMemory) * max(1, Double(pixels / largeRawMemoryPixels))
             return Double(physicalMemory) >= needed

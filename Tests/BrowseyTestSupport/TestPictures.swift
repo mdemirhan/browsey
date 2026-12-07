@@ -112,6 +112,30 @@ public enum TestPictures {
         file.set(embedded, 273, file.append(jpeg))
         try file.data.write(to: URL(fileURLWithPath: path))
     }
+
+    /// Writes a TIFF of `width` × `height` grey pixels, all black, PackBits-compressed: a huge scan's size in a few
+    /// megabytes of file (a 20,000-pixel square takes 6 MB), written without ever holding its pixels.
+    public static func writeFlatTIFF(_ path: String, width: Int, height: Int) throws {
+        // A row of zeros as PackBits runs of at most 128: each a count byte (1 - run) and the byte repeated.
+        var row = Data()
+        var left = width
+        while left > 0 {
+            let run = min(left, 128)
+            row += [UInt8(bitPattern: Int8(1 - run)), 0]
+            left -= run
+        }
+        var file = TIFFFile()
+        let directory = file.directory([
+            (256, .long([UInt32(width)])), (257, .long([UInt32(height)])), (258, .short([8])),
+            (259, .short([32773])), (262, .short([1])), (273, .long([0])), (277, .short([1])),
+            (278, .long([UInt32(height)])), (279, .long([UInt32(row.count * height)])), (282, .rational([(72, 1)])),
+            (283, .rational([(72, 1)])), (296, .short([2])),
+        ])
+        var strip = Data(capacity: row.count * height)
+        for _ in 0..<height { strip += row }
+        file.set(directory, 273, [file.append(strip)])
+        try file.data.write(to: URL(fileURLWithPath: path))
+    }
 }
 
 /// A little-endian TIFF written directory by directory: each value too long for its entry goes after it, and the
