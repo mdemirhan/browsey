@@ -8,8 +8,9 @@ import BrowseyFoundation
 /// The previews of the Previews view: large ones, so they are kept apart from the Icons view's (List and Compact List
 /// show only icons) under a budget of memory of their own on this Mac (`ThumbnailStore.previewMemoryLimit`), and kept
 /// on disk too (`PreviewDiskCache`), so a folder seen before, in this run or an earlier one, shows its pictures at once.
-/// Pictures are read by ImageIO, everything else by Quick Look (`PicturePreviewRenderer`). They go from memory a little
-/// after the last pane that shows the Previews view is gone, and half or all of them when macOS is short of memory.
+/// Pictures are read by ImageIO, everything else by Quick Look (`PicturePreviewRenderer`). In memory they stay under
+/// their budget, the least recently used going first, whether a pane shows the Previews view or not, so a pane gone to
+/// the Viewer and back shows its grid at once; half or all of them go when macOS is short of memory.
 /// Settings → General ▸ Use more memory, disk and processor for speed sets the budgets (`apply`).
 @MainActor
 enum PreviewThumbnails {
@@ -85,49 +86,6 @@ enum PreviewThumbnails {
         apply(memory)
         diskCache.walkSoon()
         factsDisk.walkSoon()
-    }
-
-    /// The panes that show the Previews view now: the previews go once there are none.
-    static let panes = PreviewPanes { store.dropCached() }
-}
-
-/// Counts the panes that show the Previews view, and lets go of what they shared once the last one is gone: after a
-/// short while, so that a change to another view and back, or to another folder's tab, asks for nothing again.
-/// Nothing waits while a pane shows the view, or once they were let go.
-@MainActor
-final class PreviewPanes {
-    /// How long after the last pane went.
-    var delay: TimeInterval = 10
-    private(set) var shown = 0
-    private var letGo: DispatchWorkItem?
-    private let drop: @MainActor () -> Void
-
-    init(drop: @escaping @MainActor () -> Void) {
-        self.drop = drop
-    }
-
-    /// Whether it is waiting to let go.
-    var isWaiting: Bool { letGo != nil }
-
-    func appeared() {
-        shown += 1
-        letGo?.cancel()
-        letGo = nil
-    }
-
-    func disappeared() {
-        shown = max(0, shown - 1)
-        guard shown == 0 else { return }
-        letGo?.cancel()
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated {
-                guard let self, self.shown == 0 else { return }
-                self.letGo = nil
-                self.drop()
-            }
-        }
-        letGo = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 }
 
@@ -1331,7 +1289,6 @@ final class PreviewsViewController: IconViewController {
         sharpen?.cancel()
         for handle in prefetched.values { handle.cancel() }
         for handle in outdated.values { handle.cancel() }
-        if isCounted { PreviewThumbnails.panes.disappeared() }
     }
 
     /// Files put in and taken out are taken in place, as in the Icons view: the shapes known of the others stay, the
@@ -1565,8 +1522,6 @@ final class PreviewsViewController: IconViewController {
     override func loadView() {
         super.loadView()
         collection.register(PreviewItem.self, forItemWithIdentifier: PreviewItem.identifier)
-        isCounted = true
-        PreviewThumbnails.panes.appeared()
         applyBackground()
         factsReading.onRead = { [weak self] read in self?.factsRead(read.map(\.key)) }
         let center = NotificationCenter.default
@@ -1591,8 +1546,4 @@ final class PreviewsViewController: IconViewController {
                 })
         }
     }
-
-    /// Whether this pane is one of those `PreviewThumbnails.panes` counts: from when it has its view until it is
-    /// let go, which a pane is when its tab shows another view or closes.
-    private var isCounted = false
 }

@@ -370,7 +370,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       A full disk, or a folder that can't be written, means nothing is written for a minute, then it is tried again.
     - There is no command to empty it: the system's own cleaning and the limit keep it, and an entry never shows for a file it wasn't made from.
   - Their cache in memory is apart from the Icons view's: a thirty-second of the Mac's memory at Standard, a sixteenth with More, no less than 128 MB and no more than 1 GB, counting the pictures' bytes only, least recently used first, 8 bits a color;
-    the oldest half is let go when macOS says memory is short, all of it when very short, and all of it ten seconds after the last Previews pane goes.
+    the oldest half is let go when macOS says memory is short, all of it when very short; leaving the Previews view lets nothing go (the owner, 2026-12-07: "we should remove the timer, and let memory pressure decide").
+    Replaced all of it let go ten seconds after the last Previews pane went (2026-11-28): since the Viewer became a view, Space then a minute of culling then Esc emptied the grid, which then filled again from the disk cache. No time-to-live or idle sweep took its place: the budget and memory pressure already bound what is kept.
     With More, the previews of the last three folders a pane left are kept apart, in half of that at most, those that were on screen first, so the next folder's don't push them out and Back shows them at once; at Standard the next folder's push them out, the least recently used first, as before. They go first when memory is short.
     Before (until 2026-11-28): a sixteenth of the memory, at most 1 GB, 500 previews at most, and all of it dropped whenever memory was short.
     The share was halved on purpose (the owner, 2026-11-28): a 16 GB Mac keeps 512 MB instead of 1 GB; those let go come back from the disk cache, or from Quick Look's cache for what isn't a picture.

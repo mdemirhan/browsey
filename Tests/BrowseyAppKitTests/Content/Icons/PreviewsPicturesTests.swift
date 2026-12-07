@@ -180,69 +180,45 @@ extension ExplorerWindowlessTests {
 
         // MARK: The previews kept
 
-        // The panes are counted, and what they share is let go a little after the last one went, unless one came
-        // back meanwhile.
-        @Test func whatThePanesShareGoesALittleAfterTheLastPane() async {
-            var drops = 0
-            let panes = PreviewPanes { drops += 1 }
-            panes.delay = 0.05
-            panes.appeared()
-            panes.appeared()
-            panes.disappeared()
-            #expect(panes.shown == 1 && !panes.isWaiting)
-            panes.disappeared()
-            #expect(panes.shown == 0 && panes.isWaiting && drops == 0)
-            // Back before the wait is over: nothing is let go.
-            panes.appeared()
-            #expect(!panes.isWaiting)
-            try? await Task.sleep(for: .milliseconds(150))
-            #expect(drops == 0)
-            panes.disappeared()
-            #expect(await waitUntil { drops == 1 })
-            #expect(!panes.isWaiting)
-            try? await Task.sleep(for: .milliseconds(150))
-            #expect(drops == 1)
-        }
-
-        // The last pane that shows the Previews view going to another view lets the previews go; their average colors
-        // stay, so going back shows each place's color at once while the pictures come again.
-        @Test func thePreviewsGoOnceNoPaneShowsThePreviewsViewAndTheirColorsStay() async throws {
-            let panes = PreviewThumbnails.panes
-            let delay = panes.delay
-            defer { panes.delay = delay }
+        // What the Previews panes share stays when the last of them goes: Space shows the Viewer view in its place, the
+        // pictures are stepped through, and Esc's way back finds every preview in memory, shown at once with nothing
+        // asked for again. Another view and back keeps them too. Only their budget and macOS's memory pressure let
+        // them go (ThumbnailStoreTests).
+        @Test func thePreviewsStayWhenNoPaneShowsThePreviewsView() async throws {
             let harness = try ExplorerHarness.windowless()
-            // A pane an earlier test let go of is freed a moment after it: waited for, so only one kept for good counts.
-            #expect(
-                await waitUntil { panes.shown == 0 },
-                "a pane of an earlier test still counts as showing the Previews view")
-            let before = panes.shown
-            let (tab, _, _) = try await openPictures(harness, ["a.png"], width: 300, height: 200)
-            let picture = try path(tab, "a.png")
-            #expect(panes.shown == before + 1)
-            #expect(PreviewThumbnails.store.loadedPicture(forPath: picture) != nil)
-            #expect(PreviewThumbnails.store.memoryUsed > 0)
+            let names = ["a.png", "b.png", "c.png"]
+            let (tab, probe, _) = try await openPictures(harness, names, width: 300, height: 200, layout: .grid)
+            let paths = try names.map { try path(tab, $0) }
+            let store = PreviewThumbnails.store
+            #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) != nil })
+            let used = store.memoryUsed
+            #expect(used > 0)
 
-            // To the Icons view and back before the wait is over: the previews stay.
-            panes.delay = 30
-            tab.perform(.viewAsIcons)
-            #expect(await waitUntil { panes.shown == before })
-            #expect(panes.isWaiting == (before == 0))
-            tab.perform(.viewAsPreviewGrid)
-            #expect(await waitUntil { panes.shown == before + 1 })
-            #expect(!panes.isWaiting)
-            #expect(PreviewThumbnails.store.loadedPicture(forPath: picture) != nil)
-
-            // Away for good.
-            panes.delay = 0.05
-            tab.perform(.viewAsDetails)
-            #expect(await waitUntil { panes.shown == before })
-            if before == 0 {
-                #expect(await waitUntil { PreviewThumbnails.store.count == 0 })
-                #expect(PreviewThumbnails.store.memoryUsed == 0)
-                #expect(!panes.isWaiting)
+            let pane = tab.activePane
+            pane.content.select(paths: [paths[0]])
+            #expect(tab.viewFile())
+            #expect(tab.shownViewMode == .viewer)
+            #expect(probe.pane == nil || !(probe.pane is PreviewsViewController))
+            for step in 1..<names.count {
+                #expect(tab.stepFile(by: 1))
+                #expect(await waitUntil { tab.viewerInView?.path == paths[step] })
             }
-            let color = try #require(PreviewThumbnails.store.averageColor(forPath: picture))
-            #expect(abs(Int(color.green) - 128) <= 2 && abs(Int(color.red) - 51) <= 2)
+            #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) != nil })
+            #expect(await tab.closeViewer(in: pane))
+            #expect(tab.shownViewMode == .previewGrid)
+            #expect(await waitUntil { probe.pane is PreviewsViewController })
+            harness.layout(tab)
+            probe.layout()
+            for name in names {
+                let item = try #require(probe.previewItems[name])
+                #expect(item.picture.image != nil && !item.isWaitingForPicture, "\(name) is shown at once")
+            }
+            #expect(store.memoryUsed == used)
+
+            tab.perform(.viewAsDetails)
+            #expect(await waitUntil { !(probe.pane is PreviewsViewController) })
+            #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) != nil })
+            #expect(store.memoryUsed == used)
             await harness.close()
         }
 
