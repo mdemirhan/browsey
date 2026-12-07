@@ -11,7 +11,7 @@ navTitle: Finding Files
   <tbody>
     <tr><td>Which folder it's in, roughly</td><td><a href="#go-to">Go To</a>: jump to any folder you've visited</td><td><kbd>⌘K</kbd></td></tr>
     <tr><td>It's in the folder on screen</td><td><a href="#type-to-filter">Type to filter</a>: just start typing</td><td>Any letter</td></tr>
-    <tr><td>Its tag, date, kind or extension</td><td><a href="#the-filter-bar">The Filter Bar</a>: narrow by what it is</td><td><kbd>⇧⌘F</kbd></td></tr>
+    <tr><td>Its tag, rating, category, date or extension</td><td><a href="#the-filter-bar">The Filter Bar</a>: narrow by what it is</td><td><kbd>⇧⌘F</kbd></td></tr>
     <tr><td>Only that it's somewhere below here</td><td><a href="#search">Search</a>: walk every folder inside this one</td><td><kbd>⌘F</kbd></td></tr>
   </tbody>
 </table>
@@ -41,7 +41,7 @@ navTitle: Finding Files
   <shot name="clip-filter-4" alt="The list after typing trt" caption="trt"></shot>
   <shot name="clip-filter-5" alt="The list after typing trti" caption="trti"></shot>
   <shot name="clip-filter-6" alt="The list after typing trtim" caption="trtim"></shot>
-  <shot name="clip-filter-7" alt="The list after typing trtime, TripTimeline left with its letters highlighted" caption="trtime: TripTimeline, from six letters. Return opens it."></shot>
+  <shot name="clip-filter-7" alt="The list after typing trtime, TripTimeline left with its letters highlighted" caption="trtime: TripTimeline, from six letters. Space shows it in the Viewer."></shot>
 </clip>
 
 <h3>Fuzzy or Contains</h3>
@@ -99,7 +99,7 @@ navTitle: Finding Files
     <tr><td><strong>Regex</strong></td><td><code>^IMG_\d{4}\.</code></td><td>Names matching the regular expression</td></tr>
   </tbody>
 </table>
-<p>The same menu includes hidden files and skips <code>.git</code> folders with one click.</p>
+<p>The same menu, also under Options in the bar above the results, skips <code>.git</code> folders (on at first) and can leave out the folders inside the one searched. Hidden files are searched whenever the list shows them (<kbd>⇧⌘.</kbd>), or when you ask for them with <code>is:hidden</code>.</p>
 
 <h3 id="conditions">Conditions</h3>
 <p>Type conditions straight into the search field, alone or with a name. They're tinted as you type, and a list under the field suggests the rest.</p>
@@ -136,6 +136,6 @@ navTitle: Finding Files
   <li><strong>Any view, any order.</strong> Show results in List, Icons, the preview views or the Viewer, and sort or group them by folder, name, kind, category, date, size or tag.</li>
   <li><strong>Trim without searching again.</strong> The Filter field above the results narrows them by name or by folder.</li>
   <li><strong>Each tab searches on its own.</strong> Start a search, switch tabs and keep working while it runs. Edit ▸ Show Last Search Results brings back the results you left.</li>
-  <li><strong>Results hold still.</strong> What you move or delete leaves the list and what you rename stays in place. When new files arrive, a note offers to search again instead of reshuffling the list under you.</li>
+  <li><strong>Results hold still.</strong> What you move or delete leaves the list and what you rename stays in place. When a copy or a move puts new files in the folder searched, a note offers to search again instead of reshuffling the list under you.</li>
 </ul>
-<p>Search stops at 50,000 results; narrow it with a condition or a <code>skip:</code> if it gets there.</p>
+<p>A search stops once it has found a great many results, and says so; narrow it with a condition or a <code>skip:</code>.</p>

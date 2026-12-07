@@ -69,7 +69,12 @@
       <a href="https://browsey.app/photos.html"><strong>Viewing and culling photos</strong></a><br>
       Check focus and exposure with one key, compare shots side by side, and sort a shoot with tag keys.
     </td>
-    <td width="33%" valign="top"></td>
+    <td width="33%" valign="top">
+      <a href="https://browsey.app/culling.html"><img src="docs/screenshots/picture-viewer.png" alt="Culling a shoot"></a><br>
+      <sub>GUIDE 6</sub><br>
+      <a href="https://browsey.app/culling.html"><strong>Culling a shoot</strong></a><br>
+      From a full card to the keepers: a first pass with tag keys, focus and sharpness checked, bursts compared, the picks gathered.
+    </td>
   </tr>
 </table>
 
@@ -146,7 +151,7 @@ Finder's keys, Quick Look, tabs, Finder tags, drag and drop and the sidebar all 
 
 - <kbd>Space</kbd> opens the file in Browsey's own viewer, right in the pane. Quick Look is on <kbd>⌘Y</kbd>, and you can give it <kbd>Space</kbd> in Settings if you prefer.
 - <kbd>⌘X</kbd> really cuts. Browsey keeps its own clipboard for files, so it can remember what was cut and let you gather files from several folders.
-- <kbd>F2</kbd> renames. <kbd>Return</kbd> can rename instead, as in Finder: Settings → Files → Opening Files.
+- Typing in a folder filters it to the names with those letters, rather than jumping to one. <kbd>Esc</kbd> shows everything again.
 
 [More on what's the same and what's different →](https://browsey.app/getting-started.html#coming-from-finder)
 

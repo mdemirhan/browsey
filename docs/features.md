@@ -38,7 +38,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 ### Jumping and history
 
-- **Go To (`⌘K`)** lists the folders you visit most frequently alongside your Favorites, matching from a few letters, and finds the folders inside the one you're in by name too.
+- **Go To (`⌘K` or `⇧⌘G`)** lists the folders you visit most frequently alongside your Favorites, matching from a few letters, and finds the folders inside the one you're in by name too.
   Start with `/` or `~` to enter a path directly, with Tab completion.
 - **The path bar**: click any segment to jump there, click a `›` separator to list sibling folders at that level, or double-click the bar to type a path with live suggestions like Go To.
 - **Back and Forward** keep multi-step history: press and hold either button to pick from the folders it leads to.
@@ -91,9 +91,10 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 ### Disk-walking search
 
 - **Search as you type**, walking the disk directly under the current folder by filename or full path, in plain text, glob, or regular expression mode.
-  One click widens the scope to Home or the whole startup disk.
+  One click widens the scope to Home, the disk the folder is on, or the whole startup disk.
 - **Plain text matching** ignores case and accents: `resume` finds `Résumé`.
-- **Search options**: include hidden files and skip `.git` directories with a single click.
+- **Search options** (the magnifier's menu, or Options in the results bar), each pane's own: match names or full paths, Plain Text, Glob or Regex, and Search Subfolders and Skip .git Folders (both on at first).
+  Hidden files are searched while the list shows them (`⇧⌘.`), or when a condition asks for them (`is:hidden`).
 - **Structured conditions** typed directly in the search field, tinted as you type, alongside a filename or on their own (`kind:pdf size:>10mb modified:week`):
   - **Kind & type**: `kind:pdf` (matching the Kind column), `category:code` (broad Category groups), `ext:docx`, `ext:none` (no extension).
   - **Size & dates**: `size:>10mb`, `modified:7d`, `created:`, `added:`, `opened:`.
@@ -120,7 +121,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Results in any view**, keeping their own columns, sizes, and sort order per pane separate from normal folders, plus a built-in filter field to trim results by name or folder without re-searching.
   Search stops at 50,000 results.
 - **Independent per-tab searches**: each tab keeps its own search running in the background while you work elsewhere, and Edit ▸ Show Last Search Results brings back the previous result set.
-- **Stable results**: items you move away or delete leave the list, items you rename stay in place, and external additions show a *Search Again* prompt instead of resetting your list unexpectedly.
+- **Stable results**: items you move away or delete leave the list, items you rename stay in place, and items a copy or move puts inside the folder searched show a *Search Again* prompt instead of resetting your list unexpectedly; changes made by other apps show when you search again.
 
 ### Filtering the current folder
 
@@ -161,7 +162,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 ### Conflicts, safety and Undo
 
-- **Clear conflict resolution**: before overwriting anything, choose *Skip*, *Keep Both*, *Replace*, *Merge*, or *Add Missing* (copies only items the destination lacks), per item or applied to all conflicts.
+- **Clear conflict resolution**: before overwriting anything, choose per item (*Skip*, *Keep Both*, *Replace*, or *Merge* for folders) or for all conflicts (*Skip*, *Add Missing*, which copies only items the destination lacks, *Keep All*, *Replace Older*, or *Replace*).
   Every replaced item goes to the Trash rather than being destroyed.
 - **Replace Older**: updates a backup cleanly by merging matching folders and replacing only files newer than the destination's.
   Offered on APFS, HFS+, exFAT, and SMB (omitted on FAT, whose timestamps can drift by an hour).
@@ -172,7 +173,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 ### Everyday file actions
 
-- **Standard Finder commands**: *Move To* (with a fuzzy folder picker), *Duplicate*, *New Folder*, *New Folder with Selection* (`⌃⌘N`), *Move to Trash* (`⌘⌫`), *Delete Immediately…* (`⌥⌘⌫`), and *Empty Trash…* (`⇧⌘⌫`).
+- **Standard Finder commands**: *Move To* (`⇧⌘M`, with a fuzzy folder picker), *Duplicate* (`⌘D`), *New Folder* (`⇧⌘N`), *New Folder with Selection* (`⌃⌘N`), *Move to Trash* (`⌘⌫`), *Delete Immediately…* (`⌥⌘⌫`, for items in the Trash, always asking first), and *Empty Trash…* (`⇧⌘⌫`).
 - **Create missing destinations on the fly**: typing a nonexistent path in *Move To* or *Extract To* creates the folder after a second Return, undone separately from the move.
 - **New File and Templates**: create an empty text file or start from any file in your Templates folder (right-click a file and choose *Save as Template*, or open File ▸ New File ▸ Open Templates Folder);
   the new file opens inline for naming.
@@ -180,11 +181,11 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 ## Renaming
 
-- **Inline single rename** with `F2` (or Return if enabled in Settings);
+- **Inline single rename** with Return, as in Finder, or `F2` (Settings → Files → Opening Files can make Return show the file in the Viewer instead);
   the edit field expands to fit long filenames as you type.
-- **Batch rename** for multiple selected items: Replace Text, Add Text, Format (counters, custom text, or dates), and Change Case, with a live before-and-after preview of every filename.
-- **Regular expressions, Date Taken, and presets**: Find and Replace supports regex, photos can be named using the date they were taken, and recurring rename rules can be saved as presets.
-- **Collision rules**: when a target name already exists, choose whether to add a number, skip colliding items, or cancel the batch.
+- **Batch rename** for multiple selected items (Return or `F2` with several selected): Replace Text, Add Text, Format (counters, custom text, or dates), and Change Case, with a live before-and-after preview of every filename.
+- **Regular expressions, Date Taken, and presets**: Replace Text supports regular expressions, photos can be named using the date they were taken, and recurring rename rules can be saved as presets.
+- **Collision rules**: when a target name already exists, choose whether to add a number, skip those items, or rename none.
 
 ## Archives and images
 
@@ -214,7 +215,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Compact List** packs large folders into multi-column lists of names.
 - **Viewer (`⌘6`)** shows the selected file large over a filmstrip of the folder, as a sixth view: see [The Viewer](#the-viewer).
 - **Continuous sizing**: adjust icon size, Compact List column width, or preview scale per pane with the status bar slider or `⌘+`, `⌘−`, and `⌘0`.
-- **Per-folder views (`⌘J`)**: give any folder its own view, sort order, grouping, and each view's own options, each kept on its own (the icon size, the List's columns, the Compact List's width, each preview view's size, captions, background and sidecars, and the Viewer's captions, background, sidecars, Read or Edit and picture tools) — for itself or for all subfolders inside it — without writing hidden files into your folders.
+- **Per-folder views (`⌘J`)**: give any folder its own view, sort order, grouping, and each view's own options, each kept on its own (the icon size, the List's columns, the Compact List's width, each preview view's size, captions, background and sidecars, and the Viewer's Several Shown captions, filmstrip, background, sidecars, Read or Edit, picture tools, pointer tool and RAW files) — for itself or for all subfolders inside it — without writing hidden files into your folders.
   Each view's options show a view at a time under its icon, with a check on each view the folder keeps and a dash on one it keeps some of; each line of a preview view's or the Viewer's options has a checkbox of its own, so a folder can keep just the Viewer's background, just its picture tools or just how RAW files show; a folder that opens in the Viewer says which view it closes to (Icons where it says none), and closing its Viewer is no change to save; ⌘6 and Space switch the pane to the Viewer without changing the folder's view.
   Edits preview immediately and save only when you choose Save (or Layout ▸ Update Folder View).
   A small status-bar icon indicates when a folder has a custom view and opens its options;
@@ -233,11 +234,11 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Captions and badges**: show None, Name, or Details (exposure settings `1/250 s · f/8 · ISO 100` for photos, or size and page count for PDFs), placed under or overlaid at the foot of each thumbnail; Preview Grid starts with the name below each picture, Preview Rows with the name on top of it.
   With *Show the format on pictures* turned on in Settings → Previews (off at first), folders of pictures in more than one format show each one's format (RAW, JPG, HEIC); Finder tags appear as colored dots.
 - **Fast loading and disk cache**: each tile displays the picture's average color immediately and fades the image in over it.
-  Photos and camera RAWs (via their embedded JPEG) are read directly and cached on disk (1 GB by default, or up to 2 GB with *Use more memory, disk and processor for speed* in Settings → General), so revisited folders appear instantly even after relaunch.
+  Photos and camera RAWs (via their embedded JPEG) are read directly and cached on disk (1 GB by default, or up to 2 GB with *Use more memory, disk and processor for speed* set to More in Settings → General), so revisited folders appear instantly even after relaunch.
   Documents, videos, and cloud-only files display Quick Look previews.
-- **Background Behind Pictures** (View menu, status-bar options, toolbar view menu): choose Window, neutral 18% grey, or black per preview mode;
+- **Background Behind Pictures** (View menu, status-bar options, toolbar view menu): choose Window, Neutral Grey (18% grey), or Black per preview mode;
   the Viewer has its own.
-- **Sidecar Files** (View menu and status-bar options): in Preview Grid, Preview Rows and the Viewer's filmstrip, each with its own choice, display editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files or fold them into their paired photos.
+- **Sidecar Files** (View menu, status-bar options, toolbar view menu): in Preview Grid, Preview Rows and the Viewer's filmstrip, each with its own choice (Show as Files at first in Preview Grid and Rows, Fold into Pictures in the Viewer), display editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files or fold them into their paired photos.
   Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, moved to the Trash, or dragged out to Finder or another app.
   A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them gives it a copy, and moving one to the Trash leaves the sidecar with the other.
   Search results have their own choice: folded, each picture found takes its sidecars, found by the search's walk though it didn't match them.
@@ -279,7 +280,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   `Esc` goes back a step at a time (a find bar, Edit, Compare, then the view before: the folder's own view where it has one, otherwise the view the pane was in, or Icons), and Back and Forward go between folders, as in every view. `⌘W` closes the pane, as in every view.
 - **`⌘A` selects what is in front**: with one file shown, all of its text, a PDF's, a document's, the text Live Text found in a picture, or the whole picture as Select Area's area, ready for `⌘C`; with several shown together, or nothing selected, every item in the filmstrip. Over a movie, a sound or a folder's card there is nothing to select.
 - **The filmstrip is the list**: the same items in the same order, after your filters, hidden files and sidecars, the selection ringed.
-- **Size and names in the filmstrip**: drag its top edge to make its pictures bigger or smaller, the size shown in the status bar as you drag, and show each item's name below it on one line or two (View ▸ Captions ▸ Filmstrip, or the status bar's options), the selection's names on the accent as in Preview Grid; hover over a picture for its full name. Each pane keeps its own, and a folder's view or a tab view can keep them too.
+- **Size and names in the filmstrip**: drag its top edge to make its pictures bigger or smaller, the size shown in the status bar as you drag, and show each item's name below it: View ▸ Captions ▸ Filmstrip ▸ None (at first), One Line or Two Lines, also in the status bar's options and the toolbar's view menu, the selection's names on the accent as in Preview Grid; hover over a picture for its full name. Each pane keeps its own, and a folder's view or a tab view can keep them too.
   Click, `⌘`-click and `⇧`-click select as in a list (a click on one of several selected selects it alone); folders are in it too, and a folder selected shows a card with how many items it holds and Open, which goes inside, staying in the Viewer.
   A double-click in the filmstrip opens what a list's double-click opens (a folder goes in, an app launches, an installer, a disk image, an archive or a script opens); on a picture or any other file the Viewer shows, it does what Settings → Files → Opening Files says for Preview Grid and Rows: nothing under Show in Viewer (as at first, the file being shown already), or open it in its app under Open with its app, `⌥`-double-click doing the other once. Return on any card does what its button does. Items cut or copied show their mark in the filmstrip, as in a list.
 - **The Viewer goes with you**: going to another folder by any way (the tree, the path bar, a folder's card, Return on a folder, Enclosing Folder, Back and Forward, a favorite) keeps the Viewer, except in a folder whose own saved view is another, which shows that view (`⌘6` or `Space` brings the Viewer back there); following the other pane, Open in Other Pane and a link to a file keep it there too. To leave the Viewer at every folder change instead, turn on Settings → General ▸ Leave the Viewer when going to another folder. `Esc` in the Viewer shows the folder's view, with the keyboard in the list or in the folder tree (where a filter typed ends first). Search results keep their Viewer to themselves: a folder opened from results in the Viewer shows in its own view, as from results in any other view, Back brings the results back in the Viewer, and clearing the search brings the folder back in the view it had before the search. Reveal in Folder over search results opens the result's folder in the view you were in, leaving the view search results show in as it was.
@@ -290,7 +291,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Drag and drop**: drag from the filmstrip to move or copy what is selected; drop files on the Viewer to put them in the folder shown, or on a folder in the filmstrip or a folder's card to put them in that folder.
 - **Filters in the Viewer**: the Filter Bar (`⇧⌘F`) narrows the filmstrip as it narrows a list, and a name typed in another view shows in the bar, with an ✕ to clear it and + to keep it as a filter.
   Letters in the Viewer are its tools, so typing doesn't filter there.
-- **Its own captions, background and sidecars**: View ▸ Captions (under several items shown together, headed "Several Shown": none, the name, or the name with the details, under each or over its foot; names under at first), Background Behind Pictures (Window, neutral grey, black) and Sidecar Files (folded into their pictures at first) are the Viewer's own, kept with each pane, by a folder's view (the Viewer's options in Folder View Options, in any view, which keeps Read or Edit, the picture tools, the pointer tool and how RAW files show too, each line on its own) and by a tab view (the Viewer's options in Tab View Options). The status bar's options button has them too, as in Preview Grid and Rows. The folder view's symbol stays at the right of the status bar in the Viewer, with its dot when a change made there waits for Save.
+- **Its own captions, background and sidecars**: View ▸ Captions (under several items shown together, headed "Several Shown": none, the name, or the name with the details, under each or over its foot; names under at first), Background Behind Pictures (Window, neutral grey, black) and Sidecar Files (folded into their pictures at first) are the Viewer's own, kept with each pane, by a folder's view (the Viewer's options in Folder View Options, in any view, which keeps the filmstrip, Read or Edit, the picture tools, the pointer tool and how RAW files show too, each line on its own) and by a tab view (the Viewer's options in Tab View Options). The status bar's options button has them too, as in Preview Grid and Rows. The folder view's symbol stays at the right of the status bar in the Viewer, with its dot when a change made there waits for Save.
 
 ### Two panes: Follow and Open in Other Pane
 
@@ -363,7 +364,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Activity indicator**: a progress ring at the end of the toolbar title fills during copies, moves, deletes, or size calculations (with `+N` when additional tasks run or wait).
   Click it to inspect every active and queued task with a *Stop* button;
   finished rows stay dimmed in place while the popover is open so *Stop* never shifts under your pointer.
-- **The Info panel (`⌘I`)**: docked in the window or popped out as a floating window following the frontmost Browsey window, with foldable sections that remember their state.
+- **The Info panel (`⌘I`)**: docked in the window or in a window of its own (Show Info Panel in Its Own Window) that describes the frontmost Browsey window, with foldable sections that remember their state.
   Shows kind, exact bytes and on-disk size, location (with a one-click path copy button), tags, dates, permissions, download origin, and format-specific details:
   - **Photos**: dimensions, color profile, camera, lens, focal length (and 35 mm equivalent), exposure, compensation, mode, metering, white balance, flash, date taken, location, embedded RAW preview details, plus **All Metadata…** listing every EXIF, TIFF, GPS, and IPTC field with per-row Copy and a filter that finds a field by its name or value.
   - **Other files**: movie length, PDF page count, app version and code-signing identity, disk format, disk image format/file system/capacity/encryption without mounting, and alias or symlink targets.
@@ -378,7 +379,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 </p>
 
 - **Selection helpers**: *Select All* (`⌘A`), *Deselect All* (`⌥⌘A`), and *Invert Selection* act on the currently visible list (select the few files to skip, then invert to grab the rest).
-- **Full keyboard navigation**: `Tab` switches between tree and panes, `⌘↑` goes up a folder, `⌘↓` opens the selection, and `⌃D` / `⌃U` scroll half a page.
+- **Full keyboard navigation**: `Tab` switches between tree and panes, `⌘↑` goes up a folder, `⌘↓` opens the selection, and `⌃D` / `⌃U` move the selection half a page.
 - **Command Palette (`⇧⌘P`)**: lists every command with its menu location, active shortcut, and a short description, ranking recently used commands first.
 - **Two custom shortcuts per command**: assign up to two shortcuts to any command in Settings → Shortcuts, with conflict warnings before reassigning an existing key.
   Search the page by name, or click the keyboard button and press keys to see which command has them, or that they're free.
@@ -390,12 +391,13 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Light, Dark, and Accent Color**: follow macOS or lock Light or Dark mode, using Finder's native Dark Mode palette and either your System Settings accent or a custom color.
 - **Customizable toolbar**: choose View ▸ Customize Toolbar (or right-click the toolbar) to drag controls in, reorder them, or remove them just as in Finder.
 - **Middle-truncating menus**: long names in menus truncate in the middle so menus stay compact and readable.
-- **Everyday preferences**: choose your preferred text editor and terminal app, prioritize apps in Open With, configure double-click and Return behavior separately for file views and preview views (open, rename, or open in viewer), choose whether mounted disk images and extracted archives open in a new tab or window, and toggle session restore.
+- **Settings** has four pages: General, Previews, Files and Shortcuts.
+- **Everyday preferences**: choose your preferred text editor and terminal app, prioritize apps in Open With, configure double-click (Open with its app or Show in Viewer) and Return (Rename or Show in Viewer) separately for the file views and the preview views, choose whether mounted disk images and extracted archives open in a new tab or window, limit how many items Open and Edit act on at once, and turn session restore, notifications and the marks on copied and cut items on or off.
 
 ## With the rest of the Mac
 
-- **Open With, Edit, Terminal and Copy Path**: launch in your chosen apps, open in your external editor (`⌘E`), open the current folder in your terminal via shortcut, and copy paths to the system clipboard.
-- **macOS Share**: share selected files via AirDrop, Mail, Messages, and system extensions from the File menu, right-click menu, Info panel, or toolbar.
+- **Open With, Edit, Terminal and Copy Path**: launch in your chosen apps, open in your external editor (`⌘E`), open the current folder in your terminal (`⌥⌘T`), and copy paths (`⌥⌘C`) to the system clipboard.
+- **macOS Share**: share selected files via AirDrop, Mail, Messages, and system extensions from the File menu, right-click menu, or toolbar.
 - **Disk images and volumes**: disk images open directly in Browsey rather than spawning a Finder window, and volumes eject from the sidebar.
 - **Show in Finder**: jump straight to the same selected item in Finder whenever needed.
 - **Aliases and symbolic links**: Finder aliases resolve and sort as in Finder (`⌃⌘A` makes an alias; *Show Original* reveals the target), while symbolic links are clearly labeled as symbolic links.

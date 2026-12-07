@@ -1,6 +1,6 @@
 {
   "name": "views",
-  "description": "The photos folder in each of the five views, one picture each",
+  "description": "The photos folder in each of the five views, one picture each, and the same folder in the Viewer",
   "setup": [
     "hideRaw"
   ],
@@ -104,6 +104,18 @@
     {
       "step": "windowShot",
       "name": "views-rows"
+    },
+    {
+      "step": "command",
+      "id": "viewAsViewer"
+    },
+    {
+      "step": "wait",
+      "ms": 2500
+    },
+    {
+      "step": "windowShot",
+      "name": "views-viewer"
     }
   ]
 }
