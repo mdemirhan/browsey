@@ -245,6 +245,77 @@ import Testing
         }
     }
 
+    /// An archive whose items are larger than the disk it is taken apart on: the extract fails, says the disk is full,
+    /// and leaves nothing it wrote (its items, its hidden folder, wherever the disk keeps it: the system's folder for
+    /// items being saved on APFS, a hidden folder beside them on FAT32), so the disk has the room it had; the archive
+    /// is as it was. No guard against an archive made to fill a disk (the owner, 2026-12-07): this is what holds
+    /// instead. Only a release runs it: it mounts a small image of each.
+    @Test(
+        .tags(.diskImage), .diskImages, .enabled(if: ReleaseTests.enabled),
+        arguments: [DiskImage.Kind.apfsSmall, .fat32Small])
+    func anExtractThatFillsTheDiskFailsAndLeavesNothingItWrote(kind: DiskImage.Kind) async throws {
+        try await DiskImage.withVolume(kind) { volume in
+            let maker = try TemporaryDirectory(prefix: "browsey-full-disk")
+            defer { maker.remove() }
+            // A small item first, then one larger than the whole disk, of bytes that don't compress, stored as they
+            // are: the archive itself is on the Mac's own disk.
+            try UndoDisk.mkdir("\(maker.path)/Big")
+            try UndoDisk.write("\(maker.path)/Big/first.txt", "first")
+            var random = SystemRandomNumberGenerator()
+            let chunk = Data((0..<(1 << 20)).map { _ in UInt8.random(in: 0...255, using: &random) })
+            #expect(FileManager.default.createFile(atPath: "\(maker.path)/Big/big.bin", contents: nil))
+            let big = try #require(FileHandle(forWritingAtPath: "\(maker.path)/Big/big.bin"))
+            // 64 MB, past the 32 and 40 MB of the small images.
+            for _ in 0..<64 { try big.write(contentsOf: chunk) }
+            try big.close()
+            try Self.run("/usr/bin/zip", ["-q", "-0", "-r", "\(maker.path)/Big.zip", "Big"], in: maker.path)
+            let archive = "\(maker.path)/Big.zip"
+            let archiveBefore = try Data(contentsOf: URL(fileURLWithPath: archive))
+
+            let folder = "\(volume.path)/out"
+            try UndoDisk.mkdir(folder)
+            let disk = NativeWriteFileSystem()
+            func everything(under path: String) -> Set<String> {
+                Set(
+                    ((try? disk.readdir(path)) ?? []).flatMap { name -> [String] in
+                        let item = "\(path)/\(name)"
+                        return [item] + ((try? disk.lstat(item))?.type == .directory ? everything(under: item) : [])
+                    })
+            }
+            func free() -> Int64 {
+                var info = statfs()
+                guard statfs(volume.path, &info) == 0 else { return -1 }
+                return Int64(info.f_bavail) * Int64(info.f_bsize)
+            }
+            // What the system keeps of its own on the disk comes and goes by itself.
+            func ours(_ items: Set<String>) -> Set<String> {
+                items.filter { !$0.contains("/.fseventsd") && !$0.contains("/.Spotlight-V100") }
+            }
+            let before = ours(everything(under: volume.path))
+            let roomBefore = free()
+
+            do {
+                let placed = try WriteCoordinator.extractOne(archive, into: folder, disk, NativeArchive.Control())
+                Issue.record("extracted onto a full disk, to \(placed.path)")
+            } catch {
+                #expect(errorCode(error) == .errno(ENOSPC), "\(error)")
+                #expect(
+                    WriteCoordinator.describeArchiveError(error).contains("enough free space"),
+                    "\(WriteCoordinator.describeArchiveError(error))")
+            }
+            // Nothing it wrote is left: no item, no hidden folder, and the room is back (the disk's own records of
+            // what changed take a little).
+            #expect(try disk.readdir(folder).isEmpty)
+            let left = ours(everything(under: volume.path)).subtracting(before).filter {
+                (try? disk.lstat($0))?.type != .directory
+            }
+            #expect(left.isEmpty, "\(left.sorted())")
+            #expect(!ours(everything(under: volume.path)).contains { $0.hasSuffix(".browsey-partial") })
+            #expect(free() >= roomBefore - (1 << 20), "\(roomBefore) before, \(free()) after")
+            #expect(try Data(contentsOf: URL(fileURLWithPath: archive)) == archiveBefore)
+        }
+    }
+
     /// Its items' access rules would deny writing their attributes and deleting them: they come out without them,
     /// quarantined, and Undo can move them to the Trash.
     @Test func anArchiveWithAccessRulesComesOutWithoutThemAndUndoTakesItAway() async throws {
@@ -464,6 +535,31 @@ import Testing
             #expect(undone.status == .partial)
             #expect(try Self.names(root) == ["A.zip", "B", "B.zip", "C.zip"])
             #expect(t.inTrash().count == 2)
+            await t.shutDown()
+        }
+    }
+
+    // Archives taken apart beside themselves, one on a disk without a Trash (search results across disks): the whole
+    // extract can't be undone, as a paste onto such a disk can't, rather than an Undo that leaves that one unsaid.
+    // Each alone on a disk with a Trash, or all on one without, is as before.
+    @Test func anExtractOntoADiskWithoutATrashMakesTheWholeExtractNotUndoable() async throws {
+        try await withUndoFolder { root, trashDir in
+            try FileManager.default.createDirectory(atPath: "\(root)/share", withIntermediateDirectories: false)
+            let zips = [try Self.folderZip("A", in: root), try Self.folderZip("B", in: "\(root)/share")]
+            let share = "\(root)/share"
+            let t = UndoTest(root: root, trashDir: trashDir, diskHasTrash: { !$0.hasPrefix(share) })
+            let end = try await Self.extract(t, zips)
+            #expect(end.status == .completed)
+            #expect(try Self.names(root) == ["A", "A.zip", "share"])
+            #expect(try Self.names(share) == ["B", "B.zip"])
+            #expect(t.history.menu().cantUndo && t.history.cantUndoNext?.reason == .noTrash)
+            // Only on a disk with a Trash: undoable, one unit for each.
+            try await Self.extract(t, [zips[0]])
+            #expect(!t.history.menu().cantUndo && t.history.menu().undo == "Extract")
+            #expect(t.history.top(.undo)?.units.count == 1)
+            // Only on the disk without one: not undoable, as before.
+            try await Self.extract(t, [zips[1]])
+            #expect(t.history.menu().cantUndo && t.history.cantUndoNext?.reason == .noTrash)
             await t.shutDown()
         }
     }

@@ -36,6 +36,7 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   Replaced copying the rest and throwing it away, a 200 GB folder for one file too large for the disk.
 - **The journal entry that guards a moved item's only copy is flushed to disk**, once per Replace;
   other journal entries aren't, for speed.
+  It covers a rename of several items too (the owner, 2026-12-07: "yes flush it"): the entry written before items in the way are moved aside under hidden names is flushed, once for each folder depth that has such names (about 9 ms each), as a power cut could otherwise leave one of them under a hidden name nothing tells of; written again after its depth, it isn't.
   A folder moved to another disk keeps its journal entry until the originals are gone, so after a crash in between recovery says what was left of the original and where.
   The gaps that remain are in known-issues.md.
 - **A rename of several items is of one disk** (the owner, 2026-11-20).
@@ -88,6 +89,7 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
 
 - **An operation that can't be undone stays in the Undo history, and what was done before it can still be undone** (2026-11-20).
   A move to another disk, a copy to a disk without a Trash, Empty Trash: each is kept where it happened, with what it was and why it can't be undone, and the Undo History list shows it there, dimmed, with a lock.
+  An extract of several archives of which one is taken apart on a disk without a Trash can't be undone as a whole, as a paste that puts anything on such a disk can't (the owner, 2026-12-07): an Undo that took the others to the Trash would leave that one and say nothing of it.
   Undo that meets one undoes nothing and says so in a toast, once;
   the next Undo takes the operation before it, as stepping past it silently would undo something not meant.
   Until then Edit ▸ Undo reads "Can't Undo" and stays on.

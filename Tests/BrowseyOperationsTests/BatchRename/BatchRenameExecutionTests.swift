@@ -470,6 +470,29 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         #expect(disk.names() == ["a", "b", "d"])
     }
 
+    // The entry written before items move aside guards their only copy, so it is on the drive before the first moves,
+    // once for each folder depth with names in the way; written again after its depth, it is only added.
+    @Test func theEntryBeforeTheMovesIsFlushedToTheDrive() {
+        let disk = MemoryDisk(["/trip/P", "/trip/P/a", "/trip/P/b", "/trip/x", "/trip/y"])
+        disk.failures["renameExclusive:/trip/P/.tmp-0->/trip/P/b"] = errno(EACCES)
+        disk.failures["renameExclusive:/trip/P/.tmp-0->/trip/P/a"] = errno(EACCES)
+        let journal = RenameJournal()
+        _ = run(
+            disk, request([("P/a", "b"), ("P/b", "a"), ("x", "y"), ("y", "x")], folders: ["P"]), journal: journal)
+        // Two depths with names in the way: two entries, each first written flushed; the inner one written again,
+        // "a" left hidden, unflushed.
+        let ids = journal.added.map(\.id)
+        #expect(Set(ids).count == 2)
+        #expect(journal.added.count == 3)
+        for (index, id) in ids.enumerated() {
+            #expect(journal.flushed[index] == (ids.firstIndex(of: id) == index), "\(ids) \(journal.flushed)")
+        }
+        // A rename with nothing in the way writes nothing down.
+        let plain = RenameJournal()
+        _ = run(MemoryDisk(["/trip/a"]), request([("a", "b")]), journal: plain)
+        #expect(plain.added.isEmpty)
+    }
+
     // An item that could go back nowhere stays under its hidden name: it stays written down.
     @Test func keepsWrittenDownAnItemLeftUnderItsHiddenName() {
         let disk = MemoryDisk(["/trip/a", "/trip/b"])

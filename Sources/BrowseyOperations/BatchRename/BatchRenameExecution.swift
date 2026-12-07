@@ -247,7 +247,11 @@ public enum BatchRenameExecution {
                 })
             if let journal, !blockers.isEmpty {
                 do {
-                    try journal.add(.batchRename(entry))
+                    // On the drive before any item is moved aside, as it guards that item's only copy, which a power
+                    // cut could otherwise leave under a hidden name no entry tells of: once for each folder depth with
+                    // names in the way (about 9 ms). Kept up to date after the depth, it is only added: the entry on
+                    // the drive already names every item still hidden.
+                    try journal.addFlushed(.batchRename(entry))
                 } catch {
                     // Nothing of this depth is renamed: an item moved aside now could be stranded.
                     for index in level where results[index] == nil {

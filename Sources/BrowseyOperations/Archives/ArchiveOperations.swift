@@ -59,6 +59,7 @@ extension WriteCoordinator {
         var doneBytes: Int64 = 0
         var items: [WriteOperationItem] = []
         var steps: [UndoStep] = []
+        var madeWithoutTrash = false
         var stopped = false
         for (index, archivePath) in archivePaths.enumerated() {
             if operation.signal.isStopped {
@@ -82,6 +83,8 @@ extension WriteCoordinator {
                         error: placed.skipped > 0 ? skippedNote(placed.skipped) : nil, note: placed.skipped > 0))
                 if undoable(folder) {
                     steps.append(await createdStep(placed.path, fileSystem))
+                } else {
+                    madeWithoutTrash = true
                 }
             } catch {
                 if error is StopError || operation.signal.isStopped {
@@ -114,7 +117,7 @@ extension WriteCoordinator {
         emitEnd(
             operation, startedAt: startedAt, targetPath: destinationFolder ?? archivePaths.first.map(NodePath.dirname),
             items: items, totalItemCount: archivePaths.count, status: status, error: error,
-            undoLog: endUndoLog(steps, anyMade: completed > 0))
+            undoLog: endUndoLog(steps, anyMade: completed > 0, madeWithoutTrash: madeWithoutTrash))
     }
 
     /// One archive taken apart in a hidden folder and its result put in `folder`: its path, and how many of its
@@ -275,11 +278,15 @@ extension WriteCoordinator {
         }
     }
 
-    static func endUndoLog(_ steps: [UndoStep], anyMade: Bool) -> UndoLog? {
+    /// `madeWithoutTrash`: an item was made on a disk without a Trash, which has no step.
+    static func endUndoLog(_ steps: [UndoStep], anyMade: Bool, madeWithoutTrash: Bool = false) -> UndoLog? {
         guard anyMade else { return nil }
-        // As for a copy: undoing it would mean deleting it, on a disk without a Trash. One unit per item made, so
-        // one that was replaced or that the Trash refuses doesn't keep the others from the Trash.
-        return steps.isEmpty ? .notUndoable(reason: .noTrash) : .undoable(units: steps.map { UndoUnit(steps: [$0]) })
+        // As for a copy: undoing it would mean deleting it, on a disk without a Trash, so one made there makes the
+        // whole of it not undoable, as a paste onto such a disk is (the owner, 2026-12-07): an Undo that took back the
+        // others would leave that one and say nothing of it. One unit per item made, so one that was replaced or that
+        // the Trash refuses doesn't keep the others from the Trash.
+        if steps.isEmpty || madeWithoutTrash { return .notUndoable(reason: .noTrash) }
+        return .undoable(units: steps.map { UndoUnit(steps: [$0]) })
     }
 
     static func emitEnd(

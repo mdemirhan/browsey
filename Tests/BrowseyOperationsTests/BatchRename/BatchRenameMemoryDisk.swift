@@ -258,6 +258,8 @@ func utf16Less(_ left: String, _ right: String) -> Bool {
 final class RenameJournal: WriteJournal, @unchecked Sendable {
     private let lock = NSLock()
     private(set) var added: [BatchRenameJournalEntry] = []
+    /// Whether each entry in `added`, in order, was flushed to the drive.
+    private(set) var flushed: [Bool] = []
     private(set) var live: [String: BatchRenameJournalEntry] = [:]
     private(set) var liveOrder: [String] = []
     var addFailure: (any Error)?
@@ -265,11 +267,20 @@ final class RenameJournal: WriteJournal, @unchecked Sendable {
     var onAdd: (BatchRenameJournalEntry) -> Void = { _ in }
 
     func add(_ entry: WriteJournalEntry) throws {
+        try keep(entry, flushed: false)
+    }
+
+    func addFlushed(_ entry: WriteJournalEntry) throws {
+        try keep(entry, flushed: true)
+    }
+
+    private func keep(_ entry: WriteJournalEntry, flushed isFlushed: Bool) throws {
         guard case .batchRename(let rename) = entry else { return }
         if let addFailure { throw addFailure }
         onAdd(rename)
         lock.withLock {
             added.append(rename)
+            flushed.append(isFlushed)
             if live[rename.id] == nil { liveOrder.append(rename.id) }
             live[rename.id] = rename
         }
