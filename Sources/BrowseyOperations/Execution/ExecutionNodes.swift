@@ -183,13 +183,14 @@ func recordAppMovedByCopy(_ context: ExecutionContext, _ node: ResolvedCopyPaste
 private func executeLeafNode(_ context: ExecutionContext, _ currentNode: ResolvedCopyPasteNode) throws
     -> ExecuteNodeResult
 {
-    try writeLeaf(context, currentNode, currentNode.destinationPath)
+    let copiedId = try writeLeaf(context, currentNode, currentNode.destinationPath)
     noteChanged(context)
     if context.mode == .copy {
         recordCreated(context, currentNode, currentNode.destinationPath)
     }
     countLeafProgress(context, currentNode)
-    let copied = CopiedItem(path: currentNode.destinationPath, source: currentNode.node.sourceFingerprint)
+    let copied = CopiedItem(
+        path: currentNode.destinationPath, source: currentNode.node.sourceFingerprint, copiedId: copiedId)
     if context.stagingFor == .cut {
         context.shared.copiedForMove[NameKeys.Exact(currentNode.node.sourcePath)] = copied
     }
@@ -212,8 +213,10 @@ private func countLeafProgress(_ context: ExecutionContext, _ node: ResolvedCopy
     }
 }
 
-/// Writes the file or link `node` at `targetPath`.
-private func writeLeaf(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ targetPath: String) throws {
+/// Writes the file or link `node` at `targetPath`: for a file, the id its copy has there, when the disk gives one.
+private func writeLeaf(_ context: ExecutionContext, _ node: ResolvedCopyPasteNode, _ targetPath: String) throws
+    -> ItemId?
+{
     let fileSystem = context.fileSystem
     if node.node.sourceKind == .symlink {
         // copyfile(3) makes the link itself (never what it points to), with its tags, flags and dates: a link
@@ -224,21 +227,22 @@ private func writeLeaf(_ context: ExecutionContext, _ node: ResolvedCopyPasteNod
             throw errorCode(error) == .errno(EEXIST)
                 ? DestinationTakenError(original: error) : explainMissingFolder(fileSystem, targetPath, error)
         }
-        return
+        return nil
     }
     // A large file shows its progress as it is copied, not only once it is done.
     try copyFileContents(context, node.node.sourcePath, targetPath) { copiedBytes in
         emitProgress(context, .running, node, nil, copyingBytes: copiedBytes)
     }
-    restoreDroppedFileMetadata(fileSystem, targetPath, node.node.sourceFingerprint)
+    return restoreDroppedFileMetadata(fileSystem, targetPath, node.node.sourceFingerprint)
 }
 
 /// The native copy (copyfile(3) COPYFILE_ALL) carries the mode, flags and dates, but some volumes drop them: only
 /// what didn't arrive is set again. Setting it when it did arrive would fail on a locked file (its copy is locked
-/// too), and a copy that worked is never reported as failed over its metadata.
+/// too), and a copy that worked is never reported as failed over its metadata. Gives the copy's id, read in the
+/// same look, when the disk gives one: setting the mode and dates doesn't change it.
 private func restoreDroppedFileMetadata(
     _ fileSystem: some WriteServiceFileSystem, _ targetPath: String, _ source: NodeFingerprint
-) {
+) -> ItemId? {
     let copied = captureFingerprint(fileSystem, targetPath)
     if let mode = source.mode, copied.mode != mode {
         try? preserveModeIfSupported(fileSystem, targetPath, mode)
@@ -246,6 +250,7 @@ private func restoreDroppedFileMetadata(
     if let mtimeMs = source.mtimeMs, copied.mtimeMs != mtimeMs {
         try? preserveTimestampsIfSupported(fileSystem, targetPath, mtimeMs)
     }
+    return copied.exists ? itemIdOf(dev: copied.dev, ino: copied.ino) : nil
 }
 
 func executeDirectoryNode(_ context: ExecutionContext, _ currentNode: ResolvedCopyPasteNode) throws

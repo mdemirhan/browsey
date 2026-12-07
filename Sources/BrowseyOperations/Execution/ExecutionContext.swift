@@ -130,9 +130,13 @@ struct UndoRecorder {
 
 /// An item a move to another disk copied: where (`path`), and the original as it was copied (`source`), a change
 /// the person agreed to go on with included. The copy must still match it, as large, before the original goes.
+/// `copiedId` is the copy's disk and file id, read right after it was written, when the disk gives both (a file
+/// only): a file copied on its own must still be that very file at the end of the paste (see
+/// removeOriginalsLeftToTheEnd).
 struct CopiedItem {
     var path: String
     var source: NodeFingerprint
+    var copiedId: ItemId? = nil
 }
 
 /// An original a move to another disk leaves until the end of the paste (see removeOriginalsLeftToTheEnd): a file

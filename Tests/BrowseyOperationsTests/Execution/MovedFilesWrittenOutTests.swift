@@ -196,6 +196,60 @@ struct MovedFilesWrittenOutTests {
         #expect(!fileSystem.exists("/source/b.txt"))
     }
 
+    // A copy replaced before the end by another file just as large keeps its original: the copy is no longer the
+    // file that was copied, by its id, though its size still matches.
+    @Test func aCopyReplacedByAFileAsLargeKeepsItsOriginal() async throws {
+        let fileSystem = looseFiles()
+        let copy = copyingSize(fileSystem)
+        fileSystem.copyFileImpl = { source, destination, stop, onProgress in
+            try copy(source, destination, stop, onProgress)
+            // Once the last is copied, another file of the first one's size is put in place of its copy.
+            if source == "/source/d.txt" { fileSystem.addFile("/target/a.txt", .file(size: 1)) }
+        }
+
+        let result = try await move(fileSystem, Self.names.map { "/source/\($0)" })
+
+        #expect(fileSystem.readNode("/target/a.txt")?.size == 1)
+        #expect(fileSystem.exists("/source/a.txt"))
+        #expect(named(result) == ["a.txt failed", "b.txt completed", "c.txt completed", "d.txt completed"])
+        #expect(
+            result.items.first?.error
+                == "Another file was put in place of its copy before the move ended, so the original was kept.")
+        #expect(!fileSystem.exists("/source/b.txt") && !fileSystem.exists("/source/d.txt"))
+        #expect(result.status == .partial)
+    }
+
+    // A copy changed in place before the end, keeping its id and size, still lets its original go: the move had
+    // ended for whoever changed it, as it would have had the original gone first.
+    @Test func aCopyChangedInPlaceStillLetsItsOriginalGo() async throws {
+        let fileSystem = looseFiles()
+        let copy = copyingSize(fileSystem)
+        fileSystem.copyFileImpl = { source, destination, stop, onProgress in
+            try copy(source, destination, stop, onProgress)
+            if source == "/source/d.txt" { fileSystem.mutateNode("/target/a.txt") { $0.mode = 0o600 } }
+        }
+
+        let result = try await move(fileSystem, Self.names.map { "/source/\($0)" })
+
+        #expect(!fileSystem.exists("/source/a.txt"))
+        #expect(result.status == .completed)
+    }
+
+    // A disk that gives no file ids (an empty file on FAT, say) is checked by size alone, as before.
+    @Test func aCopyWithoutAFileIdIsCheckedBySizeAlone() async throws {
+        let fileSystem = looseFiles()
+        fileSystem.copyFileImpl = { source, destination, stop, _ in
+            try stop?.throwIfStopped()
+            // An id past the last usable one is read as none.
+            fileSystem.addFile(destination, .file(size: fileSystem.readNode(source)?.size ?? 0, ino: UInt64.max - 6))
+        }
+
+        let result = try await move(fileSystem, Self.names.map { "/source/\($0)" })
+
+        #expect(Self.names.allSatisfy { !fileSystem.exists("/source/\($0)") })
+        #expect(result.status == .completed)
+    }
+
     // The files of a folder merged into one on another disk are written out once too, and the folders they were
     // in go after them.
     @Test func aFolderMergedIntoOneOnAnotherDiskIsWrittenOutOnceAndRemoved() async throws {
@@ -322,6 +376,37 @@ struct MovedFilesWrittenOutTests {
             #expect(Disk.list(destination) == Self.names + ["dir"])
             #expect(Disk.read(destination + "/dir/in.txt") == "in")
             #expect(Disk.read(destination + "/c.txt") == "c.txt")
+        }
+    }
+
+    // On a real disk: a copy put back by another program as a new file of the same size, before the paste ends,
+    // keeps its original, and the file put there is left as it is.
+    @Test func aCopyReplacedOnARealDiskByAFileAsLargeKeepsItsOriginal() async throws {
+        try await withOtherDisk { source, destination, fileSystem in
+            for name in Self.names {
+                try Disk.write(source + "/" + name, name)
+            }
+            let native = NativeWriteFileSystem()
+            fileSystem.copyFileImpl = { from, to, stop, onProgress in
+                try native.copyFile(from, to, stop: stop, onProgress: onProgress)
+                // Once the last is copied, the first copy is replaced the way a program saves: written aside, then
+                // renamed over it.
+                if from == source + "/d.txt" {
+                    try Disk.write(destination + "/.a.txt.saving", "A.TXT")
+                    guard Darwin.rename(destination + "/.a.txt.saving", destination + "/a.txt") == 0 else {
+                        throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+                    }
+                }
+            }
+
+            let run = try await runPaste(
+                mode: .cut, sources: Self.names.map { source + "/" + $0 }, into: destination, fileSystem: fileSystem)
+
+            #expect(Disk.read(source + "/a.txt") == "a.txt")
+            #expect(Disk.read(destination + "/a.txt") == "A.TXT")
+            #expect(Disk.list(source) == ["a.txt"])
+            #expect(run.result?.status == .partial)
+            #expect(run.result?.items.first?.status == .failed)
         }
     }
 

@@ -6,6 +6,10 @@ import Foundation
 let copyNotWholeMessage =
     "It changed while it was being moved, or its copy didn’t come out whole, so the original was kept."
 
+/// A file copied on its own is no longer the file that was copied: something put another in its place.
+let copyReplacedMessage =
+    "Another file was put in place of its copy before the move ended, so the original was kept."
+
 /// A move's copy written out to the disk before its original goes: nil when it is, else why the original is kept.
 /// Copied, the item may still be only in memory or in the drive's cache; deleted then, a power cut leaves it
 /// nowhere.
@@ -23,8 +27,9 @@ func flushMovedCopy(_ fileSystem: some WriteServiceFileSystem, _ path: String, w
 /// to another disk copied one by one, and the merged folders they were in. Each disk they went to first writes out
 /// everything it was given, in one go, so a paste of thousands of files costs one flush and not one for each; a
 /// crash before this leaves files in both places, and loses none. Each original then goes as it always did: only
-/// if its copy is still whole and it is itself unchanged. One that stays is said in `itemResults`, as failed. With
-/// anything to do, it first sends one progress event marked `finishing`; with nothing, none.
+/// if its copy is still whole, and still the file that was copied, and it is itself unchanged. One that stays is
+/// said in `itemResults`, as failed. With anything to do, it first sends one progress event marked `finishing`;
+/// with nothing, none.
 func removeOriginalsLeftToTheEnd(_ context: ExecutionContext, _ itemResults: inout [CopyPasteItemResult]) {
     let left = context.shared.originalsLeftToTheEnd
     guard !left.isEmpty else { return }
@@ -64,9 +69,8 @@ func removeOriginalsLeftToTheEnd(_ context: ExecutionContext, _ itemResults: ino
         switch original {
         case .file(let sourcePath, let copy):
             let error =
-                writeOutDisk(of: copy.path)
-                ?? (copyStillWhole(fileSystem, copy.path, copy.source)
-                    ? tryDeleteMovedSource(sourcePath, copy.source, fileSystem) : copyNotWholeMessage)
+                writeOutDisk(of: copy.path) ?? copyLeftToTheEndProblem(fileSystem, copy)
+                ?? tryDeleteMovedSource(sourcePath, copy.source, fileSystem)
             if let error {
                 notRemoved.append(NotRemoved(sourcePath: sourcePath, error: error, folder: nil))
                 stays(sourcePath)
@@ -224,8 +228,26 @@ func removeMovedSources(
     )
 }
 
+/// Why the original of a file copied on its own stays at the end of the paste, or nil when its copy lets it go: the
+/// copy must still match it, and be the very file that was copied, by its disk and file id, when both the id read
+/// after copying and the one read now are known. That window runs from the copy put in place to the end of the
+/// paste, minutes for a large one, and another file of the same size put there meanwhile (a camera's RAW of the
+/// same name) would pass the size alone. The date is left out: a copy edited in place keeps its id, and the original
+/// can then go as it would have once the move had ended. The id is checked only here, where the copy's path never
+/// changed: one built in a hidden folder is checked after that folder is renamed, and a network disk may make ids
+/// from paths.
+private func copyLeftToTheEndProblem(_ fileSystem: some IdentityFileSystem, _ copy: CopiedItem) -> String? {
+    let now = captureFingerprint(fileSystem, copy.path)
+    guard copyMatchesSource(now, copy.source) else { return copyNotWholeMessage }
+    if let copiedId = copy.copiedId, let nowId = itemIdOf(dev: now.dev, ino: now.ino), nowId != copiedId {
+        return copyReplacedMessage
+    }
+    return nil
+}
+
 /// Whether a move's copy is what it copied: the same kind, as large, and for a link the same target. Sizes don't
-/// prove the contents, but a copy cut short or replaced is caught.
+/// prove the contents: a copy cut short is caught, and one replaced by a file of another size, but not one
+/// replaced by a file as large (see copyLeftToTheEndProblem).
 private func copyMatchesSource(_ copy: NodeFingerprint, _ source: NodeFingerprint) -> Bool {
     copy.exists && copy.kind == source.kind && (source.size == nil || copy.size == source.size)
         && sameText(copy.symlinkTarget, source.symlinkTarget)
