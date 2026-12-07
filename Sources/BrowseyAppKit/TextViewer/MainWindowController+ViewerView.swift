@@ -641,15 +641,18 @@ extension MainWindowController {
         }
     }
 
-    /// A double-click in the filmstrip (`index`, the place of its second click): the item its first click selected
-    /// opens where the viewer doesn't show what is in it, as a list's double-click opens it whatever Opening Files
-    /// says (a folder goes in, the pane staying in the Viewer view; an app launches; an installer, a disk image, an
-    /// archive or a script opens); a file the viewer shows is shown already.
-    func filmstripOpened(_ index: Int, in pane: BrowserPane) {
+    /// A double-click in the filmstrip (`index`, the place of its second click), on the item its first click selected:
+    /// as Opening Files says for Preview Grid and Rows, the other picture views (the owner, 2026-12-07), ⌥ making the
+    /// other choice once, as a list's double-click does. Open with its app opens it; Show in Viewer leaves a file the
+    /// viewer shows as it is, shown already. What the viewer doesn't show opens either way (a folder goes in, the pane
+    /// staying in the Viewer view; an app launches; an installer, a disk image, an archive or a script opens).
+    func filmstripOpened(_ index: Int, option: Bool = false, in pane: BrowserPane) {
         // The item the first click chose, which leads the selection: the strip may have glided under the pointer
         // between the clicks, to bring that item into view.
         guard let lead = viewerLead(of: pane), let entry = pane.content.listedEntry(at: lead) else { return }
         activate(pane)
+        let setting = preferences.doubleClickAction(in: .previews)
+        if (option ? setting.other : setting) == .open { return open([entry]) }
         let navigations = pane.navigationCount
         whenTheViewerShows(entry) { [weak self, weak pane] shows in
             // Still where it was double-clicked, the item leading still: a link's original read meanwhile.

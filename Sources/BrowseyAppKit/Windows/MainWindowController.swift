@@ -712,9 +712,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     /// Reveal in Folder: the folder a result is in opens, with the result selected and the list focused.
-    /// `leavingViewer`: the result was shown in the Viewer view, which goes on in its folder as it does in any folder
-    /// gone to, and is then left there, the result selected in the view the pane goes back to (Reveal in Folder over
-    /// search results), leaving the results' own view as it was.
+    /// `leavingViewer`: the result was shown in the Viewer view over search results; a Viewer view its folder shows
+    /// (the pane's own) is left there, the result selected in the view the pane goes back to, leaving the results' own
+    /// view as it was.
     func revealSearchResult(_ path: String, leavingViewer: Bool = false) {
         AppMenuPresenter.shared.close()
         guard let parent = ExplorerTabs.parentDirectoryPath(path) else { return }

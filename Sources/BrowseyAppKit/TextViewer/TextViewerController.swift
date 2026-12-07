@@ -187,8 +187,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onFilmstripChoice: (Int, FilmstripClick) -> Void = { _, _ in }
     /// A file right-clicked in the filmstrip, by its place in it: the window's menu for it.
     var onFilmstripMenu: (Int) -> NSMenu? = { _ in nil }
-    /// An item double-clicked in the filmstrip, by its place in it.
-    var onFilmstripOpen: (Int) -> Void = { _ in }
+    /// An item double-clicked in the filmstrip, by its place in it; whether ⌥ was held.
+    var onFilmstripOpen: (_ index: Int, _ option: Bool) -> Void = { _, _ in }
     /// The menu of a right-click on the file shown, for `path` (the select or Compare's candidate): the window's items
     /// for the file after `own`, the items of the view clicked (the text's, a PDF's).
     var fileMenu: (_ path: String, _ own: NSMenu?) -> NSMenu? = { $1 }
@@ -481,7 +481,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         filmstrip.onChoose = { [weak self] index, click in self?.onFilmstripChoice(index, click) }
         filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
         filmstrip.onBackgroundMenu = { [weak self] in self?.onBackgroundMenu() }
-        filmstrip.onOpen = { [weak self] index in self?.onFilmstripOpen(index) }
+        filmstrip.onOpen = { [weak self] index, option in self?.onFilmstripOpen(index, option) }
         filmstrip.onBeginDrag = { [weak self] index, event, selected in
             self?.onFilmstripDrag(index, event, selected) ?? false
         }

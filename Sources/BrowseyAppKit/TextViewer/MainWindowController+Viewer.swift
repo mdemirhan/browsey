@@ -657,9 +657,9 @@ extension MainWindowController {
         }
         // Items cut or copied are marked in the strip as in the list.
         viewer.filmstrip.clipboardMark = { [weak pane] path in pane?.content.clipboardMark(for: path) }
-        viewer.onFilmstripOpen = { [weak self, weak pane] index in
+        viewer.onFilmstripOpen = { [weak self, weak pane] index, option in
             guard let self, let pane else { return }
-            self.filmstripOpened(index, in: pane)
+            self.filmstripOpened(index, option: option, in: pane)
         }
         // The strip's empty part, and the large area with no item shown: the list's background menu (New Folder,
         // Paste, View As, Sort By), as the list's own.

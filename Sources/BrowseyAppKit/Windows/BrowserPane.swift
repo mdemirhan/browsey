@@ -1118,6 +1118,8 @@ final class BrowserPane {
         // Read before anything moves: the place being left is the one in the history now, and the results to come back
         // are those left where this goes.
         let bringsResultsBack = !keepingSearch && searchResultsWereLeft(at: move)
+        // Search results on screen as the pane leaves them: their view is theirs alone, and goes on into no folder.
+        let leavesResultsShown = searchStore?.showsResults == true
         // (The folder on screen's place, which a Back still under way has moved the history away from.)
         let leftPlace = NavigationHistory.Place(
             index: historyIndexOnScreen ?? navigationHistory.index, path: folderPath)
@@ -1249,8 +1251,11 @@ final class BrowserPane {
         folderLetGo = false
         placeTaken = false
         // The Viewer view on screen as the pane leaves the folder: read before the folder's view on screen gives way to
-        // the next one's.
-        let viewerWasShown = opensAnotherFolder && hasShownFolder && shownViewMode == .viewer
+        // the next one's. Left from search results, only the pane's own Viewer view goes on, as their view is theirs
+        // alone (the owner, 2026-12-07): a Viewer view over them stays with them, for Back to bring back.
+        let viewerWasShown =
+            opensAnotherFolder && hasShownFolder
+            && (leavesResultsShown ? viewMode == .viewer : shownViewMode == .viewer)
         // A file shown in its folder keeps the Viewer view there, whatever the folder's view keeps.
         let showsFileHere = showingFileIn.map { $0 == DiskPath(shownPath) || $0 == DiskPath(path) } ?? false
         if opensAnotherFolder {

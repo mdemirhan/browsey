@@ -195,9 +195,8 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
                         stay: { [weak self] in self?.session.showCachedResults() })
             else { return }
             showsResults = false
-            // The results' Viewer view goes on over the folder, as it does in any folder gone to (the owner,
-            // 2026-12-06): the pane's view from here on, closing to the view the pane had.
-            if content.mode == .viewer { pane.keepViewerAsPanesView() }
+            // The folder comes back in the view it had before the search, as their view is the results' alone (the
+            // owner, 2026-12-07): a Viewer view over them stays theirs, for the next search.
             // The folder's Read or Edit and tools, for the file the folder's selection shows.
             pane.syncViewerSettings()
             content.endSearch()

@@ -101,8 +101,8 @@ final class FilmstripView: NSView {
     var onMenu: (Int) -> NSMenu? = { _ in nil }
     /// The strip's empty part was right-clicked, past its files, above or below them: the list's background menu.
     var onBackgroundMenu: () -> NSMenu? = { nil }
-    /// An item was double-clicked, by its place in `items`, after its first click chose it.
-    var onOpen: (Int) -> Void = { _ in }
+    /// An item was double-clicked, by its place in `items`, after its first click chose it; whether ⌥ was held.
+    var onOpen: (_ index: Int, _ option: Bool) -> Void = { _, _ in }
     /// An item was pressed and the pointer moved away with the button down: a drag of it, or of the selection it was
     /// in before the press (`selected`), begins from the event; whether a drag session began.
     var onBeginDrag: (_ index: Int, _ event: NSEvent, _ selected: Bool) -> Bool = { _, _, _ in false }
@@ -133,7 +133,7 @@ final class FilmstripView: NSView {
         strip.onChoose = { [weak self] index, click in self?.onChoose(index, click) }
         strip.onMenu = { [weak self] index in self?.onMenu(index) }
         strip.onBackgroundMenu = { [weak self] in self?.onBackgroundMenu() }
-        strip.onOpen = { [weak self] index in self?.onOpen(index) }
+        strip.onOpen = { [weak self] index, option in self?.onOpen(index, option) }
         strip.onBeginDrag = { [weak self] index, event, selected in self?.onBeginDrag(index, event, selected) ?? false }
         // Only while the strip shows: hidden (F off), its places' tags aren't asked for.
         strip.onShown = { [weak self] range in
@@ -541,7 +541,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     var onChoose: (Int, FilmstripClick) -> Void = { _, _ in }
     var onMenu: (Int) -> NSMenu? = { _ in nil }
     var onBackgroundMenu: () -> NSMenu? = { nil }
-    var onOpen: (Int) -> Void = { _ in }
+    var onOpen: (Int, Bool) -> Void = { _, _ in }
     var onBeginDrag: (Int, NSEvent, Bool) -> Bool = { _, _, _ in false }
     var onShown: (Range<Int>) -> Void = { _ in }
     private(set) var previews: [String: NSImage] = [:]
@@ -924,9 +924,10 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             return
         }
         guard let index = index(at: convert(event.locationInWindow, from: nil)) else { return }
-        // The second click of a plain double-click opens what the first chose, as a list's does.
+        // The second click of a plain double-click opens what the first chose, as a list's does; ⌥ makes the other
+        // choice of Opening Files once, as there.
         let click = FilmstripClick(event.modifierFlags)
-        if event.clickCount == 2, click == .plain { return onOpen(index) }
+        if event.clickCount == 2, click == .plain { return onOpen(index, event.modifierFlags.contains(.option)) }
         let selected = index == current || members.contains(index)
         let waits = click == .plain && selected && !members.isEmpty
         if !waits { onChoose(index, click) }

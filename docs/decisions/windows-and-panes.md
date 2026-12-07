@@ -190,6 +190,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **What isn't content always opens**: Show in Viewer sends a file to the viewer only where the viewer shows its content ("The viewer shows a file's content, or a card" in [views.md](views.md)); a folder or a browsable package goes in, an app launches, an installer, a disk image, an archive or a script opens, as Open does.
     Rename is as before.
   - **⌥-double-click makes the other choice once**, between the viewer and the file's app, for a file the viewer shows; what always opens opens.
+  - **The Viewer's filmstrip follows the preview views' column** for a double-click (the owner, 2026-12-07): a file the viewer shows stays shown under Show in Viewer, or opens in its app under Open with its app ("A double-click in the strip on a file the viewer shows" in [views.md](views.md)). Return in the Viewer is its own: a card's button.
   - **A double-click on one of several selected items acts on them all**, as in Finder: Open with its app opens them all, Show in Viewer shows the selection in the Viewer view from the one double-clicked ("Several items selected are stepped through as the selection" in [views.md](views.md)).
     The first click of the double-click narrowed the selection to the item clicked, as a click does; the second gives the selection back, the item leading.
     Replaced: a double-click acting on the item double-clicked alone.

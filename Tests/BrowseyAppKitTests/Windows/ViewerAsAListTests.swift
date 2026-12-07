@@ -1,7 +1,8 @@
 // The Viewer view does what a list does where nothing of its own stands in the way: Return on any card runs its button,
-// a double-click in the strip opens what a list's double-click opens, a right-click with no item shown gives the
-// folder's menu, items cut or copied are marked in the strip, Quick Look and Share start from the item's place, and
-// several items shown together have the Viewer's own captions, as its other options are its own.
+// a double-click in the strip opens what a list's double-click opens, as Opening Files says for the preview views, a
+// right-click with no item shown gives the folder's menu, items cut or copied are marked in the strip, Quick Look and
+// Share start from the item's place, and several items shown together have the Viewer's own captions, as its other
+// options are its own.
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
@@ -96,8 +97,10 @@ extension ExplorerWindowlessTests {
             #expect(try !pressReturn(in: picture))
         }
 
-        // A double-click in the strip opens what a list's double-click opens whatever Opening Files says: an app is
-        // handed to macOS, a folder goes in, the pane staying in the Viewer view; a picture is shown already.
+        // A double-click in the strip opens what a list's double-click opens: an app is handed to macOS, a folder goes
+        // in, the pane staying in the Viewer view, whatever Opening Files says; a picture follows Opening Files' column
+        // for Preview Grid and Rows, shown already under Show in Viewer (as at first), opened in its app under Open
+        // with its app, ⌥ making the other choice once.
         @Test func aDoubleClickInTheStripOpensWhatAListOpens() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -105,16 +108,35 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             var handed: [String] = []
             tab.openFile = { handed.append($0.path) }
+            #expect(tab.preferences.doubleClickAction(in: .previews) == .viewer)
             _ = try show(real(harness, "Tool.app"), in: tab)
             let app = try #require(pane.content.position(of: real(harness, "Tool.app")))
             tab.filmstripOpened(app, in: pane)
             #expect(await waitUntil { handed == [real(harness, "Tool.app")] })
-            pane.content.select(paths: [real(harness, "p1.jpg")])
-            tab.filmstripOpened(try #require(pane.content.position(of: real(harness, "p1.jpg"))), in: pane)
+            let picture = real(harness, "p1.jpg")
+            pane.content.select(paths: [picture])
+            tab.filmstripOpened(try #require(pane.content.position(of: picture)), in: pane)
+            // Nothing to wait for but a picture shown already: the folder after it is the mark it opened nothing.
             pane.content.select(paths: [real(harness, "Alpha")])
             tab.filmstripOpened(try #require(pane.content.position(of: real(harness, "Alpha"))), in: pane)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) && !pane.isNavigating })
             #expect(pane.content.mode == .viewer && handed == [real(harness, "Tool.app")], "the picture opened nothing")
+
+            tab.go(to: real(harness))
+            #expect(await waitUntil { pane.content.listedEntry(at: picture) != nil && !pane.isNavigating })
+            _ = try show(picture, in: tab)
+            tab.filmstripOpened(try #require(pane.content.position(of: picture)), option: true, in: pane)
+            #expect(await waitUntil { handed.last == picture }, "⌥ opens it in its app: \(handed)")
+            tab.updatePreferences { $0.previewsDoubleClickAction = .open }
+            handed = []
+            tab.filmstripOpened(try #require(pane.content.position(of: picture)), in: pane)
+            #expect(await waitUntil { handed == [picture] }, "Open with its app: \(handed)")
+            handed = []
+            tab.filmstripOpened(try #require(pane.content.position(of: picture)), option: true, in: pane)
+            pane.content.select(paths: [real(harness, "Beta")])
+            tab.filmstripOpened(try #require(pane.content.position(of: real(harness, "Beta"))), in: pane)
+            #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Beta")) && !pane.isNavigating })
+            #expect(pane.content.mode == .viewer && handed.isEmpty, "⌥ shows it, shown already; a folder goes in")
         }
 
         // A right-click on the large area with no item shown gives the folder's menu, as a list's empty part does.

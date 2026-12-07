@@ -5,8 +5,8 @@ import BrowseyFoundation
 extension MainWindowController {
     /// Show Original: the original of a symbolic link or an alias is selected in its folder and scrolled to, and the
     /// list has the keyboard. Its folder opens in the pane, as a step of Back, unless it is the folder on screen.
-    /// `leavingViewer`: the link was shown in the Viewer view over search results, which goes on in the original's
-    /// folder as it does in any folder gone to, and is then left there (`revealOriginal`).
+    /// `leavingViewer`: the link was shown in the Viewer view over search results; the pane's own Viewer view, where
+    /// the original's folder shows it, is left there (`revealOriginal`).
     func showOriginal(of linkPath: String, leavingViewer: Bool = false) {
         AppMenuPresenter.shared.close()
         // The pane the command came from, before the link is looked up: another made active meanwhile isn't sent.
@@ -22,8 +22,8 @@ extension MainWindowController {
 
     /// `original` selected in its folder: Show Original, and the Original row of Get Info. The original is spelled as
     /// its disk spells it (`Links.original`, `realpath`), which is how the folder on screen and its rows are known.
-    /// `leavingViewer`: the Viewer view that goes on into the original's folder is left there, the original selected in
-    /// the view the pane goes back to, as Show Original leaves the Viewer view first elsewhere.
+    /// `leavingViewer`: a Viewer view the original's folder shows (the pane's own) is left there, the original selected
+    /// in the view the pane goes back to, as Show Original leaves the Viewer view first elsewhere.
     func revealOriginal(_ original: String, leavingViewer: Bool = false) {
         // A disk has no folder to be selected in: it opens.
         // The pane the command came from: another made active meanwhile isn't the one to leave its Viewer view.

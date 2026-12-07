@@ -1,9 +1,10 @@
 // The Viewer view goes on wherever the pane goes (the owner, 2026-12-06): the tree, the path bar, a folder's card,
-// Enclosing Folder, Back and Forward, a search's result; but a folder whose own view keeps another view shows it, the
-// Viewer left as Esc leaves it (the owner, 2026-12-07), unless the pane goes there to show a file (Follow, Open in
-// Other Pane, a Markdown link). Esc goes back to the view the pane had before it, never to one a folder's view showed
-// on the way; new panes, tabs and windows go back to the same; leaving it over search results leaves their own view
-// as it was. With Settings → General ▸ Leave the Viewer when going to another folder, every folder shows as if the
+// Enclosing Folder, Back and Forward; but a folder whose own view keeps another view shows it, the Viewer left as Esc
+// leaves it (the owner, 2026-12-07), unless the pane goes there to show a file (Follow, Open in Other Pane, a Markdown
+// link). Esc goes back to the view the pane had before it, never to one a folder's view showed on the way; new panes,
+// tabs and windows go back to the same. Search results' Viewer view is theirs alone (the owner, 2026-12-07): a folder
+// gone to from them, or the folder they cover once they are cleared, shows the pane's own view, and leaving the
+// Viewer over them leaves their own view as it was. With Settings → General ▸ Leave the Viewer when going to another folder, every folder shows as if the
 // Viewer was left there, a file shown in its folder still keeping it.
 import AppKit
 import BrowseyFileSystem
@@ -311,12 +312,12 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.mode == .icons)
         }
 
-        // The Viewer view chosen over search results goes on into a folder gone to from them, the results' own view
-        // left as the Viewer for the next search; Esc there goes back to the folder's pane view.
-        @Test func theResultsViewerGoesOnIntoAFolder() async throws {
-            let harness = try ExplorerHarness.windowless()
-            defer { Task { await harness.close() } }
-            let tab = try await opened(harness)
+        /// Search results for "jpg" (Alpha/a.jpg and Beta/b.jpg) shown in the Viewer view chosen over them, from the
+        /// harness's folder in `folderView`; the view they showed in before it.
+        @discardableResult
+        private func resultsInTheViewer(
+            _ tab: MainWindowController, from folderView: ExplorerViewMode = .icons
+        ) async -> ExplorerViewMode {
             let pane = tab.activePane
             let engine = FakeSearchEngine()
             tab.search.session.engine = engine
@@ -327,14 +328,85 @@ extension ExplorerWindowlessTests {
             let before = pane.searchViewMode
             pane.content.select(paths: [pane.content.entries[0].path])
             tab.perform(.viewAsViewer)
-            #expect(pane.searchViewMode == .viewer && pane.searchViewBeforeViewer == before && pane.viewMode == .icons)
+            #expect(pane.searchViewMode == .viewer && pane.searchViewBeforeViewer == before)
+            #expect(pane.viewMode == folderView, "a view chosen over the results leaves the folder's as it was")
+            return before
+        }
+
+        // The Viewer view chosen over search results stays theirs: a folder gone to from them shows in its own view,
+        // the pane's (the owner, 2026-12-07), and Back brings the results back in the Viewer view.
+        @Test func theResultsViewerStaysWithThem() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            await resultsInTheViewer(tab)
             tab.go(to: real(harness, "Beta"))
             #expect(await arrive(tab, at: real(harness, "Beta")))
-            #expect(pane.searchStore?.showsResults == false && pane.content.mode == .viewer)
-            #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .icons)
+            #expect(pane.searchStore?.showsResults == false && pane.content.mode == .icons && pane.viewMode == .icons)
+            #expect(tab.viewerInView == nil)
             #expect(pane.searchViewMode == .viewer, "the results' own view is theirs")
+            tab.perform(.goBack)
+            #expect(await waitUntil { pane.searchStore?.showsResults == true && !pane.isNavigating })
+            #expect(pane.content.mode == .viewer && pane.viewMode == .icons)
+        }
+
+        // The Viewer view gone into from the results, Back to them, Esc there, then a folder gone to from them: the
+        // folder shows in the pane's own view, as the Viewer was the results' alone and was left.
+        @Test func aFolderAfterTheResultsViewerWasLeftShowsThePanesView() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            tab.perform(.viewAsList)
+            let before = await resultsInTheViewer(tab, from: .list)
+            pane.content.select(paths: [real(harness, "Beta/b.jpg")])
+            tab.go(to: real(harness, "Beta"))
+            #expect(await arrive(tab, at: real(harness, "Beta")))
+            tab.perform(.goBack)
+            #expect(await waitUntil { pane.searchStore?.showsResults == true && !pane.isNavigating })
+            #expect(pane.content.mode == .viewer)
             #expect(await tab.closeViewer(in: pane))
-            #expect(pane.content.mode == .icons && pane.searchViewMode == .viewer)
+            #expect(pane.content.mode == before && pane.searchViewMode == before)
+            tab.go(to: real(harness, "Alpha"))
+            #expect(await arrive(tab, at: real(harness, "Alpha")))
+            #expect(pane.content.mode == .list && pane.viewMode == .list && tab.viewerInView == nil)
+        }
+
+        // The pane's own Viewer view, under results shown in their own view, goes on into a folder gone to from them,
+        // as it would from the folder: it is the pane's view, not theirs.
+        @Test func thePanesOwnViewerGoesOnFromTheResults() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(pane.viewMode == .viewer && pane.viewBeforeViewer == .icons)
+            let engine = FakeSearchEngine()
+            tab.search.session.engine = engine
+            tab.search.session.timers = ManualTimers()
+            engine.finds = { _ in (["Alpha/a.jpg", "Beta/b.jpg"], false, false) }
+            tab.search.session.submit("jpg")
+            #expect(await waitUntil { pane.searchStore?.showsResults == true && pane.content.entries.count == 2 })
+            #expect(pane.content.mode != .viewer)
+            tab.go(to: real(harness, "Beta"))
+            #expect(await arrive(tab, at: real(harness, "Beta")))
+            #expect(pane.content.mode == .viewer && pane.viewMode == .viewer && pane.viewBeforeViewer == .icons)
+        }
+
+        // A search cleared while its results show in the Viewer view brings the folder back in the view it had before
+        // the search, as in every other view; the results' own view stays the Viewer for the next search.
+        @Test func clearingASearchInTheViewerGivesTheFoldersViewBack() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            await resultsInTheViewer(tab)
+            tab.search.session.clearCommittedSearch()
+            #expect(await waitUntil { pane.searchStore?.showsResults == false })
+            #expect(pane.content.mode == .icons && pane.viewMode == .icons && tab.viewerInView == nil)
+            #expect(pane.searchViewMode == .viewer)
         }
 
         // Reveal in Folder over search results in the Viewer view opens the result's folder in the view the pane goes
