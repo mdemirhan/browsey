@@ -105,6 +105,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
 - **The Icons view's previews, and the app's other caches, keep what this Mac's memory allows** (the owner, 2026-11-28).
   The Icons view's previews take a sixty-fourth of the Mac's memory, no less than 128 MB and no more than 512 MB, counting the pictures' bytes only: 512 MB keeps all of a folder of 10,000 files at 64 pt, so going back into one asks Quick Look for nothing again.
   The answers that a file has no preview cost nothing and are kept apart, 50,000 at most, so they never push a picture out.
+  A file in iCloud only is another version from the same file downloaded, whose date and size downloading leaves as they were, so a preview Quick Look couldn't make of it offline is asked for again once it is downloaded (2026-12-08).
   Sixteen previews are asked of Quick Look at once: Quick Look limits itself to about three cores however many are asked, so more costs no more, and past sixteen nothing came sooner.
   The icons drawn for the views take a five-hundred-and-twelfth of the memory, from 48 to 128 MB, so no Mac keeps fewer than before; macOS's own icons are kept by number, 2,048, as their memory can't be counted;
   the names laid out, the Compact List's name widths and Open With's answers keep their numbers and let the least recently used go first.

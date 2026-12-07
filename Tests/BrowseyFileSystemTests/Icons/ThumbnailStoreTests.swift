@@ -669,6 +669,34 @@ private func request(
         #expect(store.loadedPicture(forPath: "/Users/demo/archive.zip") == nil)
     }
 
+    // A file in iCloud only, whose preview Quick Look couldn't make while offline, keeps its icon while it stays
+    // there; downloaded (the same date and size), it is another version, and its preview is asked for again.
+    @Test func aFileDownloadedFromICloudIsAskedForItsPreviewAgain() async {
+        let downloaded = LockedValue(false)
+        let rendered = LockedValue(0)
+        let renderer = AnsweringRenderer { downloaded.value ? picture() : nil }
+        renderer.onRender = { rendered.value += 1 }
+        let service = FileThumbnailService(
+            renderer: renderer, version: { _ in downloaded.value ? "10:20" : "10:20:cloud" })
+        let queue = ThumbnailLoadQueue()
+        let store = ThumbnailStore(provider: service, queue: queue, pressure: MemoryPressure())
+        let receiver = Receiver()
+        _ = request(store, "/Users/demo/Cloud/photo.heic", listing: Listing(), into: receiver)
+        await idle(queue)
+        #expect(receiver.last == nil && rendered.value == 1)
+
+        // Still in iCloud only: the answer kept stands, and Quick Look isn't asked again.
+        _ = request(store, "/Users/demo/Cloud/photo.heic", listing: Listing(), into: receiver)
+        await idle(queue)
+        #expect(receiver.last == nil && rendered.value == 1)
+
+        downloaded.value = true
+        _ = request(store, "/Users/demo/Cloud/photo.heic", listing: Listing(), into: receiver)
+        await idle(queue)
+        #expect(rendered.value == 2)
+        #expect(receiver.last != nil)
+    }
+
     @Test func tellsAPhotoFromAPictureWithTransparency() async {
         let provider = ScriptedProvider { call in
             ThumbnailResponse(version: "1:1", unchanged: false, picture: picture(opaque: call.path.hasSuffix(".jpeg")))
@@ -1298,5 +1326,20 @@ private final class OrderedProvider: ThumbnailProviding, @unchecked Sendable {
     func release(_ index: Int, _ response: ThumbnailResponse) {
         let continuation = lock.withLock { waiting.removeValue(forKey: index) }
         continuation?.resume(returning: response)
+    }
+}
+
+/// A renderer that answers with `answer` and says each time it is asked.
+private final class AnsweringRenderer: ThumbnailRendering, @unchecked Sendable {
+    private let answer: @Sendable () -> ThumbnailPicture?
+    var onRender: @Sendable () -> Void = {}
+
+    init(answer: @escaping @Sendable () -> ThumbnailPicture?) {
+        self.answer = answer
+    }
+
+    func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+        onRender()
+        return answer()
     }
 }

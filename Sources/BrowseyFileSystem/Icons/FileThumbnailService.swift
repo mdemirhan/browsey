@@ -223,12 +223,20 @@ public struct FileThumbnailService: ThumbnailProviding {
         return ThumbnailResponse(version: version, unchanged: false, picture: picture)
     }
 
-    /// `"<mtimeMs>:<size>"`, or nil when the file can't be read.
+    /// `"<mtimeMs>:<size>"`, or nil when the file can't be read (see `fileVersion(of:)`).
     public static func fileVersion(ofPath path: String) -> String? {
         var info = stat()
         guard stat(path, &info) == 0 else { return nil }
+        return fileVersion(of: info)
+    }
+
+    /// `"<mtimeMs>:<size>"`, and `":cloud"` after it for a file whose data is in iCloud only (`SF_DATALESS`):
+    /// downloading it changes neither its date nor its size, so a preview Quick Look couldn't make of it while it was
+    /// offline would otherwise stay an icon until the app quits. Downloaded, it is another version, asked for again.
+    static func fileVersion(of info: stat) -> String {
         let mtimeMs = Double(info.st_mtimespec.tv_sec) * 1000 + Double(info.st_mtimespec.tv_nsec) / 1e6
-        return "\(javaScriptNumber(mtimeMs)):\(info.st_size)"
+        let inCloudOnly = info.st_flags & UInt32(SF_DATALESS) != 0
+        return "\(javaScriptNumber(mtimeMs)):\(info.st_size)\(inCloudOnly ? ":cloud" : "")"
     }
 
     /// A number written into a string: no ".0" on a whole number.

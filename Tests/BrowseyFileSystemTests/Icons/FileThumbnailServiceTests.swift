@@ -96,6 +96,20 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
         }
     }
 
+    // A file whose data is in iCloud only is another version from the same file downloaded, whose date and size
+    // downloading doesn't change.
+    @Test func aFileInICloudOnlyIsAnotherVersionFromItDownloaded() {
+        var info = stat()
+        info.st_mtimespec = timespec(tv_sec: 1700, tv_nsec: 500_000_000)
+        info.st_size = 5
+        #expect(FileThumbnailService.fileVersion(of: info) == "1700500:5")
+        info.st_flags = UInt32(SF_DATALESS)
+        #expect(FileThumbnailService.fileVersion(of: info) == "1700500:5:cloud")
+        // Its other flags (hidden, locked) don't count.
+        info.st_flags = UInt32(UF_HIDDEN | UF_IMMUTABLE)
+        #expect(FileThumbnailService.fileVersion(of: info) == "1700500:5")
+    }
+
     @Test func numbersAreWrittenShortestWithNoTrailingPointZero() {
         #expect(FileThumbnailService.javaScriptNumber(1700) == "1700")
         #expect(FileThumbnailService.javaScriptNumber(0) == "0")
