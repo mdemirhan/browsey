@@ -3,6 +3,7 @@ import BrowseyTestSupport
 import Darwin
 import Foundation
 import Testing
+import os
 
 @testable import BrowseyOperations
 
@@ -118,6 +119,53 @@ struct FileWriteJournalTests {
                     ]
                 ])
             #expect(Disk.list(destination) == [])
+        }
+    }
+
+    // A change the file couldn't take isn't kept in the journal either: an entry that couldn't be added isn't there
+    // (and isn't written with the next change), and one whose removal couldn't be written stays.
+    @Test func keepsOnlyWhatTheFileTook() throws {
+        try withTemporaryDirectory { directory in
+            let filePath = directory.path + "/replace-journal.json"
+            let failing = OSAllocatedUnfairLock(initialState: false)
+            let journal = FileWriteJournal.open(filePath) { path, contents in
+                if failing.withLock({ $0 }) {
+                    throw NativeError.errno(EIO, syscall: "write", path: path + ".tmp")
+                }
+                try FileWriteJournal.writeWhole(path, contents, flush: false)
+            }
+            try journal.add(entry(directory, "a"))
+
+            failing.withLock { $0 = true }
+            #expect(throws: OperationError.self) { try journal.add(entry(directory, "b")) }
+            #expect(journal.entries() == [entry(directory, "a")])
+            #expect(throws: OperationError.self) { try journal.remove("a") }
+            #expect(journal.entries() == [entry(directory, "a")])
+
+            failing.withLock { $0 = false }
+            try journal.add(entry(directory, "c"))
+            #expect(journal.entries() == [entry(directory, "a"), entry(directory, "c")])
+            #expect(FileWriteJournal.open(filePath).entries() == [entry(directory, "a"), entry(directory, "c")])
+        }
+    }
+
+    // Adds and removals from many threads at once: each is written whole, one at a time, so the file ends holding
+    // exactly what the journal does.
+    @Test func endsWithTheFileHoldingWhatTheJournalDoesAfterChangesFromManyThreads() throws {
+        try withTemporaryDirectory { directory in
+            let filePath = directory.path + "/replace-journal.json"
+            let journal = FileWriteJournal.open(filePath)
+            DispatchQueue.concurrentPerform(iterations: 64) { index in
+                try? journal.add(entry(directory, "e\(index)"))
+                if index % 2 == 0 {
+                    try? journal.remove("e\(index)")
+                }
+            }
+
+            let kept = journal.entries()
+            #expect(Set(kept.map(\.id)) == Set((0..<64).filter { $0 % 2 == 1 }.map { "e\($0)" }))
+            #expect(FileWriteJournal.open(filePath).entries() == kept)
+            #expect(!Disk.exists(filePath + ".tmp"))
         }
     }
 

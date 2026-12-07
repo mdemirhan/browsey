@@ -82,11 +82,14 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
         // The disk of the hidden item, for recovery to know it again: read once, when the entry is first added.
         let entry = withDisk(entry)
         try state.withLock { state in
-            if state.entries[entry.id] == nil {
-                state.order.append(entry.id)
+            var next = state
+            if next.entries[entry.id] == nil {
+                next.order.append(entry.id)
             }
-            state.entries[entry.id] = entry
-            try save(state, flush: flush)
+            next.entries[entry.id] = entry
+            try save(next, flush: flush)
+            // Only once the file says so: what it holds and what is kept here never part.
+            state = next
         }
     }
 
@@ -101,9 +104,12 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
 
     public func remove(_ id: String) throws {
         try state.withLock { state in
-            guard state.entries.removeValue(forKey: id) != nil else { return }
-            state.order.removeAll { $0 == id }
-            try save(state, flush: false)
+            var next = state
+            guard next.entries.removeValue(forKey: id) != nil else { return }
+            next.order.removeAll { $0 == id }
+            // An entry whose removal couldn't be written stays, here as in the file, for the next start to see to.
+            try save(next, flush: false)
+            state = next
         }
     }
 
