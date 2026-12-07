@@ -303,7 +303,6 @@ struct WriteRecoveryTests {
                 answerWithinMs: recoveryAnswerWithinMs, leaveCopiesForLater: true)
 
             #expect(report.notices.isEmpty)
-            #expect(report.copiesLeftForLater == [copy.id])
             #expect(Disk.read(copy.stagingPath + "/inner/a.txt") == "part")
             #expect(Disk.read(moved.finalPath) == "moved contents")
             #expect(journal.entries() == [.replace(copy)])
@@ -329,7 +328,7 @@ struct WriteRecoveryTests {
                             write()
                             holding.mutate { $0 = false }
                             return true
-                        }, copiesToRemove: report.copiesLeftForLater)
+                        })
                 }, remainingIds: { Set(journal.entries().map(\.id)) }, isBusy: { false },
                 onReport: { _ in }, intervalMs: 10)
             defer { retry.stop() }
@@ -344,8 +343,9 @@ struct WriteRecoveryTests {
         }
     }
 
-    // A complete copy left at start because its place was taken is removed on the retry as was decided then, though
-    // the item there was taken away meanwhile: that isn't room for the copy, which is never put in its place.
+    // A complete copy left at start because its place was taken is removed as was decided then, though the item
+    // there was taken away meanwhile: that isn't room for the copy, which is never put in its place, on a retry or at
+    // the next start (the app quit before the retry came). The journal says so: the copy is marked as not whole.
     @Test func aCopyLeftAtStartIsRemovedThoughItsPlaceWasEmptiedSince() throws {
         try withJournal { root, journal in
             let copy = createEntry(root, "copy", staged: true)
@@ -355,18 +355,30 @@ struct WriteRecoveryTests {
             let log = RecordingLogger()
 
             let report = recoverWrites(journal, NativeWriteFileSystem(), logger: log.logger, leaveCopiesForLater: true)
-            #expect(report.copiesLeftForLater == [copy.id])
+            #expect(report == RecoveryReport())
             #expect(Disk.read(copy.stagingPath) == "new contents")
+            var notWhole = copy
+            notWhole.staged = false
+            #expect(journal.entries() == [.replace(notWhole)])
             try FileManager.default.removeItem(atPath: copy.finalPath)
 
+            // The next start, read from the file.
+            let reopened = FileWriteJournal.open(root + "/replace-journal.json")
+            #expect(reopened.entries() == [.replace(notWhole)])
+            let atNextStart = recoverWrites(
+                reopened, NativeWriteFileSystem(), logger: log.logger, leaveCopiesForLater: true)
+            #expect(atNextStart == RecoveryReport())
+            #expect(!Disk.exists(copy.finalPath))
+            #expect(Disk.read(copy.stagingPath) == "new contents")
+
             let retried = recoverWrites(
-                journal, NativeWriteFileSystem(), logger: log.logger, entryIds: [copy.id], retry: true,
-                copiesToRemove: report.copiesLeftForLater)
+                reopened, NativeWriteFileSystem(), logger: log.logger, entryIds: [copy.id], retry: true)
 
             #expect(retried == RecoveryReport())
             #expect(!Disk.exists(copy.stagingPath))
             #expect(!Disk.exists(copy.finalPath))
-            #expect(journal.entries().isEmpty)
+            #expect(reopened.entries().isEmpty)
+            #expect(log.errors.isEmpty)
         }
     }
 

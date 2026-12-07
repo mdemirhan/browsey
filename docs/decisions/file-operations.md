@@ -49,7 +49,7 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   what must come first (a moved item put in place or back, a complete copy put in place, part of a large file removed) is still done before any window can write.
   Removing a folder of thousands of files on a slow or network disk held the start, with no window, for minutes.
   The copy's hidden name is its own, so nothing written meanwhile meets it; it takes its room on the disk a minute longer.
-  What was decided at start holds on the retry: a copy whose place was taken then is removed, though its place was emptied since (made on the owner's behalf while they were away, 2026-12-08: an item taken away from there meanwhile isn't the Replace's own going to the Trash).
+  What was decided at start holds on the retry and at the next start, the copy marked as not whole in the journal: a copy whose place was taken then is removed, though its place was emptied since (made on the owner's behalf while they were away, 2026-12-08: an item taken away from there meanwhile isn't the Replace's own going to the Trash).
 - **A rename of several items is of one disk** (the owner, 2026-11-20).
   The journal entry that guards a rename records one disk, which after a crash tells an item whose disk is away from one that is done with;
   a disk for each item would change the journal's format, and such a rename only comes from search results that span disks.

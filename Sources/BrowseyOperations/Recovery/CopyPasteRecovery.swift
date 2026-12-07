@@ -18,7 +18,7 @@ public enum ReplaceRecoveryOutcome: Equatable, Sendable {
     /// An unfinished copy was removed; the original is untouched.
     case removedCopy
     /// An unfinished copy, its original in place, left at start for the retry to remove (see
-    /// `RecoveryOptions.leaveCopiesForLater`): the entry stays.
+    /// `RecoveryOptions.leaveCopiesForLater`): the entry stays, marked as not whole, so it is never put in place.
     case copyLeftForLater
     /// A moved item's folder is gone from its disk, which is connected: the item went with it (renamed, moved or
     /// removed), so there is nothing to put in place, and the person is told.
@@ -89,22 +89,17 @@ public struct RecoveryOptions: Sendable {
     /// retry removes it, off the main thread and while nothing else is written. What must come before any other
     /// write (a moved item put in place or back, a complete copy put in place, part of a file removed) is still done.
     public var leaveCopiesForLater: Bool
-    /// The entries whose copy recovery at start left for later: on a retry, that copy is removed whatever is at its
-    /// place by then, as was decided at start (an item taken away from there meanwhile isn't room for a copy to be
-    /// put in).
-    public var copiesToRemove: Set<String>
 
     public init(
         answerWithinMs: Int? = nil, runWriteAlone: RunWriteAlone? = nil,
         diskId: @escaping @Sendable (String) -> String? = { NativeFS.diskId(of: $0) },
-        lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false, copiesToRemove: Set<String> = []
+        lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false
     ) {
         self.answerWithinMs = answerWithinMs
         self.runWriteAlone = runWriteAlone
         self.diskId = diskId
         self.lookups = lookups
         self.leaveCopiesForLater = leaveCopiesForLater
-        self.copiesToRemove = copiesToRemove
     }
 }
 
@@ -348,8 +343,7 @@ private func recoverEntry(
     // A copy: the original is still in place. Only a complete copy whose old item already went to the Trash is
     // worth keeping. A folder put in place here goes without its own tags and dates, which it would have had once
     // named (see metadataLaterFor).
-    let decidedAtStart = options.copiesToRemove.contains(entry.id)
-    if entry.staged && !finalTaken && !decidedAtStart {
+    if entry.staged && !finalTaken {
         try moveUnlocked(fileSystem, entry.stagingPath, entry.finalPath)
         return .finished(path: entry.finalPath)
     }

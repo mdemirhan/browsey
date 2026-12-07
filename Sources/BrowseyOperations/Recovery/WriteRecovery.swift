@@ -14,13 +14,10 @@ public struct RecoveryReport: Equatable, Sendable {
     public var notices: [String] = []
     /// Items that waited for their disk and are in place now.
     public var finished: [String] = []
-    /// The entries whose unfinished copy was left for a retry to remove (see `RecoveryOptions.leaveCopiesForLater`).
-    public var copiesLeftForLater: Set<String> = []
 
-    public init(notices: [String] = [], finished: [String] = [], copiesLeftForLater: Set<String> = []) {
+    public init(notices: [String] = [], finished: [String] = []) {
         self.notices = notices
         self.finished = finished
-        self.copiesLeftForLater = copiesLeftForLater
     }
 }
 
@@ -71,13 +68,11 @@ public let recoveryAnswerWithinMs = 3_000
 /// entries (a retry of what was left at start, never a Replace running now). A retry passes `runWriteAlone`, so
 /// its changes never happen alongside an operation the person started. Every try shares one `lookups`, so a folder
 /// whose disk stopped answering keeps one lookup hanging on it, not one more at each try. At start the app passes
-/// `leaveCopiesForLater`, and its retries the copies that left (`RecoveryReport.copiesLeftForLater`) as
-/// `copiesToRemove` (see `RecoveryOptions`).
+/// `leaveCopiesForLater` (see `RecoveryOptions`).
 public func recoverWrites(
     _ journal: some RecoverableWriteJournal, _ fileSystem: some WriteServiceFileSystem, logger: RecoveryLogger,
     caches: RecoveryCaches = .none, entryIds: Set<String>? = nil, answerWithinMs: Int? = nil, retry: Bool = false,
-    runWriteAlone: RunWriteAlone? = nil, lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false,
-    copiesToRemove: Set<String> = []
+    runWriteAlone: RunWriteAlone? = nil, lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false
 ) -> RecoveryReport {
     var report = RecoveryReport()
     let entries = journal.entries().filter { entryIds == nil || entryIds?.contains($0.id) == true }
@@ -93,7 +88,7 @@ public func recoverWrites(
     }
     let options = RecoveryOptions(
         answerWithinMs: answerWithinMs, runWriteAlone: runWriteAlone, lookups: lookups,
-        leaveCopiesForLater: leaveCopiesForLater, copiesToRemove: copiesToRemove)
+        leaveCopiesForLater: leaveCopiesForLater)
     if !partialFiles.isEmpty {
         removePartialFiles(journal, partialFiles, fileSystem, logger, caches, options)
     }
@@ -243,8 +238,19 @@ private func recoverReplaces(
             // An operation was running; the entry stays for the next try.
             continue
         case .copyLeftForLater:
-            // Only a copy, its original in place: a retry removes it, off the main thread.
-            report.copiesLeftForLater.insert(entry.id)
+            // Only a copy, its original in place: a retry removes it, off the main thread. A complete copy whose place
+            // was taken is marked as not whole first, so what is decided now holds at every try after, this run's and
+            // the next start's: an item taken away from its place meanwhile isn't the Replace's own going to the Trash,
+            // and the copy is never put there. Unmarked (the journal can't be written), the next try decides again.
+            if entry.staged {
+                var notWhole = entry
+                notWhole.staged = false
+                do {
+                    try journal.add(.replace(notWhole))
+                } catch {
+                    logger.error("[browsey] couldn't update the write journal", describeCopyPasteError(error))
+                }
+            }
             continue
         case .unreachable(let error):
             logger.info(

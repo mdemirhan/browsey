@@ -105,7 +105,7 @@ final class AppWriteOperations {
                 recoverWrites(
                     journal, fileSystem, logger: recoveryLog, caches: recoveryCaches, entryIds: entryIds,
                     answerWithinMs: recoveryAnswerWithinMs, retry: true, runWriteAlone: runWriteAlone,
-                    lookups: lookups, copiesToRemove: recovery.copiesLeftForLater)
+                    lookups: lookups)
             },
             remainingIds: { Set(journal.entries().map(\.id)) }, isBusy: { coordinator.isBusy },
             onReport: { report in
