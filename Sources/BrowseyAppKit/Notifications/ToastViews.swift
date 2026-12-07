@@ -150,14 +150,12 @@ final class ToastCardView: NSView, ThemeApplying {
         self.theme = theme
         icon = ToastIconView(theme: theme)
         icon.kind = entry.kind
-        title = ThemedText(entry.title, style: Self.style(theme))
         // A title wider than the card can be (a long file's name in a narrow window) keeps its start and its end, as
         // Finder shortens a name.
-        title.lineBreakMode = .byTruncatingMiddle
+        title = Self.text(entry.title, Self.style(theme), shortened: .byTruncatingMiddle)
         title.setAccessibilityIdentifier("toast.title")
         if let message = entry.message {
-            let text = ThemedText(message, style: Self.style(theme))
-            text.lineBreakMode = .byTruncatingTail
+            let text = Self.text(message, Self.style(theme), shortened: .byTruncatingTail)
             text.setAccessibilityIdentifier("toast.detail")
             detail = text
         } else {
@@ -185,6 +183,24 @@ final class ToastCardView: NSView, ThemeApplying {
     override func hitTest(_ point: NSPoint) -> NSView? {
         guard let action, !isHidden else { return nil }
         return action.hitTest(convert(point, from: superview))
+    }
+
+    /// One line of `string` in `style`, shortened with an ellipsis by `mode` where it doesn't fit. The style's own
+    /// paragraph wraps, and a one-line field drew it cut off at the edge, with no ellipsis.
+    private static func text(_ string: String, _ style: TextStyle, shortened mode: NSLineBreakMode) -> ThemedText {
+        let field = ThemedText { theme in
+            let text = NSMutableAttributedString(attributedString: style.string(string, theme))
+            guard text.length > 0 else { return text }
+            let paragraph = NSMutableParagraphStyle()
+            if let given = text.attribute(.paragraphStyle, at: 0, effectiveRange: nil) as? NSParagraphStyle {
+                paragraph.setParagraphStyle(given)
+            }
+            paragraph.lineBreakMode = mode
+            text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
+            return text
+        }
+        field.lineBreakMode = mode
+        return field
     }
 
     /// The button's width, with the gap before it; none without one.

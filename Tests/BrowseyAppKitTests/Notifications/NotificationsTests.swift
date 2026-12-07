@@ -74,6 +74,9 @@ extension ExplorerWindowlessTests {
                     long.layoutSubtreeIfNeeded()
                     let field = try title(of: long)
                     #expect(field.lineBreakMode == .byTruncatingMiddle)
+                    // As it is drawn: the text's own paragraph shortens it too, or the field would cut it off.
+                    let paragraph = field.attributedStringValue.attribute(.paragraphStyle, at: 0, effectiveRange: nil)
+                    #expect((paragraph as? NSParagraphStyle)?.lineBreakMode == .byTruncatingMiddle)
                     #expect(field.frame.maxX <= long.bounds.width)
                     #expect(field.frame.width < field.naturalWidth)
                 }

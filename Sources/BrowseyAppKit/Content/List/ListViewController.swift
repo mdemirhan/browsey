@@ -866,13 +866,18 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     /// (`WidestText`): a large folder has tens of thousands, and measuring them here held the window for a second.
     /// `revealing`: the column whose divider is kept in view.
     private func fit(_ columns: [DetailColumn], revealing: DetailColumn?) {
+        guard let host else { return }
         let asks = columns.compactMap(fitAsk)
         guard !asks.isEmpty else { return }
+        // What was measured: widths of another folder's, or of search results', are not this one's.
+        let measured = (folder: DiskPath(host.folderPath), search: host.search != nil)
         fitting?.cancel()
         fitting = Task { @MainActor [weak self] in
             let measures = asks.map(\.values)
             let widest = await BlockingWork.run { measures.map { $0.widest() } }
-            guard !Task.isCancelled, let self, let host = self.host else { return }
+            guard !Task.isCancelled, let self, let host = self.host, DiskPath(host.folderPath) == measured.folder,
+                (host.search != nil) == measured.search
+            else { return }
             var saved = host.columnState.widths
             for (ask, values) in zip(asks, widest) { saved[ask.column] = ask.width(values) }
             guard saved != host.columnState.widths else { return }
