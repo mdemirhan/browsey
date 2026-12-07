@@ -89,6 +89,50 @@ private final class Recorder: @unchecked Sendable {
     var mountedCount: Int { lock.withLock { mounted } }
 }
 
+/// What the opener told the Activity list, in order.
+private final class OpeningEvents: @unchecked Sendable {
+    struct Event: Equatable {
+        var path: String
+        var ended: DiskImageOpenResponse.Status?
+    }
+
+    private let lock = NSLock()
+    private var events: [Event] = []
+
+    func add(_ path: String, _ ended: DiskImageOpenResponse.Status?) {
+        lock.withLock { events.append(Event(path: path, ended: ended)) }
+    }
+
+    var all: [Event] { lock.withLock { events } }
+}
+
+/// Waits until `condition` holds, failing past `seconds` instead of waiting for good.
+private func waitFor(seconds: Double = 10, _ condition: () async -> Bool) async throws {
+    let deadline = ContinuousClock.now + .seconds(seconds)
+    while !(await condition()) {
+        guard ContinuousClock.now < deadline else {
+            Issue.record("waited \(seconds) s for a condition that never held")
+            throw CancellationError()
+        }
+        try await Task.sleep(for: .milliseconds(5))
+    }
+}
+
+/// A switch a stand-in hdiutil reads or sets.
+private final class HangSwitch: @unchecked Sendable {
+    private let lock = NSLock()
+    private var on: Bool
+
+    init(_ on: Bool) {
+        self.on = on
+    }
+
+    var isOn: Bool {
+        get { lock.withLock { on } }
+        set { lock.withLock { on = newValue } }
+    }
+}
+
 private struct Answers {
     var encrypted = false
     var licence = false
@@ -188,6 +232,83 @@ private func setUp(_ answers: Answers) -> (opener: DiskImageOpener, recorder: Re
         #expect(await first.value.status == .opened)
         // Once mounted it can be opened again: its disk opens once more.
         #expect(await opener.open("/Users/demo/Install.dmg").status == .opened)
+    }
+
+    // Stop while an image is being opened (its share stopped answering, here an attach that waits until stopped):
+    // nothing more is run for it, it isn't handed to DiskImageMounter, the Activity list hears it began and was
+    // stopped, and it can be opened again at once, which mounts it.
+    @Test(.timeLimit(.minutes(1))) func stopEndsAnOpenAndTheImageCanBeOpenedAgain() async throws {
+        let events = OpeningEvents()
+        let recorder = Recorder()
+        let hangs = HangSwitch(true)
+        let opener = DiskImageOpener(
+            runHdiutil: { args in
+                recorder.call(args)
+                switch args[0] {
+                case "isencrypted": return ok(plist("<key>encrypted</key>\n<false/>"))
+                case "imageinfo": return ok(plist("<key>Software License Agreement</key>\n<false/>"))
+                default:
+                    guard hangs.isOn else { return ok(attachOutput("/Volumes/Install")) }
+                    // As the real run answers once Stop cancels it; past 30 s the test has failed, and it ends.
+                    do { try await Task.sleep(for: .seconds(30)) } catch { return .stopped }
+                    return failed("hdiutil: attach failed - never stopped\n")
+                }
+            },
+            openWithDiskImageMounter: { path in recorder.handOff(path) }, onMounted: { recorder.didMount() },
+            onOpening: { path, ended in events.add(path, ended) })
+        let image = "/Users/demo/Install.dmg"
+        let first = Task { await opener.open(image) }
+        try await waitFor { recorder.firstWords.contains("attach") }
+        #expect(await opener.open(image).status == .busy)
+        await opener.stop(image)
+        #expect(await first.value == DiskImageOpenResponse(status: .stopped))
+        #expect(recorder.handOffs.isEmpty && recorder.mountedCount == 0)
+        #expect(events.all == [.init(path: image, ended: nil), .init(path: image, ended: .stopped)])
+        hangs.isOn = false
+        #expect(await opener.open(image).status == .opened)
+        #expect(recorder.mountedCount == 1)
+    }
+
+    // Stopped during a check before the attach, nothing more is run; a run that failed as Stop landed ("attach
+    // canceled", which otherwise means a question it would have asked) isn't handed to DiskImageMounter.
+    @Test(.timeLimit(.minutes(1))) func stopDuringACheckRunsNothingMoreAndHandsNothingOff() async throws {
+        let recorder = Recorder()
+        let started = HangSwitch(false)
+        let opener = DiskImageOpener(
+            runHdiutil: { args in
+                recorder.call(args)
+                started.isOn = true
+                // A run that doesn't heed the cancel, and fails as the tool told to stop does; past 30 s the test has
+                // failed, and it ends.
+                let deadline = ContinuousClock.now + .seconds(30)
+                while !Task.isCancelled, ContinuousClock.now < deadline {
+                    try? await Task.sleep(for: .milliseconds(5))
+                }
+                return failed("hdiutil: attach canceled\n")
+            },
+            openWithDiskImageMounter: { path in recorder.handOff(path) }, onMounted: { recorder.didMount() })
+        let open = Task { await opener.open("/Users/demo/Slow.dmg") }
+        try await waitFor { started.isOn }
+        await opener.stop("/Users/demo/Slow.dmg")
+        #expect(await open.value.status == .stopped)
+        #expect(recorder.firstWords == ["isencrypted"])
+        #expect(recorder.handOffs.isEmpty)
+    }
+
+    // Stop for an image not being opened, or spelled otherwise than the one being opened, does nothing.
+    @Test(.timeLimit(.minutes(1))) func stopForAnotherImageDoesNothing() async throws {
+        let gate = Gate()
+        let (opener, _) = setUp(
+            Answers { _ in
+                await gate.wait()
+                return ok(attachOutput("/Volumes/Install"))
+            })
+        let open = Task { await opener.open("/Users/demo/caf\u{E9}.dmg") }
+        try await waitFor { await gate.isWaiting }
+        await opener.stop("/Users/demo/cafe\u{301}.dmg")
+        await opener.stop("/Users/demo/Other.dmg")
+        await gate.open()
+        #expect(await open.value.status == .opened)
     }
 
     // Two images whose names differ only in how an accent is spelled, which a disk can keep side by side, are two

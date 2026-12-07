@@ -104,6 +104,26 @@ struct ActivityListTests {
         #expect(items.first?.progress == 1 && items.first?.isWaiting == false)
     }
 
+    // A disk image being opened is a row of its own, named after the image, after the file operation and before the
+    // folder sizes, spinning as how far along it is isn't known; one that ended says how.
+    @Test func listsADiskImageBeingOpened() {
+        let card = WriteOperationCardState(action: .copyTo, stage: .running, totalItemCount: 4)
+        let items = ActivityList.items(
+            operation: ("op", card), sizes: [Self.size("/Users/demo/a", running: true)],
+            diskImages: ["/Volumes/Share/Backup.dmg", "/Users/demo/Install.dmg"])
+        #expect(items.map(\.kind) == [.fileOperation, .diskImage, .diskImage, .folderSize])
+        #expect(items[1].title == "Backup.dmg" && items[1].detail == "Opening")
+        #expect(items[1].id == ActivityList.diskImageID("/Volumes/Share/Backup.dmg"))
+        #expect(items[1].progress == nil && !items[1].isWaiting)
+        #expect(items[2].title == "Install.dmg")
+        let alone = ActivityList.items(operation: nil, sizes: [], diskImages: ["/Users/demo/Install.dmg"])
+        #expect(ActivityList.indicator(alone) == ActivityIndicator(progress: nil, isWaiting: false, moreCount: 0))
+        #expect(ActivityList.summary(alone) == "Install.dmg: Opening")
+        #expect(ActivityList.endedDetail(.diskImage, .completed) == "Done")
+        #expect(ActivityList.endedDetail(.diskImage, .stopped) == "Stopped")
+        #expect(ActivityList.endedDetail(.diskImage, .failed) == "Couldn’t open")
+    }
+
     // A file operation waiting for another says so, with no progress yet.
     @Test func aQueuedFileOperationWaits() {
         let card = WriteOperationCardState(action: .moveTo, stage: .queued)

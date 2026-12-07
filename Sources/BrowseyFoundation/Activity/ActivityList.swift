@@ -68,6 +68,8 @@ public struct ActivityItem: Equatable, Sendable, Identifiable {
         case folderSize
         /// A Calculate Size on several folders, from its first folder to its last.
         case folderSizeRun
+        /// A disk image being opened (mounted), which a share that stopped answering can hold for good.
+        case diskImage
     }
 
     /// The operation's id, the folder size job's, or the run's.
@@ -115,20 +117,21 @@ public enum ActivityList {
         case (_, .completed): "Done"
         case (_, .stopped): "Stopped"
         case (.fileOperation, .failed): "Didn\u{2019}t finish"
+        case (.diskImage, .failed): "Couldn\u{2019}t open"
         case (_, .failed): "Couldn\u{2019}t calculate"
         case (_, .partly): "Finished in part"
         case (_, nil): "Ended"
         }
     }
 
-    /// The rows: the file operation running (one at a time in the whole app), then the folder sizes, the one measured
-    /// first and the rest in the order they wait. A walk the app started by itself is listed only while it runs with a
-    /// size asked for waiting behind it, so the list says what holds that size up; otherwise it is quiet, as it is
-    /// meant to be. Last, a row for each Calculate Size on several folders, which stands for all of them: the folder
-    /// it is on has no row of its own.
+    /// The rows: the file operation running (one at a time in the whole app), then the disk images being opened, in
+    /// the order they were opened, then the folder sizes, the one measured first and the rest in the order they wait. A
+    /// walk the app started by itself is listed only while it runs with a size asked for waiting behind it, so the list
+    /// says what holds that size up; otherwise it is quiet, as it is meant to be. Last, a row for each Calculate Size on
+    /// several folders, which stands for all of them: the folder it is on has no row of its own.
     public static func items(
         operation: (id: String, card: WriteOperationCardState)?, sizes: [FolderSizeActivity],
-        runs: [FolderSizeRunActivity] = []
+        runs: [FolderSizeRunActivity] = [], diskImages: [String] = []
     ) -> [ActivityItem] {
         var items: [ActivityItem] = []
         if let operation {
@@ -142,6 +145,12 @@ public enum ActivityList {
                 ActivityItem(
                     id: operation.id, kind: .fileOperation, title: text.title, detail: detail,
                     progress: waiting ? nil : min(1, max(0, text.percent / 100)), isWaiting: waiting))
+        }
+        for image in diskImages {
+            items.append(
+                ActivityItem(
+                    id: diskImageID(image), kind: .diskImage, title: ProgressCardText.leafName(image),
+                    detail: "Opening", progress: nil, isWaiting: false))
         }
         let askedWaiting = sizes.contains { !$0.isAutomatic && !$0.isRunning }
         let inRuns = Set(runs.compactMap(\.jobId))
@@ -166,6 +175,9 @@ public enum ActivityList {
         }
         return items
     }
+
+    /// The row id of the disk image at `path` being opened.
+    public static func diskImageID(_ path: String) -> String { "diskImage:" + path }
 
     private static func folderSizeItem(_ size: FolderSizeActivity) -> ActivityItem {
         let detail: String

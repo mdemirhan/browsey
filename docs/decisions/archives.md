@@ -1,6 +1,6 @@
 # Decisions: Archives
 
-Compress, Extract and Extract To, and the plan to browse archives.
+Compress, Extract and Extract To, opening disk images, and the plan to browse archives.
 Part of the owner's decisions: [the index](../decisions.md) lists the other parts, and [principles.md](../principles.md) says how a decision is weighed and when to ask about one.
 
 - **Archives are made and taken apart with the system's libarchive.** macOS ships it without its headers, so its two headers are kept in `Sources/CBrowsey/libarchive` and nothing is added to the app;
@@ -45,5 +45,10 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **A key held down extracts once**, as it mounts a disk image once.
     After that its repeats open nothing until the key is let go, as what came out is selected by then and would be opened.
   - **What came out is selected and scrolled to** when it went into a folder a pane of the tab shows, and otherwise opens in a new window or tab, as "Open disk images and archives in" says: one for each folder something went into, and a folder that came out alone opens on itself.
+- **A disk image being opened can be stopped** (the owner, 2026-12-07).
+  Opening one mounts it with hdiutil, so no Finder window opens on its disk; one on a share that stopped answering could hold it for good, and opening it again did nothing until the app quit.
+  While it is being opened it is a row of the Activity list, named after the image, from the moment it begins, as other background work is: its Stop tells hdiutil to stop as Control-C does, so it takes back what it began, and ends it five seconds later if it hasn't. The image can be opened again at once, and nothing is said, as Stop was asked for.
+  An attach that got to its end as Stop came leaves the disk mounted, in the sidebar, with no window on it.
+  No time limit: a large image is checked for minutes on a slow disk, and one that ended it would refuse it there.
 - **Archives will be browsed as read-only folders** (not built yet).
   The plan, and what it decides, is [plans/archives.md](../plans/archives.md): opening an archive will browse it, Open With still hands it to an app, documents that are zips (docx, epub, jar) open in their apps with Browse Contents in their context menu, and nothing inside an archive is changed.

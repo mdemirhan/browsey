@@ -362,7 +362,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Honest measurements**: folders that change mid-read are skipped, unreadable folders count as empty (matching Finder), external edits wait until you click Calculate Size or refresh, and queued folders display "Waiting…".
 - **Zero browsing overhead**: nothing is measured automatically while you browse so large folders open instantaneously.
   When the Info panel is visible, selected folders inside your Home directory, and apps anywhere, measure automatically (*Calculate folder sizes automatically* in Settings → General).
-- **Activity indicator**: a progress ring at the end of the toolbar title fills during copies, moves, deletes, or size calculations (with `+N` when additional tasks run or wait).
+- **Activity indicator**: a progress ring at the end of the toolbar title fills during copies, moves, deletes, or size calculations, and spins while a disk image is being opened (with `+N` when additional tasks run or wait).
   Click it to inspect every active and queued task with a *Stop* button;
   finished rows stay dimmed in place while the popover is open so *Stop* never shifts under your pointer.
 - **The Info panel (`⌘I`)**: docked in the window or in a window of its own (Show Info Panel in Its Own Window) that describes the frontmost Browsey window, with foldable sections that remember their state.

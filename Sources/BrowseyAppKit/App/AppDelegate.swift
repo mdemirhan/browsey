@@ -378,9 +378,18 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             directoryService: directoryService, iconStore: iconStore, clipboard: windows.clipboard,
             preferences: preferenceChannel, folderViews: folderViews)
         // The sidebar lists a disk image's disk as soon as it is mounted, rather than when the disks' watcher settles.
+        // An image being opened is listed in the Activity list, whose Stop ends it: one on a share that stopped
+        // answering would otherwise hold it for good.
         let diskImages = DiskImageOpener(
             onMounted: { Task { @MainActor in SidebarVolumes.shared.refresh() } },
+            // On the main queue, which keeps their order: an end never comes before its start.
+            onOpening: { path, ended in
+                DispatchQueue.main.async {
+                    MainActor.assumeIsolated { ActivityCenter.shared.diskImageOpening(path, ended: ended) }
+                }
+            },
             logError: { [weak logger] message in logger?.error(.text(message)) })
+        ActivityCenter.shared.stopDiskImage = { path in Task { await diskImages.stop(path) } }
         self.diskImages = diskImages
         windows.mountDiskImage = { await diskImages.open($0) }
 

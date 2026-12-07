@@ -1,11 +1,12 @@
-// What runs in the background in the whole app: the file operation and the folder sizes
+// What runs in the background in the whole app: the file operation, the disk images being opened and the folder sizes
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
 import Foundation
 
 /// What runs in the background, for every window's activity ring and list: the file operation running (one at a
-/// time in the whole app) and the folder sizes measured or waiting. It hears of them as they move, and tells the
+/// time in the whole app), the disk images being opened (mounted) and the folder sizes measured or waiting. It hears
+/// of them as they move, and tells the
 /// windows at most every `interval`, as a walk moves on many times a second.
 @MainActor
 final class ActivityCenter {
@@ -34,6 +35,11 @@ final class ActivityCenter {
     var runs: () -> [FolderSizeRunActivity] = { FolderSizeService.shared.activeRuns }
     var stopRun: (String) -> Void = { FolderSizeService.shared.stopRun($0) }
     var runCompleted: (String) -> Bool? = { FolderSizeService.shared.runCompleted($0) }
+    /// The disk images being opened, in the order they were, and how those that ended did, by their rows' ids.
+    private var diskImages: [String] = []
+    private var diskImageEnds: [String: ActivityOutcome] = [:]
+    /// Stops opening a disk image; the app sets it to its opener's Stop.
+    var stopDiskImage: ((String) -> Void)?
     private var refreshQueued = false
 
     // MARK: What it hears
@@ -71,6 +77,24 @@ final class ActivityCenter {
         queueRefresh()
     }
 
+    /// A disk image began being opened (`ended` nil), or ended so.
+    func diskImageOpening(_ path: String, ended: DiskImageOpenResponse.Status?) {
+        let id = ActivityList.diskImageID(path)
+        if let ended {
+            diskImages.removeAll { ActivityList.diskImageID($0) == id }
+            diskImageEnds[id] =
+                switch ended {
+                case .opened, .handedOff, .busy: .completed
+                case .stopped: .stopped
+                case .failed: .failed
+                }
+        } else {
+            diskImages.append(path)
+            diskImageEnds[id] = nil
+        }
+        queueRefresh()
+    }
+
     private func queueRefresh() {
         guard !refreshQueued else { return }
         refreshQueued = true
@@ -84,7 +108,8 @@ final class ActivityCenter {
 
     /// Works the list out again now, telling the windows when it changed.
     func refresh() {
-        let next = ActivityList.items(operation: operation, sizes: jobs()?.activity ?? [], runs: runs())
+        let next = ActivityList.items(
+            operation: operation, sizes: jobs()?.activity ?? [], runs: runs(), diskImages: diskImages)
         guard next != items else { return }
         endedWell = next.isEmpty && operationCompleted && items.contains { $0.kind == .fileOperation }
         items = next
@@ -112,6 +137,8 @@ final class ActivityCenter {
             }
         case .folderSizeRun:
             return runCompleted(item.id).map { $0 ? .completed : .stopped }
+        case .diskImage:
+            return diskImageEnds[item.id]
         }
     }
 
@@ -128,6 +155,9 @@ final class ActivityCenter {
             jobs()?.cancel(jobId: item.id)
         case .folderSizeRun:
             stopRun(item.id)
+        case .diskImage:
+            guard let path = diskImages.first(where: { ActivityList.diskImageID($0) == item.id }) else { return }
+            stopDiskImage?(path)
         }
         refresh()
     }
