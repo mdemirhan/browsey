@@ -47,7 +47,7 @@ Then check the draft without opening the app (that would take the screen): its v
 
 With the owner's yes (given at the start, or asked for now):
 
-1. `scripts/release.sh publish X.Y.Z --yes`. It refuses a draft whose text isn't the notes on main.
+1. `scripts/release.sh publish X.Y.Z --yes`. It refuses a draft whose text isn't the notes on main. It then brings the Homebrew cask (`Casks/browsey.rb` in `mdemirhan/homebrew-tap`) to the release: its version and the disk image's SHA-256 as GitHub gives it, so `brew upgrade` finds it. If that step fails the release is out all the same: `scripts/release.sh cask X.Y.Z` does it again.
 2. `scripts/help-site.sh publish` from the notes worktree, so What's New has the release (only tagged releases are on it) and the guide has any pictures taken again. Check the live What's New shows it.
 
 ## 6. Wrap up

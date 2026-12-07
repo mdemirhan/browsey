@@ -215,6 +215,19 @@ import Testing
         static let notesText = "## Faster\n\n- Scrolling is smoother.\n\n# Kept as written\n"
         /// The checkout's own fixture cache, with every tree marked built, so what is built on this Mac doesn't count.
         var devCache: URL { root.appendingPathComponent("dev-cache") }
+        /// The Homebrew tap a published release updates: a bare repository holding the cask at 0.0.1.
+        var tap: String { root.appendingPathComponent("tap.git").path }
+        /// The disk image's SHA-256 as the stand-in for `gh` gives it.
+        static let diskImageSum = String(repeating: "ab", count: 32)
+        static let cask = """
+            cask "browsey" do
+              version "0.0.1"
+              sha256 "\(String(repeating: "0", count: 64))"
+
+              url "https://example.com/v#{version}/Browsey-arm64.dmg"
+            end
+
+            """
 
         init(root: URL) throws {
             self.root = root
@@ -241,6 +254,23 @@ import Testing
                 try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
                 try "1".write(to: folder.appendingPathComponent(".fixture-version"), atomically: true, encoding: .utf8)
             }
+            let tapWork = root.appendingPathComponent("tap-work")
+            try FileManager.default.createDirectory(
+                at: tapWork.appendingPathComponent("Casks"), withIntermediateDirectories: true)
+            try Self.cask.write(
+                to: tapWork.appendingPathComponent("Casks/browsey.rb"), atomically: true, encoding: .utf8)
+            for arguments in [
+                ["init", "-q", "--bare", "-b", "main", tap], ["-C", tapWork.path, "init", "-q", "-b", "main"],
+                ["-C", tapWork.path, "add", "."],
+                [
+                    "-C", tapWork.path, "-c", "user.name=Test", "-c", "user.email=test@example.com", "commit", "-q",
+                    "-m",
+                    "Browsey 0.0.1",
+                ],
+                ["-C", tapWork.path, "push", "-q", tap, "main"],
+            ] {
+                try Self.check(ReleaseScriptTests.run("/usr/bin/git", arguments))
+            }
             try FileManager.default.createDirectory(atPath: bin, withIntermediateDirectories: true)
             let gh = """
                 #!/bin/bash
@@ -264,6 +294,7 @@ import Testing
                 if [ "$state" = missing ]; then echo "release not found" >&2; exit 1; fi
                 case "$*" in
                     *"--jq .body"*) cat "\(ghNotes.path)" ;;
+                    *digest*) echo "sha256:\(Self.diskImageSum)" ;;
                     *"--jq .url"*) echo "https://example.com/releases" ;;
                     *) if [ "$state" = draft ]; then echo true; else echo false; fi ;;
                 esac
@@ -295,9 +326,21 @@ import Testing
         func release(_ arguments: String..., from folder: String? = nil, extra: [String: String] = [:]) throws
             -> Outcome
         {
-            try ReleaseScriptTests.run(
+            let tapAndAuthor = [
+                "BROWSEY_HOMEBREW_TAP": tap, "GIT_AUTHOR_NAME": "Test", "GIT_AUTHOR_EMAIL": "test@example.com",
+                "GIT_COMMITTER_NAME": "Test", "GIT_COMMITTER_EMAIL": "test@example.com",
+            ]
+            return try ReleaseScriptTests.run(
                 path + "/scripts/release.sh", arguments, in: folder ?? path, path: bin, devCache: devCache.path,
-                extra: extra)
+                extra: tapAndAuthor.merging(extra) { $1 })
+        }
+
+        /// The cask as the tap has it now, and how many commits the tap has.
+        func tapCask() throws -> (text: String, commits: Int) {
+            let text = try ReleaseScriptTests.run("/usr/bin/git", ["-C", tap, "show", "main:Casks/browsey.rb"])
+            let count = try ReleaseScriptTests.run("/usr/bin/git", ["-C", tap, "rev-list", "--count", "main"])
+            try Self.check(text)
+            return (text.output, Int(count.output.trimmingCharacters(in: .whitespacesAndNewlines)) ?? 0)
         }
 
         /// Commits the release's notes as docs/releases/<version>.md, and pushes main when `push` is true.
@@ -677,6 +720,13 @@ import Testing
             #expect(published.output.contains("v0.3.0 is out"))
             #expect(try String(contentsOf: checkout.ghState, encoding: .utf8) == "published\n")
 
+            // Publishing brings the Homebrew cask to it: the version, and the disk image's SHA-256 as GitHub gives it.
+            let cask = try checkout.tapCask()
+            #expect(cask.text.contains("  version \"0.3.0\"\n"))
+            #expect(cask.text.contains("  sha256 \"\(Checkout.diskImageSum)\"\n"))
+            #expect(cask.text.contains("url \"https://example.com/v#{version}/Browsey-arm64.dmg\""))
+            #expect(cask.commits == 2)
+
             #expect(try checkout.release("publish", "0.3.0", "--yes").output.contains("v0.3.0 is published already"))
             // A correction to the notes goes on the published release too.
             try checkout.commitNotes("0.3.0", "## Faster\n\n- Scrolling is smoother still.\n")
@@ -686,6 +736,38 @@ import Testing
             #expect(
                 try String(contentsOf: checkout.ghNotes, encoding: .utf8)
                     == "## Faster\n\n- Scrolling is smoother still.\n")
+        }
+    }
+
+    // The cask follows a published release only; "cask" brings it there again after a publish that couldn't, and
+    // changes nothing when it is there already
+    @Test func theHomebrewCaskFollowsAPublishedReleaseOnly() throws {
+        try withCheckout { checkout throws in
+            try checkout.passingChecks()
+            #expect(try checkout.release("0.3.0", "--yes").succeeded)
+            let draft = try checkout.release("cask", "0.3.0")
+            #expect(!draft.succeeded)
+            #expect(draft.output.contains("v0.3.0 is a draft"))
+            #expect(try checkout.tapCask().commits == 1)
+
+            try checkout.commitNotes("0.3.0")
+            #expect(try checkout.release("notes", "0.3.0").succeeded)
+            let unreachable = try checkout.release(
+                "publish", "0.3.0", "--yes", extra: ["BROWSEY_HOMEBREW_TAP": checkout.root.path + "/no-tap.git"])
+            #expect(!unreachable.succeeded)
+            #expect(unreachable.output.contains("v0.3.0 is out"))
+            #expect(unreachable.output.contains("run scripts/release.sh cask 0.3.0"))
+            #expect(try String(contentsOf: checkout.ghState, encoding: .utf8) == "published\n")
+            #expect(try checkout.tapCask().commits == 1)
+
+            let again = try checkout.release("cask", "0.3.0")
+            #expect(again.succeeded, "\(again.output)")
+            #expect(try checkout.tapCask().text.contains("  version \"0.3.0\"\n"))
+            #expect(try checkout.tapCask().commits == 2)
+            let already = try checkout.release("cask", "0.3.0")
+            #expect(already.succeeded)
+            #expect(already.output.contains("The cask has 0.3.0 already."))
+            #expect(try checkout.tapCask().commits == 2)
         }
     }
 
@@ -701,6 +783,7 @@ import Testing
             #expect(try checkout.release("notes").output.contains("Usage: scripts/release.sh"))
             #expect(try checkout.release("notes", "minor").output.contains("Usage: scripts/release.sh"))
             #expect(try checkout.release("publish", "0.1.0", "--dry-run").output.contains("Usage: scripts/release.sh"))
+            #expect(try checkout.release("cask", "minor").output.contains("Usage: scripts/release.sh"))
             #expect(try checkout.release("soon", "--dry-run").output.contains("not major, minor, patch"))
         }
     }

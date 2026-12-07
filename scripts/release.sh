@@ -2,6 +2,7 @@
 # scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run]   the release's run
 # scripts/release.sh notes X.Y.Z                                     its notes, from main on GitHub, onto its release
 # scripts/release.sh publish X.Y.Z [--yes]                           its draft published, once its notes are on it
+# scripts/release.sh cask X.Y.Z                                      the Homebrew cask brought to a published release
 #
 # The run, from a clean checkout of the commit that is main on GitHub, checks the commit (scripts/ci.sh --full with the large-file tests, the
 # release-only tests and the fuzz tests at more cases from a seed of the day, then the tests of real windows), tags it
@@ -22,6 +23,9 @@
 #
 # The first release is asked for by exact version: there is no release yet for major, minor or patch to count from.
 #
+# Publishing brings the Homebrew cask to the release ("cask" does it again after a failure): Casks/browsey.rb in the tap
+# mdemirhan/homebrew-tap gets the version and the disk image's SHA-256 as GitHub has it, so brew upgrade finds it.
+#
 # --dry-run stops after saying what it would release. --yes skips the question before the release starts.
 set -Eeuo pipefail
 
@@ -37,7 +41,10 @@ APP_BUNDLE="${OUT_DIR}/Browsey.app"
 SHARE_FILES=("${OUT_DIR}/Browsey-arm64.dmg" "${OUT_DIR}/Browsey-arm64.zip")
 USAGE="Usage: scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run]
        scripts/release.sh notes X.Y.Z
-       scripts/release.sh publish X.Y.Z [--yes]"
+       scripts/release.sh publish X.Y.Z [--yes]
+       scripts/release.sh cask X.Y.Z"
+# The Homebrew tap whose cask a published release updates (tests give a folder of their own).
+HOMEBREW_TAP="${BROWSEY_HOMEBREW_TAP:-https://github.com/mdemirhan/homebrew-tap.git}"
 # The draft's text until its notes are put on it; "publish" refuses it.
 NOTES_TO_COME="The notes for this release are being written."
 
@@ -65,11 +72,38 @@ assert_unchanged_since() {
     fi
 }
 
+# Brings the tap's cask to the published release $1: its version, and the disk image's SHA-256 as GitHub gives it.
+# Says why when it can't; changes nothing when the cask has them already.
+update_cask() {
+    local version="$1" digest folder
+    digest="$(gh release view "v${version}" --json assets \
+        --jq '.assets[] | select(.name == "Browsey-arm64.dmg") | .digest')" || return 1
+    if [[ ! "${digest}" =~ ^sha256:[0-9a-f]{64}$ ]]; then
+        echo "GitHub gives no SHA-256 for the disk image of v${version}." >&2
+        return 1
+    fi
+    folder="$(mktemp -d -t browsey-tap)"
+    if ! git clone --quiet --depth 1 "${HOMEBREW_TAP}" "${folder}/tap"; then
+        rm -rf "${folder}"
+        return 1
+    fi
+    sed -i '' -e "s/^  version \".*\"$/  version \"${version}\"/" \
+        -e "s/^  sha256 \".*\"$/  sha256 \"${digest#sha256:}\"/" "${folder}/tap/Casks/browsey.rb"
+    if git -C "${folder}/tap" diff --quiet; then
+        echo "The cask has ${version} already."
+    elif ! git -C "${folder}/tap" commit --quiet --all --message "Browsey ${version}" ||
+        ! git -C "${folder}/tap" push --quiet origin HEAD; then
+        rm -rf "${folder}"
+        return 1
+    fi
+    rm -rf "${folder}"
+}
+
 ACTION=run
 REQUEST=""
 YES=0
 DRY_RUN=0
-if [[ "${1:-}" == notes || "${1:-}" == publish ]]; then
+if [[ "${1:-}" == notes || "${1:-}" == publish || "${1:-}" == cask ]]; then
     ACTION="$1"
     shift
 fi
@@ -91,6 +125,13 @@ if [[ "${ACTION}" != run ]]; then
     NOTES_FILE="docs/releases/${REQUEST}.md"
     command -v gh >/dev/null || die "gh isn't installed: the release is on GitHub."
     gh auth status >/dev/null 2>&1 || die "gh isn't signed in to GitHub: run gh auth login first."
+    if [[ "${ACTION}" == cask ]]; then
+        STATE="$(gh release view "${TAG}" --json isDraft --jq .isDraft 2>&1)" ||
+            die "There is no release ${TAG} on GitHub: scripts/release.sh makes it. (${STATE})"
+        [[ "${STATE}" == false ]] || die "${TAG} is a draft: its disk image can't be downloaded until it is published."
+        run "Bringing the Homebrew cask to ${REQUEST}" update_cask "${REQUEST}"
+        exit 0
+    fi
     run "Fetching main from GitHub" git fetch --quiet origin
     NOTES_DIR="$(mktemp -d -t browsey-release)"
     trap 'rm -rf "${NOTES_DIR}"' EXIT
@@ -126,8 +167,14 @@ if [[ "${ACTION}" != run ]]; then
     fi
     run "Publishing ${TAG}" gh release edit "${TAG}" --draft=false
     URL="$(gh release view "${TAG}" --json url --jq .url || true)"
-    printf '\n%s\n' "${TAG} is out: ${URL:-see the releases page on GitHub}" \
-        "Publish the guide for What's New: scripts/help-site.sh publish"
+    printf '\n%s\n' "${TAG} is out: ${URL:-see the releases page on GitHub}"
+    printf '\n==> %s\n' "Bringing the Homebrew cask to ${REQUEST}"
+    if ! update_cask "${REQUEST}"; then
+        printf '\n%s\n' "The release is out, but the Homebrew cask is still at the last one: run scripts/release.sh cask ${REQUEST}." \
+            "Then publish the guide for What's New: scripts/help-site.sh publish"
+        exit 1
+    fi
+    printf '\n%s\n' "Publish the guide for What's New: scripts/help-site.sh publish"
     exit 0
 fi
 
