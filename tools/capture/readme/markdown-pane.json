@@ -67,6 +67,14 @@
       "id": "switchToOtherPane"
     },
     {
+      "step": "paneSplit",
+      "share": 0.41
+    },
+    {
+      "step": "wait",
+      "ms": 400
+    },
+    {
       "step": "snapshot",
       "name": "preview"
     },
