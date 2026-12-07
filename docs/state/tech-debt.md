@@ -61,7 +61,7 @@ Open faults are in [known-issues.md](known-issues.md).
   Moving them onto real temporary folders is about 1,900 lines of test changes, with medium confidence.
   The file-system protocols' members are all required, so every test double implements them all.
 - **Test folder and suite names that no longer match their contents, and duplicate tests of the same behavior.**
-- **About 30 "nothing happened after a fixed sleep" checks;
+- **About 50 "nothing happened after a fixed sleep" checks (counted 2026-12-07, most in the picture viewer's suites);
   the goldens that depend on the machine** (`kind-strings.json`, `folder-size-trees.json`, `search-sort.json`);
   **tests that depend on installed apps, the system appearance or the keyboard layout.**
   A larger piece of work with little payoff per test.

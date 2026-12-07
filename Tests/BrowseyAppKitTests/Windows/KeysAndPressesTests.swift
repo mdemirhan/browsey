@@ -21,12 +21,17 @@ func systemKeyEvent(_ code: UInt16, _ flags: CGEventFlags = []) throws -> NSEven
 /// `scrollingDeltaX` the notch), with Control the Compact List leaves the wheel to AppKit.
 @MainActor
 func systemWheelEvent(_ units: CGScrollEventUnit, wheelCount: UInt32 = 1, _ wheel1: Int32) throws -> NSEvent {
+    try #require(NSEvent(cgEvent: try systemWheelCGEvent(units, wheelCount: wheelCount, wheel1)))
+}
+
+/// The same wheel event before it is an `NSEvent`, for a test that sets where it happens.
+@MainActor
+func systemWheelCGEvent(_ units: CGScrollEventUnit, wheelCount: UInt32 = 1, _ wheel1: Int32) throws -> CGEvent {
     let source = CGEventSource(stateID: .privateState)
-    let event = try #require(
+    return try #require(
         CGEvent(
             scrollWheelEvent2Source: source, units: units, wheelCount: wheelCount, wheel1: wheel1, wheel2: 0,
             wheel3: 0))
-    return try #require(NSEvent(cgEvent: event))
 }
 
 extension ExplorerWindowlessTests {

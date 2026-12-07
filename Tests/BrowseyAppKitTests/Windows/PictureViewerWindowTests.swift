@@ -3347,8 +3347,7 @@ extension ExplorerWindowlessTests {
             let line = textPoint(slot, 0.3, 0.1)
             let inWindow = text.convert(line, to: nil)
             #expect(text.takesPress(at: line))
-            let scroll = try #require(
-                CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 2, wheel1: -120, wheel2: 0, wheel3: 0))
+            let scroll = try systemWheelCGEvent(.pixel, wheelCount: 2, -120)
             scroll.location = CGPoint(x: inWindow.x, y: inWindow.y)
             let event = try #require(NSEvent(cgEvent: scroll))
             // To the view over the line, VisionKit's, as the window sends a scroll: it passes it on to the picture.

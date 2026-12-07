@@ -10,17 +10,20 @@ import Testing
         .deletingLastPathComponent().appendingPathComponent("scripts/lib/affected-tests.sh").path
 
     /// A repository's sources and tests, each file's text by its path. `MainWindow` is named by three of the app
-    /// bundle's five test files, more than a quarter of them; `Gadget` by one of four in the foundation bundle and one of
-    /// five in the app's, a quarter and less.
+    /// bundle's five test files, more than a quarter of them; `Gadget` by one of five in the foundation bundle and one of
+    /// five in the app's, a quarter and less. `TableTests` keeps helpers of its own, nested or private, whose names
+    /// other test files say for something else.
     private static let files: [String: String] = [
         "Sources/BrowseyFoundation/Gadget.swift": "public struct Gadget {}\nprotocol Gadgety {}\n",
         "Sources/BrowseyAppKit/Sidebar/SidebarView.swift": "@MainActor final class SidebarView: NSView {}\n",
         "Sources/BrowseyAppKit/Windows/MainWindow.swift": "final class MainWindow {}\n",
         "Sources/BrowseyAppKit/Windows/MainWindow+Tabs.swift": "extension MainWindow { func f() {} }\n",
         "Tests/BrowseyFoundationTests/Gadgets/GadgetTests.swift": "@Suite struct GadgetTests { @Test func a() {} }\n",
-        "Tests/BrowseyFoundationTests/Other/OtherTests.swift": "struct OtherTests { @Test func a() {} }\n",
+        "Tests/BrowseyFoundationTests/Other/OtherTests.swift": "struct OtherTests { @Test func a() { _ = Input() } }\n",
         "Tests/BrowseyFoundationTests/Other/MoreOtherTests.swift":
-            "struct MoreOtherTests { @Test func a() { _ = \"site/pages\" } }\n",
+            "struct MoreOtherTests { @Test func a() { _ = \"site/pages\"; _ = Row() } }\n",
+        "Tests/BrowseyFoundationTests/Other/TableTests.swift":
+            "struct TableTests {\n    struct Input {}\n    @Test func a() {}\n}\nprivate struct Row {}\n",
         "Tests/BrowseyFoundationTests/Paths/PathsTests.swift":
             "// struct NotASuite in a comment\nstruct PathsTests { @Test func a() { _ = Gadget() } }\n",
         "Tests/BrowseyAppKitTests/Windows/Harness.swift":
@@ -123,6 +126,15 @@ import Testing
         #expect(
             try Self.affected(["Tests/BrowseyFoundationTests/Paths/PathsTests.swift"]) == [
                 "BrowseyFoundationTests PathsTests"
+            ])
+    }
+
+    // A test file's own helpers, nested in its suite or private, choose no other test file: those that say `Input` or
+    // `Row` mean types of their own. The helpers' names go into the filter with the suite's, and match no suite there.
+    @Test func aTestFilesOwnHelpersChooseNothingElse() throws {
+        #expect(
+            try Self.affected(["Tests/BrowseyFoundationTests/Other/TableTests.swift"]) == [
+                "BrowseyFoundationTests Input", "BrowseyFoundationTests Row", "BrowseyFoundationTests TableTests",
             ])
     }
 

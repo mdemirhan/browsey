@@ -525,9 +525,10 @@ extension ExplorerWindowlessTests {
         }
 
         /// A trackpad's magnify event, made and never posted: `magnification` is how far the fingers moved since the
-        /// last one. The gesture's fields are what macOS writes in such an event (its type, the zoom, the phase).
+        /// last one. The gesture's fields are what macOS writes in such an event (its type, the zoom, the phase). Made from
+        /// a source of its own, so it carries none of the keys someone at the Mac holds.
         private func magnify(_ phase: NSEvent.Phase, by magnification: Double) throws -> NSEvent {
-            let event = try #require(CGEvent(source: nil))
+            let event = try #require(CGEvent(source: CGEventSource(stateID: .privateState)))
             event.type = try #require(CGEventType(rawValue: 29))
             event.setIntegerValueField(try #require(CGEventField(rawValue: 110)), value: 8)
             event.setDoubleValueField(try #require(CGEventField(rawValue: 113)), value: magnification)

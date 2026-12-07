@@ -302,6 +302,16 @@ import Testing
             let ghPath = bin + "/gh"
             try gh.write(toFile: ghPath, atomically: true, encoding: .utf8)
             try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: ghPath)
+            // The script runs the toolchain's own swift, which it asks xcrun for: here, the stand-in for swift in the
+            // bin folder, so no test of real windows runs.
+            let xcrun = """
+                #!/bin/bash
+                if [ "$*" = "--find swift" ]; then echo "\(bin)/swift"; exit 0; fi
+                exec /usr/bin/xcrun "$@"
+                """
+            let xcrunPath = bin + "/xcrun"
+            try xcrun.write(toFile: xcrunPath, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: xcrunPath)
             try git("add", ".")
             try git("commit", "-q", "-m", "first")
             try git("push", "-q", "origin", "main")
@@ -499,7 +509,8 @@ import Testing
             let outcome = try checkout.release("0.3.0", "--yes")
             #expect(!outcome.succeeded)
             #expect(outcome.output.contains("The tests that drive real windows failed."))
-            #expect(try String(contentsOf: seen, encoding: .utf8) == "gui=1 args=test --filter GUITests\n")
+            #expect(
+                try String(contentsOf: seen, encoding: .utf8) == "gui=1 args=test --no-parallel --filter GUITests\n")
             try checkout.expectNothingDone(tagsBefore: tags, remoteBefore: remote)
         }
     }

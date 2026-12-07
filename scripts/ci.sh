@@ -211,11 +211,19 @@ windowless_processes="${BROWSEY_WINDOWLESS_PROCESSES:-$(default_windowless_proce
 # starts again from the number of tests.
 windowless_times="$logs/windowless-times.txt"
 
+# The app bundle's tests as an --affected run listed them to choose its suites, so they are listed once a run; none in a
+# full run.
+appkit_tests_listed="$logs/.appkit-tests-listed"
+
 # The windowless suites in `windowless_processes` groups of about the same time each, one filter a line. A suite with
 # no time yet counts as its tests at the others' average. An --affected run groups only the suites with a test its filter
 # takes, each run whole.
 windowless_groups() {
-    run_bundle BrowseyAppKitTests --list-tests 2>/dev/null |
+    if [ -s "$appkit_tests_listed" ]; then
+        cat "$appkit_tests_listed"
+    else
+        run_bundle BrowseyAppKitTests --list-tests 2>/dev/null
+    fi |
         awk -F/ -v times="$windowless_times" -v chosen="$(bundle_filter BrowseyAppKitTests)" '
             BEGIN { while ((getline line < times) > 0) { split(line, f, " "); seconds[f[2]] = f[1] } }
             $1 == "BrowseyAppKitTests.ExplorerWindowlessTests" && NF > 2 && (chosen == "" || $0 ~ chosen) { count[$2]++ }
@@ -262,43 +270,6 @@ run_bundle() {
         DYLD_FRAMEWORK_PATH="$platform/Library/Frameworks:$platform/Library/PrivateFrameworks" \
         "$(dirname "$(xcrun --find swift)")/../libexec/swift/pm/swiftpm-testing-helper" \
         --test-bundle-path ".build/debug/$target.xctest/Contents/MacOS/$target" --testing-library swift-testing "$@"
-}
-
-# watch_stalls <log> <pid>: while the test process started as <pid> runs, a log that hasn't grown for
-# BROWSEY_STALL_SECONDS (10) has the process's threads sampled into <log>'s name with .stall-<n>.txt, at most three
-# times, and a line in the log saying so: a stall then shows where every thread waits, not only the timeouts it causes.
-watch_stalls() {
-    local log="$1" pid="$2" last=-1 still=0 taken=0 size helper child
-    while kill -0 "$pid" 2>/dev/null && [ "$taken" -lt 3 ]; do
-        sleep 1
-        size="$(stat -f %z "$log" 2>/dev/null || echo 0)"
-        if [ "$size" != "$last" ]; then
-            last="$size"
-            still=0
-            continue
-        fi
-        still=$((still + 1))
-        [ "$still" -lt "${BROWSEY_STALL_SECONDS:-10}" ] && continue
-        # The testing helper is the process started or a child of it; another worktree's has the same arguments.
-        helper=""
-        for child in "$pid" $(pgrep -P "$pid"); do
-            if ps -o command= -p "$child" 2>/dev/null | grep -q swiftpm-testing-helper; then
-                helper="$child"
-                break
-            fi
-        done
-        [ -z "$helper" ] && continue
-        taken=$((taken + 1))
-        sample "$helper" 3 -file "${log%.log}.stall-$taken.txt" >/dev/null 2>&1
-        # Only when there is one to point at: the process may have ended, or `sample` not be there.
-        if [ -s "${log%.log}.stall-$taken.txt" ]; then
-            echo "ci.sh: no output for ${still} s; the process's threads are in $(basename "${log%.log}").stall-$taken.txt" >>"$log"
-        else
-            echo "ci.sh: no output for ${still} s; its threads couldn't be sampled" >>"$log"
-        fi
-        still=0
-        last="$(stat -f %z "$log" 2>/dev/null || echo 0)"
-    done
 }
 
 # A --scope run: `swift test` from the toolchain itself, as /usr/bin/swift is one of the system's programs, which drop
@@ -461,6 +432,7 @@ choose_suites() {
             said="$said, $bundle (all: its tests couldn't be listed)"
             continue
         fi
+        [ "$bundle" = BrowseyAppKitTests ] && echo "$listed" >"$appkit_tests_listed"
         listed="$(echo "$listed" | grep -E "$filter")"
         [ -z "$listed" ] && continue
         windowless="$(echo "$listed" | grep -c 'ExplorerWindowlessTests/')"
@@ -477,6 +449,7 @@ choose_suites() {
         echo "affected: none of the suites chosen has a test" >>"$out"
     fi
 }
+rm -f "$appkit_tests_listed"
 if [ "$affected" = 1 ] && [ "$build_failed" = 0 ] && [ -n "$bundles" ] && [ "$bundles" != none ]; then
     choose_suites
 fi
@@ -501,9 +474,9 @@ elif [ "$bundles" = none ]; then
     : >"$logs/test.log"
     echo "PASS test (nothing affected)" >>"$out"
 else
-    export logs windowless_processes windowless_times bundles silent_alerts affected_filters
-    export -f full_tests run_bundle watch_stalls windowless_groups record_windowless_times bundle_filter test_lines \
-        follow_tests stop_following
+    export logs windowless_processes windowless_times bundles silent_alerts affected_filters appkit_tests_listed
+    export -f full_tests run_bundle watch_stalls test_process_tree windowless_groups record_windowless_times \
+        bundle_filter test_lines follow_tests stop_following
     step test "$test_failures" locked bash -c full_tests
 fi
 # The test step's time counts the wait for another run's tests: the summary says how much of it that was.

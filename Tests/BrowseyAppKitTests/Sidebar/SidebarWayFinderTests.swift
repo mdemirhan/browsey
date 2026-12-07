@@ -123,9 +123,7 @@ struct SidebarWayFinderTests {
         window.displayIfNeeded()
         let before = tree.scrollTop
         // An event made here and handed to the view, never posted.
-        let wheel = try #require(
-            CGEvent(scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: -30, wheel2: 0, wheel3: 0)
-                .flatMap { NSEvent(cgEvent: $0) })
+        let wheel = try systemWheelEvent(.pixel, -30)
         hit.scrollWheel(with: wheel)
         #expect(tree.scrollTop > before)
     }

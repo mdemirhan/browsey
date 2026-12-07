@@ -35,7 +35,7 @@ Only the tests wait for another test run on the Mac: the build and the lints go 
 Open issues are in [state/known-issues.md](state/known-issues.md) and [state/battery.md](state/battery.md).
 
 `scripts/ci.sh` leaves out the few tests that write large files to disk images (stopping a long copy, filling a disk), the tests that put real windows, menus and disks on screen, and a few slow release-only tests.
-Run them with `BROWSEY_LARGE_FILE_TESTS=1 scripts/ci.sh`, `BROWSEY_GUI_TESTS=1 scripts/with-test-lock.sh swift test --filter GUITests` and `BROWSEY_RELEASE_TESTS=1 scripts/ci.sh`;
+Run them with `BROWSEY_LARGE_FILE_TESTS=1 scripts/ci.sh`, `BROWSEY_GUI_TESTS=1 scripts/with-test-lock.sh swift test --no-parallel --filter GUITests` and `BROWSEY_RELEASE_TESTS=1 scripts/ci.sh`;
 `scripts/release.sh` runs all three.
 
 ## Making a signed app and a release

@@ -313,10 +313,29 @@ run "Clean build with zero warnings, every test including the large-file and rel
 GUI_LOG="build/logs/release-gui-tests.log"
 mkdir -p build/logs
 printf '\n==> %s\n' "The tests that drive real windows"
-# Behind the lock scripts/ci.sh takes, so no other test run on this Mac goes on beside them.
+# Behind the lock scripts/ci.sh takes, so no other test run on this Mac goes on beside them. One test at a time: Swift
+# Testing runs suites side by side unless told not to, and these share the app's menu and the screen; the
+# `.serialized` container orders only the suites inside it, and one of them is in another test bundle. As scripts/ci.sh
+# runs its tests: through the toolchain's own swift (/usr/bin/swift drops the DYLD_ variables) with the library that
+# keeps alerts silent and says what ended a process that stopped before its summary (tools/silent-alerts, built by the
+# check above), and with the test process sampled when the log stops growing (`watch_stalls`).
+: >"${GUI_LOG}"
 with_test_lock "the release's tests of real windows" \
-    env BROWSEY_GUI_TESTS=1 swift test --filter GUITests 2>&1 |
-    tee "${GUI_LOG}" || die "The tests that drive real windows failed."
+    env BROWSEY_GUI_TESTS=1 DYLD_INSERT_LIBRARIES="${PWD}/build/silent-alerts.dylib" \
+    BROWSEY_EXIT_LOG="${PWD}/build/logs/release-gui-tests.exit.txt" \
+    "$(xcrun --find swift)" test --no-parallel --filter GUITests >>"${GUI_LOG}" 2>&1 &
+GUI_TESTS=$!
+watch_stalls "${GUI_LOG}" "${GUI_TESTS}" &
+GUI_STALLS=$!
+tail -n +1 -f "${GUI_LOG}" &
+GUI_FOLLOW=$!
+GUI_STATUS=0
+wait "${GUI_TESTS}" || GUI_STATUS=$?
+# tail's last look, and the stall watch ends with the run.
+sleep 1
+kill "${GUI_FOLLOW}" "${GUI_STALLS}" 2>/dev/null || true
+wait "${GUI_FOLLOW}" "${GUI_STALLS}" 2>/dev/null || true
+[[ "${GUI_STATUS}" == 0 ]] || die "The tests that drive real windows failed."
 ran_some_tests "${GUI_LOG}" || die "The tests that drive real windows ran no test: --filter GUITests matched none."
 
 # The checks take minutes: what is tagged must still be what was checked.

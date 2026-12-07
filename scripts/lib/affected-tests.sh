@@ -29,14 +29,28 @@ reaching_bundles() {
     done
 }
 
-# declared_types <file> [all]: the types a Swift file declares, one a line; with "all", the protocols and type aliases
-# too (what other files can name), else the types that can hold tests. A file that only extends types, with tests in
-# it, holds its tests in the types it extends.
+# declared_types <file> [all [top]]: the types a Swift file declares, one a line; with "all", the protocols and type
+# aliases too (what other files can name), else the types that can hold tests. A file that only extends types, with
+# tests in it, holds its tests in the types it extends. A private or fileprivate type is left out of "all", as no other
+# file can name it; with "top", so is a nested one (indented), which another file names through the type around it: a
+# test file's helpers (an Input or an Entry of its own) would otherwise choose every test file that says the word.
 declared_types() {
     local kinds='class|struct|enum|actor' found
     [ "${2-}" = all ] && kinds="$kinds|protocol|typealias"
-    found="$(grep -v '^[[:space:]]*//' "$1" 2>/dev/null |
-        grep -oE "(^|[^A-Za-z0-9_.])($kinds)[[:space:]]+[A-Z][A-Za-z0-9_]*" | awk '{ print $NF }' | sort -u)"
+    found="$(awk -v kinds="$kinds" -v all="${2-}" -v top="${3-}" '
+        /^[[:space:]]*\/\// { next }
+        top == "top" && /^[[:space:]]/ { next }
+        {
+            line = $0
+            while (match(line, "(^|[^A-Za-z0-9_.])(" kinds ")[[:space:]]+[A-Z][A-Za-z0-9_]*")) {
+                before = substr(line, 1, RSTART)
+                declared = substr(line, RSTART, RLENGTH)
+                line = substr(line, RSTART + RLENGTH)
+                if (all == "all" && before ~ /(^|[^A-Za-z0-9_])(private|fileprivate)[[:space:]]/) continue
+                n = split(declared, words, /[[:space:]]+/)
+                print words[n]
+            }
+        }' "$1" 2>/dev/null | sort -u)"
     if [ -z "$found" ] && [ "${2-}" != all ] && grep -q '@Test' "$1" 2>/dev/null; then
         found="$(grep -oE '(^|[^A-Za-z0-9_.])extension[[:space:]]+[A-Z][A-Za-z0-9_]*' "$1" | awk '{ print $NF }' |
             sort -u)"
@@ -81,7 +95,7 @@ affected_suites() {
             bundle="$(echo "$file" | cut -d/ -f2)"
             [ -f "$file" ] && echo "$bundle $file changed" >>"$work/chosen"
             { cat "$file" 2>/dev/null || git show "HEAD:$file" 2>/dev/null; } >"$work/source.swift"
-            declared_types "$work/source.swift" all >"$work/types"
+            declared_types "$work/source.swift" all top >"$work/types"
             naming_files "$bundle" "$work/types" | sed "s|^|$bundle |" >>"$work/chosen"
             ;;
         Sources/BrowseyFoundation/*.swift | Sources/BrowseyFileSystem/*.swift | Sources/BrowseyOperations/*.swift | \
