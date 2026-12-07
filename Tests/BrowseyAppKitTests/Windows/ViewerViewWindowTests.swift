@@ -229,29 +229,6 @@ extension ExplorerWindowlessTests {
 
         // MARK: The filmstrip
 
-        // Clicks in the strip select as a list's do: a plain click one item alone, ⌘ adds or takes out, ⇧ the run from
-        // the anchor; the strip never takes the keyboard.
-        @Test func stripClicksSelectAsAListsDo() async throws {
-            let harness = try ExplorerHarness.windowless()
-            defer { Task { await harness.close() } }
-            let tab = try await opened(harness)
-            let pane = tab.activePane
-            pane.content.select(paths: [real(harness, "p1.jpg")])
-            tab.perform(.viewAsViewer)
-            let viewer = try viewer(tab)
-            tab.filmstripChose(try place("p3.jpg", harness, tab), click: .plain, in: pane)
-            #expect(pane.content.selection.paths == [real(harness, "p3.jpg")])
-            #expect(await waitUntil { viewer.path == real(harness, "p3.jpg") })
-            tab.filmstripChose(try place("p5.jpg", harness, tab), click: .toggle, in: pane)
-            #expect(names(pane.content.selection.paths) == ["p3.jpg", "p5.jpg"])
-            #expect(pane.content.selection.leadPath == real(harness, "p5.jpg"))
-            tab.filmstripChose(try place("p1.jpg", harness, tab), click: .extend, in: pane)
-            #expect(names(pane.content.selection.paths) == ["p1.jpg", "p2.jpg", "p3.jpg", "p4.jpg", "p5.jpg"])
-            tab.filmstripChose(try place("p3.jpg", harness, tab), click: .toggle, in: pane)
-            #expect(names(pane.content.selection.paths) == ["p1.jpg", "p2.jpg", "p4.jpg", "p5.jpg"])
-            #expect(tab.window?.firstResponder !== viewer.filmstrip)
-        }
-
         // A folder selected shows its card; Open, Return or a double-click in the strip go into it, the pane staying in
         // the Viewer view on its first file.
         @Test func aFolderShowsItsCardAndOpensInTheViewer() async throws {

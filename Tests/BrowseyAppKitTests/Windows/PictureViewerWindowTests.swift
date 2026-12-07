@@ -2984,9 +2984,14 @@ extension ExplorerWindowlessTests {
             let liveText = viewer.pictureBar.map { $0.on.contains(.liveText) && $0.enabled.contains(.liveText) }
             #expect(liveText == true)
             // The first line, at the picture's top left, takes a press; its empty foot doesn't, and goes to the
-            // picture (the hit falls through to it).
-            #expect(slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.1)))
-            #expect(!slot.panel.text.takesPress(at: textPoint(slot, 0.8, 0.85)))
+            // picture (the hit falls through to it). VisionKit puts the text where the picture is drawn at its next
+            // layout, after the overlay is told (`setContentsRectNeedsUpdate`), which a run with the main thread busy
+            // reaches a turn or two after the text is found: until then the text is placed over the whole overlay.
+            #expect(
+                await waitUntil {
+                    slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.1))
+                        && !slot.panel.text.takesPress(at: textPoint(slot, 0.8, 0.85))
+                })
             #expect(
                 slot.panel.text.hitTest(slot.panel.convert(textPoint(slot, 0.8, 0.85), from: slot.panel.text)) == nil)
             // Off: nothing shows. On again: shown again, not looked for again.
@@ -3024,13 +3029,17 @@ extension ExplorerWindowlessTests {
             try press("r", 15, in: tab)
             #expect(await waitUntil { slot.imageView.rotation.quarters == 1 })
             #expect(await waitUntil { calls.turns == [0, 1] && slot.pictureText != nil })
-            // Upright, the first line runs along the top from the left; turned right it runs down the right side.
-            #expect(slot.panel.text.takesPress(at: textPoint(slot, 0.88, 0.2)))
-            #expect(!slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.2)))
+            // Upright, the first line runs along the top from the left; turned right it runs down the right side, once
+            // VisionKit has placed it at its next layout.
+            #expect(
+                await waitUntil {
+                    slot.panel.text.takesPress(at: textPoint(slot, 0.88, 0.2))
+                        && !slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.2))
+                })
             #expect(slot.pictureText?.contains("HARBOR STREET MARKET") == true)
             try press("R", 15, .shift, in: tab)
             #expect(await waitUntil { slot.imageView.rotation.quarters == 0 && slot.pictureText != nil })
-            #expect(slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.1)))
+            #expect(await waitUntil { slot.panel.text.takesPress(at: textPoint(slot, 0.2, 0.1)) })
             try await Task.sleep(for: .milliseconds(300))
             #expect(calls.turns == [0, 1])
         }

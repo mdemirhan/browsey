@@ -562,8 +562,9 @@ extension ExplorerWindowlessTests {
 
         // MARK: Selecting
 
-        // In the strip a plain click selects the item alone, selected already or not; ⌘-click puts an item in or takes
-        // it out, with no count; ⇧-click selects the run, the text between too.
+        // In the strip a plain click selects the item alone, selected already or not, and shows it alone; ⌘-click puts
+        // an item in, making it the lead, or takes it out, with no count; ⇧-click selects the run from the anchor, the
+        // text between too. The strip never takes the keyboard.
         @Test func stripClicksSelectAsAListsDo() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -576,6 +577,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !viewer.showsSeveral && viewer.path == pictures[1] })
             for picture in pictures where picture != pictures[1] { strip.onChoose(try place(picture), .toggle) }
             #expect(Set(selected(tab)) == Set(pictures), "eight: no count stops it")
+            #expect(tab.activePane.content.selection.leadPath == pictures[7], "the item put in last leads")
             #expect(await waitUntil { viewer.pictures.pathsShown.count == 8 })
             strip.onChoose(try place(pictures[2]), .toggle)
             #expect(!selected(tab).contains(pictures[2]))
@@ -583,6 +585,7 @@ extension ExplorerWindowlessTests {
             strip.onChoose(try place(pictures[6]), .extend)
             let text = real(harness, "05b.txt")
             #expect(selected(tab).contains(text) && selected(tab).count == 8, "the run, the text between too")
+            #expect(tab.window?.firstResponder !== strip)
         }
 
         // MARK: Nothing selected
