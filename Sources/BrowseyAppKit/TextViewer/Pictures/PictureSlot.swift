@@ -99,6 +99,10 @@ final class PictureSlot {
     /// for waiting (`LatestWork`).
     private let detailWork = LatestWork()
     private let analysisWork = LatestWork()
+    /// Live Text's looks for text: one at a time, and only the latest asked for waits (`LatestWork`). VisionKit's
+    /// analysis may not stop when its task is cancelled, so a step through pictures, resting on each, would otherwise
+    /// leave one running for each picture passed, beside Core Image's renderings.
+    private let textWork = LatestWork()
     /// Focus peaking's marks: one made at a time, the latest asked for; those made of the picture drawn and of the
     /// part shown, by the picture each was made of.
     private let peakingWork = LatestWork()
@@ -1727,6 +1731,9 @@ final class PictureSlot {
     var onTextFound: () -> Void = {}
     /// The text being found now, for a test.
     var isReadingText: Bool { textReading != nil }
+    /// How many looks for text were asked for after their rest, for a test: each runs, or is dropped unbegun once a
+    /// later one is asked for.
+    private(set) var textLooksAsked = 0
 
     /// Every line of the text found in the picture shown, while Live Text shows it; nil while none shows (Live Text
     /// off, being found, nothing found).
@@ -1797,15 +1804,22 @@ final class PictureSlot {
                 }
                 return
             }
-            let found = await reader(image, quarters)
-            guard !Task.isCancelled, let reading = self.textReading, reading.image === image,
-                reading.quarters == quarters
-            else { return }
-            self.textReading = nil
-            var byTurn = self.textFound?.image === image ? self.textFound?.byTurn ?? [:] : [:]
-            byTurn[quarters] = .some(found)
-            self.textFound = (image, byTurn)
-            self.updateLiveText()
+            self.textLooksAsked += 1
+            self.textWork.run { [weak self] _ in
+                // Still the look wanted, once its turn comes: one asked for since takes its place unbegun.
+                @MainActor func wanted() -> Bool {
+                    guard let self, let reading = self.textReading else { return false }
+                    return reading.image === image && reading.quarters == quarters && !reading.task.isCancelled
+                }
+                guard wanted() else { return }
+                let found = await reader(image, quarters)
+                guard let self, wanted() else { return }
+                self.textReading = nil
+                var byTurn = self.textFound?.image === image ? self.textFound?.byTurn ?? [:] : [:]
+                byTurn[quarters] = .some(found)
+                self.textFound = (image, byTurn)
+                self.updateLiveText()
+            }
         }
         textReading = (image, quarters, task)
     }

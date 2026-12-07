@@ -3170,6 +3170,49 @@ extension ExplorerWindowlessTests {
             #expect(viewer.settings.pictureTools.pointer == .liveText && !slot.panel.area.isActive)
         }
 
+        // Live Text looks for one picture's text at a time: stepping on, resting on each picture past Live Text's rest,
+        // while a look is held, the next looks wait, each later one taking the place of the one before unbegun; once the
+        // look held ends, only the picture on screen is looked at.
+        @Test func liveTextLooksAtOnePictureAtATimeAndOnlyTheLatestWaits() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let names = ["1.jpg", "2.jpg", "3.jpg", "4.jpg"]
+            let colors: [TestPictures.Color] = [.red, .green, .blue, .red]
+            let tab = try await tab(harness, last: "4.jpg") {
+                for (name, color) in zip(names, colors) {
+                    try TestPictures.writeJPEG(
+                        width: 600, height: 400, color: color, to: harness.folder.appending(name))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let gate = TextGate()
+            gate.isOpen = false
+            let looks = TextLooks()
+            slot.textReader = { image, _ in
+                looks.started(image)
+                await gate.pass()
+                looks.ended()
+                return nil
+            }
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { looks.images.count == 1 })
+            for (index, name) in names.enumerated().dropFirst() {
+                try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+                #expect(await waitUntil { viewer.path == real(harness, name) && slot.drawn != nil })
+                // Past its rest: its look is asked for, and waits.
+                #expect(await waitUntil { slot.textLooksAsked == index + 1 })
+            }
+            #expect(looks.images.count == 1 && looks.mostAtOnce == 1)
+            gate.isOpen = true
+            #expect(await waitUntil { !slot.isReadingText && looks.inFlight == 0 })
+            // The first picture's, then the last's: the two between were dropped unbegun.
+            #expect(looks.images.count == 2 && looks.mostAtOnce == 1)
+            #expect(looks.images.last === slot.drawn?.image)
+        }
+
         // A RAW's text found in its embedded JPEG stays over it while the RAW rendered in its place is looked at, the
         // two the same shape, so the outlines don't blink off and on; turned, the text of the turn before doesn't show
         // meanwhile.
@@ -3957,6 +4000,22 @@ private final class TextGate {
         looks += 1
         while !isOpen { try? await Task.sleep(for: .milliseconds(20)) }
     }
+}
+
+/// The pictures Live Text looked at, in order, and how many it looked at at once.
+@MainActor
+private final class TextLooks {
+    private(set) var images: [CGImage] = []
+    private(set) var inFlight = 0
+    private(set) var mostAtOnce = 0
+
+    func started(_ image: CGImage) {
+        images.append(image)
+        inFlight += 1
+        mostAtOnce = max(mostAtOnce, inFlight)
+    }
+
+    func ended() { inFlight -= 1 }
 }
 
 /// The turns the text of a picture was looked for at, in order.
