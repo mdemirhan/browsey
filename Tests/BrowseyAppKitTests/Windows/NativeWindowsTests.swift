@@ -409,6 +409,52 @@ extension ExplorerWindowlessTests {
             #expect(kept == [true, false, true])
         }
 
+        // A restored tab waiting behind the front one, whose first pane's folder is gone and whose second pane showed a
+        // file in the Viewer view following the first pane: it comes back on that pane alone, in the Viewer view on
+        // the file, on its own selection, going back to the view it had before, its tree filtering as it did.
+        @Test func aWaitingTabWhoseFirstFolderIsGoneComesBackOnItsSecondPanesViewer() async throws {
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
+            defer { folder.remove() }
+            let app = launch(folder)
+            let sub = folder.appending("Sub").path
+            let file = folder.appending("Sub/inside.txt").path
+            var waiting = tab(folder.appending("Gone").path)
+            waiting.secondPane = OpenPanePreference(
+                path: sub, viewMode: .viewer, searchViewMode: .details, sortBy: .name, sortDirection: .asc,
+                includeHidden: false, foldersFirst: true,
+                viewer: ViewerPreference(follows: true, path: file, preview: true, before: .list))
+            waiting.activePane = 1
+            waiting.treeFilterMode = .contains
+            let tabs = [tab(folder.path), waiting]
+            add(
+                app.store,
+                StoredExplorerWindow(
+                    id: "window-1",
+                    bounds: StoredWindowState(x: nil, y: nil, width: 900, height: 600, maximized: false),
+                    session: app.store.createWindowSession {
+                        $0.openTabs = tabs
+                        $0.activeTabIndex = 0
+                    }))
+            app.windows.openStartupWindows(folder: nil)
+            #expect(await waitUntil { app.frontTab?.loaded == true })
+            let group = try #require(app.frontTab?.group)
+            try #require(group.tabs.count == 2)
+            let restored = group.tabs[1]
+            #expect(!restored.loaded)
+            group.select(restored)
+            #expect(await waitUntil { restored.loaded && restored.folderPath == sub })
+            let pane = restored.activePane
+            #expect(restored.panes.count == 1)
+            #expect(pane.shownViewMode == .viewer)
+            #expect(pane.viewBeforeViewer == .list)
+            let viewer = try #require(pane.viewer)
+            let showsFile = { viewer.path.map { samePath($0, file) } == true && viewer.textView.string == "inside" }
+            #expect(await waitUntil(showsFile), "\(String(describing: viewer.path))")
+            #expect(!viewer.follows)
+            #expect(restored.snapshot.treeFilterMode == .contains)
+            await app.closeAll()
+        }
+
         @Test func restoredTabsWaitUnreadUntilShownAndOnesWhoseFolderIsGoneAreDropped() async throws {
             let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }

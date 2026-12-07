@@ -35,11 +35,16 @@ import Testing
                 sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: false,
                 locationsExpanded: true)
             if let second {
+                // Its second pane in the Viewer view, following the first pane's selection; its tree filtering by
+                // what names contain.
                 tab.secondPane = OpenPanePreference(
                     path: second, viewMode: .icons, searchViewMode: .list, sortBy: .modified, sortDirection: .desc,
-                    includeHidden: true, foldersFirst: false)
+                    includeHidden: true, foldersFirst: false,
+                    viewer: ViewerPreference(
+                        follows: true, path: second + "/notes.md", preview: false, editing: true, before: .list))
                 tab.activePane = 1
                 tab.paneSplit = 0.7
+                tab.treeFilterMode = .contains
             }
             return tab
         }
@@ -75,6 +80,13 @@ import Testing
         #expect(survivor.includeHidden)
         #expect(!survivor.foldersFirst)
         #expect(!survivor.favoritesExpanded)
+        // Its Viewer view comes back on its own selection, as it was otherwise, and the tree filters as it did.
+        #expect(
+            survivor.viewer
+                == ViewerPreference(
+                    path: "/Users/demo/Projects/app/notes.md", preview: false, editing: true, before: .list))
+        #expect(survivor.viewer?.follows == false)
+        #expect(survivor.treeFilterMode == .contains)
     }
 
     /// The single view a window opens with when no tabs were saved.

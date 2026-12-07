@@ -130,7 +130,8 @@ public enum StartupTabs {
         }
     }
 
-    /// A tab of two panes with its second pane alone: that pane's folder, shown as the pane showed it.
+    /// A tab of two panes with its second pane alone: that pane's folder, shown as the pane showed it, its Viewer view
+    /// on its own selection (a pane alone has no other pane to follow); the tab's tree as it was.
     static func onSecondPane(_ tab: StartupTab, homePath: String) -> StartupTab? {
         guard let second = tab.secondPane, let path = second.path, !path.isEmpty else { return nil }
         return StartupTab(
@@ -141,7 +142,7 @@ public enum StartupTabs {
             locationsExpanded: tab.locationsExpanded, viewSizes: second.viewSizes, filterMode: second.filterMode,
             groupBy: second.groupBy ?? .none, searchGroupBy: second.searchGroupBy ?? .none,
             groupReversed: second.groupReversed == true, searchGroupReversed: second.searchGroupReversed == true,
-            filters: second.filters)
+            viewer: second.viewer?.unlinked, filters: second.filters, treeFilterMode: tab.treeFilterMode)
     }
 
     /// A tab saved on a favorite removed since opens as the folder it is, so a row is selected and the tree follows it.
