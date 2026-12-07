@@ -70,6 +70,8 @@ the recommendation says what to do about it now, so the owner can answer each wi
 A review by Gemini runs through `scripts/gemini-review.sh --brief <file> --out <file>`, which reviews the branch's changes since it left `main`, committed or not, and writes the report to `--out`.
 The brief says what to look at and asks for the report this page lays out; give it this page.
 It takes 10 to 30 minutes, so an agent runs it in the background.
+What it does shows as it goes, a line a step, in `<out>.progress` (each file read or searched, then how the run ended): an agent watches that file rather than waiting on the report, so a run that stalls or goes astray is seen early. Every event agy sent is in `<out>.events.jsonl`.
+The run's conversation id is in both and in the script's last line: `agy --conversation <id> --mode plan -p "…"` asks about the report afterwards without reading the code again.
 `--model` picks another of `agy models` (Gemini 4 Neon High by default); `--base` another commit to review from.
 Don't call `agy` by hand: the script's header says why each of its flags is what it is (a headless run outside plan mode writes files and runs commands on its own; plan mode runs no command, so git's view is given as files).
 It reads the repository and the files the script gives it, nothing else: a file the brief names outside them (a list of findings in a scratch folder) is refused, and the run ends with no report, so put its text in the brief.

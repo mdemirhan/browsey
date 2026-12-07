@@ -6,6 +6,11 @@
 # (docs/process/reviews.md); the report is written to <out>. Runs in the foreground until Gemini is done, often
 # 10 to 30 minutes: an agent runs it in the background.
 #
+# What it does as it goes is written beside the report, a line a step: <out>.progress (the time, then each file read
+# or searched, and how the run ended), which `tail -f` or a watch shows; <out>.events.jsonl has every event agy sent.
+# The conversation's id is in both, for questions about the report afterwards:
+#   agy --conversation <id> --mode plan -p "Why is finding 3 a blocker?"
+#
 # Why it is run this way, so no one has to find out again:
 # - `--mode plan` is what keeps it read-only. In agy's default (auto) mode a headless run approves file writes and
 #   commands on its own, whatever `permissions.allow` lists.
@@ -15,6 +20,9 @@
 # - No build or test runs: one test run at a time on this Mac (CLAUDE.md), and a review needs neither.
 # - The prompt asks it to read the files itself: a headless run ends with Gemini's own answer, so one that handed its
 #   reading to subagents wrote only "I have dispatched two searches" as its report (2026-12-05).
+# - `--output-format stream-json`, so a run can be watched: plain text output comes all at once, at the end, and a run
+#   that stalled or went astray showed nothing for half an hour (2026-12-07). The report is the stream's last event,
+#   `result`, whose `response` is the answer the text output would have been.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -41,6 +49,7 @@ done
 [ -n "$brief" ] && [ -f "$brief" ] || { echo "scripts/gemini-review.sh: --brief <file> is needed" >&2; exit 2; }
 [ -n "$out" ] || { echo "scripts/gemini-review.sh: --out <file> is needed" >&2; exit 2; }
 command -v agy >/dev/null || { echo "scripts/gemini-review.sh: agy (the Antigravity CLI) isn't installed" >&2; exit 2; }
+command -v jq >/dev/null || { echo "scripts/gemini-review.sh: jq isn't installed: the stream is read with it" >&2; exit 2; }
 [ -n "$base" ] || base="$(git merge-base main HEAD)"
 
 given="$(mktemp -d "${TMPDIR:-/tmp}/gemini-review.XXXXXX")"
@@ -63,9 +72,31 @@ subagent finds after it never reaches the report.
 
 $(cat "$brief")"
 
-agy -p "$prompt" --model "$model" --mode plan --add-dir "$given" --print-timeout 0 >"$out" 2>"$out.log" || true
+events="$out.events.jsonl"
+progress="$out.progress"
+: >"$out"
+# A line a step as it comes: when the run began and in which conversation, each tool used and on what, and its end.
+# Every reader of the stream passes over a line that isn't JSON, or an event of another shape: the progress filter
+# sits in the run's pipe, and one that stopped would cut the run short.
+progress_lines='
+  fromjson? | try ((now | localtime | strftime("%H:%M:%S")) as $at
+  | if .event == "init" then "\($at) began: conversation \(.conversation_id)"
+    elif .event == "step_update" and .step_update.step_type == "tool" and .step_update.state == "DONE" then
+      (.step_update.tool_info.parameters // {}) as $p
+      | "\($at) \(.step_update.tool_name) \($p.Path // $p.AbsolutePath // $p.DirectoryPath // $p.SearchPath
+          // $p.Query // $p.Pattern // "")"
+    elif .event == "result" then "\($at) ended: \(.result.status)"
+    else empty end) catch empty'
+{
+    agy -p "$prompt" --model "$model" --mode plan --add-dir "$given" --print-timeout 0 \
+        --output-format stream-json 2>"$out.log" \
+        | tee "$events" | { jq --unbuffered -R -r "$progress_lines" || cat >/dev/null; } >"$progress"
+} || true
+jq -R -r 'fromjson? | select(.event? == "result") | .result.response? // empty' "$events" >"$out" 2>/dev/null || true
 if [ ! -s "$out" ]; then
-    echo "scripts/gemini-review.sh: Gemini wrote no report; its log is $out.log" >&2
+    echo "scripts/gemini-review.sh: Gemini wrote no report; what it did is in $progress, its log in $out.log" >&2
     exit 1
 fi
-echo "Gemini's review: $out"
+conversation="$(jq -R -n -r '[inputs | fromjson? | select(.event? == "init") | .conversation_id] | first // ""' \
+    "$events" 2>/dev/null || true)"
+echo "Gemini's review: $out (what it did: $progress; conversation $conversation)"
