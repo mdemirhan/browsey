@@ -10,6 +10,10 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
         /// By id, in the order first added.
         var order: [String] = []
         var entries: [String: WriteJournalEntry] = [:]
+        /// The entries in the file this build can't read (a kind a newer one added, or a shape it changed), each as
+        /// the JSON text it was read as: written back after the others at every save, as they were, so a newer
+        /// build opened later still finds them and puts right what they were kept for. Never acted on here.
+        var unread: [String] = []
     }
 
     private let filePath: String
@@ -23,14 +27,14 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
     private let state: OSAllocatedUnfairLock<State>
 
     private init(
-        filePath: String, entries: [WriteJournalEntry], diskId: (@Sendable (String) -> String?)? = nil,
+        filePath: String, read: ReadEntries, diskId: (@Sendable (String) -> String?)? = nil,
         writeFile: @escaping (String, String, Bool) throws -> Void
     ) {
         self.diskId = diskId
         self.filePath = filePath
         self.writeFile = writeFile
-        var state = State()
-        for entry in entries {
+        var state = State(unread: read.unread)
+        for entry in read.entries {
             if state.entries[entry.id] == nil {
                 state.order.append(entry.id)
             }
@@ -50,7 +54,7 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
     /// recovery tells a folder gone from a disk that is connected from a disk that is away.
     public static func open(_ filePath: String, diskId: @escaping @Sendable (String) -> String?) -> FileWriteJournal {
         FileWriteJournal(
-            filePath: filePath, entries: readEntries(filePath), diskId: diskId, writeFile: writeWhole)
+            filePath: filePath, read: readEntries(filePath), diskId: diskId, writeFile: writeWhole)
     }
 
     /// `open` writing the file with `writeFile(path, contents)`: a test's, that fails as a full disk does.
@@ -62,10 +66,11 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
     static func open(_ filePath: String, writeFileFlushing writeFile: @escaping (String, String, Bool) throws -> Void)
         -> FileWriteJournal
     {
-        FileWriteJournal(filePath: filePath, entries: readEntries(filePath), writeFile: writeFile)
+        FileWriteJournal(filePath: filePath, read: readEntries(filePath), writeFile: writeFile)
     }
 
-    /// What it holds, in the order the entries were first added.
+    /// What it holds that this build can read, in the order the entries were first added. Those it can't read are
+    /// kept in the file and never given here, so neither recovery nor its retries act on them.
     public func entries() -> [WriteJournalEntry] {
         state.withLock { state in state.order.compactMap { state.entries[$0] } }
     }
@@ -114,7 +119,8 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
     }
 
     private func save(_ state: State, flush: Bool) throws {
-        let snapshot = JournalJSON.array(state.order.compactMap { state.entries[$0]?.jsonObject })
+        let known = state.order.compactMap { state.entries[$0]?.jsonObject }.map(JournalJSON.object)
+        let snapshot = "[" + (known + state.unread).joined(separator: ",") + "]"
         do {
             try writeFile(filePath, snapshot, flush)
         } catch {
@@ -132,26 +138,46 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
             cause: error)
     }
 
+    /// What `readEntries` found: the entries this build reads, and the JSON text of each it can't (see
+    /// `State.unread`).
+    struct ReadEntries {
+        var entries: [WriteJournalEntry] = []
+        var unread: [String] = []
+    }
+
     /// The entries in the file: none when there is no file. A file that can't be read (its permissions, a failing
     /// disk) or that isn't a list of entries is kept aside under `.unreadable-<ms>`, so the next write starts a new
-    /// one instead of writing over what it may still say of items left under hidden names.
-    static func readEntries(_ filePath: String) -> [WriteJournalEntry] {
+    /// one instead of writing over what it may still say of items left under hidden names. An entry this build
+    /// can't read is kept as its JSON text, written by `JSONSerialization` (the journal's own writer knows only the
+    /// values its entries hold, and would lose a number).
+    static func readEntries(_ filePath: String) -> ReadEntries {
         switch readWhole(filePath) {
         case .missing:
-            return []
+            return ReadEntries()
         case .read(let data):
             if let text = String(data: data, encoding: .utf8),
                 let parsed = try? JSONSerialization.jsonObject(
                     with: Data(text.utf8), options: [.fragmentsAllowed]), let list = parsed as? [Any]
             {
-                return list.compactMap { WriteJournalEntry(json: $0) }
+                var read = ReadEntries()
+                for element in list {
+                    if let entry = WriteJournalEntry(json: element) {
+                        read.entries.append(entry)
+                    } else if let kept = try? JSONSerialization.data(
+                        withJSONObject: element, options: [.fragmentsAllowed, .withoutEscapingSlashes]),
+                        let keptText = String(data: kept, encoding: .utf8)
+                    {
+                        read.unread.append(keptText)
+                    }
+                }
+                return read
             }
         case .unreadable:
             break
         }
         let milliseconds = Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
         _ = Darwin.rename(filePath, "\(filePath).unreadable-\(milliseconds)")
-        return []
+        return ReadEntries()
     }
 
     private enum FileRead {

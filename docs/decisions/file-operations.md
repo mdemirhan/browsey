@@ -39,6 +39,11 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   It covers a rename of several items too (the owner, 2026-12-07: "yes flush it"): the entry written before items in the way are moved aside under hidden names is flushed, once for each folder depth that has such names (about 9 ms each), as a power cut could otherwise leave one of them under a hidden name nothing tells of; written again after its depth, it isn't.
   A folder moved to another disk keeps its journal entry until the originals are gone, so after a crash in between recovery says what was left of the original and where.
   The gaps that remain are in known-issues.md.
+- **A journal entry this build can't read is kept, and never acted on** (the owner, 2026-12-08, as for the state file in code.md: "A newer version's settings survive a save by an older one").
+  An entry of a kind a newer version added, or of a shape it changed, is written back as it was read, after the others, at every save, and recovery and its retries never see it.
+  An older build opened after a newer one crashed would otherwise erase it at its first save, and the item it guarded would stay under its hidden name with nothing to tell of it.
+  Inside an entry this build reads, a field it doesn't know is not kept, as for a setting.
+  Builds from before this keep nothing they don't read.
 - **A copy a crash left that only needs taking away is removed after the start, not during it** (the owner, 2026-12-08).
   A Replace's or a folder's unfinished copy whose original is in place is left at start, and removed by the retry a minute later, off the main thread and while nothing else is written;
   what must come first (a moved item put in place or back, a complete copy put in place, part of a large file removed) is still done before any window can write.

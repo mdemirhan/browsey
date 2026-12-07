@@ -334,4 +334,73 @@ struct FileWriteJournalTests {
             }
         }
     }
+
+    /// What a newer build may write: an entry of a kind this one doesn't know, with a number and a nested list, and
+    /// one of a kind it knows in a shape it can't read.
+    private static let newerEntries = [
+        #"{"kind":"something_newer","id":"n","hiddenPath":"/d/.n.browsey-0a1b2c3d","bornMs":1733650000123,"parts":[{"at":1.5,"done":false}],"note":null}"#,
+        #"{"kind":"partial_file","id":"p2"}"#,
+    ]
+
+    // Entries a newer build wrote that this one can't read survive its adds and removes, as they were, after the
+    // ones it writes; it never gives them as entries.
+    @Test func keepsTheEntriesItCantReadThroughAnAddAndARemove() throws {
+        try withTemporaryDirectory { directory in
+            let filePath = directory.path + "/replace-journal.json"
+            let known = JournalJSON.object(entry(directory, "a").jsonObject)
+            try Disk.write(filePath, "[" + ([known] + Self.newerEntries).joined(separator: ",") + "]")
+            let journal = FileWriteJournal.open(filePath)
+            #expect(journal.entries() == [entry(directory, "a")])
+
+            try journal.add(entry(directory, "b"))
+            try journal.remove("a")
+            try journal.remove("b")
+
+            let text = try #require(Disk.read(filePath))
+            let written = try #require(
+                try JSONSerialization.jsonObject(with: Data(text.utf8)) as? [NSDictionary])
+            let newer = try Self.newerEntries.map {
+                try #require(try JSONSerialization.jsonObject(with: Data($0.utf8)) as? NSDictionary)
+            }
+            #expect(written == newer)
+            #expect(FileWriteJournal.open(filePath).entries().isEmpty)
+
+            // Read again by a build that knows them, they are as the newer build wrote them.
+            try journal.add(entry(directory, "c"))
+            let textAgain = try #require(Disk.read(filePath))
+            let again = try #require(try JSONSerialization.jsonObject(with: Data(textAgain.utf8)) as? [NSDictionary])
+            #expect(Array(again.dropFirst()) == newer)
+            #expect(FileWriteJournal.open(filePath).entries() == [entry(directory, "c")])
+        }
+    }
+
+    // Recovery, at start and on a retry, never acts on an entry it can't read: the hidden item it names stays where
+    // it is, for the build that wrote it.
+    @Test func neverRecoversAnEntryItCantRead() throws {
+        try withTemporaryDirectory { directory in
+            let filePath = directory.path + "/replace-journal.json"
+            let hidden = directory.path + "/.n.txt.browsey-0a1b2c3d"
+            try Disk.write(hidden, "only copy")
+            let newer =
+                #"{"kind":"something_newer","id":"n","stagingPath":"\#(hidden)","finalPath":"\#(directory.path)/n.txt","sourcePath":"/s/n.txt","moved":true,"staged":true}"#
+            // A Replace whose "moved" this build would read as a flag, written as a number: a shape it can't read.
+            let changed =
+                #"{"id":"r","stagingPath":"\#(hidden)","finalPath":"\#(directory.path)/r.txt","sourcePath":"/s/r.txt","moved":1,"staged":true}"#
+            try Disk.write(filePath, "[\(newer),\(changed)]")
+            let journal = FileWriteJournal.open(filePath)
+            let log = RecordingLogger()
+
+            let atStart = recoverWrites(
+                journal, NativeWriteFileSystem(), logger: log.logger, leaveCopiesForLater: true)
+            let onRetry = recoverWrites(
+                journal, NativeWriteFileSystem(), logger: log.logger, entryIds: ["n", "r"], retry: true)
+
+            #expect(journal.entries().isEmpty)
+            #expect(atStart == RecoveryReport() && onRetry == RecoveryReport())
+            #expect(log.all.isEmpty)
+            #expect(Disk.read(hidden) == "only copy")
+            #expect(!Disk.exists(directory.path + "/n.txt") && !Disk.exists(directory.path + "/r.txt"))
+            #expect(Disk.read(filePath) == "[\(newer),\(changed)]")
+        }
+    }
 }
