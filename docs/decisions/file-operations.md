@@ -287,6 +287,10 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   - **Without the metadata, none of it is written in any format** (the camera's, the location, the caption data, a PNG's text, the XMP), only what the picture needs to show as it did (its orientation and color profile).
     With it, a resized image keeps all that one at its size keeps.
     **Removing the location takes it out everywhere**: the GPS position and the place names, from the caption data and the XMP alike, with the places only the XMP names and a position a camera wrote under a name of its own (any XMP field outside EXIF's whose name starts with "gps" or holds "latitude" or "longitude").
+  - **A RAW turned in Lightroom or Bridge converts turned as its sidecar says** (the owner, 2026-12-07), as the app shows it everywhere (features.md, "RAWs turned in Lightroom or Bridge show turned"; before, the sheet sized it and the new file came out as the RAW stores it, on its side).
+    The sidecar's turn takes the place of the file's own, as in the viewer, and the sheet's sizes and a Fit Within are worked out on the picture turned.
+    The new file is drawn upright, its orientation 1; the sidecar is read when the picture is converted, so a turn made or taken back since counts.
+    Only a RAW is turned by a sidecar beside it, as everywhere else in the app.
   - **Converting to the same format at Actual Size is allowed**, for another quality or without the metadata.
   - **What the picture is stays**: the color profile, CMYK or gray, 16-bit depth for PNG and TIFF, an HDR gain map for HEIC, JPEG and AVIF.
     JPEG gets a white background where the image was transparent, and an animation or several pages give the first frame;

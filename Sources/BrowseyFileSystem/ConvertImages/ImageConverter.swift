@@ -17,10 +17,10 @@ public enum ImageConverter {
         case notWritten
     }
 
-    /// The picture's size turned upright, and what the sheet notes of it, read from the file's header (and a gain
-    /// map's description); nil when it isn't an image ImageIO opens.
+    /// The picture's size turned upright (as its sidecar turns a RAW), and what the sheet notes of it, read from the
+    /// file's header (and a gain map's description); nil when it isn't an image ImageIO opens.
     public static func info(ofImageAt path: String) -> ImageInfo? {
-        guard let source = openSource(path), let header = header(source) else { return nil }
+        guard let source = openSource(path), let header = header(source, path: path) else { return nil }
         return ImageInfo(
             size: uprightSize(header), hasAlpha: header.properties[kCGImagePropertyHasAlpha] as? Bool ?? false,
             hasGainMap: hasGainMap(source, header.index), frameCount: CGImageSourceGetCount(source))
@@ -39,7 +39,7 @@ public enum ImageConverter {
     /// The new file's bytes.
     public static func convert(_ path: String, _ options: ImageConversionOptions) throws(Failure) -> Data {
         guard access(path, R_OK) == 0 else { throw .unreadable(String(cString: strerror(errno))) }
-        guard let source = openSource(path), let header = header(source) else { throw .notAnImage }
+        guard let source = openSource(path), let header = header(source, path: path) else { throw .notAnImage }
         let upright = uprightSize(header)
         guard let target = ImageConversion.targetSize(upright, options.size) else { throw .tooSmall(upright) }
         let format = options.format
@@ -60,8 +60,10 @@ public enum ImageConverter {
         // map from one format to another loses an ISO one (HEIC to JPEG).
         // A place named only in the XMP (the caption data's newer fields, which no dictionary of ImageIO's holds) is
         // carried along by a picture written from its file whatever it is told: the location goes with the tags then.
+        // A RAW its sidecar turns otherwise than the file does is drawn upright as the sidecar says, as written from
+        // its file it would keep the file's turn.
         let redraw =
-            target != upright || (format == .avif && header.orientation != 1) || hdr
+            target != upright || (format == .avif && header.orientation != 1) || hdr || header.isTurnedBySidecar
             || (options.keepMetadata && options.removeLocation && namesAPlaceInXMPAlone(source, header.index))
             // A TIFF written from a HEIC or an AVIF as it is comes out uncompressed, whatever it is asked: drawn
             // again, it is compressed as every other TIFF is.
@@ -127,8 +129,14 @@ public enum ImageConverter {
         var index: Int
         var width: Int
         var height: Int
+        /// The EXIF orientation the picture is shown upright by: a RAW's sidecar's, where one turns it, else the file's.
         var orientation: Int
+        /// The file's own.
+        var fileOrientation: Int
         var properties: [CFString: Any]
+
+        /// A sidecar turns it otherwise than the file does.
+        var isTurnedBySidecar: Bool { orientation != fileOrientation }
     }
 
     private static func openSource(_ path: String) -> CGImageSource? {
@@ -140,16 +148,21 @@ public enum ImageConverter {
         return source
     }
 
-    /// The primary picture's header: the first frame of an animation or the first page of a TIFF.
-    private static func header(_ source: CGImageSource) -> Header? {
+    /// The primary picture's header: the first frame of an animation or the first page of a TIFF. A RAW turned in
+    /// Lightroom or Bridge, its turn kept in a sidecar beside it, is turned as the sidecar says in place of its own,
+    /// as the app shows it everywhere (`XMPLookup.turn`, the sidecar read again once it changed).
+    private static func header(_ source: CGImageSource, path: String) -> Header? {
         let index = CGImageSourceGetPrimaryImageIndex(source)
         let options = [kCGImageSourceShouldCache: false] as CFDictionary
         guard let properties = CGImageSourceCopyPropertiesAtIndex(source, index, options) as? [CFString: Any],
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return nil }
-        let orientation = properties[kCGImagePropertyOrientation] as? Int ?? 1
-        return Header(index: index, width: width, height: height, orientation: orientation, properties: properties)
+        let own = properties[kCGImagePropertyOrientation] as? Int ?? 1
+        let orientation = XMPLookup.turn(ofPicture: path).map(Int.init) ?? own
+        return Header(
+            index: index, width: width, height: height, orientation: orientation, fileOrientation: own,
+            properties: properties)
     }
 
     /// Orientations 5 to 8 turn the picture a quarter, so its width and height trade places.
@@ -185,6 +198,7 @@ public enum ImageConverter {
         // A picture in CMYK or in gray is drawn in its own color space, so it stays what it was: ImageIO's scaled
         // copy of it comes in RGB.
         if !hdr, let own = try inItsOwnSpace(source, header, at: target) { return own }
+        if header.isTurnedBySidecar { return try turnedBySidecar(source, header, target: target, hdr: hdr) }
         let longest = upright.longestSide
         func ceiling(_ numerator: Int, _ denominator: Int) -> Int { (numerator + denominator - 1) / denominator }
         // `target`'s side along the picture's longest, and the longest side of the smallest copy each of whose sides
@@ -205,6 +219,37 @@ public enum ImageConverter {
         return try drawn(image, at: target)
     }
 
+    /// A RAW its sidecar turns otherwise than its file does, upright as the sidecar says at exactly `target`: decoded as
+    /// it is stored (ImageIO would turn it as the file says), at least as large each way as `target` turned back, then
+    /// drawn turned.
+    private static func turnedBySidecar(
+        _ source: CGImageSource, _ header: Header, target: PixelSize, hdr: Bool
+    ) throws(Failure) -> CGImage {
+        let stored = PixelSize(width: header.width, height: header.height)
+        let wanted =
+            (5...8).contains(header.orientation) ? PixelSize(width: target.height, height: target.width) : target
+        let longest = stored.longestSide
+        func ceiling(_ numerator: Int, _ denominator: Int) -> Int { (numerator + denominator - 1) / denominator }
+        let covering = min(
+            longest,
+            max(ceiling(wanted.width * longest, stored.width), ceiling(wanted.height * longest, stored.height)))
+        func decoded(longestSide: Int) throws(Failure) -> CGImage {
+            var options: [CFString: Any] = [
+                kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: false,
+                kCGImageSourceThumbnailMaxPixelSize: max(longestSide, 1), kCGImageSourceShouldCacheImmediately: true,
+            ]
+            if hdr { options[kCGImageSourceDecodeRequest] = kCGImageSourceDecodeToHDR }
+            guard let image = CGImageSourceCreateThumbnailAtIndex(source, header.index, options as CFDictionary)
+            else { throw .notAnImage }
+            return image
+        }
+        var image = try decoded(longestSide: covering)
+        if image.width < wanted.width || image.height < wanted.height {
+            image = try decoded(longestSide: min(covering + 1, longest))
+        }
+        return try drawn(image, at: target, orientation: header.orientation)
+    }
+
     /// A picture in CMYK, or in gray with no transparency, upright at `size` in its own color space; nil for any
     /// other, which `picture` scales as ImageIO decodes it. It is decoded whole and drawn turned as its orientation
     /// says, at 8 bits a color.
@@ -223,12 +268,19 @@ public enum ImageConverter {
                 bitmapInfo: CGImageAlphaInfo.none.rawValue)
         else { return nil }
         context.interpolationQuality = .high
+        context.draw(image, in: turn(context, header.orientation, toFill: size))
+        guard let result = context.makeImage() else { throw .notWritten }
+        return result
+    }
+
+    /// Turns `context`, `size` upright, so that the picture as stored, drawn in the rect returned, comes out upright as
+    /// the EXIF `orientation` says. The picture as stored lies on its side for the orientations 5 to 8.
+    private static func turn(_ context: CGContext, _ orientation: Int, toFill size: PixelSize) -> CGRect {
         let width = CGFloat(size.width)
         let height = CGFloat(size.height)
-        // The picture as stored lies on its side for the orientations 5 to 8.
         var rect = CGRect(x: 0, y: 0, width: width, height: height)
         let sideways = CGRect(x: 0, y: 0, width: height, height: width)
-        switch header.orientation {
+        switch orientation {
         case 2:
             context.translateBy(x: width, y: 0)
             context.scaleBy(x: -1, y: 1)
@@ -248,13 +300,11 @@ public enum ImageConverter {
             rect = sideways
         default: break
         }
-        if header.orientation == 5 || header.orientation == 7 {
+        if orientation == 5 || orientation == 7 {
             context.translateBy(x: height, y: 0)
             context.scaleBy(x: -1, y: 1)
         }
-        context.draw(image, in: rect)
-        guard let result = context.makeImage() else { throw .notWritten }
-        return result
+        return rect
     }
 
     private static func isOpaque(_ image: CGImage) -> Bool {
@@ -264,9 +314,10 @@ public enum ImageConverter {
         }
     }
 
-    /// The picture drawn at `size`, whatever its shape, in its own color space when that is RGB (sRGB otherwise). One
-    /// with no transparency is drawn without any, so it doesn't come out with an alpha channel it never had.
-    private static func drawn(_ image: CGImage, at size: PixelSize) throws(Failure) -> CGImage {
+    /// The picture drawn at `size`, whatever its shape, in its own color space when that is RGB (sRGB otherwise), and
+    /// turned upright as the EXIF `orientation` says (`size` is upright). One with no transparency is drawn without
+    /// any, so it doesn't come out with an alpha channel it never had.
+    private static func drawn(_ image: CGImage, at size: PixelSize, orientation: Int = 1) throws(Failure) -> CGImage {
         let deep = image.bitsPerComponent > 8
         let own = image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil }
         let space = own ?? CGColorSpace(name: CGColorSpace.sRGB)!
@@ -281,7 +332,7 @@ public enum ImageConverter {
                 space: space, bitmapInfo: info)
         else { throw .notWritten }
         context.interpolationQuality = .high
-        context.draw(image, in: CGRect(x: 0, y: 0, width: size.width, height: size.height))
+        context.draw(image, in: turn(context, orientation, toFill: size))
         guard let result = context.makeImage() else { throw .notWritten }
         return result
     }

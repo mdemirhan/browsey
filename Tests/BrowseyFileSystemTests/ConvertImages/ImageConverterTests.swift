@@ -947,6 +947,102 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         }
     }
 
+    /// An XMP sidecar giving its picture the EXIF `orientation`, as Lightroom and Bridge write one.
+    private static func turningSidecar(_ url: URL, orientation: Int) throws {
+        let packet = """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="\(orientation)"/>
+            </rdf:RDF></x:xmpmeta>
+            """
+        try Data(packet.utf8).write(to: url)
+    }
+
+    /// Where the half of the RAW stored on the left (green, the rest red) shows in `image`: "top", "bottom", "left" or
+    /// "right", by the color at the middle of each side (the RAW's rendering brightens both: green comes out about
+    /// 138, 255, 138 and red 255, 125, 126; the middle of the sides along the line between them is a mix).
+    private static func greenSide(_ image: CGImage) -> String? {
+        let sides = [
+            ("top", image.width / 2, image.height / 8), ("bottom", image.width / 2, image.height * 7 / 8),
+            ("left", image.width / 8, image.height / 2), ("right", image.width * 7 / 8, image.height / 2),
+        ]
+        let green = sides.filter { _, x, y in
+            let color = pixel(image, x: x, y: y)
+            return Int(color[1]) > Int(color[0]) + 60
+        }
+        return green.count == 1 ? green[0].0 : nil
+    }
+
+    // A RAW turned in Lightroom or Bridge, its turn kept in a sidecar beside it, converts upright as the app shows it
+    // everywhere (the owner, 2026-12-07): in every format, at its size and fitted, drawn again or not, the sheet sizing
+    // it turned and the size fitted to the turned picture. The sidecar is read as it is when the picture is converted.
+    @Test func aRAWTurnedByItsSidecarConvertsAsItShows() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let dng = folder.appending("photo.dng")
+        // Stored 600 by 400, its left half green: turned right (6), the green half comes on top.
+        try TestPictures.writeDNG(
+            width: 600, height: 400, raw: .red, embedded: .blue, embeddedWidth: 160, rawLeft: .green, to: dng)
+        let sidecar = folder.appending("photo.xmp")
+        try Self.turningSidecar(sidecar, orientation: 6)
+        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 400, height: 600))
+        for format in ImageFormat.allCases {
+            for size in [ImageSize.actual, .fitWithin(200)] {
+                for keepMetadata in [true, false] {
+                    let label = "\(format) \(size) \(keepMetadata)"
+                    let written = try await Written(
+                        converted(
+                            dng.path, ImageConversionOptions(format: format, size: size, keepMetadata: keepMetadata)))
+                    let expected =
+                        size == .actual ? PixelSize(width: 400, height: 600) : PixelSize(width: 133, height: 200)
+                    #expect(written.size == expected && written.orientation == 1, "\(label)")
+                    #expect(Self.greenSide(try written.upright) == "top", "\(label)")
+                }
+            }
+        }
+        // Turned left instead since: the green half at the foot.
+        try Self.turningSidecar(sidecar, orientation: 8)
+        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 400, height: 600))
+        let left = try await Written(converted(dng.path, ImageConversionOptions(format: .jpeg)))
+        #expect(Self.greenSide(try left.upright) == "bottom")
+        // The sidecar gone: as the file has it, green on the left.
+        try FileManager.default.removeItem(at: sidecar)
+        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 600, height: 400))
+        let asStored = try await Written(converted(dng.path, ImageConversionOptions(format: .jpeg)))
+        #expect(asStored.size == PixelSize(width: 600, height: 400))
+        #expect(Self.greenSide(try asStored.upright) == "left")
+
+        // The sidecar's turn takes the place of the file's own: a RAW that turns itself right, set upright again in
+        // Lightroom, converts as stored; without the sidecar, turned as it says.
+        let own = folder.appending("own.dng")
+        try TestPictures.writeDNG(
+            width: 600, height: 400, raw: .red, embedded: .blue, embeddedWidth: 160, rawLeft: .green, orientation: 6,
+            to: own)
+        let ownSidecar = folder.appending("own.xmp")
+        try Self.turningSidecar(ownSidecar, orientation: 1)
+        #expect(ImageConverter.info(ofImageAt: own.path)?.size == PixelSize(width: 600, height: 400))
+        for size in [ImageSize.actual, .fitWithin(200)] {
+            let upright = try await Written(converted(own.path, ImageConversionOptions(format: .png, size: size)))
+            #expect(upright.size.width > upright.size.height, "\(size)")
+            #expect(Self.greenSide(try upright.upright) == "left", "\(size)")
+        }
+        try FileManager.default.removeItem(at: ownSidecar)
+        #expect(ImageConverter.info(ofImageAt: own.path)?.size == PixelSize(width: 400, height: 600))
+        let turned = try await Written(converted(own.path, ImageConversionOptions(format: .png, size: .fitWithin(200))))
+        #expect(Self.greenSide(try turned.upright) == "top")
+    }
+
+    // Only a RAW takes its sidecar's turn, as the app shows only a RAW turned by one: a JPEG keeps its own.
+    @Test func aPictureThatIsntARAWKeepsItsOwnTurnBesideASidecar() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let jpeg = folder.appending("photo.jpg")
+        try TestPictures.writeJPEG(width: 60, height: 40, color: .red, to: jpeg)
+        try Self.turningSidecar(folder.appending("photo.xmp"), orientation: 6)
+        #expect(ImageConverter.info(ofImageAt: jpeg.path)?.size == PixelSize(width: 60, height: 40))
+        let written = try await Written(converted(jpeg.path, ImageConversionOptions(format: .png)))
+        #expect(written.size == PixelSize(width: 60, height: 40) && written.orientation == 1)
+    }
+
     // A file cut short or empty, named as a picture: refused when what is left isn't a picture ImageIO opens (an empty
     // file, a JPEG cut inside its header, a HEIC or a RAW cut in half), in every format; a JPEG cut in its data is
     // what the system shows of it, the rows it lacks gray, at its own size. The sheet never sees what it can't size.

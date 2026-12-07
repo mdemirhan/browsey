@@ -125,9 +125,11 @@ extension TestPictures {
     /// `make`: the camera's maker; "Unknown" writes no DNG tags, for a camera's own RAW (written as .arw, say) from a
     /// camera macOS doesn't know yet, which ImageIO can't read. `xmp`: an XMP packet of its own, as Lightroom writes a
     /// DNG's edits into it. `embedded` nil: no JPEG in it, as a DNG saved without a preview is, its first IFD the RAW's.
+    /// `rawLeft`: the color of the left half of the RAW's data as stored, so which way the picture is turned shows;
+    /// `orientation`: the EXIF orientation the file gives itself.
     public static func dng(
         width: Int, height: Int, raw: Color, embedded: Color?, embeddedWidth: Int, make: String = "Browsey",
-        model: String = "Test Camera", xmp: String? = nil
+        model: String = "Test Camera", xmp: String? = nil, rawLeft: Color? = nil, orientation: UInt16 = 1
     ) -> Data? {
         let embeddedHeight = max(1, embeddedWidth * height / width)
         let neutral: [(UInt32, UInt32)] = [(1, 1), (1, 1), (1, 1)]
@@ -141,7 +143,7 @@ extension TestPictures {
             var main: [TIFFWriter.Entry] = [
                 .long(254, [1]), .long(256, [UInt32(embeddedWidth)]), .long(257, [UInt32(embeddedHeight)]),
                 .short(258, [8, 8, 8]), .short(259, [7]), .short(262, [6]), .ascii(271, make), .ascii(272, model),
-                .long(273, [UInt32(jpegOffset)]), .short(274, [1]), .short(277, [3]),
+                .long(273, [UInt32(jpegOffset)]), .short(274, [orientation]), .short(277, [3]),
                 .long(278, [UInt32(embeddedHeight)]), .long(279, [UInt32(jpegCount)]),
                 .long(330, [UInt32(rawIFDOffset)]),
             ]
@@ -156,7 +158,7 @@ extension TestPictures {
         }
         // The camera's tags of the first IFD, for a DNG whose first IFD is the RAW's.
         func cameraTags() -> [TIFFWriter.Entry] {
-            var tags: [TIFFWriter.Entry] = [.ascii(271, make), .ascii(272, model), .short(274, [1])]
+            var tags: [TIFFWriter.Entry] = [.ascii(271, make), .ascii(272, model), .short(274, [orientation])]
             if let xmp { tags.append(.bytes(700, Array(xmp.utf8))) }
             tags += [
                 .bytes(50706, [1, 4, 0, 0]), .bytes(50707, [1, 1, 0, 0]), .ascii(50708, "\(make) \(model)"),
@@ -166,10 +168,14 @@ extension TestPictures {
         }
         // The RAW data: 16 bits a sample, three samples a pixel, linear.
         var pixels = Data(capacity: width * height * 6)
-        let samples = [raw.red, raw.green, raw.blue].map { UInt16(($0 * 65535).rounded()) }
+        func samples(_ color: Color) -> [UInt16] {
+            [color.red, color.green, color.blue].map { UInt16(($0 * 65535).rounded()) }
+        }
         var row = Data(capacity: width * 6)
-        for _ in 0..<width {
-            for sample in samples { row.append(contentsOf: withUnsafeBytes(of: sample.littleEndian, Array.init)) }
+        for column in 0..<width {
+            for sample in samples(column < width / 2 ? rawLeft ?? raw : raw) {
+                row.append(contentsOf: withUnsafeBytes(of: sample.littleEndian, Array.init))
+            }
         }
         for _ in 0..<height { pixels.append(row) }
         func rawIFD(rawOffset: Int) -> [TIFFWriter.Entry] {
@@ -209,12 +215,12 @@ extension TestPictures {
     /// Writes `dng(…)` to `url`.
     public static func writeDNG(
         width: Int, height: Int, raw: Color, embedded: Color?, embeddedWidth: Int, make: String = "Browsey",
-        xmp: String? = nil, to url: URL
+        xmp: String? = nil, rawLeft: Color? = nil, orientation: UInt16 = 1, to url: URL
     ) throws {
         guard
             let data = dng(
                 width: width, height: height, raw: raw, embedded: embedded, embeddedWidth: embeddedWidth, make: make,
-                xmp: xmp)
+                xmp: xmp, rawLeft: rawLeft, orientation: orientation)
         else { throw CocoaError(.fileWriteUnknown) }
         try data.write(to: url)
     }
