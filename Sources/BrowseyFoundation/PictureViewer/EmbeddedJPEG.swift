@@ -13,16 +13,19 @@ public enum EmbeddedJPEG {
     }
 
     /// The places in `data` of the whole JPEGs it holds, `smallest` bytes at least, the largest first; one inside
-    /// another (a thumbnail in a preview's EXIF) too.
+    /// another (a thumbnail in a preview's EXIF) too. Every byte is tried as a start, but no segment is walked twice:
+    /// where a walk comes to a marker an earlier one passed, it ends as that one did, so a file whose segments hold
+    /// starts that lead back into one long chain (made so, or by chance) takes as long as the chain, not its square.
     public static func candidates(in data: Data, smallest: Int = 1024) -> [Range<Int>] {
         data.withUnsafeBytes { raw -> [Range<Int>] in
             let bytes = raw.bindMemory(to: UInt8.self)
             var found: [Range<Int>] = []
+            var walked = Walked()
             var at = 0
             let count = bytes.count
             while at + 3 < count {
                 if bytes[at] == 0xFF, bytes[at + 1] == 0xD8, bytes[at + 2] == 0xFF, Self.opens(bytes[at + 3]),
-                    let end = endOfJPEG(bytes, from: at), end - at >= smallest
+                    let end = endOfJPEG(bytes, from: at, walked: &walked), end - at >= smallest
                 {
                     found.append(at..<end)
                 }
@@ -43,44 +46,72 @@ public enum EmbeddedJPEG {
     /// progressive (C0, C1, C2); C4 and CC are tables, not frames.
     private static let refusedFrames: Set<UInt8> = [0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF]
 
+    /// Where the walks of the JPEGs tried so far ended, by each place they passed (and whether past a start of scan by
+    /// then): a walk that comes to one of them ends as that one did.
+    struct Walked {
+        private var ends: [Int: Int] = [:]
+
+        fileprivate static func key(_ at: Int, scanned: Bool) -> Int { at << 1 | (scanned ? 1 : 0) }
+
+        fileprivate func end(at key: Int) -> Int?? { ends[key].map { $0 < 0 ? nil : $0 } }
+
+        fileprivate mutating func note(_ keys: [Int], end: Int?) {
+            for key in keys { ends[key] = end ?? -1 }
+        }
+    }
+
     /// Where the JPEG starting at `start` ends (just past its FF D9), or nil when it isn't one whole or isn't a
     /// preview's (`refusedFrames`): one with no picture data (no start of scan) isn't a picture.
     static func endOfJPEG(_ bytes: UnsafeBufferPointer<UInt8>, from start: Int) -> Int? {
+        var walked = Walked()
+        return endOfJPEG(bytes, from: start, walked: &walked)
+    }
+
+    /// As above, ending as an earlier walk did where this one comes to a place that one passed (`walked`).
+    static func endOfJPEG(_ bytes: UnsafeBufferPointer<UInt8>, from start: Int, walked: inout Walked) -> Int? {
         let count = bytes.count
         var scanned = false
         var at = start + 2
+        var passed: [Int] = []
+        func ended(_ end: Int?) -> Int? {
+            walked.note(passed, end: end)
+            return end
+        }
         // The segments before the picture's data, each FF, its marker, and a length that counts itself.
         // The end may be the file's last two bytes.
         while at + 1 < count {
-            guard bytes[at] == 0xFF else { return nil }
+            let key = Walked.key(at, scanned: scanned)
+            if let known = walked.end(at: key) { return ended(known) }
+            passed.append(key)
+            guard bytes[at] == 0xFF else { return ended(nil) }
             let marker = bytes[at + 1]
             if marker == 0xFF {
                 at += 1
                 continue
             }
-            if marker == 0xD9 { return scanned ? at + 2 : nil }
+            if marker == 0xD9 { return ended(scanned ? at + 2 : nil) }
             // Markers without a length: the restarts, and TEM.
             if (0xD0...0xD7).contains(marker) || marker == 0x01 {
                 at += 2
                 continue
             }
-            guard at + 3 < count else { return nil }
+            guard at + 3 < count else { return ended(nil) }
             // A frame ImageIO doesn't decode, a RAW's sensor data most often: not a preview.
-            if refusedFrames.contains(marker) { return nil }
+            if refusedFrames.contains(marker) { return ended(nil) }
             let length = Int(bytes[at + 2]) << 8 | Int(bytes[at + 3])
-            guard length >= 2 else { return nil }
+            guard length >= 2 else { return ended(nil) }
             let next = at + 2 + length
-            guard next <= count else { return nil }
+            guard next <= count else { return ended(nil) }
             if marker == 0xDA {
                 // The picture's data: on to the next marker that isn't a stuffed FF 00 or a restart.
-                guard let end = endOfScan(bytes, from: next) else { return nil }
+                guard let end = endOfScan(bytes, from: next) else { return ended(nil) }
                 scanned = true
                 at = end
                 continue
             }
             at = next
         }
-        return nil
+        return ended(nil)
     }
 
     /// The place of the first marker after picture data starting at `start`.
