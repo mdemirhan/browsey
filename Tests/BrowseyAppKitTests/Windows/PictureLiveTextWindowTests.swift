@@ -315,6 +315,39 @@ extension ExplorerWindowlessTests {
             #expect(looks.images.last === slot.drawn?.image)
         }
 
+        // A look for text begun for a picture stepped past is stopped (VisionKit ends a look whose task is cancelled):
+        // the next picture's starts at once, rather than once the look nobody wants is done.
+        @Test func aLookForAPictureSteppedPastIsStopped() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                try TestPictures.writeJPEG(width: 600, height: 400, color: .red, to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeJPEG(width: 600, height: 400, color: .blue, to: harness.folder.appending("2.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let looks = TextLooks()
+            var cancelled = 0
+            // A look that runs until its task is cancelled, as a long one would, and says so.
+            slot.textReader = { image, _ in
+                looks.started(image)
+                while !Task.isCancelled { try? await Task.sleep(for: .milliseconds(10)) }
+                cancelled += 1
+                looks.ended()
+                return nil
+            }
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { looks.images.count == 1 })
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
+            // The first look ends as the picture is left; the second picture's begins, one at a time.
+            #expect(await waitUntil { cancelled == 1 && looks.images.count == 2 })
+            #expect(looks.mostAtOnce == 1)
+            #expect(looks.images.last === slot.drawn?.image)
+        }
+
         // A RAW's text found in its embedded JPEG stays over it while the RAW rendered in its place is looked at, the
         // two the same shape, so the outlines don't blink off and on; turned, the text of the turn before doesn't show
         // meanwhile.

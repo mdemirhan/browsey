@@ -282,7 +282,9 @@ final class PictureSlot {
         restWork?.cancel()
         placeWork?.cancel()
         scoring?.task.cancel()
-        textReading?.task.cancel()
+        stopReadingText()
+        landingRest?.cancel()
+        editsCheck?.cancel()
         if let path { loader.stopListening(path, token) }
         loader.forgetSlot(ObjectIdentifier(self))
     }
@@ -432,8 +434,7 @@ final class PictureSlot {
         // Another file: its text is found once it is drawn, and none shows meanwhile. The same read again keeps what
         // shows, and takes back what was found where it is the same picture (`takeBackFindings`). The bars hear of it
         // as of the rest of what showing another file changes, not from here, in the middle of it.
-        textReading?.task.cancel()
-        textReading = nil
+        stopReadingText()
         textFound = nil
         textTakenBack = nil
         faces = nil
@@ -526,6 +527,11 @@ final class PictureSlot {
         shows += 1
         let number = shows
         path = new
+        // The rest a fast step began ends with the count it was for: the file renamed counts as rested, as one moved
+        // to by hand has been looked at, and its whole is asked for with the rest of what it wants.
+        landingRest?.cancel()
+        landingRest = nil
+        steppingFast = false
         detailWork.cancel()
         detailAsked = nil
         forgetWhole()
@@ -1731,6 +1737,14 @@ final class PictureSlot {
     var onTextFound: () -> Void = {}
     /// The text being found now, for a test.
     var isReadingText: Bool { textReading != nil }
+
+    /// The text looked for is no longer wanted (another picture, another turn, Live Text off or hidden): the rest
+    /// before the look is stopped, and the look itself where it has begun, so the next one starts as soon as it may.
+    private func stopReadingText() {
+        textReading?.task.cancel()
+        textReading = nil
+        textWork.stop()
+    }
     /// How many looks for text were asked for after their rest, for a test: each runs, or is dropped unbegun once a
     /// later one is asked for.
     private(set) var textLooksAsked = 0
@@ -1759,8 +1773,7 @@ final class PictureSlot {
         }
         liveTextTurn = imageView.rotation.quarters
         guard showsLiveText, let drawn, isOnScreen, isReadNow else {
-            textReading?.task.cancel()
-            textReading = nil
+            stopReadingText()
             // Read again, the text of the picture as it was stays over it until the picture read is drawn: while what
             // was found is kept, and once it is taken back as the same picture's; at the turn it was found for only,
             // as turned meanwhile it would lie across the picture turned.
@@ -1777,8 +1790,7 @@ final class PictureSlot {
         let shape = Self.shape(of: image)
         if let found = textFound?.byTurn[quarters] {
             // Back at a turn found before: a look for the turn left is let go.
-            textReading?.task.cancel()
-            textReading = nil
+            stopReadingText()
             // A picture with no text shows nothing over it.
             showText(
                 found.flatMap { $0.hasResults(for: .text) ? $0 : nil }, turn: quarters, shape: shape,
@@ -1792,7 +1804,7 @@ final class PictureSlot {
             showText(nil, tellingBars: tellingBars)
         }
         if let reading = textReading, reading.image === image, reading.quarters == quarters { return }
-        textReading?.task.cancel()
+        stopReadingText()
         let reader = textReader
         let task = Task { [weak self] in
             try? await Task.sleep(for: Self.scoringRest)

@@ -1020,6 +1020,61 @@ private final class HeldWork: @unchecked Sendable {
         }
     }
 
+    // A RAW stepped past whose rendering, ending, has no room among the files no viewer wants keeps what was kept of
+    // it before, its embedded JPEG, for a step back: the rendering is let go, not the JPEG with it.
+    @Test func aRenderingWithNoRoomLeavesTheEmbeddedJPEGKept() async throws {
+        let big = try #require(TestPictures.image(width: 100, height: 100, color: .green))
+        let small = try #require(TestPictures.image(width: 10, height: 10, color: .red))
+        let bigBytes = big.bytesPerRow * big.height
+        let smallBytes = small.bytesPerRow * small.height
+        let held = Gate()
+        let work: PictureLoader.Work = { job in
+            var made = job.kept
+            if job.path.hasSuffix(".arw") {
+                switch job.step {
+                case .first:
+                    let header = PictureHeader(pixelSize: CGSize(width: 100, height: 100), isRaw: true)
+                    made.header = header
+                    made.headerTried = true
+                    made.longestSide = 100
+                    made.embedded = DecodedPicture(image: small, isHDR: false)
+                    made.embeddedTried = true
+                case .render:
+                    held.wait()
+                    made.rendered = DecodedPicture(image: big, isHDR: false)
+                    made.renderTried = true
+                case .whole:
+                    break
+                }
+            } else {
+                made.header = PictureHeader(pixelSize: CGSize(width: 100, height: 100))
+                made.headerTried = true
+                made.longestSide = 100
+                made.rendered = DecodedPicture(image: big, isHDR: false)
+                made.renderTried = true
+            }
+            return PictureMade(made)
+        }
+        // Room for the three files wanted and the RAW's JPEG, not for its rendering too.
+        let loader = PictureLoader(
+            memoryLimit: 3 * bigBytes + 2 * smallBytes, pressure: MemoryPressure(), work: work)
+        let viewer = ObjectIdentifier(loader)
+        loader.keep(only: ["/x.arw"], for: viewer)
+        loader.load("/x.arw", wants: wants(), ahead: true)
+        #expect(await waitUntil { loader.versions(of: "/x.arw")?.embedded != nil && loader.workCount == 1 })
+        let wanted = ["/a.jpg", "/b.jpg", "/c.jpg"]
+        loader.keep(only: wanted, for: viewer)
+        for path in wanted { loader.load(path, wants: wants(), ahead: true) }
+        #expect(await waitUntil { wanted.allSatisfy { loader.versions(of: $0)?.rendered != nil } })
+        #expect(loader.versions(of: "/x.arw")?.embedded != nil, "kept beside them before its rendering ends")
+        held.open()
+        #expect(await waitUntil { loader.workCount == 0 })
+        #expect(wanted.allSatisfy { loader.versions(of: $0)?.rendered != nil })
+        #expect(loader.versions(of: "/x.arw")?.embedded != nil, "the JPEG kept for a step back")
+        #expect(loader.versions(of: "/x.arw")?.rendered == nil, "the rendering let go")
+        #expect(loader.memoryUsed <= 3 * bigBytes + 2 * smallBytes)
+    }
+
     // A RAW's rendering ahead runs at the file shown's priority even when it begins beside other work ahead, as the
     // file shown may come to wait for the one turn it holds; the rest of the work ahead keeps the lower one.
     @Test func aRenderingAheadRunsAtTheFileShownsPriority() async throws {

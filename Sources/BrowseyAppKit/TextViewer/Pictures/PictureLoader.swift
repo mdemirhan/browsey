@@ -123,6 +123,8 @@ final class LatestWork {
 
     private var running = false
     private var waiting: Work?
+    /// The task the work running runs in, which `stop` cancels.
+    private var current: Task<Void, Never>?
     /// Counts the cancels: work asked for before the last is no longer wanted.
     private var era = 0
     /// How many have been started, for a test.
@@ -146,14 +148,22 @@ final class LatestWork {
         era += 1
     }
 
+    /// As `cancel`, and the task of the work running is cancelled too, for work that stops part way when told to
+    /// (a look for text, which VisionKit can end): what runs ends sooner, and what is asked next starts sooner.
+    func stop() {
+        cancel()
+        current?.cancel()
+    }
+
     private func start(_ work: @escaping Work) {
         running = true
         startedCount += 1
         let era = self.era
-        Task { [weak self] in
+        current = Task { [weak self] in
             await work { [weak self] in self?.era == era }
             guard let self else { return }
             self.running = false
+            self.current = nil
             if let next = self.waiting {
                 self.waiting = nil
                 self.start(next)
@@ -1031,8 +1041,9 @@ final class PictureLoader {
             cache.write(made, for: key)
             return true
         }
-        cache.remove(key)
+        // Where it doesn't fit, what was kept of the file before (its embedded JPEG, smaller) stays for a step back.
         guard made.bytes <= budget - partsHeld - cache.cost(where: isWanted) else { return false }
+        cache.remove(key)
         cache.trim(to: budget - partsHeld - made.bytes) { !self.isWanted($0) }
         cache.write(made, for: key)
         return true

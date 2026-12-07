@@ -440,8 +440,9 @@ final class FilmstripView: NSView {
     var previewCount: Int { strip.previews.count }
     /// The files whose previews are kept, for a test.
     var previewPaths: Set<String> { Set(strip.previews.keys) }
-    /// The places a ring's change drew again, in order, for a test; `forgetRedrawn` empties it.
-    var placesRedrawn: [Int] { strip.redrawn }
+    /// The places a ring's change drew again, in order, for a test, since `forgetRedrawn`, which starts the count: in
+    /// the app nothing is kept of them.
+    var placesRedrawn: [Int] { strip.redrawn ?? [] }
     func forgetRedrawn() { strip.redrawn = [] }
     /// How many lists of files it was given, for a test: a step among the same files gives none.
     private(set) var listsShown = 0
@@ -532,12 +533,12 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     private func redraw(_ indices: [Int?]) {
         for index in indices.compactMap({ $0 }) where items.indices.contains(index) {
             setNeedsDisplay(takesPresses(index).insetBy(dx: -2, dy: -2))
-            redrawn.append(index)
+            redrawn?.append(index)
         }
     }
 
-    /// The places a ring's change drew again, for a test.
-    var redrawn: [Int] = []
+    /// The places a ring's change drew again, for a test that asked for them; nil, and nothing kept, otherwise.
+    var redrawn: [Int]?
     /// The tags of places read after the items were given, by place: drawn in place of the items' own.
     private var tags: [Int: [FinderTagColor]] = [:]
     /// The items given anew with only their tags changed: nothing they had (previews, loads) is let go.
