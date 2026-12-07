@@ -15,7 +15,7 @@ struct PreviewOptionsTests {
         PreviewLook.apply(.previewCaptionsOver, to: &look)
         #expect(look == PreviewLook(caption: .details, captionPlace: .over))
         PreviewLook.apply(.viewAsIcons, to: &look)
-        PreviewLook.apply(.togglePreviewLayout, to: &look)
+        PreviewLook.apply(.compare, to: &look)
         #expect(look == PreviewLook(caption: .details, captionPlace: .over))
         #expect(look.captionsSummary == "details over")
         PreviewLook.apply(.previewCaptionNone, to: &look)

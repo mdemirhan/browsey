@@ -116,8 +116,7 @@ public struct CommandAvailabilityContext: Equatable, Sendable {
     public var filtersClearable: Bool?
     /// The folder's view (nil: every Folder View command can act).
     public var folderView: FolderViewCommandState?
-    /// The active pane shows a preview view, whose captions View ▸ Captions chooses and which View ▸ Switch Preview Grid
-    /// and Rows switches (nil: they can act).
+    /// The active pane shows a preview view, whose captions View ▸ Captions chooses (nil: they can act).
     public var previewsShown: Bool?
     /// The Previews view's captions show something, so where they go can be chosen (nil: they do).
     public var previewCaptionsShown: Bool?
@@ -666,9 +665,6 @@ public enum CommandAvailability {
             // The Icons view's icon size and the Compact List's column width, short of their ends; the List has none.
             guard let change = ViewSize.Change(command) else { return true }
             return context.viewSizeSteps?.allows(change) ?? true
-        // Switch Preview Grid and Rows goes from one to the other: the preview views' own.
-        case .togglePreviewLayout:
-            return context.previewsShown ?? true
         // The captions, the preview views' and the Viewer view's own (those of several items shown together): dimmed in
         // the other views, and their place while they show nothing.
         case .previewCaptionNone, .previewCaptionName, .previewCaptionDetails:

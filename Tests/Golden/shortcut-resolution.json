@@ -128,7 +128,6 @@
           "viewAsPreviewGrid": ["Cmd+4"],
           "viewAsPreviewRows": ["Cmd+5"],
           "viewAsViewer": ["Cmd+6"],
-          "togglePreviewLayout": [],
           "compare": ["Ctrl+Cmd+Y"],
           "previewCaptionNone": [],
           "previewCaptionName": [],

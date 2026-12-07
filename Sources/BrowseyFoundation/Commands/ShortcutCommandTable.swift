@@ -146,7 +146,6 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewAsPreviewGrid
     case viewAsPreviewRows
     case viewAsViewer
-    case togglePreviewLayout
     case compare
     case previewCaptionNone
     case previewCaptionName
@@ -617,15 +616,12 @@ extension ShortcutCommands {
         // (the owner, 2026-12-04).
         ShortcutCommandDefinition(
             id: .viewAsViewer, label: "View as Viewer", group: .view, defaults: ["Cmd+6"], menuPath: "View > as Viewer"),
-        // The one preview view to the other: no key until one is chosen. Their captions and what is behind their
-        // pictures and the viewer's are chosen once and left, so they are never given a key (`keyless`).
-        ShortcutCommandDefinition(
-            id: .togglePreviewLayout, label: "Switch Preview Grid and Rows", group: .view, defaults: [],
-            menuPath: "View > Switch Preview Grid and Rows"),
         // Compare from the list, beside Quick Look's ⌘Y; ⌥⌘Y is Finder's Quick Look slideshow
         // (the owner, 2026-12-04). C stays the viewer's own (`viewerCompare`), shown on this row.
         ShortcutCommandDefinition(
             id: .compare, label: "Compare", group: .view, defaults: ["Ctrl+Cmd+Y"], menuPath: "View > Compare"),
+        // The preview views' captions and what is behind their pictures and the viewer's are chosen once and left, so
+        // they are never given a key (`keyless`).
         ShortcutCommandDefinition(
             id: .previewCaptionNone, label: "Captions: None", group: .view, defaults: [],
             menuPath: "View > Captions > None", keyless: true),

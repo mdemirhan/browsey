@@ -444,8 +444,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.viewerInView?.path == pasted })
         }
 
-        // What the Viewer hasn't is dimmed: Open in Viewer, the groups, the List's columns, Switch Preview Grid and
-        // Rows; its own captions work, as its background does;
+        // What the Viewer hasn't is dimmed: Open in Viewer, the groups, the List's columns; its own captions work, as its
+        // background does;
         // the order, Folders First, Hidden Files, the filters and the folder's view work; the size commands zoom.
         @Test func theMenusDimWhatTheViewerHasnt() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -457,7 +457,6 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             for command in [
                 AppCommand.viewFile, .groupByName, .groupByKind, .reverseGroupOrder, .showModifiedColumn,
-                .togglePreviewLayout,
             ] {
                 #expect(!tab.canPerform(command), "\(command)")
             }

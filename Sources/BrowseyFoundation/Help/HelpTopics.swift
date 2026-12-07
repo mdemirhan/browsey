@@ -1473,8 +1473,6 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.viewAsViewer), "View the selected file large, over a filmstrip of the folder"),
         HelpShortcutItem(
-            group: .views, .command(.togglePreviewLayout), "Switch between Preview Grid and Preview Rows"),
-        HelpShortcutItem(
             group: .photos, .command(.compare), "Compare the two pictures selected side by side, or one with the next"),
         HelpShortcutItem(group: .views, .command(.previewCaptionNone), "Show the previews without captions"),
         HelpShortcutItem(group: .views, .command(.previewCaptionName), "Show each preview’s name as its caption"),

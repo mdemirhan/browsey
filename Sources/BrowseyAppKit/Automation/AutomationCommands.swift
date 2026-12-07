@@ -28,7 +28,7 @@
             "showLastSearchResults", "advancedSearch", "clearSearchConditions",
             "viewAsIcons", "viewAsList", "viewAsDetails", "viewAsPreviewGrid", "viewAsPreviewRows",
             "viewAsViewer",
-            "togglePreviewLayout", "compare",
+            "compare",
             "previewCaptionNone", "previewCaptionName", "previewCaptionDetails", "previewCaptionsUnder",
             "previewCaptionsOver", "pictureBackgroundWindow", "pictureBackgroundNeutralGrey", "pictureBackgroundBlack",
             "increaseSize", "decreaseSize", "resetSize",

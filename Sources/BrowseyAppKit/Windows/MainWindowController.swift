@@ -2400,12 +2400,11 @@ extension MainWindowController: ExplorerWindowHandle {
     static let keepsListKeyboard: Set<AppCommand> = Set(
         AppCommand.allCases.filter { command in
             let name = command.rawValue
-            return ["viewAs", "previewLayout", "previewCaption", "sidecars", "pictureBackground", "sortBy", "groupBy"]
+            return ["viewAs", "previewCaption", "sidecars", "pictureBackground", "sortBy", "groupBy"]
                 .contains { name.hasPrefix($0) }
         }
     ).union([
         .increaseSize, .decreaseSize, .resetSize, .toggleHiddenFiles, .toggleFoldersFirst, .reverseGroupOrder,
-        .togglePreviewLayout,
     ])
 
     private func performCommand(_ command: AppCommand) {
@@ -2444,10 +2443,6 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsPreviewRows: setMode(.previewRows)
         case .viewAsViewer: setMode(.viewer)
         case .compare: compareSelection()
-        case .togglePreviewLayout:
-            // From one preview view to the other.
-            guard let layout = shownViewMode.previewsLayout else { return NSSound.beep() }
-            setMode(layout.other.view)
         case .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:
             // The Viewer view's own captions and background.

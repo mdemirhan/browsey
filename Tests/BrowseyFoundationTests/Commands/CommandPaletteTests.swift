@@ -250,7 +250,7 @@ struct CommandPaletteTests {
             #expect(Self.entry(id) == nil, "\(id)")
         }
         for id in [
-            "viewAsPreviewRows", "togglePreviewLayout", "previewCaptionDetails", "previewCaptionsOver",
+            "viewAsPreviewRows", "previewCaptionDetails", "previewCaptionsOver",
             "pictureBackgroundNeutralGrey",
         ] {
             #expect(Self.entry(id) != nil, "\(id)")

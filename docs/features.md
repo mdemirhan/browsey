@@ -228,8 +228,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Preview Grid (`⌘4`) and Preview Rows (`⌘5`)** let you browse pictures at any size from 64 to 512 pt via the slider, `⌘+` / `⌘−`, or trackpad pinch.
   **Preview Grid** places each item in a uniform square with captions for fast picking;
   **Preview Rows** keeps every picture uncropped in its natural aspect ratio, filling edge-to-edge rows like Photos.
-  Each mode remembers its own size, captions, background, and sidecar preference;
-  View ▸ Switch Preview Grid and Rows toggles between them.
+  Each mode remembers its own size, captions, background, and sidecar preference.
 - **Captions and badges**: show None, Name, or Details (exposure settings `1/250 s · f/8 · ISO 100` for photos, or size and page count for PDFs), placed under or overlaid at the foot of each thumbnail.
   Mixed-format folders display format badges (RAW, HEIC, PDF, etc.), and Finder tags appear as colored dots.
 - **Fast loading and disk cache**: each tile displays the picture's average color immediately and fades the image in over it.
