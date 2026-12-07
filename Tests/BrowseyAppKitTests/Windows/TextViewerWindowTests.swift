@@ -742,7 +742,7 @@ extension ExplorerWindowlessTests {
             }
         }
 
-        @Test func saveKeyWithNothingToSaveIsQuietInEditAndBeepsInRead() async throws {
+        @Test func saveKeyWithNothingToSaveIsQuietInEditAndInRead() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await tabWithFiles(harness)
@@ -750,8 +750,6 @@ extension ExplorerWindowlessTests {
             select(a, in: tab)
             let (_, viewer) = try await openInOtherPane(tab)
             #expect(await waitUntil { viewer.isText })
-            var beeps = 0
-            viewer.saveKeyBeep = { beeps += 1 }
             let window = try #require(tab.window)
             let save = try #require(
                 NSEvent.keyEvent(
@@ -765,14 +763,13 @@ extension ExplorerWindowlessTests {
             window.makeFirstResponder(viewer.textView)
             #expect(await waitUntil { !viewer.isDirty })
             #expect(window.performKeyEquivalent(with: save))
-            #expect(beeps == 0)
             #expect(try String(contentsOfFile: a, encoding: .utf8) == "let a = 1\n")
 
-            // Read: there is nothing to save, and the key beeps.
+            // Read: there is nothing to save, and the key is taken the same way, quietly (it never beeps now).
             viewer.setEditing(false, chosen: true)
             window.makeFirstResponder(viewer.keyboardView)
             #expect(window.performKeyEquivalent(with: save))
-            #expect(beeps == 1)
+            #expect(try String(contentsOfFile: a, encoding: .utf8) == "let a = 1\n")
         }
 
         @Test func escLeavesEditThenTheFileInPlaceAndUndoBackLeavesNothingToSave() async throws {

@@ -926,13 +926,11 @@ extension MainWindowController {
     }
 
     /// S and ⇧S: Make Select makes the candidate the select and the picture after it the candidate, the old select
-    /// leaving Compare; with no picture after the candidate it beeps, the two left as they are, as → stops at the
-    /// last. Swap changes the two round. The candidate leads the selection; stepping among the folder's pictures, the
-    /// selection is the two.
+    /// leaving Compare; with no picture after the candidate it does nothing, quietly, the two left as they are, as →
+    /// stops at the last. Swap changes the two round. The candidate leads the selection; stepping among the folder's
+    /// pictures, the selection is the two.
     func moveCompare(_ move: CompareMove, in pane: BrowserPane) {
-        guard let viewer = viewerOfView(in: pane), let moved = compareMoved(move, in: pane) else {
-            return NSSound.beep()
-        }
+        guard let viewer = viewerOfView(in: pane), let moved = compareMoved(move, in: pane) else { return }
         let content = pane.content
         viewer.showComparing(select: moved.select, candidate: moved.candidate)
         content.selectionChanged(

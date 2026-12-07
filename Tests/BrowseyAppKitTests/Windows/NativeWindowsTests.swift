@@ -24,6 +24,53 @@ extension ExplorerWindowlessTests {
             return NativeApp(store: store, quit: quit, windows: windows)
         }
 
+        // Merge All Windows leaves a window with a file edited and not saved where it is, and a notification says that
+        // one wasn't merged, in place of the beep that said only that something went wrong.
+        @Test func mergeAllWindowsSaysAWindowWithAFileNotSavedWasntMerged() async throws {
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
+            defer { folder.remove() }
+            let app = launch(folder)
+            var notices: [WindowNotice] = []
+            app.windows.showNotice = { notice, _ in notices.append(notice) }
+            app.windows.openStartupWindows(folder: folder.path)
+            let first = try #require(app.frontTab)
+            #expect(await waitUntil { first.loaded })
+            first.perform(.newTab)
+            let group = try #require(first.group)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            group.tabs[1].perform(.moveTabToNewWindow)
+            #expect(await waitUntil { app.groupCount == 2 && group.tabs.count == 1 })
+            let moved = try #require(app.frontTab)
+            #expect(await waitUntil { moved.loaded && moved.group !== group })
+
+            // A file edited in the other window, not saved.
+            let file = folder.appending("a.txt").path
+            #expect(await waitUntil { moved.activePane.content.position(of: file) != nil })
+            moved.activePane.content.select(paths: [file])
+            moved.perform(.viewFile)
+            #expect(await waitUntil { moved.activePane.viewer != nil })
+            let viewer = try #require(moved.activePane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true, chosen: true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            #expect(viewer.isDirty)
+
+            first.perform(.mergeAllWindows)
+            #expect(await waitUntil { notices.contains(.notMergedForUnsavedFiles(windows: 1)) })
+            #expect(app.groupCount == 2 && group.tabs.count == 1)
+            #expect(
+                WindowNotice.notMergedForUnsavedFiles(windows: 1).title
+                    == "A window with a file not saved wasn\u{2019}t merged")
+            #expect(
+                WindowNotice.notMergedForUnsavedFiles(windows: 2).title
+                    == "2 windows with files not saved weren\u{2019}t merged")
+
+            // Saved, so the windows close without asking.
+            viewer.save()
+            #expect(await waitUntil { !viewer.isDirty })
+            await app.closeAll()
+        }
+
         @Test func closesAndReopensTabsAndStepsThroughThem() async throws {
             let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }

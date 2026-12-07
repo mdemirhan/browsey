@@ -2530,7 +2530,7 @@ extension ExplorerWindowlessTests {
             #expect(view.detailPeaking == nil && view.peaking == nil)
         }
 
-        // ⇧Z on a picture with no face and no subject: it beeps once Vision has looked, nothing moves, and the walk
+        // ⇧Z on a picture with no face and no subject: a notification says so once Vision has looked, nothing moves, and the walk
         // hasn't begun.
         @Test func zoomToNextFaceWithNoFaceLeavesThePictureFitted() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -2544,10 +2544,10 @@ extension ExplorerWindowlessTests {
             #expect(viewer.pictureCommandApplies(.viewerZoomToFace))
             #expect(FaceFinder.faces(in: try #require(viewer.pictures.main.drawn?.image)).isEmpty)
             viewer.pictures.main.subjectFinder = { _ in [] }
-            var beeps = 0
-            viewer.pictures.faceBeep = { beeps += 1 }
+            var told: [String] = []
+            viewer.pictures.tellNothingToZoomTo = { told.append($0) }
             try press("Z", 6, .shift, in: tab)
-            #expect(await waitUntil { beeps == 1 })
+            #expect(await waitUntil { told == ["No faces found"] })
             #expect(viewer.pictures.main.imageView.fit != .none && viewer.pictures.faceRank == nil)
         }
 
@@ -2586,13 +2586,13 @@ extension ExplorerWindowlessTests {
                 [.modificationDate: Date().addingTimeInterval(60)], ofItemAtPath: real(harness, "1.jpg"))
             slot.readAgain()
             #expect(await waitUntil { slot.isReadNow && slot.drawn != nil })
-            var beeps = 0
-            viewer.pictures.faceBeep = { beeps += 1 }
+            var told: [String] = []
+            viewer.pictures.tellNothingToZoomTo = { told.append($0) }
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { gate.looks == 2 })
             slot.readAgain()
             gate.open()
-            #expect(await waitUntil { beeps == 1 })
+            #expect(await waitUntil { told == ["No faces found"] })
             #expect(viewer.pictures.faceRank == nil && slot.imageView.fit != .none)
 
             // Read again with its file unchanged (a sidecar's stars changed): what was found stays, nothing looked at
@@ -2651,12 +2651,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.faceRank == 0 && slot.imageView.fit == .none })
             #expect(slot.subjectShown == large && slot.panel.marks.subject == large)
             #expect(viewer.pictures.walkNote == "Subject 1 of 2 · no faces")
-            // ⇧A on a picture with no focus point beeps and leaves the walk through the subjects as it was.
+            // ⇧A on a picture with no focus point says so and leaves the walk through the subjects as it was.
             slot.takeFocusAreas([])
-            var beeps = 0
-            viewer.pictures.faceBeep = { beeps += 1 }
+            var told: [String] = []
+            viewer.pictures.tellNothingToZoomTo = { told.append($0) }
             try press("A", 0, .shift, in: tab)
-            #expect(await waitUntil { beeps == 1 })
+            #expect(await waitUntil { told == ["No focus point recorded"] })
             #expect(viewer.pictures.faceRank == 0 && slot.subjectShown == large)
             #expect(await waitUntil { viewer.lastStatus?.contains("Subject 1 of 2 · no faces") == true })
             try press("Z", 6, .shift, in: tab)
@@ -3613,16 +3613,59 @@ extension ExplorerWindowlessTests {
             try press("A", 0, .shift, in: tab)
             try await Task.sleep(for: .milliseconds(200))
             #expect(abs(image.scale - 3) < 0.001)
-            // No focus point recorded: a beep, and the picture stays as it opened, at the zoom the one before had.
+            // No focus point recorded: a notification says so, and the picture stays as it opened, at the zoom the one
+            // before had.
             try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.drawn != nil })
             let before = image.place
-            var beeps = 0
-            viewer.pictures.faceBeep = { beeps += 1 }
+            var told: [String] = []
+            viewer.pictures.tellNothingToZoomTo = { told.append($0) }
             try press("A", 0, .shift, in: tab)
-            #expect(await waitUntil { beeps == 1 })
+            #expect(await waitUntil { told == [PictureSlot.noFocusPoint(knowsCamera: slot.focusKnowsCamera)] })
             #expect(viewer.pictures.faceRank == nil && image.place.scale == before.scale)
             #expect(image.place.middle == before.middle)
+        }
+
+        // ⇧A on a file from a camera whose focus point isn't read (a Nikon): the notification says that, not that the
+        // file records none, as the status bar does.
+        @Test func zoomToFocusPointOnACameraNotReadSaysSo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                var exif = TestPictures.Exif()
+                exif.make = "NIKON CORPORATION"
+                exif.model = "NIKON Z 8"
+                try TestPictures.writeJPEG(
+                    width: 1600, height: 1200, color: .blue, exif: exif, to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            var told: [String] = []
+            viewer.pictures.tellNothingToZoomTo = { told.append($0) }
+            try press("A", 0, .shift, in: tab)
+            #expect(await waitUntil { told == ["Focus point not read for this camera"] })
+            #expect(viewer.pictures.faceRank == nil && slot.imageView.fit != .none)
+        }
+
+        // ⇧A pressed before the picture is drawn (just stepped to) doesn't beep: it goes to the focus point once the
+        // picture shows, the presses made meanwhile adding up as steps.
+        @Test func zoomToFocusPointPressedBeforeThePictureIsDrawnGoesThereOnceItIs() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try writeFocused(harness.folder.appending("1.jpg"), middle: (1000, 700))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            let image = slot.imageView
+            var told: [String] = []
+            viewer.pictures.tellNothingToZoomTo = { told.append($0) }
+            #expect(slot.drawn == nil)
+            viewer.pictures.zoomToSpot(.focus, by: 1)
+            #expect(await waitUntil { slot.drawn != nil && image.fit == .none && viewer.pictures.faceRank == 0 })
+            #expect(image.place.middle.x > 0.55 && image.place.middle.y > 0.5)
+            #expect(told.isEmpty)
         }
 
         // The marks are placed on the picture as it is drawn: turned with it, so the area at the picture's top left is

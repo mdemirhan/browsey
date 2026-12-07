@@ -259,15 +259,12 @@ final class QuickLookHost: NSView {
         return true
     }
 
-    /// The next slide or page, or one before (`by` negative); false when there are none to step through.
+    /// The next slide or page, or one before (`by` negative); false when there are none to step through. At the first
+    /// or the last it stops quietly, as a list's arrows stop at its ends.
     func step(by count: Int) -> Bool {
         guard pageCount > 1, let page = currentPage else { return false }
         let next = min(max(page + count, 0), pageCount - 1)
-        if next == page {
-            NSSound.beep()
-        } else {
-            _ = go(toPage: next)
-        }
+        if next != page { _ = go(toPage: next) }
         return true
     }
 

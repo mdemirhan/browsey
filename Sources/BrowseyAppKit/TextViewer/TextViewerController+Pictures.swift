@@ -43,6 +43,12 @@ extension TextViewerController {
         return pictures.applies(command, canCompare: command == .viewerCompare && canCompare())
     }
 
+    /// Whether `command` is Make Select in Compare with no picture after the candidate: S stops there quietly, as →
+    /// does at the last, its button and menu items dimmed.
+    func makeSelectAtTheEnd(_ command: ShortcutCommandID) -> Bool {
+        command == .viewerMakeSelect && pictures.isComparing && !canMakeSelect()
+    }
+
     /// Runs a picture tool's command: Z, ⇧Z, ⇧A, J, H, E, ⌃P, A, Q, I, M, T, C, L, R and ⇧R, ⇧→ and ⇧←, the Zoom
     /// tool, the navigator, the filmstrip, Use Saved Edits and Auto-Adjust. False when it doesn't apply now, for the key
     /// to beep.

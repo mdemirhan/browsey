@@ -44,6 +44,14 @@ final class NotificationOverlay: NSView {
         return true
     }
 
+    /// Shows a notification of `title` alone in the window, or keeps the same one showing longer
+    /// (`ToastCenter.pushOnce`); false when none shows: no window can take one, or notifications are off.
+    @discardableResult
+    static func pushOnce(_ kind: ToastKind, title: String, in window: NSWindow?) -> Bool {
+        guard let overlay = overlay(for: window) else { return false }
+        return overlay.toasts.pushOnce(kind, title: title) != nil
+    }
+
     init() {
         card = ProgressCardView(theme: AppearanceModel.shared.theme)
         super.init(frame: .zero)

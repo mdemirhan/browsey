@@ -47,6 +47,20 @@ final class ToastCenter {
         return id
     }
 
+    /// A notification of `title` alone, said again: the same one showing stays, its four seconds begun again, rather
+    /// than another of the same words stacked over it (a key pressed again, held down). Nil with notifications off.
+    @discardableResult
+    func pushOnce(_ kind: ToastKind, title: String) -> String? {
+        guard isEnabled() else { return nil }
+        let same = entries.firstIndex {
+            $0.kind == kind && $0.title == title && $0.message == nil && $0.actionTitle == nil
+        }
+        guard let same else { return push(kind, title: title) }
+        entries[same].expiresAt = now() + entries[same].durationMs
+        syncTimers()
+        return entries[same].id
+    }
+
     /// The button of notification `id` was pressed.
     func performAction(_ id: String) {
         guard let run = actions[id] else { return }

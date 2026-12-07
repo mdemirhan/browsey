@@ -37,8 +37,6 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return !Paths.isInsideTrash(path, homePath: DiskPath.home.string)
     }
     private(set) var isDirty = false
-    /// The beep of Save File's key in Read with nothing to save; a test listens for it.
-    var saveKeyBeep: () -> Void = { NSSound.beep() }
     /// The text as the file has it: Undo back to it leaves nothing to save.
     private var savedText: NSString = ""
     /// Markdown shows its preview while reading.
@@ -1871,7 +1869,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if let command, let id = AppCommand(rawValue: command.rawValue), let zoom = ViewerZoom(id), hasKeyboard,
             !inFindBar
         {
-            if !self.zoom(zoom) { NSSound.beep() }
+            // At the largest or smallest zoom: a beep at the press, not one at every repeat while the key is held.
+            if !self.zoom(zoom), !event.isARepeat { NSSound.beep() }
             return true
         }
         // ⇧→ and ⇧←: the selection grows or shrinks by one item at each press, held down too, as ← and → step, the
@@ -1882,10 +1881,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             runPictureCommand(command)
             return true
         }
-        // The picture's tools, for every file: a tool that doesn't apply beeps.
+        // The picture's tools, for every file: a tool that doesn't apply beeps. Make Select with no picture after the
+        // candidate stops quietly, as → does at the last.
         if let command, Self.pictureCommands.contains(command), hasKeyboard, !keyStaysWithText(event) {
             guard !event.isARepeat else { return true }
-            if !runPictureCommand(command) { NSSound.beep() }
+            if !runPictureCommand(command), !makeSelectAtTheEnd(command) { NSSound.beep() }
             return true
         }
         // What the bar does with a click, given a key: as the picture's tools, for every file.
@@ -2107,13 +2107,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// ⌘S, ⌘F, Next Item and Previous Item, while the keyboard is in the viewer. Save File's
     /// key, which may be a letter on its own, stays with text being edited that types it, as every viewer command's
-    /// does. With nothing to save it does nothing in Edit, as an editor's Save does, and beeps in Read.
+    /// does. With nothing to save it does nothing, in Edit as an editor's Save does and in Read alike, without a beep.
     private func handleKey(_ event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection([.command, .option, .shift, .control])
         let key = event.charactersIgnoringModifiers?.lowercased() ?? ""
         let command = commandForKey(event)
         if command == .saveViewerFile, !keyStaysWithText(event) {
-            if isDirty { save() } else if !isEditing { saveKeyBeep() }
+            if isDirty { save() }
             return true
         }
         if let step = fileStep(command, event) {

@@ -77,6 +77,28 @@ private final class ToastTimers {
         #expect(timers.timers.map(\.isCancelled) == [true, false, false, false])
     }
 
+    // The same words said again (a key pressed again) keep the one showing, its four seconds begun again, rather than
+    // a second stacked over it; other words are another notification.
+    @Test func theSameWordsAgainKeepTheOneShowingLonger() throws {
+        let (center, timers) = center()
+        let first = try #require(center.pushOnce(.info, title: "No focus point recorded"))
+        center.now = { 3_000 }
+        #expect(center.pushOnce(.info, title: "No focus point recorded") == first)
+        #expect(center.entries.map(\.title) == ["No focus point recorded"])
+        #expect(timers.timers.map(\.isCancelled) == [true, false])
+        #expect(timers.timers.last?.delay == 4)
+        center.pushOnce(.info, title: "No faces found")
+        #expect(center.entries.map(\.title) == ["No focus point recorded", "No faces found"])
+    }
+
+    // With notifications off nothing shows, and the caller is told so (to beep in its place).
+    @Test func sayingOnceWithNotificationsOffShowsNothing() {
+        let (center, _) = center()
+        center.isEnabled = { false }
+        #expect(center.pushOnce(.info, title: "No faces found") == nil)
+        #expect(center.entries.isEmpty)
+    }
+
     // Those turned off go with their timers.
     @Test func clearingCancelsEveryTimer() {
         let (center, timers) = center()

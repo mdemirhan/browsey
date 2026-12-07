@@ -106,8 +106,12 @@ final class ViewerPictures {
     /// The zoom of the picture the bars tell of, other than the select, changed (Compare's candidate, the picture the
     /// zoom acts on among several shown, `zoomTarget`), or it moved: the bars say its zoom.
     var onZoomChange: () -> Void = {}
-    /// The beep of ⇧Z finding no face, or ⇧A no focus point, or no picture drawn yet to look in; a test listens for it.
-    var faceBeep: () -> Void = { NSSound.beep() }
+    /// What ⇧Z says finding no face and no subject, or ⇧A no focus point ("No focus point recorded"): a notification at
+    /// the bottom right of the window, kept up while the key is pressed again, or a beep with notifications off. A test
+    /// listens for it.
+    lazy var tellNothingToZoomTo: (String) -> Void = { [weak self] text in
+        if !NotificationOverlay.pushOnce(.info, title: text, in: self?.stage.window) { NSSound.beep() }
+    }
 
     /// The picture of `slot` zooms to the pane's last zoom and place, and tells it of a zoom chosen and of where the
     /// picture leading the others rests: not while the mouse is held on any of them, as a hold on another picture
@@ -153,8 +157,13 @@ final class ViewerPictures {
             self.openSynced(self.candidate)
             // A step of the candidate goes to its face for the walk's count, while the select is on its face.
             self.centerOnOwnFace(self.candidate)
+            self.runSpotPressedEarly(self.candidate)
         }
-        main.onFirstDrawn = { [weak self] in self?.selectDrawn() }
+        main.onFirstDrawn = { [weak self] in
+            guard let self else { return }
+            self.selectDrawn()
+            self.runSpotPressedEarly(self.main)
+        }
         // Live Text: the picture shown alone, its text found tells the bars; a press elsewhere clears a selection of it,
         // and Copy takes the text selected in place of the picture. Nothing in the bars hangs on the selection: Edit ▸
         // Copy asks when its menu opens.
@@ -613,9 +622,22 @@ final class ViewerPictures {
     /// (`ViewerImageView.zoomTarget`), as Z zooms. The guide goes to its own spot at the walk's step; in Compare and
     /// with several shown, with Sync Pictures on, each other picture to its own spot at the step, round its own spots,
     /// one with none to the guide's place (`PictureFaces.index(at:count:)`, the owner, 2026-12-05), and they then move
-    /// together with the differences kept. A walk of the other kind starts over. None in any picture walked: a beep.
+    /// together with the differences kept. A walk of the other kind starts over. None in any picture walked: a
+    /// notification says so (`tellNothingToZoomTo`). Pressed before the picture is drawn, it waits for it
+    /// (`spotPressedEarly`).
     func zoomToSpot(_ kind: SpotKind, by step: Int) {
-        guard let guide = faceGuide, guide.drawn != nil else { return faceBeep() }
+        guard let guide = faceGuide else { return NSSound.beep() }
+        guard guide.drawn != nil else {
+            // Presses before it is drawn add up, as those made before the spots are found do; another kind, or another
+            // picture, begins again.
+            let earlier = spotPressedEarly.flatMap {
+                $0.kind == kind && $0.guide == ObjectIdentifier(guide) && Self.same($0.path, guide.path)
+                    ? $0.steps : nil
+            }
+            spotPressedEarly = (kind, (earlier ?? 0) + step, ObjectIdentifier(guide), guide.path)
+            return
+        }
+        spotPressedEarly = nil
         // Fitted again since (Z, a double-click): the walk starts over. One of the other kind goes on until this one finds a
         // spot to go to (`goToSpot`): a ⇧A that finds no focus point leaves a walk through the faces as it was.
         if guide.imageView.fit != .none { faceWalk = nil }
@@ -644,6 +666,22 @@ final class ViewerPictures {
         }
     }
 
+    /// ⇧Z, ⌥⇧Z or ⇧A pressed before the picture they act on was drawn (just stepped to): their steps, run once it is
+    /// (`runSpotPressedEarly`), rather than a beep for a picture a moment from showing. Let go when another picture is
+    /// the one acted on by then.
+    private var spotPressedEarly: (kind: SpotKind, steps: Int, guide: ObjectIdentifier, path: String?)?
+
+    /// `slot` drawn for the first time: the presses of ⇧Z or ⇧A made for it before, run now, if it is still the picture
+    /// they act on and shows the same file.
+    private func runSpotPressedEarly(_ slot: PictureSlot?) {
+        guard let pressed = spotPressedEarly, let slot, pressed.guide == ObjectIdentifier(slot) else { return }
+        spotPressedEarly = nil
+        guard faceGuide === slot, Self.same(slot.path, pressed.path), slot.drawn != nil, pressed.steps != 0 else {
+            return
+        }
+        zoomToSpot(pressed.kind, by: pressed.steps)
+    }
+
     /// The steps of ⇧Z, ⌥⇧Z or ⇧A pressed since the spots were last gone to, and the guide and the kind they were
     /// pressed for.
     private var facePresses = 0
@@ -667,7 +705,10 @@ final class ViewerPictures {
     /// own spot at the new step; the guide with none zooms in place, another with none goes to the guide's place.
     private func goToSpot(_ kind: SpotKind, by step: Int, in shown: [PictureSlot], found: [[Spot]]) {
         guard let guide = shown.first, let spots = found.first, found.contains(where: { !$0.isEmpty }) else {
-            return faceBeep()
+            return tellNothingToZoomTo(
+                kind == .faces
+                    ? "No faces found"
+                    : PictureSlot.noFocusPoint(knowsCamera: shown.first?.focusKnowsCamera ?? true))
         }
         // A walk of the other kind until now starts over.
         let next = PictureFaces.walk(from: faceWalk?.kind == kind ? faceWalk?.step : nil, by: step)
@@ -1396,7 +1437,10 @@ final class ViewerPictures {
         slot.onUserMove = { [weak self, weak slot] before, began, inverts in
             self?.userMoved(slot, before: before, began: began, inverts: inverts)
         }
-        slot.onFirstDrawn = { [weak self, weak slot] in self?.severalPictureDrawn(slot) }
+        slot.onFirstDrawn = { [weak self, weak slot] in
+            self?.severalPictureDrawn(slot)
+            self?.runSpotPressedEarly(slot)
+        }
         // A click makes the picture the lead, and a double-click zooms it too; a drag moves it, zoomed. A click on the ✕ is the ✕'s
         // alone, so taking a picture out never also leads with the one that slides into its place.
         listenForClicks(on: panel)

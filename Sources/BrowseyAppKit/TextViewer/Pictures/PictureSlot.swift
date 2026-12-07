@@ -1399,7 +1399,7 @@ final class PictureSlot {
     /// The focus areas being read for the picture shown (`shows`): a ⇧A pressed again meanwhile waits for them.
     private var focusReading: (shows: Int, task: Task<FocusReading, Never>)?
     /// Whether the reader knows where the file's camera records its focus point (`FocusReading.knowsCamera`).
-    private var focusKnowsCamera = false
+    private(set) var focusKnowsCamera = false
 
     /// The areas the camera focused on, as the file records them, read the first time they are asked for (Focus Point
     /// turned on, ⇧A) and kept with the file: none before the picture is drawn, or where the file says nothing of it.
@@ -1495,7 +1495,13 @@ final class PictureSlot {
     /// or, for a camera the reader doesn't know (a Nikon, a Fuji, a Canon CR3), that its point wasn't read.
     var focusNote: String? {
         guard tools.focusPoint, drawn != nil, focusAreas?.isEmpty == true else { return nil }
-        return focusKnowsCamera ? "No focus point recorded" : "Focus point not read for this camera"
+        return Self.noFocusPoint(knowsCamera: focusKnowsCamera)
+    }
+
+    /// What is said of a file with no focus point: that it records none, or that its camera's isn't read. The status
+    /// bar's words, and ⇧A's notification's.
+    static func noFocusPoint(knowsCamera: Bool) -> String {
+        knowsCamera ? "No focus point recorded" : "Focus point not read for this camera"
     }
 
     /// The focus areas drawn over the picture while Focus Point is on, read first where they aren't yet, only while

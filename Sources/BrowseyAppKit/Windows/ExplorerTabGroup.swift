@@ -612,8 +612,11 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func mergeAllWindows(into tab: MainWindowController) {
         guard !isBlocked, tab.loaded, let host else { return }
         addTabs(host.controller.mergeInto(windowID, tabCount: min(tabs.count, AppPreferenceLimits.openTabsLimit)))
-        // A window left where it is for a file edited and not saved: a beep says something wasn't merged.
-        if MainWindowController.tabsWithUnsavedFiles(in: nil).contains(where: { $0.group !== self }) { NSSound.beep() }
+        // Windows left where they are for files edited and not saved: a notification says how many weren't merged.
+        let left = Set(
+            MainWindowController.tabsWithUnsavedFiles(in: nil).compactMap(\.group).filter { $0 !== self }
+                .map(ObjectIdentifier.init))
+        if !left.isEmpty { host.tellNotMerged(windows: left.count, in: tab.window) }
     }
 
     /// What it says when Merge All Windows asks for its tabs: busy while something is open in it, a file is edited in

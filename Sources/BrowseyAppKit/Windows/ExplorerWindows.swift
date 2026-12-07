@@ -73,6 +73,8 @@ enum WindowNotice: Equatable {
     case tabLimit
     /// A tab view applied with folders that are gone.
     case tabViewFoldersGone(panes: Int)
+    /// Merge All Windows left windows where they are, for files edited in them and not saved.
+    case notMergedForUnsavedFiles(windows: Int)
 
     var title: String {
         switch self {
@@ -81,6 +83,10 @@ enum WindowNotice: Equatable {
             panes == 1
                 ? "The tab view\u{2019}s folder is gone: the pane shows the folder above it"
                 : "The tab view\u{2019}s folders are gone: the panes show the folders above them"
+        case .notMergedForUnsavedFiles(let windows):
+            windows == 1
+                ? "A window with a file not saved wasn\u{2019}t merged"
+                : "\(FormatLocale.count(windows)) windows with files not saved weren\u{2019}t merged"
         }
     }
 }
@@ -425,6 +431,13 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     func tellTabLimit(in window: NSWindow?) {
         guard store.preferences().notificationsEnabled else { return }
         showNotice(.tabLimit, window)
+    }
+
+    /// Merge All Windows left `windows` windows where they are, for their files not saved: a notification says so,
+    /// or a beep with notifications off, as there is no other sign that some weren't merged.
+    func tellNotMerged(windows: Int, in window: NSWindow?) {
+        guard store.preferences().notificationsEnabled else { return beep() }
+        showNotice(.notMergedForUnsavedFiles(windows: windows), window)
     }
 
     // MARK: What the windows tell it

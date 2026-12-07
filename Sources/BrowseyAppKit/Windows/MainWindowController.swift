@@ -2484,7 +2484,11 @@ extension MainWindowController: ExplorerWindowHandle {
         case .increaseSize, .decreaseSize, .resetSize, .zoomToFit:
             // A file the pane shows zooms; the folder's view isn't on screen.
             if activePane.viewer != nil {
-                if let zoom = ViewerZoom(command), commandViewer?.zoom(zoom) != true { NSSound.beep() }
+                // At the largest or smallest zoom: a beep at the press, not one at every repeat of a key held.
+                if let zoom = ViewerZoom(command), commandViewer?.zoom(zoom) != true, !Self.isKeyRepeat(currentEvent())
+                {
+                    NSSound.beep()
+                }
             } else if let change = ViewSize.Change(command) {
                 content.stepViewSize(change)
             }

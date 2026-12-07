@@ -179,7 +179,8 @@ final class ViewerPDFView: PDFView {
     }
 
     /// The page after or before the one shown, while the page is no wider than the pane: wider, ← and → move it sideways
-    /// as they would. False when they are left to the view.
+    /// as they would. At the first page or the last it stops quietly, as a list's arrows stop at its ends. False when
+    /// they are left to the view.
     func stepPage(forward: Bool) -> Bool {
         guard let scrollView = documentView?.enclosingScrollView, let document = scrollView.documentView else {
             return false
@@ -187,8 +188,6 @@ final class ViewerPDFView: PDFView {
         if document.frame.width > scrollView.contentView.bounds.width + 1 { return false }
         if forward ? canGoToNextPage : canGoToPreviousPage {
             _ = forward ? goToNextPage(nil) : goToPreviousPage(nil)
-        } else {
-            NSSound.beep()
         }
         return true
     }
