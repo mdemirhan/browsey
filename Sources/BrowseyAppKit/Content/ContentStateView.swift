@@ -87,10 +87,14 @@ final class ContentStateView: NSView {
         let strong = TextStyle(
             font: ThemeFonts.sans(type.body, .bold), color: { primary ?? $0.palette.textPrimary })
         let plain = TextStyle(font: ThemeFonts.sans(type.body), color: { secondary ?? $0.palette.textSecondary })
-        let quiet = TextStyle(font: ThemeFonts.sans(type.callout), color: { secondary ?? $0.palette.textSecondary })
+        // The lines in place of the items, not in a card, are centered in the pane and wrap in a narrow one, each line
+        // centered: a pane of 280 is narrower than a line that says how to get the items back.
+        let quiet = TextStyle(
+            font: ThemeFonts.sans(type.callout), color: { secondary ?? $0.palette.textSecondary }, alignment: .center)
         // The empty state's title: the body size in the primary color, at a weight of 500.
         let emptyTitle = TextStyle(
-            font: ThemeFonts.sans(type.body, .medium), color: { primary ?? $0.palette.textPrimary })
+            font: ThemeFonts.sans(type.body, .medium), color: { primary ?? $0.palette.textPrimary },
+            alignment: .center)
         let border = light(0.2)
         func text(_ string: String, _ style: TextStyle, id: String, wrapping: Bool = false) -> ThemedText {
             let made = ThemedText(string, style: style, wrapping: wrapping)
@@ -125,7 +129,7 @@ final class ContentStateView: NSView {
         case .empty(let string):
             card.isHidden = false
             card.borderColor = nil
-            line = text(string, quiet, id: "content.state.empty")
+            line = text(string, quiet, id: "content.state.empty", wrapping: true)
         case .search(let state):
             card.isHidden = false
             switch state {
@@ -138,15 +142,15 @@ final class ContentStateView: NSView {
                 message = text(failure, plain, id: "content.state.message", wrapping: true)
             case .incompletePattern, .filteredOut, .noMatches:
                 card.borderColor = nil
-                title = text(state.title, emptyTitle, id: "emptyState.title")
-                line = text(state.message ?? "", quiet, id: "content.state.empty")
+                title = text(state.title, emptyTitle, id: "emptyState.title", wrapping: true)
+                line = text(state.message ?? "", quiet, id: "content.state.empty", wrapping: true)
             }
         case .noMatches(let query):
             card.isHidden = false
             card.borderColor = nil
             // The title over the message.
-            title = text(ContentStateText.noMatches(query: query), emptyTitle, id: "emptyState.title")
-            line = text(ContentStateText.noMatchesMessage, quiet, id: "content.state.empty")
+            title = text(ContentStateText.noMatches(query: query), emptyTitle, id: "emptyState.title", wrapping: true)
+            line = text(ContentStateText.noMatchesMessage, quiet, id: "content.state.empty", wrapping: true)
             if onSearchSubfolders != nil {
                 let push = SystemButton(title: ContentStateText.searchSubfolders, theme: theme)
                 push.target = self
@@ -158,8 +162,12 @@ final class ContentStateView: NSView {
         case .filtersMatchNothing(let folder, let hidden, let hideKey):
             card.isHidden = false
             card.borderColor = nil
-            title = text(ContentStateText.filtersMatchNothing(folder: folder), emptyTitle, id: "emptyState.title")
-            line = text(ContentStateText.filtersHide(hidden, hideKey: hideKey), quiet, id: "content.state.empty")
+            title = text(
+                ContentStateText.filtersMatchNothing(folder: folder), emptyTitle, id: "emptyState.title", wrapping: true
+            )
+            line = text(
+                ContentStateText.filtersHide(hidden, hideKey: hideKey), quiet, id: "content.state.empty", wrapping: true
+            )
         }
         // The buttons are the system's, drawn in the dark look over grey and black as the viewer's card is: the
         // light look's dark title and pale bezel vanish over black.
@@ -196,7 +204,7 @@ final class ContentStateView: NSView {
         let gap = CGFloat(stateLayout.gap)
         var parts: [(NSView, CGFloat, CGFloat)] = []
         for part in [title, line] {
-            if let part { parts.append((part, min(part.naturalWidth, inner), part.height(forWidth: inner))) }
+            if let part { parts.append(Self.centered(part, within: inner)) }
         }
         var total = parts.reduce(0) { $0 + $1.2 } + CGFloat(max(0, parts.count - 1)) * gap
         if searchButton != nil { total += gap + CGFloat(stateLayout.actionsTopMargin) + SystemButton.height }
@@ -250,6 +258,13 @@ final class ContentStateView: NSView {
         return y
     }
 
+    /// A line of a state that isn't a card, with its width and height: as wide as its text, or wrapped to `inner` when
+    /// the text is wider, each line centered.
+    private static func centered(_ part: ThemedText, within inner: CGFloat) -> (NSView, CGFloat, CGFloat) {
+        let width = min(part.naturalWidth, inner)
+        return (part, width, part.height(forWidth: width))
+    }
+
     /// One quiet line, centered in the pane's height less 24.
     private func layoutQuiet(width: CGFloat) {
         let areaHeight = max(0, bounds.height - CGFloat(stateLayout.emptyHeightReduction))
@@ -257,7 +272,7 @@ final class ContentStateView: NSView {
         var parts: [(NSView, CGFloat, CGFloat)] = []
         let inner = max(0, width - 2 * CGFloat(stateLayout.emptyPaddingHorizontal))
         for part in [title, line, message] {
-            if let part { parts.append((part, min(part.naturalWidth, inner), part.height(forWidth: inner))) }
+            if let part { parts.append(Self.centered(part, within: inner)) }
         }
         let gap = CGFloat(stateLayout.gap)
         let total = parts.reduce(0) { $0 + $1.2 } + CGFloat(max(0, parts.count - 1)) * gap
