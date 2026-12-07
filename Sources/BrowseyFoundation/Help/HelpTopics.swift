@@ -957,7 +957,8 @@ extension HelpContent {
                         HelpRow(
                             label: "Rename",
                             description:
-                                "{renameSelection} renames the selected item. Settings → Files can make Return rename."),
+                                "{renameSelection} renames the selected item, as Return does too. Settings → Files → Opening Files can make Return show it in the Viewer instead."
+                        ),
                         HelpRow(
                             label: "Several at once",
                             description:
