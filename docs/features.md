@@ -198,6 +198,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Convert Images**: batch-convert selected images to JPEG, HEIC, PNG, TIFF, or AVIF, at Actual Size or scaled down (longest side, percentage, or custom width and height — never upscaled), with options to keep or strip metadata and GPS location.
   Converted copies are saved beside the originals or into another folder you choose (numbered if needed), never modifying the originals;
   transparent images converted to JPEG receive a white background, and animated images export their first frame.
+  Several images are converted at once, so a large batch finishes several times sooner.
 - **Cancelable and undoable**: compression, extraction, and image conversion can all be stopped mid-way and reversed with a single `⌘Z`.
 
 ## Views

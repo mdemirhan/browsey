@@ -344,7 +344,7 @@ private final class Encoded: @unchecked Sendable {
     }
 
     // Stop pressed while the only picture, or the last, is being encoded: nothing is written, and the run is told as
-    // stopped, not as done.
+    // stopped, not as done. The pictures before it, encoded beside it, are made first.
     @Test(arguments: [1, 3]) func stoppingWhileTheLastPictureIsEncodedWritesNothingOfIt(count: Int) async throws {
         let fileSystem = TestLocalFileSystem.stub()
         let coordinator = WriteCoordinator.local(fileSystem)
@@ -357,6 +357,8 @@ private final class Encoded: @unchecked Sendable {
             paths: paths, options: ImageConversionOptions(), window: window,
             encode: { path, _ in
                 if path == last {
+                    // Once the pictures before it have their names.
+                    try NativeTestFiles.waitUntil { fileSystem.calls.renameExclusive.count == count - 1 }
                     encoding.signal()
                     gate.wait()
                 }
@@ -373,6 +375,173 @@ private final class Encoded: @unchecked Sendable {
         #expect(items.last?.sourcePath == last)
         #expect(items.last?.status != .completed)
         #expect(items.last?.destinationPath == nil)
+        #expect(fileSystem.calls.writeNewFile.count == count - 1)
         await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // Four pictures are encoded at once, two when the new files are AVIF, whose encoder already works on several
+    // threads: never more, and as many as that while enough are left.
+    @Test(arguments: [(ImageFormat.jpeg, 4), (.heic, 4), (.png, 4), (.tiff, 4), (.avif, 2)])
+    func picturesAreEncodedFourAtOnceAndAVIFTwo(format: ImageFormat, most: Int) async throws {
+        let fileSystem = TestLocalFileSystem.stub()
+        let coordinator = WriteCoordinator.local(fileSystem)
+        let window = TestWindow()
+        let inFlight = InFlight()
+        let paths = (0..<10).map { "/Users/demo/\($0).png" }
+        let handle = try await coordinator.convertImages(
+            paths: paths, options: ImageConversionOptions(format: format), window: window,
+            encode: { _, _ in
+                inFlight.enter()
+                defer { inFlight.leave() }
+                // Long enough for the others to begin beside it.
+                usleep(30_000)
+                return Data([1])
+            })
+        let end = await window.ended(handle.operationId)
+        #expect(end.status == .completed)
+        #expect(inFlight.most == most)
+        #expect(WriteCoordinator.picturesAtOnce(format) == most)
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // Whichever picture is encoded first, each is placed in the selection's order: the results, the names taken and
+    // the progress go as one at a time would have them. Here the first is the slowest.
+    @Test func theSelectionsOrderIsKeptWhicheverIsEncodedFirst() async throws {
+        let fileSystem = TestLocalFileSystem.stub()
+        let coordinator = WriteCoordinator.local(fileSystem)
+        let window = TestWindow()
+        let paths = (0..<7).map { "/Users/demo/\($0).png" }
+        let handle = try await coordinator.convertImages(
+            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            encode: { path, _ in
+                // The earlier in the selection, the longer it takes.
+                let place = paths.firstIndex(of: path) ?? 0
+                usleep(UInt32((paths.count - place) * 15_000))
+                return Data([1])
+            })
+        let end = await window.ended(handle.operationId)
+        let made = paths.map { $0.replacingOccurrences(of: ".png", with: ".jpg") }
+        #expect(end.status == .completed)
+        let items = try #require(end.result?.items)
+        #expect(items.map(\.sourcePath) == paths.map(Optional.some))
+        #expect(items.map(\.destinationPath) == made.map(Optional.some))
+        #expect(fileSystem.calls.renameExclusive.map(\.1) == made)
+        #expect(fileSystem.calls.writeNewFile.count == paths.count)
+        // Progress never goes back, and counts each picture made.
+        let counts = window.progress.filter { $0.operationId == handle.operationId }.map(\.completedItemCount)
+        #expect(counts == counts.sorted())
+        #expect(end.completedItemCount == paths.count)
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // Pictures of one name in several formats, all to HEIC: numbered in the selection's order, as one at a time
+    // would, though the first takes longest; one Undo takes them all to the Trash.
+    @Test func namesThatCollideAreNumberedInTheSelectionsOrder() async throws {
+        try await withUndoFolder { root, trashDir in
+            let names = ["a.png", "a.jpg", "a.tiff", "a.gif"]
+            for name in names { try Self.picture("\(root)/\(name)") }
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let first = "\(root)/a.png"
+            let end = try await t.finish(
+                t.coordinator.convertImages(
+                    paths: names.map { "\(root)/\($0)" }, options: ImageConversionOptions(format: .heic),
+                    window: t.window,
+                    encode: { path, options in
+                        if path == first { usleep(200_000) }
+                        return try ImageConverter.convert(path, options)
+                    }))
+            #expect(end.status == .completed)
+            #expect(
+                end.result?.items.map(\.destinationPath)
+                    == ["\(root)/a.heic", "\(root)/a 2.heic", "\(root)/a 3.heic", "\(root)/a 4.heic"])
+            #expect(t.history.menu().undo == "Convert 4 Images")
+            try await t.undo()
+            #expect(try Self.names(root) == names.sorted())
+            await t.shutDown()
+        }
+    }
+
+    // A picture that fails among others encoded beside it keeps none of them from being made, and is told in its
+    // place.
+    @Test func aPictureThatFailsAmongOthersEncodedBesideItKeepsNoneFromIt() async throws {
+        let fileSystem = TestLocalFileSystem.stub()
+        let coordinator = WriteCoordinator.local(fileSystem)
+        let window = TestWindow()
+        let paths = (0..<6).map { "/Users/demo/\($0).png" }
+        let failing = paths[2]
+        let handle = try await coordinator.convertImages(
+            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            encode: { path, _ in
+                usleep(10_000)
+                if path == failing { throw ImageConverter.Failure.notAnImage }
+                return Data([1])
+            })
+        let end = await window.ended(handle.operationId)
+        #expect(end.status == .partial)
+        #expect(
+            end.result?.items.map(\.status) == [.completed, .completed, .failed, .completed, .completed, .completed])
+        #expect(end.result?.error == ConvertImagesText.notAnImage)
+        #expect(end.result?.items[2].destinationPath == nil)
+        #expect(fileSystem.calls.writeNewFile.count == 5)
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // Stop pressed while four pictures are encoded: those already made stay, those being encoded write nothing and
+    // are told as not reached, as one at a time tells its one, and those not begun aren't begun.
+    @Test func stoppingWhileSeveralAreEncodedWritesNothingOfThemAndBeginsNoMore() async throws {
+        let fileSystem = TestLocalFileSystem.stub()
+        let coordinator = WriteCoordinator.local(fileSystem)
+        let window = TestWindow()
+        let paths = (0..<8).map { "/Users/demo/\($0).png" }
+        let quick = Set(paths.prefix(2))
+        let begun = Encoded()
+        let started = DispatchSemaphore(value: 0)
+        let gate = DispatchSemaphore(value: 0)
+        let handle = try await coordinator.convertImages(
+            paths: paths, options: ImageConversionOptions(format: .jpeg), window: window,
+            encode: { path, _ in
+                begun.add(path)
+                // The first two are made at once; the next four wait for the gate.
+                guard !quick.contains(path) else { return Data([1]) }
+                started.signal()
+                gate.wait()
+                return Data([1])
+            })
+        // The first two made, and four more being encoded.
+        await BlockingWork.run {
+            for _ in 0..<4 { started.wait() }
+            try? NativeTestFiles.waitUntil { fileSystem.calls.renameExclusive.count == 2 }
+        }
+        _ = coordinator.cancel(handle.operationId, window: window)
+        for _ in 0..<4 { gate.signal() }
+        let end = await window.ended(handle.operationId)
+        #expect(end.status == .partial)
+        let items = try #require(end.result?.items)
+        #expect(items.map(\.sourcePath) == paths.map(Optional.some))
+        #expect(items.map(\.status) == [.completed, .completed] + Array(repeating: .cancelled, count: 6))
+        #expect(Set(begun.paths) == Set(paths.prefix(6)))
+        #expect(fileSystem.calls.writeNewFile.count == 2)
+        #expect(end.result?.error == LocalWriteResults.stoppedMessage(2, ConvertImagesText.stoppedDone))
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+}
+
+/// How many encodings run at once, and the most there were.
+private final class InFlight: @unchecked Sendable {
+    private let lock = NSLock()
+    private var now = 0
+    private var highest = 0
+
+    var most: Int { lock.withLock { highest } }
+
+    func enter() {
+        lock.withLock {
+            now += 1
+            highest = max(highest, now)
+        }
+    }
+
+    func leave() {
+        lock.withLock { now -= 1 }
     }
 }

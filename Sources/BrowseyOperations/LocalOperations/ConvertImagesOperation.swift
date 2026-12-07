@@ -2,12 +2,16 @@ import BrowseyFileSystem
 import BrowseyFoundation
 import Foundation
 
-/// How converting one picture went, on the disk.
-private enum ConvertedImage: Sendable {
+/// How encoding one picture went, off the main thread: its new bytes, or why it has none.
+private enum EncodedImage: Sendable {
+    case encoded(Data)
+    case failed(String)
+}
+
+/// How placing one picture's new bytes went, on the disk.
+private enum PlacedImage: Sendable {
     case made(String)
     case failed(String)
-    /// Stop was pressed while the picture was encoded: nothing of it was written.
-    case stopped
 }
 
 extension WriteCoordinator {
@@ -61,56 +65,108 @@ extension WriteCoordinator {
         }
     }
 
+    /// How many pictures are encoded at once (the owner, 2026-12-07): four, and two for AVIF, whose encoder already
+    /// works on several threads, so more of it at once only adds to the memory. Measured on 45 MP photos: four at once
+    /// took a quarter of one's time for JPEG and HEIC, at a few hundred MB more; AVIF at its size gained a fifth.
+    nonisolated static func picturesAtOnce(_ format: ImageFormat) -> Int { format == .avif ? 2 : 4 }
+
     static func executeConvertImages(
         _ paths: [String], _ options: ImageConversionOptions, destination: String? = nil, targetPath: String?,
         _ operation: LocalWriteOperation,
         _ fileSystem: any LocalWriteFileSystem, encode: @escaping ImageEncoder, undoable: @MainActor () -> Bool
     ) async {
         let startedAt = Date()
+        let signal = operation.signal
+        let width = picturesAtOnce(options.format)
+        // What came of each picture, in the selection's order: each is placed (and numbered) once those before it are,
+        // as one at a time would, whichever finishes encoding first.
         var items: [WriteOperationItem] = []
         var completedItemCount = 0
         var cancelled = false
         // One unit per new file, so one that changed since doesn't keep the others from the Trash.
         var units: [UndoUnit] = []
-        for (index, path) in paths.enumerated() {
-            if operation.signal.isStopped {
-                cancelled = true
-                items += LocalWriteResults.notStartedItems(Array(paths[index...]))
-                break
-            }
-            operation.emit(
-                operation.progress(
-                    .running, completedItemCount: completedItemCount, totalItemCount: paths.count,
-                    currentSourcePath: path))
-            // On a queue of its own, never on Swift's cooperative threads: ImageIO's AV1 encoder (AVIF) does its work on
-            // those, so holding one while it waits could leave it none.
-            let signal = operation.signal
-            let folder = destination ?? NodePath.dirname(path)
-            let outcome = await LocalOperations.onDisk {
-                convertOne(path, into: folder, options, fileSystem, encode, signal)
-            }
-            if case .stopped = outcome {
-                cancelled = true
-                items += LocalWriteResults.notStartedItems(Array(paths[index...]))
-                break
-            }
-            switch outcome {
-            case .stopped:
-                break
-            case .failed(let message):
-                items.append(
-                    WriteOperationItem(sourcePath: path, destinationPath: nil, status: .failed, error: message))
-            case .made(let destinationPath):
-                let created = await LocalOperations.onDisk { () -> UndoStep in
-                    .created(
-                        path: destinationPath, id: readItemId({ try fileSystem.lstat($0) }, destinationPath),
-                        stamp: readItemStamp(StampReader(fileSystem), destinationPath))
+        // How many pictures were begun, and those encoded that wait for their turn to be placed, by their place.
+        var begun = 0
+        var waiting: [Int: EncodedImage] = [:]
+        await withTaskGroup(of: (Int, EncodedImage).self) { group in
+            // Begins the next pictures, never more than `width` past the first not yet placed, so no more encoded
+            // files wait in memory than are encoded at once; none once Stop is pressed.
+            @MainActor func beginMore() {
+                while begun < paths.count, begun < items.count + width {
+                    if signal.isStopped {
+                        cancelled = true
+                        return
+                    }
+                    let index = begun
+                    let path = paths[index]
+                    begun += 1
+                    operation.emit(
+                        operation.progress(
+                            .running, completedItemCount: completedItemCount, totalItemCount: paths.count,
+                            currentSourcePath: path))
+                    let folder = destination ?? NodePath.dirname(path)
+                    // On a queue of its own, never on Swift's cooperative threads: ImageIO's AV1 encoder (AVIF) does
+                    // its work on those, so holding one while it waits could leave it none.
+                    group.addTask {
+                        (
+                            index,
+                            await LocalOperations.onDisk { encodeOne(path, into: folder, options, fileSystem, encode) }
+                        )
+                    }
                 }
-                units.append(UndoUnit(steps: [created]))
-                completedItemCount += 1
-                items.append(
-                    WriteOperationItem(sourcePath: path, destinationPath: destinationPath, status: .completed))
             }
+            beginMore()
+            while let (index, encoded) = await group.next() {
+                waiting[index] = encoded
+                while let next = waiting.removeValue(forKey: items.count) {
+                    let path = paths[items.count]
+                    switch next {
+                    case .failed(let message):
+                        items.append(
+                            WriteOperationItem(sourcePath: path, destinationPath: nil, status: .failed, error: message))
+                    case .encoded(let data):
+                        // Encoding can't be ended part way, so a Stop pressed meanwhile is seen as it ends: nothing is
+                        // written once Stop is pressed, and the picture is told as not reached.
+                        if signal.isStopped {
+                            cancelled = true
+                            items += LocalWriteResults.notStartedItems([path])
+                            continue
+                        }
+                        let folder = destination ?? NodePath.dirname(path)
+                        let placed = await LocalOperations.onDisk {
+                            placeOne(data, from: path, into: folder, options, fileSystem)
+                        }
+                        switch placed {
+                        case .failed(let message):
+                            items.append(
+                                WriteOperationItem(
+                                    sourcePath: path, destinationPath: nil, status: .failed, error: message))
+                        case .made(let destinationPath):
+                            let created = await LocalOperations.onDisk { () -> UndoStep in
+                                .created(
+                                    path: destinationPath,
+                                    id: readItemId({ try fileSystem.lstat($0) }, destinationPath),
+                                    stamp: readItemStamp(StampReader(fileSystem), destinationPath))
+                            }
+                            units.append(UndoUnit(steps: [created]))
+                            completedItemCount += 1
+                            items.append(
+                                WriteOperationItem(
+                                    sourcePath: path, destinationPath: destinationPath, status: .completed))
+                            operation.emit(
+                                operation.progress(
+                                    .running, completedItemCount: completedItemCount, totalItemCount: paths.count,
+                                    currentSourcePath: path))
+                        }
+                    }
+                }
+                beginMore()
+            }
+        }
+        // The pictures not begun once Stop was pressed.
+        if begun < paths.count {
+            cancelled = true
+            items += LocalWriteResults.notStartedItems(Array(paths[begun...]))
         }
         let failedItemCount = items.filter { $0.status == .failed }.count
         let status = LocalWriteResults.terminalStatus(
@@ -131,29 +187,32 @@ extension WriteCoordinator {
             undoLog: undoLog)
     }
 
-    /// One picture converted, on the disk, into `folder`: filled under a hidden name, then given the first free one of
-    /// its own. A folder that takes no new file says so before the picture is encoded, which can take long for a large
-    /// one.
-    /// Encoding can't be ended part way, so a Stop pressed meanwhile is seen as it ends, before anything is written:
-    /// the last picture of a run, or the only one, can be stopped too.
-    private nonisolated static func convertOne(
+    /// One picture encoded for `folder`. A folder that takes no new file says so before the picture is encoded,
+    /// which can take long for a large one.
+    private nonisolated static func encodeOne(
         _ path: String, into folder: String, _ options: ImageConversionOptions, _ fileSystem: any LocalWriteFileSystem,
-        _ encode: ImageEncoder, _ signal: StopSignal
-    ) -> ConvertedImage {
+        _ encode: ImageEncoder
+    ) -> EncodedImage {
         do {
             try fileSystem.canModifyFolder(folder)
         } catch {
             return .failed(LocalOperations.describeWriteError(error, missing: NodePath.basename(folder)))
         }
-        let data: Data
         do {
-            data = try encode(path, options)
+            return .encoded(try encode(path, options))
         } catch let failure as ImageConverter.Failure {
             return .failed(message(failure, options.format))
         } catch {
             return .failed(LocalOperations.describeWriteError(error, missing: NodePath.basename(path)))
         }
-        if signal.isStopped { return .stopped }
+    }
+
+    /// One picture's new bytes put into `folder`, on the disk: filled under a hidden name, then given the first free
+    /// one of its own.
+    private nonisolated static func placeOne(
+        _ data: Data, from path: String, into folder: String, _ options: ImageConversionOptions,
+        _ fileSystem: any LocalWriteFileSystem
+    ) -> PlacedImage {
         let name = ImageConversion.newName(for: NodePath.basename(path), format: options.format)
         let partial = partialFilePath(for: NodePath.join(folder, name))
         do {

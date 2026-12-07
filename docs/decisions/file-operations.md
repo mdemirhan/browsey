@@ -290,6 +290,14 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   - **Only the system's ImageIO, with no library added**: it reads WebP and JPEG XL but writes neither;
     WebP through libwebp was put off.
     Stop while a picture is encoded writes nothing of it.
+  - **Four pictures are converted at once, two when the new files are AVIF** (the owner, 2026-12-07; replaced one at a time).
+    Measured on eight 45 MP photos: four at once took a quarter of one's time for JPEG and HEIC, at a few hundred MB more at most;
+    AVIF's encoder already works on several threads, so at its own size more at once gained a fifth and only added memory.
+    Everything else is as one at a time had it: each new file is named, numbered and placed in the selection's order, whichever is encoded first, so the results, the names taken and Undo are the same;
+    no more encoded files wait for their turn than are encoded at once;
+    a picture that fails keeps none of the others from it;
+    and Stop begins no more pictures and writes nothing more, those being encoded told as not reached.
+    Eight at once is to be measured on an idle Mac, and looked at again if it is much faster.
 
 ## Tags
 
