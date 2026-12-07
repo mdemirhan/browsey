@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -109,7 +110,7 @@ extension ExplorerWindowlessTests {
                     id: "zed", label: "Zed", appPath: "/Applications/Zed.app", appName: "Zed", always: true),
                 kind: OpenWithKind(contentType: "public.plain-text", name: "Plain Text Document", isFolder: false))
             #expect(await waitUntil { !notices.asked.isEmpty })
-            try await Task.sleep(for: .milliseconds(25))
+            await drainMainQueue()
             #expect(changed.isEmpty)
             #expect(spy.all.isEmpty)
             #expect(notices.shown.isEmpty)

@@ -665,7 +665,7 @@ extension ExplorerWindowlessTests {
             // them.
             for modifiers: NSEvent.ModifierFlags in [.command, [.command, .shift]] {
                 try press("z", modifiers, in: tab, menu: menu)
-                try? await Task.sleep(for: .milliseconds(25))
+                await drainMainQueue()
                 #expect(tab.frontAlert == nil)
             }
             await harness.close()
@@ -709,7 +709,7 @@ extension ExplorerWindowlessTests {
             try select(["Alpha", "Beta"], tab)
             menu.report()
             try press("e", .command, in: tab, menu: menu)
-            try? await Task.sleep(for: .milliseconds(25))
+            await drainMainQueue()
             #expect(tab.frontAlert == nil)
             #expect(spy.all.isEmpty)
             await harness.close()
@@ -773,7 +773,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.focusTreePane)
             menu.report()
             try press("Backspace", .command, in: tab, menu: menu)
-            try? await Task.sleep(for: .milliseconds(25))
+            await drainMainQueue()
             #expect(tab.frontAlert == nil)
             await harness.close()
         }

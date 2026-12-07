@@ -1,3 +1,4 @@
+import BrowseyTestSupport
 // The rules of the Go To box without its views: mode, rows, selection, keys, label, hint, empty texts, submit, and
 // when completions are asked for
 import Foundation
@@ -457,14 +458,16 @@ struct PathCompletionRequestsTests {
         requests.setValue("/Users", requests: true)
         timers.advance(0.35)
         requests.setValue("docs", requests: false)
+        // The answer is looked at in the turn it comes in: by now it was dropped.
         #expect(await settle { asked.count == 2 })
-        try? await Task.sleep(for: .milliseconds(20))
+        await drainMainQueue()
         #expect(heard.count == 1)
         // A closed box hears nothing.
         requests.setValue("/a", requests: true)
         timers.advance(0.35)
         requests.setOpen(false)
-        try? await Task.sleep(for: .milliseconds(20))
+        #expect(await settle { asked.count == 3 })
+        await drainMainQueue()
         #expect(heard.count == 1)
     }
 

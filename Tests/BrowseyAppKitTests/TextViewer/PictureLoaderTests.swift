@@ -179,7 +179,9 @@ private final class HeldWork: @unchecked Sendable {
         let loader = PictureLoader(pressure: MemoryPressure())
         loader.load(one.path, wants: wants(rendered: false), ahead: false)
         let embedded = try #require(await loaded(loader, one.path) { $0.embeddedTried })
-        try await Task.sleep(for: .milliseconds(300))
+        // Nothing more to do, the rendering not asked for: a rendering begun would be counted here until it ended.
+        #expect(await waitUntil { loader.workCount == 0 })
+        await drainMainQueue()
         #expect(embedded.embedded != nil && loader.versions(of: one.path)?.renderTried == false)
         loader.load(two.path, wants: wants(embedded: false), ahead: false)
         let raw = try #require(await loaded(loader, two.path) { $0.renderTried })
@@ -668,7 +670,7 @@ private final class HeldWork: @unchecked Sendable {
         loader.forget("/ahead.jpg")
         held.open()
         #expect(await waitUntil { loader.workCount == 0 })
-        try await Task.sleep(for: .milliseconds(100))
+        await drainMainQueue()
         #expect(calls.begun.count == 1 && loader.versions(of: "/ahead.jpg") == nil)
     }
 

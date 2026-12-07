@@ -195,7 +195,7 @@ private final class Steps: @unchecked Sendable {
             memoryLimit: 64 << 20, pressure: MemoryPressure(), work: try work(side: 800, steps: steps))
         show("/a.jpg", on: loader, wants(whole: true))
         #expect(await waitUntil { loader.versions(of: "/a.jpg")?.rendered != nil && loader.workCount == 0 })
-        try await Task.sleep(for: .milliseconds(100))
+        await drainMainQueue()
         #expect(steps.count("/a.jpg", .whole) == 0 && loader.keptWhole(of: "/a.jpg") == nil)
     }
 
@@ -207,7 +207,7 @@ private final class Steps: @unchecked Sendable {
             memoryLimit: 64 << 20, pressure: MemoryPressure(), work: try work(side: 800, steps: steps))
         loader.load("/a.jpg", wants: wants(whole: true, now: true), ahead: true)
         #expect(await waitUntil { loader.versions(of: "/a.jpg")?.rendered != nil && loader.workCount == 0 })
-        try await Task.sleep(for: .milliseconds(100))
+        await drainMainQueue()
         #expect(steps.count("/a.jpg", .whole) == 0)
 
         let token = show("/a.jpg", on: loader, wants(whole: true, now: true))
@@ -302,7 +302,8 @@ private final class Steps: @unchecked Sendable {
         loader.load("/3.dng", wants: wants(), ahead: true)
         for made in 1...paths.count {
             #expect(await waitUntil { steps.count(.whole) == made })
-            try await Task.sleep(for: .milliseconds(100))
+            // What the loader would begin beside it, it begins as the whole begins or on the main thread after.
+            await drainMainQueue()
             // Held back: the one turn is its.
             #expect(steps.count(.whole) == made && steps.count("/3.dng", .render) == 0)
             gate.open()
@@ -408,7 +409,7 @@ private final class Steps: @unchecked Sendable {
         loader.stopListening("/b.dng", b)
         renders.open()
         #expect(await waitUntil { loader.workCount == 0 })
-        try await Task.sleep(for: .milliseconds(100))
+        await drainMainQueue()
         #expect(steps.count("/b.dng", .whole) == 0 && loader.keptWhole(of: "/b.dng") == nil)
         loader.stopListening("/a.dng", a)
     }
@@ -451,7 +452,7 @@ private final class Steps: @unchecked Sendable {
         loader.forget("/a.jpg")
         gate.open()
         #expect(await waitUntil { loader.workCount == 0 && steps.count("/a.jpg", .first) == 2 })
-        try await Task.sleep(for: .milliseconds(100))
+        await drainMainQueue()
         #expect(steps.count("/a.jpg", .whole) == 1 && loader.keptWhole(of: "/a.jpg") == nil)
     }
 
@@ -493,7 +494,7 @@ private final class Steps: @unchecked Sendable {
             _ in
         }
         #expect(await waitUntil { loader.versions(of: "/a.jpg")?.rendered != nil && loader.workCount == 0 })
-        try await Task.sleep(for: .milliseconds(100))
+        await drainMainQueue()
         #expect(steps.count("/a.jpg", .whole) == 0)
         let zoomed = show("/a.jpg", on: loader, wants(whole: true, now: true))
         #expect(await waitUntil { loader.keptWhole(of: "/a.jpg") != nil })

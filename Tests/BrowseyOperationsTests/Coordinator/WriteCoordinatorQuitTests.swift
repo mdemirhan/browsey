@@ -39,7 +39,8 @@ import Testing
             await coordinator.shutDown()
             shutDown = true
         }
-        try await Task.sleep(nanoseconds: 20_000_000)
+        // As far as it goes on its own: quitting waits for the item.
+        await drainMainQueue()
         // Still on the first item: quitting waits for it.
         #expect(!shutDown)
         // Nothing new starts while the app is quitting.
@@ -93,7 +94,7 @@ import Testing
             shutDown = true
         }
         _ = try await Coordinators.waitFor { service.calls.cancelOperation == ["copy-op-1"] ? true : nil }
-        try await Task.sleep(nanoseconds: 10_000_000)
+        await drainMainQueue()
         #expect(!shutDown)
 
         service.emit(Coordinators.event(.cancelled))

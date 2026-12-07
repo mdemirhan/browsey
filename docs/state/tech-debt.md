@@ -67,8 +67,10 @@ Open faults are in [known-issues.md](known-issues.md).
   Moving them onto real temporary folders is about 1,900 lines of test changes, with medium confidence.
   The file-system protocols' members are all required, so every test double implements them all.
 - **Test folder and suite names that no longer match their contents, and duplicate tests of the same behavior.**
-- **About 50 "nothing happened after a fixed sleep" checks (counted 2026-12-07, most in the picture viewer's suites);
-  the goldens that depend on the machine** (`kind-strings.json`, `folder-size-trees.json`, `search-sort.json`);
+- **119 fixed sleeps right before a check, most of them that nothing more happened** (counted 2026-12-07, a sleep whose next line is an `#expect`; 139 before that day).
+  Where the work waited for is all counted (a picture loader with nothing to do, a read that says it came back), the check now waits for that and then for the main queue to run what was queued on it (`drainMainQueue` in the test support), in no fixed time: 20 so far.
+  What is left needs a seam of its own: 45 wait out the viewer's own timers (a picture's rest, the settle after a zoom or a move, Scores' and Live Text's rests), which a clock given to the viewer would replace; 48 give a read on another thread (a folder's listing, the tree, Info, search, a write's end) time to come back, its answer taken or dropped where no count says it has; 12 are the text viewer's and 5 the tests of real windows'; 9 are about time itself (a thread's time budget, a clock that must move, a stall told by its length, a tool that must not start).
+- **The goldens that depend on the machine** (`kind-strings.json`, `folder-size-trees.json`, `search-sort.json`);
   **tests that depend on installed apps, the system appearance or the keyboard layout.**
   A larger piece of work with little payoff per test.
 - **The size of the screenshots in `docs/screenshots`** (about 8 MB).

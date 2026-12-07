@@ -21,6 +21,9 @@ final class LatestRead<Key: Equatable & Sendable, Value: Sendable> {
     var isWaiting: Bool { timer != nil }
     /// Whether something is asked for and not answered.
     var isAsking: Bool { asked != nil }
+    /// How many reads have come back, their answers given or dropped: a test that a late answer was dropped waits for
+    /// it to have come back.
+    private(set) var readsEnded = 0
 
     /// Asks for `key`, read by `read` (blocking work, run off the main thread at `qos`); `answered` gets the answer
     /// if no other ask came after it.
@@ -50,6 +53,7 @@ final class LatestRead<Key: Equatable & Sendable, Value: Sendable> {
                 self.running = cancel
                 Task { @MainActor [weak self] in
                     let value = await read(cancel)
+                    self?.readsEnded += 1
                     guard let self, self.request == current, !cancel.isCancelled else { return }
                     self.running = nil
                     self.asked = nil

@@ -51,7 +51,8 @@ struct LatestReadTests {
         #expect(await waitUntil { answers == ["fast"] })
         gate.signal()
         #expect(await waitUntil { seen.items == ["cancelled"] })
-        try? await Task.sleep(for: .milliseconds(50))
+        // Come back, its answer looked at and dropped.
+        #expect(await waitUntil { read.readsEnded == 2 })
         #expect(answers == ["fast"])
     }
 

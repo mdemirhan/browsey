@@ -279,7 +279,9 @@ import Testing
         var again: [PictureVersions] = []
         let back = loader.load("/a.dng", wants: wants(.none), ahead: false) { again.append($0) }
         #expect(again.first?.rendered?.image === before && again.first?.standsIn == false)
-        try await Task.sleep(for: .milliseconds(100))
+        // A rendering begun would be counted until it ended.
+        #expect(await waitUntil { loader.workCount == 0 })
+        await drainMainQueue()
         #expect(steps.renders == 2)
         loader.stopListening("/a.dng", back)
     }
@@ -294,7 +296,8 @@ import Testing
         let one = loader.load("/a.dng", wants: wants(.none), ahead: false) { first.append($0) }
         let two = loader.load("/a.dng", wants: wants(Self.auto), ahead: false) { second.append($0) }
         #expect(await waitUntil { first.last?.renderTried == true && second.last?.renderTried == true })
-        try await Task.sleep(for: .milliseconds(200))
+        #expect(await waitUntil { loader.workCount == 0 })
+        await drainMainQueue()
         #expect(steps.renders(RawAdjustments.none) == 1 && steps.renders(Self.auto) == 1, "\(steps.all)")
         #expect(first.last?.rendered?.image !== second.last?.rendered?.image)
         loader.stopListening("/a.dng", one)

@@ -1,5 +1,6 @@
 import AppKit
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -112,7 +113,7 @@ extension ExplorerWindowlessTests {
             #expect(box.selectedRow?.entry.id == "viewAsIcons")
             DialogKeys.press(53, "\u{1b}", in: window)
             #expect(tab.commandPaletteBox == nil)
-            try await Task.sleep(for: .milliseconds(50))
+            await drainMainQueue()
             #expect(tab.viewMode == .details)
             #expect(harness.store.recentCommands().isEmpty)
             await harness.close()
