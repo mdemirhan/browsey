@@ -213,9 +213,10 @@ extension MainWindowController {
             ViewerReadAhead(path: opening.path, file: opening.file, reading: $0, preview: opening.preview)
         }
         opening.enter()
+        // Taken by the viewer with the read, the Preview is the viewer's now; one not taken (the Viewer came up on
+        // another file, stepped to meanwhile) is let go with the opening.
+        if pane.viewerReadAhead?.preview == nil { opening.preview = nil }
         pane.viewerReadAhead = nil
-        // Handed to the viewer with the read: it is the viewer's now, not let go with the opening.
-        opening.preview = nil
         // Let go once the viewer has asked for the file itself, so what was made for it (a whole) is taken, not dropped.
         opening.letGo()
         for followUp in opening.followUps { followUp() }
