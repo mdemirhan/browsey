@@ -26,6 +26,7 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     var mkdirImpl: ((String) throws -> Void)?
     var itemSizeImpl: ((String) throws -> ItemSize)?
     var chmodImpl: ((String, UInt32) throws -> Void)?
+    var openArchiveImpl: ((String) throws -> Int32)?
 
     /// The disk, with a Trash that is the folder `trashDir`.
     init(trashDir: String) {
@@ -115,6 +116,10 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     func itemSize(_ path: String) throws -> ItemSize {
         if let itemSizeImpl = impl(\.itemSizeImpl) { return try itemSizeImpl(path) }
         return try base.itemSize(path)
+    }
+    func openArchive(_ path: String) throws -> Int32 {
+        if let openArchiveImpl = impl(\.openArchiveImpl) { return try openArchiveImpl(path) }
+        return try base.openArchive(path)
     }
 }
 

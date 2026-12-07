@@ -494,6 +494,8 @@ import Testing
         #expect(control.nameEncodingsAsked == 0)
         #expect(try Self.names(folders.out) == ["Café.txt", "日本"])
         #expect(try String(contentsOfFile: "\(folders.out)/日本/ğüş.txt", encoding: .utf8) == "utf-8")
+        // The names were looked through on the archive's own file, and it was read on from where it had come to.
+        #expect(try String(contentsOfFile: "\(folders.out)/Café.txt", encoding: .utf8) == "latin")
 
         // One with such a name is asked about once, however many it has.
         var other = ZipBuilder()
@@ -590,7 +592,10 @@ import Testing
         let extracting = DispatchGroup()
         DispatchQueue.global().async(group: extracting) {
             let result = Result {
-                try NativeArchive.extract(pipe, into: folders.out, rawName: nil, quarantine: true, control: control)
+                let fd = try ArchivePipe.openToRead(pipe)
+                defer { close(fd) }
+                try NativeArchive.extract(
+                    fd, named: pipe, into: folders.out, rawName: nil, quarantine: true, control: control)
             }
             outcome.withLock { $0 = result }
         }
@@ -643,7 +648,126 @@ import Testing
         #expect(!FileManager.default.fileExists(atPath: "\(folders.root)/Box.zip"))
     }
 
+    /// A pipe named as an archive, or reached through a link named as one, is no file: opening it to be read would
+    /// wait for something to write to it, for good, and Stop can't end that wait. It is refused at once, as a device
+    /// is.
+    @Test func aPipeNamedAsAnArchiveIsRefusedWithoutWaitingForIt() throws {
+        let folders = try Folders()
+        defer { folders.directory.remove() }
+        let pipe = "\(folders.root)/pipe.zip"
+        #expect(mkfifo(pipe, 0o644) == 0)
+        try FileManager.default.createSymbolicLink(atPath: "\(folders.root)/link.zip", withDestinationPath: pipe)
+        for path in [pipe, "\(folders.root)/link.zip", "/dev/zero"] {
+            let outcome = Mutex<Result<Void, any Error>?>(nil)
+            let extracting = DispatchGroup()
+            DispatchQueue.global().async(group: extracting) {
+                let result = Result {
+                    try NativeArchive.extract(
+                        path, into: folders.out, rawName: nil, quarantine: true, control: NativeArchive.Control())
+                }
+                outcome.withLock { $0 = result }
+            }
+            // Nothing writes to the pipe: a wait for a writer would never end. One is let in then, so the test
+            // doesn't leave a thread behind.
+            guard extracting.wait(timeout: .now() + 10) == .success else {
+                Issue.record("\(path) was waited on")
+                let writer = open(pipe, O_WRONLY | O_NONBLOCK)
+                if writer >= 0 { close(writer) }
+                extracting.wait()
+                continue
+            }
+            #expect(throws: ArchiveError(.unreadable, archivePath: path)) { try outcome.withLock { $0 }?.get() }
+        }
+        #expect(try Self.names(folders.out).isEmpty)
+    }
+
+    /// Each item gets the Mac metadata the archive keeps for it, and nothing an item before it had: the file it is
+    /// unpacked onto is used again for each, emptied of the last one's attributes and access rules. The first item's
+    /// rule denies writing attributes, which would keep the next items' off if it stayed.
+    @Test func eachItemGetsOnlyItsOwnMacMetadata() throws {
+        let folders = try Folders()
+        defer { folders.directory.remove() }
+        let source = "\(folders.root)/source"
+        try FileManager.default.createDirectory(atPath: source, withIntermediateDirectories: false)
+        let names = ["locked.txt", "tagged.txt", "forked.txt", "plain.txt", "again.txt"]
+        for name in names { try Data(name.utf8).write(to: URL(fileURLWithPath: "\(source)/\(name)")) }
+        ArchiveOperationsTests.setAttribute("\(source)/locked.txt", "com.example.one", "locked")
+        ArchiveOperationsTests.setAttribute("\(source)/tagged.txt", "com.example.two", "tagged")
+        ArchiveOperationsTests.setAttribute("\(source)/forked.txt", "com.apple.ResourceFork", "fork")
+        ArchiveOperationsTests.setAttribute("\(source)/forked.txt", "com.example.three", "forked")
+        ArchiveOperationsTests.setAttribute("\(source)/again.txt", "com.example.one", "again")
+        try ArchiveOperationsTests.run(
+            "/bin/chmod", ["+a", "everyone deny writeextattr,writesecurity,delete", "locked.txt"], in: source)
+        defer { _ = try? ArchiveOperationsTests.run("/bin/chmod", ["-R", "-N", source]) }
+        // A tar keeps its items in the order given, each with its metadata in a "._" file before it.
+        let archive = "\(folders.root)/metadata.tar"
+        try ArchiveOperationsTests.run(
+            "/usr/bin/tar", ["-c", "--acls", "--mac-metadata", "-f", archive] + names, in: source)
+        #expect(try Self.extract(archive, into: folders.out) == 0)
+        func own(_ name: String) -> [String: String] {
+            let path = "\(folders.out)/\(name)"
+            let size = listxattr(path, nil, 0, XATTR_NOFOLLOW)
+            guard size > 0 else { return [:] }
+            var buffer = [UInt8](repeating: 0, count: size)
+            _ = listxattr(path, &buffer, size, XATTR_NOFOLLOW)
+            let listed = buffer.split(separator: 0).map { String(decoding: $0, as: UTF8.self) }
+            // The system's own marks on every new file are no metadata of the archive's.
+            return Dictionary(
+                uniqueKeysWithValues: listed.filter { $0 != "com.apple.provenance" }.map {
+                    ($0, ArchiveOperationsTests.attribute(path, $0) ?? "")
+                })
+        }
+        #expect(own("locked.txt") == ["com.example.one": "locked"])
+        #expect(own("tagged.txt") == ["com.example.two": "tagged"])
+        #expect(own("forked.txt") == ["com.apple.ResourceFork": "fork", "com.example.three": "forked"])
+        #expect(own("plain.txt") == [:])
+        #expect(own("again.txt") == ["com.example.one": "again"])
+        for name in names { #expect(!AccessRuleArchive.hasAccessRules("\(folders.out)/\(name)"), "\(name)") }
+    }
+
     // MARK: Compress
+
+    /// A file that grows while it is compressed goes in at the size it had when it was looked at, as Finder's
+    /// Compress keeps it: what it grew by is neither read on nor counted as done.
+    @Test func aFileThatGrowsWhileItIsCompressedGoesInAtTheSizeItWasSeenAt() throws {
+        let folders = try Folders()
+        defer { folders.directory.remove() }
+        try FileManager.default.createDirectory(atPath: "\(folders.root)/Log", withIntermediateDirectories: false)
+        let log = "\(folders.root)/Log/grow.bin"
+        try ArchivePipe.noise(32 << 20).write(to: URL(fileURLWithPath: log))
+        let writing = Atomic<Bool>(true)
+        let grown = DispatchSemaphore(value: 0)
+        let appending = DispatchGroup()
+        DispatchQueue.global().async(group: appending) {
+            defer { grown.signal() }
+            guard let handle = FileHandle(forWritingAtPath: log) else { return }
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            let piece = ArchivePipe.noise(64 << 10)
+            // Up to a gigabyte, so a compress whose reads don't stop at the size seen keeps finding more to read.
+            for index in 0..<(1 << 14) where writing.load(ordering: .relaxed) {
+                guard (try? handle.write(contentsOf: piece)) != nil else { break }
+                if index == 0 { grown.signal() }
+            }
+        }
+        grown.wait()
+        let control = NativeArchive.Control()
+        let zip = "\(folders.root)/Log.zip"
+        let compressed = Result {
+            try NativeArchive.compressZip(["Log"], in: folders.root, to: zip, control: control)
+        }
+        writing.store(false, ordering: .relaxed)
+        appending.wait()
+        try compressed.get()
+        try ArchiveOperationsTests.run("/usr/bin/unzip", ["-tq", zip])
+        _ = try Self.extract(zip, into: folders.out)
+        let stored = try Data(contentsOf: URL(fileURLWithPath: "\(folders.out)/Log/grow.bin"))
+        let whole = try Data(contentsOf: URL(fileURLWithPath: log))
+        #expect(stored.count >= 32 << 20)
+        #expect(stored.count < whole.count)
+        #expect(stored == whole.prefix(stored.count))
+        #expect(control.done == Int64(stored.count))
+    }
 
     @Test func aFolderGivenWithASlashAtItsEndNamesItsItemsTheSame() throws {
         let folders = try Folders()

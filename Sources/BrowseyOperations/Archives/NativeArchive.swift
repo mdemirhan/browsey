@@ -64,14 +64,52 @@ enum NativeArchive {
         fileprivate var raw: OpaquePointer { pointer }
     }
 
-    /// Takes `archivePath` apart into `folder`, empty and existing. `rawName`: the name a single compressed file is
-    /// written as. Throws `StopError` when stopped, `ArchiveError` for the archive's own trouble, and the disk's
-    /// errors as `NativeError`.
+    /// The archive at `archivePath` open to be read from its start; the caller closes it. Only a file is taken: a
+    /// pipe or a device named as an archive (or reached through a link named as one) is refused as unreadable, and
+    /// never waited on, as opening a pipe to read waits for something to write to it, and Stop can't end that wait.
+    static func open(_ archivePath: String) throws -> Int32 {
+        let fd = Darwin.open(archivePath, O_RDONLY | O_NONBLOCK | O_CLOEXEC)
+        guard fd >= 0 else { throw NativeError.errno(errno, syscall: "open", path: archivePath) }
+        var info = Darwin.stat()
+        if fstat(fd, &info) != 0 {
+            let failure = errno
+            Darwin.close(fd)
+            throw NativeError.errno(failure, syscall: "fstat", path: archivePath)
+        }
+        guard info.st_mode & S_IFMT == S_IFREG else {
+            Darwin.close(fd)
+            throw ArchiveError(.unreadable, archivePath: archivePath)
+        }
+        // A file's reads wait for the disk as any read does.
+        let flags = fcntl(fd, F_GETFL)
+        if flags < 0 || fcntl(fd, F_SETFL, flags & ~O_NONBLOCK) != 0 {
+            let failure = errno
+            Darwin.close(fd)
+            throw NativeError.errno(failure, syscall: "fcntl", path: archivePath)
+        }
+        return fd
+    }
+
+    /// Takes the archive open at `archive` (read from its start, and left open) apart into `folder`, empty and
+    /// existing. `archivePath` names it in errors. `rawName`: the name a single compressed file is written as.
+    /// Throws `StopError` when stopped, `ArchiveError` for the archive's own trouble, and the disk's errors as
+    /// `NativeError`.
+    static func extract(
+        _ archive: Int32, named archivePath: String, into folder: String, rawName: String?, quarantine: Bool,
+        control: Control
+    ) throws {
+        let code = browsey_archive_extract(archive, folder, rawName, quarantine ? 1 : 0, control.raw)
+        try throwIfFailed(code, path: archivePath, syscall: "extract")
+    }
+
+    /// Takes the archive at `archivePath`, which must be a file, apart into `folder`, as `extract(_:named:…)` does.
     static func extract(
         _ archivePath: String, into folder: String, rawName: String?, quarantine: Bool, control: Control
     ) throws {
-        let code = browsey_archive_extract(archivePath, folder, rawName, quarantine ? 1 : 0, control.raw)
-        try throwIfFailed(code, path: archivePath, syscall: "extract")
+        let archive = try open(archivePath)
+        defer { Darwin.close(archive) }
+        try extract(
+            archive, named: archivePath, into: folder, rawName: rawName, quarantine: quarantine, control: control)
     }
 
     /// Makes the zip `zipPath` (which must not exist) of the items `names` of `folder`, as Finder's Compress does.

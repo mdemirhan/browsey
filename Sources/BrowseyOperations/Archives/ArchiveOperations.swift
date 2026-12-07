@@ -1,5 +1,6 @@
 import BrowseyFileSystem
 import BrowseyFoundation
+import Darwin
 import Foundation
 
 // Compress and Extract: write operations of their own, in the write slot, with a progress card, Stop and Undo. What
@@ -127,10 +128,12 @@ extension WriteCoordinator {
         let rawName = kind == .singleFile ? ArchiveNames.extractedName(archiveName) : nil
         // A folder that takes nothing new says so now, not once the whole archive has been taken apart elsewhere.
         try fileSystem.canModifyFolder(folder)
+        let archive = try fileSystem.openArchive(archivePath)
+        defer { Darwin.close(archive) }
         let staging = try Staging(near: folder, fileSystem)
         defer { staging.remove() }
         try NativeArchive.extract(
-            archivePath, into: staging.work, rawName: rawName, quarantine: true, control: control)
+            archive, named: archivePath, into: staging.work, rawName: rawName, quarantine: true, control: control)
         // On a disk that keeps attributes in "._name" files (exFAT, FAT) an item's quarantine is such a file beside
         // it: no second item, and it goes with its item when that is moved.
         let listed = try fileSystem.readdir(staging.work)

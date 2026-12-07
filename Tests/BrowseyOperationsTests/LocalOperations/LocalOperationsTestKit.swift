@@ -134,6 +134,9 @@ final class TestLocalFileSystem: UndoFileSystem, @unchecked Sendable {
         try writeNewFileImpl(path, contents)
     }
 
+    /// The archive as the disk opens it: no test of these doubles extracts one.
+    func openArchive(_ path: String) throws -> Int32 { try NativeArchive.open(path) }
+
     func rm(_ path: String, recursive: Bool, force: Bool) throws {
         record { $0.rm.append((path, recursive, force)) }
         try rmImpl(path, recursive, force)

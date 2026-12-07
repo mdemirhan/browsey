@@ -16,6 +16,14 @@ enum ArchivePipe {
         return data
     }
 
+    /// The pipe `path` opened to be read, as Extract opens a file: it waits for the writer `feed` starts. Extract
+    /// itself refuses a pipe, which is why a test hands it this one.
+    static func openToRead(_ path: String) throws -> Int32 {
+        let fd = open(path, O_RDONLY | O_CLOEXEC)
+        guard fd >= 0 else { throw OperationError("open \(path): \(errno)") }
+        return fd
+    }
+
     /// Makes the pipe `path` and, on another thread, writes `archive` into it once it is opened to be read: its first
     /// `first` bytes, then `between` is run, then `second` bytes more; the rest only once `release` is signalled (30 s
     /// at most), and then it is closed. A write the reader no longer takes ends the writing.

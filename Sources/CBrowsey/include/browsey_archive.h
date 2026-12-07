@@ -62,7 +62,8 @@ int64_t browsey_archive_control_skipped(const browsey_archive_control *control);
 /// returned; it is the control's own.
 const char *browsey_archive_control_failed_path(const browsey_archive_control *control);
 
-/// Takes `archive` apart into `destination`, an empty folder that exists. Names that would reach outside it are
+/// Takes the archive open at `fd` (read from its start, and left open for the caller to close) apart into
+/// `destination`, an empty folder that exists. Names that would reach outside it are
 /// left out; so is `__MACOSX`, and the resource forks and extended attributes it holds are put back on their items.
 /// Permissions lose their setuid, setgid and sticky bits, nothing is replaced, and nothing is written through a
 /// link. A zip with a name that isn't UTF-8 has every name it doesn't mark as UTF-8 read in the encoding the
@@ -82,7 +83,7 @@ const char *browsey_archive_control_failed_path(const browsey_archive_control *c
 /// compressed file (`.gz`, `.bz2`, `.xz` not holding a tar), is the name the file is written as. Returns 0, an errno
 /// (ECANCELED when stopped), or one of the BROWSEY_ARCHIVE_ codes.
 int browsey_archive_extract(
-    const char *archive, const char *destination, const char *raw_name, int quarantine, browsey_archive_control *control);
+    int fd, const char *destination, const char *raw_name, int quarantine, browsey_archive_control *control);
 
 /// Makes the zip `destination` (which must not exist) of the items `names` of the folder `base` (with or without
 /// a slash at its end), as Finder's Compress does: each item's extended attributes and resource fork go into

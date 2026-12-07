@@ -21,6 +21,7 @@
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
+#include <sys/acl.h>
 #include <sys/attr.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
@@ -264,14 +265,18 @@ static int gave_header(int status) { return status == ARCHIVE_OK || status == AR
 /// How many bytes of names are gathered at most to tell their encoding by: thousands of names, and enough.
 enum { NAMES_ROOM = 1 << 16 };
 
-/// The encoding the names of the zip at `archive` are written in, into `charset`: the zip is opened beside the
-/// reader it is being taken apart with and its headers are read through once, the names that aren't UTF-8 gathered
-/// a line each, and the control's detector asked. 0 when every name is UTF-8 (the detector isn't asked then), or
-/// when it can't say.
-static int names_charset(const char *archive, browsey_archive_control *control, char *charset, size_t room) {
-    char *names = malloc(NAMES_ROOM);
-    int fd = names == NULL ? -1 : open(archive, O_RDONLY | O_CLOEXEC);
-    struct archive *reader = fd < 0 ? NULL : new_reader(0);
+/// The encoding the names of the zip open at `fd` (a file) are written in, into `charset`: its headers are read
+/// through once with a reader of their own, the names that aren't UTF-8 gathered a line each, and the control's
+/// detector asked. The file is read where the reader taking the zip apart reads it, so it is the same zip whatever
+/// was put at its path since, and it is left at the place that reader had come to. 1 when the detector named one; 0
+/// when every name is UTF-8 (the detector isn't asked then), or when it can't say; a negative errno when the file
+/// couldn't be put back at that place.
+static int names_charset(int fd, browsey_archive_control *control, char *charset, size_t room) {
+    charset[0] = '\0';
+    off_t place = lseek(fd, 0, SEEK_CUR);
+    if (place < 0) return 0;
+    char *names = lseek(fd, 0, SEEK_SET) == 0 ? malloc(NAMES_ROOM) : NULL;
+    struct archive *reader = names == NULL ? NULL : new_reader(0);
     size_t length = 0;
     if (reader != NULL && archive_read_open_fd(reader, fd, 1 << 16) == ARCHIVE_OK) {
         struct archive_entry *entry;
@@ -286,8 +291,12 @@ static int names_charset(const char *archive, browsey_archive_control *control, 
         }
     }
     if (reader != NULL) archive_read_free(reader);
-    if (fd >= 0) close(fd);
-    charset[0] = '\0';
+    // The reader taking the zip apart reads on from where it was: without that, nothing it reads can be trusted.
+    if (lseek(fd, place, SEEK_SET) != place) {
+        int error = errno != 0 ? errno : EIO;
+        free(names);
+        return -error;
+    }
     int found = 0;
     if (length > 0) {
         atomic_fetch_add(&control->names_asked, 1);
@@ -365,6 +374,12 @@ struct extraction {
     int parent_fd;
     /// A file with no name, for an item's Mac metadata on its way to the item; -1 until one is needed.
     int scratch;
+    /// A file with no name that metadata is unpacked onto, emptied for each item (see emptied_unpacked); -1 until
+    /// one is needed. `baseline` lists the attributes it had when made (`baseline_length` bytes; NULL when none):
+    /// those the system puts on every new file.
+    int unpacked;
+    char *baseline;
+    ssize_t baseline_length;
     /// Room for an item's quarantine read back, one byte longer than the archive's.
     char *quarantine_check;
     /// A folder made on the way to an item refused the archive's quarantine: the extraction fails.
@@ -638,6 +653,77 @@ static void copy_attributes(int from, int to) {
     free(names);
 }
 
+/// The attributes listed on the open file `fd` (their names, each ending in a NUL), into `*names`, malloc'd and NULL
+/// when there are none: their length, or -1 when they can't be read.
+static ssize_t listed_attributes(int fd, char **names) {
+    *names = NULL;
+    // They may change between the look at their length and the read: they are read again then.
+    for (int attempt = 0; attempt < 4; attempt++) {
+        ssize_t size = flistxattr(fd, NULL, 0, 0);
+        if (size <= 0) return size;
+        char *buffer = malloc((size_t)size);
+        if (buffer == NULL) return -1;
+        ssize_t got = flistxattr(fd, buffer, (size_t)size, 0);
+        if (got >= 0) {
+            if (got == 0) {
+                free(buffer);
+                buffer = NULL;
+            }
+            *names = buffer;
+            return got;
+        }
+        free(buffer);
+        if (errno != ERANGE) return -1;
+    }
+    return -1;
+}
+
+/// Takes off the open file `fd` what an unpack put on it: its flags, its permissions, its access rules and every
+/// attribute. Whether it then holds the attributes listed in `baseline` (`baseline_length` bytes) and nothing more,
+/// as when it was made.
+static int emptied(int fd, const char *baseline, ssize_t baseline_length) {
+    if (fchflags(fd, 0) != 0 || fchmod(fd, 0600) != 0) return 0;
+    acl_t none = acl_init(0);
+    if (none == NULL) return 0;
+    int cleared = acl_set_fd(fd, none) == 0;
+    acl_free(none);
+    if (!cleared) return 0;
+    char *names;
+    ssize_t length = listed_attributes(fd, &names);
+    if (length < 0) return 0;
+    // Those the system keeps on every file can't be taken off: they stay as they were when the file was made.
+    for (ssize_t start = 0; start < length;) {
+        const char *name = names + start;
+        start += (ssize_t)strnlen(name, (size_t)(length - start)) + 1;
+        fremovexattr(fd, name, 0);
+    }
+    free(names);
+    length = listed_attributes(fd, &names);
+    int same = length == baseline_length && (length == 0 || memcmp(names, baseline, (size_t)length) == 0);
+    free(names);
+    return same;
+}
+
+/// The extraction's file to unpack an item's Mac metadata onto, holding nothing of the last item's: made once and
+/// emptied for each item, as making a file for each costs more than the rest of the item's metadata. A fresh one
+/// when it can't be emptied whole. -1 when none can be made.
+static int emptied_unpacked(struct extraction *extraction) {
+    if (extraction->unpacked >= 0 && emptied(extraction->unpacked, extraction->baseline, extraction->baseline_length)) {
+        return extraction->unpacked;
+    }
+    if (extraction->unpacked >= 0) close(extraction->unpacked);
+    free(extraction->baseline);
+    extraction->baseline = NULL;
+    extraction->unpacked = scratch_file();
+    if (extraction->unpacked < 0) return -1;
+    extraction->baseline_length = listed_attributes(extraction->unpacked, &extraction->baseline);
+    if (extraction->baseline_length < 0) {
+        close(extraction->unpacked);
+        extraction->unpacked = -1;
+    }
+    return extraction->unpacked;
+}
+
 /// Puts on the open item, just made and still its owner's to write, what the archive keeps for it besides its data:
 /// its extended attributes and its Mac metadata (the resource fork, Finder's information and attributes, which
 /// Finder's zips keep in `__MACOSX` and tars in a `._` file), and last the archive's quarantine, so that none of
@@ -665,12 +751,9 @@ static int dress_item(struct extraction *extraction, int fd, struct archive_entr
             && lseek(scratch, 0, SEEK_SET) == 0) {
             // copyfile puts the access rules it finds on whatever it unpacks onto, asked to or not: it unpacks onto
             // a file of its own, with no name, and only the attributes go on from there.
-            int unpacked = scratch_file();
-            if (unpacked >= 0) {
-                if (fcopyfile(scratch, unpacked, NULL, COPYFILE_UNPACK | COPYFILE_XATTR) == 0) {
-                    copy_attributes(unpacked, fd);
-                }
-                close(unpacked);
+            int unpacked = emptied_unpacked(extraction);
+            if (unpacked >= 0 && fcopyfile(scratch, unpacked, NULL, COPYFILE_UNPACK | COPYFILE_XATTR) == 0) {
+                copy_attributes(unpacked, fd);
             }
         }
     }
@@ -964,24 +1047,15 @@ static int read_quarantine(int fd, char **value, size_t *length) {
 }
 
 int browsey_archive_extract(
-    const char *archive, const char *destination, const char *raw_name, int quarantine, browsey_archive_control *control) {
-    int fd = open(archive, O_RDONLY | O_CLOEXEC);
-    if (fd < 0) return errno;
+    int fd, const char *destination, const char *raw_name, int quarantine, browsey_archive_control *control) {
     struct stat stats;
-    if (fstat(fd, &stats) != 0) {
-        int error = errno;
-        close(fd);
-        return error;
-    }
+    if (fstat(fd, &stats) != 0) return errno;
     if (control != NULL) atomic_store(&control->total, (int64_t)stats.st_size);
 
     char *quarantine_value = NULL;
     size_t quarantine_length = 0;
     int result = quarantine ? read_quarantine(fd, &quarantine_value, &quarantine_length) : 0;
-    if (result != 0) {
-        close(fd);
-        return result;
-    }
+    if (result != 0) return result;
 
     struct extraction extraction;
     memset(&extraction, 0, sizeof(extraction));
@@ -991,6 +1065,7 @@ int browsey_archive_extract(
     extraction.quarantine_length = quarantine_length;
     extraction.parent_fd = -1;
     extraction.scratch = -1;
+    extraction.unpacked = -1;
     if (quarantine_length > 0) extraction.quarantine_check = malloc(quarantine_length + 1);
     extraction.root = open(destination, O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     if (extraction.root < 0 || (quarantine_length > 0 && extraction.quarantine_check == NULL)) {
@@ -998,7 +1073,6 @@ int browsey_archive_extract(
         if (extraction.root >= 0) close(extraction.root);
         free(extraction.quarantine_check);
         free(quarantine_value);
-        close(fd);
         return error;
     }
     // A disk that keeps no extended attributes at all (some network servers) takes the quarantine nowhere: what
@@ -1092,7 +1166,12 @@ int browsey_archive_extract(
                 && (archive_format(reader) & ARCHIVE_FORMAT_BASE_MASK) == ARCHIVE_FORMAT_ZIP && !is_ascii(given)) {
                 charset_asked = 1;
                 char charset[64];
-                if (names_charset(archive, control, charset, sizeof(charset))) {
+                int found = names_charset(fd, control, charset, sizeof(charset));
+                if (found < 0) {
+                    result = -found;
+                    break;
+                }
+                if (found) {
                     archive_read_free(reader);
                     reader = reopened(fd, charset, headers - 1);
                     if (reader == NULL) {
@@ -1154,11 +1233,12 @@ int browsey_archive_extract(
     free(extraction.slots);
     if (extraction.parent_fd >= 0) close(extraction.parent_fd);
     if (extraction.scratch >= 0) close(extraction.scratch);
+    if (extraction.unpacked >= 0) close(extraction.unpacked);
+    free(extraction.baseline);
     free(extraction.quarantine_check);
     free(quarantine_value);
     close(extraction.root);
     if (reader != NULL) archive_read_free(reader);
-    close(fd);
     return result;
 }
 
@@ -1225,7 +1305,9 @@ static int archive_error(struct archive *archive) {
     return error > 0 ? error : EIO;
 }
 
-/// Writes the regular file `source` as the data of the entry just started; ECANCELED when stopped.
+/// Writes the regular file `source` as the data of the entry just started; ECANCELED when stopped. The entry holds
+/// the size the file had when it was looked at: what it grew by since is left out, as the zip takes no more, and
+/// one that shrank is stored as read.
 static int write_file_data(struct archive *writer, const char *source, browsey_archive_control *control) {
     int fd = open(source, O_RDONLY | O_CLOEXEC | O_NOFOLLOW);
     if (fd < 0) return errno;
@@ -1248,11 +1330,14 @@ static int write_file_data(struct archive *writer, const char *source, browsey_a
             break;
         }
         if (count_read == 0) break;
-        if (archive_write_data(writer, buffer, (size_t)count_read) < 0) {
+        la_ssize_t written = archive_write_data(writer, buffer, (size_t)count_read);
+        if (written < 0) {
             result = archive_error(writer);
             break;
         }
-        COUNT(control, done, count_read);
+        COUNT(control, done, written);
+        // The entry is full: the rest of what was read, and what is still to read, are what the file grew by.
+        if (written < count_read) break;
     }
     free(buffer);
     close(fd);

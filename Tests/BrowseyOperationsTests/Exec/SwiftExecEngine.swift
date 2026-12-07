@@ -429,6 +429,10 @@ struct RecordedWriteFileSystem: UndoFileSystem {
         try alive()
         try disk.writeNewFile(path, contents)
     }
+    func openArchive(_ path: String) throws -> Int32 {
+        try alive()
+        return try disk.openArchive(path)
+    }
     func rm(_ path: String, recursive: Bool, force: Bool) throws {
         try alive()
         try disk.rm(path, recursive: recursive, force: force)

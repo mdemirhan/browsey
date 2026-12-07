@@ -16,6 +16,9 @@ public protocol LocalWriteFileSystem: WriteServiceFileSystem {
     func itemSize(_ path: String) throws -> ItemSize
     /// Makes a file at `path` holding `contents`, never over an item there. A file it couldn't fill is removed.
     func writeNewFile(_ path: String, _ contents: Data) throws
+    /// The archive at `path` open to be read from its start, for Extract to take apart; the caller closes it. What
+    /// isn't a file (a pipe or a device named as an archive) is refused at once, never waited on.
+    func openArchive(_ path: String) throws -> Int32
 }
 
 extension NativeWriteFileSystem: LocalWriteFileSystem {
@@ -26,6 +29,8 @@ extension NativeWriteFileSystem: LocalWriteFileSystem {
     }
 
     public func itemSize(_ path: String) throws -> ItemSize { try NativeItemSize.of(path) }
+
+    public func openArchive(_ path: String) throws -> Int32 { try NativeArchive.open(path) }
 
     public func writeNewFile(_ path: String, _ contents: Data) throws {
         let descriptor = Darwin.open(path, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o666)

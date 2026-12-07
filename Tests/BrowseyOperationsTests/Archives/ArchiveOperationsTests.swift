@@ -291,7 +291,7 @@ import Testing
             try ArchivePipe.noise(2_000_000).write(to: URL(fileURLWithPath: "\(source.path)/big.bin"))
             try Self.run("/usr/bin/tar", ["-czf", "\(source.path)/big.tar.gz", "big.bin"], in: source.path)
             let archive = try Data(contentsOf: URL(fileURLWithPath: "\(source.path)/big.tar.gz"))
-            let t = UndoTest(root: root, trashDir: trashDir)
+            let t = UndoTest(root: root, trashDir: trashDir) { $0.openArchiveImpl = ArchivePipe.openToRead }
             let release = DispatchSemaphore(value: 0)
             defer { release.signal() }
             try ArchivePipe.feed(
