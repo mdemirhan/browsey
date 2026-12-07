@@ -473,7 +473,7 @@ for (const page of pages) {
       ? `<a class="next-page" href="${next.out}"><span>Next</span>${next.navTitle ?? next.title} →</a>`
       : "";
   const html = template
-    .replaceAll("{{title}}", escapeHTML(page.layout === "home" ? "Browsey Help" : `${page.title} · Browsey Help`))
+    .replaceAll("{{title}}", escapeHTML(page.layout === "home" ? "Browsey: File & Photo Browser for Mac" : `${page.title} · Browsey Help`))
     .replaceAll("{{heading}}", page.title)
     .replaceAll("{{description}}", escapeHTML(page.description))
     .replaceAll("{{lead}}", page.description)
