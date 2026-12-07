@@ -43,9 +43,16 @@ enum FindColors {
 
 /// Finds in a text view the viewer shows but doesn't edit: Markdown's Preview, or the text Quick Look shows an
 /// OpenDocument text, an RTF or an RTFD file in. The marks are drawn over the text, never put in it.
+///
+/// Every match is counted, but only those in and around the part of the text in view are marked, again as the view is
+/// scrolled or laid out anew. A mark costs the text system more the more marks there are: marking all 250,000 matches
+/// of a letter in a text of a megabyte and a half took a quarter of a second on the main thread on top of finding
+/// them, and each step to the next match another quarter, growing faster than the matches. Marking what is near the
+/// view costs the same whatever the text's length, and a step marks only the match it leaves and the one it shows.
 @MainActor
 final class TextViewFind: ViewerFinding {
     private let textView: () -> NSTextView?
+    /// The matches, in the order they come in the text.
     private var ranges: [NSRange] = []
     private(set) var matchIndex: Int?
     var matchCount: Int { ranges.count }
@@ -53,9 +60,21 @@ final class TextViewFind: ViewerFinding {
     var onFindChange: () -> Void = {}
     /// The view the marks are in, to take them out of even once another is shown.
     private weak var marked: NSTextView?
+    /// The characters whose matches are marked, and the match marked as the one shown, which may lie outside them.
+    private var markedSpan: NSRange?
+    private var markedShown: NSRange?
+    /// The view scrolled, or laid out at another width: the matches now near the view are marked.
+    private var observers: [any NSObjectProtocol] = []
+
+    /// The characters marked on each side of those in view, at least: a scroll within them marks nothing anew.
+    static let marginCharacters = 4_000
 
     init(textView: @escaping () -> NSTextView?) {
         self.textView = textView
+    }
+
+    isolated deinit {
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
     }
 
     func find(_ text: String) {
@@ -74,7 +93,8 @@ final class TextViewFind: ViewerFinding {
         }
         marked = view
         matchIndex = ranges.isEmpty ? nil : 0
-        mark()
+        if !ranges.isEmpty { follow(view) }
+        show()
         onFindChange()
     }
 
@@ -84,26 +104,128 @@ final class TextViewFind: ViewerFinding {
             return
         }
         matchIndex = matchIndex.map { ($0 + (forward ? 1 : -1) + ranges.count) % ranges.count } ?? 0
-        mark()
+        show()
         onFindChange()
     }
 
     func stopFinding() {
-        if let marked { paint(marked, ranges, nil) }
+        for observer in observers { NotificationCenter.default.removeObserver(observer) }
+        observers = []
+        if let marked { unmark(marked) }
         marked = nil
         ranges = []
         matchIndex = nil
     }
 
-    private func mark() {
+    /// The match shown brought into view and marked as the one shown, with the matches around what is in view then.
+    private func show() {
         guard let view = marked else { return }
-        let shown = matchIndex.map { ranges[$0] }
-        paint(view, ranges, FindColors.all)
-        if let shown {
-            paint(view, [shown], FindColors.shown)
-            view.scrollRangeToVisible(shown)
-            view.showFindIndicator(for: shown)
+        if let index = matchIndex, NSMaxRange(ranges[index]) <= (view.string as NSString).length {
+            view.scrollRangeToVisible(ranges[index])
+            view.showFindIndicator(for: ranges[index])
         }
+        markAroundView()
+    }
+
+    /// Marks the matches in and near the characters in view, and the one shown; those marked before away from them
+    /// are let go. Nothing changes while what is in view stays within what is marked, and the one shown is the same.
+    private func markAroundView() {
+        guard let view = marked else { return }
+        let length = (view.string as NSString).length
+        let shown = matchIndex.map { ranges[$0] }.flatMap { NSMaxRange($0) <= length ? $0 : nil }
+        let inView = Self.charactersInView(view, length: length)
+        if let span = markedSpan, let inView, inView.location >= span.location, NSMaxRange(inView) <= NSMaxRange(span) {
+            guard shown != markedShown else { return }
+            // Only the one shown changed: the one before is marked as one of all again where those around it are,
+            // and left unmarked away from them.
+            if let before = markedShown {
+                let among = NSMaxRange(before) > span.location && before.location < NSMaxRange(span)
+                if among, NSMaxRange(before) <= length {
+                    paint(view, [before], FindColors.all)
+                } else {
+                    let within = NSIntersectionRange(before, NSRange(location: 0, length: length))
+                    if within.length > 0 { paint(view, [within], nil) }
+                }
+            }
+            if let shown { paint(view, [shown], FindColors.shown) }
+            markedShown = shown
+            return
+        }
+        // Not laid out in a window yet: the characters around the match shown, or at the start.
+        let around = inView ?? NSRange(location: shown?.location ?? 0, length: 0)
+        let margin = max(around.length, Self.marginCharacters)
+        let start = max(0, around.location - margin)
+        let span = NSRange(location: start, length: min(length, NSMaxRange(around) + margin) - start)
+        unmark(view)
+        let first = Self.firstIndex(in: ranges) { NSMaxRange($0) > span.location }
+        let end = Self.firstIndex(in: ranges) { $0.location >= NSMaxRange(span) }
+        if first < end {
+            paint(view, ranges[first..<end].filter { NSMaxRange($0) <= length }, FindColors.all)
+        }
+        if let shown { paint(view, [shown], FindColors.shown) }
+        markedSpan = span
+        markedShown = shown
+    }
+
+    /// The marks made go: those in the span marked at once, and the one shown where it lay outside it.
+    private func unmark(_ view: NSTextView) {
+        let length = (view.string as NSString).length
+        let whole = NSRange(location: 0, length: length)
+        for range in [markedSpan, markedShown].compactMap({ $0 }) {
+            let within = NSIntersectionRange(range, whole)
+            if within.length > 0 { paint(view, [within], nil) }
+        }
+        markedSpan = nil
+        markedShown = nil
+    }
+
+    /// The view's scrolls and changes of size mark the matches that come into view.
+    private func follow(_ view: NSTextView) {
+        let center = NotificationCenter.default
+        let changed: @Sendable (Notification) -> Void = { [weak self] _ in
+            MainActor.assumeIsolated { self?.markAroundView() }
+        }
+        if let clip = view.enclosingScrollView?.contentView {
+            clip.postsBoundsChangedNotifications = true
+            observers.append(
+                center.addObserver(
+                    forName: NSView.boundsDidChangeNotification, object: clip, queue: nil, using: changed))
+        }
+        view.postsFrameChangedNotifications = true
+        observers.append(
+            center.addObserver(forName: NSView.frameDidChangeNotification, object: view, queue: nil, using: changed))
+    }
+
+    /// The characters `view` shows now, nil when it shows none: not in a window, or not laid out yet. A view of the
+    /// newer text system is never asked for its layout manager, which would turn it into one of the older.
+    static func charactersInView(_ view: NSTextView, length: Int) -> NSRange? {
+        let visible = view.visibleRect
+        guard !visible.isEmpty, length > 0 else { return nil }
+        if let layout = view.textLayoutManager, let content = layout.textContentManager {
+            guard let viewport = layout.textViewportLayoutController.viewportRange else { return nil }
+            let start = content.offset(from: content.documentRange.location, to: viewport.location)
+            let end = content.offset(from: content.documentRange.location, to: viewport.endLocation)
+            guard start >= 0, end >= start else { return nil }
+            return NSIntersectionRange(
+                NSRange(location: start, length: end - start), NSRange(location: 0, length: length))
+        }
+        guard let layout = view.layoutManager, let container = view.textContainer else { return nil }
+        let inContainer = visible.offsetBy(dx: -view.textContainerOrigin.x, dy: -view.textContainerOrigin.y)
+        let glyphs = layout.glyphRange(forBoundingRect: inContainer, in: container)
+        let characters = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        return NSIntersectionRange(characters, NSRange(location: 0, length: length))
+    }
+
+    /// The first of `ranges` (in the order of the text) for which `isPast` holds, where it holds for all after it too;
+    /// `ranges.count` for none.
+    private static func firstIndex(in ranges: [NSRange], where isPast: (NSRange) -> Bool) -> Int {
+        var low = 0
+        var high = ranges.count
+        while low < high {
+            let middle = (low + high) / 2
+            if isPast(ranges[middle]) { high = middle } else { low = middle + 1 }
+        }
+        return low
     }
 
     /// Draws `color` behind `ranges`, or takes it away (nil). A view of the newer text system is never asked for its

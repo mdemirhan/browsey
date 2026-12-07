@@ -19,6 +19,17 @@ final class ViewerPDFView: PDFView {
     /// PDFKit's right-click items for the selection, with what the viewer adds below them, the file's items.
     var onMenu: ((NSMenu?) -> NSMenu?)?
 
+    /// Where Copy puts the text selected: the clipboard, written by PDFKit's own Copy. A test gives a pasteboard of
+    /// its own, which is given the selection's text, so a run never takes what the person at the Mac copied.
+    var pasteboard = NSPasteboard.general
+
+    override func copy(_ sender: Any?) {
+        guard pasteboard !== NSPasteboard.general else { return super.copy(sender) }
+        guard let selected = currentSelection?.attributedString, selected.length > 0 else { return }
+        pasteboard.clearContents()
+        pasteboard.writeObjects([selected])
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         let own = Self.selectionItems(of: super.menu(for: event))
         return onMenu.map { $0(own) } ?? own
@@ -66,6 +77,9 @@ final class ViewerPDFView: PDFView {
     func show(_ document: PDFDocument?, keepingPlace: Bool) {
         keyScroller.stop()
         let place = keepingPlace ? (page: currentPage.flatMap { self.document?.index(for: $0) }, fit, scaleFactor) : nil
+        // A search in the document before is stopped while it is still that one's: it would go on through its pages,
+        // and keep it, until its end.
+        if document !== self.document { stopFinding() }
         self.document = document
         guard let place, let document else {
             fitWidth()

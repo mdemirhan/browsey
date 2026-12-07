@@ -5,6 +5,7 @@ import Foundation
 import PDFKit
 import Testing
 import WebKit
+import os
 
 @testable import BrowseyAppKit
 
@@ -2474,16 +2475,17 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pageIndex == 2 })
             #expect(!viewer.goToPage(4))
 
-            // Copy: the selected text goes on the clipboard, the file doesn't.
-            NSPasteboard.general.clearContents()
+            // Copy: the selected text goes on the clipboard, the file doesn't. The PDF and the window copy to the
+            // harness's pasteboard, never to the one of the person at the Mac.
+            let board = harness.pasteboard
+            pdf.pasteboard = board
+            board.clearContents()
             pdf.setCurrentSelection(
                 pdf.document?.page(at: 0)?.selection(for: pdf.document!.page(at: 0)!.bounds(for: .mediaBox)),
                 animate: false)
             tab.perform(.editCopy)
-            #expect(NSPasteboard.general.string(forType: .string)?.contains("Page 1") == true)
-            #expect(
-                NSPasteboard.general.readObjects(forClasses: [NSURL.self]) as? [URL] == nil
-                    || (NSPasteboard.general.readObjects(forClasses: [NSURL.self]) as? [URL])?.isEmpty == true)
+            #expect(board.string(forType: .string)?.contains("Page 1") == true)
+            #expect((board.readObjects(forClasses: [NSURL.self]) as? [URL])?.isEmpty ?? true)
 
             // The zoom chosen goes on to the next PDF.
             tab.perform(.resetSize)
@@ -2495,6 +2497,43 @@ extension ExplorerWindowlessTests {
             tab.stepFile(by: -1)
             #expect(await waitUntil { viewer.pdfView.document?.pageCount == 4 })
             #expect(viewer.pdfView.fitsWidth)
+        }
+
+        /// A step from a PDF still being looked through to another PDF, with the find bar open, stops the search in the
+        /// one left before it looks in the next: the first would go on through its pages, and be kept, until its end.
+        @Test func aStepToAnotherPDFStopsTheSearchInTheOneLeft() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            // Long enough that its search is still going when the step comes: about a second here.
+            try writePDF(pages: 1_500, to: harness.folder.appending("d.pdf"))
+            try writePDF(pages: 2, to: harness.folder.appending("e.pdf"))
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            let d = real(harness, "d.pdf")
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "e.pdf")) != nil })
+            select(d, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.pdfView.document?.pageCount == 1_500 })
+            let left = try #require(viewer.pdfView.document)
+            // Told on PDFKit's own thread as it searches.
+            let foundInLeft = OSAllocatedUnfairLock(initialState: 0)
+            let counting = NotificationCenter.default.addObserver(
+                forName: .PDFDocumentDidFindMatch, object: left, queue: nil
+            ) { _ in foundInLeft.withLock { $0 += 1 } }
+            defer { NotificationCenter.default.removeObserver(counting) }
+
+            tab.perform(.focusFileSearch)
+            viewer.findBar.field.stringValue = "page"
+            viewer.findBar.onChange("page")
+            #expect(await waitUntil { viewer.pdfView.matchIndex == 0 })
+            #expect(left.isFinding, "still looking when the step comes")
+            tab.stepFile(by: 1)
+            #expect(await waitUntil { viewer.pdfView.document?.pageCount == 2 })
+            #expect(await waitUntil { !left.isFinding })
+            let found = foundInLeft.withLock { $0 }
+            #expect(found < 1_500, "the search in the PDF left stopped: \(found) found")
+            #expect(await waitUntil { !viewer.pdfView.isFinding && viewer.pdfView.matches.count == 2 })
         }
 
         /// A PNG of `width` by `height` pixels.
