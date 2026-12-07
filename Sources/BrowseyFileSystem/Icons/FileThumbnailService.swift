@@ -161,12 +161,33 @@ public struct ThumbnailResponse: Sendable {
 
 public protocol ThumbnailProviding: Sendable {
     func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse
+    /// The same, its picture made for a screen of `screen`'s colour space (nil: none in particular).
+    func response(path: String, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
+        -> ThumbnailResponse
+}
+
+extension ThumbnailProviding {
+    /// A provider whose pictures don't depend on the screen gives them as for none.
+    public func response(path: String, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
+        -> ThumbnailResponse
+    {
+        await response(path: path, size: size, knownVersion: knownVersion)
+    }
 }
 
 /// Makes the picture of a file that fits in a square of `size` pixels. A task cancelled stops after the step under way
 /// and gives nil.
 public protocol ThumbnailRendering: Sendable {
     func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture?
+    /// The same, made for a screen of `screen`'s colour space (nil: none in particular).
+    func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture?
+}
+
+extension ThumbnailRendering {
+    /// A renderer whose pictures don't depend on the screen (Quick Look's) makes them as for none.
+    public func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture? {
+        await renderThumbnail(path: path, size: size)
+    }
 }
 
 /// The preview of a file, with its version: the file's modification time and size, so a caller that already
@@ -184,6 +205,12 @@ public struct FileThumbnailService: ThumbnailProviding {
     }
 
     public func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+        await response(path: path, size: size, knownVersion: knownVersion, shownIn: nil)
+    }
+
+    public func response(path: String, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
+        -> ThumbnailResponse
+    {
         let version = self.version
         // A row scrolled past while its read waits its turn reads nothing: its answer is dropped anyway.
         guard let version = await BlockingWork.runUnlessCancelled({ version(path) }) ?? nil else {
@@ -192,7 +219,7 @@ public struct FileThumbnailService: ThumbnailProviding {
         if knownVersion == version {
             return ThumbnailResponse(version: version, unchanged: true, picture: nil)
         }
-        let picture = await renderer.renderThumbnail(path: path, size: size)
+        let picture = await renderer.renderThumbnail(path: path, size: size, shownIn: screen)
         return ThumbnailResponse(version: version, unchanged: false, picture: picture)
     }
 

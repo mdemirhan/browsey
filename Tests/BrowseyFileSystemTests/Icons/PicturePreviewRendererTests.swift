@@ -386,6 +386,33 @@ import UniformTypeIdentifiers
         #expect(near(try middle(image), p3Color.map { Int(($0 * 255).rounded()) }, within: 1))
     }
 
+    // One renderer serves panes on screens of other spaces: each picture is made in the space it is asked with, in
+    // turn, read back from the disk cache for the second screen; asked with none, in the renderer's own.
+    @Test func eachPictureIsMadeInTheSpaceItIsAskedWith() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let p3 = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let adobe = try #require(CGColorSpace(name: CGColorSpace.adobeRGB1998))
+        let file = root.appending("p3.png")
+        try writeColor(file, type: .png, space: p3, [0.8, 0.3, 0.2])
+        let cache = PreviewDiskCache(directory: DiskPath(root.appending("cache").path), limit: 1 << 30)
+        let counted = Counted()
+        let renderer = PicturePreviewRenderer(
+            quickLook: Asked(), diskCache: cache, reader: counted.reader, colorSpace: { adobe })
+        func space(_ screen: CGColorSpace?) async throws -> CGColorSpace? {
+            let picture = try #require(
+                await renderer.renderThumbnail(path: file.path, size: 256, shownIn: screen.map(ScreenColorSpace.init)))
+            cache.waitForWork()
+            return picture.image.cgImage(forProposedRect: nil, context: nil, hints: nil)?.colorSpace
+        }
+        for screen in [p3, srgb, p3, srgb] {
+            #expect(try await space(screen).map { CFEqual($0, screen) } == true, "\(screen)")
+        }
+        #expect(try await space(nil).map { CFEqual($0, adobe) } == true)
+        #expect(counted.decoded.count == 1, "made once, then read back from the disk")
+    }
+
     // A picture read back from the disk cache is drawn in the screen's space as it is then, which may not be the one
     // it was made in; it is kept on disk in Display P3 whatever screen it was made for, so a colour outside sRGB made
     // while its window was on an sRGB display keeps its colour on a P3 one. A picture in sRGB is kept in sRGB.

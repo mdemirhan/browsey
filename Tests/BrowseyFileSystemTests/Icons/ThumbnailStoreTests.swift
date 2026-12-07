@@ -79,6 +79,32 @@ private func idle(_ queue: ThumbnailLoadQueue, sourceLocation: SourceLocation = 
 
 private final class Listing {}
 
+/// A provider that answers at once, noting the screen's colour space each picture was asked for: a file it has
+/// answered for is "as it was" when its version is known.
+private final class SpacedProvider: ThumbnailProviding, @unchecked Sendable {
+    struct Call: Equatable {
+        var path: String
+        var space: ScreenColorSpace?
+        var knownVersion: String?
+    }
+
+    private let lock = NSLock()
+    private var recorded: [Call] = []
+    var calls: [Call] { lock.withLock { recorded } }
+
+    func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
+        await response(path: path, size: size, knownVersion: knownVersion, shownIn: nil)
+    }
+
+    func response(path: String, size: Int, knownVersion: String?, shownIn screen: ScreenColorSpace?) async
+        -> ThumbnailResponse
+    {
+        lock.withLock { recorded.append(Call(path: path, space: screen, knownVersion: knownVersion)) }
+        let unchanged = knownVersion == "1"
+        return ThumbnailResponse(version: "1", unchanged: unchanged, picture: unchanged ? nil : picture())
+    }
+}
+
 /// One turn of the main loop: what was put on the main queue before has run.
 private func mainLoopTurn() async {
     await withCheckedContinuation { continuation in DispatchQueue.main.async { continuation.resume() } }
@@ -138,6 +164,41 @@ private func request(
         #expect(ThumbnailStore.pixelSize(forPreviewSize: 2400, limit: 5120) == 4864)
         #expect(ThumbnailStore.pixelSize(forPreviewSize: 3000, limit: 5120) == 5120)
         #expect(ThumbnailStore.pixelSize(forPreviewSize: 900, scale: 1, limit: 1920) == 1024)
+    }
+
+    // Two windows on screens of other colour spaces each get pictures made for their own. A file asked for in one
+    // space is made again for it, the other space's picture shown meanwhile, and nothing of the other window's files
+    // is let go; never answered "as it was" with a picture made for the other screen. Asked for again in the same
+    // space it is kept, and in the first space again it is made for that one.
+    @Test func panesOnScreensOfTwoSpacesEachGetPicturesMadeForTheirs() async throws {
+        let p3 = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.displayP3)))
+        let provider = SpacedProvider()
+        let queue = ThumbnailLoadQueue()
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
+        let listing = Listing()
+        let receiver = Receiver()
+        func ask(_ path: String, _ space: ScreenColorSpace) async {
+            _ = store.load(path: path, kind: .file, size: 256, shownIn: space, listing: listing) {
+                receiver.answers.append($0)
+            }
+            await idle(queue)
+        }
+        await ask("/a.png", p3)
+        await ask("/b.png", .sRGB)
+        #expect(provider.calls == [.init(path: "/a.png", space: p3), .init(path: "/b.png", space: .sRGB)])
+        receiver.answers = []
+        await ask("/a.png", .sRGB)
+        // P3's picture at once, then the one made for sRGB.
+        #expect(receiver.answers.count == 2 && receiver.answers.allSatisfy { $0 != nil })
+        #expect(provider.calls.last == .init(path: "/a.png", space: .sRGB, knownVersion: nil))
+        #expect(store.loadedPicture(forPath: "/b.png") != nil)
+        let count = provider.calls.count
+        await ask("/a.png", .sRGB)
+        await ask("/b.png", .sRGB)
+        #expect(provider.calls.count == count)
+        await ask("/a.png", p3)
+        #expect(provider.calls.count == count + 1)
+        #expect(provider.calls.last == .init(path: "/a.png", space: p3, knownVersion: nil))
     }
 
     // A store drops the least recently used previews once those it keeps would take more than its budget.

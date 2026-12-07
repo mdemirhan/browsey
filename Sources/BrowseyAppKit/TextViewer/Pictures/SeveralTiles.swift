@@ -62,11 +62,15 @@ final class ItemTileView: NSView {
 
     /// Shows `icon` at once, and asks `store` for a preview `pixelSize` across where `wantsPreview` says one may be
     /// made: once it comes, the tile draws it at its shape, the part of it that is drawn (a slide Quick Look centers on
-    /// a clear square is the slide's shape, its ring round the slide).
-    func start(icon: NSImage, wantsPreview: Bool, kind: IconEntryKind, store: ThumbnailStore, pixelSize: Int) {
+    /// a clear square is the slide's shape, its ring round the slide). `screen` is the colour space of the screen the
+    /// tile is drawn on, which the preview is made in.
+    func start(
+        icon: NSImage, wantsPreview: Bool, kind: IconEntryKind, store: ThumbnailStore, pixelSize: Int,
+        shownIn screen: ScreenColorSpace? = nil
+    ) {
         image.image = icon
         guard wantsPreview, source == nil else { return }
-        source = (kind, store)
+        source = (kind, store, screen)
         previewSource = source
         ask(pixelSize)
     }
@@ -91,9 +95,9 @@ final class ItemTileView: NSView {
     }
 
     /// Where its preview comes from; nil for an item with none.
-    private var source: (kind: IconEntryKind, store: ThumbnailStore)?
+    private var source: (kind: IconEntryKind, store: ThumbnailStore, screen: ScreenColorSpace?)?
     /// Where its preview was first asked of, kept where none could be made, for when its file changes.
-    private var previewSource: (kind: IconEntryKind, store: ThumbnailStore)?
+    private var previewSource: (kind: IconEntryKind, store: ThumbnailStore, screen: ScreenColorSpace?)?
     /// The size the preview was last asked for at.
     private var asked = 0
     /// The preview's clear margin being found, off the main thread.
@@ -108,7 +112,9 @@ final class ItemTileView: NSView {
         asked = pixelSize
         load?.cancel()
         answeringAtOnce = true
-        let handle = source.store.load(path: path, kind: source.kind, size: pixelSize, listing: self) {
+        let handle = source.store.load(
+            path: path, kind: source.kind, size: pixelSize, shownIn: source.screen, listing: self
+        ) {
             [weak self] picture in
             guard let self else { return }
             guard let picture else {

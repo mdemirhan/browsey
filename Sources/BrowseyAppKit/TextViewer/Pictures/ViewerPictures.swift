@@ -1469,7 +1469,7 @@ final class ViewerPictures {
         let icon = iconOf(entry.path) { [weak tile] image in tile?.showIcon(image) }
         tile.start(
             icon: icon, wantsPreview: entry.wantsPreview, kind: entry.kind, store: PreviewThumbnails.store,
-            pixelSize: previewPixels(placeRoom(points: nil).size))
+            pixelSize: previewPixels(placeRoom(points: nil).size), shownIn: ScreenColorSpace.of(stage.window))
         return tile
     }
 

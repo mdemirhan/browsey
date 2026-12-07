@@ -56,10 +56,14 @@ public final class ThumbnailStore {
         var picture: ThumbnailPicture?
         /// The size it was asked for at.
         var size: Int
-        /// Whether it answers a request at `size`: a picture serves any size up to its own; none at one size says
-        /// nothing of a smaller size, where there may be one (Quick Look refuses pictures too large).
-        func covers(_ size: Int) -> Bool {
-            picture != nil ? self.size >= size : self.size <= size
+        /// The colour space of the screen its picture was made for (nil: none in particular).
+        var space: ScreenColorSpace?
+        /// Whether it answers a request at `size` for a screen of `space`: a picture serves any size up to its own,
+        /// made for that screen's space (made for another, Core Animation would convert it on the main thread as it
+        /// draws it); none at one size says nothing of a smaller size, where there may be one (Quick Look refuses
+        /// pictures too large), and is none for every screen.
+        func covers(_ size: Int, in space: ScreenColorSpace?) -> Bool {
+            picture != nil ? self.size >= size && self.space == space : self.size <= size
         }
         /// The listing the preview was last checked against the file for; nil once the file may have changed since,
         /// so that it is checked again the next time it is asked for.
@@ -73,8 +77,9 @@ public final class ThumbnailStore {
     @MainActor
     private final class PendingLoad {
         var fileChanged = false
-        /// The size it asks for, and the listing it checks the file for.
+        /// The size it asks for, the screen's colour space it is made for, and the listing it checks the file for.
         let size: Int
+        let space: ScreenColorSpace?
         let listing: AnyObject
         /// Its job's number in the queue; whether it was taken back: out of the queue, or told to stop.
         var job = 0
@@ -84,21 +89,22 @@ public final class ThumbnailStore {
         /// Those waiting for it, each with its own handle.
         var waiters: [Waiter] = []
 
-        init(size: Int, listing: AnyObject, isAhead: Bool) {
+        init(size: Int, space: ScreenColorSpace?, listing: AnyObject, isAhead: Bool) {
             self.size = size
+            self.space = space
             self.listing = listing
             self.isAhead = isAhead
         }
 
-        /// Whether a request at `size` for `listing` is answered by this load.
-        func serves(size: Int, listing: AnyObject) -> Bool {
-            !isRemoved && !fileChanged && self.size >= size && self.listing === listing
+        /// Whether a request at `size` for a screen of `space` and for `listing` is answered by this load.
+        func serves(size: Int, space: ScreenColorSpace?, listing: AnyObject) -> Bool {
+            !isRemoved && !fileChanged && self.size >= size && self.space == space && self.listing === listing
         }
 
         /// Whether its picture can be shown meanwhile to a request at `size` for another listing: the same file, read
         /// a moment before that listing was. The file is then checked for that listing (`Waiter.recheck`).
-        func showsMeanwhile(size: Int) -> Bool {
-            !isRemoved && !fileChanged && self.size >= size
+        func showsMeanwhile(size: Int, space: ScreenColorSpace?) -> Bool {
+            !isRemoved && !fileChanged && self.size >= size && self.space == space
         }
     }
 
@@ -109,7 +115,7 @@ public final class ThumbnailStore {
         var cancelled = false
         /// The request it made, when the load it waits for is another listing's: once that load answers, the file is
         /// checked for this one.
-        var recheck: (kind: IconEntryKind, size: Int, listing: AnyObject, ahead: Bool)?
+        var recheck: (kind: IconEntryKind, size: Int, space: ScreenColorSpace?, listing: AnyObject, ahead: Bool)?
         /// That check, once asked for.
         var followUp: LoadHandle?
 
@@ -373,22 +379,27 @@ public final class ThumbnailStore {
     /// waited for rather than asked again, and moves up the queue if it was asked for ahead of need.
     /// A preview kept at a smaller size is given at once, to show while the one asked for is made, when it was made for
     /// at least `standInAtLeast` pixels: the Info panel's large icon takes no stand-in under 128, which scaled up
-    /// shows soft.
+    /// shows soft. `screen` is the colour space of the screen the picture is drawn on, which it is made in (nil: none
+    /// in particular): one kept that was made for another screen is given at once too, as one of a smaller size is, and
+    /// made again for this one.
     @discardableResult
     public func load(
-        path: String, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize, listing: AnyObject,
-        standInAtLeast: Int = 0, completion: @escaping @MainActor (ThumbnailPicture?) -> Void
+        path: String, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize,
+        shownIn screen: ScreenColorSpace? = nil,
+        listing: AnyObject, standInAtLeast: Int = 0, completion: @escaping @MainActor (ThumbnailPicture?) -> Void
     ) -> LoadHandle {
         load(
-            path: path, kind: kind, size: size, listing: listing, ahead: false, standInAtLeast: standInAtLeast,
-            completion: completion)
+            path: path, kind: kind, size: size, space: screen, listing: listing, ahead: false,
+            standInAtLeast: standInAtLeast, completion: completion)
     }
 
     /// Asks for the file's preview ahead of need, as `load` would, so that it is cached once it is wanted: it waits
     /// behind every preview wanted now. The handle takes it back if it has not started.
     @discardableResult
-    public func prefetch(path: String, kind: IconEntryKind, size: Int, listing: AnyObject) -> LoadHandle {
-        load(path: path, kind: kind, size: size, listing: listing, ahead: true) { _ in }
+    public func prefetch(
+        path: String, kind: IconEntryKind, size: Int, shownIn screen: ScreenColorSpace? = nil, listing: AnyObject
+    ) -> LoadHandle {
+        load(path: path, kind: kind, size: size, space: screen, listing: listing, ahead: true) { _ in }
     }
 
     /// Whether a preview of the file, or the answer that it has none, is kept: one not kept yet is being loaded or
@@ -404,8 +415,8 @@ public final class ThumbnailStore {
     }
 
     private func load(
-        path: String, kind: IconEntryKind, size: Int, listing: AnyObject, ahead: Bool, standInAtLeast: Int = 0,
-        completion: @escaping @MainActor (ThumbnailPicture?) -> Void
+        path: String, kind: IconEntryKind, size: Int, space: ScreenColorSpace?, listing: AnyObject, ahead: Bool,
+        standInAtLeast: Int = 0, completion: @escaping @MainActor (ThumbnailPicture?) -> Void
     ) -> LoadHandle {
         guard mayHaveThumbnail(kind) else {
             completion(nil)
@@ -415,21 +426,21 @@ public final class ThumbnailStore {
         // The file's key, made once for the request: what is kept and what is under way are both looked up by it.
         let key = DiskPath(path)
         let cached = cache.read(key) ?? takeKept(key)
-        if let cached, !cached.covers(size), cached.size < standInAtLeast {
+        if let cached, !cached.covers(size, in: space), cached.size < standInAtLeast {
             // Too small a stand-in for where it shows: the picture asked for comes alone.
         } else {
             completion(cached?.picture)
         }
-        if let cached, cached.checkedFor === listing, cached.covers(size) {
+        if let cached, cached.checkedFor === listing, cached.covers(size, in: space) {
             return LoadHandle()
         }
-        // A preview too small is made again even when the file is as it was, and so is one there was none of at a
-        // larger size.
-        let knownVersion = cached.flatMap { $0.covers(size) ? $0.version : nil }
-        let wanted = cached?.picture != nil ? max(size, cached?.size ?? 0) : size
+        // A preview too small, or made for a screen of another space, is made again even when the file is as it was,
+        // and so is one there was none of at a larger size.
+        let knownVersion = cached.flatMap { $0.covers(size, in: space) ? $0.version : nil }
+        let wanted = cached?.picture != nil && cached?.space == space ? max(size, cached?.size ?? 0) : size
         let waiter = Waiter(completion)
         let loads = pending[key]?.lazy.compactMap(\.load)
-        if let running = loads?.first(where: { $0.serves(size: wanted, listing: listing) }) {
+        if let running = loads?.first(where: { $0.serves(size: wanted, space: space, listing: listing) }) {
             running.waiters.append(waiter)
             if !ahead, running.isAhead {
                 running.isAhead = false
@@ -440,8 +451,8 @@ public final class ThumbnailStore {
         // The folder was read again while the file's preview was being made (a download adding files to it, a step
         // of a window being resized): that load goes on and answers this request too, rather than being taken back
         // and begun again, which a folder that keeps changing would do to it over and over.
-        if let other = loads?.first(where: { $0.showsMeanwhile(size: wanted) }) {
-            waiter.recheck = (kind, size, listing, ahead)
+        if let other = loads?.first(where: { $0.showsMeanwhile(size: wanted, space: space) }) {
+            waiter.recheck = (kind, size, space, listing, ahead)
             other.waiters.append(waiter)
             if !ahead, other.isAhead {
                 other.isAhead = false
@@ -452,7 +463,7 @@ public final class ThumbnailStore {
         let provider = self.provider
         loadCount += 1
         let number = loadCount
-        let load = PendingLoad(size: wanted, listing: listing, isAhead: ahead)
+        let load = PendingLoad(size: wanted, space: space, listing: listing, isAhead: ahead)
         load.waiters = [waiter]
         started(load, path: key)
         load.job = queue.add(ahead: ahead) { [weak self] in
@@ -462,7 +473,7 @@ public final class ThumbnailStore {
                 followsAlias
                 ? (await BlockingWork.runUnlessCancelled { Links.original(of: path) } ?? nil) ?? path : path
             let response = await provider.response(
-                path: source, size: wanted, knownVersion: knownVersion)
+                path: source, size: wanted, knownVersion: knownVersion, shownIn: space)
             guard let self else { return }
             self.finished(load, path: key)
             // Stopped part way, scrolled past: no picture says nothing of the file, and nothing is kept.
@@ -472,22 +483,24 @@ public final class ThumbnailStore {
             var thumbnail =
                 response.unchanged && cached != nil
                 ? Cached(
-                    version: cached?.version, picture: cached?.picture, size: wanted, checkedFor: checkedFor,
-                    loadNumber: number)
+                    version: cached?.version, picture: cached?.picture, size: wanted, space: space,
+                    checkedFor: checkedFor, loadNumber: number)
                 : Cached(
-                    version: response.version, picture: response.picture, size: wanted, checkedFor: checkedFor,
-                    loadNumber: number)
-            if thumbnail.picture == nil, let cached, cached.picture != nil, cached.version == thumbnail.version {
+                    version: response.version, picture: response.picture, size: wanted, space: space,
+                    checkedFor: checkedFor, loadNumber: number)
+            if thumbnail.picture == nil, let cached, cached.picture != nil, cached.space == space,
+                cached.version == thumbnail.version
+            {
                 // No picture at the larger size of a file that is as it was: the smaller one stays.
                 thumbnail.picture = cached.picture
             }
             if let current = self.cache.peek(key), current.picture != nil, current.size > wanted,
-                current.checkedFor === listing, current.version == thumbnail.version
+                current.space == space, current.checkedFor === listing, current.version == thumbnail.version
             {
                 // A load of a larger size, asked for since and ended first, made a sharper picture of the file as it
                 // is: it stays, and serves this load too.
                 thumbnail = current
-            } else if let current = self.cache.peek(key), current.loadNumber > number,
+            } else if let current = self.cache.peek(key), current.loadNumber > number, current.space == space,
                 current.version != thumbnail.version
                     || (current.size >= wanted && (current.picture != nil || thumbnail.picture == nil))
             {
@@ -496,6 +509,13 @@ public final class ThumbnailStore {
                 // one, at a larger size, found none.
                 thumbnail = current
             } else {
+                if let current = self.cache.peek(key), current.loadNumber > number,
+                    current.version != thumbnail.version
+                {
+                    // A load for a screen of another space, begun later, found the file otherwise: this picture,
+                    // the screen's own, is kept, and the file checked again the next time it is asked for.
+                    thumbnail.checkedFor = nil
+                }
                 self.keep(thumbnail, for: key)
             }
             for waiter in load.waiters where !waiter.cancelled {
@@ -505,8 +525,8 @@ public final class ThumbnailStore {
                 if let recheck = waiter.recheck, !waiter.cancelled {
                     waiter.recheck = nil
                     waiter.followUp = self.load(
-                        path: path, kind: recheck.kind, size: recheck.size, listing: recheck.listing,
-                        ahead: recheck.ahead, completion: waiter.completion)
+                        path: path, kind: recheck.kind, size: recheck.size, space: recheck.space,
+                        listing: recheck.listing, ahead: recheck.ahead, completion: waiter.completion)
                 }
             }
         }

@@ -54,14 +54,18 @@ public struct SidecarTurnedRenderer: ThumbnailRendering {
     }
 
     public func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+        await renderThumbnail(path: path, size: size, shownIn: nil)
+    }
+
+    public func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture? {
         let turn = self.turn
         guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) else {
-            return await base.renderThumbnail(path: path, size: size)
+            return await base.renderThumbnail(path: path, size: size, shownIn: screen)
         }
         // No longer wanted by the time its sidecars' turn would be read: nothing is read or drawn.
         guard let turned = await BlockingWork.runUnlessCancelled({ turn(path) }) else { return nil }
-        guard turned != nil else { return await base.renderThumbnail(path: path, size: size) }
-        return await self.turned.renderThumbnail(path: path, size: size)
+        guard turned != nil else { return await base.renderThumbnail(path: path, size: size, shownIn: screen) }
+        return await self.turned.renderThumbnail(path: path, size: size, shownIn: screen)
     }
 
     /// The version of a file's picture: its own, and for a RAW a sidecar turns, the turn, so a new turn makes its

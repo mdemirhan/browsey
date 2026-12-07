@@ -1046,6 +1046,8 @@ final class PreviewsViewController: IconViewController {
 
     /// A screen's scale and longer side in points, in place of the window's own: a test's.
     static var screenForTests: (scale: Double, longestSide: Double)?
+    /// A screen's colour space, in place of the window's own: a test's.
+    static var screenSpaceForTests: ScreenColorSpace?
 
     /// The pixels a preview is asked for at: a square twice the rows' height in Rows, which a picture up to twice as
     /// wide as it is high fills at the row's height; the place's side in Grid. At most the screen's longer side.
@@ -1055,21 +1057,23 @@ final class PreviewsViewController: IconViewController {
         guard view.window != nil else { return pixelSizeForThePane }
         let size = pixelSizeForThePane
         pixelSizeInUse = size
-        followTheScreensColorSpace()
+        spaceInUse = screenSpace
         return size
     }
 
-    /// The pictures are made in the colour space of the window's screen (`PicturePreviewRenderer.screenColorSpace`), so
-    /// Core Animation draws them without converting them on the main thread. A screen of another space lets go of
-    /// those kept, made in the old one: they come back from the disk cache, drawn in the new.
-    private func followTheScreensColorSpace() {
-        let space =
-            view.window?.screen?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
-            ?? CGColorSpaceCreateDeviceRGB()
-        guard !CFEqual(space, PicturePreviewRenderer.screenColorSpace) else { return }
-        PicturePreviewRenderer.screenColorSpace = space
-        PreviewThumbnails.store.dropCached()
+    /// The colour space of the window's screen, which the pictures are asked for in, so Core Animation draws them
+    /// without converting them on the main thread: worked out with the size, and again when the screen changes. Each
+    /// pane asks with its own, so two windows on screens of other spaces each get pictures made for theirs, and a
+    /// pane's screen of another space asks for its pictures again, from the disk cache, keeping each meanwhile.
+    var thumbnailScreenSpace: ScreenColorSpace {
+        _ = thumbnailPixelSize
+        return spaceInUse ?? screenSpace
     }
+
+    private var screenSpace: ScreenColorSpace { Self.screenSpaceForTests ?? ScreenColorSpace.of(view.window) }
+
+    /// The screen's colour space in use now, with `pixelSizeInUse`.
+    private var spaceInUse: ScreenColorSpace?
 
     /// The size the previews are asked for at now: the pane's, as it was when its size last rested.
     private var pixelSizeInUse: Int?
@@ -1108,6 +1112,7 @@ final class PreviewsViewController: IconViewController {
     /// view.
     func screenChanged() {
         pixelSizeInUse = nil
+        spaceInUse = nil
         forEachVisibleIndex { item, index in
             (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
         }
@@ -1199,11 +1204,12 @@ final class PreviewsViewController: IconViewController {
         for (path, handle) in prefetched where !paths.contains(path) { handle.cancel() }
         prefetched = prefetched.filter { paths.contains($0.key) }
         let size = thumbnailPixelSize
+        let space = thumbnailScreenSpace
         for index in wanted where prefetched[keys[index]] == nil {
             let entry = entries[index]
             guard !previewWaitsForTurn(entry, key: keys[index]) else { continue }
             prefetched[keys[index]] = thumbnailStore.prefetch(
-                path: entry.path, kind: entry.iconEntry.kind, size: size, listing: listing)
+                path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing)
         }
         for handle in outdated.values { handle.cancel() }
         outdated = [:]

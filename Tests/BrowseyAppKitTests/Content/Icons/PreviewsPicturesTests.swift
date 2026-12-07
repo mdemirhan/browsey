@@ -598,25 +598,30 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The window moved to a screen of another colour space: the previews kept, made in the old one, are let go
-        // and made again, and every place, the first too, keeps the picture it drew until its new one comes, with no
-        // icon between.
+        // The window moved to a screen of another colour space: the previews are asked for again, made in the new
+        // one, and every place, the first too, keeps the picture it drew until its new one comes, with no icon between.
         @Test func aScreenOfAnotherColorSpaceKeepsThePicturesUntilTheNewOnes() async throws {
-            let before = PicturePreviewRenderer.screenColorSpace
-            defer { PicturePreviewRenderer.screenColorSpace = before }
+            defer { PreviewsViewController.screenSpaceForTests = nil }
             let harness = try ExplorerHarness.windowless()
             let names = ["a.png", "b.png", "c.png"]
-            let (_, probe, previews) = try await openPictures(harness, names, width: 300, height: 200)
-            // The pictures were made for another space than the one this window's screen has: no screen's is Adobe RGB.
-            let adobe = try #require(CGColorSpace(name: CGColorSpace.adobeRGB1998))
-            PicturePreviewRenderer.screenColorSpace = adobe
+            let (tab, probe, previews) = try await openPictures(harness, names, width: 300, height: 200)
+            let paths = tab.content.entries.map(\.path)
+            func spaceKept(_ path: String) -> ScreenColorSpace? {
+                PreviewThumbnails.store.loadedPicture(forPath: path)?.image
+                    .cgImage(forProposedRect: nil, context: nil, hints: nil)?.colorSpace.map(ScreenColorSpace.init)
+            }
+            // The window is now on a screen of another space: no screen's is Adobe RGB.
+            let adobe = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.adobeRGB1998)))
+            #expect(paths.allSatisfy { spaceKept($0) != adobe })
+            PreviewsViewController.screenSpaceForTests = adobe
             previews.screenChanged()
             for name in names {
                 let item = try #require(probe.previewItems[name])
                 #expect(item.picture.image != nil && !item.picture.isHidden && item.iconView.isHidden, "\(name)")
             }
-            #expect(!CFEqual(PicturePreviewRenderer.screenColorSpace, adobe))
-            #expect(await waitUntil { names.allSatisfy { probe.previewItems[$0]?.picture.image != nil } })
+            #expect(previews.thumbnailScreenSpace == adobe)
+            #expect(await waitUntil { paths.allSatisfy { spaceKept($0) == adobe } })
+            #expect(names.allSatisfy { probe.previewItems[$0]?.picture.image != nil })
             await harness.close()
         }
 

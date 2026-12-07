@@ -19,7 +19,7 @@ import os
 /// the disk cache, a screen took 40 ms and the folder about a second, after a relaunch too, for about a millisecond a
 /// picture written on the first visit.
 ///
-/// Each picture is made in the colour space of the screen it is drawn on (`screenColorSpace`), at 8 bits a colour in the
+/// Each picture is made in the colour space of the screen it is drawn on (`ScreenColorSpace`), at 8 bits a colour in the
 /// order Core Animation takes as it is, where it is made, off the main thread: a picture in Display P3 or Adobe RGB left
 /// in its own space was converted by Core Animation on the main thread as each layer drew it, which held a scroll's
 /// frames up at the smallest sizes. It is kept on disk in a space of its own, whatever the screen (`keptSpace`), and one
@@ -52,13 +52,13 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     private let turn: (@Sendable (String) -> UInt8?)?
 
     /// `inCloudOnly` tells a file whose data is in iCloud only: a test's stands for one, which can't be made.
-    /// `colorSpace` is the one the pictures are made in: the screen's (`screenColorSpace`), or a test's. `turn` says the
-    /// turn a sidecar gives the picture at a path, which its picture is made with (nil: none).
+    /// `colorSpace` is the one the pictures are made in when no screen's is asked with: sRGB, or a test's. `turn` says
+    /// the turn a sidecar gives the picture at a path, which its picture is made with (nil: none).
     public init(
         quickLook: any ThumbnailRendering = QuickLookThumbnailRenderer(), diskCache: PreviewDiskCache? = nil,
         reader: Reader = .imageIO,
         inCloudOnly: @escaping @Sendable (String) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) },
-        colorSpace: @escaping @Sendable () -> CGColorSpace = { PicturePreviewRenderer.screenColorSpace },
+        colorSpace: @escaping @Sendable () -> CGColorSpace = { ScreenColorSpace.sRGB.space },
         turn: (@Sendable (String) -> UInt8?)? = nil
     ) {
         self.turn = turn
@@ -72,16 +72,6 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     /// A colour space handed between threads: CoreGraphics' are immutable.
     private struct Space: @unchecked Sendable {
         var space: CGColorSpace
-    }
-
-    private static let screenSpace = OSAllocatedUnfairLock(
-        initialState: Space(space: CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()))
-
-    /// The colour space of the screen the Previews view draws on, which the pictures are made in: sRGB until a pane
-    /// says which (`PreviewsViewController`), the last one's where windows are on screens of other spaces.
-    public static var screenColorSpace: CGColorSpace {
-        get { screenSpace.withLock { $0.space } }
-        set { screenSpace.withLock { $0.space = newValue } }
     }
 
     /// What is found of the file before ImageIO is asked.
@@ -113,12 +103,18 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     }
 
     public func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+        await renderThumbnail(path: path, size: size, shownIn: nil)
+    }
+
+    /// The picture made for a screen of `screen`'s colour space, which each pane asks with: one made for a screen of
+    /// another space would be converted by Core Animation on the main thread. None asked with: `colorSpace`'s.
+    public func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture? {
         let asked = min(max(size, 16), 8192)
         // Made at the disk cache's step, so a picture read back and one made are the same.
         let bucket = PreviewDiskCache.bucket(for: asked)
         let side = bucket ?? asked
         let (cache, reader, inCloudOnly) = (diskCache, self.reader, self.inCloudOnly)
-        let space = Space(space: colorSpace())
+        let space = Space(space: screen?.space ?? colorSpace())
         let turnOf = self.turn
         // The file, and a sidecar that turns it, are read outside Swift's shared pool, as their disk may have stopped
         // answering; not at all when the picture is no longer wanted by its turn.
