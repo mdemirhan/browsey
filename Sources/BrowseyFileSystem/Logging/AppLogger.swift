@@ -11,7 +11,8 @@ public protocol LogSink: Sendable {
     func emit(_ level: LogLevel, _ text: String)
 }
 
-/// Mirrors lines to the unified log.
+/// Mirrors lines to the unified log. The text is private there: it holds paths in the home folder, and the unified log
+/// can leave the Mac in a sysdiagnose. `app.log` keeps the same lines in full, so nothing is lost for debugging.
 public struct OSLogSink: LogSink {
     private let logger: Logger
 
@@ -21,10 +22,10 @@ public struct OSLogSink: LogSink {
 
     public func emit(_ level: LogLevel, _ text: String) {
         switch level {
-        case .debug: logger.debug("\(text, privacy: .public)")
-        case .info: logger.info("\(text, privacy: .public)")
-        case .warn: logger.warning("\(text, privacy: .public)")
-        case .error: logger.error("\(text, privacy: .public)")
+        case .debug: logger.debug("\(text, privacy: .private)")
+        case .info: logger.info("\(text, privacy: .private)")
+        case .warn: logger.warning("\(text, privacy: .private)")
+        case .error: logger.error("\(text, privacy: .private)")
         }
     }
 }
@@ -65,7 +66,7 @@ public final class AppLogger: @unchecked Sendable {
         self.onError =
             onError ?? { error in
                 Logger(subsystem: AppStatePaths.bundleID, category: "app-log")
-                    .error("[browsey] app log failed \(String(describing: error), privacy: .public)")
+                    .error("[browsey] app log failed \(String(describing: error), privacy: .private)")
             }
         self.now = now
     }

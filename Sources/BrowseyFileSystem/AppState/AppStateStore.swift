@@ -12,6 +12,9 @@ import os
 /// and their bounds) waits for the next write, for quit, or for 5 minutes after the first unsaved change, whichever
 /// comes first. Only files with changes are rewritten, each through a `.tmp` file renamed over the target, and a file
 /// whose text is what was written last is left alone.
+///
+/// A state file or `folder-views.json` that is there and can't be read is renamed with `.unreadable` added just before
+/// it would be written over, so nothing in it is lost.
 public final class AppStateStore: @unchecked Sendable {
     /// How long after a deliberate change the file is written, at the soonest.
     public static let promptSaveDelayMilliseconds = 1000
@@ -52,9 +55,9 @@ public final class AppStateStore: @unchecked Sendable {
     /// The text each file was last written with in this run; a file not written yet has none, so its first change
     /// is always written.
     private var writtenText: [StoreFile: String] = [:]
-    /// `folder-views.json` was there and couldn't be read, and is still as it was found: it is set aside before the
-    /// first write over it (`setUnreadableFolderViewsAside`).
-    private var folderViewsFileUnreadable = false
+    /// Files that were there and couldn't be read, and are still as they were found: each is set aside before the first
+    /// write over it (`setAside`).
+    private var unreadableFiles: Set<StoreFile> = []
     private var unsavedFiles: Set<StoreFile> = []
     private var cancelPromptSave: (@Sendable () -> Void)?
     private var cancelDeferredSave: (@Sendable () -> Void)?
@@ -88,13 +91,15 @@ public final class AppStateStore: @unchecked Sendable {
         destinationsFilePath = path(AppStatePaths.destinationFolders(besideAppState: appState))
         recentCommandsFilePath = path(AppStatePaths.recentCommands(besideAppState: appState))
         folderViewsFilePath = path(AppStatePaths.folderViews(besideAppState: appState))
-        state = Self.readState(filePath, fileSystem, defaults, readFailed)
+        let readState = Self.readState(filePath, fileSystem, defaults, readFailed)
+        state = readState.state
         visitedFolders = Self.readVisitedFolders(visitsFilePath, fileSystem, readFailed)
         destinationFolders = Self.readVisitedFolders(destinationsFilePath, fileSystem, readFailed)
         commands = Self.readRecentCommands(recentCommandsFilePath, fileSystem, readFailed)
         let readViews = Self.readFolderViews(folderViewsFilePath, fileSystem, readFailed)
         views = readViews.views
-        folderViewsFileUnreadable = readViews.unreadable
+        if readState.unreadable { unreadableFiles.insert(.state) }
+        if readViews.unreadable { unreadableFiles.insert(.folderViews) }
     }
 
     // MARK: Preferences
@@ -460,58 +465,47 @@ public final class AppStateStore: @unchecked Sendable {
         cancelPromptSave = nil
         cancelDeferredSave?()
         cancelDeferredSave = nil
-        // A file whose write failed stays unsaved: the next write, or the one at quit, tries it again.
-        if unsavedFiles.contains(.visits), write(.visits, visitsFilePath, VisitedFolders.serialize(visitedFolders)) {
-            unsavedFiles.remove(.visits)
-        }
-        if unsavedFiles.contains(.destinations),
-            write(.destinations, destinationsFilePath, VisitedFolders.serialize(destinationFolders))
-        {
-            unsavedFiles.remove(.destinations)
-        }
-        if unsavedFiles.contains(.recentCommands),
-            write(.recentCommands, recentCommandsFilePath, Self.serializeRecentCommands(commands))
-        {
-            unsavedFiles.remove(.recentCommands)
-        }
-        if unsavedFiles.contains(.folderViews) {
-            setUnreadableFolderViewsAside()
-            if write(.folderViews, folderViewsFilePath, views.serialize()) {
-                unsavedFiles.remove(.folderViews)
-            }
-        }
-        if unsavedFiles.contains(.state) {
+        // A file whose write fails, or whose text can't be made, stays unsaved: the next write, or the one at quit,
+        // tries it again.
+        let files: [(StoreFile, String, () throws -> String)] = [
+            (.visits, visitsFilePath, { VisitedFolders.serialize(self.visitedFolders) }),
+            (.destinations, destinationsFilePath, { VisitedFolders.serialize(self.destinationFolders) }),
+            (.recentCommands, recentCommandsFilePath, { Self.serializeRecentCommands(self.commands) }),
+            (.folderViews, folderViewsFilePath, { try self.views.serialize() }),
+            (.state, filePath, { try AppStateJSON.serialize(self.state) }),
+        ]
+        for (file, path, serialize) in files where unsavedFiles.contains(file) {
+            let text: String
             do {
-                if write(.state, filePath, try AppStateJSON.serialize(state)) {
-                    unsavedFiles.remove(.state)
-                }
+                text = try serialize()
             } catch {
                 onPersistError(error)
+                continue
             }
+            if write(file, path, text) { unsavedFiles.remove(file) }
         }
     }
 
-    /// What a `folder-views.json` that couldn't be read is renamed to, beside it.
+    /// What a file that couldn't be read is renamed to, beside it.
     static let unreadableSuffix = ".unreadable"
 
-    /// A `folder-views.json` that couldn't be read gave no views, and the write to come holds only what was saved
-    /// since: the file is renamed first (over one set aside before), so every folder's view in it can still be mended
-    /// by hand. Where it can't be renamed that is reported, and the write goes ahead. A file that read, or wasn't
-    /// there, costs nothing here.
-    private func setUnreadableFolderViewsAside() {
-        guard folderViewsFileUnreadable else { return }
-        folderViewsFileUnreadable = false
-        guard fileSystem.exists(folderViewsFilePath) else { return }
+    /// A file that couldn't be read gave nothing, and the write to come holds only what was saved since: the file is
+    /// renamed first (over one set aside before), so what is in it can still be mended by hand. Where it can't be
+    /// renamed that is reported, and the write goes ahead. A file that read, or wasn't there, costs nothing here.
+    private func setAside(_ file: StoreFile, _ path: String) {
+        guard unreadableFiles.remove(file) != nil, fileSystem.exists(path) else { return }
         do {
-            try fileSystem.rename(folderViewsFilePath, folderViewsFilePath + Self.unreadableSuffix)
+            try fileSystem.rename(path, path + Self.unreadableSuffix)
         } catch {
             onPersistError(error)
         }
     }
 
-    /// Writes `file` unless its text is what was written last. Whether it is on disk as `text`.
+    /// Writes `file` unless its text is what was written last, setting aside first what was there if it couldn't be
+    /// read. Whether it is on disk as `text`.
     private func write(_ file: StoreFile, _ path: String, _ text: String) -> Bool {
         if writtenText[file] == text { return true }
+        setAside(file, path)
         guard writeAtomically(path, text) else { return false }
         writtenText[file] = text
         lastSaveAt = clock()
@@ -538,13 +532,13 @@ public final class AppStateStore: @unchecked Sendable {
     private static func readState(
         _ path: String, _ fileSystem: any StateFileSystem, _ defaults: AppPreferences,
         _ onReadError: @Sendable (any Error) -> Void
-    ) -> AppState {
-        guard fileSystem.exists(path) else { return AppState() }
+    ) -> (state: AppState, unreadable: Bool) {
+        guard fileSystem.exists(path) else { return (AppState(), false) }
         do {
-            return try AppStateReader.read(data: try fileSystem.read(path), defaults: defaults)
+            return (try AppStateReader.read(data: try fileSystem.read(path), defaults: defaults), false)
         } catch {
             onReadError(error)
-            return AppState()
+            return (AppState(), true)
         }
     }
 

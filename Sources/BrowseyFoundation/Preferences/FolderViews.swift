@@ -1237,15 +1237,13 @@ public struct FolderViews: Equatable, Sendable {
 
     public static let fileVersion = 1
 
-    /// Sorted keys and sorted views, so a file whose views haven't changed is written the same.
-    public func serialize() -> String {
+    /// Sorted keys and sorted views, so a file whose views haven't changed is written the same. Throws when the views
+    /// can't be encoded, so the file is left as it is rather than written with fewer views.
+    public func serialize() throws -> String {
         let encoder = JSONEncoder()
         encoder.outputFormatting = [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes]
         let file = File(version: Self.fileVersion, views: all.map(Lenient.init))
-        guard let data = try? encoder.encode(file), let text = String(data: data, encoding: .utf8) else {
-            return "{\"version\":\(Self.fileVersion),\"views\":[]}\n"
-        }
-        return text + "\n"
+        return String(decoding: try encoder.encode(file), as: UTF8.self) + "\n"
     }
 
     /// Read leniently: a view that can't be read (it has no path) is left out, and a setting of a view that can't be

@@ -1,6 +1,6 @@
 # Browsey Privacy Policy
 
-*Last updated: 24 November 2026*
+*Last updated: 7 December 2026*
 
 Browsey does not collect, store, share or sell any information about you.
 
@@ -22,7 +22,8 @@ To work the way you set it up, Browsey keeps a few things on your Mac, in its ow
 - your settings, shortcuts, favorites and saved views;
 - the folders you have visited, so Go To can suggest them;
 - the record of recent file operations that Undo and an interrupted paste rely on;
-- if you choose it, the windows and tabs to restore at the next launch.
+- if you choose it, the windows and tabs to restore at the next launch;
+- a log of what it did, with the names of the files it worked on, kept to trace a problem.
 
 None of this leaves your Mac, and removing those files removes it.
 

@@ -136,6 +136,11 @@ this file keeps why.
   A name once retired is never used again for something new, as a version that retired it would drop the new setting: the Previews view's sizes are `previewPointSizes`, since 2.1.1 retired `previewSizes`.
   Inside a setting this version knows, a field it doesn't know is not kept: that setting is read and written whole.
   Builds from before this keep nothing they don't know.
+- **A state file that can't be read is set aside, never written over** (2026-12-07).
+  `app-state.json` that is there and can't be read (not JSON, or not readable) gives the defaults, and is renamed to `app-state.json.unreadable` just before the first write would put them over every setting, favorite and saved view in it, as `folder-views.json` is ("A view's parts are read one by one").
+  Nothing is said in the app: the file is there to be mended by hand.
+- **The log's lines are private in the unified log** (2026-12-07): they hold paths in the home folder, and the unified log can leave the Mac in a sysdiagnose.
+  `app.log`, in the app's own Library folder, keeps the same lines in full.
 - **The log's start line names the build** (2026-11-22): its full version (`BrowseyVersion`, "1.5.2+dev.12": macOS's own number shows only the release before), the commit it was built from and where the app ran from, beside the data folder.
   A setting lost or changed can then be traced to the build that wrote the file.
 

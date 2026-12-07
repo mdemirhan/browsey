@@ -376,6 +376,86 @@ struct AppStateStoreTests {
         }
     }
 
+    // A state file that can't be read (not JSON, or not readable at all) gives the defaults, and the first write would
+    // put them over every setting, favorite and saved view in it: it is set aside first, as it is.
+    @Test func aStateFileThatCantBeReadIsSetAsideBeforeItIsWrittenOver() throws {
+        for unreadable in ["{ \"preferences\": { \"theme\": \"light\",", "not json at all"] {
+            try Kit.withFolder { folder in
+                let path = Kit.statePath(folder)
+                let aside = path + ".unreadable"
+                try unreadable.write(toFile: path, atomically: true, encoding: .utf8)
+                // One set aside before is replaced.
+                try "older".write(toFile: aside, atomically: true, encoding: .utf8)
+                let timer = ManualTimer()
+                let store = Kit.store(path, timer: timer)
+                #expect(store.preferences() == AppPreferences.defaults(theme: .dark))
+                // Nothing moves until there is something to write.
+                #expect(try String(contentsOfFile: aside, encoding: .utf8) == "older")
+                store.update { $0.favoritesExpanded = false }
+                timer.run()
+                #expect(try String(contentsOfFile: aside, encoding: .utf8) == unreadable)
+                #expect(Kit.store(path).preferences().favoritesExpanded == false)
+                // Once only: the file written since is the app's own.
+                try FileManager.default.removeItem(atPath: aside)
+                store.update { $0.favoritesExpanded = true }
+                timer.run()
+                #expect(!FileManager.default.fileExists(atPath: aside))
+            }
+        }
+    }
+
+    // A file the app may not read is set aside the same way, when its folder lets it be renamed.
+    @Test func aStateFileThatMayNotBeReadIsSetAsideToo() throws {
+        try Kit.withFolder { folder in
+            let path = Kit.statePath(folder)
+            let saved = "{\"preferences\": {\"theme\": \"light\"}}\n"
+            try saved.write(toFile: path, atomically: true, encoding: .utf8)
+            #expect(chmod(path, 0) == 0)
+            let failures = Failures()
+            let store = AppStateStore(
+                filePath: path, defaultTheme: .dark, timer: ManualTimer(), onReadError: { failures.add($0) })
+            #expect(failures.all.count == 1)
+            store.update { $0.favoritesExpanded = false }
+            store.flush()
+            #expect(chmod(path + ".unreadable", 0o600) == 0)
+            #expect(try String(contentsOfFile: path + ".unreadable", encoding: .utf8) == saved)
+            #expect(Kit.store(path).preferences().favoritesExpanded == false)
+        }
+    }
+
+    // A state file that read, or wasn't there, is never set aside, nor are the files beside it that read.
+    @Test func aStateFileThatReadOrIsMissingIsNeverSetAside() throws {
+        try Kit.withFolder { folder in
+            let path = Kit.statePath(folder)
+            let store = Kit.store(path)
+            store.update { $0.favoritesExpanded = false }
+            store.flush()
+            let reopened = Kit.store(path)
+            reopened.update { $0.favoritesExpanded = true }
+            reopened.recordFolderVisit("/Users/demo/Music", kind: .stay, now: 1)
+            reopened.flush()
+            let names = try FileManager.default.contentsOfDirectory(atPath: folder)
+            #expect(!names.contains { $0.hasSuffix(".unreadable") })
+            #expect(Kit.store(path).preferences().favoritesExpanded == true)
+        }
+    }
+
+    // The state file can't be set aside: the settings are written all the same, and it is said.
+    @Test func aStateFileThatCantBeSetAsideIsStillWrittenOver() throws {
+        try Kit.withFolder { folder in
+            let path = Kit.statePath(folder)
+            try "not json".write(toFile: path, atomically: true, encoding: .utf8)
+            let failures = Failures()
+            let store = Kit.store(
+                path, fileSystem: RefusingRename(to: path + ".unreadable"), onPersistError: { failures.add($0) })
+            store.update { $0.favoritesExpanded = false }
+            store.flush()
+            #expect(failures.all.count == 1)
+            #expect(!FileManager.default.fileExists(atPath: path + ".unreadable"))
+            #expect(Kit.store(path).preferences().favoritesExpanded == false)
+        }
+    }
+
     @Test func remembersTheCommandsRunFromThePaletteAcrossRestarts() throws {
         try Kit.withFolder { folder in
             let path = Kit.statePath(folder)

@@ -260,9 +260,9 @@ struct FolderViewsTests {
 
     @Test func theFileIsReadBackAsWrittenAndAViewThatCantBeReadIsLeftOut() throws {
         let views = views()
-        let text = views.serialize()
+        let text = try views.serialize()
         #expect(FolderViews.parse(Data(text.utf8)) == views)
-        #expect(views.serialize() == FolderViews.parse(Data(text.utf8)).serialize())
+        #expect(try views.serialize() == FolderViews.parse(Data(text.utf8)).serialize())
         let broken = """
             {"version":1,"views":[{"path":"/a","subfolders":false,"keeps":{"view":"list"}},{"path":3},
             {"path":"relative","subfolders":false,"keeps":{"view":"list"}}]}
@@ -289,7 +289,7 @@ struct FolderViewsTests {
                     keeps: FolderViewKeeps(view: .previewGrid, sort: FolderViewSort(by: .modified, direction: .desc))))
         #expect(views.own("/Volumes/Photos/Scans")?.keeps == FolderViewKeeps(foldersFirst: false))
         // Written again, neither is there any more.
-        #expect(!views.serialize().contains("volume") && !views.serialize().contains("fileID"))
+        #expect(try !views.serialize().contains("volume") && !views.serialize().contains("fileID"))
     }
 
     // A view keeps its grouping as a sixth setting; one saved before groups keeps none, and one naming a grouping this
@@ -325,7 +325,7 @@ struct FolderViewsTests {
         let written = FolderViews([
             FolderView(path: "/r", keeps: reversed), FolderView(path: "/n", keeps: FolderViewKeeps(groupBy: .size)),
         ])
-        let text = written.serialize()
+        let text = try written.serialize()
         #expect(text.components(separatedBy: "groupReversed").count == 2)
         #expect(try FolderViews.read(Data(text.utf8)) == written)
     }
@@ -441,7 +441,7 @@ struct FolderViewsTests {
         #expect(both[.previewRows] == 320)
         #expect(both[.previewGrid] == 120)
         // Written as each layout's, and read back the same.
-        let written = views.serialize()
+        let written = try views.serialize()
         #expect(written.contains("\"previewGrid\"") && written.contains("\"previewRows\""))
         #expect(try FolderViews.read(Data(written.utf8)) == views)
     }
@@ -463,7 +463,7 @@ struct FolderViewsTests {
                     grid: 160, rows: 192))
         #expect(views.own("/a")?.keeps.wholeSizes?.previewLooks == .defaults)
         // Written again, the count is gone and the size stays.
-        let written = views.serialize()
+        let written = try views.serialize()
         #expect(!written.contains("previewCounts") && written.contains("\"previewGrid\""))
         #expect(try FolderViews.read(Data(written.utf8)) == views)
     }
@@ -499,7 +499,7 @@ struct FolderViewsTests {
         let views = FolderViews([view])
         let read = try FolderViews.read(Data(views.serialize().utf8))
         #expect(read.own("/Users/me/Downloads") == view)
-        #expect(read.serialize() == views.serialize())
+        #expect(try read.serialize() == views.serialize())
     }
 
     /// Every order of `keys`.
@@ -615,7 +615,7 @@ struct FolderViewsTests {
         #expect(written.all.count == views.count)
         let read = try FolderViews.read(Data(written.serialize().utf8))
         #expect(read == written)
-        #expect(read.serialize() == written.serialize())
+        #expect(try read.serialize() == written.serialize())
     }
 
     // The Viewer's lines are settings of their own, last of all: a view saved before them keeps none, so the pane's
@@ -657,11 +657,11 @@ struct FolderViewsTests {
         #expect(both.kept == [.viewerBackground, .pictureTools, .pointerTool])
         // Written again, each on its own: the tools without it, and read back as written.
         let apart = FolderViews([FolderView(path: "/a", keeps: both)])
-        #expect(!apart.serialize().contains("\"pointer\""))
+        #expect(try !apart.serialize().contains("\"pointer\""))
         #expect(try FolderViews.read(Data(apart.serialize().utf8)).all.first?.keeps == both)
         var alone = FolderViewKeeps()
         alone.viewer = ViewerKeeps(pictureTools: expected)
-        let toolsAlone = FolderViews([FolderView(path: "/a", keeps: alone)]).serialize()
+        let toolsAlone = try FolderViews([FolderView(path: "/a", keeps: alone)]).serialize()
         #expect(try FolderViews.read(Data(toolsAlone.utf8)).all.first?.keeps.kept == [.pictureTools])
         var keeps = FolderViewKeeps(view: .icons)
         keeps.take(.viewerBackground, from: FolderViewKeeps(viewer: ViewerKeeps(background: .black)))
@@ -767,12 +767,12 @@ struct FolderViewsTests {
 
         #expect(bytes(views.all.map(\.path)) == bytes(paths.sorted()))
         let read = try FolderViews.read(Data(views.serialize().utf8))
-        #expect(read.serialize() == views.serialize())
+        #expect(try read.serialize() == views.serialize())
 
         let both = [Self.composed, Self.decomposed].map { FolderView(path: $0, keeps: Self.previews) }
         #expect(bytes(FolderViews(both).all.map(\.path)) == bytes([Self.decomposed, Self.composed]))
         #expect(bytes(FolderViews(both.reversed()).all.map(\.path)) == bytes([Self.decomposed, Self.composed]))
-        #expect(FolderViews(both).serialize() == FolderViews(both.reversed()).serialize())
+        #expect(try FolderViews(both).serialize() == FolderViews(both.reversed()).serialize())
     }
 
     // A view on screen is the same folder's as one saved since when their paths are the same bytes.
