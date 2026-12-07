@@ -77,6 +77,9 @@ final class ViewerOpening {
     /// viewer listens and wants it in its place.
     func letGo() {
         limit?.cancel()
+        // A Preview made for it and not handed to a viewer isn't made, if it hasn't begun.
+        preview?.making.cancel()
+        preview = nil
         if let listening { loader.stopListening(path, listening) }
         listening = nil
         loader.keep(only: [], for: ObjectIdentifier(self))
@@ -178,8 +181,6 @@ extension MainWindowController {
     func cancelViewerOpening(in pane: BrowserPane) -> Bool {
         guard let opening = pane.viewerOpening else { return false }
         pane.viewerOpening = nil
-        // Its Preview, not handed to a viewer, isn't made if it hasn't begun.
-        opening.preview?.making.cancel()
         opening.letGo()
         return true
     }
@@ -207,15 +208,14 @@ extension MainWindowController {
         pane.viewerOpening = nil
         guard stillApplies(opening, to: pane), pane.content.inlineRename == nil, !isDialogOpen,
             window?.attachedSheet == nil
-        else {
-            opening.preview?.making.cancel()
-            return opening.letGo()
-        }
+        else { return opening.letGo() }
         pane.viewerReadAhead = opening.reading.map {
             ViewerReadAhead(path: opening.path, file: opening.file, reading: $0, preview: opening.preview)
         }
         opening.enter()
         pane.viewerReadAhead = nil
+        // Handed to the viewer with the read: it is the viewer's now, not let go with the opening.
+        opening.preview = nil
         // Let go once the viewer has asked for the file itself, so what was made for it (a whole) is taken, not dropped.
         opening.letGo()
         for followUp in opening.followUps { followUp() }

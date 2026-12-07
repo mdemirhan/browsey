@@ -1699,6 +1699,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             previewMaking = (made, task, waiting)
             return
         }
+        // Made from other than the Preview is made from now (another theme or size, the text changed, a picture tried):
+        // it isn't made, if it hasn't begun.
+        ahead?.making.cancel()
         let make = makePreview
         let task = Task { [weak self] in
             // One asked for since (the next file stepped onto, a picture landing) cancels this: still waiting for its
