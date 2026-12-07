@@ -1729,6 +1729,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var ratingsAskedThisListing = Set<DiskPath>()
     /// How many pictures' ratings were asked for, for a test: each once, unless it changed or its rating is for now.
     private(set) var ratingsAskedCount = 0
+    /// How many pictures' ratings asked for are still being read, for a test.
+    var ratingsLeftToRead: Int { ratingsWaiting.count }
     private lazy var ratingsReading: PreviewFactsReading = {
         let reading = PreviewFactsReading(read: PreviewsViewController.factsReader(), disk: PreviewThumbnails.factsDisk)
         reading.onRead = { [weak self] read in self?.ratingsRead(read) }

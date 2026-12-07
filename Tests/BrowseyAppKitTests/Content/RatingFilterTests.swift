@@ -109,6 +109,13 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleFilterBar)
             tab.content.toggleFilterValue(FilterValue.rating(atLeast: 2).id, in: .rating)
             #expect(await waitUntil { pictures(tab) == ["a.jpg"] && !tab.content.readingRatings })
+            // The filter bar lists the folder once more for its items' tags, a listing that asks again for the rating
+            // for now if the first read of it is in by then: the count is taken once that listing is in and nothing is
+            // left to read.
+            #expect(
+                await waitUntil {
+                    tab.content.entries.first?.tagNames != nil && tab.content.ratingsLeftToRead == 0
+                })
             let asked = tab.content.ratingsAskedCount
             // Within the listing, another choice asks for nothing again.
             tab.content.toggleFilterValue(FilterValue.rejected.id, in: .rating)
