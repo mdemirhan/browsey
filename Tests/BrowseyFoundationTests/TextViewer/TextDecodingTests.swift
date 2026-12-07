@@ -21,6 +21,21 @@ import Testing
         #expect(TextDecoding.encode(text, as: format) == data)
     }
 
+    // The bytes are read where they are, not copied first: a slice of a larger buffer, starting past its first byte,
+    // with a mark and without, in UTF-8 and UTF-16, reads as the same bytes on their own do.
+    @Test func aSliceIsReadAsItsOwnBytes() throws {
+        let marked = Data([0xEF, 0xBB, 0xBF] + Array("héllo\r\nwörld".utf8))
+        let wide = Data([0xFF, 0xFE]) + "hi 😀\n".data(using: .utf16LittleEndian)!
+        for bytes in [marked, Data("plain\n".utf8), wide] {
+            let padded = Data([0x58, 0x59, 0x5A]) + bytes
+            let slice = padded.dropFirst(3)
+            #expect(slice.startIndex == 3)
+            let fromSlice = try #require(TextDecoding.decode(slice))
+            let alone = try #require(TextDecoding.decode(Data(bytes)))
+            #expect(fromSlice.text == alone.text && fromSlice.format == alone.format)
+        }
+    }
+
     @Test func utf16WithItsMarkIsText() throws {
         let data = Data([0xFF, 0xFE]) + "hi\n".data(using: .utf16LittleEndian)!
         let (text, format) = try #require(TextDecoding.decode(data))

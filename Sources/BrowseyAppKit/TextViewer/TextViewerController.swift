@@ -1312,7 +1312,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             // Read again after the file: a picture changed on disk shows as it is now.
             if keepingPlace { previewImagesAreStale = true }
             let place = keepingPlace ? (textView.selectedRange(), scrollView.contentView.bounds.origin) : nil
-            setText(text)
+            setText(text, lineStarts: file.lineStarts)
             savedText = text as NSString
             if let place {
                 textView.setSelectedRange(NSRange(location: min(place.0.location, text.utf16.count), length: 0))
@@ -1387,7 +1387,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         refreshChrome()
     }
 
-    private func setText(_ text: String) {
+    /// `lineStarts`: where its lines start, worked out as it was read, or nil to work them out here.
+    private func setText(_ text: String, lineStarts: [Int]? = nil) {
         changes += 1
         coloring.ignoresEdits = true
         textView.string = text
@@ -1395,7 +1396,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         textView.undoManager?.removeAllActions(withTarget: textView.textStorage as Any)
         textView.undoManager?.removeAllActions()
         coloring.colorLimit = 10 * 1024 * 1024
-        coloring.setLanguage(language)
+        coloring.setLanguage(language, lineStarts: lineStarts)
         textView.typingAttributes = typingAttributes
         textView.textStorage?.setAttributes(
             typingAttributes, range: NSRange(location: 0, length: textView.string.utf16.count))

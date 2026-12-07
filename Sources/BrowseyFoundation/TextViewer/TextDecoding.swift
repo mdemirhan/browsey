@@ -65,8 +65,9 @@ public enum TextDecoding {
     /// `\n`; `format.lineEnding` says what Save writes.
     public static func decode(_ data: Data) -> (text: String, format: TextFormat)? {
         guard let (encoding, bomLength) = encoding(of: data) else { return nil }
-        let body = bomLength > 0 ? data.dropFirst(bomLength) : data[...]
-        guard let raw = String(data: Data(body), encoding: encoding) else { return nil }
+        // A slice, not a copy: a file of 50 MB isn't held twice while it is decoded.
+        let body = bomLength > 0 ? data.dropFirst(bomLength) : data
+        guard let raw = String(data: body, encoding: encoding) else { return nil }
         let ending = lineEnding(of: raw)
         let text: String =
             switch ending {

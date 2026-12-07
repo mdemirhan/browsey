@@ -18,7 +18,7 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
     /// Where each line starts, by UTF-16 offset: the first is 0.
     private(set) var lineStarts: [Int] = [0]
     /// The lexer's state at each line's start; empty while not worked out, or for text without colors.
-    private var states: [LexState] = []
+    private(set) var states: [LexState] = []
     private var colored = IndexSet()
     private var buffer: [UInt16] = []
     private var generation = 0
@@ -45,25 +45,35 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         return (textView?.textStorage?.length ?? 0) <= colorLimit
     }
 
-    func setLanguage(_ language: TextLanguage) {
+    /// `lineStarts`: where the text set just now starts each line, worked out with its read (`lineStarts(ofUTF8:)`),
+    /// or nil to work them out from the text.
+    func setLanguage(_ language: TextLanguage, lineStarts known: [Int]? = nil) {
         self.language = language
         lexer = SyntaxLexer(language: language)
-        textReplaced()
+        textReplaced(lineStarts: known)
     }
 
-    /// The whole text was set: lines and states are worked out again, the states off the main thread.
-    func textReplaced() {
+    /// The whole text was set: lines and states are worked out again, the states off the main thread. `known`: where
+    /// its lines start, worked out off the main thread as it was read, so a large file without colors isn't copied
+    /// out of the text and gone through again here.
+    func textReplaced(lineStarts known: [Int]? = nil) {
         generation += 1
         clearColors()
         guard let storage = textView?.textStorage else { return }
         let text = storage.string as NSString
         let length = text.length
-        var units = [UInt16](repeating: 0, count: length)
-        if length > 0 { text.getCharacters(&units, range: NSRange(location: 0, length: length)) }
-        lineStarts = Self.lineStarts(of: units)
+        // Starts that can't be this text's (another text was set since they were worked out) are worked out anew.
+        let known = known.flatMap { $0.first == 0 && $0.last.map { $0 <= length } == true ? $0 : nil }
+        let colors = colorsOn
+        var units: [UInt16] = []
+        if known == nil || colors {
+            units = [UInt16](repeating: 0, count: length)
+            if length > 0 { text.getCharacters(&units, range: NSRange(location: 0, length: length)) }
+        }
+        lineStarts = known ?? Self.lineStarts(of: units)
         states = []
         onLinesChanged()
-        guard colorsOn else { return }
+        guard colors else { return }
         let lexer = self.lexer
         let starts = lineStarts
         let generation = self.generation
@@ -87,6 +97,24 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         starts.reserveCapacity(units.count / 40 + 1)
         for (index, unit) in units.enumerated() where unit == 10 { starts.append(index + 1) }
         return starts
+    }
+
+    /// Where each line of `text` starts, by UTF-16 offset, as `lineStarts(of:)` gives them, worked out from its UTF-8
+    /// bytes: off the main thread, as a file is read.
+    nonisolated static func lineStarts(ofUTF8 text: String) -> [Int] {
+        var text = text
+        return text.withUTF8 { bytes in
+            var starts = [0]
+            starts.reserveCapacity(bytes.count / 40 + 1)
+            var offset = 0
+            for byte in bytes {
+                // A character's first byte counts one UTF-16 unit, or two for one past U+FFFF (four bytes in UTF-8);
+                // the bytes that go on a character count none.
+                if byte & 0xC0 != 0x80 { offset += byte >= 0xF0 ? 2 : 1 }
+                if byte == 10 { starts.append(offset) }
+            }
+            return starts
+        }
     }
 
     nonisolated static func states(_ units: [UInt16], starts: [Int], lexer: SyntaxLexer) -> [LexState] {
@@ -144,24 +172,37 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         }
         let first = line(at: range.location)
         let oldEnd = range.location + range.length - delta
-        var starts = Array(lineStarts[0...first])
+        // The lines the edit made: those starting in what it put in.
+        var inserted: [Int] = []
         let scanStart = range.location
         let scanEnd = min(range.location + range.length, length)
         if scanEnd > scanStart {
             var units = [UInt16](repeating: 0, count: scanEnd - scanStart)
             text.getCharacters(&units, range: NSRange(location: scanStart, length: scanEnd - scanStart))
-            for (offset, unit) in units.enumerated() where unit == 10 { starts.append(scanStart + offset + 1) }
+            for (offset, unit) in units.enumerated() where unit == 10 { inserted.append(scanStart + offset + 1) }
         }
-        let insertedLines = starts.count - (first + 1)
-        let tailIndex = lineStarts.firstIndex { $0 > oldEnd } ?? lineStarts.count
+        let insertedLines = inserted.count
+        // The first line after what the edit took the place of, found by halves from the edit's line.
+        var low = first + 1
+        var high = lineStarts.count
+        while low < high {
+            let middle = (low + high) / 2
+            if lineStarts[middle] > oldEnd { high = middle } else { low = middle + 1 }
+        }
+        let tailIndex = low
         let removedLines = tailIndex - (first + 1)
-        for old in lineStarts[tailIndex...] { starts.append(old + delta) }
-        lineStarts = starts
+        // In place: the lines after it move by what the edit added or took away, and its own take the place of those
+        // it took away. A keystroke in a file of a million lines allocates nothing.
+        if delta != 0 {
+            lineStarts.withUnsafeMutableBufferPointer { starts in
+                for index in tailIndex..<starts.count { starts[index] += delta }
+            }
+        }
+        lineStarts.replaceSubrange((first + 1)..<tailIndex, with: inserted)
         if !states.isEmpty {
-            var newStates = Array(states[0...first])
-            newStates.append(contentsOf: Array(repeating: LexState.normal, count: insertedLines))
-            if tailIndex < states.count { newStates.append(contentsOf: states[tailIndex...]) }
-            states = newStates
+            states.replaceSubrange(
+                (first + 1)..<min(tailIndex, states.count),
+                with: repeatElement(LexState.normal, count: insertedLines))
             relex(from: first, through: first + insertedLines, text: text)
         }
         // Lines after the edit moved: what was colored is colored again where it now is.

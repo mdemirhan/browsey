@@ -40,6 +40,9 @@ struct ViewerFile: @unchecked Sendable {
     var wasThere = true
     /// What a card says of the file, read with it.
     var cardFacts: ViewerCardFacts?
+    /// Where each line of its text starts (`SyntaxColoring.lineStarts`), worked out with the read, off the main thread:
+    /// set only with the text, which can't change after.
+    private(set) var lineStarts: [Int]?
 
     /// A file up to this size is shown and can be edited.
     static let viewLimit: Int64 = 50 * 1024 * 1024
@@ -51,9 +54,13 @@ struct ViewerFile: @unchecked Sendable {
         .spreadsheet, .executable, .rtf,
     ]
 
-    /// Reads `path`, off the main actor.
-    static func read(_ path: String) async -> ViewerFile {
-        var file = await Task.detached(priority: .userInitiated) { readNow(path) }.value
+    /// Reads `path`, off the main actor and out of Swift's shared threads (`BlockingWork`): a disk that stops
+    /// answering holds the read, not the app's other work, however many files are stepped onto meanwhile. `reading`:
+    /// the read itself, `readNow`; a test's holds it as such a disk would.
+    static func read(
+        _ path: String, reading: @escaping @Sendable (String) -> ViewerFile = ViewerFile.readNow
+    ) async -> ViewerFile {
+        var file = await BlockingWork.run { reading(path) }
         if file.mayPlay {
             // A kind the system can't play (an AVI, an MKV) is Quick Look's.
             let asset = AVURLAsset(url: DiskPath(file.path).url(isDirectory: false))
@@ -154,7 +161,9 @@ struct ViewerFile: @unchecked Sendable {
         }
         let firstLine = text.prefix(200).split(separator: "\n", maxSplits: 1).first.map(String.init)
         let language = TextLanguage.detect(fileName: NodePath.basename(path), firstLine: firstLine)
-        return file(.text(text, format, language, TextDecoding.indentation(of: text)))
+        var shown = file(.text(text, format, language, TextDecoding.indentation(of: text)))
+        shown.lineStarts = SyntaxColoring.lineStarts(ofUTF8: text)
+        return shown
     }
 
     /// Writes `text` over the file at `path` as `format` says. The file is written beside its original and then put in
