@@ -235,31 +235,42 @@ enum PictureReader {
     // MARK: The embedded JPEG
 
     /// A RAW's embedded JPEG, the camera's own picture of it, no larger than `longestSide`: ImageIO gives the preview
-    /// the file holds without rendering the RAW. Read from the file's own structure for a camera ImageIO doesn't know,
-    /// or `found` there already with its header (`unsupportedRaw`).
+    /// the file holds without rendering the RAW, and nil for a RAW that holds none, which is then rendered as any RAW
+    /// is, one at a time (`PictureVersions.lacksEmbedded`). Read from the file's own structure for a camera ImageIO
+    /// doesn't know, or `found` there already with its header (`unsupportedRaw`).
     static func embedded(_ url: URL, header: PictureHeader, longestSide: Int, found: Data? = nil) -> DecodedPicture? {
         // A sidecar's turn takes the place of the file's own: the picture is taken as it is kept, and turned.
         let turn = header.sidecarTurn
-        let options: [CFString: Any] = [
-            kCGImageSourceCreateThumbnailFromImageIfAbsent: false,
-            kCGImageSourceCreateThumbnailWithTransform: turn == nil,
-            kCGImageSourceThumbnailMaxPixelSize: max(1, longestSide), kCGImageSourceShouldCacheImmediately: true,
-        ]
         func turned(_ image: CGImage) -> DecodedPicture? {
             guard let turn else { return DecodedPicture(image: image, isHDR: false) }
             return PictureTurn.turned(image, orientation: turn).map { DecodedPicture(image: $0, isHDR: false) }
         }
-        if header.readsInImageIO, let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions),
-            let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
-        {
+        func options(always: Bool, side: Int) -> CFDictionary {
+            [
+                kCGImageSourceCreateThumbnailFromImageIfAbsent: false,
+                kCGImageSourceCreateThumbnailFromImageAlways: always,
+                kCGImageSourceCreateThumbnailWithTransform: turn == nil,
+                kCGImageSourceThumbnailMaxPixelSize: max(1, side), kCGImageSourceShouldCacheImmediately: true,
+            ] as CFDictionary
+        }
+        if header.readsInImageIO {
+            // Only the preview the file holds. Both keys that make a thumbnail from the image itself are said to be
+            // off: with `Always` left out, ImageIO decodes the sensor's data of a RAW that holds no preview (54 to 70
+            // ms for one of 24 megapixels), outside the turn RAWs take to be rendered. And it is asked a pixel smaller
+            // than the RAW at most: asked at the RAW's own size or more, ImageIO decodes that data whatever the keys
+            // say (checked 2026-12-07), where a preview the RAW's size is only made a pixel smaller.
+            let own = Int(max(header.pixelSize.width, header.pixelSize.height))
+            let side = own > 1 ? min(longestSide, own - 1) : longestSide
+            guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions),
+                let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options(always: false, side: side))
+            else { return nil }
             return turned(image)
         }
+        // A camera ImageIO doesn't know: the JPEG found in it is the picture, decoded at the size asked.
         guard let jpeg = found ?? embeddedJPEGData(url),
             let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions)
         else { return nil }
-        var always = options
-        always[kCGImageSourceCreateThumbnailFromImageAlways] = true
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, always as CFDictionary).flatMap(turned)
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options(always: true, side: longestSide)).flatMap(turned)
     }
 
     /// The largest JPEG in the file that ImageIO reads, found by its structure (`EmbeddedJPEG`), and copied out of it.

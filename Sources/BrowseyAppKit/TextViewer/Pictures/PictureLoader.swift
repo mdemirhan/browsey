@@ -26,6 +26,18 @@ struct PictureVersions: @unchecked Sendable {
     /// Neither the picture nor the embedded JPEG could be made: not a picture the viewer reads.
     var isUnreadable: Bool { headerTried && header == nil }
 
+    /// A RAW macOS renders that was found to hold no embedded JPEG (a DNG saved without a preview): whatever asks for
+    /// its embedded JPEG is given the RAW rendered instead, in its turn as any RAW is.
+    var lacksEmbedded: Bool {
+        guard let header, header.isRaw, header.readsInImageIO else { return false }
+        return embeddedTried && embedded == nil
+    }
+
+    /// Whether `wants` asks these for the RAW rendered: as it asks, or in place of an embedded JPEG it holds none of.
+    func asksRendering(_ wants: PictureWants) -> Bool {
+        wants.rendersARaw || (wants.embedded && lacksEmbedded)
+    }
+
     /// What `made`, the work of one job begun from an earlier copy of these, adds to them: each part it tried that
     /// these haven't. Two jobs for one file (its embedded JPEG asked for while the RAW renders) each start from what
     /// was kept when they began, and the one that ends last would otherwise drop what the other made.
@@ -772,7 +784,7 @@ final class PictureLoader {
             || (wants.decodesAPicture && kept?.renderTried != true && isRaw == false)
         {
             step = .first
-        } else if wants.rendersARaw, kept?.renderTried != true, kept?.isUnreadable == false {
+        } else if let kept, kept.asksRendering(wants), !kept.renderTried, !kept.isUnreadable {
             step = .render
         } else if let kept, wantsWholeStep(key, wants: wants, kept: kept) {
             step = .whole
@@ -917,9 +929,10 @@ final class PictureLoader {
 
     /// The file shown is a RAW whose rendering it asks for and hasn't had: work ahead doesn't take its turn.
     private var shownAwaitsRendering: Bool {
-        guard let shownWants, shownWants.key == shown, shownWants.wants.rendersARaw else { return false }
-        guard let kept = cache.peek(shownWants.key), kept.headerTried else { return true }
-        return kept.header?.isRaw == true && kept.header?.readsInImageIO == true && !kept.renderTried
+        guard let shownWants, shownWants.key == shown else { return false }
+        guard let kept = cache.peek(shownWants.key), kept.headerTried else { return shownWants.wants.rendersARaw }
+        return kept.asksRendering(shownWants.wants) && kept.header?.isRaw == true
+            && kept.header?.readsInImageIO == true && !kept.renderTried
     }
 
     /// Runs `part`, a RAW's part at its own pixels for the file shown, once no other RAW is rendered: before any
@@ -992,7 +1005,8 @@ final class PictureLoader {
             wants.whole = shownWants?.key == key && shownWants!.wants.whole
             wants.wholeNow = shownWants?.key == key && shownWants!.wants.wholeNow
         }
-        if (job.step == .first && wants.rendered && made.header != nil) || wants.wholeNow {
+        if (job.step == .first && made.header != nil && (wants.rendered || made.asksRendering(wants))) || wants.wholeNow
+        {
             schedule(job.path, wants: wants, ahead: stillAhead, starts: false)
         }
         for listener in (listeners[key] ?? [:]).values { listener(made) }

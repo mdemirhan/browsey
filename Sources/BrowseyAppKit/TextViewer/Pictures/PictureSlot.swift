@@ -691,9 +691,10 @@ final class PictureSlot {
         guard versions.headerTried else { return false }
         guard let header = versions.header else { return true }
         // A RAW waits for the version `rawFiles` asks for, and no longer once it was tried: its slot then asks for
-        // the other itself.
+        // the other itself. One found to hold no embedded JPEG waits for its rendering, which is asked for in its place.
         guard header.isRaw else { return versions.renderTried }
-        return rawFiles == .embeddedOnly ? versions.embeddedTried : versions.renderTried
+        guard rawFiles == .embeddedOnly else { return versions.renderTried }
+        return versions.embeddedTried && (!versions.lacksEmbedded || versions.renderTried)
     }
 
     /// A RAW macOS can't render: its embedded JPEG shows.
@@ -761,7 +762,9 @@ final class PictureSlot {
     /// The RAW is being rendered, to show in place of its embedded JPEG, or of the picture rendered before the
     /// switches were turned.
     var isRendering: Bool {
-        guard let header = versions.header, header.isRaw, !isUnsupported, !prefersEmbedded else { return false }
+        guard let header = versions.header, header.isRaw, !isUnsupported else { return false }
+        // Its embedded JPEG asked for, and found to be none: the RAW is rendered in its place.
+        guard !prefersEmbedded else { return versions.lacksEmbedded && !versions.renderTried }
         return !versions.renderTried || awaitingAdjusted
     }
 

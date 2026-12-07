@@ -124,15 +124,12 @@ extension TestPictures {
     /// needs no demosaicing), with a JPEG of `embedded`'s color in it, `embeddedWidth` wide, as cameras put one in.
     /// `make`: the camera's maker; "Unknown" writes no DNG tags, for a camera's own RAW (written as .arw, say) from a
     /// camera macOS doesn't know yet, which ImageIO can't read. `xmp`: an XMP packet of its own, as Lightroom writes a
-    /// DNG's edits into it.
+    /// DNG's edits into it. `embedded` nil: no JPEG in it, as a DNG saved without a preview is, its first IFD the RAW's.
     public static func dng(
-        width: Int, height: Int, raw: Color, embedded: Color, embeddedWidth: Int, make: String = "Browsey",
+        width: Int, height: Int, raw: Color, embedded: Color?, embeddedWidth: Int, make: String = "Browsey",
         model: String = "Test Camera", xmp: String? = nil
     ) -> Data? {
         let embeddedHeight = max(1, embeddedWidth * height / width)
-        guard let preview = image(width: embeddedWidth, height: embeddedHeight, color: embedded),
-            let jpeg = jpeg(preview)
-        else { return nil }
         let neutral: [(UInt32, UInt32)] = [(1, 1), (1, 1), (1, 1)]
         // XYZ to linear sRGB under D65: the camera "sees" sRGB, so its data is the picture's color.
         let matrix: [(Int32, Int32)] = [
@@ -157,6 +154,16 @@ extension TestPictures {
             }
             return main
         }
+        // The camera's tags of the first IFD, for a DNG whose first IFD is the RAW's.
+        func cameraTags() -> [TIFFWriter.Entry] {
+            var tags: [TIFFWriter.Entry] = [.ascii(271, make), .ascii(272, model), .short(274, [1])]
+            if let xmp { tags.append(.bytes(700, Array(xmp.utf8))) }
+            tags += [
+                .bytes(50706, [1, 4, 0, 0]), .bytes(50707, [1, 1, 0, 0]), .ascii(50708, "\(make) \(model)"),
+                .srational(50721, matrix), .rational(50728, neutral), .short(50778, [21]),
+            ]
+            return tags
+        }
         // The RAW data: 16 bits a sample, three samples a pixel, linear.
         var pixels = Data(capacity: width * height * 6)
         let samples = [raw.red, raw.green, raw.blue].map { UInt16(($0 * 65535).rounded()) }
@@ -173,6 +180,19 @@ extension TestPictures {
                 .long(50717, [65535]),
             ]
         }
+        // No preview: one IFD, the RAW's with the camera's tags, then its data.
+        guard let embedded else {
+            func only(rawOffset: Int) -> [TIFFWriter.Entry] { rawIFD(rawOffset: rawOffset) + cameraTags() }
+            var tiff = TIFFWriter()
+            let place = tiff.reserveIFD(only(rawOffset: 0))
+            let rawOffset = tiff.append(pixels)
+            tiff.fillIFD(only(rawOffset: rawOffset), at: place, next: 0)
+            tiff.pointHeader(at: place)
+            return tiff.data
+        }
+        guard let preview = image(width: embeddedWidth, height: embeddedHeight, color: embedded),
+            let jpeg = jpeg(preview)
+        else { return nil }
         // As cameras lay it out: the IFDs first, then the embedded JPEG, then the RAW data.
         var tiff = TIFFWriter()
         let mainPlace = tiff.reserveIFD(main(jpegOffset: 0, jpegCount: 0, rawIFDOffset: 0))
@@ -188,7 +208,7 @@ extension TestPictures {
 
     /// Writes `dng(…)` to `url`.
     public static func writeDNG(
-        width: Int, height: Int, raw: Color, embedded: Color, embeddedWidth: Int, make: String = "Browsey",
+        width: Int, height: Int, raw: Color, embedded: Color?, embeddedWidth: Int, make: String = "Browsey",
         xmp: String? = nil, to url: URL
     ) throws {
         guard

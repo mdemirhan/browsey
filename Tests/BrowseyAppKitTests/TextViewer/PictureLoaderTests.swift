@@ -166,6 +166,84 @@ private final class HeldWork: @unchecked Sendable {
         #expect(raw.rendered != nil && raw.embedded == nil && !raw.embeddedTried)
     }
 
+    // A RAW saved without a preview (a DNG with "Preview: None"): ImageIO is never asked to make its embedded JPEG
+    // from the sensor's data, and what asks for that JPEG (Embedded JPEG Only, a file far ahead) is given the RAW
+    // rendered in its place, which a viewer opening it waits for.
+    @Test func aRawWithNoEmbeddedJPEGIsRenderedInItsPlace() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let shown = folder.url.appending(path: "bare.dng")
+        let far = folder.url.appending(path: "far.dng")
+        for url in [shown, far] {
+            try TestPictures.writeDNG(width: 600, height: 400, raw: .green, embedded: nil, embeddedWidth: 0, to: url)
+        }
+        let header = try #require(PictureReader.header(shown, path: shown.path))
+        #expect(header.isRaw && header.readsInImageIO)
+        #expect(PictureReader.embedded(shown, header: header, longestSide: 1600) == nil)
+        #expect(PictureReader.rendered(shown, header: header, longestSide: 1600, hdr: false, develop: .plain) != nil)
+
+        let loader = PictureLoader(pressure: MemoryPressure())
+        var heard: [PictureVersions] = []
+        loader.load(shown.path, wants: wants(rendered: false), ahead: false) { heard.append($0) }
+        let made = try #require(await loaded(loader, shown.path) { $0.renderTried })
+        #expect(made.embeddedTried && made.embedded == nil && made.lacksEmbedded)
+        let rendered = try #require(made.rendered)
+        #expect(color(rendered).map { $0.green > $0.red && $0.green > $0.blue } == true)
+        #expect(PictureSlot.canDraw(made, rawFiles: .embeddedOnly))
+        // Heard with its embedded JPEG tried and found to be none: nothing to draw yet, the rendering to wait for.
+        let first = try #require(heard.first { $0.embeddedTried })
+        #expect(first.renderTried || !PictureSlot.canDraw(first, rawFiles: .embeddedOnly))
+
+        var farWants = wants()
+        farWants.rendersRaw = false
+        loader.load(far.path, wants: farWants, ahead: true)
+        let farMade = try #require(await loaded(loader, far.path) { $0.renderTried })
+        #expect(farMade.rendered != nil && farMade.embedded == nil)
+    }
+
+    // RAWs with no embedded JPEG, asked for theirs, are rendered one at a time as any RAW is, never side by side
+    // outside that turn; a slot showing one with Embedded JPEG Only says it is rendering, then draws the RAW, badged so.
+    @Test func rawsWithNoEmbeddedJPEGTakeTheirTurnToBeRendered() async throws {
+        let order = Order()
+        let held = Gate()
+        let image = try #require(TestPictures.image(width: 8, height: 8, color: .green))
+        let work: PictureLoader.Work = { job in
+            var made = job.kept
+            switch job.step {
+            case .first:
+                let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: true)
+                made.header = header
+                made.headerTried = true
+                made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
+                if job.wants.embedded { made.embeddedTried = true }
+            case .render:
+                order.begin(job.path)
+                if job.path == "/shown.dng" { held.wait() } else { Thread.sleep(forTimeInterval: 0.05) }
+                order.end()
+                made.rendered = DecodedPicture(image: image, isHDR: false)
+                made.renderTried = true
+            case .whole:
+                break
+            }
+            return PictureMade(made)
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let pictures = ViewerPictures(loader: loader)
+        var settings = TextViewerSettings()
+        settings.rawFiles.show = .embeddedOnly
+        pictures.settings = settings
+        pictures.show("/shown.dng", modified: nil, fit: .opening, scale: 1)
+        pictures.prepareAhead(["/a.dng", "/b.dng", "/c.dng"], aheadCount: 2)
+        #expect(await waitUntil { order.begun.contains("/shown.dng") })
+        #expect(pictures.main.isRendering && pictures.main.drawn == nil)
+        held.open()
+        #expect(await waitUntil { pictures.main.drawn != nil })
+        #expect(pictures.main.badge == .raw(.nothing) && !pictures.main.isRendering)
+        #expect(await waitUntil { loader.workCount == 0 })
+        #expect(order.mostAtOnce == 1 && order.begun.first == "/shown.dng")
+        #expect(Set(order.begun) == ["/shown.dng", "/a.dng", "/b.dng", "/c.dng"])
+    }
+
     // A picture that isn't a RAW has one picture: Embedded JPEG Only decodes it, shown or far ahead, as the other
     // settings do.
     @Test func aJPEGIsDecodedWhateverTheRawSettingAsks() async throws {
@@ -852,6 +930,10 @@ private final class HeldWork: @unchecked Sendable {
                 made.header = header
                 made.headerTried = true
                 made.longestSide = PictureLoader.longestSide(header, room: wants.room)
+                // A RAW with the camera's JPEG in it, as most are.
+                made.embedded = TestPictures.image(width: 8, height: 8, color: .red).map {
+                    DecodedPicture(image: $0, isHDR: false)
+                }
                 made.embeddedTried = true
             case .render:
                 order.begin(path)
@@ -893,6 +975,10 @@ private final class HeldWork: @unchecked Sendable {
                 made.header = read
                 made.headerTried = true
                 made.longestSide = PictureLoader.longestSide(read, room: job.wants.room)
+                // A RAW with the camera's JPEG in it, as most are.
+                made.embedded = TestPictures.image(width: 8, height: 8, color: .red).map {
+                    DecodedPicture(image: $0, isHDR: false)
+                }
                 made.embeddedTried = true
             case .render:
                 if job.path == "/busy.arw" { busy.wait() }
@@ -941,6 +1027,10 @@ private final class HeldWork: @unchecked Sendable {
                 made.header = header
                 made.headerTried = true
                 made.longestSide = PictureLoader.longestSide(header, room: wants.room)
+                // A RAW with the camera's JPEG in it, as most are.
+                made.embedded = TestPictures.image(width: 8, height: 8, color: .red).map {
+                    DecodedPicture(image: $0, isHDR: false)
+                }
                 made.embeddedTried = true
             case .render:
                 made.renderTried = true
