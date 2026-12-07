@@ -110,7 +110,8 @@ struct TTLCache<Key: Hashable, Value> {
 
 /// Answers kept for a few seconds so a window asking again, or two windows asking for the same folder, read
 /// the disk once. A load that started before a clear is still returned to whoever asked, but only kept if no
-/// clear happened while it was loading.
+/// clear happened while it was loading; a load that started before a folder was forgotten is kept unless what it read
+/// was forgotten with it, so a change in one folder doesn't cost another folder loading at that moment its listing.
 public final class ResponseCache: @unchecked Sendable {
     public static let ttlMilliseconds: Double = 3_000
     public static let maxDirectorySnapshots = 64
@@ -118,11 +119,59 @@ public final class ResponseCache: @unchecked Sendable {
     public static let maxDirectoryMetadata = 5_000
 
     private struct State {
-        // Counts the clears.
+        /// Counts the clears and the folders forgotten. A load notes it when it begins, and keeps what it read only
+        /// where nothing it read was cleared or forgotten since: where the stamp below is no later than its own.
         var generation = 0
+        /// The generation of the last `clear`, which drops everything.
+        var clearedAt = 0
+        /// For each folder forgotten while loads were under way, the generation it was forgotten at: its listings.
+        var listingsForgotten: [DiskPath: Int] = [:]
+        /// The details of these items...
+        var detailsForgotten: [DiskPath: Int] = [:]
+        /// ...and of the items in these folders, with the folder's own.
+        var contentsForgotten: [DiskPath: Int] = [:]
+        /// How many loads begun at each generation are under way. A stamp no later than the oldest of them can't
+        /// matter to any, so the stamps are only kept while loads are under way, and only those that can.
+        var loading: [Int: Int] = [:]
         var directory: TTLCache<ListingKey, DirectorySnapshot>
         var tree: TTLCache<TreeKey, TreeChildren>
         var metadata: TTLCache<DiskPath, EntryMetadata>
+
+        /// A load begins: its generation.
+        mutating func beginLoad() -> Int {
+            loading[generation, default: 0] += 1
+            return generation
+        }
+
+        /// The load begun at `begun` has ended, kept or not: the stamps no load still under way can need go.
+        mutating func endLoad(_ begun: Int) {
+            if let count = loading[begun], count > 1 {
+                loading[begun] = count - 1
+            } else {
+                loading[begun] = nil
+            }
+            guard !listingsForgotten.isEmpty || !detailsForgotten.isEmpty || !contentsForgotten.isEmpty else { return }
+            guard let oldest = loading.keys.min() else {
+                listingsForgotten.removeAll()
+                detailsForgotten.removeAll()
+                contentsForgotten.removeAll()
+                return
+            }
+            listingsForgotten = listingsForgotten.filter { $0.value > oldest }
+            detailsForgotten = detailsForgotten.filter { $0.value > oldest }
+            contentsForgotten = contentsForgotten.filter { $0.value > oldest }
+        }
+
+        /// Whether a listing of `folder` read by a load begun at `begun` may be kept.
+        func keepsListing(of folder: DiskPath, begunAt begun: Int) -> Bool {
+            clearedAt <= begun && (listingsForgotten[folder] ?? 0) <= begun
+        }
+
+        /// Whether the details of `item` read by a load begun at `begun` may be kept.
+        func keepsDetails(of item: DiskPath, begunAt begun: Int) -> Bool {
+            clearedAt <= begun && (detailsForgotten[item] ?? 0) <= begun && (contentsForgotten[item] ?? 0) <= begun
+                && (contentsForgotten[item.parent] ?? 0) <= begun
+        }
     }
 
     private let lock = NSLock()
@@ -130,7 +179,9 @@ public final class ResponseCache: @unchecked Sendable {
     private let clock: @Sendable () -> Double
 
     /// `clock` tells the time in milliseconds.
-    public init(clock: @escaping @Sendable () -> Double = { Date().timeIntervalSince1970 * 1000 }) {
+    /// `clock` tells the time in milliseconds; by default the time since the Mac started, which a clock set back by hand
+    /// or by the network doesn't move, so a listing is never kept past its few seconds.
+    public init(clock: @escaping @Sendable () -> Double = { ProcessInfo.processInfo.systemUptime * 1000 }) {
         self.clock = clock
         state = State(
             directory: TTLCache(maxEntries: Self.maxDirectorySnapshots, ttl: Self.ttlMilliseconds),
@@ -148,13 +199,23 @@ public final class ResponseCache: @unchecked Sendable {
         _ key: ListingKey, load: () async throws -> DirectorySnapshot
     ) async rethrows -> DirectorySnapshot {
         let now = clock()
-        let (cached, generation) = withState { ($0.directory.value(for: key, now: now), $0.generation) }
+        let (cached, begun) = withState { state -> (DirectorySnapshot?, Int) in
+            if let cached = state.directory.value(for: key, now: now) { return (cached, 0) }
+            return (nil, state.beginLoad())
+        }
         if let cached { return cached }
-        let value = try await load()
+        let value: DirectorySnapshot
+        do {
+            value = try await load()
+        } catch {
+            withState { $0.endLoad(begun) }
+            throw error
+        }
         withState { state in
-            if state.generation == generation {
+            if state.keepsListing(of: key.path, begunAt: begun) {
                 state.directory.store([(key, value)], readAt: now, now: clock())
             }
+            state.endLoad(begun)
         }
         return value
     }
@@ -163,13 +224,23 @@ public final class ResponseCache: @unchecked Sendable {
         _ key: TreeKey, load: () async throws -> TreeChildren
     ) async rethrows -> TreeChildren {
         let now = clock()
-        let (cached, generation) = withState { ($0.tree.value(for: key, now: now), $0.generation) }
+        let (cached, begun) = withState { state -> (TreeChildren?, Int) in
+            if let cached = state.tree.value(for: key, now: now) { return (cached, 0) }
+            return (nil, state.beginLoad())
+        }
         if let cached { return cached }
-        let value = try await load()
+        let value: TreeChildren
+        do {
+            value = try await load()
+        } catch {
+            withState { $0.endLoad(begun) }
+            throw error
+        }
         withState { state in
-            if state.generation == generation {
+            if state.keepsListing(of: key.path, begunAt: begun) {
                 state.tree.store([(key, value)], readAt: now, now: clock())
             }
+            state.endLoad(begun)
         }
         return value
     }
@@ -183,7 +254,7 @@ public final class ResponseCache: @unchecked Sendable {
         let keys = paths.map(DiskPath.init)
         var found: [DiskPath: EntryMetadata] = [:]
         var missing: [String] = []
-        let generation = withState { state in
+        let begun = withState { state -> Int? in
             for key in keys {
                 if let cached = state.metadata.value(for: key, now: now) {
                     found[key] = cached
@@ -191,18 +262,30 @@ public final class ResponseCache: @unchecked Sendable {
                     missing.append(key.string)
                 }
             }
-            return state.generation
+            return missing.isEmpty ? nil : state.beginLoad()
         }
-        if !missing.isEmpty {
-            let items = try await load(missing).map { (DiskPath($0.path), $0) }
+        if let begun {
+            let items: [(DiskPath, EntryMetadata)]
+            do {
+                items = try await load(missing).map { (DiskPath($0.path), $0) }
+            } catch {
+                withState { $0.endLoad(begun) }
+                throw error
+            }
             for (key, item) in items {
                 found[key] = item
             }
             // Swept once for the whole batch: scrolling a large folder asks for one after another.
             withState { state in
-                if state.generation == generation {
+                if state.clearedAt > begun {
+                    // Cleared since: nothing read is kept.
+                } else if state.detailsForgotten.isEmpty && state.contentsForgotten.isEmpty {
                     state.metadata.store(items, readAt: now, now: clock())
+                } else {
+                    let kept = items.filter { state.keepsDetails(of: $0.0, begunAt: begun) }
+                    state.metadata.store(kept, readAt: now, now: clock())
                 }
+                state.endLoad(begun)
             }
         }
         return keys.compactMap { found[$0] }
@@ -212,6 +295,7 @@ public final class ResponseCache: @unchecked Sendable {
     public func clear() {
         withState { state in
             state.generation += 1
+            state.clearedAt = state.generation
             state.directory.removeAll()
             state.tree.removeAll()
             state.metadata.removeAll()
@@ -234,6 +318,16 @@ public final class ResponseCache: @unchecked Sendable {
         let changed = changedPaths?.map(DiskPath.init)
         withState { state in
             state.generation += 1
+            // Loads under way keep what they read unless it was forgotten here; with none, nothing needs noting.
+            if !state.loading.isEmpty {
+                let stamp = state.generation
+                for path in listed { state.listingsForgotten[path] = stamp }
+                if let changed {
+                    for path in changed { state.detailsForgotten[path] = stamp }
+                } else {
+                    state.contentsForgotten[folder] = stamp
+                }
+            }
             state.directory.removeAll { listed.contains($0.path) }
             state.tree.removeAll { listed.contains($0.path) }
             if let changed {
@@ -257,6 +351,16 @@ public final class ResponseCache: @unchecked Sendable {
             Sizes(
                 directorySnapshots: $0.directory.count, directoryMetadata: $0.metadata.count,
                 treeChildren: $0.tree.count)
+        }
+    }
+
+    /// How many folders and items forgotten are noted for loads under way, and how many loads are, for a test.
+    var notedForLoads: (forgotten: Int, loading: Int) {
+        withState {
+            (
+                $0.listingsForgotten.count + $0.detailsForgotten.count + $0.contentsForgotten.count,
+                $0.loading.values.reduce(0, +)
+            )
         }
     }
 }

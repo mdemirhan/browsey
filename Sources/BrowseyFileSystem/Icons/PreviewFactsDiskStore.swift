@@ -250,6 +250,10 @@ public final class PreviewFactsDiskStore: Sendable {
             }
             .flatMap { $0.version == Self.formatVersion && $0.path == folder ? $0 : nil }
             ?? Folder(version: Self.formatVersion, path: folder, files: [:])
+        // Files gone from the folder since go, so a folder whose files come and go doesn't keep every one it ever held.
+        if !stored.files.isEmpty, let names = Self.names(inFolder: folder) {
+            stored.files = stored.files.filter { names.contains($0.key) }
+        }
         for (name, kept) in files { stored.files[name] = File(kept) }
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
@@ -259,6 +263,24 @@ public final class PreviewFactsDiskStore: Sendable {
         let temporary = bucket.appending(".\(file.name).\(UUID().uuidString)")
         guard (try? data.write(to: temporary.url(isDirectory: false))) != nil else { return }
         if rename(temporary.string, file.string) != 0 { try? FileManager.default.removeItem(atPath: temporary.string) }
+    }
+
+    /// The names in `folder` now, as its listing gives them; nil when it can't be listed to its end (gone, or a disk
+    /// that stopped answering), so nothing kept is let go on a guess.
+    static func names(inFolder folder: String) -> Set<String>? {
+        guard let listing = opendir(folder) else { return nil }
+        defer { closedir(listing) }
+        var names = Set<String>()
+        while true {
+            // Set before each read: readdir says the end and a failure alike, with errno telling them apart.
+            errno = 0
+            guard let item = readdir(listing) else { break }
+            let name = withUnsafeBytes(of: item.pointee.d_name) { bytes in
+                String(decoding: bytes.prefix(Int(item.pointee.d_namlen)), as: UTF8.self)
+            }
+            if name != "." && name != ".." { names.insert(name) }
+        }
+        return errno == 0 ? names : nil
     }
 
     // MARK: Which folders

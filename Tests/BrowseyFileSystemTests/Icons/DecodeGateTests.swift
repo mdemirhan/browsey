@@ -67,6 +67,36 @@ import os
         #expect(held.begun == 2)
     }
 
+    // A cancel that lands just as a picture gets in line still takes it out: none of many cancelled while the one
+    // place is held is decoded once the place comes free. (The cancel races the line's lock; read outside it, about
+    // one in four thousand stayed in line.)
+    @Test func noneCancelledWhileGettingInLineIsDecodedLater() async {
+        let gate = DecodeGate(limit: 1)
+        let held = Held()
+        let first = Task { await gate.run { held.work() } }
+        await pollUntil { held.running == 1 }
+        let ran = OSAllocatedUnfairLock(initialState: 0)
+        var tasks: [Task<Int?, Never>] = []
+        for _ in 0..<8000 {
+            let task = Task.detached {
+                await gate.run { () -> Int? in
+                    ran.withLock { $0 += 1 }
+                    return 1
+                }
+            }
+            task.cancel()
+            tasks.append(task)
+        }
+        // One left in line would be let in once the place is free, so the place is freed before they are awaited.
+        held.release(1)
+        #expect(await first.value == 1)
+        var admitted = 0
+        for task in tasks where await task.value != nil { admitted += 1 }
+        #expect(admitted == 0)
+        #expect(ran.withLock { $0 } == 0)
+        #expect(gate.waitingCount == 0)
+    }
+
     @Test func oneCancelledBeforeItAsksDoesNotRun() async {
         let gate = DecodeGate(limit: 1)
         let held = Held()

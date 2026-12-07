@@ -337,6 +337,117 @@ struct ResponseCacheTests {
     }
 }
 
+extension ResponseCacheTests {
+    /// A listing of `path` held by a gate, begun now: the task ends with what it loaded.
+    private func heldListing(_ cache: ResponseCache, _ path: String, _ gate: Gate) async -> Task<
+        DirectorySnapshot, Never
+    > {
+        let task = Task {
+            await cache.directorySnapshot(ListingKey(path: path)) {
+                await gate.wait()
+                return snapshot("loaded")
+            }
+        }
+        while !(await gate.isWaiting) { await Task.yield() }
+        return task
+    }
+
+    /// Whether `path`'s listing is handed out without a load.
+    private func listingKept(_ cache: ResponseCache, _ path: String) async -> Bool {
+        let loads = CallCounter()
+        _ = await cache.directorySnapshot(ListingKey(path: path)) {
+            loads.add()
+            return snapshot("read again")
+        }
+        return loads.count == 0
+    }
+
+    // Something changing in one folder doesn't cost another folder that was loading at that moment its listing.
+    @Test func keepsTheListingOfAnotherFolderThatWasLoadingWhenOneChanged() async {
+        let cache = ResponseCache()
+        let gate = Gate()
+        let pending = await heldListing(cache, "/p/b", gate)
+        cache.forgetFolderListings("/p/a", changedPaths: ["/p/a/x.txt"])
+        await gate.release()
+        _ = await pending.value
+        #expect(await listingKept(cache, "/p/b"))
+        // Nothing is noted once no load is under way.
+        #expect(cache.notedForLoads.forgotten == 0 && cache.notedForLoads.loading == 0)
+    }
+
+    // A folder that may itself be gone takes the listing of the folder holding it, loading or not; a folder beside it
+    // keeps its own.
+    @Test func dropsTheListingOfTheFolderHoldingOneThatMayBeGoneWhileItLoads() async {
+        let cache = ResponseCache()
+        let parentGate = Gate()
+        let parent = await heldListing(cache, "/p", parentGate)
+        let siblingGate = Gate()
+        let sibling = await heldListing(cache, "/p/b", siblingGate)
+        cache.forgetFolderListings("/p/a", changedPaths: nil)
+        await parentGate.release()
+        await siblingGate.release()
+        _ = await parent.value
+        _ = await sibling.value
+        #expect(await !listingKept(cache, "/p"))
+        #expect(await listingKept(cache, "/p/b"))
+    }
+
+    // A write clears everything, so nothing loading then is kept, whatever folder it is.
+    @Test func keepsNoListingThatWasLoadingWhenEverythingWasCleared() async {
+        let cache = ResponseCache()
+        let gate = Gate()
+        let pending = await heldListing(cache, "/p/b", gate)
+        cache.clear()
+        await gate.release()
+        _ = await pending.value
+        #expect(await !listingKept(cache, "/p/b"))
+    }
+
+    // Details being read when items change keep those that didn't, and drop those that did or might have.
+    @Test func keepsOnlyTheDetailsThatDidNotChangeWhileTheyWereRead() async {
+        let paths = ["/p/a/x.txt", "/p/a/y.txt", "/p/b/z.txt", "/p/c", "/p/c/w.txt"]
+        let cache = ResponseCache()
+        let gate = Gate()
+        let pending = Task {
+            await cache.metadata(for: paths) { missing in
+                await gate.wait()
+                return missing.map(detail)
+            }
+        }
+        while !(await gate.isWaiting) { await Task.yield() }
+        cache.forgetFolderListings("/p/a", changedPaths: ["/p/a/x.txt"])
+        cache.forgetFolderListings("/p/c", changedPaths: nil)
+        await gate.release()
+        #expect(await pending.value.map(\.path) == paths)
+        let readAgain = Box<[String]>([])
+        _ = await cache.metadata(for: paths) { missing in
+            readAgain.value = missing
+            return missing.map(detail)
+        }
+        #expect(readAgain.value == ["/p/a/x.txt", "/p/c", "/p/c/w.txt"])
+        #expect(cache.notedForLoads.forgotten == 0 && cache.notedForLoads.loading == 0)
+    }
+
+    // A load that fails ends as one that is kept does: nothing stays noted for it.
+    @Test func aFailedLoadLeavesNothingNoted() async {
+        struct Failed: Error {}
+        let cache = ResponseCache()
+        let gate = Gate()
+        let pending = Task {
+            try await cache.directorySnapshot(ListingKey(path: "/p/b")) {
+                await gate.wait()
+                throw Failed()
+            }
+        }
+        while !(await gate.isWaiting) { await Task.yield() }
+        cache.forgetFolderListings("/p/a", changedPaths: nil)
+        #expect(cache.notedForLoads.forgotten > 0 && cache.notedForLoads.loading == 1)
+        await gate.release()
+        #expect(await (try? pending.value) == nil)
+        #expect(cache.notedForLoads.forgotten == 0 && cache.notedForLoads.loading == 0)
+    }
+}
+
 private final class Box<T>: @unchecked Sendable {
     var value: T
     init(_ value: T) { self.value = value }

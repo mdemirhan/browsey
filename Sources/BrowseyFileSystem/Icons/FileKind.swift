@@ -62,10 +62,7 @@ public enum FileKind {
 
     /// The first word of what Launch Services calls the kind of a file with this extension, without asking a file.
     static func firstKindWord(forExtension fileExtension: String) -> String? {
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "LSCopyKindStringForTypeInfo") else {
-            return nil
-        }
-        let copyKindString = unsafeBitCast(symbol, to: CopyKindStringForType.self)
+        guard let copyKindString = copyKindStringForType else { return nil }
         var kind: Unmanaged<CFString>?
         // Any type and creator: only the extension says what it is.
         let any: OSType = 0x3F3F_3F3F
@@ -79,12 +76,18 @@ public enum FileKind {
 
     private typealias CopyKindString = @convention(c) (CFURL, UnsafeMutablePointer<Unmanaged<CFString>?>) -> Int32
 
-    /// `LSCopyKindStringForURL`, looked up by name so the deprecation does not become a build warning.
+    /// `LSCopyKindStringForTypeInfo` and `LSCopyKindStringForURL`, looked up by name so the deprecation does not become
+    /// a build warning; looked up once, as the look-up costs more than a call (about 5 µs against 3).
+    private static let copyKindStringForType: CopyKindStringForType? = dlsym(
+        UnsafeMutableRawPointer(bitPattern: -2), "LSCopyKindStringForTypeInfo"
+    ).map { unsafeBitCast($0, to: CopyKindStringForType.self) }
+    private static let copyKindStringForURL: CopyKindString? = dlsym(
+        UnsafeMutableRawPointer(bitPattern: -2), "LSCopyKindStringForURL"
+    ).map { unsafeBitCast($0, to: CopyKindString.self) }
+
+    /// `LSCopyKindStringForURL`'s kind of the file at `url`.
     private static func launchServicesKind(of url: URL) -> String? {
-        guard let symbol = dlsym(UnsafeMutableRawPointer(bitPattern: -2), "LSCopyKindStringForURL") else {
-            return nil
-        }
-        let copyKindString = unsafeBitCast(symbol, to: CopyKindString.self)
+        guard let copyKindString = copyKindStringForURL else { return nil }
         var kind: Unmanaged<CFString>?
         guard copyKindString(url as CFURL, &kind) == 0, let kind else { return nil }
         return kind.takeRetainedValue() as String

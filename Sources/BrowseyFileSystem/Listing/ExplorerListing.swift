@@ -9,17 +9,19 @@ public final class KindLabeler: @unchecked Sendable {
 
     private let describer: Describer?
     private let lock = NSLock()
-    private var byExtension: [String: String?] = [:]
+    private var byExtension: [String: String] = [:]
 
     public init(describer: Describer?) {
         self.describer = describer
     }
 
-    /// The system's own kind strings (`FileKind`).
-    public static var system: KindLabeler {
+    /// The system's own kind strings (`FileKind`): one labeler for the app's life, so each search by kind and each
+    /// read of a field asks the system once per extension, as the listings do, rather than starting cold. It keeps one
+    /// string per extension and content type met.
+    public static let system: KindLabeler = {
         let byContentType = FileKind.ByContentType()
         return KindLabeler(describer: { byContentType.kind(forPath: $0) })
-    }
+    }()
 
     /// What the system calls a file's kind, or nil.
     func describe(path: @autoclosure () -> String, fileExtension: String) -> String? {
@@ -32,8 +34,11 @@ public final class KindLabeler: @unchecked Sendable {
         }
         lock.unlock()
         let described = describer(path())
+        // One file the system couldn't describe (gone, or not readable) says nothing of the others with its extension:
+        // only a kind found is kept for them, or one such file would name every file of its kind for the app's life.
+        guard let described else { return nil }
         lock.lock()
-        byExtension[fileExtension] = .some(described)
+        byExtension[fileExtension] = described
         lock.unlock()
         return described
     }
@@ -334,6 +339,8 @@ enum ExplorerListing {
                     taken = DatesTaken.milliseconds(of: entryPath, createdMs: created)
                     entry.dateTakenMs = taken
                 }
+                // Not in the folder read: one look at each item, only while sorted or grouped by it, once for both.
+                let opened = sortBy == .lastOpened || groupRead == .lastOpened ? lastOpened?(entryPath) : nil
                 if readsTagNames {
                     entry.tagNames =
                         names?.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) ?? []
@@ -342,7 +349,7 @@ enum ExplorerListing {
                 case .modified: entry.groupTimeMs = stats?.mtimeMs
                 case .created: entry.groupTimeMs = stats?.birthtimeMs
                 case .added: entry.groupTimeMs = record.addedMs
-                case .lastOpened: entry.groupTimeMs = lastOpened?(entryPath)
+                case .lastOpened: entry.groupTimeMs = opened
                 case .dateTaken: entry.groupTimeMs = taken
                 case .size: entry.sizeBytes = listedSize(record, kind: kind, stats: stats, path: entryPath, fileSystem)
                 case .tags: entry.firstTag = TagNameList.first(of: names)
@@ -359,8 +366,7 @@ enum ExplorerListing {
                     // The folder read gives it; a disk that doesn't keep it leaves every item without one.
                     times.append(record.addedMs)
                 case .lastOpened:
-                    // Not in the folder read: one look at each item, only while sorted by it.
-                    times.append(lastOpened?(entryPath))
+                    times.append(opened)
                 case .dateTaken:
                     times.append(taken)
                 case .size:

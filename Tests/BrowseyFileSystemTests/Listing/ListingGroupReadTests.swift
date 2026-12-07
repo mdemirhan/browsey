@@ -61,6 +61,23 @@ struct ListingGroupReadTests {
         #expect(plain.values.allSatisfy { $0.groupTimeMs == nil })
     }
 
+    // Grouped and sorted by Date Last Opened, each item is looked at once for both, and the two agree.
+    @Test func groupedAndSortedByDateLastOpenedEachItemIsLookedAtOnce() async throws {
+        let fake = workspace()
+        let looks = CallCounter()
+        fake.lastOpenedHandler = { path in
+            looks.add()
+            return path.hasSuffix("a.txt") ? 7_000 : path.hasSuffix("b.txt") ? 9_000 : nil
+        }
+        let snapshot = try await service(fake).snapshot(
+            path: "/workspace", sortBy: .lastOpened, sortDirection: .descending, foldersFirst: false,
+            groupRead: .lastOpened)
+        let opened = entries(snapshot)
+        #expect(opened["a.txt"]?.groupTimeMs == 7_000 && opened["b.txt"]?.groupTimeMs == 9_000)
+        #expect(snapshot.entries.map(\.name).prefix(2) == ["b.txt", "a.txt"])
+        #expect(looks.count == snapshot.entries.count)
+    }
+
     // Files have their size as when sorted by Size; a folder has none, as its size is measured.
     @Test func groupsOfASizeHaveEachFilesSize() async throws {
         let sized = entries(try await service(workspace()).snapshot(path: "/workspace", groupRead: .size))

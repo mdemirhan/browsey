@@ -78,9 +78,10 @@ final class DecodeGate: Sendable {
         }
         let admitted = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
-                let cancelled = Task.isCancelled
+                // Read under the lock: a cancel sets the flag before its handler takes the lock to look for this
+                // waiter, so it either sees the flag here or finds the waiter in line, never neither.
                 let answer: Bool? = state.withLock { state in
-                    if cancelled { return false }
+                    if Task.isCancelled { return false }
                     if state.free > 0 {
                         state.free -= 1
                         return true

@@ -50,6 +50,33 @@ import os
         #expect(again["a.jpg"]?.stamp == newer && again["b.txt"] != nil)
     }
 
+    // A file gone from its folder is let go of when the folder's facts are next written, so a folder whose files come
+    // and go (Downloads, an import folder) doesn't keep every one it ever held; one still there stays.
+    @Test func filesGoneFromTheFolderAreLetGoOfAtTheNextWrite() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let pictures = try TemporaryDirectory()
+        defer { pictures.remove() }
+        let folder = pictures.path
+        for name in ["a.jpg", "b.jpg", "Café.jpg"] {
+            #expect(FileManager.default.createFile(atPath: folder + "/" + name, contents: Data([1])))
+        }
+        let first = store(directory)
+        for name in ["a.jpg", "b.jpg", "Café.jpg"] {
+            first.record(folder: folder, name: name, .init(stamp: stamp, found: .facts(facts)))
+        }
+        first.flush()
+        #expect(store(directory).load(folder: folder).keys.sorted() == ["Café.jpg", "a.jpg", "b.jpg"])
+        try FileManager.default.removeItem(atPath: folder + "/b.jpg")
+        // Nothing goes until something is written.
+        #expect(store(directory).load(folder: folder).count == 3)
+        #expect(FileManager.default.createFile(atPath: folder + "/c.jpg", contents: Data([1])))
+        let later = store(directory)
+        later.record(folder: folder, name: "c.jpg", .init(stamp: stamp, found: .none))
+        later.flush()
+        #expect(store(directory).load(folder: folder).keys.sorted() == ["Café.jpg", "a.jpg", "c.jpg"])
+    }
+
     // A picture's rating and the turn its sidecar gives it are kept, with its sidecars' stamp: read back as written, and
     // a file kept by the format before them is a miss, read again once.
     @Test func theRatingTheTurnAndTheSidecarsStampAreKept() throws {

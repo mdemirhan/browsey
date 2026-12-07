@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import ImageIO
@@ -134,6 +135,47 @@ import Testing
         // Gone: no date, and nothing kept answers for it.
         try FileManager.default.removeItem(at: url)
         #expect(DatesTaken.takenMilliseconds(url.path) == nil)
+    }
+
+    // The dates read for a batch rename are kept as a listing's are, so a folder sorted by Date Taken (or a second
+    // rename) finds them known; a file saved again since is read again.
+    @Test func datesReadForARenameAreKeptForEachVersion() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let shot = root.appending("shot.jpg")
+        let other = root.appending("other.jpg")
+        try photoDated("2021:07:04 09:15:30", at: shot)
+        try photoDated("2022:01:01 12:00:00", at: other)
+        #expect(!DatesTaken.isKnown(shot.path))
+        #expect(await DatesTaken.read([shot.path, other.path]) == ["2021-07-04T09:15:30", "2022-01-01T12:00:00"])
+        #expect(DatesTaken.isKnown(shot.path) && DatesTaken.isKnown(other.path))
+        #expect(DatesTaken.takenMilliseconds(shot.path) == DatesTaken.milliseconds(local: "2021-07-04T09:15:30"))
+        try photoDated("2023:01:02 03:04:05", at: shot)
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: shot.path)
+        #expect(await DatesTaken.read([shot.path]) == ["2023-01-02T03:04:05"])
+    }
+
+    // The dates kept give memory back when macOS is short of it: the oldest half goes at each warning, so one not
+    // asked for again is gone after a few, and is read again from the file when it is next asked for.
+    @Test func theDatesKeptLetGoOfTheOldestWhenMemoryIsShort() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let shot = root.appending("shot.jpg")
+        try photoDated("2021:07:04 09:15:30", at: shot)
+        let expected = DatesTaken.takenMilliseconds(shot.path)
+        #expect(DatesTaken.isKnown(shot.path))
+        let pressure = await MemoryPressure()
+        await DatesTaken.relievesMemoryPressure(pressure)
+        // At most the 100,000 kept halve down to none; others' tests may add their own meanwhile, never this one.
+        var warnings = 0
+        while DatesTaken.isKnown(shot.path) && warnings < 40 {
+            await pressure.tell(.warning)
+            warnings += 1
+        }
+        #expect(!DatesTaken.isKnown(shot.path))
+        #expect(DatesTaken.takenMilliseconds(shot.path) == expected)
+        #expect(DatesTaken.isKnown(shot.path))
     }
 
     // Read ahead a few at a time, the photos' dates are those read one by one, and what isn't a photo is left alone.

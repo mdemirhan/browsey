@@ -7,9 +7,13 @@ import os
 public enum DatesTaken {
     /// One answer per path, in order: "2026-05-14T18:02:11" on the clock of this Mac, or nil when the item has no
     /// such date (it isn't a photo, has no metadata, or can't be read). Reading many files takes a while, and a disk
-    /// may stop answering, so it runs as `BlockingWork`.
+    /// may stop answering, so it runs as `BlockingWork`. The photos are read a few at a time, and a date read before
+    /// for the same version of a file (a folder sorted by Date Taken) is not read again.
     public static func read(_ paths: [String]) async -> [String?] {
-        await BlockingWork.run { paths.map(dateTaken) }
+        await BlockingWork.run {
+            readAhead(paths)
+            return paths.map { knownLocal($0) ?? nil }
+        }
     }
 
     /// The date an order or groups by Date Taken go by, in milliseconds since 1970: when the photo was taken, as its
@@ -24,16 +28,23 @@ public enum DatesTaken {
     /// once for each version of it (`Version`): a folder sorted or grouped by Date Taken is listed again at every change
     /// in it, as each tag a cull puts on, and its photos' dates are then known without opening them again.
     public static func takenMilliseconds(_ path: String) -> Int64? {
+        (knownLocal(path) ?? nil).flatMap(milliseconds(local:))
+    }
+
+    /// The date the photo at `path` was taken as the camera wrote it (`Known.local`), read once for each version of
+    /// the file; nil when it isn't a photo or can't be looked at, and nil inside when it has no date. A file whose data
+    /// is in iCloud only is not read: reading its header would download it.
+    private static func knownLocal(_ path: String) -> String?? {
         guard PreviewFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture else { return nil }
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let version = Version(info)
         if let known = knownDates.withLock({ $0.read(path) }), known.version == version {
-            return known.local.flatMap(milliseconds(local:))
+            return .some(known.local)
         }
         let local = taken(fromExif: exif(DiskPath(path).url(isDirectory: false)))?.local
         knownDates.withLock { _ = $0.write(Known(version: version, local: local), for: path) }
-        return local.flatMap(milliseconds(local:))
+        return .some(local)
     }
 
     /// Reads the dates taken of `paths` (the photos among them) a few at a time, into those kept, so a listing sorted or
@@ -76,8 +87,27 @@ public enum DatesTaken {
         var local: String?
     }
 
-    /// The dates taken read, by path: a few dozen bytes each, the most recently asked kept.
+    /// The dates taken read, by path, the most recently asked kept: about 450 bytes each with the path and the cache's
+    /// own bookkeeping, so some 45 MB when full. Half go when macOS is short of memory (`relievesMemoryPressure`).
     private static let knownDates = OSAllocatedUnfairLock(uncheckedState: LRUCache<String, Known>(capacity: 100_000))
+
+    /// Whether a date is kept for `path`, for a test.
+    static func isKnown(_ path: String) -> Bool { knownDates.withLock { $0.contains(path) } }
+
+    /// Lets go of the oldest half of the dates kept, however short memory is: they are no pictures, and each one gone
+    /// costs only a header read when its folder is sorted by Date Taken again.
+    static func relieve(_ level: MemoryPressureLevel) {
+        knownDates.withLock { $0.keepNewest($0.count / 2) }
+    }
+
+    /// Signs the dates kept up with `pressure`, for the app's life: called once at launch.
+    @MainActor public static func relievesMemoryPressure(_ pressure: MemoryPressure = .shared) {
+        pressure.subscribe(pressureOwner) { relieve($0) }
+    }
+
+    /// What signs the dates up: it lives as long as the app.
+    private final class PressureOwner: Sendable {}
+    private static let pressureOwner = PressureOwner()
 
     /// When a photo was taken, as its EXIF writes it: DateTimeOriginal, else DateTimeDigitized, as
     /// "2026-05-14T18:02:11", and the offset from UTC the camera wrote with it ("+03:00"), if it wrote one.
@@ -144,21 +174,5 @@ public enum DatesTaken {
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any]
         else { return nil }
         return properties[kCGImagePropertyExifDictionary] as? [CFString: Any]
-    }
-
-    /// The date the camera wrote into the file: EXIF DateTimeOriginal, else DateTimeDigitized. A local time
-    /// without a zone, passed on as it is. Only the file's header is read, not its picture.
-    private static func photoDate(_ url: URL) -> String? {
-        guard let exif = exif(url) else { return nil }
-        return localDate(fromExif: exif[kCGImagePropertyExifDateTimeOriginal])
-            ?? localDate(fromExif: exif[kCGImagePropertyExifDateTimeDigitized])
-    }
-
-    private static func dateTaken(_ path: String) -> String? {
-        guard PreviewFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture else { return nil }
-        // A file whose data is in iCloud only isn't read: reading its header would download it.
-        var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
-        return photoDate(DiskPath(path).url(isDirectory: false))
     }
 }
