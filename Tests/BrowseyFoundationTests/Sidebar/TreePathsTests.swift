@@ -113,6 +113,25 @@ struct TreePathsTests {
         #expect(!TreePaths.hasHiddenSegment("/etc/.x", withinRoot: "/Users/demo"))
     }
 
+    // A name that starts with a combining mark (U+0301 here) makes one Character with the slash before it: the child on
+    // the way keeps the mark, under "/" too, and a name that starts with a dot then a mark is hidden, as the folder's
+    // read calls it.
+    @Test func aNameThatStartsWithACombiningMarkKeepsItOnTheWayDown() {
+        let mark = "\u{301}"
+        #expect(
+            TreePaths.childPath(of: "/Users/a", towards: "/Users/a/\(mark)x/y")?.unicodeScalars.map(\.value)
+                == "/Users/a/\(mark)x".unicodeScalars.map(\.value))
+        #expect(
+            TreePaths.childPath(of: "/", towards: "/\(mark)x/y")?.unicodeScalars.map(\.value)
+                == "/\(mark)x".unicodeScalars.map(\.value))
+        #expect(TreePaths.hasHiddenSegment("/Users/a/.\(mark)x/y", withinRoot: "/Users/a"))
+        #expect(TreePaths.hasHiddenSegment("/.\(mark)x", withinRoot: "/"))
+        #expect(!TreePaths.hasHiddenSegment("/Users/a/\(mark)x/y", withinRoot: "/Users/a"))
+        #expect(TreePaths.forcedVisibleHiddenChild(of: "/Users/a", activePath: "/Users/a/.\(mark)x/y") != nil)
+        let package = TreePaths.withPackageChild([], packagePath: "/Users/a/.\(mark)x.app")
+        #expect(package.first?.isHidden == true)
+    }
+
     @Test func addsAnOpenPackageToItsParentsChildrenInNameOrder() {
         #expect(
             TreePaths.forcedVisiblePackageChild(of: "/Applications", activePath: "/Applications/Safari.app/Contents")

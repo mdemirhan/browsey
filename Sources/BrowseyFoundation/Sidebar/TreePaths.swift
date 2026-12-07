@@ -100,26 +100,31 @@ public enum TreePaths {
     /// Hidden files can be off while the selection lives under a hidden folder.
     public static func hasHiddenSegment(_ path: String, withinRoot rootPath: String) -> Bool {
         guard isWithinRoot(path, rootPath) else { return false }
-        if JSString.equals(rootPath, path) { return segmentName(path).hasPrefix(".") }
-        let relative =
-            JSString.equals(rootPath, "/") ? String(path.dropFirst()) : String(path.dropFirst(rootPath.count + 1))
-        return JSString.components(relative, separator: 0x2F).contains { $0.hasPrefix(".") }
+        if JSString.equals(rootPath, path) { return ItemNames.isHidden(segmentName(path)) }
+        return JSString.components(relativePath(path, under: rootPath), separator: 0x2F).contains(
+            where: ItemNames.isHidden)
+    }
+
+    /// What `path` holds past `rootPath` and the slash after it, which `isWithinRoot` has found there byte for byte. Cut
+    /// by bytes too: a name that starts with a combining mark makes one Character of it and the slash before it.
+    private static func relativePath(_ path: String, under rootPath: String) -> String {
+        let skipped = JSString.equals(rootPath, "/") ? 1 : rootPath.utf8.count + 1
+        return String(decoding: path.utf8.dropFirst(skipped), as: UTF8.self)
     }
 
     /// The child of `parentPath` that `activePath` is, or is inside.
     public static func childPath(of parentPath: String, towards activePath: String) -> String? {
         guard isWithinRoot(activePath, parentPath), !JSString.equals(activePath, parentPath) else { return nil }
-        let relative =
-            JSString.equals(parentPath, "/")
-            ? String(activePath.dropFirst()) : String(activePath.dropFirst(parentPath.count + 1))
-        guard let next = JSString.components(relative, separator: 0x2F).first else { return nil }
+        guard let next = JSString.components(relativePath(activePath, under: parentPath), separator: 0x2F).first else {
+            return nil
+        }
         return JSString.equals(parentPath, "/") ? "/\(next)" : "\(parentPath)/\(next)"
     }
 
     /// The one hidden child of `parentPath` that stays listed so the folder on
     /// screen does not disappear from the tree while hidden files are off.
     public static func forcedVisibleHiddenChild(of parentPath: String, activePath: String) -> String? {
-        guard let child = childPath(of: parentPath, towards: activePath), segmentName(child).hasPrefix(".") else {
+        guard let child = childPath(of: parentPath, towards: activePath), ItemNames.isHidden(segmentName(child)) else {
             return nil
         }
         return child
@@ -155,7 +160,7 @@ public enum TreePaths {
     public static func withPackageChild(_ children: [Child], packagePath: String) -> [Child] {
         if children.contains(where: { JSString.equals($0.path, packagePath) }) { return children }
         let name = segmentName(packagePath)
-        let package = Child(path: packagePath, name: name, isHidden: name.hasPrefix("."), isSymlink: false)
+        let package = Child(path: packagePath, name: name, isHidden: ItemNames.isHidden(name), isSymlink: false)
         let index = children.firstIndex { naturalCompare($0.name, name) == .orderedDescending }
         guard let index else { return children + [package] }
         var next = children
