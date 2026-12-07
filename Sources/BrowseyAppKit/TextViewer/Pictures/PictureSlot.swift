@@ -840,6 +840,15 @@ final class PictureSlot {
         loader.load(path, wants: currentWants, ahead: false)
     }
 
+    /// The window went to another display, or the display's settings changed: made again where what was made has the
+    /// other light than this display shows (a gain map or a ProRAW onto, or off, one that shows light above white), or
+    /// is smaller than it, what was made shown meanwhile (`PictureLoader.load`).
+    func screenChanged() {
+        guard let path, versions.header != nil else { return }
+        guard versions.madeForOtherLight(room().hdr) else { return roomMayHaveGrown() }
+        loader.load(path, wants: currentWants, ahead: false)
+    }
+
     /// The longest side `roomMayHaveGrown` asked for last, for the file shown; 0 for another file.
     private var largestRoomAsked = 0
 

@@ -558,6 +558,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             NotificationCenter.default.addObserver(
                 self, selector: #selector(fullScreenChanged(_:)), name: name, object: nil)
         }
+        // A picture is made for the display it shows on: its light above white, its size.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screenChanged(_:)), name: NSWindow.didChangeScreenNotification, object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(screenChanged(_:)), name: NSApplication.didChangeScreenParametersNotification,
+            object: nil)
         themeObservation = AppearanceModel.shared.observe { [weak self] _ in self?.applyLook() }
         applyLook()
         showMessage(.noFiles)
@@ -3184,6 +3190,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         header.isHidden = hidden
         updateFilmstripShown()
         view.needsLayout = true
+    }
+
+    /// The viewer's window went to another display (or any display's settings changed): its pictures are made again
+    /// where they were made for the other light or a smaller screen.
+    @objc private func screenChanged(_ notification: Notification) {
+        if let window = notification.object as? NSWindow, window !== view.window { return }
+        guard view.window != nil else { return }
+        pictures.screenChanged()
     }
 
     @objc private func fullScreenChanged(_ notification: Notification) {

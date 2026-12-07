@@ -1390,6 +1390,13 @@ final class ViewerPictures {
         return (size, screen.hdr)
     }
 
+    /// The window went to another display, or the display's settings changed: each picture shown is made again where
+    /// it was made for the other light or a smaller screen (`PictureSlot.screenChanged`). Those made ahead are, as they
+    /// are stepped onto.
+    func screenChanged() {
+        for slot in showsSeveral ? severalPictures : slots { slot.screenChanged() }
+    }
+
     /// The places were laid out again: a picture whose place grew past what it was made for is made again larger.
     private func placesLaidOut() {
         // Laid out before the pictures coming in are asked for: those shown are asked for nothing larger yet.

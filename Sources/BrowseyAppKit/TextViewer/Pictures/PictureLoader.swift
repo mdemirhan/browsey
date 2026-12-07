@@ -17,6 +17,10 @@ struct PictureVersions: @unchecked Sendable {
     var renderTried = false
     /// The longest side the pictures were made at.
     var longestSide = 0
+    /// `rendered` was made with the light above white its picture holds (`PictureHeader.madeHDR`): a gain map's or a
+    /// ProRAW's, for a display that shows it. One made the other way than is wanted now is made again
+    /// (`madeForOtherLight`); a picture that holds none is the same either way, and shared by every screen.
+    var madeHDR = false
     /// The file's date when it was read: one changed since is read again.
     var modified: Date?
     /// What was made for a smaller room, handed to a slot to draw until the picture for its room is made
@@ -25,6 +29,13 @@ struct PictureVersions: @unchecked Sendable {
 
     /// Neither the picture nor the embedded JPEG could be made: not a picture the viewer reads.
     var isUnreadable: Bool { headerTried && header == nil }
+
+    /// Whether `rendered`, of a picture that holds light above white, was made the other way than a screen that shows
+    /// it (`hdr`) or doesn't wants: the window went to another display, or the picture was made ahead on the other one.
+    func madeForOtherLight(_ hdr: Bool) -> Bool {
+        guard let header, header.holdsHDR, rendered != nil else { return false }
+        return madeHDR != header.madeHDR(hdr)
+    }
 
     /// A RAW macOS renders that was found to hold no embedded JPEG (a DNG saved without a preview): whatever asks for
     /// its embedded JPEG is given the RAW rendered instead, in its turn as any RAW is.
@@ -56,6 +67,7 @@ struct PictureVersions: @unchecked Sendable {
         if made.renderTried, !renderTried {
             merged.rendered = made.rendered
             merged.develop = made.develop
+            merged.madeHDR = made.madeHDR
             merged.renderTried = true
         }
         return merged
@@ -72,6 +84,7 @@ struct PictureVersions: @unchecked Sendable {
         guard header?.isRaw == true else { return shared }
         shared.rendered = nil
         shared.develop = nil
+        shared.madeHDR = false
         shared.renderTried = !(header?.readsInImageIO ?? true)
         return shared
     }
@@ -605,10 +618,13 @@ final class PictureLoader {
         if let kept = cache.read(key) {
             let longest = Self.longestSide(kept.header, room: wants.room)
             let changed = modified != nil && kept.modified != nil && modified != kept.modified
-            if changed || (kept.headerTried && kept.longestSide < longest && kept.header != nil) {
-                // Changed on disk, or made for a smaller screen: made again. The smaller is the same file's, and is
-                // drawn until the larger comes rather than nothing (several shown, then one of them alone); one
-                // changed on disk is not, and nothing of it is drawn.
+            if changed || (kept.headerTried && kept.longestSide < longest && kept.header != nil)
+                || kept.madeForOtherLight(wants.hdr)
+            {
+                // Changed on disk, or made for a smaller screen, or with the other light than this screen shows: made
+                // again. The smaller (or the other light) is the same file's, and is drawn until the new one comes
+                // rather than nothing (several shown, then one of them alone); one changed on disk is not, and
+                // nothing of it is drawn.
                 if !changed, kept.rendered != nil || kept.embedded != nil {
                     standIn = kept
                     standIn?.standsIn = true
@@ -618,7 +634,16 @@ final class PictureLoader {
             }
         } else if let other = keptOtherwise(key, modified: modified, room: wants.room) {
             // Kept for another way of asking: what no adjustment changes is taken, so only the RAW is rendered again.
-            cache.write(other.shared, for: key)
+            var taken = other.shared
+            // A picture made with the other light: its header is taken, and its picture drawn until it is made again.
+            if taken.madeForOtherLight(wants.hdr) {
+                standIn = taken
+                standIn?.standsIn = true
+                taken.rendered = nil
+                taken.renderTried = false
+                taken.madeHDR = false
+            }
+            cache.write(taken, for: key)
         }
         var token: Int?
         if let onChange {
@@ -1020,6 +1045,20 @@ final class PictureLoader {
             wants.whole = shownWants?.key == key && shownWants!.wants.whole
             wants.wholeNow = shownWants?.key == key && shownWants!.wants.wholeNow
         }
+        // Asked for with the other light while it was made (its window moved to another display meanwhile): drawn as it
+        // is until it is made again, as `load` does with one kept.
+        if isKept, made.madeForOtherLight(wants.hdr) {
+            var standIn = made
+            standIn.standsIn = true
+            forget(key)
+            wants.whole = false
+            wants.wholeNow = false
+            schedule(job.path, wants: wants, ahead: stillAhead, starts: false)
+            for listener in (listeners[key] ?? [:]).values { listener(standIn) }
+            fitParts()
+            pump()
+            return
+        }
         // Let go as it ended (stepped past, with no room for it): nothing goes on from it.
         if isKept,
             (job.step == .first && made.header != nil && (wants.rendered || made.asksRendering(wants)))
@@ -1101,6 +1140,7 @@ final class PictureLoader {
             } else if wants.decodesAPicture, !made.renderTried {
                 made.rendered = PictureReader.rendered(
                     url, header: header, longestSide: made.longestSide, hdr: wants.hdr, develop: .plain)
+                made.madeHDR = header.madeHDR(wants.hdr)
                 made.renderTried = true
             }
         case .render:
@@ -1116,6 +1156,7 @@ final class PictureLoader {
                     url, header: header, longestSide: made.longestSide, hdr: wants.hdr, develop: develop)
                 made.rendered = both?.rendered
                 made.develop = develop
+                made.madeHDR = header.madeHDR(wants.hdr)
                 made.renderTried = true
                 guard let picture = both?.whole, let screen = made.rendered?.image else {
                     return PictureMade(made, refused: true)
@@ -1127,6 +1168,7 @@ final class PictureLoader {
                 autoAdjust: wants.adjustments.autoAdjust)
             made.rendered = developed.picture
             made.develop = developed.develop
+            made.madeHDR = header.madeHDR(wants.hdr)
             made.renderTried = true
             // Auto-adjusted, the whole asked for comes by its own step, not refused.
             return PictureMade(made, refused: !analyzes && job.whole != nil)

@@ -107,6 +107,22 @@ private final class HeldWork: @unchecked Sendable {
     var ended: Int { lock.withLock { endedCount } }
 }
 
+/// The light each making was asked for, in order, told from off the main thread.
+private final class LightsAsked: @unchecked Sendable {
+    private let lock = NSLock()
+    private var asked: [Bool] = []
+
+    /// Notes `hdr`, and gives how many were asked for with it.
+    func add(_ hdr: Bool) -> Int {
+        lock.withLock {
+            asked.append(hdr)
+            return asked.count
+        }
+    }
+
+    var all: [Bool] { lock.withLock { asked } }
+}
+
 @MainActor
 @Suite struct PictureLoaderTests {
     private static let screen = CGSize(width: 1600, height: 1000)
@@ -647,6 +663,121 @@ private final class HeldWork: @unchecked Sendable {
         }
         #expect(heardChanged.isEmpty)
         loader.stopListening("/a.jpg", changed)
+    }
+
+    /// Work that makes `header`'s picture as the loader's own does with the light asked for, noting each `hdr` asked
+    /// for, the work for the making `holdAt` (1 for the first) held until `held` opens.
+    private func lightWork(
+        _ header: PictureHeader, asked: LightsAsked, holdAt: Int = 0, held: Gate = Gate()
+    ) -> PictureLoader.Work {
+        let picture = TestPictures.image(width: 8, height: 6, color: .red)
+        return { job in
+            let count = asked.add(job.wants.hdr)
+            if count == holdAt { held.wait() }
+            var made = job.kept
+            made.header = header
+            made.headerTried = true
+            made.longestSide = PictureDecodeSize.longestSide(of: header.pixelSize, room: job.wants.room)
+            made.rendered = picture.map { DecodedPicture(image: $0, isHDR: header.madeHDR(job.wants.hdr)) }
+            made.madeHDR = header.madeHDR(job.wants.hdr)
+            made.renderTried = true
+            return PictureMade(made)
+        }
+    }
+
+    // A picture with a gain map made for a display without light above white, asked for on one that has it (the window
+    // moved to an XDR screen): the one asking hears it at once, to draw meanwhile, and it is made again with the light
+    // it holds; asked for back on the first display, it is made again as before. A picture that holds no light above
+    // white is the same on either, and made once.
+    @Test func aPictureWithAGainMapIsMadeAgainForTheLightOfTheDisplayItShowsOn() async throws {
+        let bright = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000), hasGainMap: true)
+        let asked = LightsAsked()
+        let loader = PictureLoader(pressure: MemoryPressure(), work: lightWork(bright, asked: asked))
+        func on(hdr: Bool) -> PictureWants {
+            PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: hdr)
+        }
+        loader.load("/bright.heic", wants: on(hdr: false), ahead: false)
+        #expect(await loaded(loader, "/bright.heic") { $0.renderTried } != nil)
+        #expect(loader.versions(of: "/bright.heic")?.madeHDR == false)
+
+        var heard: [PictureVersions] = []
+        let token = loader.load("/bright.heic", wants: on(hdr: true), ahead: false) { heard.append($0) }
+        #expect(heard.first?.standsIn == true && heard.first?.madeHDR == false)
+        #expect(await waitUntil { heard.last?.madeHDR == true }, "\(heard.count) heard")
+        #expect(heard.last?.standsIn == false && heard.last?.rendered?.isHDR == true)
+        #expect(asked.all == [false, true])
+
+        // Back on the display without it: made again as before.
+        loader.load("/bright.heic", wants: on(hdr: false), ahead: false)
+        #expect(await waitUntil { loader.versions(of: "/bright.heic")?.madeHDR == false && asked.all.count == 3 })
+        #expect(asked.all == [false, true, false])
+        loader.stopListening("/bright.heic", token)
+
+        let plainAsked = LightsAsked()
+        let plain = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000))
+        let plainLoader = PictureLoader(pressure: MemoryPressure(), work: lightWork(plain, asked: plainAsked))
+        plainLoader.load("/plain.jpg", wants: on(hdr: false), ahead: false)
+        #expect(await loaded(plainLoader, "/plain.jpg") { $0.renderTried } != nil)
+        var plainHeard: [PictureVersions] = []
+        let plainToken = plainLoader.load("/plain.jpg", wants: on(hdr: true), ahead: false) { plainHeard.append($0) }
+        try await Task.sleep(for: .milliseconds(100))
+        #expect(plainAsked.all == [false])
+        #expect(plainHeard.count == 1 && plainHeard.first?.standsIn == false)
+        plainLoader.stopListening("/plain.jpg", plainToken)
+    }
+
+    // Asked for with light above white while it is being made without (the window moved as it decoded): what was made
+    // is drawn as it ends, and it is made again with the light.
+    @Test func aPictureAskedForWithTheOtherLightWhileItIsMadeIsMadeAgain() async throws {
+        let bright = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000), hasGainMap: true)
+        let asked = LightsAsked()
+        let held = Gate()
+        let loader = PictureLoader(
+            pressure: MemoryPressure(), work: lightWork(bright, asked: asked, holdAt: 1, held: held))
+        var heard: [PictureVersions] = []
+        let token = loader.load(
+            "/bright.heic", wants: PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: false),
+            ahead: false
+        ) { heard.append($0) }
+        #expect(await waitUntil { asked.all.count == 1 })
+        loader.load(
+            "/bright.heic", wants: PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: true),
+            ahead: false)
+        held.open()
+        #expect(await waitUntil { heard.last?.madeHDR == true }, "\(heard.map(\.madeHDR))")
+        #expect(asked.all == [false, true])
+        #expect(heard.contains { $0.standsIn && !$0.madeHDR })
+        loader.stopListening("/bright.heic", token)
+    }
+
+    // The loader's own work, on a photo with a gain map: made without its light above white for a display that has
+    // none, with it for one that has (decoded to HDR's own colour space), and made again when the other is asked for.
+    // (A photo made here holds no content headroom, which an iPhone's does, so the picture isn't marked to be drawn
+    // brighter than white: what was decoded tells.)
+    @Test func aPhotoWithAGainMapIsDecodedWithTheLightAskedFor() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = folder.appending("bright.heic")
+        try TestPictures.writeHDRWithGainMap(width: 400, height: 300, to: url)
+        let loader = PictureLoader(pressure: MemoryPressure())
+        func on(hdr: Bool) -> PictureWants {
+            PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: hdr)
+        }
+        loader.load(url.path, wants: on(hdr: false), ahead: false)
+        let sdr = try #require(await loaded(loader, url.path) { $0.renderTried })
+        try #require(sdr.header?.hasGainMap == true)
+        func decodedToHDR(_ versions: PictureVersions?) -> Bool? {
+            versions?.rendered?.image.colorSpace.map(CGColorSpaceUsesITUR_2100TF)
+        }
+        #expect(sdr.madeHDR == false && decodedToHDR(sdr) == false)
+
+        loader.load(url.path, wants: on(hdr: true), ahead: false)
+        #expect(await waitUntil(timeout: .seconds(60)) { loader.versions(of: url.path)?.madeHDR == true })
+        #expect(decodedToHDR(loader.versions(of: url.path)) == true)
+
+        loader.load(url.path, wants: on(hdr: false), ahead: false)
+        #expect(await waitUntil(timeout: .seconds(60)) { loader.versions(of: url.path)?.madeHDR == false })
+        #expect(decodedToHDR(loader.versions(of: url.path)) == false)
     }
 
     // A picture no one waits for any more isn't made again once it changed: only the file shown and those listened
