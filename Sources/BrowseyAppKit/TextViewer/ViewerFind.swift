@@ -65,6 +65,8 @@ final class TextViewFind: ViewerFinding {
     private var markedShown: NSRange?
     /// The view scrolled, or laid out at another width: the matches now near the view are marked.
     private var observers: [any NSObjectProtocol] = []
+    /// What is looked for, while a find goes on: looked for again in the text set in place of the one searched.
+    private var query: String?
 
     /// The characters marked on each side of those in view, at least: a scroll within them marks nothing anew.
     static let marginCharacters = 4_000
@@ -83,19 +85,46 @@ final class TextViewFind: ViewerFinding {
             onFindChange()
             return
         }
-        let string = view.string as NSString
-        var rest = NSRange(location: 0, length: string.length)
-        while rest.length > 0 {
-            let found = string.range(of: text, options: [.caseInsensitive, .diacriticInsensitive], range: rest)
-            guard found.location != NSNotFound, found.length > 0 else { break }
-            ranges.append(found)
-            rest = NSRange(location: NSMaxRange(found), length: string.length - NSMaxRange(found))
-        }
+        query = text
+        ranges = Self.matches(of: text, in: view)
         marked = view
         matchIndex = ranges.isEmpty ? nil : 0
         if !ranges.isEmpty { follow(view) }
         show()
         onFindChange()
+    }
+
+    /// The text was set again (the Preview drawn again with its pictures, in another theme or size): what is looked
+    /// for is looked for in it, and marked there, the match shown kept by its number, and the view left where it is.
+    /// The matches found in the text before would mark the wrong characters: a picture takes the place of its
+    /// description with a single character.
+    func textChanged() {
+        guard let query, let view = marked, view === textView() else { return }
+        let index = matchIndex
+        // The marks of the text before go with it, whatever the text system kept of them.
+        let length = (view.string as NSString).length
+        if length > 0 { paint(view, [NSRange(location: 0, length: length)], nil) }
+        markedSpan = nil
+        markedShown = nil
+        ranges = Self.matches(of: query, in: view)
+        matchIndex = ranges.isEmpty ? nil : min(index ?? 0, ranges.count - 1)
+        if !ranges.isEmpty, observers.isEmpty { follow(view) }
+        markAroundView()
+        onFindChange()
+    }
+
+    /// Where `text` is in `view`'s text, without regard to case or accents, in order.
+    private static func matches(of text: String, in view: NSTextView) -> [NSRange] {
+        let string = view.string as NSString
+        var found: [NSRange] = []
+        var rest = NSRange(location: 0, length: string.length)
+        while rest.length > 0 {
+            let range = string.range(of: text, options: [.caseInsensitive, .diacriticInsensitive], range: rest)
+            guard range.location != NSNotFound, range.length > 0 else { break }
+            found.append(range)
+            rest = NSRange(location: NSMaxRange(range), length: string.length - NSMaxRange(range))
+        }
+        return found
     }
 
     func stepMatch(forward: Bool) {
@@ -113,6 +142,7 @@ final class TextViewFind: ViewerFinding {
         observers = []
         if let marked { unmark(marked) }
         marked = nil
+        query = nil
         ranges = []
         matchIndex = nil
     }

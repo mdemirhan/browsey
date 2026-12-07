@@ -1603,6 +1603,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             guard changes, !self.previewScroll.isHidden else { return }
             let place = self.previewScroll.contentView.bounds.origin
             self.renderPreview()
+            defer { self.previewFind.textChanged() }
             if let shown = self.headingShown, shown.place == place.y {
                 self.showHeading(shown.name)
                 return
@@ -1825,7 +1826,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             textView.setSelectedRange(NSRange(location: min(place.0.location, savedText.length), length: 0))
             scrollView.contentView.scroll(to: place.1)
             scrollView.reflectScrolledClipView(scrollView.contentView)
-            if !previewScroll.isHidden { renderPreview() }
+            if !previewScroll.isHidden {
+                renderPreview()
+                previewFind.textChanged()
+            }
             isDirty = false
             refreshChrome()
             return true
@@ -2576,7 +2580,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         updateChromeLook()
         filmstrip.themeChanged()
         coloring.theme = theme
-        if !previewScroll.isHidden { renderPreview() }
+        if !previewScroll.isHidden {
+            renderPreview()
+            previewFind.textChanged()
+        }
         refreshChrome()
     }
 

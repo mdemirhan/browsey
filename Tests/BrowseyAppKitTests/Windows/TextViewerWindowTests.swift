@@ -1193,6 +1193,85 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { widths() == [20, 40] }, "\(widths())")
         }
 
+        // The Preview's find bar open as its picture is read: the Preview drawn again with the picture in place of its
+        // description, the matches are marked where they now are and the count says how many are left. (Read again
+        // for its picture, the file is found in again from its first match, as a file shown anew is.)
+        @Test func thePreviewsFindMarksFollowThePicturesThatLand() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let rep = try #require(
+                NSBitmapImageRep(
+                    bitmapDataPlanes: nil, pixelsWide: 30, pixelsHigh: 10, bitsPerSample: 8, samplesPerPixel: 3,
+                    hasAlpha: false, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0))
+            let png = try #require(rep.representation(using: .png, properties: [:]))
+            let markdown = "# Notes\n\n![lighthouse](light.png)\n\nThe lighthouse and the Lighthouse.\n"
+            try markdown.write(to: harness.folder.appending("notes.md"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            let notes = real(harness, "notes.md")
+            #expect(await waitUntil { pane.content.listedEntry(at: notes) != nil })
+            select(notes, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.finder === viewer.previewFind && viewer.isText }, "\(shown(viewer))")
+            let preview = viewer.previewView
+            func pictures() -> Int {
+                var count = 0
+                preview.textStorage?.enumerateAttribute(
+                    .attachment, in: NSRange(location: 0, length: preview.textStorage?.length ?? 0)
+                ) { value, _, _ in if value != nil { count += 1 } }
+                return count
+            }
+            func matches() -> [NSRange] {
+                let string = preview.string as NSString
+                var found: [NSRange] = []
+                var rest = NSRange(location: 0, length: string.length)
+                while true {
+                    let range = string.range(of: "lighthouse", options: [.caseInsensitive], range: rest)
+                    guard range.location != NSNotFound else { return found }
+                    found.append(range)
+                    rest = NSRange(location: NSMaxRange(range), length: string.length - NSMaxRange(range))
+                }
+            }
+            func marked() -> [NSRange] {
+                guard let layout = preview.layoutManager else { return [] }
+                let length = (preview.string as NSString).length
+                var runs: [NSRange] = []
+                var location = 0
+                while location < length {
+                    var range = NSRange()
+                    let value = layout.temporaryAttribute(
+                        .backgroundColor, atCharacterIndex: location, longestEffectiveRange: &range,
+                        in: NSRange(location: 0, length: length))
+                    if value != nil { runs.append(range) }
+                    location = max(NSMaxRange(range), location + 1)
+                }
+                return runs
+            }
+            // No picture yet: its description is text, and found.
+            #expect(pictures() == 0)
+            tab.perform(.focusFileSearch)
+            viewer.findBar.field.stringValue = "lighthouse"
+            viewer.findBar.onChange("lighthouse")
+            let find = viewer.previewFind
+            #expect(find.matchCount == 3)
+            viewer.findBar.onStep(false)
+            #expect(find.matchIndex == 2)
+            #expect(marked() == matches())
+
+            // The picture comes, and the file is read again for it: it takes the place of its description.
+            try png.write(to: harness.folder.appending("light.png"))
+            try (markdown + "\n").write(to: harness.folder.appending("notes.md"), atomically: true, encoding: .utf8)
+            #expect(await waitUntil { pictures() == 1 }, "the picture is read")
+            #expect(await waitUntil { find.matchCount == 2 }, "\(find.matchCount)")
+            #expect(find.matchIndex == 0, "found again from the first as the file was read again, and kept")
+            #expect(matches().count == 2)
+            #expect(marked() == matches(), "marked \(marked()), matches \(matches())")
+            #expect(!viewer.findBar.isHidden)
+            viewer.closeFind()
+            #expect(marked().isEmpty)
+        }
+
         // Esc in the source's find bar closes the bar and nothing else: Edit stays, and in Read the viewer stays open.
         // The window takes it as it arrives, before the bar, the text or the viewer could make more of it.
         @Test func escInTheSourcesFindBarClosesOnlyTheBar() async throws {

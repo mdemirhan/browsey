@@ -44,17 +44,20 @@ struct TextViewFindTests {
     }
 
     /// How many runs of the text are marked.
-    private func markedRuns(_ view: NSTextView) -> Int {
-        guard let layout = view.layoutManager else { return 0 }
+    private func markedRuns(_ view: NSTextView) -> Int { markedRanges(view).count }
+
+    /// The runs of the text that are marked, in order.
+    private func markedRanges(_ view: NSTextView) -> [NSRange] {
+        guard let layout = view.layoutManager else { return [] }
         let length = (view.string as NSString).length
-        var runs = 0
+        var runs: [NSRange] = []
         var location = 0
         while location < length {
             var range = NSRange()
             let value = layout.temporaryAttribute(
                 .backgroundColor, atCharacterIndex: location, longestEffectiveRange: &range,
                 in: NSRange(location: 0, length: length))
-            if value != nil { runs += 1 }
+            if value != nil { runs.append(range) }
             location = max(NSMaxRange(range), location + 1)
         }
         return runs
@@ -131,6 +134,39 @@ struct TextViewFindTests {
         find.stepMatch(forward: true)
         #expect(find.matchIndex == 0 && mark(view, at: all[0].location) == .shown)
         #expect(mark(view, at: all[4_999].location) == .none)
+    }
+
+    // The text set again (the Preview drawn again once its pictures are read, a picture taking the place of its
+    // description): the matches are found again in it and marked where they now are, nothing else marked, the one
+    // shown kept by its number, or the last when there are fewer now.
+    @Test func textSetAgainIsSearchedAgainAndMarkedWhereItsMatchesAre() throws {
+        let (view, find, window) = preview(lines: 0)
+        defer { window.close() }
+        view.string = "# Notes\n\nA lighthouse.\n\nThe lighthouse and the Lighthouse, one more lighthouse.\n"
+        find.find("lighthouse")
+        #expect(find.matchCount == 4)
+        find.stepMatch(forward: false)
+        #expect(find.matchIndex == 3)
+        // The first match was a picture's description: the picture now stands in its place, one character long.
+        view.string = "# Notes\n\n\u{FFFC}\n\nThe lighthouse and the Lighthouse, one more lighthouse.\n"
+        find.textChanged()
+        let now = matches(of: "lighthouse", in: view)
+        #expect(find.matchCount == 3 && now.count == 3)
+        #expect(find.matchIndex == 2, "the last, as the one shown was")
+        #expect(markedRanges(view) == now)
+        #expect(mark(view, at: now[2].location) == .shown)
+        #expect(mark(view, at: now[0].location) == .all)
+        // Drawn again in another size, the same text: the same matches, the one shown kept.
+        find.stepMatch(forward: true)
+        view.string = view.string
+        find.textChanged()
+        #expect(find.matchIndex == 0 && markedRanges(view) == now)
+        #expect(mark(view, at: now[0].location) == .shown)
+        // With no find going on, a text set again is left alone.
+        find.stopFinding()
+        view.string = "The lighthouse."
+        find.textChanged()
+        #expect(find.matchCount == 0 && markedRuns(view) == 0)
     }
 
     // Text set in place of what was searched, shorter, leaves the matches past its end out, and a step or Done
