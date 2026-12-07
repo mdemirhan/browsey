@@ -960,6 +960,36 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         for format in ImageFormat.allCases {
             let written = try await Written(converted(cut.path, ImageConversionOptions(format: format)))
             #expect(written.size == PixelSize(width: 600, height: 400), "\(format)")
+            #expect(try written.upright.width == 600, "\(format)")
+        }
+    }
+
+    // A PNG cut short opens with its size, but none of its picture decodes, wherever it was cut: at its own size it is
+    // refused as one that can't be opened, in every format, with its metadata or without, as the other files cut short
+    // are. JPEG's encoder used to write it as a file with no picture in it and say it had.
+    @Test func aPNGCutShortIsRefusedNotWrittenAsAFileWithNoPicture() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let whole = folder.appending("whole.png")
+        try Pictures.write([Pictures.image(width: 600, height: 400)], as: .png, to: whole)
+        let png = try Data(contentsOf: whole)
+        for share in [0.5, 0.9] {
+            let url = folder.appending("cut-\(share).png")
+            try png.prefix(Int(Double(png.count) * share)).write(to: url)
+            #expect(ImageConverter.info(ofImageAt: url.path)?.size == PixelSize(width: 600, height: 400))
+            for format in ImageFormat.allCases {
+                for keepMetadata in [true, false] {
+                    await #expect(throws: ImageConverter.Failure.notAnImage, "\(share) \(format) \(keepMetadata)") {
+                        try await converted(
+                            url.path, ImageConversionOptions(format: format, keepMetadata: keepMetadata))
+                    }
+                }
+            }
+        }
+        // The whole PNG converts in every format, its picture read back.
+        for format in ImageFormat.allCases {
+            let written = try await Written(converted(whole.path, ImageConversionOptions(format: format)))
+            #expect(try written.upright.width == 600, "\(format)")
         }
     }
 

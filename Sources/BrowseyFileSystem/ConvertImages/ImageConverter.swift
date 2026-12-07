@@ -96,8 +96,29 @@ public enum ImageConverter {
             if format == .tiff { properties[kCGImagePropertyTIFFDictionary] = tiffDictionary([:]) }
             CGImageDestinationAddImage(destination, image, properties as CFDictionary)
         }
-        guard CGImageDestinationFinalize(destination) else { throw .notWritten }
+        guard CGImageDestinationFinalize(destination), readsBack(out as Data) else {
+            // A picture whose data can't be decoded at all (a PNG cut short) still opens with its size: written as it
+            // is, the other encoders fail on it, and JPEG's writes a file with no picture in it and says it did. Which
+            // of the two failed is told by decoding the picture, only now that the writing has.
+            throw decodes(source, header.index) ? .notWritten : .notAnImage
+        }
         return out as Data
+    }
+
+    /// Whether a file just written is one ImageIO reads back: its picture made again, not decoded (about a millisecond
+    /// for a 45 MP photo, against the hundreds its encoding takes).
+    private static func readsBack(_ data: Data) -> Bool {
+        guard let written = CGImageSourceCreateWithData(data as CFData, nil), CGImageSourceGetCount(written) > 0
+        else { return false }
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        return CGImageSourceCreateImageAtIndex(written, CGImageSourceGetPrimaryImageIndex(written), options) != nil
+    }
+
+    /// Whether the picture decodes to any pixels: one whose data is cut short gives none, though its header is read.
+    /// A whole decode, for after a failure only.
+    private static func decodes(_ source: CGImageSource, _ index: Int) -> Bool {
+        let options = [kCGImageSourceShouldCache: true, kCGImageSourceShouldCacheImmediately: true] as CFDictionary
+        return CGImageSourceCreateImageAtIndex(source, index, options)?.dataProvider?.data != nil
     }
 
     // MARK: Reading
