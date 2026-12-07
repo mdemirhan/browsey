@@ -197,6 +197,87 @@ struct PictureAreaCopyTests {
         #expect(read.width == 64 && left.red > 200 && left.blue < 60, "\(left)")
     }
 
+    /// A 16-bit sRGB picture `width` by `height` whose every pixel has its own color, from its place, in values 8 bits
+    /// can't hold.
+    private func numbered16(width: Int, height: Int) throws -> CGImage {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        var samples = [UInt16](repeating: 0, count: width * height * 3)
+        for y in 0..<height {
+            for x in 0..<width {
+                let index = (y * width + x) * 3
+                samples[index] = UInt16(300 * x + 7)
+                samples[index + 1] = UInt16(500 * y + 11)
+                samples[index + 2] = UInt16(40_000 + 3 * (x + y))
+            }
+        }
+        let data = samples.withUnsafeBytes { Data($0) }
+        let provider = try #require(CGDataProvider(data: data as CFData))
+        return try #require(
+            CGImage(
+                width: width, height: height, bitsPerComponent: 16, bitsPerPixel: 48, bytesPerRow: width * 6,
+                space: space,
+                bitmapInfo: CGBitmapInfo(
+                    rawValue: CGImageAlphaInfo.none.rawValue | CGBitmapInfo.byteOrder16Little.rawValue),
+                provider: provider, decode: nil, shouldInterpolate: false, intent: .defaultIntent))
+    }
+
+    /// The red, green and blue of every pixel of `image` in 16 bits, row by row from the top left.
+    private func samples16(_ image: CGImage) throws -> [[UInt16]] {
+        let space = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let context = try #require(
+            CGContext(
+                data: nil, width: image.width, height: image.height, bitsPerComponent: 16,
+                bytesPerRow: image.width * 8, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.byteOrder16Little.rawValue))
+        context.interpolationQuality = .none
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        let data = try #require(context.data)
+        let all = UnsafeBufferPointer(
+            start: data.assumingMemoryBound(to: UInt16.self), count: image.width * image.height * 4)
+        return (0..<image.width * image.height).map { pixel in (0..<3).map { UInt16(littleEndian: all[pixel * 4 + $0]) }
+        }
+    }
+
+    // A 16-bit picture is copied in 16 bits whether or not it is turned: by its EXIF orientation, as the Viewer turns
+    // it, or both; its pasted PNG keeps them.
+    @Test func aSixteenBitPictureTurnedIsCopiedInSixteenBits() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let (width, height) = (7, 5)
+        let stored = try numbered16(width: width, height: height)
+        let storedSamples = try samples16(stored)
+        // Upright as stored, and as the file's orientation 6 (a quarter right) turns it.
+        for orientation in [1, 6] {
+            let url = folder.appending(path: "deep-\(orientation).tiff")
+            try write(stored, to: url, as: .tiff, [kCGImagePropertyOrientation: orientation])
+            let header = try #require(PictureReader.header(url, path: url.path))
+            let upright = header.pixelSize
+            // Turned a quarter right more by the Viewer.
+            let copied = try #require(
+                PictureAreaCopy.image(
+                    url, header: header, upright: CGRect(origin: .zero, size: upright),
+                    rotation: PictureRotation(quarters: 1), develop: .plain))
+            #expect(copied.bitsPerComponent == 16, "\(orientation)")
+            // Where each pixel copied comes from in the picture stored: a quarter right once or twice.
+            let quarters = orientation == 6 ? 2 : 1
+            #expect(copied.width == (quarters == 1 ? height : width), "\(orientation)")
+            let copiedSamples = try samples16(copied)
+            for yo in 0..<copied.height {
+                for xo in 0..<copied.width {
+                    let (x, y) = quarters == 1 ? (yo, height - 1 - xo) : (width - 1 - xo, height - 1 - yo)
+                    #expect(
+                        copiedSamples[yo * copied.width + xo] == storedSamples[y * width + x],
+                        "\(orientation) at \(xo),\(yo)")
+                }
+            }
+            let png = try #require(PictureAreaCopy.clipboardPNG(copied))
+            let pasted = try #require(
+                CGImageSourceCreateWithData(png as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+            let pastedSamples = try samples16(pasted)
+            #expect(pasted.bitsPerComponent == 16 && pastedSamples == copiedSamples, "\(orientation)")
+        }
+    }
+
     // A palette PNG is cut as it is stored, its pixels kept.
     @Test func aPalettePictureIsCopiedAsStored() throws {
         let folder = try folder()

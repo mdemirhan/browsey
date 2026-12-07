@@ -553,7 +553,7 @@ enum PictureAreaCopy {
         guard rotation.quarters != 0 else { return part }
         // A space with no 8-bit context (extended range, an input-only profile) is drawn into RGB first.
         let turn = orientation(rotation)
-        return PictureTurn.turned(part, orientation: turn)
+        return PictureTurn.turned(part, orientation: turn, keepingDepth: true)
             ?? rgb(part).flatMap { PictureTurn.turned($0, orientation: turn) }
     }
 
@@ -572,7 +572,8 @@ enum PictureAreaCopy {
         let cut = PictureAreaGeometry.storedRect(ofUpright: rect, stored: size, orientation: orientation)
             .integral.intersection(CGRect(origin: .zero, size: size))
         guard !cut.isEmpty, let part = stored.cropping(to: cut) else { return nil }
-        return (1...8).contains(orientation) ? PictureTurn.turned(part, orientation: UInt8(orientation)) : part
+        return (1...8).contains(orientation)
+            ? PictureTurn.turned(part, orientation: UInt8(orientation), keepingDepth: true) : part
     }
 
     /// The part of a RAW's embedded JPEG, for one macOS can't render: its rect taken in proportion, as the JPEG may be

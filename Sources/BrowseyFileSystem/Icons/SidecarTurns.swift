@@ -78,8 +78,11 @@ public struct SidecarTurnedRenderer: ThumbnailRendering {
 /// A picture turned as an EXIF orientation says, drawn anew: what ImageIO's own transform does to a picture of that
 /// orientation, for a turn that comes from elsewhere (a sidecar).
 public enum PictureTurn {
-    /// `image`, stored as its file holds it, shown as `orientation` (1 to 8) says; nil where it can't be drawn.
-    public static func turned(_ image: CGImage, orientation: UInt8) -> CGImage? {
+    /// `image`, stored as its file holds it, shown as `orientation` (1 to 8) says; nil where it can't be drawn. In 8
+    /// bits a color, which a preview or a camera's JPEG has; `keepingDepth`, a picture of more (a 16-bit TIFF or PNG)
+    /// is turned in 16, so a copy of its own pixels keeps them. A float picture is turned in 8 bits either way, as a
+    /// PNG of it is written in 8 (`PictureAreaCopy.clipboardPNG`).
+    public static func turned(_ image: CGImage, orientation: UInt8, keepingDepth: Bool = false) -> CGImage? {
         guard (1...8).contains(orientation) else { return nil }
         if orientation == 1 { return image }
         let (w, h) = (CGFloat(image.width), CGFloat(image.height))
@@ -88,11 +91,13 @@ public enum PictureTurn {
         let space =
             image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)
             ?? CGColorSpaceCreateDeviceRGB()
-        guard
-            let context = CGContext(
-                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+        func context(bits: Int) -> CGContext? {
+            CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: bits, bytesPerRow: 0, space: space,
                 bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-        else { return nil }
+        }
+        let deep = keepingDepth && image.bitsPerComponent > 8 && !image.bitmapInfo.contains(.floatComponents)
+        guard let context = (deep ? context(bits: 16) : nil) ?? context(bits: 8) else { return nil }
         // In Core Graphics' coordinates, y up: where the stored picture's points go on the canvas.
         let transform: CGAffineTransform =
             switch orientation {
