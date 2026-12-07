@@ -425,6 +425,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     Finder writes an alias again when it opens one that was found another way than it holds, so it leads to that copy for good;
     Browsey only looks an alias up, so once the copy is gone it leads to the original again.
     The system holds this only when the alias's file is there as it is asked, so `Links.writeAlias` makes the file empty first.
+    Finder answers otherwise only for an alias it opened and then moved itself, from its running process, until it is relaunched: [records/alias-resolution.md](../records/alias-resolution.md) (2026-12-07).
   - **An alias whose original is in the Trash leads to it there**, where Finder says its original can't be found (the owner, 2026-11-27).
     The system's lookup finds it there, and it is still there to be put back: opening the alias opens it in the Trash, Show Original and Get Info's Original show it there, and the alias isn't marked as broken.
     Put back, under any name, the alias leads to it again; once the Trash is emptied, the alias is broken, as in Finder.
