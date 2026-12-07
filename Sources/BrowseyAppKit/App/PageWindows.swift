@@ -112,8 +112,9 @@ public final class PageWindows {
 
     // MARK: Welcome
 
-    /// The window of the first launch: a few things to try, with the keys they have, and the way to the guide.
-    public func openWelcome() {
+    /// The window of the first launch: a few things to try, with the keys they have, and the way to the guide. With
+    /// `parent`, a sheet on it, so it is in front of the first window; without, a window of its own.
+    public func openWelcome(over parent: NSWindow? = nil) {
         if let welcome {
             welcome.present()
             return
@@ -124,7 +125,7 @@ public final class PageWindows {
         controller.onClose = { [weak self] in self?.welcome = nil }
         welcome = controller
         controller.ordersWindow = presentsWindows
-        controller.present()
+        if let parent { controller.present(asSheetOn: parent) } else { controller.present() }
     }
 
     // MARK: About

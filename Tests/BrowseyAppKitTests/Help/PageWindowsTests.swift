@@ -177,4 +177,22 @@ struct PageWindowsGUITests {
         pages.aboutWindow?.window?.close()
         pages.welcomeWindow?.window?.close()
     }
+
+    // At the first launch the Welcome is a sheet on the first window, in front of it; Close ends the sheet.
+    @Test func theWelcomeIsASheetOnTheFirstWindow() {
+        let (pages, _) = PageWindowsTests.make()
+        pages.presentsWindows = true
+        let first = NSWindow(
+            contentRect: NSRect(x: 200, y: 200, width: 900, height: 600), styleMask: [.titled, .closable],
+            backing: .buffered, defer: false)
+        first.isReleasedWhenClosed = false
+        first.makeKeyAndOrderFront(nil)
+        pages.openWelcome(over: first)
+        let welcome = pages.welcomeWindow?.window
+        #expect(welcome?.sheetParent === first)
+        #expect(first.attachedSheet === welcome)
+        pages.welcomeWindow?.welcomeView.closeButton.performClick(nil)
+        #expect(first.attachedSheet == nil)
+        first.close()
+    }
 }

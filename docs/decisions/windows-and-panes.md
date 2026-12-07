@@ -456,6 +456,8 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   It names four things to try, each with the keys its commands have, and Open the Guide (Return) opens the guide and closes it; Close or Esc closes it.
   It comes only while the favorites haven't been set up, which the first window does at once: so once, and only for a new install, never for someone updating.
   A run a script drives starts from nothing every time and never shows it.
+  - **It is a sheet on the first window** (the owner, 2026-12-07), so it is in front of the window and answered before the window is used.
+    Replaced a window of its own, which came up behind the first window as it opened.
 
 ## Settings and the app's files
 

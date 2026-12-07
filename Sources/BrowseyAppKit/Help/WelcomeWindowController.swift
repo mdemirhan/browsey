@@ -4,7 +4,8 @@ import BrowseyFoundation
 /// The window of the first launch: what Browsey is, four things to try with the keys they have, and the way to the
 /// guide on the web (`HelpSite`). 500 wide and as high as what it shows, not resizable. Open the Guide (Return) opens
 /// the guide and closes it; Close or Esc closes it. It is shown once: the app opens it only while the favorites haven't
-/// been set up yet, which the first window does at once.
+/// been set up yet, which the first window does at once. It comes as a sheet on that window, so it is in front of it and
+/// answered before the window is used: a window of its own came up behind the first window (the owner, 2026-12-07).
 @MainActor
 public final class WelcomeWindowController: PageWindowController {
     public static let contentWidth: CGFloat = 500
@@ -23,6 +24,12 @@ public final class WelcomeWindowController: PageWindowController {
         }
         welcomeView.onClose = { [weak self] in self?.close() }
         (window as? PageWindow)?.closesOnEscape = true
+        // Esc ends the sheet as Close does: a sheet isn't closed as a window is.
+        (window as? PageWindow)?.escapeFirst = { [weak self] in
+            guard let self, self.window?.sheetParent != nil else { return false }
+            self.close()
+            return true
+        }
         window?.contentView = welcomeView
         window?.initialFirstResponder = welcomeView
         window?.setContentSize(welcomeView.frame.size)
@@ -30,6 +37,17 @@ public final class WelcomeWindowController: PageWindowController {
     }
 
     public required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Shown as a sheet on `parent`, in front of it; `onClose` runs once the sheet has ended.
+    public func present(asSheetOn parent: NSWindow) {
+        guard ordersWindow, let window else { return present() }
+        parent.beginSheet(window) { [weak self] _ in self?.onClose() }
+    }
+
+    /// A sheet ends on its window; a window of its own closes.
+    public override func close() {
+        if let window, let parent = window.sheetParent { parent.endSheet(window) } else { super.close() }
+    }
 }
 
 /// The window's content: the icon and the greeting, a row for each thing to try, the buttons and the footer.

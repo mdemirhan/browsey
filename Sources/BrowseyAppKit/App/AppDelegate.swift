@@ -128,7 +128,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if !StallLog.isOn { NSApp.activate() }
-        if showsWelcome { pageWindows.openWelcome() }
+        if showsWelcome { pageWindows.openWelcome(over: explorerWindows.front?.window) }
         guard let controller = explorerWindows.front as? MainWindowController else { return }
 
         #if DEBUG
