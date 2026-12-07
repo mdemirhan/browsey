@@ -206,7 +206,8 @@
           "tabViews": [],
           "windowViews": [],
           "newTabViewID": null,
-          "memoryForSpeed": "standard"
+          "memoryForSpeed": "standard",
+          "lastRunVersion": null
         },
         "windows": [
           {
@@ -473,7 +474,8 @@
           "tabViews": [],
           "windowViews": [],
           "newTabViewID": null,
-          "memoryForSpeed": "standard"
+          "memoryForSpeed": "standard",
+          "lastRunVersion": null
         },
         "lastClosedWindow": {
           "id": "window-9",
@@ -6479,6 +6481,18 @@
       "base": "0: empty object",
       "input": {"defaultTheme": null, "text": "{\"preferences\":{\"textViewerSettings\":{\"toolbarItems\":[\"autoAdjust\",\"zoom\",\"useSavedEdits\",\"rawPreview\"]}}}"},
       "changes": {"preferences": {"textViewerSettings": {"toolbarItems": ["rawPreview", "useSavedEdits", "autoAdjust", "zoom"]}}}
+    },
+    {
+      "name": "325: the version that ran last is kept",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"lastRunVersion\":\"3.0.0\"}}"},
+      "changes": {"preferences": {"lastRunVersion": "3.0.0"}}
+    },
+    {
+      "name": "326: an empty version that ran last is none",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"lastRunVersion\":\"\"}}"},
+      "changes": {}
     }
   ]
 }

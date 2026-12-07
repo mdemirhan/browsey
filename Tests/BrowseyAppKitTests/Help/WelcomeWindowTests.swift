@@ -1,5 +1,6 @@
 // The window of the first launch, the guide on the web it points to, and when the app shows it
 import AppKit
+import BrowseyFileSystem
 import BrowseyFoundation
 import Foundation
 import Testing
@@ -120,5 +121,44 @@ import Testing
         #expect(!AppDelegate.showsWelcome(preferences: preferences, arguments: ["--snapshot", "window.png"]))
         preferences.favoritesInitialized = true
         #expect(!AppDelegate.showsWelcome(preferences: preferences, arguments: []))
+    }
+
+    // The note after an update comes when a new minor or major version starts, and not for a patch, at the first
+    // launch, which has the Welcome, nor in a run a script drives
+    @Test func theUpdateNoteComesAfterAnUpdateOnly() {
+        var preferences = AppPreferences.defaults()
+        preferences.favoritesInitialized = true
+        preferences.lastRunVersion = "3.0.0"
+        func note(_ running: String?, _ arguments: [String] = [], firstLaunch: Bool = false) -> String? {
+            AppDelegate.updateNote(
+                preferences: preferences, arguments: arguments, running: running, firstLaunch: firstLaunch)
+        }
+        #expect(note("3.1.0") == "3.1.0")
+        #expect(note("3.0.0") == nil)
+        #expect(note("3.0.1") == nil)
+        #expect(note(nil) == nil)
+        #expect(note("3.1.0", firstLaunch: true) == nil)
+        #expect(note("3.1.0", ["--automation", "scene.json"]) == nil)
+        #expect(note("3.1.0", ["--snapshot", "window.png"]) == nil)
+        #expect(AppDelegate.runningRelease(info: [BuildInfo.versionKey: "3.1.0+dev.2"]) == "3.1.0")
+        #expect(AppDelegate.runningRelease(info: nil) == nil)
+    }
+
+    // The note says the version it was updated to; See What's New (Return) opens that release's notes on the guide's
+    // What's New, and Close (Esc) opens nothing
+    @Test func theUpdateNoteOpensTheReleasesNotes() {
+        let alert = PageWindows.updateNoteAlert("3.1.0")
+        #expect(alert.messageText == "Browsey was updated to 3.1.0")
+        #expect(alert.buttons.map(\.title) == ["See What's New", "Close"])
+        #expect(alert.buttons[0].keyEquivalent == "\r")
+        #expect(alert.buttons[1].keyEquivalent == "\u{1b}")
+
+        let (pages, _) = PageWindowsTests.make()
+        var opened: [URL] = []
+        pages.openURL = { opened.append($0) }
+        pages.updateNoteAnswered(.alertSecondButtonReturn, version: "3.1.0")
+        #expect(opened.isEmpty)
+        pages.updateNoteAnswered(.alertFirstButtonReturn, version: "3.1.0")
+        #expect(opened == [URL(string: "https://browsey.app/whats-new.html#v3.1.0")!])
     }
 }

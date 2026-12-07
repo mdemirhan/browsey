@@ -2,8 +2,8 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 
-/// The windows of the app that are not explorer windows: Settings, Help, About and the first launch's Welcome. Each is
-/// one at a time: asking again shows and focuses the one open.
+/// The windows of the app that are not explorer windows: Settings, Help, About, the first launch's Welcome and the note
+/// after an update. Each is one at a time: asking again shows and focuses the one open.
 @MainActor
 public final class PageWindows {
     private let model: AppearanceModel
@@ -126,6 +126,40 @@ public final class PageWindows {
         welcome = controller
         controller.ordersWindow = presentsWindows
         if let parent { controller.present(asSheetOn: parent) } else { controller.present() }
+    }
+
+    // MARK: Update note
+
+    /// The note after an update (`UpdateNote`): a sheet on `parent`, or an alert of its own without one. See What's New
+    /// (Return) opens the version's notes on the guide's What's New; Close (Esc) only closes it.
+    public func openUpdateNote(version: String, over parent: NSWindow?) {
+        guard presentsWindows else { return }
+        let alert = Self.updateNoteAlert(version)
+        Task { @MainActor [weak self] in
+            let response =
+                if let parent, parent.isVisible {
+                    await alert.beginSheetModal(for: parent)
+                } else {
+                    alert.runModal()
+                }
+            self?.updateNoteAnswered(response, version: version)
+        }
+    }
+
+    static func updateNoteAlert(_ version: String) -> NSAlert {
+        let alert = NSAlert()
+        alert.alertStyle = .informational
+        alert.messageText = UpdateNote.title(version)
+        alert.informativeText = UpdateNote.message
+        alert.addButton(withTitle: UpdateNote.seeWhatsNew)
+        alert.addButton(withTitle: UpdateNote.close).keyEquivalent = "\u{1b}"
+        return alert
+    }
+
+    /// See What's New, the first button, opens the notes in the browser.
+    func updateNoteAnswered(_ response: NSApplication.ModalResponse, version: String) {
+        guard response == .alertFirstButtonReturn else { return }
+        openURL(UpdateNote.whatsNewURL(for: version))
     }
 
     // MARK: About

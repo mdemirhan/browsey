@@ -22,7 +22,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case treeRootPath, lastVisitedPath, lastVisitedFavoritePath, favorites, favoritesPlacement, favoritesExpanded
     case locationsExpanded, favoritesInitialized, singleClickExpandTreeItems, folderTree, batchRenameSettings
     case batchRenamePresets, listFilterMatch, treeFilterMatch, convertImagesSettings, textViewerSettings
-    case tabViews, windowViews, newTabViewID, memoryForSpeed
+    case tabViews, windowViews, newTabViewID, memoryForSpeed, lastRunVersion
 
     /// Preferences this app had and took away: a file's are dropped at the next write, not kept as a newer version's
     /// settings would be (`AppState.unknownPreferences`).
@@ -129,6 +129,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .windowViews: .of(\.windowViews)
         case .newTabViewID: .of(\.newTabViewID)
         case .memoryForSpeed: .of(\.memoryForSpeed)
+        case .lastRunVersion: .of(\.lastRunVersion)
         }
     }
 

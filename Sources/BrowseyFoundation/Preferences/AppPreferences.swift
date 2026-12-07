@@ -146,6 +146,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// Settings → General ▸ Use more memory, disk and processor for speed: how far the viewer and the Previews view read
     /// ahead and what their caches keep, in memory and on disk.
     public var memoryForSpeed: MemoryForSpeed
+    /// The version of the app that ran last, as "3.0.0": a launch of a newer one says once what is new in it
+    /// (`UpdateNote`). Nil before any version has noted itself.
+    @NullEncoded public var lastRunVersion: String?
 
     /// What a new install starts with, given the theme it starts in.
     public static func defaults(theme: ThemePreference = .auto) -> AppPreferences {
@@ -184,7 +187,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             batchRenameSettings: .defaults, batchRenamePresets: [], listFilterMatch: .fuzzy,
             treeFilterMatch: .fuzzy, convertImagesSettings: .defaults, textViewerSettings: .defaults, tabViews: [],
             windowViews: [],
-            newTabViewID: nil, memoryForSpeed: .standard)
+            newTabViewID: nil, memoryForSpeed: .standard, lastRunVersion: nil)
     }
 
     /// The tag each tag key puts on: chosen, set to None, or its default, named by `colorNames` as macOS names it.

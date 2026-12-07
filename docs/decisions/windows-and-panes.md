@@ -458,6 +458,13 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   A run a script drives starts from nothing every time and never shows it.
   - **It is a sheet on the first window** (the owner, 2026-12-07), so it is in front of the window and answered before the window is used.
     Replaced a window of its own, which came up behind the first window as it opened.
+- **An update says once what is new in it** (the owner, 2026-12-07: Browsey makes no network connections, so the people who use it hear of a new version's features only from the app itself).
+  The first launch of a new minor or major version shows a note, a sheet on the first window: "Browsey was updated to 3.1.0", with See What's New (Return), which opens that release's notes on the guide's What's New, and Close (Esc).
+  The app compares its own version with the one it noted at its last launch (`lastRunVersion`); nothing is fetched, and the notes open in the browser, as the guide does.
+  A patch, which only fixes things, says nothing (the owner, 2026-12-07: chosen over choosing for each release when it is made); one reached straight from an older minor version (3.1.2 from 3.0.0) does, and What's New lists the releases since just under it.
+  It never comes at the first launch (the Welcome comes then), for an older version, for a build made after a release (it has the release's numbers), or in a run a script drives.
+  A launch that noted no version is taken to be after 3.0.0, the last release before the note.
+  Chosen over a Check for Updates… command, which would be a connection of the app's own, and over Homebrew alone, which tells only those who install with it.
 
 ## Settings and the app's files
 

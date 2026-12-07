@@ -385,6 +385,8 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Search the page by name, or click the keyboard button and press keys to see which command has them, or that they're free.
   Only core system shortcuts (`⌘C`, `⌘V`, `⌘Z`, `⌘Q`, and the like) stay fixed.
 - **The guide and the Quick Reference**: Help ▸ Browsey Help opens the guide on the web, with screenshots of each part of the app, and the first launch points to it; the built-in Quick Reference (Help ▸ Quick Reference) has a short line for each thing in the app, the keys you set, and links to the guide's sections, and filters as you type.
+- **What's new after an update**: the first launch of a new minor or major version (3.1, 4.0) says so once, and See What's New opens its notes on the guide.
+  Browsey still connects to nothing: it only compares its version with the one that ran last.
 
 ## Looks and settings
 

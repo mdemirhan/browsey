@@ -77,6 +77,9 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let preferences = store?.preferences() ?? AppPreferences.defaults(theme: .auto)
         // Read before the first window sets up the favorites, which marks the launch as no longer the first.
         let showsWelcome = Self.showsWelcome(preferences: preferences, arguments: arguments)
+        let running = Self.runningRelease(info: Bundle.main.infoDictionary)
+        let updateNote = Self.updateNote(
+            preferences: preferences, arguments: arguments, running: running, firstLaunch: showsWelcome)
         // A run driven by a script keeps the app's blue for System, so its pictures are the same on every Mac.
         if !Self.isDrivenRun(arguments) { appearance.followSystemAccent() }
         appearance.apply(theme: preferences.theme, accent: preferences.accent)
@@ -128,7 +131,15 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             }
         }
         if !StallLog.isOn { NSApp.activate() }
-        if showsWelcome { pageWindows.openWelcome(over: explorerWindows.front?.window) }
+        if showsWelcome {
+            pageWindows.openWelcome(over: explorerWindows.front?.window)
+        } else if let updateNote {
+            pageWindows.openUpdateNote(version: updateNote, over: explorerWindows.front?.window)
+        }
+        // The version that ran, for the next launch to tell an update by.
+        if let running, !Self.isDrivenRun(arguments), preferences.lastRunVersion != running {
+            _ = preferenceChannel?.update(from: nil) { $0.apply { $0.lastRunVersion = running } }
+        }
         guard let controller = explorerWindows.front as? MainWindowController else { return }
 
         #if DEBUG
@@ -150,6 +161,20 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// does at once. A run driven by a script starts from nothing every time and never shows it.
     static func showsWelcome(preferences: AppPreferences, arguments: [String]) -> Bool {
         !preferences.favoritesInitialized && !isDrivenRun(arguments)
+    }
+
+    /// The release this build is, as "3.0.0"; nil for a run without the build's `Info.plist` (`swift run`).
+    static func runningRelease(info: [String: Any]?) -> String? {
+        BuildInfo.version(from: info).flatMap(UpdateNote.release(of:))
+    }
+
+    /// The version the note after an update names (`UpdateNote`), or nil for none. A run driven by a script never shows
+    /// it, as it never shows the Welcome.
+    static func updateNote(preferences: AppPreferences, arguments: [String], running: String?, firstLaunch: Bool)
+        -> String?
+    {
+        guard let running, !isDrivenRun(arguments) else { return nil }
+        return UpdateNote.version(running: running, lastRun: preferences.lastRunVersion, firstLaunch: firstLaunch)
     }
 
     private static func value(after flag: String, in arguments: [String]) -> String? {

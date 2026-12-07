@@ -92,7 +92,8 @@ extension PreferenceKey {
             .treeWidth, .inspectorWidth, .restoreSessionOnStartup, .openTabs, .activeTabIndex, .treeRootPath,
             .lastVisitedPath, .lastVisitedFavoritePath, .favoritesExpanded, .locationsExpanded,
             .batchRenameSettings, .batchRenamePresets, .listFilterMatch, .treeFilterMatch, .convertImagesSettings,
-            .textViewerSettings, .tabViews, .windowViews, .newTabViewID, .leavesViewerInAnotherFolder:
+            .textViewerSettings, .tabViews, .windowViews, .newTabViewID, .leavesViewerInAnotherFolder,
+            .lastRunVersion:
             .commands
         }
     }
