@@ -3193,7 +3193,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// The viewer's window went to another display (or any display's settings changed): its pictures are made again
-    /// where they were made for the other light or a smaller screen.
+    /// where they were made without the light above white it shows, or for a smaller screen.
     @objc private func screenChanged(_ notification: Notification) {
         if let window = notification.object as? NSWindow, window !== view.window { return }
         guard view.window != nil else { return }

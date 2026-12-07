@@ -18,8 +18,9 @@ struct PictureVersions: @unchecked Sendable {
     /// The longest side the pictures were made at.
     var longestSide = 0
     /// `rendered` was made with the light above white its picture holds (`PictureHeader.madeHDR`): a gain map's or a
-    /// ProRAW's, for a display that shows it. One made the other way than is wanted now is made again
-    /// (`madeForOtherLight`); a picture that holds none is the same either way, and shared by every screen.
+    /// ProRAW's, for a display that shows it. One made without it, wanted with it now, is made again (`lacksLight`), as
+    /// one made for a smaller room is; one made with it does for a display without, which draws it within its own range,
+    /// as one made for a larger room does for a smaller. A picture that holds none is the same either way.
     var madeHDR = false
     /// The file's date when it was read: one changed since is read again.
     var modified: Date?
@@ -30,11 +31,13 @@ struct PictureVersions: @unchecked Sendable {
     /// Neither the picture nor the embedded JPEG could be made: not a picture the viewer reads.
     var isUnreadable: Bool { headerTried && header == nil }
 
-    /// Whether `rendered`, of a picture that holds light above white, was made the other way than a screen that shows
-    /// it (`hdr`) or doesn't wants: the window went to another display, or the picture was made ahead on the other one.
-    func madeForOtherLight(_ hdr: Bool) -> Bool {
+    /// Whether `rendered`, of a picture that holds light above white, was made without it for a display that shows it
+    /// (`hdr`): the window went to such a display, or the picture was made ahead on one without. Only that way: two
+    /// windows showing the picture on displays of each kind share the one made with the light, never making it again
+    /// for each in turn.
+    func lacksLight(_ hdr: Bool) -> Bool {
         guard let header, header.holdsHDR, rendered != nil else { return false }
-        return madeHDR != header.madeHDR(hdr)
+        return !madeHDR && header.madeHDR(hdr)
     }
 
     /// A RAW macOS renders that was found to hold no embedded JPEG (a DNG saved without a preview): whatever asks for
@@ -619,10 +622,10 @@ final class PictureLoader {
             let longest = Self.longestSide(kept.header, room: wants.room)
             let changed = modified != nil && kept.modified != nil && modified != kept.modified
             if changed || (kept.headerTried && kept.longestSide < longest && kept.header != nil)
-                || kept.madeForOtherLight(wants.hdr)
+                || kept.lacksLight(wants.hdr)
             {
-                // Changed on disk, or made for a smaller screen, or with the other light than this screen shows: made
-                // again. The smaller (or the other light) is the same file's, and is drawn until the new one comes
+                // Changed on disk, or made for a smaller screen, or without the light above white this screen shows:
+                // made again. The smaller (or the plainer) is the same file's, and is drawn until the new one comes
                 // rather than nothing (several shown, then one of them alone); one changed on disk is not, and
                 // nothing of it is drawn.
                 if !changed, kept.rendered != nil || kept.embedded != nil {
@@ -635,8 +638,9 @@ final class PictureLoader {
         } else if let other = keptOtherwise(key, modified: modified, room: wants.room) {
             // Kept for another way of asking: what no adjustment changes is taken, so only the RAW is rendered again.
             var taken = other.shared
-            // A picture made with the other light: its header is taken, and its picture drawn until it is made again.
-            if taken.madeForOtherLight(wants.hdr) {
+            // A picture made without the light this screen shows: its header is taken, and its picture drawn until it
+            // is made again.
+            if taken.lacksLight(wants.hdr) {
                 standIn = taken
                 standIn?.standsIn = true
                 taken.rendered = nil
@@ -1045,9 +1049,9 @@ final class PictureLoader {
             wants.whole = shownWants?.key == key && shownWants!.wants.whole
             wants.wholeNow = shownWants?.key == key && shownWants!.wants.wholeNow
         }
-        // Asked for with the other light while it was made (its window moved to another display meanwhile): drawn as it
-        // is until it is made again, as `load` does with one kept.
-        if isKept, made.madeForOtherLight(wants.hdr) {
+        // Asked for with the light above white while it was made without (its window moved to a display that shows it
+        // meanwhile): drawn as it is until it is made again, as `load` does with one kept.
+        if isKept, made.lacksLight(wants.hdr) {
             var standIn = made
             standIn.standsIn = true
             forget(key)

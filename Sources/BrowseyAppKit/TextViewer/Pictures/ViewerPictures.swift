@@ -1390,9 +1390,9 @@ final class ViewerPictures {
         return (size, screen.hdr)
     }
 
-    /// The window went to another display, or the display's settings changed: each picture shown is made again where
-    /// it was made for the other light or a smaller screen (`PictureSlot.screenChanged`). Those made ahead are, as they
-    /// are stepped onto.
+    /// The window went to another display, or the displays' settings changed: each picture shown is made again where it
+    /// was made without the light above white this display shows, or for a smaller screen (`PictureSlot.screenChanged`).
+    /// Those made ahead are, as they are stepped onto.
     func screenChanged() {
         for slot in showsSeveral ? severalPictures : slots { slot.screenChanged() }
     }

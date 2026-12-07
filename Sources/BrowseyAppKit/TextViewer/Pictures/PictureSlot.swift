@@ -840,12 +840,14 @@ final class PictureSlot {
         loader.load(path, wants: currentWants, ahead: false)
     }
 
-    /// The window went to another display, or the display's settings changed: made again where what was made has the
-    /// other light than this display shows (a gain map or a ProRAW onto, or off, one that shows light above white), or
-    /// is smaller than it, what was made shown meanwhile (`PictureLoader.load`).
+    /// The window went to another display, or the displays' settings changed: a picture made without the light above
+    /// white this display shows (a gain map or a ProRAW) is made again, what was made shown meanwhile
+    /// (`PictureLoader.load`), and one still being read or rendered is asked for again, so it is made so once it is
+    /// (`PictureLoader.finished`); any other only where its room grew (`roomMayHaveGrown`).
     func screenChanged() {
-        guard let path, versions.header != nil else { return }
-        guard versions.madeForOtherLight(room().hdr) else { return roomMayHaveGrown() }
+        guard let path else { return }
+        let inProgress = versions.header == nil || (versions.header?.holdsHDR == true && !versions.renderTried)
+        guard inProgress || versions.lacksLight(room().hdr) else { return roomMayHaveGrown() }
         loader.load(path, wants: currentWants, ahead: false)
     }
 
