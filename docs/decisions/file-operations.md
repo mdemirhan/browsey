@@ -39,6 +39,12 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   It covers a rename of several items too (the owner, 2026-12-07: "yes flush it"): the entry written before items in the way are moved aside under hidden names is flushed, once for each folder depth that has such names (about 9 ms each), as a power cut could otherwise leave one of them under a hidden name nothing tells of; written again after its depth, it isn't.
   A folder moved to another disk keeps its journal entry until the originals are gone, so after a crash in between recovery says what was left of the original and where.
   The gaps that remain are in known-issues.md.
+- **A copy a crash left that only needs taking away is removed after the start, not during it** (the owner, 2026-12-08).
+  A Replace's or a folder's unfinished copy whose original is in place is left at start, and removed by the retry a minute later, off the main thread and while nothing else is written;
+  what must come first (a moved item put in place or back, a complete copy put in place, part of a large file removed) is still done before any window can write.
+  Removing a folder of thousands of files on a slow or network disk held the start, with no window, for minutes.
+  The copy's hidden name is its own, so nothing written meanwhile meets it; it takes its room on the disk a minute longer.
+  What was decided at start holds on the retry: a copy whose place was taken then is removed, though its place was emptied since.
 - **A rename of several items is of one disk** (the owner, 2026-11-20).
   The journal entry that guards a rename records one disk, which after a crash tells an item whose disk is away from one that is done with;
   a disk for each item would change the journal's format, and such a rename only comes from search results that span disks.

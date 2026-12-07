@@ -58,11 +58,13 @@ final class AppWriteOperations {
             error: { message, error in
                 DispatchQueue.main.async { MainActor.assumeIsolated { log("\(message): \(error)") } }
             })
-        // A Replace cut short by a crash is finished or undone before anything else is written.
+        // A Replace cut short by a crash is finished or undone before anything else is written. A copy it left that
+        // only needs taking away is left to the retry, which removes it off the main thread: a large one on a slow
+        // disk would hold the start for minutes.
         let lookups = DiskLookups()
         let recovery = recoverWrites(
             journal, fileSystem, logger: recoveryLog, caches: recoveryCaches, answerWithinMs: recoveryAnswerWithinMs,
-            lookups: lookups)
+            lookups: lookups, leaveCopiesForLater: true)
         startupNotices = recovery.notices
         let undoHistory = UndoHistory()
         self.undoHistory = undoHistory
@@ -93,8 +95,8 @@ final class AppWriteOperations {
         undoHistory.onChange { [weak undoHistory] in
             if let menu = undoHistory?.menu() { UndoHistoryMenu.post(menu) }
         }
-        // What couldn't be reached at start (its disk wasn't connected, or didn't answer) is tried again now and then,
-        // while nothing else is being written, until it is done.
+        // What couldn't be reached at start (its disk wasn't connected, or didn't answer), and the copies it left to
+        // remove, are tried again now and then, while nothing else is being written, until done.
         let coordinator = coordinator
         let runWriteAlone = coordinator.runWriteAloneForRecovery
         retry = RecoveryRetry.start(
@@ -103,7 +105,7 @@ final class AppWriteOperations {
                 recoverWrites(
                     journal, fileSystem, logger: recoveryLog, caches: recoveryCaches, entryIds: entryIds,
                     answerWithinMs: recoveryAnswerWithinMs, retry: true, runWriteAlone: runWriteAlone,
-                    lookups: lookups)
+                    lookups: lookups, copiesToRemove: recovery.copiesLeftForLater)
             },
             remainingIds: { Set(journal.entries().map(\.id)) }, isBusy: { coordinator.isBusy },
             onReport: { report in

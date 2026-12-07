@@ -14,10 +14,13 @@ public struct RecoveryReport: Equatable, Sendable {
     public var notices: [String] = []
     /// Items that waited for their disk and are in place now.
     public var finished: [String] = []
+    /// The entries whose unfinished copy was left for a retry to remove (see `RecoveryOptions.leaveCopiesForLater`).
+    public var copiesLeftForLater: Set<String> = []
 
-    public init(notices: [String] = [], finished: [String] = []) {
+    public init(notices: [String] = [], finished: [String] = [], copiesLeftForLater: Set<String> = []) {
         self.notices = notices
         self.finished = finished
+        self.copiesLeftForLater = copiesLeftForLater
     }
 }
 
@@ -67,11 +70,14 @@ public let recoveryAnswerWithinMs = 3_000
 /// (see `RecoveryRetry`). Never throws: nothing here may keep the app from starting. `entryIds` limits it to those
 /// entries (a retry of what was left at start, never a Replace running now). A retry passes `runWriteAlone`, so
 /// its changes never happen alongside an operation the person started. Every try shares one `lookups`, so a folder
-/// whose disk stopped answering keeps one lookup hanging on it, not one more at each try.
+/// whose disk stopped answering keeps one lookup hanging on it, not one more at each try. At start the app passes
+/// `leaveCopiesForLater`, and its retries the copies that left (`RecoveryReport.copiesLeftForLater`) as
+/// `copiesToRemove` (see `RecoveryOptions`).
 public func recoverWrites(
     _ journal: some RecoverableWriteJournal, _ fileSystem: some WriteServiceFileSystem, logger: RecoveryLogger,
     caches: RecoveryCaches = .none, entryIds: Set<String>? = nil, answerWithinMs: Int? = nil, retry: Bool = false,
-    runWriteAlone: RunWriteAlone? = nil, lookups: DiskLookups = DiskLookups()
+    runWriteAlone: RunWriteAlone? = nil, lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false,
+    copiesToRemove: Set<String> = []
 ) -> RecoveryReport {
     var report = RecoveryReport()
     let entries = journal.entries().filter { entryIds == nil || entryIds?.contains($0.id) == true }
@@ -85,7 +91,9 @@ public func recoverWrites(
         case .batchRename(let batchRename): batchRenames.append(batchRename)
         }
     }
-    let options = RecoveryOptions(answerWithinMs: answerWithinMs, runWriteAlone: runWriteAlone, lookups: lookups)
+    let options = RecoveryOptions(
+        answerWithinMs: answerWithinMs, runWriteAlone: runWriteAlone, lookups: lookups,
+        leaveCopiesForLater: leaveCopiesForLater, copiesToRemove: copiesToRemove)
     if !partialFiles.isEmpty {
         removePartialFiles(journal, partialFiles, fileSystem, logger, caches, options)
     }
@@ -234,6 +242,10 @@ private func recoverReplaces(
         case .deferred:
             // An operation was running; the entry stays for the next try.
             continue
+        case .copyLeftForLater:
+            // Only a copy, its original in place: a retry removes it, off the main thread.
+            report.copiesLeftForLater.insert(entry.id)
+            continue
         case .unreachable(let error):
             logger.info(
                 "[browsey] an interrupted replace can't be reached",
@@ -294,6 +306,7 @@ private func outcomeName(_ outcome: ReplaceRecoveryOutcome) -> String {
     case .folderGone: "folder_gone"
     case .unreachable: "unreachable"
     case .deferred: "deferred"
+    case .copyLeftForLater: "copy_left_for_later"
     case .failed: "failed"
     }
 }

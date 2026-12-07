@@ -283,6 +283,108 @@ struct WriteRecoveryTests {
         }
     }
 
+    // At start, an unfinished copy whose original is in place is left where it is, with its entry, and said to no
+    // one: removing a large one could hold the start for minutes. What must come first is still done (a moved item
+    // put in place). The retry then removes the copy, on its own queue, holding the write slot, and the entry goes.
+    @Test func anUnfinishedCopyIsLeftAtStartAndRemovedByTheRetryAlone() throws {
+        try withJournal { root, journal in
+            let copy = createEntry(root, "copy", stagingPath: root + "/.copy.browsey-0000000a", staged: false)
+            try Disk.write(copy.stagingPath + "/inner/a.txt", "part")
+            try Disk.write(copy.stagingPath + "/b.txt", "part")
+            let moved = createEntry(root, "moved", moved: true)
+            try Disk.write(moved.stagingPath, "moved contents")
+            try journal.add(.replace(copy))
+            try journal.add(.replace(moved))
+            let log = RecordingLogger()
+            let caches = RecordingCaches()
+
+            let report = recoverWrites(
+                journal, NativeWriteFileSystem(), logger: log.logger, caches: caches.caches,
+                answerWithinMs: recoveryAnswerWithinMs, leaveCopiesForLater: true)
+
+            #expect(report.notices.isEmpty)
+            #expect(report.copiesLeftForLater == [copy.id])
+            #expect(Disk.read(copy.stagingPath + "/inner/a.txt") == "part")
+            #expect(Disk.read(moved.finalPath) == "moved contents")
+            #expect(journal.entries() == [.replace(copy)])
+            #expect(caches.sizesForgotten == [[moved.stagingPath, moved.finalPath]])
+
+            let removedWhile = Locked<(holdingSlot: Bool, onMain: Bool)?>(nil)
+            let holding = Locked(false)
+            let tried = DispatchSemaphore(value: 0)
+            let retry = RecoveryRetry.start(
+                leftoverIds: Set(journal.entries().map(\.id)), told: report.notices,
+                recover: { entryIds in
+                    let fileSystem = TestFileSystem()
+                    fileSystem.rmImpl = { path, recursive, force in
+                        removedWhile.mutate { $0 = (holding.value, Thread.isMainThread) }
+                        try NativeWriteFileSystem().rm(path, recursive: recursive, force: force)
+                    }
+                    defer { tried.signal() }
+                    return recoverWrites(
+                        journal, fileSystem, logger: log.logger, caches: caches.caches, entryIds: entryIds,
+                        answerWithinMs: recoveryAnswerWithinMs, retry: true,
+                        runWriteAlone: { write in
+                            holding.mutate { $0 = true }
+                            write()
+                            holding.mutate { $0 = false }
+                            return true
+                        }, copiesToRemove: report.copiesLeftForLater)
+                }, remainingIds: { Set(journal.entries().map(\.id)) }, isBusy: { false },
+                onReport: { _ in }, intervalMs: 10)
+            defer { retry.stop() }
+
+            #expect(tried.wait(timeout: .now() + 10) == .success)
+            #expect(!Disk.exists(copy.stagingPath))
+            #expect(!Disk.exists(copy.finalPath))
+            #expect(journal.entries().isEmpty)
+            #expect(removedWhile.value?.holdingSlot == true)
+            #expect(removedWhile.value?.onMain == false)
+            #expect(log.errors.isEmpty)
+        }
+    }
+
+    // A complete copy left at start because its place was taken is removed on the retry as was decided then, though
+    // the item there was taken away meanwhile: that isn't room for the copy, which is never put in its place.
+    @Test func aCopyLeftAtStartIsRemovedThoughItsPlaceWasEmptiedSince() throws {
+        try withJournal { root, journal in
+            let copy = createEntry(root, "copy", staged: true)
+            try Disk.write(copy.stagingPath, "new contents")
+            try Disk.write(copy.finalPath, "old contents")
+            try journal.add(.replace(copy))
+            let log = RecordingLogger()
+
+            let report = recoverWrites(journal, NativeWriteFileSystem(), logger: log.logger, leaveCopiesForLater: true)
+            #expect(report.copiesLeftForLater == [copy.id])
+            #expect(Disk.read(copy.stagingPath) == "new contents")
+            try FileManager.default.removeItem(atPath: copy.finalPath)
+
+            let retried = recoverWrites(
+                journal, NativeWriteFileSystem(), logger: log.logger, entryIds: [copy.id], retry: true,
+                copiesToRemove: report.copiesLeftForLater)
+
+            #expect(retried == RecoveryReport())
+            #expect(!Disk.exists(copy.stagingPath))
+            #expect(!Disk.exists(copy.finalPath))
+            #expect(journal.entries().isEmpty)
+        }
+    }
+
+    // Without it, recovery removes such a copy at once, as before (a test or a caller that isn't the app's start).
+    @Test func anUnfinishedCopyIsRemovedAtOnceUnlessLeftForLater() throws {
+        try withJournal { root, journal in
+            let copy = createEntry(root, "copy", staged: false)
+            try Disk.write(copy.stagingPath, "part")
+            try journal.add(.replace(copy))
+
+            let report = recoverWrites(journal, NativeWriteFileSystem(), logger: RecordingLogger().logger)
+
+            #expect(report == RecoveryReport())
+            #expect(!Disk.exists(copy.stagingPath))
+            #expect(journal.entries().isEmpty)
+        }
+    }
+
     @Test func retriesEverySoOftenWhileNothingRunsUntilNothingIsLeft() {
         let left = Locked<Set<String>>(["a"])
         let recovered = Locked(0)
