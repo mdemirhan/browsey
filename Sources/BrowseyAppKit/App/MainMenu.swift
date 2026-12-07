@@ -32,6 +32,11 @@ public final class MainMenu {
     /// file keeps them).
     var recentCommands: () -> [String] = { [] }
     var recordCommand: (String) -> Void = { _ in }
+    /// Whether a quit is under way and AppKit still waits for its answer: the menu's Quit is dimmed by AppKit then, and
+    /// the palette's is dimmed too. Quitting again then would end the app at once, without the quit's questions.
+    var quitAwaitsAnswer: () -> Bool = { false }
+    /// Quits as the menu's Quit does, through the app's delegate, which asks first; a test puts its own.
+    var terminate: () -> Void = { NSApp.terminate(nil) }
     private var renameObserver: (any NSObjectProtocol)?
 
     /// `focusedWindow` is the window that has the keyboard; a test whose windows are never shown names its own.
@@ -114,6 +119,11 @@ public final class MainMenu {
                 entries[index].enabled = can
             }
         }
+        // As the menu's Quit, which AppKit dims while a quit waits for its answer (a file not saved, an operation
+        // asked to stop).
+        if quitAwaitsAnswer(), let quit = entries.firstIndex(where: { $0.run == .system(.quit) }) {
+            entries[quit].enabled = false
+        }
         return entries
     }
 
@@ -137,7 +147,10 @@ public final class MainMenu {
             case .hide: NSApp.hide(nil)
             case .hideOthers: NSApp.hideOtherApplications(nil)
             case .showAll: NSApp.unhideAllApplications(nil)
-            case .quit: NSApp.terminate(nil)
+            // Chosen as a quit began elsewhere, it is dimmed now, as the menu's is: a second quit while the first
+            // waits for its answer would end the app at once, without the first's questions.
+            case .quit:
+                if quitAwaitsAnswer() { NSSound.beep() } else { terminate() }
             }
         }
     }

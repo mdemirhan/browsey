@@ -23,8 +23,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// The theme and accent every window draws with; a change reaches every window at once.
     public let appearance = AppearanceModel.shared
-    /// Settings, Help and About.
-    public private(set) var pageWindows: PageWindows!
+    /// Settings, Help and About; nil until the services start (`startServices`).
+    public private(set) var pageWindows: PageWindows?
     /// What a window changes of the preferences goes through here: it is stored, and told to the appearance, to every
     /// explorer window and to the menu. The toolbar and Settings change the look through it.
     public private(set) var preferenceChannel: WindowPreferenceChannel?
@@ -35,9 +35,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     private(set) var writeOperations: AppWriteOperations?
     private var userDataDirectory: URL?
 
-    /// The explorer windows, made once the state store is open.
-    private(set) var explorerWindows: ExplorerWindows!
-    var host: any ExplorerWindowHost { explorerWindows }
+    /// The explorer windows, made once the state store is open. An event that comes before (a click on the Dock icon
+    /// while a second copy hands over, or while a launch stops to say a path can't be used) finds none.
+    private(set) var explorerWindows: ExplorerWindows?
+    var host: (any ExplorerWindowHost)? { explorerWindows }
 
     private var openFiles: OpenFileEntryPoint!
     private var diskImages: DiskImageOpener?
@@ -84,11 +85,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         if !Self.isDrivenRun(arguments) { appearance.followSystemAccent() }
         appearance.apply(theme: preferences.theme, accent: preferences.accent)
         appearance.startFollowingSystem()
-        startServices()
+        let (explorerWindows, pageWindows) = startServices()
         // The Previews view's budgets, and the walk of its cache on disk a while later.
         PreviewThumbnails.start(preferences.memoryForSpeed)
         followWindowVisibility()
-        buildMenus()
+        buildMenus(explorerWindows)
         let flagValues = Set(
             Self.pathFlags.compactMap {
                 Self.value(after: $0, in: arguments)
@@ -108,7 +109,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         #if DEBUG
             let automation = AutomationRunner.options(from: arguments).map { options in
                 AutomationRunner(options: options) { [weak self] in
-                    self?.explorerWindows.front as? MainWindowController
+                    self?.explorerWindows?.front as? MainWindowController
                 }
             }
             _ = automation?.load()
@@ -124,10 +125,13 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         writeOperations?.showStartupNotices()
         // Items Browsey was launched to open go to the window in front.
         openFiles.startupWindowsOpened()
-        if let bundleID = Bundle.main.bundleIdentifier {
+        // A copy that runs beside the others leaves a second launch to the copy it would have handed over to.
+        if !Self.runsBesideOthers(arguments, environment: ProcessInfo.processInfo.environment),
+            let bundleID = Bundle.main.bundleIdentifier
+        {
             secondInstanceObserver = SecondInstance.listen(bundleID: bundleID) { [weak self] in
-                guard let self else { return }
-                SecondInstance.arrived(shutdownInProgress: self.quit.shutdownInProgress, host: self.host)
+                guard let self, let host = self.host else { return }
+                SecondInstance.arrived(shutdownInProgress: self.quit.shutdownInProgress, host: host)
             }
         }
         if !StallLog.isOn { NSApp.activate() }
@@ -185,7 +189,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// the one running. The second launch ignores its arguments and only brings a window forward, restoring or opening
     /// one if it has to (`SecondInstance`).
     private func handOverToRunningInstance(_ arguments: [String]) -> Bool {
-        guard !Self.isDrivenRun(arguments), ProcessInfo.processInfo.environment["BROWSEY_ALLOW_MULTIPLE"] != "1",
+        guard !Self.runsBesideOthers(arguments, environment: ProcessInfo.processInfo.environment),
             let bundleID = Bundle.main.bundleIdentifier,
             let running = NSRunningApplication.runningApplications(withBundleIdentifier: bundleID)
                 .first(where: { $0 != NSRunningApplication.current })
@@ -203,14 +207,36 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         FileManager.default.temporaryDirectory.appendingPathComponent("browsey-driven-\(UUID().uuidString)")
     }
 
-    /// A run driven by a script (automation, a snapshot): it starts from nothing, not from the windows of
-    /// the last, and runs beside a Browsey already open instead of handing over to it.
-    static let drivenRunFlags: Set<String> = [
-        "--automation", "--snapshot",
-    ]
+    /// Whether this is a debug build, which alone has what drives the app by a script: `--automation`'s scenarios
+    /// and `BROWSEY_ALLOW_MULTIPLE`.
+    static let isDebugBuild: Bool = {
+        #if DEBUG
+            true
+        #else
+            false
+        #endif
+    }()
 
-    static func isDrivenRun(_ arguments: [String]) -> Bool {
-        arguments.contains { drivenRunFlags.contains($0) }
+    /// A run driven by a script (automation, a snapshot): it starts from nothing, not from the windows of
+    /// the last, and runs beside a Browsey already open instead of handing over to it. A release build has no
+    /// scenarios to run, so `--automation` drives nothing there.
+    static func drivenRunFlags(debugBuild: Bool = isDebugBuild) -> Set<String> {
+        debugBuild ? ["--automation", "--snapshot"] : ["--snapshot"]
+    }
+
+    static func isDrivenRun(_ arguments: [String], debugBuild: Bool = isDebugBuild) -> Bool {
+        let flags = drivenRunFlags(debugBuild: debugBuild)
+        return arguments.contains { flags.contains($0) }
+    }
+
+    /// Whether this copy runs beside a Browsey already open instead of handing over to it, and leaves a second launch
+    /// to that one: a run driven by a script, or a debug build told to with `BROWSEY_ALLOW_MULTIPLE=1`
+    /// (`scripts/stalls.sh`, each run on a data folder of its own). Two copies on one data folder would write over
+    /// each other's state and journal, so a release build never does it.
+    static func runsBesideOthers(
+        _ arguments: [String], environment: [String: String], debugBuild: Bool = isDebugBuild
+    ) -> Bool {
+        isDrivenRun(arguments, debugBuild: debugBuild) || (debugBuild && environment["BROWSEY_ALLOW_MULTIPLE"] == "1")
     }
 
     /// The launch flags that name a file or folder.
@@ -236,8 +262,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                     "A relative path is taken from the folder Browsey was started in, and open starts it in /. "
                     + "Give a full path, such as \"$PWD/\(given)\".")
         }
-        if value(after: "--automation", in: arguments) != nil, value(after: "--out", in: arguments) == nil,
-            currentDirectory == "/"
+        if isDebugBuild, value(after: "--automation", in: arguments) != nil,
+            value(after: "--out", in: arguments) == nil, currentDirectory == "/"
         {
             return LaunchPathProblem(
                 title: "Browsey can\u{2019}t write the report of --automation in /",
@@ -315,7 +341,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         quit.hooks.log = { [weak logger] message in logger?.info(.text("[browsey] \(message)")) }
     }
 
-    private func startServices() {
+    /// The explorer windows and Settings, Help and About, made here.
+    private func startServices() -> (ExplorerWindows, PageWindows) {
         let store = store ?? AppStateStore(filePath: AppStatePaths.appState(in: AppStatePaths.userDataDirectory()).path)
         let windows = ExplorerWindows(store: store, quit: quit)
         explorerWindows = windows
@@ -373,7 +400,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         quit.hooks.hasUnsavedEdits = { window in !MainWindowController.tabsWithUnsavedFiles(in: window).isEmpty }
         quit.hooks.confirmUnsavedEdits = { window in await MainWindowController.confirmUnsavedFiles(in: window) }
         quit.hooks.anyWindowOpen = { NSApp.windows.contains { $0.isVisible || $0.isMiniaturized } }
-        quit.hooks.frontWindow = { [weak self] in self?.host.windows.front?.window }
+        quit.hooks.frontWindow = { [weak self] in self?.host?.windows.front?.window }
         quit.hooks.recordAllBounds = { [weak windows] in windows?.controller.recordAllBounds() }
         quit.hooks.bringStopQuestionForward = { [weak self, weak windows] in
             // The question hangs from an explorer window, or from the window in front when quitting.
@@ -401,24 +428,25 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.readyToTerminate = true
             NSApp.reply(toApplicationShouldTerminate: true)
         }
+        return (windows, pages)
     }
 
-    private func buildMenus() {
-        let menu = MainMenu(windows: host.windows)
+    private func buildMenus(_ explorerWindows: ExplorerWindows) {
+        let menu = MainMenu(windows: explorerWindows)
         menu.connect(
-            openAbout: { [weak self] in self?.pageWindows.openAbout() },
-            openSettings: { [weak self] in self?.pageWindows.openSettings() },
-            openHelp: { [weak self] topic in self?.pageWindows.openHelp(topic: topic) },
-            openOnlineHelp: { [weak self] in self?.pageWindows.openOnlineHelp() },
+            openAbout: { [weak self] in self?.pageWindows?.openAbout() },
+            openSettings: { [weak self] in self?.pageWindows?.openSettings() },
+            openHelp: { [weak self] topic in self?.pageWindows?.openHelp(topic: topic) },
+            openOnlineHelp: { [weak self] in self?.pageWindows?.openOnlineHelp() },
             openWindowFor: { [weak self] command in
                 // A window opened with none open runs the place chosen once it has opened.
-                self?.host.openDefaultWindow(initialCommand: command)
+                self?.host?.openDefaultWindow(initialCommand: command)
             },
-            openNewWindowFromFront: { [weak self] in self?.host.openNewWindowFromFront() },
+            openNewWindowFromFront: { [weak self] in self?.host?.openNewWindowFromFront() },
             openWindowView: { [weak self] id, window in
-                self?.explorerWindows.openWindowView(id: id, inPlaceOf: window as? MainWindowController)
+                self?.explorerWindows?.openWindowView(id: id, inPlaceOf: window as? MainWindowController)
             },
-            manageViews: { [weak self] pane in self?.explorerWindows.manageViews(pane) })
+            manageViews: { [weak self] pane in self?.explorerWindows?.manageViews(pane) })
         menu.shortcuts = { [weak self] in
             self?.store.map { ShortcutCommands.resolve($0.preferences().shortcutOverrides).bindings }
                 ?? ShortcutCommands.defaultBindings
@@ -449,6 +477,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.templates = { [weak templates] in templates?.names ?? [] }
         menu.recentCommands = { [weak self] in self?.store?.recentCommands() ?? [] }
         menu.recordCommand = { [weak self] id in self?.store?.recordCommand(id) }
+        menu.quitAwaitsAnswer = { [weak self] in self?.terminateReplies.owed ?? false }
         menu.build()
         menu.observeFocus()
         mainMenu = menu
@@ -466,8 +495,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         appearance.preferencesChanged(preferences, change)
         // The Previews view's budgets are the app's, followed with no window open too.
         if change.keys.contains(.memoryForSpeed) { PreviewThumbnails.apply(preferences.memoryForSpeed) }
-        explorerWindows.preferencesChanged(preferences, change)
-        pageWindows.preferencesChanged(preferences, change)
+        explorerWindows?.preferencesChanged(preferences, change)
+        pageWindows?.preferencesChanged(preferences, change)
         if change.keys.contains(.shortcutOverrides) || change.keys.contains(.defaultTextEditor)
             || change.keys.contains(.tabViews) || change.keys.contains(.windowViews)
             || change.keys.contains(.returnKeyAction) || change.keys.contains(.previewsReturnKeyAction)
@@ -485,6 +514,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// A click on the Dock icon. With no explorer window open one opens, even while Settings is open; with every explorer
     /// window minimized the one in front comes back, even into the app's icon, where AppKit counts it as visible.
     public func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
+        guard let host else { return false }
         logger?.info(
             "[browsey] app activate",
             .context([
@@ -500,7 +530,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     @objc private func dockNewWindow(_ sender: Any?) {
-        host.openNewWindowFromFront()
+        host?.openNewWindowFromFront()
     }
 
     /// Quitting always goes through the quit coordinator, which ends in `NSApp.reply`. A second ⌘Q while it waits for
@@ -553,7 +583,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
     /// The window in front takes the item. With no window open, see `ShellActions.openFromOtherApp`; an error is shown on
     /// its own, with no window to show it in.
     private func openFromOtherApp(_ request: OpenRequest) {
-        guard let diskImages else { return }
+        guard let diskImages, let host else { return }
         Task { @MainActor in
             await ShellActions.openFromOtherApp(
                 request, shutdownInProgress: quit.shutdownInProgress, host: host,

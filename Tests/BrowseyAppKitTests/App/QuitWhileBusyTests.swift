@@ -215,4 +215,28 @@ import Testing
         #expect(run.order.filter { $0 == "exit" }.count == 1)
     }
 
+    // Escape picks Keep Working in the question's own window only: hung from one window, the question leaves the others
+    // working, and an Escape pressed in one of them is theirs.
+    @MainActor @Test func escapePicksKeepWorkingOnlyInTheQuestionsWindow() throws {
+        func window() -> NSWindow {
+            let made = NSWindow(
+                contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered,
+                defer: false)
+            made.isReleasedWhenClosed = false
+            return made
+        }
+        let question = window()
+        let other = window()
+        #expect(question.windowNumber > 0 && other.windowNumber > 0)
+        func key(_ code: UInt16, _ characters: String, in window: NSWindow) throws -> NSEvent {
+            try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: characters,
+                    charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code))
+        }
+        #expect(StopQuestionAlert.picksKeepWorking(try key(53, "\u{1b}", in: question), in: question))
+        #expect(!StopQuestionAlert.picksKeepWorking(try key(53, "\u{1b}", in: other), in: question))
+        #expect(!StopQuestionAlert.picksKeepWorking(try key(36, "\r", in: question), in: question))
+    }
 }

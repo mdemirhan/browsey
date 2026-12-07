@@ -113,9 +113,11 @@ enum StopQuestionAlert {
         alert.informativeText = question.detail
         for title in question.buttons { alert.addButton(withTitle: title) }
         let keepWorking = alert.buttons.first
-        // Escape picks the first button, which Return also picks.
+        let alertWindow = alert.window
+        // Escape in the question picks the first button, which Return also picks. Hung from one window, the question
+        // leaves the others working: an Escape in one of them is theirs.
         let monitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { event in
-            guard event.keyCode == 53, let keepWorking else { return event }
+            guard picksKeepWorking(event, in: alertWindow), let keepWorking else { return event }
             keepWorking.performClick(nil)
             return nil
         }
@@ -127,5 +129,10 @@ enum StopQuestionAlert {
             response = alert.runModal()
         }
         return response.rawValue - NSApplication.ModalResponse.alertFirstButtonReturn.rawValue
+    }
+
+    /// Whether `event` is Escape pressed in the question's own window.
+    static func picksKeepWorking(_ event: NSEvent, in alertWindow: NSWindow) -> Bool {
+        event.keyCode == 53 && event.window === alertWindow
     }
 }

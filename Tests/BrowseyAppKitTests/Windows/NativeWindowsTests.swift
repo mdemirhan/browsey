@@ -71,6 +71,79 @@ extension ExplorerWindowlessTests {
             await app.closeAll()
         }
 
+        // While a quit waits for its answer (⌘Q asked about a file not saved, in one window), the palette can still be
+        // opened in another window. Its Quit is dimmed then, as the menu's is, and does nothing: quitting again while
+        // the first quit waits ends the app at once in AppKit, without the question being answered. With no quit
+        // waiting, it quits as the menu's Quit does.
+        @Test func thePalettesQuitIsDimmedWhileAQuitWaitsForItsAnswer() async throws {
+            let folder = try NativeApp.folders(prefix: "browsey-windows")
+            defer { folder.remove() }
+            let app = launch(folder)
+            app.windows.openStartupWindows(folder: folder.path)
+            let first = try #require(app.frontTab)
+            #expect(await waitUntil { first.loaded })
+            first.perform(.newTab)
+            let group = try #require(first.group)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            group.tabs[1].perform(.moveTabToNewWindow)
+            #expect(await waitUntil { app.groupCount == 2 && group.tabs.count == 1 })
+            let other = try #require(app.frontTab)
+            #expect(await waitUntil { other.loaded && other.group !== group })
+
+            // A file edited in the first window, not saved.
+            let file = folder.appending("a.txt").path
+            #expect(await waitUntil { first.activePane.content.position(of: file) != nil })
+            first.activePane.content.select(paths: [file])
+            first.perform(.viewFile)
+            #expect(await waitUntil { first.activePane.viewer != nil })
+            let viewer = try #require(first.activePane.viewer)
+            #expect(await waitUntil { viewer.isText })
+            viewer.setEditing(true, chosen: true)
+            viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
+            #expect(viewer.isDirty)
+
+            // The palette's menu, the other window having the keyboard.
+            let menu = MainMenu(windows: app.windows, focusedWindow: { other.window })
+            defer { NSApp.mainMenu = nil }
+            menu.build()
+            var quits = 0
+            menu.terminate = { quits += 1 }
+            var waiting = false
+            menu.quitAwaitsAnswer = { waiting }
+            func quitEntry() throws -> CommandPaletteEntry {
+                let box = try #require(other.commandPaletteBox)
+                return try #require(box.entries.first { $0.run == .system(.quit) })
+            }
+
+            // The quit asks about the file in the first window, and waits for the answer.
+            waiting = true
+            let asked = Task { await MainWindowController.confirmUnsavedFiles(in: first.window) }
+            #expect(await waitUntil { first.frontAlert != nil })
+
+            menu.toggleCommandPalette()
+            let dimmed = try quitEntry()
+            #expect(!dimmed.enabled)
+            menu.runPaletteCommand(dimmed, in: other)
+            #expect(quits == 0)
+            other.commandPaletteBox?.onClose()
+            #expect(await waitUntil { other.commandPaletteBox == nil })
+
+            // Cancel: the quit is over, the file still edited, and the palette's Quit quits again.
+            try #require(first.frontAlert?.buttons.first { $0.title == "Cancel" }).performClick(nil)
+            #expect(await asked.value == false)
+            waiting = false
+            #expect(viewer.isDirty)
+            menu.toggleCommandPalette()
+            let enabled = try quitEntry()
+            #expect(enabled.enabled)
+            other.commandPaletteBox?.onRun(enabled)
+            #expect(await waitUntil { quits == 1 })
+
+            viewer.save()
+            #expect(await waitUntil { !viewer.isDirty })
+            await app.closeAll()
+        }
+
         @Test func closesAndReopensTabsAndStepsThroughThem() async throws {
             let folder = try NativeApp.folders(prefix: "browsey-windows")
             defer { folder.remove() }

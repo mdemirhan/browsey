@@ -14,6 +14,30 @@ struct DrivenRunTests {
         #expect(!AppDelegate.isDrivenRun(["Browsey", "/Users/demo/notes.txt"]))
         #expect(!AppDelegate.isDrivenRun(["Browsey", "--user-data-dir", "/tmp/x"]))
     }
+
+    // A release build has no scenarios to run: `--automation` drives nothing there, and only a snapshot is a driven
+    // run.
+    @Test func aReleaseBuildIsDrivenOnlyByASnapshot() {
+        #expect(!AppDelegate.isDrivenRun(["Browsey", "--automation", "/tmp/s.json"], debugBuild: false))
+        #expect(AppDelegate.isDrivenRun(["Browsey", "--snapshot", "/tmp/s.png"], debugBuild: false))
+        #expect(AppDelegate.isDrivenRun(["Browsey", "--automation", "/tmp/s.json"], debugBuild: true))
+    }
+
+    // A copy runs beside the one open, neither handing over to it nor taking a second launch's, when a script drives
+    // it, or in a debug build told to by BROWSEY_ALLOW_MULTIPLE; never by that in a release build.
+    @Test func aCopyRunsBesideTheOthersWhenDrivenOrAllowedInADebugBuild() {
+        let allowed = ["BROWSEY_ALLOW_MULTIPLE": "1"]
+        let plain = ["Browsey"]
+        #expect(!AppDelegate.runsBesideOthers(plain, environment: [:], debugBuild: true))
+        #expect(AppDelegate.runsBesideOthers(plain, environment: allowed, debugBuild: true))
+        #expect(!AppDelegate.runsBesideOthers(plain, environment: allowed, debugBuild: false))
+        #expect(!AppDelegate.runsBesideOthers(plain, environment: ["BROWSEY_ALLOW_MULTIPLE": "0"], debugBuild: true))
+        #expect(
+            AppDelegate.runsBesideOthers(["Browsey", "--snapshot", "/tmp/s.png"], environment: [:], debugBuild: false))
+        #expect(
+            AppDelegate.runsBesideOthers(
+                ["Browsey", "--automation", "/tmp/s.json"], environment: [:], debugBuild: true))
+    }
 }
 
 struct TerminateRepliesTests {
