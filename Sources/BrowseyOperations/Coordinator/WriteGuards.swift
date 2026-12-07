@@ -50,8 +50,9 @@ public enum WriteGuards {
             if let id = identity(of: stats), ids.contains(id) {
                 throw WriteCoordinatorError("\u{201C}\(NodePath.basename(resolved))\u{201D} can\u{2019}t be \(verb).")
             }
-            // A disk is mounted here when the folder is on a different disk than its parent.
-            if let parent = try? fileSystem.lstat(NodePath.dirname(resolved)), let parentDev = parent.dev,
+            // A disk is mounted here when the folder is on a different disk than its parent. The parent is followed
+            // when it is a link: a folder inside a disk reached through a link isn't the disk.
+            if let parent = try? fileSystem.stat(NodePath.dirname(resolved)), let parentDev = parent.dev,
                 let dev = stats.dev, parentDev != dev
             {
                 throw WriteCoordinatorError(

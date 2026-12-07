@@ -1,3 +1,4 @@
+import BrowseyFileSystem
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -51,6 +52,26 @@ struct NativeRenameExclusiveTests {
             try NativeFS.renameExclusive("/v/a.txt", "/v/d.txt", calls: calls)
         }
         #expect(unreadable?.code == .errno(EACCES))
+    }
+
+    // A disk that says it can't rename exclusively in the other words (EOPNOTSUPP, as some third-party file systems
+    // do) is treated the same: looked for first, then rename(2).
+    @Test func checksFirstThenRenamesOnAVolumeThatSaysItIsntSupportedEitherWay() throws {
+        var renamed: [String] = []
+        var calls = RenameCalls()
+        calls.renamex = { _, _ in EOPNOTSUPP }
+        calls.lstat = { $0 == "/v/b.txt" ? 0 : ENOENT }
+        calls.rename = { from, to in
+            renamed.append("\(from) -> \(to)")
+            return 0
+        }
+
+        let taken = #expect(throws: NativeError.self) {
+            try NativeFS.renameExclusive("/v/a.txt", "/v/b.txt", calls: calls)
+        }
+        #expect(taken?.code == .errno(EEXIST))
+        try NativeFS.renameExclusive("/v/a.txt", "/v/c.txt", calls: calls)
+        #expect(renamed == ["/v/a.txt -> /v/c.txt"])
     }
 
     // FAT and exFAT: a move that never replaces, whichever way the volume allows it.
@@ -114,6 +135,42 @@ struct NativeAppleDoubleTests {
             #expect(
                 !NativeFS.isAppleDoubleOnItsVolume(
                     root.appending("._a").path, usesAppleDouble: { _ in throw OperationError("EIO") }))
+        }
+    }
+
+    // Only a "._name" file of its own is read: a link is never followed to a file that begins as one does, and a pipe
+    // is never waited on, which would hold up the review of a paste for good.
+    @Test func readsOnlyAFileOfItsOwn() throws {
+        try withTemporaryDirectory(prefix: "native-fs-appledouble") { root in
+            try Files.write(root.appending("target").path, Self.magic)
+            #expect(symlink(root.appending("target").path, root.appending("._link").path) == 0)
+            #expect(mkfifo(root.appending("._pipe").path, 0o644) == 0)
+            #expect(symlink(root.appending("._pipe").path, root.appending("._linkToPipe").path) == 0)
+            let started = Date()
+
+            #expect(NativeFS.startsWithAppleDoubleMagic(root.appending("target").path))
+            #expect(!NativeFS.startsWithAppleDoubleMagic(root.appending("._link").path))
+            #expect(!NativeFS.startsWithAppleDoubleMagic(root.appending("._pipe").path))
+            #expect(!NativeFS.startsWithAppleDoubleMagic(root.appending("._linkToPipe").path))
+            #expect(Date().timeIntervalSince(started) < 10)
+        }
+    }
+
+    // A link's disk is the one its name is on, whatever it leads to: a link that leads nowhere still says its disk's
+    // kind, and a link into a disk that can only be read isn't on one.
+    @Test func tellsTheDiskOfALinkByItsName() throws {
+        try withTemporaryDirectory(prefix: "native-fs-linkdisk") { root in
+            let broken = root.appending("broken").path
+            #expect(symlink(root.appending("gone").path, broken) == 0)
+            let intoSystem = root.appending("system").path
+            #expect(symlink("/System/Library", intoSystem) == 0)
+            let fileSystem = PosixFileSystem()
+
+            #expect(fileSystem.fileSystemType(broken) == fileSystem.fileSystemType(root.path))
+            #expect(fileSystem.fileSystemType(root.path) != nil)
+            #expect(TrashItem.isOnReadOnlyDisk("/System/Library"))
+            #expect(!TrashItem.isOnReadOnlyDisk(intoSystem))
+            #expect(!TrashItem.isOnReadOnlyDisk(broken))
         }
     }
 

@@ -57,9 +57,11 @@ extension PosixFileSystem: AnalysisFileSystem {
         getxattr(path, "com.apple.quarantine", nil, 0, 0, XATTR_NOFOLLOW) >= 0
     }
 
+    /// A symbolic link's is its folder's disk's: one that leads nowhere, or to a disk of a kind not known, is still
+    /// pasted to and from the disk it is on.
     public func fileSystemType(_ path: String) -> String? {
         var info = statfs()
-        guard statfs(path, &info) == 0 else { return nil }
+        guard NativeFS.statfsOfItem(path, &info) else { return nil }
         return withUnsafeBytes(of: &info.f_fstypename) { bytes in
             String(decoding: bytes.prefix { $0 != 0 }, as: UTF8.self)
         }

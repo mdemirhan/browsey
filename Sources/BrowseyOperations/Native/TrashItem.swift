@@ -45,10 +45,12 @@ public struct TrashItem: Sendable {
             homePath: homePath, diskHasTrash: makeDiskHasTrash(), isReadOnly: Self.isOnReadOnlyDisk)
     }
 
-    /// Whether the disk holding `path` is mounted to be read only (`statfs`); false when it can't be told.
+    /// Whether the disk holding `path` is mounted to be read only (`statfs`); false when it can't be told. For a
+    /// symbolic link, the disk its name is on, which is the one the move to the Trash changes, not the one it leads
+    /// to.
     public static func isOnReadOnlyDisk(_ path: String) -> Bool {
         var info = statfs()
-        return statfs(path, &info) == 0 && info.f_flags & UInt32(MNT_RDONLY) != 0
+        return NativeFS.statfsOfItem(path, &info) && info.f_flags & UInt32(MNT_RDONLY) != 0
     }
 
     public func callAsFunction(_ path: String) throws -> String? {

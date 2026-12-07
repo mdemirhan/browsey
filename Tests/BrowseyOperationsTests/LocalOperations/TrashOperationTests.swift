@@ -194,6 +194,31 @@ import Testing
         }
     }
 
+    // A folder on another disk, reached through a link to that disk: the folder is on the disk the link leads to, so
+    // it isn't a disk itself. The disk reached through the link still is.
+    @Test(.tags(.diskImage), .diskImages)
+    func letsAFolderReachedThroughALinkToAnotherDiskGoButNotTheDisk() async throws {
+        try await DiskImage.withVolume(.apfs, ownMountPoint: true) { volume in
+            try withTemporaryDirectory(prefix: "browsey-guard") { folder in
+                try FileManager.default.createDirectory(
+                    atPath: volume.path + "/Photos", withIntermediateDirectories: false)
+                let link = folder.path + "/Disk"
+                #expect(symlink(volume.path, link) == 0)
+                let fileSystem = NativeWriteFileSystem()
+
+                try WriteGuards.assertNotSystemLocation(
+                    [link + "/Photos"], verb: "moved to the Trash", fileSystem: fileSystem,
+                    homePath: NSHomeDirectory())
+                let error = #expect(throws: WriteCoordinatorError.self) {
+                    try WriteGuards.assertNotSystemLocation(
+                        [volume.path], verb: "moved to the Trash", fileSystem: fileSystem,
+                        homePath: NSHomeDirectory())
+                }
+                #expect(error?.message.hasSuffix("is a disk, so it can’t be moved to the Trash.") == true)
+            }
+        }
+    }
+
     // Moving to another disk copies, then deletes the originals: as final as deleting.
     @Test func refusesToMoveTheHomeFolderOrASystemFolderButCopiesIt() async throws {
         let service = StubWriteService()

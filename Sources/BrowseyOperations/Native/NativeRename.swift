@@ -30,7 +30,8 @@ extension NativeFS {
 
     private static func exclusiveRenameErrno(_ from: String, _ to: String, _ calls: RenameCalls) -> Int32 {
         let errnum = calls.renamex(from, to)
-        guard errnum == ENOTSUP else { return errnum }
+        // ENOTSUP is what rename(2) documents; a disk of another maker may say EOPNOTSUPP, as elsewhere.
+        guard errnum == ENOTSUP || errnum == EOPNOTSUPP else { return errnum }
         // The volume can't do an exclusive rename. Checking first leaves a tiny window, but still never
         // replaces an item that was there before the move started. That window is a known, accepted limit:
         // an item made at `to` between the lstat and the rename is replaced. Such volumes offer no move that
@@ -98,14 +99,26 @@ extension NativeFS {
         return has & flag == 0
     }
 
+    /// `statfs` of the disk an item's name is on: for a symbolic link, its folder's, as `statfs` follows a link (to
+    /// another disk, or to nothing). Anything else is asked itself, as a folder where a disk is mounted is that disk.
+    /// False when it can't be told.
+    static func statfsOfItem(_ path: String, _ info: inout statfs) -> Bool {
+        var item = stat()
+        let isLink = Darwin.lstat(path, &item) == 0 && item.st_mode & S_IFMT == S_IFLNK
+        return statfs(isLink ? NodePath.dirname(path) : path, &info) == 0
+    }
+
     /// AppleDouble files begin with 0x00051607.
     static let appleDoubleMagic: [UInt8] = [0x00, 0x05, 0x16, 0x07]
 
-    /// `startsWithAppleDoubleMagic(path)`: false when the file can't be read.
+    /// `startsWithAppleDoubleMagic(path)`: false when the file can't be read, and for anything but a file of its own:
+    /// a link is never followed (what it leads to isn't an attributes file), and a pipe is never waited on.
     public static func startsWithAppleDoubleMagic(_ path: String) -> Bool {
-        let descriptor = open(path, O_RDONLY | O_CLOEXEC)
+        let descriptor = open(path, O_RDONLY | O_CLOEXEC | O_NOFOLLOW | O_NONBLOCK)
         guard descriptor >= 0 else { return false }
         defer { close(descriptor) }
+        var info = stat()
+        guard fstat(descriptor, &info) == 0, info.st_mode & S_IFMT == S_IFREG else { return false }
         var header = [UInt8](repeating: 0, count: appleDoubleMagic.count)
         let read = header.withUnsafeMutableBytes { pread(descriptor, $0.baseAddress, $0.count, 0) }
         return read == header.count && header == appleDoubleMagic
