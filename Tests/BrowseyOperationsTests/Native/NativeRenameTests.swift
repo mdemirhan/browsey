@@ -1,4 +1,3 @@
-import BrowseyFileSystem
 import BrowseyTestSupport
 import Foundation
 import Testing

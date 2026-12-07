@@ -38,6 +38,22 @@ struct NativeFlagsTests {
         }
     }
 
+    // Each attribute is found after the one before it by its own bytes in the list the disk gives: names of letters
+    // of several bytes, and of different lengths, all come back with their values.
+    @Test func readsEveryExtendedAttributeWhateverItsNamesLetters() throws {
+        try withFile { _, path in
+            let written: [String: Data] = [
+                "com.example.é": Data("accent".utf8), "com.example.日本語": Data("cjk".utf8),
+                "com.example.a": Data("a".utf8), "com.example.🙂x": Data([0, 1, 2]),
+            ]
+            for (name, value) in written {
+                try NativeFS.setExtendedAttribute(path, name, value)
+            }
+            let read = try NativeFS.extendedAttributes(path)
+            #expect(read.filter { $0.key.hasPrefix("com.example.") } == written)
+        }
+    }
+
     @Test func namesTheErrnoForAMissingItem() throws {
         try withFile { root, _ in
             let missing = root.appending("missing").path

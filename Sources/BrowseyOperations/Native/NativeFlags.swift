@@ -56,23 +56,29 @@ extension NativeFS {
             throw NativeError.errno(errno, syscall: "listxattr", path: path)
         }
         var attributes: [String: Data] = [:]
-        var start = 0
-        while start < listed {
-            let name = names[start...].withUnsafeBufferPointer { String(cString: $0.baseAddress!) }
-            start += name.utf8.count + 1
-            let length = getxattr(path, name, nil, 0, 0, options)
-            if length < 0 {
-                // Taken off since it was listed.
-                if errno == ENOATTR { continue }
-                throw NativeError.errno(errno, syscall: "getxattr", path: path)
+        try names.withUnsafeBufferPointer { list in
+            guard let base = list.baseAddress else { return }
+            var start = 0
+            while start < listed {
+                // The name's own bytes, as the disk listed them: they are what it is asked for by, and what the next
+                // one is found after, even where they aren't UTF-8 (an AppleDouble file written elsewhere).
+                let raw = base + start
+                start += strnlen(raw, listed - start) + 1
+                let name = String(cString: raw)
+                let length = getxattr(path, raw, nil, 0, 0, options)
+                if length < 0 {
+                    // Taken off since it was listed.
+                    if errno == ENOATTR { continue }
+                    throw NativeError.errno(errno, syscall: "getxattr", path: path)
+                }
+                var value = Data(count: length)
+                let read = value.withUnsafeMutableBytes { getxattr(path, raw, $0.baseAddress, length, 0, options) }
+                if read < 0 {
+                    if errno == ENOATTR { continue }
+                    throw NativeError.errno(errno, syscall: "getxattr", path: path)
+                }
+                attributes[name] = value.prefix(read)
             }
-            var value = Data(count: length)
-            let read = value.withUnsafeMutableBytes { getxattr(path, name, $0.baseAddress, length, 0, options) }
-            if read < 0 {
-                if errno == ENOATTR { continue }
-                throw NativeError.errno(errno, syscall: "getxattr", path: path)
-            }
-            attributes[name] = value.prefix(read)
         }
         return attributes
     }

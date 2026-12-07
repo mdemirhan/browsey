@@ -48,8 +48,14 @@ extension WriteCoordinator {
             throw WriteCoordinatorError("Nothing would be renamed.")
         }
         var sources = Set<NameKeys.Exact>()
-        for item in request.items where !sources.insert(NameKeys.Exact(item.sourcePath)).inserted {
-            throw WriteCoordinatorError("\u{201C}\(NodePath.basename(item.sourcePath))\u{201D} is in the list twice.")
+        for item in request.items {
+            if !sources.insert(NameKeys.Exact(item.sourcePath)).inserted {
+                throw WriteCoordinatorError(
+                    "\u{201C}\(NodePath.basename(item.sourcePath))\u{201D} is in the list twice.")
+            }
+            // Every caller names its items by the same rules, the copies' too: a name that would reach into another
+            // folder ("a/b") or isn't one is refused before anything is renamed.
+            if let refusal = ItemNames.error(for: item.destinationName) { throw WriteCoordinatorError(refusal) }
         }
         // A copy is made beside its file: one under the file's own name would be nothing.
         request.copies = try payload.copies.compactMap { copy in

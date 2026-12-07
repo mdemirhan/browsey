@@ -111,6 +111,9 @@ public struct PosixFileSystem: IdentityFileSystem {
         // A disk that lists a name otherwise than it answers to it (FAT, exFAT) is asked for each such name.
         let folder = dirfd(directory)
         let respells = browsey_listing_respells_names(folder) != 0
+        // The folder's disk, read once for every name it is asked about.
+        var folderInfo = Darwin.stat()
+        let device = respells && fstat(folder, &folderInfo) == 0 ? folderInfo.st_dev : nil
         var names: [String] = []
         while true {
             errno = 0
@@ -126,18 +129,18 @@ public struct PosixFileSystem: IdentityFileSystem {
                 }
             }
             if name != "." && name != ".." {
-                names.append(respells ? heldName(name, in: folder) : name)
+                names.append(device.map { heldName(name, in: folder, on: $0) } ?? name)
             }
         }
     }
 
-    /// `name` as the disk of the open folder holds it (`browsey_held_name`); `name` itself when it has no accent or the
-    /// disk doesn't say.
-    private static func heldName(_ name: String, in folder: Int32) -> String {
+    /// `name` as the disk `device` of the open folder holds it (`browsey_held_name_on`); `name` itself when it has no
+    /// accent or the disk doesn't say.
+    private static func heldName(_ name: String, in folder: Int32, on device: dev_t) -> String {
         guard name.utf8.contains(where: { $0 >= 0x80 }) else { return name }
         var held = [UInt8](repeating: 0, count: Int(BROWSEY_HELD_NAME_SIZE))
         let status = held.withUnsafeMutableBytes { bytes in
-            browsey_held_name(folder, name, bytes.baseAddress, bytes.count)
+            browsey_held_name_on(folder, device, name, bytes.baseAddress, bytes.count)
         }
         guard status == 0 else { return name }
         return String(decoding: held.prefix { $0 != 0 }, as: UTF8.self)

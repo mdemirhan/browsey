@@ -376,6 +376,22 @@ private func rename(
         }
     }
 
+    // A name that would reach into another folder, or isn't one, is refused before anything is renamed: the items'
+    // names go by the same rules as the copies'.
+    @Test func refusesANameThatIsntOneBeforeAnythingIsRenamed() async throws {
+        try await withTemporaryDirectory(prefix: "browsey-batch-rename") { directory in
+            try FileManager.default.createDirectory(
+                atPath: directory.appending("sub").path, withIntermediateDirectories: false)
+            let root = try makeFolder(directory, [("a.txt", "a"), ("b.txt", "b"), ("sub/keep.txt", "k")])
+            #expect(
+                await refusal(request(root, [("a.txt", "c.txt"), ("b.txt", "sub/b.txt")]))
+                    == "Names can’t contain “/”.")
+            #expect(await refusal(request(root, [("a.txt", "..")])) == "“..” can’t be used as a name.")
+            #expect(try names(root) == ["a.txt", "b.txt", "sub"])
+            #expect(try names(root + "/sub") == ["keep.txt"])
+        }
+    }
+
     @Test func refusesTheTrashTheStartupDisksFoldersAndTheHomeFolder() async throws {
         try await withTemporaryDirectory(prefix: "browsey-batch-home") { directory in
             let home = directory.path
