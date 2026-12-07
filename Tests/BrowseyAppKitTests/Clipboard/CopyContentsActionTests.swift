@@ -624,6 +624,33 @@ import os
         #expect(toasts.entries.map(\.title) == ["Copied text", "Copied text"])
     }
 
+    // A tab's "Copying…" ends as soon as a later copy is asked for in another window, whose own toasts say what
+    // landed: what the first reads won't.
+    @Test func aLaterCopyInAnotherWindowEndsTheFirstOnesCopying() async {
+        let board = Self.privateBoard()
+        defer { board.releaseGlobally() }
+        let (firstToasts, secondToasts) = (ToastCenter(), ToastCenter())
+        let first = CopyContentsAction(pasteboard: { board }, window: { nil }, toasts: { firstToasts })
+        let second = CopyContentsAction(pasteboard: { board }, window: { nil }, toasts: { secondToasts })
+        first.slowDelay = .milliseconds(1)
+        let release = AsyncStream<Void>.makeStream()
+        first.read = { _, _ in
+            for await _ in release.stream { break }
+            return .success(.text("early", rtf: nil))
+        }
+        second.read = { _, _ in .success(.text("later", rtf: nil)) }
+        let early = Task { await first.copy("/Volumes/Slow/early.txt") }
+        while !firstToasts.entries.map(\.title).contains("Copying\u{2026}") { await Task.yield() }
+
+        #expect(await second.copy("/a/later.txt"))
+        #expect(firstToasts.entries.isEmpty, "\(firstToasts.entries.map(\.title))")
+        #expect(secondToasts.entries.map(\.title) == ["Copied text"])
+        release.continuation.yield()
+        #expect(!(await early.value))
+        #expect(firstToasts.entries.isEmpty)
+        #expect(board.string(forType: .string) == "later")
+    }
+
     // Where a link leads is found as the disk spells it: the file's real path, an accent stored composed kept so.
     @Test func whereALinkLeadsIsSpelledAsTheDiskHasIt() async throws {
         let fixture = Fixture()

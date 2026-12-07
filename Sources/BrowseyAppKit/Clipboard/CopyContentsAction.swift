@@ -33,8 +33,16 @@ final class CopyContentsAction {
     /// The copies asked for onto each clipboard, by its name, from every tab and window: one that finds a later one
     /// asked for drops what it read, so the copy asked for last lands whichever is read first.
     private static var asked: [NSPasteboard.Name: Int] = [:]
+    /// The tab whose "Copying…" shows, for each clipboard: a copy asked for in another tab ends it, as one asked for
+    /// in the same tab does, since what it reads won't land.
+    private static var copyingIn: [NSPasteboard.Name: WeakCopier] = [:]
     /// The "Copying…" toast shown, and which copy it is for.
     private var copyingToast: (copy: Int, id: String)?
+
+    private final class WeakCopier {
+        weak var copier: CopyContentsAction?
+        init(_ copier: CopyContentsAction) { self.copier = copier }
+    }
 
     init(
         pasteboard: @escaping () -> NSPasteboard, window: @escaping () -> NSWindow?,
@@ -59,6 +67,10 @@ final class CopyContentsAction {
         let mine = (Self.asked[board] ?? 0) + 1
         Self.asked[board] = mine
         let isLatest = { Self.asked[board] == mine }
+        // What the copy before reads won't land, in this tab or another: its "Copying…" ends now, whatever this one
+        // finds (an alias whose original is gone, a question).
+        Self.copyingIn[board]?.copier?.endCopyingToast()
+        endCopyingToast()
         // What was copied last when this was asked: anything copied since, here or in another app, isn't written over.
         let copiedAt = pasteboard().changeCount
         let name = NodePath.basename(shownPath)
@@ -79,13 +91,13 @@ final class CopyContentsAction {
             guard isLatest() else { return false }
             concealed = target != path && CopyContents.looksSecret(path: target)
         }
-        endCopyingToast()
         let slow = Task { @MainActor [weak self, slowDelay] in
             try? await Task.sleep(for: slowDelay)
             guard !Task.isCancelled, let self, isLatest(),
                 let id = self.toasts()?.push(.info, title: CopyContents.copyingTitle, message: name)
             else { return }
             self.copyingToast = (mine, id)
+            Self.copyingIn[board] = WeakCopier(self)
         }
         let result = await read(path, guess)
         slow.cancel()
