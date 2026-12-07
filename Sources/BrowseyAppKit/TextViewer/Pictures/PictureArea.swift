@@ -560,13 +560,15 @@ enum PictureAreaCopy {
     /// The part `rect` of a picture ImageIO reads, upright: cut from the picture as the file stores it, then turned as
     /// its orientation says, so only the part is drawn anew. Nil where ImageIO reads no picture there.
     private nonisolated static func storedPart(_ url: URL, rect: CGRect) -> CGImage? {
-        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
-            let stored = CGImageSourceCreateImageAtIndex(source, 0, nil),
+        // Not cached by ImageIO, as the viewer's pictures aren't: the part cut holds what it needs of the picture.
+        let options = [kCGImageSourceShouldCache: false] as CFDictionary
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, options),
+            let stored = CGImageSourceCreateImageAtIndex(source, 0, options),
             // A CMYK or Lab picture, which a PNG can't hold, is rendered to RGB by Core Image instead; RGB, grey and a
             // palette's are cut as they are.
             let model = stored.colorSpace?.model, [.rgb, .monochrome, .indexed].contains(model)
         else { return nil }
-        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any]
+        let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, options) as? [CFString: Any]
         let orientation = (properties?[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
         let size = CGSize(width: stored.width, height: stored.height)
         let cut = PictureAreaGeometry.storedRect(ofUpright: rect, stored: size, orientation: orientation)

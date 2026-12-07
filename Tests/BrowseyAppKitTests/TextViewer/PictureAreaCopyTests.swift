@@ -1,5 +1,6 @@
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import CoreGraphics
 import Foundation
 import ImageIO
@@ -351,5 +352,43 @@ struct PictureAreaCopyTests {
             CGImageSourceCreateWithData(png as CFData, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
         #expect(read.width == 4 && read.height == 3)
         #expect(PictureAreaCopy.orientation(PictureRotation(quarters: 3)) == 8)
+    }
+
+    // An area of a damaged file: a JPEG cut short gives what it holds, the right size, or nothing; bytes that only
+    // bear a picture's name give nothing, and a RAW whose data is cut short its embedded JPEG's part or nothing, never
+    // a crash.
+    @Test func anAreaOfADamagedFileIsWhatItHoldsOrNothing() throws {
+        let folder = try folder()
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let whole = folder.appending(path: "whole.jpg")
+        let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        try write(
+            try halves(width: 400, height: 300, space: srgb, left: [1, 0, 0, 1], right: [0, 0, 1, 1]), to: whole,
+            as: .jpeg)
+        let header = try #require(PictureReader.header(whole, path: whole.path))
+        let data = try Data(contentsOf: whole)
+        let rect = CGRect(x: 20, y: 20, width: 200, height: 100)
+        for share in [2, 3, 10] {
+            let cut = folder.appending(path: "cut-\(share).jpg")
+            try data.prefix(data.count / share).write(to: cut)
+            let part = PictureAreaCopy.image(
+                cut, header: header, upright: rect, rotation: PictureRotation(quarters: 1), develop: .plain)
+            if let part { #expect(part.width == 100 && part.height == 200, "cut to 1/\(share)") }
+        }
+        let noise = folder.appending(path: "noise.jpg")
+        try Data((0..<20_000).map { UInt8(truncatingIfNeeded: ($0 &* 2_654_435_761) >> 7) }).write(to: noise)
+        #expect(
+            PictureAreaCopy.image(noise, header: header, upright: rect, rotation: PictureRotation(), develop: .plain)
+                == nil)
+        let dng = folder.appending(path: "cut.dng")
+        let raw = try #require(
+            TestPictures.dng(width: 600, height: 400, raw: .green, embedded: .red, embeddedWidth: 300))
+        try raw.prefix(raw.count / 2).write(to: dng)
+        var rawHeader = PictureHeader(pixelSize: CGSize(width: 600, height: 400))
+        rawHeader.isRaw = true
+        let rawPart = PictureAreaCopy.image(
+            dng, header: rawHeader, upright: CGRect(x: 0, y: 0, width: 100, height: 100), rotation: PictureRotation(),
+            develop: .plain)
+        if let rawPart { #expect(rawPart.width > 0 && rawPart.height > 0) }
     }
 }

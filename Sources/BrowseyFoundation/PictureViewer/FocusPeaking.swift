@@ -15,10 +15,11 @@ public enum FocusPeaking {
     /// Writes into `marks` (4 bytes a pixel, premultiplied RGBA, `width * 4` a row) the marks of `width` by `height`
     /// pixels of `rgba`, `bytesPerRow` apart: `mark` on each edge at `edgeLevel` or steeper, clear elsewhere. The
     /// picture's outermost pixels, which have no neighbors on one side, are never marked. Returns how many were.
+    /// `cleared`: `marks` is clear already (zeroed memory, as a new `Data` is), so it isn't cleared again.
     @discardableResult
     public static func draw(
         rgba: UnsafeRawBufferPointer, width: Int, height: Int, bytesPerRow: Int,
-        into marks: UnsafeMutableRawBufferPointer, level: Int = edgeLevel
+        into marks: UnsafeMutableRawBufferPointer, level: Int = edgeLevel, cleared: Bool = false
     ) -> Int {
         guard width > 0, height > 0, marks.count >= width * height * 4,
             rgba.count >= bytesPerRow * (height - 1) + width * 4
@@ -39,7 +40,7 @@ public enum FocusPeaking {
                 at += 4
             }
         }
-        for index in 0..<(width * height) { setMark(index, 0) }
+        if !cleared, let start = marks.baseAddress { memset(start, 0, width * height * 4) }
         guard width > 2, height > 2 else { return 0 }
         let threshold = Int32(level)
         var marked = 0

@@ -408,6 +408,7 @@ enum PictureReader {
             return render(filter, part: part, hdr: hdr && header.isProRaw, develop: develop)
         }
         let wantsHDR = hdr && header.hasGainMap
+        if !wantsHDR, let cut = jpegPart(url, upright: wanted, resolution: resolution) { return cut }
         let read =
             wantsHDR
             ? CIImage(contentsOf: url, options: [.applyOrientationProperty: true, .expandToHDR: true])
@@ -424,6 +425,53 @@ enum PictureReader {
             .applyingFilter("CILanczosScaleTransform", parameters: [kCIInputScaleKey: resolution])
             .cropped(to: CGRect(origin: .zero, size: size))
         return render(smaller, hdr: wantsHDR)
+    }
+
+    /// The part `wanted` of a JPEG (in its upright pixels, from the top left) at `resolution`: decoded by ImageIO a
+    /// half, a quarter or an eighth as large where the share asked has no more pixels than that, cut where the file
+    /// stores it and drawn upright alone in Display P3, then made the size asked by Core Image's Lanczos where it is
+    /// larger still. Read whole by Core Image, a part 4500 by 3000 of a JPEG of 147 megapixels took 250 to 380 MB
+    /// while it was made, whatever share of it was asked (measured 2026-12-07). Nil for a file that isn't a JPEG
+    /// ImageIO reads.
+    private static func jpegPart(_ url: URL, upright wanted: CGRect, resolution: CGFloat) -> DecodedPicture? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions),
+            let type = (CGImageSourceGetType(source) as String?).flatMap(UTType.init), type.conforms(to: .jpeg),
+            let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
+            let width = properties[kCGImagePropertyPixelWidth] as? Int,
+            let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
+        else { return nil }
+        let orientation = (properties[kCGImagePropertyOrientation] as? NSNumber)?.intValue ?? 1
+        // The largest step ImageIO decodes a JPEG smaller by that still has every pixel of the share asked.
+        let factor = [8, 4, 2].first { CGFloat($0) * resolution <= 1 } ?? 1
+        var options: [CFString: Any] = [kCGImageSourceShouldCache: false]
+        if factor > 1 { options[kCGImageSourceSubsampleFactor] = factor }
+        guard let image = CGImageSourceCreateImageAtIndex(source, 0, options as CFDictionary) else { return nil }
+        let stored = CGSize(width: width, height: height)
+        let inStored = PictureAreaGeometry.storedRect(ofUpright: wanted, stored: stored, orientation: orientation)
+        let (sx, sy) = (CGFloat(image.width) / stored.width, CGFloat(image.height) / stored.height)
+        let cut = CGRect(
+            x: inStored.minX * sx, y: inStored.minY * sy, width: inStored.width * sx, height: inStored.height * sy
+        ).integral.intersection(CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        guard !cut.isEmpty, let part = image.cropping(to: cut),
+            let space = CGColorSpace(name: CGColorSpace.displayP3),
+            let drawn = PictureTurn.drawn(part, orientation: UInt8(clamping: orientation), in: space)
+        else { return nil }
+        let size = CGSize(
+            width: max(1, (wanted.width * resolution).rounded()), height: max(1, (wanted.height * resolution).rounded())
+        )
+        // Decoded at the size asked already: as it is.
+        guard drawn.width != Int(size.width) || drawn.height != Int(size.height) else {
+            return DecodedPicture(image: drawn, isHDR: false)
+        }
+        // Made the size asked, its edges carried on so none comes out dark.
+        let scale = size.height / CGFloat(drawn.height)
+        let aspect = (size.width / CGFloat(drawn.width)) / scale
+        let smaller = CIImage(cgImage: drawn).clampedToExtent()
+            .applyingFilter(
+                "CILanczosScaleTransform", parameters: [kCIInputScaleKey: scale, kCIInputAspectRatioKey: aspect]
+            )
+            .cropped(to: CGRect(origin: .zero, size: size))
+        return render(smaller, hdr: false)
     }
 
     /// The picture whole at all its pixels, as `part` makes it.
@@ -568,8 +616,10 @@ struct PictureAnalysis: @unchecked Sendable {
         var marks = Data(count: source.width * source.height * 4)
         let marked = marks.withUnsafeMutableBytes { target in
             source.data.withUnsafeBytes { rgba in
+                // A new `Data` is zeroed: the marks are clear already.
                 FocusPeaking.draw(
-                    rgba: rgba, width: source.width, height: source.height, bytesPerRow: source.width * 4, into: target)
+                    rgba: rgba, width: source.width, height: source.height, bytesPerRow: source.width * 4, into: target,
+                    cleared: true)
             }
         }
         guard marked > 0, let provider = CGDataProvider(data: marks as CFData) else { return nil }

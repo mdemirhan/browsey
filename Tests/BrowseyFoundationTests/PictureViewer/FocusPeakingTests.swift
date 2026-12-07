@@ -111,4 +111,22 @@ struct FocusPeakingTests {
             #expect(count == 0 && marks.allSatisfy { $0 == 0 })
         }
     }
+
+    // Marks into memory known to be clear (a new `Data`) are written without clearing it again, the same marks as
+    // into memory that held something before, which is cleared first.
+    @Test func marksIntoClearMemoryAreTheSameAsIntoMemoryCleared() {
+        let (width, height) = (160, 80)
+        let picture = halfBlurred(width: width, height: height, square: 20, blur: 15)
+        let (count, cleared) = marks(picture, width: width, height: height)
+        var fresh = Data(count: width * height * 4)
+        let freshCount = picture.withUnsafeBytes { source in
+            fresh.withUnsafeMutableBytes { target in
+                FocusPeaking.draw(
+                    rgba: source, width: width, height: height, bytesPerRow: width * 4, into: target, cleared: true)
+            }
+        }
+        #expect(freshCount == count && count > 0)
+        let freshMarks = fresh.withUnsafeBytes { Array($0.bindMemory(to: UInt32.self)) }
+        #expect(freshMarks == cleared)
+    }
 }

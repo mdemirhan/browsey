@@ -85,9 +85,7 @@ public enum PictureTurn {
     public static func turned(_ image: CGImage, orientation: UInt8, keepingDepth: Bool = false) -> CGImage? {
         guard (1...8).contains(orientation) else { return nil }
         if orientation == 1 { return image }
-        let (w, h) = (CGFloat(image.width), CGFloat(image.height))
-        let quarter = orientation >= 5
-        let (width, height) = quarter ? (image.height, image.width) : (image.width, image.height)
+        let (width, height) = size(of: image, turned: orientation)
         let space =
             image.colorSpace.flatMap { $0.model == .rgb ? $0 : nil } ?? CGColorSpace(name: CGColorSpace.sRGB)
             ?? CGColorSpaceCreateDeviceRGB()
@@ -98,9 +96,38 @@ public enum PictureTurn {
         }
         let deep = keepingDepth && image.bitsPerComponent > 8 && !image.bitmapInfo.contains(.floatComponents)
         guard let context = (deep ? context(bits: 16) : nil) ?? context(bits: 8) else { return nil }
+        draw(image, orientation: orientation, in: context)
+        return context.makeImage()
+    }
+
+    /// `image` drawn upright as `orientation` (1 to 8; any other taken as 1) says, in `space` at 8 bits a colour,
+    /// premultiplied RGBA: drawn whatever its orientation, so a picture ImageIO decodes only as it is drawn (a part cut
+    /// from a JPEG) is decoded here, once, and only as much of it as that takes. Nil where it can't be drawn.
+    public static func drawn(_ image: CGImage, orientation: UInt8, in space: CGColorSpace) -> CGImage? {
+        let turn = (1...8).contains(orientation) ? orientation : 1
+        let (width, height) = size(of: image, turned: turn)
+        guard
+            let context = CGContext(
+                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
+        else { return nil }
+        context.setBlendMode(.copy)
+        draw(image, orientation: turn, in: context)
+        return context.makeImage()
+    }
+
+    /// The width and height of `image` turned as `orientation` says.
+    private static func size(of image: CGImage, turned orientation: UInt8) -> (Int, Int) {
+        orientation >= 5 ? (image.height, image.width) : (image.width, image.height)
+    }
+
+    /// Draws `image` into `context`, a canvas of its size turned as `orientation` (1 to 8) says, upright.
+    private static func draw(_ image: CGImage, orientation: UInt8, in context: CGContext) {
+        let (w, h) = (CGFloat(image.width), CGFloat(image.height))
         // In Core Graphics' coordinates, y up: where the stored picture's points go on the canvas.
         let transform: CGAffineTransform =
             switch orientation {
+            case 1: .identity
             case 2: CGAffineTransform(a: -1, b: 0, c: 0, d: 1, tx: w, ty: 0)
             case 3: CGAffineTransform(a: -1, b: 0, c: 0, d: -1, tx: w, ty: h)
             case 4: CGAffineTransform(a: 1, b: 0, c: 0, d: -1, tx: 0, ty: h)
@@ -116,6 +143,5 @@ public enum PictureTurn {
         context.concatenate(transform)
         context.interpolationQuality = .none
         context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
-        return context.makeImage()
     }
 }
