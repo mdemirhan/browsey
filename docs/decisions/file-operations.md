@@ -44,12 +44,12 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   An older build opened after a newer one crashed would otherwise erase it at its first save, and the item it guarded would stay under its hidden name with nothing to tell of it.
   Inside an entry this build reads, a field it doesn't know is not kept, as for a setting.
   Builds from before this keep nothing they don't read.
-- **A copy a crash left that only needs taking away is removed after the start, not during it** (the owner, 2026-12-08).
+- **A copy a crash left that only needs taking away is removed after the start, not during it** (the owner, 2026-12-08, agreeing to the review's recommendation).
   A Replace's or a folder's unfinished copy whose original is in place is left at start, and removed by the retry a minute later, off the main thread and while nothing else is written;
   what must come first (a moved item put in place or back, a complete copy put in place, part of a large file removed) is still done before any window can write.
   Removing a folder of thousands of files on a slow or network disk held the start, with no window, for minutes.
   The copy's hidden name is its own, so nothing written meanwhile meets it; it takes its room on the disk a minute longer.
-  What was decided at start holds on the retry: a copy whose place was taken then is removed, though its place was emptied since.
+  What was decided at start holds on the retry: a copy whose place was taken then is removed, though its place was emptied since (made on the owner's behalf while they were away, 2026-12-08: an item taken away from there meanwhile isn't the Replace's own going to the Trash).
 - **A rename of several items is of one disk** (the owner, 2026-11-20).
   The journal entry that guards a rename records one disk, which after a crash tells an item whose disk is away from one that is done with;
   a disk for each item would change the journal's format, and such a rename only comes from search results that span disks.
@@ -293,14 +293,14 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     The file is read as the type its extension names first, so a Sony ARW is read as the RAW it is (2026-12-08; ImageIO took one given its bytes alone for a TIFF with no picture, and refused it).
     **The PNG copy is made only of a picture as large as the Viewer makes one whole** (`PictureWholeRules`: 50 megapixels and 16,384 pixels on a side, a RAW of 37 megapixels on any Mac and a larger one by its memory, 2026-12-08): a larger one goes on as its own bytes alone, under its type (a TIFF still pastes almost everywhere), as decoding a 20,000-pixel scan whole for its PNG took 5 GB and 10 s.
     A RAW's PNG is rendered in its turn with the RAWs the Viewer renders, one at a time, as Copy Area's is.
-    Apps that read only PNG get nothing of a picture past those sizes.
+    Apps that read only PNG get nothing of a picture past those sizes (made on the owner's behalf while they were away, 2026-12-08: a PNG made smaller would change the file's pixels, and refusing would lose a copy that pastes as its own bytes almost everywhere; easy to change).
     **Text is read as UTF-8, or UTF-16 with its byte-order mark**, anything else refused rather than guessed;
     SVG is copied as its markup, RTF with its styles, a link as what it points to.
     Up to 10 MB of text and 100 MB of image.
   - **Before copying a name that usually holds a password or a key** (`.env`, `.netrc`, `.npmrc`, `*.pem`, `*.key`, private SSH keys, but not their `.pub`) it asks, Cancel the default, and marks the text as private so clipboard history apps leave it out.
     A link is asked about for its own name or for the name of what it points to;
     a name whose extension says image never is.
-  - **The copy asked for last, in any tab or window, is the one that lands, and never over what was copied meanwhile** (2026-12-08).
+  - **The copy asked for last, in any tab or window, is the one that lands, and never over what was copied meanwhile** (made on the owner's behalf while they were away, 2026-12-08; the order was each tab's before, so an earlier copy in one tab could land over a later one asked for in another).
     A copy read from a slow disk while another tab's copy landed, or while something was copied in another app, writes nothing: its "Copying…" ends, and nothing is said, as Copy Area does.
 
 ## Share and Convert Images
