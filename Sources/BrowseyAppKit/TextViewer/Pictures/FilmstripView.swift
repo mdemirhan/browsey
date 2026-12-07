@@ -51,8 +51,8 @@ final class FilmstripView: NSView {
     static let padding: CGFloat = 5
     /// The line along its top.
     static let border: CGFloat = 1
-    /// The line a caption below takes under its place: one line of the captions' text and the room above it.
-    static let captionRoom: CGFloat = 15
+    /// The line a name below takes under its place: its line, with the room above it and below.
+    static let captionRoom: CGFloat = 19
     /// The strip's height as it first is.
     static let height = height(for: .first)
     /// The band along its top by which its edge is dragged, over the line and the room above the places.
@@ -206,6 +206,12 @@ final class FilmstripView: NSView {
     }
     /// The place of Compare's select, marked with a small "S"; nil outside Compare.
     var selectMark: Int? { strip.selectMark }
+
+    /// What the strip is drawn on, for its names' color: nil for the window's own.
+    var pictureBackground: PictureBackground? {
+        get { strip.pictureBackground }
+        set { strip.pictureBackground = newValue }
+    }
 
     /// What is drawn behind the strip; nil for the viewer's own background.
     var background: NSColor? {
@@ -732,7 +738,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
                 accent.withAlphaComponent(0.55).setStroke()
                 ring.stroke()
             }
-            if look.caption != .none { drawCaption(at: index, place: place, drawn: drawn) }
+            drawCaption(at: index, place: place)
             if index == selectMark { drawSelectMark(in: place, accent: accent) }
             if let drop {
                 let look = DropHighlight.iconLook(drop, theme: AppearanceModel.shared.theme)
@@ -756,22 +762,20 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
                 NSGraphicsContext.current?.cgContext.draw(
                     dots, in: backdrop.insetBy(dx: padding, dy: padding))
             }
-            // Above a name on top, which has the place's foot.
-            let badgeRoom =
-                look.caption == .over
-                ? NSRect(x: place.minX, y: place.minY, width: place.width, height: place.height - Self.captionLine)
-                : place
-            if let mark { drawClipboardBadge(mark, in: badgeRoom) }
+            if let mark { drawClipboardBadge(mark, in: place) }
         }
     }
 
     // MARK: Captions
 
-    /// The captions' text: one line, cut short in the middle as Finder cuts a name, so its start and its extension
-    /// show.
-    private static let captionFont = NSFont.systemFont(ofSize: 10)
-    /// The height of a line of it.
-    static let captionLine: CGFloat = 13
+    /// The names' text, as the preview views write theirs a size smaller, a strip's places being small: one line, cut
+    /// short in the middle as Finder cuts a name, so its start and its extension show.
+    private static let captionFont = ThemeFonts.sans(11)
+    /// The height of a name's line, and of the pill behind a selected one.
+    static let captionLine: CGFloat = 15
+    /// How far the pill reaches past the name on each side, and its corners, as in the preview views.
+    private static let pillPadding: CGFloat = 5
+    private static let pillRadius: CGFloat = 4
     private static let captionParagraph: NSParagraphStyle = {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingMiddle
@@ -779,38 +783,58 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         return paragraph
     }()
 
-    /// Where a place draws `picture`: in its middle, a little inside it; an icon with its name on top keeps the name
-    /// below it inside the place, as in the preview views, a fade on its light shapes spoiling them.
-    func pictureRect(_ picture: NSImage, of item: FilmstripItem, in place: NSRect) -> NSRect {
-        var room = place.insetBy(dx: 3, dy: 3)
-        if look.caption == .over, previews[item.path] == nil { room.size.height -= Self.captionLine }
-        return Self.fitted(picture.size, in: room)
+    /// What the strip is drawn on, for the names' color: light over Neutral Grey and Black; nil for the window's own.
+    var pictureBackground: PictureBackground? {
+        didSet { if pictureBackground != oldValue, look.caption != .none { needsDisplay = true } }
     }
 
-    /// The name of the item at `index` below its place, or on top of its picture's foot on a dark fade, white, as a
-    /// preview view's caption on top; on top of an icon, below it inside its place.
-    private func drawCaption(at index: Int, place: NSRect, drawn: NSRect) {
-        let name = name(at: index)
-        let line = Self.captionLine
-        var color = index == current || members.contains(index) ? NSColor.labelColor : NSColor.secondaryLabelColor
-        let rect: NSRect
-        switch look.caption {
-        case .none: return
-        case .under:
-            rect = NSRect(x: place.minX - 2, y: place.maxY + 2, width: place.width + 4, height: line)
-        case .over where previews[items[index].path] != nil:
-            let fade = NSRect(x: drawn.minX, y: max(drawn.minY, drawn.maxY - line - 6), width: drawn.width, height: 0)
-            let shade = NSRect(x: fade.minX, y: fade.minY, width: fade.width, height: drawn.maxY - fade.minY)
-            NSGradient(starting: .clear, ending: NSColor.black.withAlphaComponent(0.6))?.draw(in: shade, angle: 90)
-            rect = NSRect(x: drawn.minX + 2, y: drawn.maxY - line - 1, width: max(0, drawn.width - 4), height: line)
-            color = .white
-        case .over:
-            rect = NSRect(x: place.minX, y: place.maxY - line - 2, width: place.width, height: line)
+    /// Where a place draws `picture`: in its middle, a little inside it.
+    func pictureRect(_ picture: NSImage, of item: FilmstripItem, in place: NSRect) -> NSRect {
+        Self.fitted(picture.size, in: place.insetBy(dx: 3, dy: 3))
+    }
+
+    /// The name of the item at `index` below its place, in the colors a preview view's caption below has: the
+    /// theme's text, light over grey or black, and a selected item's on the accent's pill, in its text color.
+    private func drawCaption(at index: Int, place: NSRect) {
+        guard look.caption == .under else { return }
+        let theme = AppearanceModel.shared.theme
+        let selected = index == current || members.contains(index)
+        let pill =
+            selected
+            ? GridSelectionColors.make(theme: theme, selected: true, paneFocused: true, windowActive: true) : nil
+        // Light where the strip is dark and the theme isn't: over grey or black, and a picture in full screen.
+        let darkStrip = effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+        let plain: NSColor =
+            if let background = pictureBackground, background.wantsLightText {
+                background.lightText(alpha: 0.96)
+            } else if darkStrip, !theme.isDark {
+                .white.withAlphaComponent(0.96)
+            } else {
+                NSColor(theme.palette.textPrimary)
+            }
+        let color = pill.map { NSColor($0.text) } ?? plain
+        let attributes: [NSAttributedString.Key: Any] = [
+            .font: Self.captionFont, .foregroundColor: color, .paragraphStyle: Self.captionParagraph,
+        ]
+        let name = NSAttributedString(string: name(at: index), attributes: attributes)
+        // As wide as the name, at most the place and half the gap either side less a point, so two selected side by
+        // side keep their pills apart, less the pill's padding.
+        let room = place.width + FilmstripView.gap - 2 - 2 * Self.pillPadding
+        let width = min(ceil(name.size().width), room)
+        let line = NSRect(
+            x: place.midX - width / 2, y: place.maxY + 3, width: width, height: Self.captionLine)
+        if let background = pill?.background {
+            NSColor(background).setFill()
+            NSBezierPath(
+                roundedRect: line.insetBy(dx: -Self.pillPadding, dy: 0), xRadius: Self.pillRadius,
+                yRadius: Self.pillRadius
+            ).fill()
         }
-        NSAttributedString(
-            string: name,
-            attributes: [.font: Self.captionFont, .foregroundColor: color, .paragraphStyle: Self.captionParagraph]
-        ).draw(with: rect, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+        let font = Self.captionFont
+        let textHeight = ceil(font.ascender - font.descender)
+        name.draw(
+            with: NSRect(x: line.minX, y: line.midY - textHeight / 2, width: line.width, height: textHeight),
+            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 
     /// The badge of an item cut or copied, as the Icons view's (`ClipboardBadgeView`): the scissors or the copy glyph

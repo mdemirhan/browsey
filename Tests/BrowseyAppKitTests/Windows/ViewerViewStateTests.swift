@@ -386,7 +386,7 @@ extension ExplorerWindowlessTests {
             let options = bar.previewOptions
             #expect(
                 !options.isHidden
-                    && options.headings == ["Captions", "Filmstrip Captions", "Background", "Sidecar Files"])
+                    && options.headings == ["Several Shown", "Filmstrip", "Background", "Sidecar Files"])
             #expect(
                 options.checkedTitles == [
                     PreviewCaption.name.title, PreviewCaptionPlace.under.title, FilmstripCaption.none.title,

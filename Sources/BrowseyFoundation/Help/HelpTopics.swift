@@ -1487,9 +1487,6 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.filmstripCaptionsUnder), "Put each name below its place in the Viewer’s filmstrip"),
         HelpShortcutItem(
-            group: .views, .command(.filmstripCaptionsOver),
-            "Put each name on top of its picture in the Viewer’s filmstrip, on a dark fade"),
-        HelpShortcutItem(
             group: .views, .command(.pictureBackgroundWindow), "Show pictures on the window’s own background"),
         HelpShortcutItem(
             group: .views, .command(.pictureBackgroundNeutralGrey), "Show pictures on 18% grey, to judge them by"),

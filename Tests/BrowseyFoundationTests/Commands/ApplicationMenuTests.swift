@@ -55,10 +55,15 @@ struct ApplicationMenuTests {
                 == false)
     }
 
-    // A state exists for every command the menu can send, and one only.
+    // A state exists for every command the menu can send, and one only, then View ▸ Captions' heading, named for
+    // whose captions they are.
     @Test func hasAStateForEveryCommand() {
-        let ids = ApplicationMenu.itemStates(Self.initial, window: Self.explorerWindow).map(\.id)
-        #expect(ids == AppCommand.allCases.map(\.rawValue))
+        let states = ApplicationMenu.itemStates(Self.initial, window: Self.explorerWindow)
+        #expect(states.map(\.id) == AppCommand.allCases.map(\.rawValue) + [PreviewOptionGroup.captionsHeadingID])
+        #expect(states.last?.title == "Preview Grid", "the List: Preview Grid's, dimmed")
+        var viewer = Self.initial
+        viewer.viewMode = .viewer
+        #expect(ApplicationMenu.itemStates(viewer, window: Self.explorerWindow).last?.title == "Several Shown")
     }
 
     @Test func dimsTheCommandsTheWindowSaysCanNotRun() {
@@ -105,7 +110,7 @@ struct ApplicationMenuTests {
                 "previewCaptionNone": false, "previewCaptionName": true, "previewCaptionDetails": false,
                 "previewCaptionsUnder": true, "previewCaptionsOver": false,
                 // The filmstrip's captions, none at first.
-                "filmstripCaptionNone": true, "filmstripCaptionsUnder": false, "filmstripCaptionsOver": false,
+                "filmstripCaptionNone": true, "filmstripCaptionsUnder": false,
                 "pictureBackgroundWindow": true,
                 "pictureBackgroundNeutralGrey": false, "pictureBackgroundBlack": false, "rememberFolderView": false,
                 "showFolderColumn": false, "showModifiedColumn": false, "showSizeColumn": false,

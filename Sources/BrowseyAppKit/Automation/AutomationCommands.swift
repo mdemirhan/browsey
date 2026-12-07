@@ -30,7 +30,7 @@
             "viewAsViewer",
             "compare",
             "previewCaptionNone", "previewCaptionName", "previewCaptionDetails", "previewCaptionsUnder",
-            "previewCaptionsOver", "filmstripCaptionNone", "filmstripCaptionsUnder", "filmstripCaptionsOver",
+            "previewCaptionsOver", "filmstripCaptionNone", "filmstripCaptionsUnder",
             "pictureBackgroundWindow", "pictureBackgroundNeutralGrey", "pictureBackgroundBlack",
             "increaseSize", "decreaseSize", "resetSize",
             "groupByNone", "groupByName", "groupByModified", "groupByCreated", "groupByLastOpened", "groupByAdded",

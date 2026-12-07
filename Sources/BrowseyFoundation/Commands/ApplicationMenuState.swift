@@ -290,7 +290,6 @@ public enum ApplicationMenu {
             case .previewCaptionsOver: state.previewLook.captionPlace == .over
             case .filmstripCaptionNone: state.filmstripCaption == .none
             case .filmstripCaptionsUnder: state.filmstripCaption == .under
-            case .filmstripCaptionsOver: state.filmstripCaption == .over
             case .pictureBackgroundWindow: state.pictureBackground == .window
             case .pictureBackgroundNeutralGrey: state.pictureBackground == .neutralGrey
             case .pictureBackgroundBlack: state.pictureBackground == .black
@@ -373,7 +372,12 @@ public enum ApplicationMenu {
             ApplicationMenuItemState(
                 id: $0.rawValue, enabled: isEnabled($0), checked: checked($0), title: title($0),
                 subtitle: subtitle($0))
-        }
+        } + [
+            // View ▸ Captions names whose captions its first choices are.
+            ApplicationMenuItemState(
+                id: PreviewOptionGroup.captionsHeadingID,
+                title: PreviewOptionGroup.captionsHeading(for: window.explorerFocused ? state.viewMode : .previewGrid))
+        ]
     }
 
     // MARK: Saved views

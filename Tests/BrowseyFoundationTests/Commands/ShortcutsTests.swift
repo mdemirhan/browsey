@@ -94,7 +94,7 @@ struct ShortcutsTests {
         #expect(
             keyless.map(\.id) == [
                 .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
-                .previewCaptionsOver, .filmstripCaptionNone, .filmstripCaptionsUnder, .filmstripCaptionsOver,
+                .previewCaptionsOver, .filmstripCaptionNone, .filmstripCaptionsUnder,
                 .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack, .toggleFoldersFirst,
                 .sidecarsAsFiles, .sidecarsFolded, .showFolderColumn, .showModifiedColumn,
                 .showCreatedColumn, .showLastOpenedColumn, .showAddedColumn, .showDateTakenColumn, .showSizeColumn,
@@ -535,7 +535,7 @@ struct ShortcutsTests {
             (.compare, ["Ctrl+Cmd+Y"]),
             (.previewCaptionNone, []), (.previewCaptionName, []), (.previewCaptionDetails, []),
             (.previewCaptionsUnder, []), (.previewCaptionsOver, []), (.filmstripCaptionNone, []),
-            (.filmstripCaptionsUnder, []), (.filmstripCaptionsOver, []), (.pictureBackgroundWindow, []),
+            (.filmstripCaptionsUnder, []), (.pictureBackgroundWindow, []),
             (.pictureBackgroundNeutralGrey, []), (.pictureBackgroundBlack, []),
             (.increaseSize, ["Cmd+Plus", "Cmd+="]), (.decreaseSize, ["Cmd+-"]), (.resetSize, ["Cmd+0"]),
             (.zoomToFit, ["Cmd+9"]),

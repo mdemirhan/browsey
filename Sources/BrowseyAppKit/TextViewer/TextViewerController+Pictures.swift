@@ -190,6 +190,7 @@ extension TextViewerController {
         guard isViewLoaded else { return }
         let hidden = !(filmstripApplies && settings.pictureTools.filmstrip) || barsHidden
         filmstrip.background = shownBodyIsPicture ? pictureBackground.color : nil
+        filmstrip.pictureBackground = shownBodyIsPicture ? pictureBackground : nil
         guard filmstrip.isHidden != hidden else { return }
         filmstrip.isHidden = hidden
         view.needsLayout = true

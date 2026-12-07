@@ -1,6 +1,7 @@
 // The Viewer's filmstrip has a size and captions of its own (the owner, 2026-12-07): View ▸ Captions ▸ Filmstrip and
-// the status bar's options choose its captions in the Viewer view, its top edge dragged its size; the pane keeps them,
-// and the app's as set last; a folder's view keeps them on its Filmstrip line.
+// the status bar's options choose its names, None or Below, in the Viewer view, its top edge dragged its size, said in
+// the status bar as it goes; the pane keeps them, and the app's as set last; a folder's view keeps them on its
+// Filmstrip line.
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
@@ -49,7 +50,7 @@ extension ExplorerWindowlessTests {
             let strip = viewer.filmstrip
             #expect(strip.look == .first && strip.stripHeight == FilmstripView.height)
             #expect(checked(tab, .filmstripCaptionNone) == true)
-            #expect(tab.canPerform(.filmstripCaptionsUnder) && tab.canPerform(.filmstripCaptionsOver))
+            #expect(tab.canPerform(.filmstripCaptionsUnder) && tab.canPerform(.filmstripCaptionNone))
             tab.perform(.filmstripCaptionsUnder)
             #expect(pane.content.viewerFilmstrip == FilmstripLook(caption: .under))
             #expect(strip.look.caption == .under)
@@ -58,9 +59,9 @@ extension ExplorerWindowlessTests {
             #expect(checked(tab, .filmstripCaptionsUnder) == true && checked(tab, .filmstripCaptionNone) == false)
             let bar = pane.content.contentShell.pathBarRow
             #expect(bar.filmstripCaption == .under)
-            // On top takes no room of its own: the strip is as tall as with none.
-            tab.perform(.filmstripCaptionsOver)
-            #expect(strip.look.caption == .over && strip.stripHeight == FilmstripView.height)
+            // None again: the strip as tall as at first.
+            tab.perform(.filmstripCaptionNone)
+            #expect(strip.look.caption == FilmstripCaption.none && strip.stripHeight == FilmstripView.height)
             // The Viewer's own captions, those of several shown together, are apart.
             #expect(pane.content.viewerCaptions == ViewerKeeps.firstCaptions)
         }
@@ -72,7 +73,13 @@ extension ExplorerWindowlessTests {
             let (tab, viewer) = try await opened(harness)
             let pane = tab.activePane
             let strip = viewer.filmstrip
+            let bar = pane.content.contentShell.pathBarRow
+            #expect(await waitUntil { bar.fileStatus?.isEmpty == false })
+            strip.onResize(80, false)
+            #expect(bar.fileNote == "Filmstrip: 80 pt", "said as it goes")
+            #expect(pane.content.viewerFilmstrip.size == 64, "kept once let go")
             strip.onResize(96, true)
+            #expect(bar.fileNote == "Filmstrip: 96 pt")
             #expect(pane.content.viewerFilmstrip.size == 96)
             #expect(strip.look.size == 96 && strip.placeRect(of: 0).width == 96)
             #expect(strip.stripHeight == FilmstripView.height + 32)

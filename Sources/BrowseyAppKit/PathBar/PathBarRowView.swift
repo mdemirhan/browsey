@@ -30,11 +30,30 @@ final class PathBarRowView: NSView {
             sizeLabel.isHidden = showsFile || sizeLabel.isHidden
             folderViewButton.isHidden = folderViewMark == nil || isEditing
             fileStatusLabel.isHidden = !showsFile
-            fileStatusLabel.stringValue = fileStatus ?? ""
+            fileStatusLabel.stringValue = fileNote ?? fileStatus ?? ""
             needsLayout = true
         }
     }
     private let fileStatusLabel = TextBoxField(labelWithString: "")
+    /// A note said for a moment in place of what the Viewer view shows (the filmstrip's size as its edge is dragged),
+    /// then the file's status again, as the size shows over the status text while the slider moves.
+    private(set) var fileNote: String?
+    private var fileNoteHide: TimerToken?
+
+    /// `note` shows in place of the file's status until `sizeValueLinger` after it last came; only while a file's
+    /// status shows.
+    func flashFileNote(_ note: String) {
+        guard fileStatus != nil else { return }
+        fileNote = note
+        fileStatusLabel.stringValue = note
+        fileNoteHide?.cancel()
+        fileNoteHide = timers.schedule(after: Self.sizeValueLinger) { [weak self] in
+            guard let self else { return }
+            self.fileNote = nil
+            self.fileNoteHide = nil
+            self.fileStatusLabel.stringValue = self.fileStatus ?? ""
+        }
+    }
     /// The view's size at the right of the bar: the Icons view's icon size, the Compact List's column width. The
     /// content pane sets its range and value for the view on screen.
     let sizeSlider = NSSlider(value: 0, minValue: 0, maxValue: 1, target: nil, action: nil)

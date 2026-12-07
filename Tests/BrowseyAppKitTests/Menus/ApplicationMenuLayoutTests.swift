@@ -414,10 +414,10 @@ import Testing
             (
                 "Captions",
                 [
-                    ("None", .previewCaptionNone), ("Name", .previewCaptionName), ("Details", .previewCaptionDetails),
+                    ("Preview Grid", nil), ("None", .previewCaptionNone), ("Name", .previewCaptionName),
+                    ("Details", .previewCaptionDetails),
                     ("Below", .previewCaptionsUnder), ("On Top", .previewCaptionsOver),
                     ("Filmstrip", nil), ("None", .filmstripCaptionNone), ("Below", .filmstripCaptionsUnder),
-                    ("On Top", .filmstripCaptionsOver),
                 ]
             ),
             (
@@ -435,11 +435,13 @@ import Testing
                 continue
             }
             #expect(titles(menu).filter { $0 != "-" && !$0.isEmpty } == expected.map(\.0))
-            // By place, as the filmstrip's choices have the captions' titles; a heading sends nothing.
+            // By place, as the filmstrip's choices have the captions' titles; a heading sends nothing, the first named
+            // by the menu's state for the view on screen.
             let items = menu.items.filter { !$0.isSeparatorItem && !$0.title.isEmpty }
             for (found, (title, command)) in zip(items, expected) {
+                let id = title == "Preview Grid" ? PreviewOptionGroup.captionsHeadingID : command?.rawValue
                 #expect(found.title == title)
-                #expect(found.identifier?.rawValue == command?.rawValue, "\(title)")
+                #expect(found.identifier?.rawValue == id, "\(title)")
                 #expect(accelerator(found) == nil)
             }
         }

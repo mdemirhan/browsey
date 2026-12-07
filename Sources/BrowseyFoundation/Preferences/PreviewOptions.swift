@@ -206,16 +206,19 @@ public struct PreviewOptionGroup {
     public let heading: String?
     public let choices: [(title: String, command: AppCommand)]
 
-    /// A preview view's groups, or the Viewer view's (`viewer`).
+    /// A preview view's groups, or the Viewer view's (`viewer`), whose captions are headed by what they are under
+    /// (the owner, 2026-12-07: "Captions" there read as Preview Grid's and Rows').
     public static func all(viewer: Bool) -> [PreviewOptionGroup] {
         var groups = [
-            PreviewOptionGroup(heading: "Captions", choices: PreviewCaption.allCases.map { ($0.title, $0.command) }),
+            PreviewOptionGroup(
+                heading: viewer ? severalShownHeading : "Captions",
+                choices: PreviewCaption.allCases.map { ($0.title, $0.command) }),
             PreviewOptionGroup(heading: nil, choices: PreviewCaptionPlace.allCases.map { ($0.title, $0.command) }),
         ]
         if viewer {
             groups.append(
                 PreviewOptionGroup(
-                    heading: "Filmstrip Captions", choices: FilmstripCaption.allCases.map { ($0.title, $0.command) }))
+                    heading: "Filmstrip", choices: FilmstripCaption.allCases.map { ($0.title, $0.command) }))
         }
         groups.append(
             PreviewOptionGroup(
@@ -224,6 +227,22 @@ public struct PreviewOptionGroup {
             PreviewOptionGroup(heading: "Sidecar Files", choices: SidecarMode.allCases.map { ($0.title, $0.command) }))
         return groups
     }
+
+    /// The heading of the Viewer's own captions, those of several items shown together.
+    public static let severalShownHeading = "Several Shown"
+
+    /// The heading over View ▸ Captions' own choices, naming whose captions they choose: the Viewer's, those of
+    /// several shown together, or the preview view's (Preview Grid's from the other views, where they are dimmed).
+    public static func captionsHeading(for mode: ExplorerViewMode) -> String {
+        switch mode {
+        case .viewer: severalShownHeading
+        case .previewRows: PreviewsLayout.rows.title
+        default: PreviewsLayout.grid.title
+        }
+    }
+
+    /// The id of that heading in the menu, whose title the menu's state sets.
+    public static let captionsHeadingID = "viewCaptionsHeading"
 }
 
 /// What is behind the pictures in a preview view and the viewer: the window's own background, or a fixed grey or black

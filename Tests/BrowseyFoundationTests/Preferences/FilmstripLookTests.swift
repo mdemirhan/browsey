@@ -20,7 +20,9 @@ struct FilmstripLookTests {
         func read(_ text: String) throws -> FilmstripLook {
             try JSONDecoder().decode(FilmstripLook.self, from: Data(text.utf8))
         }
-        #expect(try read(#"{"size": 112, "caption": "over"}"#) == FilmstripLook(size: 112, caption: .over))
+        #expect(try read(#"{"size": 112, "caption": "under"}"#) == FilmstripLook(size: 112, caption: .under))
+        // On Top, offered for a day, is no more: the captions as they first are.
+        #expect(try read(#"{"size": 112, "caption": "over"}"#) == FilmstripLook(size: 112))
         #expect(try read(#"{"size": 1000}"#) == FilmstripLook(size: 160))
         #expect(try read(#"{"caption": "sideways"}"#) == .first)
         let fallback = FilmstripLook(size: 80, caption: .under)
@@ -38,14 +40,19 @@ struct FilmstripLookTests {
         #expect(look.caption == .under)
         FilmstripLook.apply(.previewCaptionsOver, to: &look)
         #expect(look.caption == .under)
-        FilmstripLook.apply(.filmstripCaptionsOver, to: &look)
-        #expect(look == FilmstripLook(caption: .over))
+        FilmstripLook.apply(.filmstripCaptionNone, to: &look)
+        #expect(look == .first)
     }
 
-    // The Viewer view's options list the filmstrip's captions after its own; a preview view's don't.
+    // The Viewer view's options head its own captions by what they are under, then list the filmstrip's; a preview
+    // view's have Captions and no filmstrip. View ▸ Captions' heading names whose they are.
     @Test func theViewersOptionsListTheFilmstripsCaptions() {
         let viewer = PreviewOptionGroup.all(viewer: true).map(\.heading)
-        #expect(viewer == ["Captions", nil, "Filmstrip Captions", "Background", "Sidecar Files"])
-        #expect(!PreviewOptionGroup.all(viewer: false).contains { $0.heading == "Filmstrip Captions" })
+        #expect(viewer == ["Several Shown", nil, "Filmstrip", "Background", "Sidecar Files"])
+        let preview = PreviewOptionGroup.all(viewer: false).map(\.heading)
+        #expect(preview == ["Captions", nil, "Background", "Sidecar Files"])
+        #expect(PreviewOptionGroup.captionsHeading(for: .viewer) == "Several Shown")
+        #expect(PreviewOptionGroup.captionsHeading(for: .previewRows) == "Preview Rows")
+        #expect(PreviewOptionGroup.captionsHeading(for: .icons) == "Preview Grid")
     }
 }

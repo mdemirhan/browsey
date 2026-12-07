@@ -28,7 +28,7 @@ extension ShortcutPolicy {
             .viewAsList, .viewAsDetails, .viewAsPreviewGrid, .viewAsPreviewRows, .viewAsViewer,
             .compare,
             .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
-            .previewCaptionsOver, .filmstripCaptionNone, .filmstripCaptionsUnder, .filmstripCaptionsOver,
+            .previewCaptionsOver, .filmstripCaptionNone, .filmstripCaptionsUnder,
             .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack,
             .increaseSize, .decreaseSize, .resetSize, .zoomToFit, .goToPage, .groupByNone, .groupByName,
             .groupByModified,

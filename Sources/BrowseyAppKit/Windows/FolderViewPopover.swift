@@ -972,7 +972,7 @@ final class FolderViewPopover {
             pane?.setFolderViewValue(.viewerCaptions) { $0.viewer?.captions?.caption = captionChoices[index] }
         }
         caption.setAccessibilityIdentifier("folderViewPopover.viewerCaptions")
-        caption.setAccessibilityLabel("Viewer Captions")
+        caption.setAccessibilityLabel("Several Shown Captions")
         let places = PreviewCaptionPlace.allCases
         let place = popUp(
             places.map(\.title), selected: places.firstIndex(of: shownCaptions.place) ?? 0,
@@ -981,7 +981,7 @@ final class FolderViewPopover {
             pane?.setFolderViewValue(.viewerCaptions) { $0.viewer?.captions?.place = places[index] }
         }
         place.setAccessibilityIdentifier("folderViewPopover.viewerCaptionPlace")
-        place.setAccessibilityLabel("Viewer Captions Place")
+        place.setAccessibilityLabel("Several Shown Captions Place")
         let captions = NSStackView(views: [caption, place])
         captions.orientation = .horizontal
         captions.spacing = Self.captionPairSpacing

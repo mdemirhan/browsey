@@ -2458,7 +2458,7 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsPreviewRows: setMode(.previewRows)
         case .viewAsViewer: setMode(.viewer)
         case .compare: compareSelection()
-        case .filmstripCaptionNone, .filmstripCaptionsUnder, .filmstripCaptionsOver:
+        case .filmstripCaptionNone, .filmstripCaptionsUnder:
             // The Viewer view's filmstrip's own.
             guard content.mode == .viewer else { return NSSound.beep() }
             var look = content.viewerFilmstrip

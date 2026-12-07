@@ -56,7 +56,7 @@ struct PreferenceKeyTests {
                  "sidecars": "fold", "searchPreviewSidecars": {"grid": "fold", "rows": "fold"},
                  "viewerCaptions": {"caption": "details", "place": "over"},
                  "viewerBackground": "black", "viewerSidecars": "files",
-                 "viewerFilmstrip": {"size": 112, "caption": "over"}, "leavesViewerInAnotherFolder": true,
+                 "viewerFilmstrip": {"size": 112, "caption": "under"}, "leavesViewerInAnotherFolder": true,
                  "tabViews": [{"id": "tab-1", "name": "Compare", "keeps": {"panes": 2}}],
                  "windowViews": [{"id": "window-1", "name": "Research", "tabs": ["tab-1", null]}],
                  "newTabViewID": "tab-1", "memoryForSpeed": "more"}

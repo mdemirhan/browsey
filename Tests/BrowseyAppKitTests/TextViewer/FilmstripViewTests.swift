@@ -43,15 +43,14 @@ import Testing
         }
     }
 
-    // The strip's height follows its look: its places' size, and a line more for names below; names on top take
-    // none. Its places are drawn at that size, and its top edge is its own, over the scroll view, to drag.
+    // The strip's height follows its look: its places' size, and a line more for names below. Its places are drawn
+    // at that size, and its top edge is its own, over the scroll view, to drag.
     @Test func theLookSetsThePlacesAndTheHeight() {
         #expect(FilmstripView.height(for: .first) == FilmstripView.height)
         #expect(FilmstripView.height(for: FilmstripLook(size: 96)) == FilmstripView.height + 32)
         #expect(
             FilmstripView.height(for: FilmstripLook(caption: .under))
                 == FilmstripView.height + FilmstripView.captionRoom)
-        #expect(FilmstripView.height(for: FilmstripLook(caption: .over)) == FilmstripView.height)
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
         var heights: [CGFloat] = []
         strip.onHeightChanged = { heights.append(strip.stripHeight) }

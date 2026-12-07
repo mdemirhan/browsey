@@ -198,6 +198,10 @@ enum ApplicationMenuBuilder {
             // has them; then what is behind pictures there and in the viewer.
             let captions = NSMenuItem(title: "Captions", action: nil, keyEquivalent: "")
             let captionsMenu = NSMenu(title: "Captions")
+            // Named for whose captions they are as the view changes: Preview Grid, Preview Rows, Several Shown.
+            let captionsHeading = NSMenuItem.sectionHeader(title: PreviewOptionGroup.captionsHeading(for: .previewGrid))
+            captionsHeading.identifier = NSUserInterfaceItemIdentifier(PreviewOptionGroup.captionsHeadingID)
+            captionsMenu.addItem(context.view(captionsHeading))
             for choice in PreviewCaption.allCases {
                 captionsMenu.addItem(context.command(choice.command, choice.title))
             }

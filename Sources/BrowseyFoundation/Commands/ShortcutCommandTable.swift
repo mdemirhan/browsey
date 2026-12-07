@@ -154,7 +154,6 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case previewCaptionsOver
     case filmstripCaptionNone
     case filmstripCaptionsUnder
-    case filmstripCaptionsOver
     case pictureBackgroundWindow
     case pictureBackgroundNeutralGrey
     case pictureBackgroundBlack
@@ -647,9 +646,6 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .filmstripCaptionsUnder, label: "Filmstrip Captions Below", group: .view, defaults: [],
             menuPath: "View > Captions > Filmstrip > Below", keyless: true),
-        ShortcutCommandDefinition(
-            id: .filmstripCaptionsOver, label: "Filmstrip Captions On Top", group: .view, defaults: [],
-            menuPath: "View > Captions > Filmstrip > On Top", keyless: true),
         ShortcutCommandDefinition(
             id: .pictureBackgroundWindow, label: "Background Behind Pictures: Window", group: .view, defaults: [],
             menuPath: "View > Background Behind Pictures > Window", keyless: true),

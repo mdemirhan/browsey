@@ -406,7 +406,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
     /// where; the filmstrip's size and captions; the background behind its pictures; how its strip shows sidecars), whether a text opens to be read or
     /// edited, Follow, the picture tools shown, the pointer tool and how RAW files show.
     private lazy var viewerCaptionPopUp = popUp(
-        PreviewCaption.allCases.map(\.title), label: "Viewer Captions",
+        PreviewCaption.allCases.map(\.title), label: "Several Shown Captions",
         width: FolderViewPopover.viewerLineWidth - FolderViewPopover.previewPlaceWidth - Self.pairSpacing,
         id: "viewerCaptions"
     ) { [weak self] index in
@@ -419,7 +419,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         }
     }
     private lazy var viewerCaptionPlacePopUp = popUp(
-        PreviewCaptionPlace.allCases.map(\.title), label: "Viewer Captions Place",
+        PreviewCaptionPlace.allCases.map(\.title), label: "Several Shown Captions Place",
         width: FolderViewPopover.previewPlaceWidth, id: "viewerCaptionPlace"
     ) { [weak self] index in
         guard let self else { return }

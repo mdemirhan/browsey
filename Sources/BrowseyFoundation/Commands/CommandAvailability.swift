@@ -681,7 +681,7 @@ public enum CommandAvailability {
             return ((context.previewsShown ?? true) || context.viewerViewShown)
                 && (context.previewCaptionsShown ?? true)
         // The filmstrip's captions: the Viewer view's alone.
-        case .filmstripCaptionNone, .filmstripCaptionsUnder, .filmstripCaptionsOver:
+        case .filmstripCaptionNone, .filmstripCaptionsUnder:
             return context.viewerViewShown
         // A preview view's background, or the Viewer view's own.
         case .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack:

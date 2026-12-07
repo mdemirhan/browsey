@@ -1,18 +1,16 @@
 // The Viewer's filmstrip: the size of its places and its captions
 import Foundation
 
-/// The filmstrip's captions: none (at first), each item's name below its place, or on top of a picture's foot on a dark
-/// fade, as the preview views put theirs. One line, the name alone: a strip's places are small, and Details' second
-/// line would take as much room again. What isn't a picture (a folder, a document, an icon) keeps its name below its
-/// icon, inside its place, as in the preview views.
+/// The filmstrip's captions: none (at first), or each item's name below its place. One line, the name alone: a strip's
+/// places are small, and Details' second line would take as much room again. None on top (the owner, 2026-12-07: on a
+/// strip's small places "i cannot read anything").
 public enum FilmstripCaption: String, Codable, CaseIterable, Sendable, Hashable {
-    case none, under, over
+    case none, under
 
     public var title: String {
         switch self {
         case .none: "None"
         case .under: "Below"
-        case .over: "On Top"
         }
     }
 
@@ -20,7 +18,6 @@ public enum FilmstripCaption: String, Codable, CaseIterable, Sendable, Hashable 
         switch self {
         case .none: .filmstripCaptionNone
         case .under: .filmstripCaptionsUnder
-        case .over: .filmstripCaptionsOver
         }
     }
 }
@@ -48,13 +45,7 @@ public struct FilmstripLook: Codable, Equatable, Sendable, Hashable {
 
     /// As a line names it: "64 pt, names below", "96 pt, no names".
     public var summary: String {
-        let names =
-            switch caption {
-            case .none: "no names"
-            case .under: "names below"
-            case .over: "names on top"
-            }
-        return "\(size) pt, \(names)"
+        "\(size) pt, \(caption == .none ? "no names" : "names below")"
     }
 
     private enum CodingKeys: String, CodingKey { case size, caption }

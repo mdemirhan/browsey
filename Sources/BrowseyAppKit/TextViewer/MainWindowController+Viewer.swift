@@ -563,7 +563,10 @@ extension MainWindowController {
         // dragged, the strip shows each size as it goes, and the pane keeps the one let go at.
         viewer.filmstrip.look = pane.content.viewerFilmstrip
         viewer.filmstrip.onResize = { [weak pane] size, done in
-            guard done, let content = pane?.content else { return }
+            guard let content = pane?.content else { return }
+            // The size said in the status bar as it goes, as a view's size is while its slider moves.
+            content.contentShell.pathBarRow.flashFileNote("Filmstrip: \(size) pt")
+            guard done else { return }
             var look = content.viewerFilmstrip
             look.size = size
             content.viewerFilmstripChanged(look)
