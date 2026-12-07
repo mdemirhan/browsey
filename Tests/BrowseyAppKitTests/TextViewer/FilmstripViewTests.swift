@@ -169,6 +169,27 @@ import Testing
         #expect(strip.previewPaths.isDisjoint(with: last))
     }
 
+    // A step draws again the two places whose ring changed, not every place on screen; so does the rest of the
+    // selection and the mark of the picture compared.
+    @Test func aStepDrawsOnlyThePlacesWhoseRingChanged() {
+        let items = (0..<12).map { index in
+            FilmstripItem(path: "/f/\(index).jpg", icon: IconEntry(path: "/f/\(index).jpg"), tagColors: [])
+        }
+        let step = FilmstripView.place + FilmstripView.gap
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 12 * step, height: FilmstripView.height))
+        strip.layoutSubtreeIfNeeded()
+        strip.show(items, current: 2)
+        strip.forgetRedrawn()
+        strip.ring(3)
+        #expect(strip.placesRedrawn == [2, 3])
+        strip.forgetRedrawn()
+        strip.ring(3, members: [3, 8], selectMark: 5)
+        #expect(Set(strip.placesRedrawn) == [3, 8, 5])
+        strip.forgetRedrawn()
+        strip.ring(4, members: [4, 8], selectMark: 5)
+        #expect(Set(strip.placesRedrawn) == [3, 4], "the selection's ring moved, the others stayed")
+    }
+
     // A RAW's sidecar turning it, changed on disk while the file itself didn't: told of it, the strip asks for its
     // preview again, drawn turned; until then the one it had stays, as the file's own date says nothing changed.
     @Test func aRawTurnedByItsSidecarIsDrawnAgainTurned() async throws {

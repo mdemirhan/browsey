@@ -440,6 +440,9 @@ final class FilmstripView: NSView {
     var previewCount: Int { strip.previews.count }
     /// The files whose previews are kept, for a test.
     var previewPaths: Set<String> { Set(strip.previews.keys) }
+    /// The places a ring's change drew again, in order, for a test; `forgetRedrawn` empties it.
+    var placesRedrawn: [Int] { strip.redrawn }
+    func forgetRedrawn() { strip.redrawn = [] }
     /// How many lists of files it was given, for a test: a step among the same files gives none.
     private(set) var listsShown = 0
 }
@@ -514,15 +517,27 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         keepsListing = false
     }
     var iconStore: FileIconStore?
+    // A step redraws the two places whose ring changed, not every place on screen.
     var current: Int? {
-        didSet { if current != oldValue { needsDisplay = true } }
+        didSet { if current != oldValue { redraw([oldValue, current]) } }
     }
     var members: IndexSet = [] {
-        didSet { if members != oldValue { needsDisplay = true } }
+        didSet { if members != oldValue { redraw(members.symmetricDifference(oldValue).map { $0 }) } }
     }
     var selectMark: Int? {
-        didSet { if selectMark != oldValue { needsDisplay = true } }
+        didSet { if selectMark != oldValue { redraw([oldValue, selectMark]) } }
     }
+
+    /// Draws again the places at `indices`, with their names and pills.
+    private func redraw(_ indices: [Int?]) {
+        for index in indices.compactMap({ $0 }) where items.indices.contains(index) {
+            setNeedsDisplay(takesPresses(index).insetBy(dx: -2, dy: -2))
+            redrawn.append(index)
+        }
+    }
+
+    /// The places a ring's change drew again, for a test.
+    var redrawn: [Int] = []
     /// The tags of places read after the items were given, by place: drawn in place of the items' own.
     private var tags: [Int: [FinderTagColor]] = [:]
     /// The items given anew with only their tags changed: nothing they had (previews, loads) is let go.
