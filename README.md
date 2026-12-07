@@ -20,6 +20,8 @@
   &nbsp;·&nbsp; macOS 26 Tahoe or later &nbsp;·&nbsp; Apple Silicon
 </p>
 
+<p align="center">Or with <a href="https://brew.sh">Homebrew</a>: <code>brew install --cask mdemirhan/tap/browsey</code></p>
+
 <p align="center">
   <img src="docs/screenshots/two-panes.png" alt="Browsey with a folder tree on the left and two panes side by side: a photos folder in List view with three photos selected, and a Portfolio folder in Preview Rows where those three have just been copied" width="900">
 </p>
@@ -120,7 +122,7 @@ Finder's keys, Quick Look, tabs, Finder tags, drag and drop and the sidebar all 
 The Mac's clipboard holds a plain list of files, with no idea of "cut". Browsey's own clipboard knows what was cut and what was copied, lets you gather files from several folders into one paste, follows files you rename or move before pasting, and lets you check and change what's waiting from the toolbar's Clipboard button. To move files between Browsey and other apps, drag them. To move a picture or text in or out of other apps, use **Paste as File** (<kbd>⇧⌘V</kbd>), **Copy Contents** (<kbd>⇧⌘C</kbd>) and **Copy Path**.
 
 **Why is there no built-in SFTP or FTP, and no automatic update check?**
-Browsey makes no network connections of its own: no analytics, no update checks, and no pictures fetched from the web for a Markdown file. Servers you connect to in macOS (SMB, AFP, WebDAV and others) show in the sidebar under Locations and work like any disk, as do iCloud and other synced folders.
+Browsey makes no network connections of its own: no analytics, no update checks, and no pictures fetched from the web for a Markdown file. Installed with Homebrew, `brew upgrade` brings each new version. Servers you connect to in macOS (SMB, AFP, WebDAV and others) show in the sidebar under Locations and work like any disk, as do iCloud and other synced folders.
 
 **Why macOS 26 Tahoe and Apple Silicon only?**
 Supporting only current Macs keeps Browsey small, fast and easy to keep right: it uses today's macOS directly, with no older code paths to carry.
