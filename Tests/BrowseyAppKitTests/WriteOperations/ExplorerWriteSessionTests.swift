@@ -271,6 +271,42 @@ private func gatheredPasteEnded(lockedMoved: Bool) -> WriteOperationEvent {
         #expect(fixture.shown.isEmpty)
     }
 
+    // What it said before its id was known is played back a moment later; should it end before then, its earlier
+    // events aren't taken for another window's operation, which would hold this window.
+    @Test func leavesTheWindowFreeWhenItsOwnOperationEndsBeforeItsEarlyEventsArePlayedBack() async throws {
+        let fixture = Fixture()
+        let session = fixture.session
+        let made = "/Users/demo/Folder/untitled folder"
+        session.applyCard(
+            WriteOperationCardState(
+                action: .newFolder, stage: .starting, targetPath: "/Users/demo/Folder", totalItemCount: 1))
+        let operationId = await session.early.whileStarting {
+            session.handleProgress(
+                WriteOperationEvent(operationId: "folder-op", action: .newFolder, status: .queued, totalItemCount: 1))
+            return "folder-op"
+        }
+        session.adoptWriteOperation(operationId)
+        // Its end comes before the playback, which is waiting on the main queue.
+        session.handleProgress(
+            WriteOperationEvent(
+                operationId: "folder-op", action: .newFolder, status: .completed, totalItemCount: 1,
+                result: LocalWriteResults.result(
+                    operationId: "folder-op", action: .newFolder, targetPath: made,
+                    startedAt: Date(timeIntervalSince1970: 0), finishedAt: Date(timeIntervalSince1970: 1),
+                    totalItemCount: 1, completedItemCount: 1,
+                    items: [WriteOperationItem(sourcePath: nil, destinationPath: made, status: .completed)],
+                    status: .completed, error: nil)))
+        #expect(session.activeOperationId == nil)
+
+        // The playback has run once the main queue has gone past it.
+        await withCheckedContinuation { done in DispatchQueue.main.async { done.resume() } }
+
+        #expect(session.foreign == nil)
+        #expect(!session.isWriteLocked)
+        #expect(!fixture.actions.refuseWhileBusy(.operation(.newFolder)))
+        #expect(fixture.shown.isEmpty)
+    }
+
     @Test func keepsThisWindowFromStartingAnotherUntilItEnds() async throws {
         let fixture = Fixture()
         let (_, operationId) = try await fixture.otherWindowPastes()

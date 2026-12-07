@@ -510,14 +510,14 @@ final class WindowWriteActions {
         return LocalWriteRules.freeNewFolderName(snapshot.entries.map(\.name))
     }
 
-    static func childPath(_ parent: String, _ name: String) -> String {
+    nonisolated static func childPath(_ parent: String, _ name: String) -> String {
         parent == "/" ? "/\(name)" : "\(parent)/\(name)"
     }
 
     /// Whether `name` in `folder` is an item other than the one named `current` there ("" for none): anything at the
     /// name, a link that leads nowhere included (`lstat`), but the item itself, which a name that differs only in case
     /// or accents finds on a disk that ignores them, and only there.
-    static func nameIsTaken(_ name: String, in folder: String, byOtherThan current: String) -> Bool {
+    nonisolated static func nameIsTaken(_ name: String, in folder: String, byOtherThan current: String) -> Bool {
         var there = stat()
         guard lstat(childPath(folder, name), &there) == 0 else { return false }
         guard !current.isEmpty, NameKeys.namesMatchIgnoringCase(current, name) else { return true }
@@ -940,13 +940,16 @@ final class WindowWriteActions {
         }
         // A name taken by another item refuses it before anything is renamed: whatever is there, a link that leads
         // nowhere too, unless it is the item itself under a name that differs only in case or accents, as the disk
-        // finds it.
+        // finds it. Looked up off the main thread, as every read of the disk is: a share that is slow to answer
+        // doesn't hold the window.
         let wanted =
             items.map { (current: NodePath.basename($0.sourcePath), name: $0.destinationName) }
             + copies.map { (current: "", name: $0.destinationName) }
-        for (current, wantedName) in wanted
-        where Self.nameIsTaken(wantedName, in: folder, byOtherThan: current) {
-            return .error(message: "An item named \u{201C}\(wantedName)\u{201D} already exists.")
+        let taken = await BlockingWork.run {
+            wanted.first { Self.nameIsTaken($0.name, in: folder, byOtherThan: $0.current) }?.name
+        }
+        if let taken {
+            return .error(message: "An item named \u{201C}\(taken)\u{201D} already exists.")
         }
         let request = BatchRenameRequest(items: items, onConflict: .block, copies: copies)
         return await startLocal(

@@ -223,7 +223,10 @@ final class ExplorerWriteSession: WriteOperationWindow {
         guard !kept.isEmpty else { return }
         DispatchQueue.main.async { [weak self] in
             MainActor.assumeIsolated {
-                for event in kept { self?.handleProgress(event) }
+                // Only while it is still this window's operation: one that ended meanwhile (or gave way to the next)
+                // would take its own earlier events for another window's, and hold the window for it.
+                guard let self, self.activeOperationId == operationId else { return }
+                for event in kept { self.handleProgress(event) }
             }
         }
     }
