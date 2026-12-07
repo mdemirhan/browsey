@@ -318,6 +318,76 @@ extension ExplorerWindowlessTests {
         // Shown at once (a window not on screen): a picture file is begun from the list before it is read, and
         // nothing says "No Files Here" meanwhile; a link to a picture waits for its read, with an empty body, then
         // shows its original's picture.
+        // A Markdown file shown as its Preview comes up with the Preview drawn, made while the view before stayed, as a
+        // picture is: no frame of an empty Preview. The viewer shows the Preview made then, and makes none of its own.
+        @Test func markdownComesUpWithItsPreviewDrawn() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "# Notes\n\nThe lighthouse.\n".write(
+                to: harness.folder.appending("m1.md"), atomically: true, encoding: .utf8)
+            try "# More\n\nThe harbor.\n".write(
+                to: harness.folder.appending("m2.md"), atomically: true, encoding: .utf8)
+            let tab = try await opened(harness)
+            tab.holdsViewerOpening = true
+            let made = PreviewsMade(tab.makeViewerPreview)
+            tab.makeViewerPreview = made.make
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "m1.md")])
+            var shown: String?
+            #expect(tab.viewFile(then: { shown = tab.viewerInView?.previewText.string }))
+            #expect(pane.viewer == nil, "the view before stays meanwhile")
+            #expect(await waitUntil { shown != nil })
+            #expect(shown?.contains("The lighthouse.") == true, "\(shown ?? "")")
+            #expect(made.count == 1)
+
+            // Again, with the viewer kept from the first: it makes no Preview of its own.
+            let viewer = try #require(tab.viewerInView)
+            #expect(await tab.closeViewer(in: pane))
+            let own = PreviewsMade(viewer.makePreview)
+            viewer.makePreview = own.make
+            pane.content.select(paths: [real(harness, "m2.md")])
+            shown = nil
+            #expect(tab.viewFile(then: { shown = tab.viewerInView?.previewText.string }))
+            #expect(await waitUntil { shown != nil })
+            #expect(shown?.contains("The harbor.") == true, "\(shown ?? "")")
+            #expect(tab.viewerInView === viewer && made.count == 2 && own.count == 0)
+        }
+
+        // A Preview slow to make keeps the view before no longer than any file does: the Viewer view comes up at the
+        // limit, and the Preview shows once made, the viewer waiting for the one being made rather than making another.
+        @Test func aSlowPreviewComesUpAtTheLimitAndShowsOnceMade() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "# Notes\n\nThe lighthouse.\n".write(
+                to: harness.folder.appending("m1.md"), atomically: true, encoding: .utf8)
+            let tab = try await opened(harness)
+            tab.holdsViewerOpening = true
+            let gate = DispatchSemaphore(value: 0)
+            let make = tab.makeViewerPreview
+            tab.makeViewerPreview = { text, theme, size, file, images in
+                gate.wait()
+                return make(text, theme, size, file, images)
+            }
+            // Let go whatever the test finds, so no thread is left held.
+            var letGo = false
+            defer { if !letGo { gate.signal() } }
+            let pane = tab.activePane
+            pane.content.select(paths: [real(harness, "m1.md")])
+            var shown: String?
+            let asked = ContinuousClock.now
+            #expect(tab.viewFile(then: { shown = tab.viewerInView?.previewText.string }))
+            #expect(await waitUntil { shown != nil })
+            #expect(ContinuousClock.now - asked >= MainWindowController.viewerOpeningLimit)
+            #expect(shown?.isEmpty == true, "up at the limit, the Preview not made yet")
+            let viewer = try #require(tab.viewerInView)
+            let own = PreviewsMade(viewer.makePreview)
+            viewer.makePreview = own.make
+            gate.signal()
+            letGo = true
+            #expect(await waitUntil { viewer.previewText.string.contains("The lighthouse.") })
+            #expect(own.count == 0, "the one being made was waited for")
+        }
+
         @Test func aViewerMadeAtOnceDrawsNoMessageWhileReading() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -346,4 +416,24 @@ private final class ReadCount: @unchecked Sendable {
     private var reads = 0
     func add() { lock.withLock { reads += 1 } }
     var count: Int { lock.withLock { reads } }
+}
+
+/// Counts the Markdown Previews made through it, made as `make` makes them.
+private final class PreviewsMade: @unchecked Sendable {
+    private let lock = NSLock()
+    private var made = 0
+    private let making: @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview
+
+    init(_ making: @escaping @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview) {
+        self.making = making
+    }
+
+    var count: Int { lock.withLock { made } }
+
+    var make: @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview {
+        { [self] text, theme, size, file, images in
+            lock.withLock { made += 1 }
+            return making(text, theme, size, file, images)
+        }
+    }
 }

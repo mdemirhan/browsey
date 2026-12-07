@@ -9,6 +9,22 @@ struct ViewerReadAhead {
     let path: String
     let file: ViewerFile?
     let reading: Task<ViewerFile, Never>
+    /// The Markdown Preview of the file, made with the read where the viewer will show it.
+    var preview: ViewerPreviewAhead?
+}
+
+/// A Markdown file's Preview made while the Viewer view comes up, from what the viewer will make it from (its text, the
+/// pane's theme and size, its address, no picture read yet), handed to the viewer with the read: the viewer shows it in
+/// the frame it comes up in where it is made by then, and waits for it where it isn't, rather than making it again.
+struct ViewerPreviewAhead {
+    let text: String
+    let theme: TextViewerTheme
+    let fontSize: Double
+    let file: URL
+    /// Its making, off the main actor.
+    let making: Task<MarkdownPreview, Never>
+    /// It, once made.
+    var made: MarkdownPreview?
 }
 
 /// The Viewer view of a pane being made ready to come up: the file it shows first being read, and its picture being
@@ -33,6 +49,8 @@ final class ViewerOpening {
     var waitsForPicture = false
     /// Its picture can be drawn, or can't be made at all (drawn in its place by what draws such a file).
     var pictureReady = false
+    /// The file is Markdown the viewer shows as its Preview, being made (`preview`): it is waited for as a picture is.
+    var preview: ViewerPreviewAhead?
     /// The loader's listener, once `load` has returned: the picture heard of as it is kept already is waited for
     /// only once the opening is set up.
     var listening: Int?
@@ -51,7 +69,9 @@ final class ViewerOpening {
         self.enter = enter
     }
 
-    var isReady: Bool { file != nil && (!waitsForPicture || pictureReady) }
+    var isReady: Bool {
+        file != nil && (!waitsForPicture || pictureReady) && (preview.map { $0.made != nil } ?? true)
+    }
 
     /// What the loader was asked for it is given back: its listener, and the file kept wanted. Once it is up, the
     /// viewer listens and wants it in its place.
@@ -106,6 +126,16 @@ extension MainWindowController {
             let file = await reading.value
             guard let self, let pane, let opening, pane.viewerOpening === opening else { return }
             opening.file = file
+            // Markdown the viewer shows as its Preview: the Preview is made too, as a picture is, so it comes up drawn.
+            if let preview = self.previewAhead(of: file, in: pane) {
+                opening.preview = preview
+                Task { [weak self, weak pane, weak opening] in
+                    let made = await preview.making.value
+                    guard let self, let pane, let opening, pane.viewerOpening === opening else { return }
+                    opening.preview?.made = made
+                    if opening.isReady { self.finishOpening(pane) }
+                }
+            }
             if opening.isReady { self.finishOpening(pane) }
         }
         if Self.isPictureFile(entry) {
@@ -176,13 +206,30 @@ extension MainWindowController {
             window?.attachedSheet == nil
         else { return opening.letGo() }
         pane.viewerReadAhead = opening.reading.map {
-            ViewerReadAhead(path: opening.path, file: opening.file, reading: $0)
+            ViewerReadAhead(path: opening.path, file: opening.file, reading: $0, preview: opening.preview)
         }
         opening.enter()
         pane.viewerReadAhead = nil
         // Let go once the viewer has asked for the file itself, so what was made for it (a whole) is taken, not dropped.
         opening.letGo()
         for followUp in opening.followUps { followUp() }
+    }
+
+    /// The Preview of `file`, begun now, where it is Markdown the pane's viewer will show as its Preview: in Read, as the
+    /// pane opens files, with the pane's theme as the window draws it and its size. Nil for any other file; a viewer
+    /// that makes its Preview from anything else after all (Edit chosen meanwhile) makes its own.
+    private func previewAhead(of file: ViewerFile, in pane: BrowserPane) -> ViewerPreviewAhead? {
+        guard case .text(let text, _, let language, _) = file.content, language.hasPreview,
+            !pane.viewerDefaults.editing, let window
+        else { return nil }
+        let settings = pane.viewerSettings(preferences)
+        let theme = settings.theme(appAppearance: ChromeColors.appearance(of: window.contentView))
+        let address = DiskPath(file.path).url(isDirectory: false)
+        let make = makeViewerPreview
+        let making = Task {
+            await BlockingWork.run { make(text, theme, settings.fontSize, address, MarkdownImages()) }
+        }
+        return ViewerPreviewAhead(text: text, theme: theme, fontSize: settings.fontSize, file: address, making: making)
     }
 
     /// The previews of the items the filmstrip will show on screen around `lead` are asked for now, while the Viewer

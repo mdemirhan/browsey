@@ -327,6 +327,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// How the window's viewers and the Viewer view coming up read a file: one read for both, so a Viewer view that
     /// comes up before its file is read waits for that read (`ViewerReadAhead`); a test's own to time it.
     var readViewerFile: @Sendable (String) async -> ViewerFile = { await ViewerFile.read($0) }
+    /// How the Preview of a Markdown file the Viewer view comes up on is made (`TextViewerController.makePreview`, a
+    /// test's taking its time).
+    var makeViewerPreview: @Sendable (String, TextViewerTheme, Double, URL?, MarkdownImages) -> MarkdownPreview = {
+        MarkdownRendering.made($0, theme: $1, fontSize: $2, file: $3, images: $4)
+    }
     /// The commands are to be told of a change once the turn is over (`commandsChangedSoon`).
     var commandsChangePending = false
     /// The keys resolved from the overrides Settings → Shortcuts saved, with those overrides: resolved again only

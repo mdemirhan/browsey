@@ -912,7 +912,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     Before, every picture showed as its description.
   - **Markdown's Preview is made off the main thread** (the owner, 2026-12-07): the parse and the text's attributes take about a second for a megabyte of Markdown, and a Preview made on the main thread held the window that long on every file shown, every picture landing and every theme or size changed.
     Made again from the same file (its pictures read, its theme or size changed, edits let go or read back), the Preview it showed stays until the new one replaces it, never empty.
-    A file shown first leans on the Viewer view's wait as it comes up ("It comes up in one go"); stepped to from another file's Preview, that one shows while the next is made, for as long as that wait at most, then nothing, so another file's Preview never stays over it.
+    The Viewer view coming up on a Markdown file shown as its Preview waits for the Preview as it waits for a picture ("It comes up in one go"): it is made while the view before stays, and comes up drawn, the viewer showing that one rather than making it again; past the wait it comes up, and the Preview shows once made.
+    Stepped to from another file's Preview, that one shows while the next is made, for as long as that wait at most, then nothing, so another file's Preview never stays over it.
     A Preview made for text asked for before another is let go; the find bar finds in the one made.
     Before, it was made on the main thread.
   - **A link in Markdown's Preview opens what it names, in the app where it can** (the owner, 2026-11-23).

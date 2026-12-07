@@ -27,6 +27,9 @@ struct MarkdownImages: Sendable {
     /// Whether any picture was read: with none, the Preview shows each one named as its text.
     var hasPictures: Bool { !images.isEmpty }
 
+    /// Whether any picture was tried, read or not: with none, a Preview is made as if no picture were read yet.
+    var hasTried: Bool { !images.isEmpty || !unread.isEmpty }
+
     /// Reads `urls`, off the main actor, as long as what is read stays within the budget with `spent` already taken.
     /// A picture that wouldn't fit is told by its size in pixels and not decoded: a file of a hundred photos reads
     /// the ones it shows. Once `cancel` is cancelled (another file shown) no more are read: those read so far are

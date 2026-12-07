@@ -243,6 +243,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private var previewMaking: (made: PreviewMade, task: Task<Void, Never>, then: [() -> Void])?
     /// Counts the Previews asked for: one made after another was asked for is let go.
     private var previewsAsked = 0
+    /// The Preview of the file shown, made as the Viewer view came up (`show`), until it is asked for.
+    private var previewAhead: ViewerPreviewAhead?
     /// The file was read again after it changed on disk: its pictures are read again too, and the ones read before
     /// stay in the Preview until then, so it keeps its place.
     private var previewImagesAreStale = false
@@ -1064,11 +1066,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// picture is begun at once whatever showed before, as a picture after a picture is. `read`: the file read
     /// already, as the Viewer view coming up reads it first (`MainWindowController.openViewerWhenReady`), shown now,
     /// in the same pass, rather than once it is read again; `reading`: that read, still under way, waited for rather
-    /// than reading the file again.
+    /// than reading the file again; `preview`: its Markdown Preview, made with the read, shown or waited for in place of
+    /// one made again where it was made from what this viewer makes it from.
     /// Several items shown together go first.
     func show(
         _ path: String?, focus: Bool = false, editing: Bool? = nil, heading: String? = nil, keepsCompare: Bool = false,
-        beginsPicture: Bool = false, read: ViewerFile? = nil, reading: Task<ViewerFile, Never>? = nil
+        beginsPicture: Bool = false, read: ViewerFile? = nil, reading: Task<ViewerFile, Never>? = nil,
+        preview: ViewerPreviewAhead? = nil
     ) {
         // A saved file's own Read or Edit, once, where this is that file.
         let once = editingWhenShown
@@ -1078,6 +1082,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let chosen = editing ?? savedEditing
         leaveSeveral()
         forgetFileShown()
+        previewAhead = preview
         pendingHeading = heading
         headingShown = nil
         let number = loadNumber
@@ -1262,6 +1267,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewImagesAreStale = false
         // The Preview made for the file before, and what waited for it, aren't this file's.
         letGoOfPreviewMaking()
+        previewAhead = nil
         imagesReading?.cancel()
         imagesReading = nil
         switchPlace = nil
@@ -1626,6 +1632,24 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let markdown = textView.string
         let fileURL = filePath.map { DiskPath($0).url(isDirectory: false) }
         let images = previewImages
+        // Made as the Viewer view came up, from the same: shown now, in the frame it comes up in, or waited for.
+        let ahead = previewAhead
+        previewAhead = nil
+        if let ahead, ahead.theme == made.theme, ahead.fontSize == made.fontSize, ahead.file == fileURL,
+            !images.hasTried, ahead.text == markdown
+        {
+            if let preview = ahead.made {
+                previewMaking = (made, Task {}, waiting)
+                return showPreview(preview, madeFrom: made, fileURL: fileURL)
+            }
+            let task = Task { [weak self] in
+                let preview = await ahead.making.value
+                guard let self, asked == self.previewsAsked, !Task.isCancelled else { return }
+                self.showPreview(preview, madeFrom: made, fileURL: fileURL)
+            }
+            previewMaking = (made, task, waiting)
+            return
+        }
         let make = makePreview
         let task = Task { [weak self] in
             let preview = await BlockingWork.run { make(markdown, made.theme, made.fontSize, fileURL, images) }

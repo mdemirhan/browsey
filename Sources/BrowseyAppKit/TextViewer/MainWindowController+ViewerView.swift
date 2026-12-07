@@ -278,7 +278,7 @@ extension MainWindowController {
             viewer.show(
                 lead, focus: viewer.hasKeyboard || pane === activePane && focusedPane == .content,
                 beginsPicture: content.listedEntry(at: lead).map(Self.isPictureFile) == true,
-                read: readAhead?.file, reading: readAhead?.reading)
+                read: readAhead?.file, reading: readAhead?.reading, preview: readAhead?.preview)
         }
         showStrip(of: viewer, in: pane)
     }
