@@ -47,6 +47,26 @@
       "ms": 400
     },
     {
+      "step": "command",
+      "id": "switchToOtherPane"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "viewerFilmstrip"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "command",
+      "id": "switchToOtherPane"
+    },
+    {
       "step": "paneSplit",
       "share": 0.28
     },
