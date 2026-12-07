@@ -186,6 +186,12 @@ if [[ -n "${LATEST_ON_GITHUB}" && "${GH_READY}" == 1 ]]; then
         if [[ "${ANSWER}" == true ]]; then LATEST_STATE=draft; else LATEST_STATE=published; fi
     elif grep -iq "release not found" <<<"${ANSWER}"; then
         LATEST_STATE=missing
+        # File Trail's releases, up to 2.3.1, came with the repository's copy as tags; their GitHub releases are in the
+        # old repository, mdemirhan/filetrailnative (docs/decisions.md, "The app is called Browsey"), so they are out.
+        IFS=. read -r last_major last_minor last_patch <<<"${LATEST_ON_GITHUB}"
+        if ((last_major < 2 || (last_major == 2 && (last_minor < 3 || (last_minor == 3 && last_patch <= 1))))); then
+            LATEST_STATE=published
+        fi
     else
         die "gh couldn't tell whether ${LATEST_TAG} is released: ${ANSWER}"
     fi
