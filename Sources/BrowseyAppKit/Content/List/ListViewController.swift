@@ -272,6 +272,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     }
 
     isolated deinit {
+        fitting?.cancel()
         if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
         clockRelease?()
         minuteHold?()
@@ -847,28 +848,53 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     /// A double-click on a separator fits the column to its title and its widest value, every row's and not only those
     /// on screen: their text is measured in the fonts the cells are drawn in.
     private func fitToContent(_ column: DetailColumn) {
-        guard let host, let width = fittedWidth(column) else { return }
-        var saved = host.columnState.widths
-        guard width != saved[column] else { return }
-        saved[column] = width
-        host.columnWidthsChanged(saved)
-        keepDividerInView(column)
+        fit([column], revealing: column)
     }
 
     /// The header's Size All Columns to Fit: every column shown at the width that fits its title and values, in one
     /// change.
     func fitAllColumns() {
         guard let host else { return }
-        var saved = host.columnState.widths
-        for column in host.columnState.columns {
-            if let width = fittedWidth(column) { saved[column] = width }
-        }
-        guard saved != host.columnState.widths else { return }
-        host.columnWidthsChanged(saved)
+        fit(host.columnState.columns, revealing: nil)
     }
 
-    /// The width that shows a column's title and its widest value whole.
-    private func fittedWidth(_ column: DetailColumn) -> Double? {
+    /// The fit under way: a newer one takes its place.
+    private var fitting: Task<Void, Never>?
+
+    /// Fits `columns` to their titles and values, in one change once every one is measured. The values' texts are
+    /// read here, each column's only for what it shows, and measured off the main thread
+    /// (`WidestText`): a large folder has tens of thousands, and measuring them here held the window for a second.
+    /// `revealing`: the column whose divider is kept in view.
+    private func fit(_ columns: [DetailColumn], revealing: DetailColumn?) {
+        let asks = columns.compactMap(fitAsk)
+        guard !asks.isEmpty else { return }
+        fitting?.cancel()
+        fitting = Task { @MainActor [weak self] in
+            let measures = asks.map(\.values)
+            let widest = await BlockingWork.run { measures.map { $0.widest() } }
+            guard !Task.isCancelled, let self, let host = self.host else { return }
+            var saved = host.columnState.widths
+            for (ask, values) in zip(asks, widest) { saved[ask.column] = ask.width(values) }
+            guard saved != host.columnState.widths else { return }
+            host.columnWidthsChanged(saved)
+            if let revealing { self.keepDividerInView(revealing) }
+        }
+    }
+
+    /// A column's fit as it is read on the main thread: its title's width, its values to measure, and the width they
+    /// make.
+    private struct FitAsk {
+        let column: DetailColumn
+        let values: WidestText
+        /// The widest value measured already, here (a tag's dots).
+        let measured: Double
+        let width: (Double) -> Double
+
+        func width(_ widestValue: Double) -> Double { width(max(widestValue, measured)) }
+    }
+
+    /// What a column's fit needs from the main thread.
+    private func fitAsk(_ column: DetailColumn) -> FitAsk? {
         guard let host, let headerCell = header.cell(for: column) else { return nil }
         let layout = layoutMetrics
         let titleFont = ListFonts.header(layout, active: headerCell.active)
@@ -879,21 +905,33 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         }
         let font = column == .permissions ? ListFonts.permissions(layout) : ListFonts.row(layout)
         let now = RelativeClock.shared.relativeNow
-        let widths = zip(entries, keys).map { entry, key -> Double in
-            if column == .tags {
-                return Double(TagsLabel.text(host.tags(for: entry) ?? [], font: font, color: .labelColor).size().width)
+        var texts: [String] = []
+        var measured = 0.0
+        switch column {
+        case .tags:
+            // Dots and names: an attributed text, measured here. A few rows have tags.
+            for entry in entries {
+                guard let tags = host.tags(for: entry), !tags.isEmpty else { continue }
+                measured = max(
+                    measured, Double(TagsLabel.text(tags, font: font, color: .labelColor).size().width))
             }
-            let content = ListCellText.content(
-                column: column, entry: entry, metadata: host.metadata(for: entry.path),
-                folderSize: host.folderSizeEntry(entry.path), now: now,
-                dateTaken: column == .dateTaken ? host.dateTaken(of: entry) : nil)
-            let text = column == .folder ? host.search?.folderLabel(key) ?? "" : content.text
-            return Double((text as NSString).size(withAttributes: [.font: font]).width)
+        case .folder:
+            texts = keys.map { host.search?.folderLabel($0) ?? "" }
+        default:
+            texts = entries.map { entry in
+                ListCellText.text(
+                    column: column, entry: entry, metadata: { host.metadata(for: entry.path) },
+                    folderSize: { host.folderSizeEntry($0) }, now: now,
+                    dateTaken: { host.dateTaken(of: entry) })
+            }
         }
         let extra = column == .name ? layout.iconSize + layout.nameIconGap : 0
-        return DetailsColumns.fitWidth(
-            for: column, headerWidth: headerWidth, valueWidths: widths, valueExtraWidth: extra, layout: layout
-        ) { [search = host.search != nil] in DetailsColumns.clamp($0, column: column, search: search) }
+        let search = host.search != nil
+        return FitAsk(column: column, values: WidestText(texts, font: font), measured: measured) { widest in
+            DetailsColumns.fitWidth(
+                for: column, headerWidth: headerWidth, valueWidths: [widest], valueExtraWidth: extra, layout: layout
+            ) { DetailsColumns.clamp($0, column: column, search: search) }
+        }
     }
 
     /// A column made wider than the pane has room for scrolls the list sideways, so its divider stays in view.

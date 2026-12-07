@@ -42,8 +42,12 @@ enum ListCellText {
     /// row's details are still loading.
     static func date(_ date: Date?, now: Date) -> ListCellContent {
         guard let date else { return ListCellContent(text: "") }
-        return ListCellContent(
-            text: DateText.shared.relative(date, now: now), tooltip: DateText.shared.exactDateTime(date))
+        return ListCellContent(text: dateText(date, now: now), tooltip: DateText.shared.exactDateTime(date))
+    }
+
+    /// A date's text in a cell, without its tooltip.
+    static func dateText(_ date: Date?, now: Date) -> String {
+        date.map { DateText.shared.relative($0, now: now) } ?? ""
     }
 
     /// Whether the date reads in minutes, and so needs the minute clock.
@@ -85,6 +89,29 @@ enum ListCellText {
         case .lastOpened: return date(metadata?.lastOpenedAt, now: now)
         case .dateTaken: return date(dateTaken, now: now)
         case .tags: return Self.tags(tags)
+        }
+    }
+
+    /// A cell's text alone, as `content` gives it, for measuring every row's value of a column: a row's details and a
+    /// folder's size are asked for only where the column shows them, and a date's tooltip isn't made.
+    static func text(
+        column: DetailColumn, entry: DirectoryEntry, metadata: () -> EntryMetadata?,
+        folderSize: (String) -> FolderSizeEntry, now: Date, dateTaken: () -> Date?
+    ) -> String {
+        switch column {
+        case .name: return entry.name
+        case .folder, .tags: return ""
+        case .size:
+            let folder = entry.isFolderSizeEligible ? folderSize(entry.path) : .idle
+            return size(entry: entry, metadata: metadata(), folderSize: folder).text
+        case .kind: return metadata()?.kindLabel ?? ""
+        case .category: return FileCategory.of(kind: entry.kind, fileExtension: entry.fileExtension).title
+        case .permissions: return permissions(entry: entry, metadata: metadata()).text
+        case .modified: return dateText(modifiedAt(entry, metadata()), now: now)
+        case .created: return dateText(createdAt(entry, metadata()), now: now)
+        case .added: return dateText(addedAt(entry, metadata()), now: now)
+        case .lastOpened: return dateText(metadata()?.lastOpenedAt, now: now)
+        case .dateTaken: return dateText(dateTaken(), now: now)
         }
     }
 
