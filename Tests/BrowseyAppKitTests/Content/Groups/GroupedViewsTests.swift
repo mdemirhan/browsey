@@ -242,6 +242,48 @@ extension ExplorerWindowlessTests {
             #expect(icons.itemIndex(at: below) == 0)
         }
 
+        // A grid's titles stay over its items as it scrolls: put back on top when an item comes above them, and left
+        // as they are, not made again, at a step of a scroll that changes nothing of them.
+        @Test func aGridsTitlesStayOverItsItemsAndAreNotMadeAgainAtEachStep() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness, view: .viewAsIcons)
+            tab.window?.setContentSize(NSSize(width: 900, height: 220))
+            let probe = GridProbe(tab: tab)
+            probe.layout()
+            let icons = try #require(probe.icons)
+            let grid = icons.collection
+            func headers() -> [GroupHeaderView] { grid.subviews.compactMap { $0 as? GroupHeaderView } }
+            func headersOnTop() -> Bool {
+                guard let lowest = grid.subviews.firstIndex(where: { $0 is GroupHeaderView }) else { return false }
+                return grid.subviews[lowest...].allSatisfy { $0 is GroupHeaderView }
+            }
+            icons.placeGroupHeaders()
+            #expect(!headers().isEmpty && headersOnTop())
+            // An item made above the titles, as the view adds the items it makes as it scrolls.
+            let above = NSView(frame: NSRect(x: 0, y: 0, width: 10, height: 10))
+            grid.addSubview(above, positioned: .above, relativeTo: nil)
+            #expect(!headersOnTop())
+            icons.placeGroupHeaders()
+            #expect(headersOnTop())
+            above.removeFromSuperview()
+            // A step that changes nothing of the titles leaves them as they are: not made again (their text is the
+            // same one), not moved and not put back on top.
+            let titles = headers().map(\.titleText)
+            let frames = headers().map(\.frame)
+            let order = grid.subviews.map(ObjectIdentifier.init)
+            icons.placeGroupHeaders()
+            #expect(zip(headers(), titles).allSatisfy { $0.titleText === $1 })
+            #expect(headers().map(\.frame) == frames)
+            #expect(grid.subviews.map(ObjectIdentifier.init) == order)
+            // Another theme is a change: they are made again in it.
+            let header = try #require(headers().first)
+            let now = AppearanceModel.shared.theme
+            let other = Theme(appearance: now.appearance == .dark ? .light : .dark, accentHex: now.accentHex)
+            let group = try #require(tab.content.groups.first)
+            header.configure(group, style: .grid, theme: other)
+            #expect(header.titleText !== titles.first)
+        }
+
         // The Compact List: the groups one after another down a column, each under its title, going on in the next
         // column only when there is no room left; a column that goes on with a group starts with its title again.
         @Test func theCompactListGroupsFollowOneAnotherDownTheColumns() async throws {

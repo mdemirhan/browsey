@@ -1,6 +1,6 @@
 // The frame times of scrolling, measured on demand by scripts/frame-times.sh: a real window on a folder of 3,000 files,
-// each view scrolled at its default size and at its largest, the main thread's time over each frame measured as the
-// scenario's `scroll` step measures it
+// each view scrolled at its default size and at its largest, and grouped by Kind at its default size, the main thread's
+// time over each frame measured as the scenario's `scroll` step measures it
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
@@ -47,6 +47,8 @@ struct FrameTimeGUITests {
         var command: AppCommand
         /// The icon size or the column width; nil for the List, which has none.
         var value: Double?
+        /// The groups shown, by Kind: a header held at the top over the items scrolling under it, and others passing.
+        var grouped = false
     }
 
     private static let setups = [
@@ -55,6 +57,9 @@ struct FrameTimeGUITests {
         Setup(view: "icons", size: "largest", command: .viewAsIcons, value: 128),
         Setup(view: "compact", size: "default", command: .viewAsList, value: 292),
         Setup(view: "compact", size: "largest", command: .viewAsList, value: 600),
+        Setup(view: "list", size: "grouped", command: .viewAsDetails, value: nil, grouped: true),
+        Setup(view: "icons", size: "grouped", command: .viewAsIcons, value: 64, grouped: true),
+        Setup(view: "compact", size: "grouped", command: .viewAsList, value: 292, grouped: true),
     ]
 
     private func waitUntil(_ condition: () -> Bool) async -> Bool {
@@ -87,6 +92,7 @@ struct FrameTimeGUITests {
         var timings: [FrameTiming] = []
         for setup in Self.setups {
             tab.perform(setup.command)
+            tab.perform(setup.grouped ? .groupByKind : .groupByNone)
             if let value = setup.value {
                 if setup.view == "icons" {
                     tab.content.iconSizeChanged(value, save: false)

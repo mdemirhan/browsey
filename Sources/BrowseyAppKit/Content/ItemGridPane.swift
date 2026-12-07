@@ -259,10 +259,22 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
             header.configure(
                 groups[place.group], style: .grid, theme: host.theme, over: itemsBackground,
                 continued: place.continued)
-            header.frame = pinned(place.frame, until: end, in: clip, header: header)
-            // Over the items that scroll under it.
-            collection.addSubview(header, positioned: .above, relativeTo: nil)
+            // Set only when it moved: setting a view's frame marks it to be drawn again.
+            let frame = pinned(place.frame, until: end, in: clip, header: header)
+            if header.frame != frame { header.frame = frame }
         }
+        // Over the items that scroll under them: put back on top only when an item came above one (the view adds the
+        // items it makes as it scrolls on top), not at every step of a scroll.
+        if !headersAreOnTop {
+            for header in headerViews { collection.addSubview(header, positioned: .above, relativeTo: nil) }
+        }
+    }
+
+    /// Whether nothing but the headers, and the drag-to-select box, is above any header.
+    private var headersAreOnTop: Bool {
+        let subviews = collection.subviews
+        guard let lowest = subviews.firstIndex(where: { $0 is GroupHeaderView }) else { return headerViews.isEmpty }
+        return subviews[lowest...].allSatisfy { $0 is GroupHeaderView || $0 is MarqueeBoxView }
     }
 
     // MARK: Pane

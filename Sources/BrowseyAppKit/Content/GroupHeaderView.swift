@@ -42,6 +42,17 @@ final class GroupHeaderView: NSView {
     private var style = Style.grid
     private var lineColor = NSColor.separatorColor
     private var backgroundColor = NSColor.clear
+    /// What the header was last given: given the same again, as a grid gives each header on screen at every step of a
+    /// scroll, nothing is made or drawn again.
+    private var shownAs: Configuration?
+
+    private struct Configuration: Equatable {
+        var group: ShownGroup
+        var style: Style
+        var theme: Theme
+        var background: PictureBackground
+        var continued: Bool
+    }
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -58,8 +69,9 @@ final class GroupHeaderView: NSView {
 
     // A row or a pane gives its header its width after making it: the title is drawn again at the new width.
     override func setFrameSize(_ newSize: NSSize) {
+        let changed = newSize != frame.size
         super.setFrameSize(newSize)
-        needsDisplay = true
+        if changed { needsDisplay = true }
     }
 
     /// `background` is what the header is over: a grid's header, held at the top over the items scrolling under it, is
@@ -69,6 +81,10 @@ final class GroupHeaderView: NSView {
         _ shown: ShownGroup, style: Style, theme: Theme, over background: PictureBackground = .window,
         continued: Bool = false
     ) {
+        let configuration = Configuration(
+            group: shown, style: style, theme: theme, background: background, continued: continued)
+        guard configuration != shownAs else { return }
+        shownAs = configuration
         self.style = style
         let palette = theme.palette
         title = shown.group.title
@@ -88,23 +104,28 @@ final class GroupHeaderView: NSView {
         toolTip = shown.group.detail
         setAccessibilityLabel(
             [shown.group.title, shown.group.detail, count].compactMap { $0 }.joined(separator: ", "))
+        titleText = Self.titleText(title, font: titleFont, color: drawnColor)
+        titleSize = titleText.size()
         needsLayout = true
         needsDisplay = true
     }
 
-    /// The title as it is drawn: one line, cut short with an ellipsis only where there is no room.
-    var titleText: NSAttributedString {
+    /// The title as it is drawn: one line, cut short with an ellipsis only where there is no room. Made as the header
+    /// is given its group, not at each draw.
+    private(set) var titleText = NSAttributedString()
+    /// Its size on one line.
+    private var titleSize = NSSize.zero
+
+    private static func titleText(_ title: String, font: NSFont, color: NSColor) -> NSAttributedString {
         let paragraph = NSMutableParagraphStyle()
         paragraph.lineBreakMode = .byTruncatingTail
         return NSAttributedString(
-            string: title,
-            attributes: [.font: titleFont, .foregroundColor: drawnColor, .paragraphStyle: paragraph])
+            string: title, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
     }
 
     /// Where the title is drawn.
     var titleFrame: NSRect {
-        let text = titleText
-        let height = ceil(text.size().height)
+        let height = ceil(titleSize.height)
         // A grid's title sits above its hairline; a row's in its middle.
         let y = style == .grid ? bounds.height - height - 6 : spaceAbove + (bounds.height - spaceAbove - height) / 2
         return NSRect(x: leadingInset + 2, y: y, width: max(0, bounds.width - leadingInset - 12), height: height)
@@ -128,7 +149,7 @@ final class GroupHeaderView: NSView {
         // The count after the title, a step fainter, where there is room for it.
         guard let count else { return }
         let gap: CGFloat = 8
-        let titleWidth = ceil(titleText.size().width)
+        let titleWidth = ceil(titleSize.width)
         let counted = NSAttributedString(
             string: count,
             attributes: [

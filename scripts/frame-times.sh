@@ -2,7 +2,8 @@
 # Usage: scripts/frame-times.sh [--out <file>] [--against <file>]
 #
 # Measures the frame times of scrolling on demand: FrameTimeGUITests puts a window on a folder of 3,000 files on screen
-# and scrolls the List, the Icons view and the Compact List, each at its default size and at its largest, three times.
+# and scrolls the List, the Icons view and the Compact List, each at its default size and at its largest, and each
+# grouped by Kind at its default size, three times.
 # It runs behind the test lock, needs the fixture trees (bun tools/fixtures/generate.ts) and jq, and writes the numbers
 # to --out (build/frame-timings.json by default).
 #
