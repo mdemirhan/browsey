@@ -343,7 +343,7 @@ struct OwnXMPReadsTests {
         #expect(counter.reads.count == 2)
     }
 
-    // A picture read again after its file changed keeps its one place among those kept: past the limit, as many go as
+    // A picture read again after its file changed keeps its one place among those kept: past the limit, one goes, as
     // if it had been read once.
     @Test func aPictureReadAgainKeepsItsOnePlace() {
         let counter = Counter()
@@ -355,24 +355,27 @@ struct OwnXMPReadsTests {
         for (index, path) in paths.enumerated().dropFirst() {
             _ = reads.fields(path, stamp: OwnXMPReads.Stamp(device: 1, inode: UInt64(index)))
         }
-        // Five past four: down to three, the two first kept going.
-        #expect(paths.map(reads.isKept) == [false, false, true, true, true])
+        // Five past four: the least recently asked for goes.
+        #expect(paths.map(reads.isKept) == [false, true, true, true, true])
         #expect(counter.reads.count == 7)
     }
 
-    // Past the limit the oldest quarter of the pictures kept is let go, and one let go is read again when asked.
-    @Test func theOldestQuarterIsLetGoPastTheLimit() {
+    // Past the limit the picture least recently asked for is let go, not the one kept first: a picture asked for again
+    // (the viewer stepping back and forth among a few) stays, and one let go is read again when asked.
+    @Test func theLeastRecentlyAskedForIsLetGoPastTheLimit() {
         let counter = Counter()
         let reads = standIn(counter, limit: 8)
         let paths = (0..<9).map { "/disk/IMG_\($0).ARW" }
-        for (index, path) in paths.enumerated() {
-            _ = reads.fields(path, stamp: OwnXMPReads.Stamp(device: 1, inode: UInt64(index)))
-        }
-        // Nine past eight: down to six, the three first kept going.
-        #expect(paths.map(reads.isKept) == [false, false, false, true, true, true, true, true, true])
-        _ = reads.fields(paths[0], stamp: OwnXMPReads.Stamp(device: 1, inode: 0))
-        _ = reads.fields(paths[8], stamp: OwnXMPReads.Stamp(device: 1, inode: 8))
-        #expect(counter.reads.count == 10 && counter.reads.last == paths[0])
+        let stamp = { (index: Int) in OwnXMPReads.Stamp(device: 1, inode: UInt64(index)) }
+        for (index, path) in paths.enumerated().prefix(8) { _ = reads.fields(path, stamp: stamp(index)) }
+        // The first kept is asked for again before the ninth comes: the second goes in its place.
+        _ = reads.fields(paths[0], stamp: stamp(0))
+        _ = reads.fields(paths[8], stamp: stamp(8))
+        #expect(paths.map(reads.isKept) == [true, false, true, true, true, true, true, true, true])
+        #expect(counter.reads.count == 9)
+        _ = reads.fields(paths[1], stamp: stamp(1))
+        #expect(counter.reads.count == 10 && counter.reads.last == paths[1])
+        #expect(!reads.isKept(paths[2]))
     }
 
     // The turn of a RAW a sidecar turns reads the RAW's own XMP once, however often it is asked (the Icons view asks

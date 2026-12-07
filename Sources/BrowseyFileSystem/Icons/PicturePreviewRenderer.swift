@@ -120,13 +120,16 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         let space = Space(space: colorSpace())
         let turnOf = self.turn
         // The file, and a sidecar that turns it, are read outside Swift's shared pool, as their disk may have stopped
-        // answering.
-        let (found, turn) = await BlockingWork.run { () -> (Found, UInt8?) in
-            let turn = turnOf?(path)
-            return (
-                Self.found(path, inCloudOnly: inCloudOnly, cache: cache, bucket: bucket, turn: turn, space: space), turn
-            )
-        }
+        // answering; not at all when the picture is no longer wanted by its turn.
+        guard
+            let (found, turn) = await BlockingWork.runUnlessCancelled({ () -> (Found, UInt8?) in
+                let turn = turnOf?(path)
+                return (
+                    Self.found(path, inCloudOnly: inCloudOnly, cache: cache, bucket: bucket, turn: turn, space: space),
+                    turn
+                )
+            })
+        else { return nil }
         let url: URL
         let source: PreviewDiskCache.Source?
         switch found {
@@ -137,9 +140,10 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         guard !Task.isCancelled else { return nil }
         // What the file holds of itself is read at once; its image, which takes hundreds of megabytes and every core
         // for a while for a large one, two at most at once.
-        var made = await BlockingWork.run {
-            reader.embedded(url, side, turn).flatMap { Self.kept($0, in: space.space) }
-        }
+        var made =
+            await BlockingWork.runUnlessCancelled {
+                reader.embedded(url, side, turn).flatMap { Self.kept($0, in: space.space) }
+            } ?? nil
         if made == nil, !Task.isCancelled {
             made = await QuickLookThumbnailRenderer.decodes.run {
                 reader.decoded(url, side, turn).flatMap { Self.kept($0, in: space.space) }

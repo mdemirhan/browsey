@@ -44,7 +44,8 @@ final class DecodeGate: Sendable {
         guard let id = await enter() else { return nil }
         let stall = DispatchWorkItem { [self] in giveUpPlace(of: id) }
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + stallAfter, execute: stall)
-        let result = await BlockingWork.run { work() }
+        // Cancelled while it waits for a thread, it isn't begun either.
+        let result = await BlockingWork.runUnlessCancelled { work() } ?? nil
         stall.cancel()
         finished(id)
         return result

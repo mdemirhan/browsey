@@ -133,9 +133,12 @@ public enum XMPLookup {
         var fields: XMPFields?
     }
 
-    /// The sidecars read, by path: a thousand at most, the oldest let go first.
-    private static let kept = OSAllocatedUnfairLock(initialState: (byPath: [DiskPath: Kept](), order: [DiskPath]()))
+    /// The sidecars read, by path: a thousand at most, the least recently asked for let go first.
+    private static let kept = OSAllocatedUnfairLock(uncheckedState: LRUCache<DiskPath, Kept>(capacity: keptLimit))
     static let keptLimit = 1000
+
+    /// Whether what the sidecar at `path` says is kept, for a test.
+    static func isSidecarKept(_ path: String) -> Bool { kept.withLock { $0.contains(DiskPath(path)) } }
 
     /// What the sidecar at `path` says, read again only when its time or size changed. One in iCloud only says nothing
     /// for now, which isn't kept: downloaded, it keeps its time and size.
@@ -145,19 +148,15 @@ public enum XMPLookup {
         let (seconds, nanoseconds, size) = (info.st_mtimespec.tv_sec, info.st_mtimespec.tv_nsec, Int64(info.st_size))
         // By the path's bytes: two spellings of one name are two sidecars on a disk that keeps both.
         let key = DiskPath(path)
-        if let known = kept.withLock({ $0.byPath[key] }), known.modifiedSeconds == seconds,
+        if let known = kept.withLock({ $0.read(key) }), known.modifiedSeconds == seconds,
             known.modifiedNanoseconds == nanoseconds, known.size == size
         {
             return known.fields
         }
         let fields = XMPReader.sidecar(at: path)
-        kept.withLock { state in
-            if state.byPath[key] == nil { state.order.append(key) }
-            state.byPath[key] = Kept(
-                modifiedSeconds: seconds, modifiedNanoseconds: nanoseconds, size: size, fields: fields)
-            while state.order.count > keptLimit {
-                state.byPath[state.order.removeFirst()] = nil
-            }
+        kept.withLock {
+            _ = $0.write(
+                Kept(modifiedSeconds: seconds, modifiedNanoseconds: nanoseconds, size: size, fields: fields), for: key)
         }
         return fields
     }

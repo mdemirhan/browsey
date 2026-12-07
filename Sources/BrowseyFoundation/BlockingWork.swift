@@ -14,6 +14,10 @@ import os
 /// What may wait behind the rest (`.utility`: the details and tags of the rows on screen) has a smaller share of its
 /// own, so that a folder of thousands on such a disk can't keep a listing or a clipboard read from starting. The work
 /// is handed over once, whole, so a long walk pays one hop.
+///
+/// Work whose answer is wanted only while its task is (a preview of a row that may be scrolled past) goes through
+/// `runUnlessCancelled`: cancelled while it waits its turn, it is never begun, the caller has its nil at once, and its
+/// place in line goes to the next.
 public enum BlockingWork {
     /// `qos` is the priority the work runs at: `.utility` for what may wait behind the rest.
     public static func run<T: Sendable, Failure: Error>(
@@ -26,6 +30,107 @@ public enum BlockingWork {
             }
         }
         return try result.get()
+    }
+
+    /// `run`, unless the task is cancelled before the work begins: then the work is never begun and the answer is nil,
+    /// given at once, while the work waits its turn or before it asks. Work begun runs to its end, cancelled or not, and
+    /// gives its answer.
+    public static func runUnlessCancelled<T: Sendable, Failure: Error>(
+        qos: DispatchQoS.QoSClass = .userInitiated, _ work: @escaping @Sendable () throws(Failure) -> T
+    ) async throws(Failure) -> T? {
+        try await runUnlessCancelled(in: lane(for: qos), qos: qos, work)
+    }
+
+    /// `runUnlessCancelled` in `lane`: the app's, or a test's own.
+    static func runUnlessCancelled<T: Sendable, Failure: Error>(
+        in lane: Lane, qos: DispatchQoS.QoSClass, _ work: @escaping @Sendable () throws(Failure) -> T
+    ) async throws(Failure) -> T? {
+        let ticket = Ticket<Result<T, Failure>?>()
+        let result: Result<T, Failure>? = await withTaskCancellationHandler {
+            await withCheckedContinuation { continuation in
+                guard ticket.wait(continuation) else {
+                    continuation.resume(returning: nil)
+                    return
+                }
+                lane.run(qos: qos, skip: { ticket.isCancelled() }) {
+                    guard let waiting = ticket.begin() else { return }
+                    waiting.resume(returning: Result { () throws(Failure) -> T in try work() })
+                }
+            }
+        } onCancel: {
+            ticket.cancel()?.resume(returning: nil)
+        }
+        return try result?.get()
+    }
+
+    /// A piece of work's place in line: waiting for its turn (holding its caller's continuation), begun, or cancelled.
+    /// Exactly one of beginning and cancelling takes the continuation.
+    private final class Ticket<Answer: Sendable>: Sendable {
+        private enum State {
+            case waiting(CheckedContinuation<Answer, Never>?)
+            case begun
+            case cancelled
+        }
+        private let state = OSAllocatedUnfairLock<State>(uncheckedState: .waiting(nil))
+
+        /// Holds the caller's continuation until the work begins; false when it was cancelled already.
+        func wait(_ continuation: CheckedContinuation<Answer, Never>) -> Bool {
+            state.withLock { state in
+                guard case .waiting = state else { return false }
+                state = .waiting(continuation)
+                return true
+            }
+        }
+
+        /// The work's turn came: the caller's continuation, unless it was cancelled first.
+        func begin() -> CheckedContinuation<Answer, Never>? {
+            state.withLock { state in
+                guard case .waiting(let continuation) = state else { return nil }
+                state = .begun
+                return continuation
+            }
+        }
+
+        /// Cancelled: the caller's continuation, when the work hasn't begun and the caller waits.
+        func cancel() -> CheckedContinuation<Answer, Never>? {
+            state.withLock { state in
+                guard case .waiting(let continuation) = state else { return nil }
+                state = .cancelled
+                return continuation
+            }
+        }
+
+        /// Whether it was cancelled before it began: the lane passes it over without a thread.
+        func isCancelled() -> Bool {
+            state.withLock { state in
+                if case .cancelled = state { return true }
+                return false
+            }
+        }
+    }
+
+    /// Runs `body` on up to `width` threads at once, for work already running here (inside `run`) that would go faster
+    /// spread out, such as reading many small files' headers: the thread it is called on, and as many more as the
+    /// priority's lane has free places now, each counted as a piece of work of its own until `body` ends everywhere. A
+    /// full lane, or one with work waiting, lends none, and `body` runs on the calling thread alone. `body` is called
+    /// once for each thread with its number and how many there are.
+    public static func widened(
+        to width: Int, qos: DispatchQoS.QoSClass = .userInitiated,
+        _ body: @Sendable (_ worker: Int, _ workers: Int) -> Void
+    ) {
+        widened(in: lane(for: qos), to: width, body)
+    }
+
+    /// `widened` in `lane`: the app's, or a test's own.
+    static func widened(in lane: Lane, to width: Int, _ body: @Sendable (_ worker: Int, _ workers: Int) -> Void) {
+        let lent = lane.lend(upTo: width - 1)
+        defer { lane.takeBack(lent) }
+        let workers = 1 + lent
+        if workers == 1 {
+            body(0, 1)
+        } else {
+            DispatchQueue.concurrentPerform(iterations: workers) { body($0, workers) }
+        }
     }
 
     /// How many pieces of work of the priority run at once.
@@ -52,11 +157,17 @@ public enum BlockingWork {
 
     /// Runs up to `limit` pieces of work at once, each on a thread of a global queue; the others wait in the order
     /// they came, holding no thread.
-    private final class Lane: Sendable {
+    final class Lane: Sendable {
         let limit: Int
+        private struct Waiting {
+            let qos: DispatchQoS.QoSClass
+            /// Whether the work is no longer wanted, so its turn goes to the next without a thread.
+            let skip: (@Sendable () -> Bool)?
+            let work: @Sendable () -> Void
+        }
         private struct State {
             var running = 0
-            var waiting: [(qos: DispatchQoS.QoSClass, work: @Sendable () -> Void)] = []
+            var waiting: [Waiting] = []
             var next = 0
         }
         private let state = OSAllocatedUnfairLock(initialState: State())
@@ -69,13 +180,15 @@ public enum BlockingWork {
             state.withLock { ($0.running, $0.waiting.count - $0.next) }
         }
 
-        func run(qos: DispatchQoS.QoSClass, _ work: @escaping @Sendable () -> Void) {
+        func run(
+            qos: DispatchQoS.QoSClass, skip: (@Sendable () -> Bool)? = nil, _ work: @escaping @Sendable () -> Void
+        ) {
             let starts = state.withLock { state -> Bool in
                 if state.running < limit {
                     state.running += 1
                     return true
                 }
-                state.waiting.append((qos, work))
+                state.waiting.append(Waiting(qos: qos, skip: skip, work: work))
                 return false
             }
             if starts { start(qos: qos, work) }
@@ -88,9 +201,28 @@ public enum BlockingWork {
             }
         }
 
-        /// One ended: the first of those waiting takes its place.
+        /// Takes up to `count` free places for work already running, without waiting: none while work waits its turn.
+        func lend(upTo count: Int) -> Int {
+            guard count > 0 else { return 0 }
+            return state.withLock { state in
+                guard state.next >= state.waiting.count else { return 0 }
+                let lent = min(count, max(0, limit - state.running))
+                state.running += lent
+                return lent
+            }
+        }
+
+        /// Gives back places `lend` took: each goes to the next waiting, as when a piece of work ends.
+        func takeBack(_ count: Int) {
+            for _ in 0..<count { finished() }
+        }
+
+        /// One ended: the first of those waiting still wanted takes its place; those no longer wanted are passed over.
         private func finished() {
-            let next = state.withLock { state -> (qos: DispatchQoS.QoSClass, work: @Sendable () -> Void)? in
+            let next = state.withLock { state -> Waiting? in
+                while state.next < state.waiting.count, state.waiting[state.next].skip?() == true {
+                    state.next += 1
+                }
                 guard state.next < state.waiting.count else {
                     state.running -= 1
                     state.waiting.removeAll(keepingCapacity: false)

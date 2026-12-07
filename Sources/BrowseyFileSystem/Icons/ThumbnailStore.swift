@@ -457,7 +457,10 @@ public final class ThumbnailStore {
         started(load, path: key)
         load.job = queue.add(ahead: ahead) { [weak self] in
             // An alias's original, as the disk spells it; the alias itself when the original can't be found.
-            let source = followsAlias ? await BlockingWork.run { Links.original(of: path) } ?? path : path
+            // Scrolled past while it waits its turn, nothing is read, and the provider answers nothing at once.
+            let source =
+                followsAlias
+                ? (await BlockingWork.runUnlessCancelled { Links.original(of: path) } ?? nil) ?? path : path
             let response = await provider.response(
                 path: source, size: wanted, knownVersion: knownVersion)
             guard let self else { return }

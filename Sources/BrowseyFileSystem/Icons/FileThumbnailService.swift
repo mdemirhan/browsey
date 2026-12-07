@@ -185,7 +185,8 @@ public struct FileThumbnailService: ThumbnailProviding {
 
     public func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
         let version = self.version
-        guard let version = await BlockingWork.run({ version(path) }) else {
+        // A row scrolled past while its read waits its turn reads nothing: its answer is dropped anyway.
+        guard let version = await BlockingWork.runUnlessCancelled({ version(path) }) ?? nil else {
             return ThumbnailResponse(version: nil, unchanged: false, picture: nil)
         }
         if knownVersion == version {
@@ -280,15 +281,18 @@ public struct QuickLookThumbnailRenderer: ThumbnailRendering {
         // The file is read outside Swift's shared pool, as its disk may have stopped answering; Quick Look answers in
         // its own time. A file in iCloud only isn't read by ImageIO, which would download it: Quick Look has the
         // system's preview of it.
-        let (url, showsPicture, readsImage) = await BlockingWork.run {
-            let url = DiskPath(path).fileURL()
-            let (showsPicture, isImage) = Self.pictureKind(url)
-            return (url, showsPicture, isImage && !Self.isInCloudOnly(path))
-        }
+        // Scrolled past while it waits its turn, it reads nothing.
+        guard
+            let (url, showsPicture, readsImage) = await BlockingWork.runUnlessCancelled({
+                let url = DiskPath(path).fileURL()
+                let (showsPicture, isImage) = Self.pictureKind(url)
+                return (url, showsPicture, isImage && !Self.isInCloudOnly(path))
+            })
+        else { return nil }
         let image = await Self.picture(
             side: side, showsPicture: showsPicture, readsImage: readsImage,
             limits: (pictures: Self.pictureLimits, icons: Self.iconLimits),
-            imagePixels: { await BlockingWork.run { Self.imagePixels(url, side: side) } },
+            imagePixels: { await BlockingWork.runUnlessCancelled { Self.imagePixels(url, side: side) } ?? nil },
             request: { await Self.quickLookImage(url, side: $0, iconMode: $1) },
             decode: { await Self.decodes.run { Self.decodedImage(url, side: side) } })
         guard let image, !Task.isCancelled, let kept = Self.eightBitImage(image) else { return nil }

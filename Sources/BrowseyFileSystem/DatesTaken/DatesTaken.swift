@@ -49,14 +49,15 @@ public enum DatesTaken {
 
     /// Reads the dates taken of `paths` (the photos among them) a few at a time, into those kept, so a listing sorted or
     /// grouped by Date Taken then finds each one known: one file after another, 10,000 JPEGs took about 8 s before the
-    /// list came; the disk answers several reads at once nearly as fast as one.
+    /// list came; the disk answers several reads at once nearly as fast as one. Called from work that runs as
+    /// `BlockingWork`, whose places the threads beyond the caller's are counted against (`widened`), so a disk that
+    /// stops answering holds no more threads than the lane allows.
     public static func readAhead(_ paths: [String]) {
         let photos = paths.filter {
             PreviewFacts.kind(ofExtension: String(NodePath.extname($0).dropFirst())) == .picture
         }
         guard photos.count > 1 else { return }
-        let workers = min(readAheadAtOnce, photos.count)
-        DispatchQueue.concurrentPerform(iterations: workers) { worker in
+        BlockingWork.widened(to: min(readAheadAtOnce, photos.count)) { worker, workers in
             for index in stride(from: worker, to: photos.count, by: workers) { _ = takenMilliseconds(photos[index]) }
         }
     }

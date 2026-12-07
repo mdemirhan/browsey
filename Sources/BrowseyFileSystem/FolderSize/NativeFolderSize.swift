@@ -86,23 +86,14 @@ private func notifyFolderWalk(_ context: UnsafeMutableRawPointer?) {
     Unmanaged<FolderWalkNotifier>.fromOpaque(context).takeUnretainedValue().notify()
 }
 
-/// One walk of the C walker.
-@MainActor
-private final class FolderWalk {
-
-    private nonisolated(unsafe) let walk: OpaquePointer
-    private let path: String
-    private let background: Bool
-    private let signals: AsyncStream<Void>
-    private let signalContinuation: AsyncStream<Void>.Continuation
+/// The C walk and what it calls, freed only once nothing holds them: the thread that runs the walk holds them until the
+/// run returns, its threads ended, so a walk let go of while it runs (its task cancelled) is freed by that thread then,
+/// never under its threads; nothing waits for it.
+private final class FolderWalkHandle: @unchecked Sendable {
+    let walk: OpaquePointer
     private let notifier: Unmanaged<FolderWalkNotifier>
 
-    init?(path: String, background: Bool) {
-        self.path = path
-        self.background = background
-        let (signals, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
-        self.signals = signals
-        signalContinuation = continuation
+    init?(path: String, background: Bool, continuation: AsyncStream<Void>.Continuation) {
         let notifier = Unmanaged.passRetained(FolderWalkNotifier(continuation))
         let created = browsey_folder_walk_create(path, background ? 1 : 0, notifyFolderWalk, notifier.toOpaque())
         guard let created else {
@@ -121,6 +112,44 @@ private final class FolderWalk {
     /// Safe from any thread, before or during the run.
     func cancel() {
         browsey_folder_walk_cancel(walk)
+    }
+}
+
+/// Whether the C walk's run has returned, its threads ended: only then may its result and what it finished be read.
+private final class FolderWalkEnd: Sendable {
+    private let ended = OSAllocatedUnfairLock(initialState: false)
+
+    func end() { ended.withLock { $0 = true } }
+
+    var hasEnded: Bool { ended.withLock { $0 } }
+}
+
+/// One walk of the C walker.
+@MainActor
+private final class FolderWalk {
+    private let handle: FolderWalkHandle
+    private let path: String
+    private let background: Bool
+    private let signals: AsyncStream<Void>
+    private let signalContinuation: AsyncStream<Void>.Continuation
+
+    init?(path: String, background: Bool) {
+        self.path = path
+        self.background = background
+        let (signals, continuation) = AsyncStream.makeStream(of: Void.self, bufferingPolicy: .bufferingNewest(1))
+        self.signals = signals
+        signalContinuation = continuation
+        guard let handle = FolderWalkHandle(path: path, background: background, continuation: continuation) else {
+            return nil
+        }
+        self.handle = handle
+    }
+
+    private var walk: OpaquePointer { handle.walk }
+
+    /// Safe from any thread, before or during the run.
+    func cancel() {
+        handle.cancel()
     }
 
     private func takeFinished() -> [FinishedFolders.Folder] {
@@ -141,20 +170,32 @@ private final class FolderWalk {
         return folders
     }
 
+    /// Runs the walk. Its task cancelled, the walk is told to stop and this returns at once, cancelled, touching
+    /// nothing of the walk again: the thread running it frees it once its threads have ended.
     func run(onFinished: @MainActor (FinishedFolders) -> Void) async throws -> FolderSizeResult {
         let walk = walk
         let finish = signalContinuation
-        nonisolated(unsafe) let pointer = walk
+        let end = FolderWalkEnd()
+        // The run holds the walk until it returns, so nothing it uses is freed under it.
+        let handle = handle
         DispatchQueue.global(qos: background ? .utility : .userInitiated).async {
-            browsey_folder_walk_run(pointer)
+            browsey_folder_walk_run(handle.walk)
+            end.end()
             finish.finish()
         }
-        for await _ in signals {
-            let dirs = takeFinished()
-            if !dirs.isEmpty {
-                onFinished(FinishedFolders(dev: browsey_folder_walk_dev(walk), dirs: dirs))
+        await withTaskCancellationHandler {
+            // Ends when the walk does, or at once when the task is cancelled.
+            for await _ in signals {
+                let dirs = takeFinished()
+                if !dirs.isEmpty {
+                    onFinished(FinishedFolders(dev: browsey_folder_walk_dev(walk), dirs: dirs))
+                }
             }
+        } onCancel: {
+            handle.cancel()
         }
+        // Ended by the task's cancel while the walk still runs: its result isn't read, nor what it finished.
+        guard end.hasEnded else { throw FolderSizeError.cancelled }
         let result = browsey_folder_walk_get_result(walk)
         let dev = result.dev
         // Folders finished and not taken yet: every one was finished before the walk stopped, so each is whole

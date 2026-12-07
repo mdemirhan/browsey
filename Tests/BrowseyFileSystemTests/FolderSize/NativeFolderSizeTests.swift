@@ -160,6 +160,38 @@ extension RealWalks {
             }
         }
 
+        // Cancelling the walk's task tells the walk to stop and ends its stream at once, without waiting for the walk's
+        // threads, which free the walk themselves when they end: walks cancelled at every moment, many still running
+        // after their task ended, each end cancelled or whole, and the walker starts the next at once. (Run with Address
+        // Sanitizer, a walk freed under its threads is a use after free.)
+        @Test func cancellingTheWalksTaskEndsItWithoutWaitingForItsThreads() async throws {
+            try await withTemporaryDirectory(prefix: "native-fs-test") { directory in
+                for folder in 0..<40 {
+                    try makeFolder(directory.path + "/f\(folder)/inner")
+                    for file in 0..<40 { try write(directory.path + "/f\(folder)/inner/\(file).txt", 10) }
+                }
+                let native = NativeFolderSize()
+                let whole = try await native.getFolderSize(directory.path, background: false) { _ in }.value
+                var cancelled = 0
+                for round in 0..<200 {
+                    let walk = native.getFolderSize(directory.path, background: false) { _ in }
+                    // Cancelled at once, or after a few turns of the walk.
+                    for _ in 0..<(round % 9) { await Task.yield() }
+                    walk.cancel()
+                    do {
+                        let result = try await walk.value
+                        #expect(result.fileCount == whole.fileCount)
+                    } catch let error as FolderSizeError {
+                        #expect(error.errnum == ECANCELED)
+                        cancelled += 1
+                    }
+                }
+                #expect(cancelled > 0)
+                let after = try await native.getFolderSize(directory.path, background: false) { _ in }.value
+                #expect(after.fileCount == whole.fileCount)
+            }
+        }
+
         @Test func handlesNonExistentPaths() async {
             let error = await #expect(throws: FolderSizeError.self) {
                 try await measure(NativeFolderSize(), "/nonexistent/path/xyz")

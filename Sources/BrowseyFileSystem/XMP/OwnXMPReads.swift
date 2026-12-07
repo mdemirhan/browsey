@@ -48,23 +48,23 @@ final class OwnXMPReads: Sendable {
     /// The one the app reads through.
     static let shared = OwnXMPReads()
 
-    /// The most pictures kept: the first quarter kept is let go past it. A picture's XMP is a few hundred bytes.
+    /// The most pictures kept, the least recently asked for let go first. A picture's XMP is a few hundred bytes.
     let limit: Int
     private let read: @Sendable (String) -> Read
 
     private struct Kept {
-        var byPath: [DiskPath: (stamp: Stamp, fields: XMPFields?)] = [:]
-        /// The paths in the order they were first kept.
-        var order: [DiskPath] = []
+        var stamp: Stamp
+        var fields: XMPFields?
     }
 
-    private let kept = OSAllocatedUnfairLock(initialState: Kept())
+    private let kept: OSAllocatedUnfairLock<LRUCache<DiskPath, Kept>>
     /// A lock for each disk read from, by its device number, held while one of its RAWs is read.
     private let disks = OSAllocatedUnfairLock(initialState: [UInt64: NSLock]())
 
     init(limit: Int = 10_000, read: @escaping @Sendable (String) -> Read = OwnXMPReads.header) {
         self.limit = max(limit, 1)
         self.read = read
+        kept = OSAllocatedUnfairLock(uncheckedState: LRUCache(capacity: self.limit))
     }
 
     /// The own XMP of the picture at `path`; nil where it has none, can't be read, or is in iCloud only (reading it
@@ -119,24 +119,14 @@ final class OwnXMPReads: Sendable {
     /// What is kept of the picture at `key` while its file is as `stamp` says: `.some(nil)` for a picture kept with no
     /// XMP, nil for one not kept.
     private func known(_ key: DiskPath, stamp: Stamp) -> XMPFields?? {
-        kept.withLock { state in
-            guard let known = state.byPath[key], known.stamp == stamp else { return nil }
+        kept.withLock { kept in
+            guard let known = kept.read(key), known.stamp == stamp else { return nil }
             return .some(known.fields)
         }
     }
 
     private func keep(_ fields: XMPFields?, key: DiskPath, stamp: Stamp) {
-        let limit = self.limit
-        kept.withLock { state in
-            if state.byPath[key] == nil { state.order.append(key) }
-            state.byPath[key] = (stamp, fields)
-            guard state.order.count > limit else { return }
-            // A quarter at once, so a folder past the limit doesn't move the whole list for each picture read; the one
-            // just kept stays.
-            let goes = state.order.count - max(limit - limit / 4, 1)
-            for path in state.order.prefix(goes) { state.byPath[path] = nil }
-            state.order.removeFirst(goes)
-        }
+        kept.withLock { _ = $0.write(Kept(stamp: stamp, fields: fields), for: key) }
     }
 
     private func lock(forDisk device: UInt64) -> NSLock {
@@ -150,7 +140,7 @@ final class OwnXMPReads: Sendable {
 
     /// Whether a picture is kept for `path`, whatever its file is now: for a test.
     func isKept(_ path: String) -> Bool {
-        kept.withLock { $0.byPath[DiskPath(path)] != nil }
+        kept.withLock { $0.contains(DiskPath(path)) }
     }
 
     /// The picture's own XMP from its header, by ImageIO; unreadable where it can't be opened (no permission to read

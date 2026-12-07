@@ -85,6 +85,140 @@ struct BlockingWorkTests {
         #expect(all)
     }
 
+    // A preview of a row scrolled past while its read waits for a free place is never read: its caller has nil at
+    // once, its place in line goes to the next without a thread, and what is still wanted runs as ever.
+    @Test func workCancelledWhileItWaitsIsNeverBegunAndAnswersAtOnce() async {
+        let lane = BlockingWork.Lane(limit: 1)
+        let release = DispatchSemaphore(value: 0)
+        let begun = OSAllocatedUnfairLock(initialState: false)
+        let holding = Task {
+            await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () -> Int in
+                begun.withLock { $0 = true }
+                release.wait()
+                return 1
+            }
+        }
+        #expect(await reached { begun.withLock { $0 } })
+        let ran = OSAllocatedUnfairLock(initialState: 0)
+        let passed = (0..<50).map { _ in
+            Task {
+                await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () -> Int in
+                    ran.withLock { $0 += 1 }
+                    return 2
+                }
+            }
+        }
+        let wanted = Task {
+            await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () -> Int in
+                ran.withLock { $0 += 1 }
+                return 3
+            }
+        }
+        #expect(await reached { lane.counts.waiting == 51 })
+        for task in passed { task.cancel() }
+        // Answered while the place is still held.
+        for task in passed { #expect(await task.value == nil) }
+        #expect(lane.counts.running == 1)
+        release.signal()
+        #expect(await holding.value == 1)
+        #expect(await wanted.value == 3)
+        #expect(ran.withLock { $0 } == 1)
+        #expect(await reached { lane.counts == (0, 0) })
+    }
+
+    // Asked by a task cancelled already, nothing is begun; work begun runs to its end and gives its answer, cancelled
+    // or not; what it throws comes back.
+    @Test func workIsSkippedOnlyBeforeItBegins() async {
+        let lane = BlockingWork.Lane(limit: 2)
+        let ran = OSAllocatedUnfairLock(initialState: false)
+        let early = Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () -> Int in
+                ran.withLock { $0 = true }
+                return 1
+            }
+        }
+        #expect(await early.value == nil)
+        #expect(!ran.withLock { $0 })
+        let begun = OSAllocatedUnfairLock(initialState: 0)
+        let release = DispatchSemaphore(value: 0)
+        let late = Task {
+            await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () -> Int in
+                begun.withLock { $0 += 1 }
+                release.wait()
+                return 5
+            }
+        }
+        #expect(await reached { begun.withLock { $0 } == 1 })
+        late.cancel()
+        release.signal()
+        #expect(await late.value == 5)
+        struct Refused: Error {}
+        await #expect(throws: Refused.self) {
+            try await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () throws(Refused) -> Int in
+                throw Refused()
+            }
+        }
+        #expect(await BlockingWork.runUnlessCancelled(qos: .utility) { 4 } == 4)
+    }
+
+    // Work spread over more threads (reading many photos' headers) takes only the places its lane has free, each
+    // counted until it ends: a lane that is full, or has work waiting, lends none, and the work runs on its own thread.
+    @Test func spreadWorkTakesOnlyThePlacesItsLaneHasFree() async {
+        let lane = BlockingWork.Lane(limit: 3)
+        let release = DispatchSemaphore(value: 0)
+        let begun = OSAllocatedUnfairLock(initialState: 0)
+        let holding = (0..<1).map { _ in
+            Task {
+                await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () -> Int in
+                    begun.withLock { $0 += 1 }
+                    release.wait()
+                    return 1
+                }
+            }
+        }
+        #expect(await reached { begun.withLock { $0 } == 1 })
+        // The caller's own place and the two free ones.
+        let seen = OSAllocatedUnfairLock(initialState: (workers: Set<Int>(), counts: Set<Int>(), running: 0))
+        await Task.detached {
+            BlockingWork.widened(in: lane, to: 8) { worker, workers in
+                seen.withLock {
+                    $0.workers.insert(worker)
+                    $0.counts.insert(workers)
+                    $0.running = max($0.running, lane.counts.running)
+                }
+            }
+        }.value
+        #expect(seen.withLock { $0.workers } == [0, 1, 2])
+        #expect(seen.withLock { $0.counts } == [3])
+        #expect(seen.withLock { $0.running } == 3)
+        #expect(lane.counts.running == 1)
+        // Full: none lent.
+        let more = (0..<2).map { _ in
+            Task {
+                await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () -> Int in
+                    begun.withLock { $0 += 1 }
+                    release.wait()
+                    return 1
+                }
+            }
+        }
+        #expect(await reached { begun.withLock { $0 } == 3 })
+        let alone = OSAllocatedUnfairLock(initialState: [Int]())
+        await Task.detached {
+            BlockingWork.widened(in: lane, to: 8) { _, workers in alone.withLock { $0.append(workers) } }
+        }.value
+        #expect(alone.withLock { $0 } == [1])
+        // Work waiting its turn: none lent either.
+        let waiting = Task { await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { 9 } }
+        #expect(await reached { lane.counts.waiting == 1 })
+        #expect(lane.lend(upTo: 4) == 0)
+        for _ in 0..<3 { release.signal() }
+        for task in holding + more { #expect(await task.value == 1) }
+        #expect(await waiting.value == 9)
+        #expect(await reached { lane.counts == (0, 0) })
+    }
+
     // What is thrown comes back to the caller as it was thrown.
     @Test func whatTheWorkThrowsIsThrownToTheCaller() async {
         struct Refused: Error, Equatable {}

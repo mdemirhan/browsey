@@ -107,6 +107,25 @@ struct XMPLookupTests {
         #expect(XMPLookup.turn(ofPicture: raw.path) == 6)
     }
 
+    // The sidecars kept let go of the one least recently asked for, not the one read first: a sidecar the viewer keeps
+    // coming back to stays while a thousand others are read.
+    @Test func theSidecarsKeptLetGoOfTheLeastRecentlyAskedFor() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let often = root.appending("often.xmp").path
+        try sidecar(URL(fileURLWithPath: often), #"xmp:Rating="3""#)
+        #expect(XMPLookup.cachedSidecar(often)?.rating == .stars(3))
+        for index in 0..<XMPLookup.keptLimit {
+            let other = root.appending("other-\(index).xmp")
+            try sidecar(other, #"xmp:Rating="1""#)
+            _ = XMPLookup.cachedSidecar(other.path)
+            // Asked for again now and then, as a picture stepped back to.
+            if index % 100 == 0 { _ = XMPLookup.cachedSidecar(often) }
+        }
+        #expect(XMPLookup.isSidecarKept(often))
+        #expect(!XMPLookup.isSidecarKept(root.appending("other-0.xmp").path))
+    }
+
     // A folder two panes show is kept until both leave it; a pane that goes to another folder leaves the one before,
     // and what the folder's listing read last says is what holds.
     @Test func aFolderIsKeptWhileAPaneShowsIt() {
