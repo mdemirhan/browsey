@@ -1,4 +1,4 @@
-// Browsey Help: the menu on narrow screens, the screenshot tabs, the numbered tour, the larger screenshot and the
+// Browsey Help: the menu on narrow screens, the copy button by a command, the screenshot tabs, the numbered tour, the larger screenshot and the
 // contents that follow the reading. Every page works without it; each part only adds to what is there.
 (() => {
   const menu = document.querySelector(".menu-button");
@@ -7,6 +7,49 @@
     const open = nav.classList.toggle("open");
     menu.setAttribute("aria-expanded", String(open));
   });
+
+  // A command to paste in Terminal gets a button that copies it, and says so for a moment.
+  const copyIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3.5v-.5a1.5 1.5 0 0 0-1.5-1.5H4A1.5 1.5 0 0 0 2.5 3v5A1.5 1.5 0 0 0 4 9.5h.5"/></svg>';
+  const copiedIcon = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8.5l3 3 7-7"/></svg>';
+  for (const code of document.querySelectorAll("code.copyable")) {
+    const wrap = document.createElement("span");
+    wrap.className = "copy-code";
+    code.replaceWith(wrap);
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "copy-button";
+    button.title = "Copy";
+    button.setAttribute("aria-label", "Copy the command");
+    button.innerHTML = copyIcon;
+    wrap.append(code, button);
+    let timer;
+    button.addEventListener("click", async () => {
+      // Where the browser refuses the clipboard, the command is selected and copied the older way, or left
+      // selected for ⌘C.
+      const copied = await (navigator.clipboard?.writeText(code.textContent) ?? Promise.reject()).then(
+        () => true,
+        () => {
+          const range = document.createRange();
+          range.selectNodeContents(code);
+          getSelection().removeAllRanges();
+          getSelection().addRange(range);
+          return document.execCommand("copy");
+        },
+      );
+      if (!copied) return;
+      button.innerHTML = copiedIcon;
+      button.classList.add("copied");
+      button.title = "Copied";
+      button.setAttribute("aria-label", "Copied");
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        button.innerHTML = copyIcon;
+        button.classList.remove("copied");
+        button.title = "Copy";
+        button.setAttribute("aria-label", "Copy the command");
+      }, 1600);
+    });
+  }
 
   // Tabs over screenshots: a click or the arrow keys show one picture, the others keep their room so nothing moves.
   for (const list of document.querySelectorAll(".switcher-tabs")) {
