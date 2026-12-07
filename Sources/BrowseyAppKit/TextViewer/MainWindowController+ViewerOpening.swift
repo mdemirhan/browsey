@@ -21,8 +21,8 @@ struct ViewerPreviewAhead {
     let theme: TextViewerTheme
     let fontSize: Double
     let file: URL
-    /// Its making, off the main actor.
-    let making: Task<MarkdownPreview, Never>
+    /// Its making, off the main actor; nil once cancelled before it began (the Viewer view not coming up after all).
+    let making: Task<MarkdownPreview?, Never>
     /// It, once made.
     var made: MarkdownPreview?
 }
@@ -130,8 +130,9 @@ extension MainWindowController {
             if let preview = self.previewAhead(of: file, in: pane) {
                 opening.preview = preview
                 Task { [weak self, weak pane, weak opening] in
-                    let made = await preview.making.value
-                    guard let self, let pane, let opening, pane.viewerOpening === opening else { return }
+                    guard let made = await preview.making.value, let self, let pane, let opening,
+                        pane.viewerOpening === opening
+                    else { return }
                     opening.preview?.made = made
                     if opening.isReady { self.finishOpening(pane) }
                 }
@@ -177,6 +178,8 @@ extension MainWindowController {
     func cancelViewerOpening(in pane: BrowserPane) -> Bool {
         guard let opening = pane.viewerOpening else { return false }
         pane.viewerOpening = nil
+        // Its Preview, not handed to a viewer, isn't made if it hasn't begun.
+        opening.preview?.making.cancel()
         opening.letGo()
         return true
     }
@@ -204,7 +207,10 @@ extension MainWindowController {
         pane.viewerOpening = nil
         guard stillApplies(opening, to: pane), pane.content.inlineRename == nil, !isDialogOpen,
             window?.attachedSheet == nil
-        else { return opening.letGo() }
+        else {
+            opening.preview?.making.cancel()
+            return opening.letGo()
+        }
         pane.viewerReadAhead = opening.reading.map {
             ViewerReadAhead(path: opening.path, file: opening.file, reading: $0, preview: opening.preview)
         }
@@ -227,7 +233,7 @@ extension MainWindowController {
         let address = DiskPath(file.path).url(isDirectory: false)
         let make = makeViewerPreview
         let making = Task {
-            await BlockingWork.run { make(text, theme, settings.fontSize, address, MarkdownImages()) }
+            await BlockingWork.runUnlessCancelled { make(text, theme, settings.fontSize, address, MarkdownImages()) }
         }
         return ViewerPreviewAhead(text: text, theme: theme, fontSize: settings.fontSize, file: address, making: making)
     }

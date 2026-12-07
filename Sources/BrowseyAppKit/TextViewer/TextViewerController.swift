@@ -1299,6 +1299,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewImagesAreStale = false
         // The Preview made for the file before, and what waited for it, aren't this file's.
         letGoOfPreviewMaking()
+        previewAhead?.making.cancel()
         previewAhead = nil
         imagesReading?.cancel()
         imagesReading = nil
@@ -1679,8 +1680,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 return showPreview(preview, madeFrom: made, fileURL: fileURL, then: waiting)
             }
             let task = Task { [weak self] in
-                let preview = await ahead.making.value
-                guard let self, asked == self.previewsAsked, !Task.isCancelled else { return }
+                // Another Preview asked for meanwhile takes this one back, and its making with it if not begun.
+                let making = ahead.making
+                let preview = await withTaskCancellationHandler {
+                    await making.value
+                } onCancel: {
+                    making.cancel()
+                }
+                guard let preview, let self, asked == self.previewsAsked, !Task.isCancelled else { return }
                 self.showPreview(preview, madeFrom: made, fileURL: fileURL)
             }
             previewMaking = (made, task, waiting)
@@ -1688,8 +1695,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         let make = makePreview
         let task = Task { [weak self] in
-            let preview = await BlockingWork.run { make(markdown, made.theme, made.fontSize, fileURL, images) }
-            guard let self, asked == self.previewsAsked, !Task.isCancelled else { return }
+            // One asked for since (the next file stepped onto, a picture landing) cancels this: still waiting for its
+            // turn, it is never made.
+            guard
+                let preview = await BlockingWork.runUnlessCancelled({
+                    make(markdown, made.theme, made.fontSize, fileURL, images)
+                }), let self, asked == self.previewsAsked, !Task.isCancelled
+            else { return }
             self.showPreview(preview, madeFrom: made, fileURL: fileURL)
         }
         previewMaking = (made, task, waiting)
