@@ -13,7 +13,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Folder tree",
                             description:
-                                "Click a folder to open it. Its arrow shows its subfolders without leaving the folder you are in, and a double-click opens the folder and shows them, or hides them if they are showing."
+                                "Click a folder to open it; its arrow shows its subfolders without leaving where you are, and a double-click opens the folder and shows them, or hides them if they are showing."
                         ),
                         HelpRow(
                             label: "File list",
@@ -86,7 +86,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Type in the list",
                             description:
-                                "Narrows the folder to the names with those letters in order; choose Contains in the filter bar for letters side by side. Esc shows everything again, and {focusFileSearch} searches the subfolders for it."
+                                "Narrows the folder to the names with those letters; Esc shows everything again, and {focusFileSearch} searches the subfolders instead."
                         ),
                         HelpRow(
                             label: "Type in the folder tree",
@@ -198,17 +198,17 @@ extension HelpContent {
                         HelpRow(
                             label: "Typing one",
                             description:
-                                "A word and a colon in the search field starts a condition, and the list under the field offers its values. The rest of the text is the name to find. Syntax Help at the foot of the list opens this page."
+                                "Type a word and a colon, such as `kind:`, and the list under the field offers its values. The rest is the name to find."
                         ),
                         HelpRow(
                             label: "kind:image", code: true,
                             description:
-                                "Kind, as the Kind column shows it: any word of it, from the start of the word, capitals and accents aside. `kind:image` finds JPEG image, PNG image and Disk Image, `kind:jpeg` only the first, `kind:pdf` PDF document, `kind:folder` folders. A kind of several words is typed in quotes: `kind:\"plain text\"`."
+                                "Kind, as the Kind column shows it: `kind:image` finds JPEG and PNG images, `kind:pdf` PDFs. Quotes for several words: `kind:\"plain text\"`."
                         ),
                         HelpRow(
                             label: "category:code", code: true,
                             description:
-                                "Category, as the Category column shows it: picture, movie, music, presentation, pdf, document, font, spreadsheet, text, code, archive, diskimage, application, folder or other. Other words read the same: `image` or `photo` for picture, `video` for movie, `audio` or `sound` for music, `doc` for document, `sheet` for spreadsheet, `slides` for presentation, `zip` for archive, `source` for code, `app` for application, and most plurals (`pdfs`, `photos`, `folders`)."
+                                "Category, as the Category column shows it: picture, movie, music, document, pdf, spreadsheet, presentation, text, code, archive, application, folder and others. Plain words work too: `photo`, `video`, `doc`."
                         ),
                         HelpRow(
                             label: "ext:docx", code: true,
@@ -228,7 +228,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Dates",
                             description:
-                                "`modified:`, `created:`, `added:` and `opened:` take today, yesterday, week, month or year; `7d` within the last 7 days, with `d`, `w`, `m` or `y` for days, weeks, months or years (`2w`, `3m`), `>1y` more than a year ago; a day `2026-03-15` or a month `2026-03`, with `<` before or `>` after it, `>=` from it on or `<=` to its end; or `2026-01..2026-03` between, the days in either order. Never opened counts as long ago."
+                                "`modified:`, `created:`, `added:` and `opened:` take `today`, `week` or `year`; `7d` for the last 7 days (`2w`, `3m`, `1y`); a day `2026-03-15` or a month `2026-03`, with `<` or `>`; or `2026-01..2026-03` between."
                         ),
                         HelpRow(
                             label: "tag:red", code: true,
@@ -241,7 +241,7 @@ extension HelpContent {
                         HelpRow(
                             label: "is:locked", code: true,
                             description:
-                                "File, folder, alias, link, hidden, locked, readonly, executable, empty, tagged, cloud, downloaded or broken; a comma for either (`is:link,alias`), `not:` for the other side (`not:hidden,locked` is neither). `symlink` reads as `link`, `runnable` as `executable` and `read-only` as `readonly`. `is:file` takes in apps and other packages, and aliases. `is:cloud` is a file kept only in iCloud or another cloud, not on this Mac, and finding it doesn’t download it. `is:downloaded` has the mark macOS gives what a browser or Mail downloads. `is:broken` is a link or an alias whose original is gone; one whose original is on a disk not connected, or in a folder that can’t be opened, isn’t counted, nor is an alias kept only in a cloud."
+                                "File, folder, alias, link, hidden, locked, readonly, executable, empty, tagged, cloud, downloaded or broken. A comma for either (`is:link,alias`), `not:` for neither (`not:hidden,locked`). `is:cloud` finds files kept only in iCloud, without downloading them."
                         ),
                         HelpRow(
                             label: "owner:me", code: true,
@@ -249,13 +249,12 @@ extension HelpContent {
                         HelpRow(
                             label: "perm:755", code: true,
                             description:
-                                "Permissions exactly: three or four digits (`644`, `4755`) or the letters `ls` shows (`rwxr-xr-x`). `?` is any digit or letter: `?5?` is a group of 5, whatever else; `???r-x???` a group of r-x."
+                                "Permissions as digits (`644`) or as `ls` shows them (`rwxr-xr-x`); `?` matches any digit or letter."
                         ),
                         HelpRow(
                             label: "from:github.com", code: true,
                             description:
-                                "Downloaded from an address that holds those letters, whatever their capitals, as Get Info shows under Where from; quotes for letters with a space or a comma: `from:\"my site\"`"
-                        ),
+                                "Downloaded from an address with those letters, as Get Info shows under Where from."),
                         HelpRow(
                             label: "skip:node_modules", code: true,
                             description:
@@ -264,12 +263,12 @@ extension HelpContent {
                         HelpRow(
                             label: "All or either",
                             description:
-                                "Every word must match: `tag:red tag:blue` finds items with both tags, and `size:>1mb size:<10mb` those between 1 and 10 MB. A comma gives a choice: `tag:red,blue` finds items with either tag, and `category:pdf,picture` PDFs and pictures. Kinds, categories, extensions, tags, colors, attributes, owners, permissions, places downloaded from and folders skipped take a comma: `is:link,alias` is either, `is:hidden is:locked` both."
+                                "Every word must match: `tag:red tag:blue` finds items with both tags. A comma gives a choice: `tag:red,blue` finds either."
                         ),
                         HelpRow(
                             label: "Not",
                             description:
-                                "`!` before a value asks for anything else: `kind:!pdf`, `tag:!red`, `ext:!tmp`, `perm:!777`, `size:!1mb`, `modified:!today`, `is:!locked`, `color:!red`, `owner:!root`, `from:!github.com`; `category:!pdf,picture` is neither. Before the whole word it is the same: `!tag:red` is `tag:!red`. `skip:` takes no `!`, as a folder skipped is already left out. A name without a word: `!draft`."
+                                "`!` asks for anything else: `kind:!pdf`, `tag:!red`, `size:!1mb`. A name without a word: `!draft`."
                         ),
                         HelpRow(
                             label: "No text needed",
@@ -284,7 +283,7 @@ extension HelpContent {
                         HelpRow(
                             label: "More room",
                             description:
-                                "Edit ▸ Advanced Search…, or the button at the field’s end, opens the search in a larger box that wraps, says how the search reads, and lists every condition’s word to click. With the results closed and nothing typed, it opens with the last search made in this folder, and shows its results again. Search searches for it; Cancel leaves the search as it was."
+                                "Edit ▸ Advanced Search…, or the button at the field’s end, opens the search in a larger box that says how it reads and lists every condition to click."
                         ),
                     ]),
                 HelpSection(
@@ -507,7 +506,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tags",
                             description:
-                                "Right-click for Finder’s colors, or choose Tags… ({editTags}) for any tag. The tag keys, {tagKey1} to {tagKey5}, put a tag on with one key, and {removeAllTags} takes them all off; Settings → Shortcuts → Tags changes them."
+                                "Right-click for Finder’s colors, or Tags… ({editTags}) for any tag. {tagKey1} to {tagKey5} add a tag with one key; {removeAllTags} takes them all off."
                         ),
                     ]
                 ),
@@ -647,7 +646,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Captions",
                             description:
-                                "In Preview Grid and Preview Rows, View ▸ Captions shows nothing, the name, or the name and the exposure, below each picture or on it. In the Viewer the same menu has Several Shown, for pictures shown together, and Filmstrip, its names on one line or two."
+                                "View ▸ Captions shows nothing, the name, or the name and the exposure, under each picture or on it. In the Viewer it also sets the filmstrip’s names."
                         ),
                         HelpRow(
                             label: "Background",
@@ -730,7 +729,7 @@ extension HelpContent {
                         HelpRow(
                             label: "RAW edits",
                             description:
-                                "Under RAW Files in the Picture menu, Use Saved Edits shows a RAW with its Lightroom, Camera Raw or Capture One edits, and Auto-Adjust adjusts the rest. Each pane keeps its own."
+                                "In the Picture menu’s RAW Files, Use Saved Edits shows a RAW with its Lightroom, Camera Raw or Capture One edits; Auto-Adjust adjusts the rest."
                         ),
                         HelpRow(
                             label: "Filmstrip",
@@ -745,7 +744,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Zoom the picture",
                             description:
-                                "{viewerZoom} zooms the picture to the zoom you last chose, where you last zoomed, or to the area you drew, and back to fit. A double-click zooms there, Shift-double-click to 100%; hold the mouse down for a loupe. {viewerZoomActual} goes to 100%."
+                                "{viewerZoom} zooms the picture to the same spot as last time, and back to fit; a double-click zooms where you click, and holding the mouse down shows a loupe. {viewerZoomActual} goes to 100%."
                         ),
                         HelpRow(
                             label: "Faces",
@@ -774,7 +773,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Pointer tools",
                             description:
-                                "One at a time: {viewerZoomTool} zooms with a click, {viewerSelectArea} draws an area that Copy copies at the picture’s own pixels ({selectAll} draws it over the whole picture; a double-click inside it zooms to it), and {viewerLiveText} selects the text in the picture."
+                                "One at a time: {viewerZoomTool} zooms with a click, {viewerSelectArea} draws an area to copy at full resolution, and {viewerLiveText} selects the text in the picture."
                         ),
                         HelpRow(
                             label: "Live Text",
@@ -797,7 +796,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Compare",
                             description:
-                                "{viewerCompare} keeps this picture as the select on the left and steps through candidates on the right, zoomed and moved together. From any other view, {compare} shows the Viewer in Compare."
+                                "{viewerCompare} keeps this picture on the left and steps through the others on the right, zoomed together. From another view, {compare}."
                         ),
                         HelpRow(
                             label: "Choose the better one",
@@ -812,7 +811,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Several at once",
                             description:
-                                "The Viewer shows everything selected side by side, up to twelve. A click or the arrows choose one, and Delete takes it out of the selection; {viewerExtendSelectionRight} adds the next file."
+                                "Select several and the Viewer shows them side by side; Delete takes one out, and {viewerExtendSelectionRight} adds the next file."
                         ),
                     ]
                 ),
@@ -822,7 +821,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tag keys",
                             description:
-                                "{tagKey1} to {tagKey5} put a tag on with one press, and {removeAllTags} takes them all off. Settings → Shortcuts → Tags changes them, and gives each a key for the viewer alone."
+                                "{tagKey1} to {tagKey5} add a tag with one press; {removeAllTags} takes them off. Change them in Settings → Shortcuts → Tags."
                         ),
                         HelpRow(
                             label: "On to the next",
@@ -856,7 +855,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Open in Viewer",
                             description:
-                                "{viewFile} shows the selected file in the Viewer, a view of the folder; ← and → select the next or the previous one, and Esc goes back to the view before, from the sidebar too. It stays as you go to other folders, unless one keeps a view of its own or Settings → General → Leave the Viewer when going to another folder is on. Settings → Shortcuts can give Space to Quick Look."
+                                "{viewFile} shows the selected file in the Viewer; ← and → move through the folder, and Esc goes back. It stays open as you go to other folders."
                         ),
                         HelpRow(
                             label: "Quick Look",
@@ -873,7 +872,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Cards",
                             description:
-                                "An app, installer, disk image, archive or link shows a card with one button: Open, Mount, Extract or Show Original. A folder’s card says how many items it holds, and Open goes in."
+                                "An app, installer, disk image, archive, link or folder shows a card with a button to open it."
                         ),
                         HelpRow(
                             label: "The file’s commands",
@@ -962,7 +961,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Several at once",
                             description:
-                                "With several selected, the Rename sheet replaces or adds text, numbers or dates them, or changes their case, showing every new name first. Settings can be saved as presets."
+                                "With several selected, the Rename sheet replaces text, adds numbers or dates, or changes case, showing the new names first."
                         ),
                     ]
                 ),

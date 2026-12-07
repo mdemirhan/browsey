@@ -879,13 +879,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -1113,6 +1109,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -1124,7 +1121,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -1278,12 +1274,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -1340,7 +1331,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -1365,7 +1356,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -1388,13 +1379,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -2333,13 +2318,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -2567,6 +2548,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -2578,7 +2560,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -2727,7 +2708,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Checking", "Pointer tools"], ["Checking", "Live Text"], ["Comparing", "Compare"]]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"]]
             },
             {
               "shortcuts": [],
@@ -2784,7 +2765,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
@@ -2799,7 +2780,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -2822,13 +2803,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -3337,13 +3312,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -3571,6 +3542,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -3582,7 +3554,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -3726,12 +3697,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -3788,7 +3754,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -3813,7 +3779,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -3836,13 +3802,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -4380,13 +4340,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -4613,6 +4569,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -4624,7 +4581,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -4777,12 +4733,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -4839,7 +4790,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -4864,7 +4815,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -4887,13 +4838,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -5401,13 +5346,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -5635,6 +5576,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -5646,7 +5588,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -5790,12 +5731,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -5851,7 +5787,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -5874,7 +5810,7 @@
             {
               "shortcuts": [],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -5897,13 +5833,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -6505,13 +6435,9 @@
               "shortcuts": [],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -6695,6 +6621,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -6706,7 +6633,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -6823,7 +6749,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Checking", "Pointer tools"], ["Checking", "Live Text"], ["Comparing", "Compare"]]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"]]
             },
             {
               "shortcuts": [],
@@ -6868,7 +6794,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
@@ -6881,7 +6807,7 @@
             {
               "shortcuts": [],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -6904,13 +6830,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -7424,13 +7344,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -7658,6 +7574,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -7669,7 +7586,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -7819,7 +7735,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [["Checking", "Pointer tools"], ["Checking", "Live Text"], ["Comparing", "Compare"]]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"]]
             },
             {
               "shortcuts": [],
@@ -7876,7 +7792,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
@@ -7891,7 +7807,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -7914,13 +7830,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -8457,13 +8367,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -8691,6 +8597,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -8702,7 +8609,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -8846,12 +8752,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -8908,7 +8809,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -8937,7 +8838,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -8960,13 +8861,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -9518,13 +9413,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -9752,6 +9643,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -9763,7 +9655,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -9899,12 +9790,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -9960,7 +9846,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
@@ -9973,7 +9859,7 @@
             {
               "shortcuts": [],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -9996,13 +9882,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -10522,13 +10402,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -10761,6 +10637,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -10772,7 +10649,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -10916,12 +10792,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -10978,7 +10849,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -11003,7 +10874,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -11026,13 +10897,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -11599,13 +11464,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -11832,6 +11693,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -11843,7 +11705,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -11982,12 +11843,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -12044,7 +11900,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
@@ -12069,7 +11925,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -12092,13 +11948,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -12650,13 +12500,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -12884,6 +12730,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -12895,7 +12742,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -13049,12 +12895,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -13111,7 +12952,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -13136,7 +12977,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -13163,13 +13004,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -13705,13 +13540,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -13939,6 +13770,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -13950,7 +13782,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -14094,12 +13925,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -14156,7 +13982,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -14181,7 +14007,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -14204,13 +14030,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -14751,13 +14571,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -14984,6 +14800,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -14995,7 +14812,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -15139,12 +14955,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -15201,7 +15012,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -15236,7 +15047,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -15259,13 +15070,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -15754,13 +15559,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -15988,6 +15789,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -15999,7 +15801,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -16153,12 +15954,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -16214,7 +16010,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -16239,7 +16035,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -16262,13 +16058,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
@@ -16881,13 +16671,9 @@
               ],
               "topic": "search",
               "rows": [
-                ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "is:locked"],
                 ["Conditions", "skip:node_modules"],
-                ["Conditions", "All or either"],
-                ["Conditions", "Not"],
-                ["Conditions", "More room"],
                 ["Matching the full path", "**/src/**/*.ts"],
                 ["Matching the full path", "**/docs/*"],
                 ["Options", "Search Subfolders"],
@@ -17109,6 +16895,7 @@
                 ["Plain Text", "\"report (1).pdf\""],
                 ["Glob patterns", "photo-??.jpg"],
                 ["Glob patterns", "[a-c]*.txt"],
+                ["Conditions", "Typing one"],
                 ["Conditions", "kind:image"],
                 ["Conditions", "category:code"],
                 ["Conditions", "ext:docx"],
@@ -17120,7 +16907,6 @@
                 ["Conditions", "is:locked"],
                 ["Conditions", "owner:me"],
                 ["Conditions", "perm:755"],
-                ["Conditions", "from:github.com"],
                 ["Conditions", "skip:node_modules"],
                 ["Conditions", "All or either"],
                 ["Conditions", "Not"],
@@ -17263,12 +17049,7 @@
             {
               "shortcuts": [],
               "topic": "photos",
-              "rows": [
-                ["Checking", "Pointer tools"],
-                ["Checking", "Live Text"],
-                ["Comparing", "Compare"],
-                ["Culling", "Rejects"]
-              ]
+              "rows": [["Checking", "Live Text"], ["Comparing", "Compare"], ["Culling", "Rejects"]]
             },
             {
               "shortcuts": [],
@@ -17325,7 +17106,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Conditions", "All or either"], ["Options", "Hidden files"]]
+              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
             },
             {
               "shortcuts": [
@@ -17350,7 +17131,7 @@
                 {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
               ],
               "topic": "reading",
-              "rows": [["The viewer", "Open in Viewer"], ["The viewer", "Quick Look"]]
+              "rows": [["The viewer", "Quick Look"]]
             }
           ],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
@@ -17383,13 +17164,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Conditions", "kind:image"],
-                ["Conditions", "category:code"],
-                ["Conditions", "is:locked"],
-                ["Options", "Match"],
-                ["Results", "Search elsewhere"]
-              ]
+              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
             },
             {
               "shortcuts": [],
