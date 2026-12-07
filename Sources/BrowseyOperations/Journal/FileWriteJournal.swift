@@ -126,17 +126,47 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
             cause: error)
     }
 
+    /// The entries in the file: none when there is no file. A file that can't be read (its permissions, a failing
+    /// disk) or that isn't a list of entries is kept aside under `.unreadable-<ms>`, so the next write starts a new
+    /// one instead of writing over what it may still say of items left under hidden names.
     static func readEntries(_ filePath: String) -> [WriteJournalEntry] {
-        guard let data = FileManager.default.contents(atPath: filePath) else { return [] }
-        if let text = String(data: data, encoding: .utf8),
-            let parsed = try? JSONSerialization.jsonObject(
-                with: Data(text.utf8), options: [.fragmentsAllowed]), let list = parsed as? [Any]
-        {
-            return list.compactMap { WriteJournalEntry(json: $0) }
+        switch readWhole(filePath) {
+        case .missing:
+            return []
+        case .read(let data):
+            if let text = String(data: data, encoding: .utf8),
+                let parsed = try? JSONSerialization.jsonObject(
+                    with: Data(text.utf8), options: [.fragmentsAllowed]), let list = parsed as? [Any]
+            {
+                return list.compactMap { WriteJournalEntry(json: $0) }
+            }
+        case .unreadable:
+            break
         }
         let milliseconds = Int64((Date().timeIntervalSince1970 * 1000).rounded(.down))
         _ = Darwin.rename(filePath, "\(filePath).unreadable-\(milliseconds)")
         return []
+    }
+
+    private enum FileRead {
+        case missing
+        case read(Data)
+        case unreadable
+    }
+
+    /// The whole file, told apart from no file at all: only ENOENT is none.
+    private static func readWhole(_ filePath: String) -> FileRead {
+        let descriptor = Darwin.open(filePath, O_RDONLY | O_CLOEXEC)
+        guard descriptor >= 0 else {
+            return errno == ENOENT ? .missing : .unreadable
+        }
+        let handle = FileHandle(fileDescriptor: descriptor, closeOnDealloc: true)
+        do {
+            // Nothing to read is an empty file, which isn't a list of entries either.
+            return .read(try handle.readToEnd() ?? Data())
+        } catch {
+            return .unreadable
+        }
     }
 
     /// Written next to the file, then renamed over it: a crash or force quit mid-write leaves the previous list,

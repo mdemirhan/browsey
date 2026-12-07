@@ -78,14 +78,18 @@ public struct RecoveryOptions: Sendable {
     public var runWriteAlone: RunWriteAlone?
     /// What tells the disk holding a path from every other (`NativeFS.diskId`).
     public var diskId: @Sendable (String) -> String?
+    /// The lookups of folders that haven't come back, from this try and those before it.
+    public var lookups: DiskLookups
 
     public init(
         answerWithinMs: Int? = nil, runWriteAlone: RunWriteAlone? = nil,
-        diskId: @escaping @Sendable (String) -> String? = { NativeFS.diskId(of: $0) }
+        diskId: @escaping @Sendable (String) -> String? = { NativeFS.diskId(of: $0) },
+        lookups: DiskLookups = DiskLookups()
     ) {
         self.answerWithinMs = answerWithinMs
         self.runWriteAlone = runWriteAlone
         self.diskId = diskId
+        self.lookups = lookups
     }
 }
 
@@ -98,7 +102,7 @@ public func recoverInterruptedReplaces(
 ) -> [ReplaceRecovery] {
     var outcomes: [ReplaceRecovery] = []
     for entry in entries {
-        if let ms = options.answerWithinMs, !allAnswerWithin(fileSystem, foldersReadFor(entry), ms) {
+        if let ms = options.answerWithinMs, !allAnswerWithin(fileSystem, foldersReadFor(entry), ms, options.lookups) {
             outcomes.append(ReplaceRecovery(entry: entry, outcome: .unreachable(error: didntAnswer)))
             continue
         }
@@ -122,7 +126,9 @@ public func recoverPartialFiles(
 ) -> [PartialFileRecovery] {
     var outcomes: [PartialFileRecovery] = []
     for entry in entries {
-        if let ms = options.answerWithinMs, !answersWithin(fileSystem, dirnameOf(entry.partialPath), ms) {
+        if let ms = options.answerWithinMs,
+            !answersWithin(fileSystem, dirnameOf(entry.partialPath), ms, options.lookups)
+        {
             outcomes.append(PartialFileRecovery(entry: entry, outcome: .unreachable(error: didntAnswer)))
             continue
         }
@@ -202,29 +208,47 @@ private func foldersReadFor(_ entry: ReplaceJournalEntry) -> [String] {
 }
 
 /// Whether looking up each of `paths` comes back within `ms`, all looked up at once.
-func allAnswerWithin(_ fileSystem: some WriteServiceFileSystem, _ paths: [String], _ ms: Int) -> Bool {
+func allAnswerWithin(
+    _ fileSystem: some WriteServiceFileSystem, _ paths: [String], _ ms: Int, _ lookups: DiskLookups
+) -> Bool {
     let deadline = DispatchTime.now() + .milliseconds(ms)
-    let lookups = paths.map { lookUp(fileSystem, $0) }
-    return lookups.allSatisfy { $0.wait(timeout: deadline) == .success }
+    let started = paths.map { lookups.lookUp(fileSystem, $0) }
+    return started.allSatisfy { $0?.wait(timeout: deadline) == .success }
 }
 
 /// Whether looking up `path` comes back (found or not) within `ms`.
-public func answersWithin(_ fileSystem: some IdentityFileSystem, _ path: String, _ ms: Int) -> Bool {
-    lookUp(fileSystem, path).wait(timeout: .now() + .milliseconds(ms)) == .success
+func answersWithin(_ fileSystem: some IdentityFileSystem, _ path: String, _ ms: Int, _ lookups: DiskLookups) -> Bool {
+    lookups.lookUp(fileSystem, path)?.wait(timeout: .now() + .milliseconds(ms)) == .success
 }
 
-/// Looks `path` up on a thread of its own: one that hangs (a network disk) is left hanging, never waited for
-/// past the time given, and holds none of the threads the rest of the app's work runs on (a busy shared pool
-/// would make a disk that answers at once look as if it didn't). The semaphore is signalled once it comes back.
-private func lookUp(_ fileSystem: some IdentityFileSystem, _ path: String) -> DispatchSemaphore {
-    let answered = DispatchSemaphore(value: 0)
-    let thread = Thread {
-        _ = try? fileSystem.lstat(path)
-        answered.signal()
+/// The lookups of recovery's folders that haven't come back. Each runs on a thread of its own: one that hangs (a
+/// network disk that stopped answering) is left hanging, never waited for past the time given, and holds none of the
+/// threads the rest of the app's work runs on (a busy shared pool would make a disk that answers at once look as if
+/// it didn't). A folder whose lookup still hangs doesn't answer this time either, at once, so the tries made every
+/// minute while the app runs leave one thread hanging on it, not one more each time. One is shared by every try.
+public final class DiskLookups: Sendable {
+    private let out = OSAllocatedUnfairLock(initialState: Set<DiskPath>())
+
+    public init() {}
+
+    /// The lookups started that haven't come back.
+    var stillOut: Int { out.withLock { $0.count } }
+
+    /// Looks `path` up on a thread of its own; the semaphore is signalled once it comes back. Nil when an earlier
+    /// lookup of it hasn't come back: it doesn't answer.
+    fileprivate func lookUp(_ fileSystem: some IdentityFileSystem, _ path: String) -> DispatchSemaphore? {
+        let key = DiskPath(path)
+        guard out.withLock({ $0.insert(key).inserted }) else { return nil }
+        let answered = DispatchSemaphore(value: 0)
+        let thread = Thread { [out] in
+            _ = try? fileSystem.lstat(path)
+            out.withLock { _ = $0.remove(key) }
+            answered.signal()
+        }
+        thread.name = "Browsey disk lookup"
+        thread.start()
+        return answered
     }
-    thread.name = "Browsey disk lookup"
-    thread.start()
-    return answered
 }
 
 private func recoverEntry(

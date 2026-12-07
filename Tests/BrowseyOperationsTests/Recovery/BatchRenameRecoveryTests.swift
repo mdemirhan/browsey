@@ -162,6 +162,28 @@ struct BatchRenameRecoveryTests {
         }
     }
 
+    // What is left of an entry that named its disk keeps naming it, so a disk of the same name mounted in its place
+    // later isn't taken for it, and the items waiting on the real one aren't dropped as done.
+    @Test func keepsTheDiskOfWhatIsLeftOfARenameOfSeveral() throws {
+        try withTemporaryDirectory { directory in
+            let journalPath = directory.path + "/replace-journal.json"
+            let journal = FileWriteJournal.open(journalPath)
+            var entry = try twoLeftHidden(directory.path)
+            entry.disk = "disk-1"
+            try journal.add(.batchRename(entry))
+            let away = directory.path + "/away"
+            Darwin.chmod(away, 0)
+            defer { Darwin.chmod(away, 0o755) }
+
+            _ = recoverWrites(journal, NativeWriteFileSystem(), logger: RecordingLogger().logger)
+
+            let left = WriteJournalEntry.batchRename(
+                BatchRenameJournalEntry(id: "rename", items: [entry.items[1]], disk: "disk-1"))
+            #expect(journal.entries() == [left])
+            #expect(FileWriteJournal.open(journalPath).entries() == [left])
+        }
+    }
+
     // Items renamed from search results, one on a network share that hangs: the start goes on, and nothing of the
     // entry is put back until every folder answers.
     @Test func leavesARenameOfSeveralForLaterWhenAnyOfItsFoldersDoesntAnswer() throws {

@@ -147,6 +147,43 @@ struct FileWriteJournalTests {
         }
     }
 
+    // A file that is there but can't be read (its permissions, a failing disk) is no empty journal: it is kept aside
+    // whole, as one that doesn't parse is, and the next write starts a new file beside it.
+    @Test func keepsAFileThatCantBeReadAsideAndStartsANewOne() throws {
+        try withTemporaryDirectory { directory in
+            let filePath = directory.path + "/replace-journal.json"
+            let crashed = entry(directory, "crashed")
+            try FileWriteJournal.open(filePath).add(crashed)
+            let written = try #require(Disk.read(filePath))
+            Disk.chmod(filePath, 0)
+
+            let journal = FileWriteJournal.open(filePath)
+            #expect(journal.entries() == [])
+            try journal.add(entry(directory, "next"))
+
+            let keptAside = Disk.list(directory.path).filter { $0.hasPrefix("replace-journal.json.unreadable-") }
+            #expect(keptAside.count == 1)
+            let asidePath = directory.path + "/" + (keptAside.first ?? "")
+            Disk.chmod(asidePath, 0o644)
+            #expect(Disk.read(asidePath) == written)
+            #expect(FileWriteJournal.open(filePath).entries() == [entry(directory, "next")])
+        }
+    }
+
+    // A folder in the file's place can't be read as a file: it is moved aside too, so the journal can be written.
+    @Test func keepsAFolderInTheFilesPlaceAside() throws {
+        try withTemporaryDirectory { directory in
+            let filePath = directory.path + "/replace-journal.json"
+            try Disk.makeDirectories(filePath)
+
+            let journal = FileWriteJournal.open(filePath)
+            try journal.add(entry(directory, "next"))
+
+            #expect(Disk.list(directory.path).filter { $0.hasPrefix("replace-journal.json.unreadable-") }.count == 1)
+            #expect(FileWriteJournal.open(filePath).entries() == [entry(directory, "next")])
+        }
+    }
+
     @Test func opensEmptyWhenTheFileIsMissingUnreadableAsJSONOrNotAListOfEntries() throws {
         try withTemporaryDirectory { directory in
             #expect(FileWriteJournal.open(directory.path + "/missing.json").entries() == [])

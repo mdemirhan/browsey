@@ -2,6 +2,7 @@ import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import BrowseyOperations
 
@@ -51,6 +52,53 @@ struct ReplaceRecoveryAtStartTests {
         #expect(outcomes == [ReplaceRecovery(entry: entry, outcome: .unreachable(error: "The disk didn’t answer."))])
         #expect(fileSystem.exists("/target/.a.txt.browsey-0000abcd"))
         #expect(fileSystem.readNode("/target/a.txt")?.size == 2)
+    }
+
+    // Tried again every minute while its disk still hangs: the lookup left hanging at the first try is the only one,
+    // and the folder doesn't answer at once at the next. Once it comes back, the next try looks again, and finishes.
+    @Test func leavesOneLookupHangingOnAFolderWhoseDiskStoppedAnswering() async {
+        let fileSystem = MockWriteServiceFileSystem([
+            ("/away/a.txt", .file(size: 1)), ("/target/.a.txt.browsey-0000abcd", .file(size: 1)),
+            ("/target/a.txt", .file(size: 2)),
+        ])
+        let gate = DispatchSemaphore(value: 0)
+        let hangs = OSAllocatedUnfairLock(initialState: true)
+        let looked = OSAllocatedUnfairLock(initialState: 0)
+        fileSystem.lstatImpl = { path in
+            // Only the lookups that ask whether the disk answers: the recovery itself looks at the folder too.
+            if path == "/away", Thread.current.name == "Browsey disk lookup" {
+                looked.withLock { $0 += 1 }
+                if hangs.withLock({ $0 }) { gate.wait() }
+            }
+            return try fileSystem.lstatDirectly(path)
+        }
+        defer {
+            hangs.withLock { $0 = false }
+            gate.signal()
+        }
+        let entry = ReplaceJournalEntry(
+            id: "1", stagingPath: "/target/.a.txt.browsey-0000abcd", finalPath: "/target/a.txt",
+            sourcePath: "/away/a.txt", moved: true, staged: true)
+        let lookups = DiskLookups()
+        let unreachable = [ReplaceRecovery(entry: entry, outcome: .unreachable(error: "The disk didn’t answer."))]
+
+        for _ in 0..<3 {
+            let outcomes = recoverInterruptedReplaces(
+                [entry], fileSystem, RecoveryOptions(answerWithinMs: hangWithinMs, lookups: lookups))
+            #expect(outcomes == unreachable)
+        }
+        #expect(looked.withLock { $0 } == 1)
+        #expect(lookups.stillOut == 1)
+
+        // The disk answers again: the lookup comes back.
+        hangs.withLock { $0 = false }
+        gate.signal()
+        await pollUntil { lookups.stillOut == 0 }
+        let outcomes = recoverInterruptedReplaces(
+            [entry], fileSystem, RecoveryOptions(answerWithinMs: answerWithinMs, lookups: lookups))
+        #expect(looked.withLock { $0 } == 2)
+        #expect(outcomes.count == 1)
+        #expect(outcomes != unreachable)
     }
 
     // A copy never goes back to its original's place: a share there that hangs doesn't hold up the copy, already

@@ -59,8 +59,10 @@ final class AppWriteOperations {
                 DispatchQueue.main.async { MainActor.assumeIsolated { log("\(message): \(error)") } }
             })
         // A Replace cut short by a crash is finished or undone before anything else is written.
+        let lookups = DiskLookups()
         let recovery = recoverWrites(
-            journal, fileSystem, logger: recoveryLog, caches: recoveryCaches, answerWithinMs: recoveryAnswerWithinMs)
+            journal, fileSystem, logger: recoveryLog, caches: recoveryCaches, answerWithinMs: recoveryAnswerWithinMs,
+            lookups: lookups)
         startupNotices = recovery.notices
         let undoHistory = UndoHistory()
         self.undoHistory = undoHistory
@@ -100,7 +102,8 @@ final class AppWriteOperations {
             recover: { entryIds in
                 recoverWrites(
                     journal, fileSystem, logger: recoveryLog, caches: recoveryCaches, entryIds: entryIds,
-                    answerWithinMs: recoveryAnswerWithinMs, retry: true, runWriteAlone: runWriteAlone)
+                    answerWithinMs: recoveryAnswerWithinMs, retry: true, runWriteAlone: runWriteAlone,
+                    lookups: lookups)
             },
             remainingIds: { Set(journal.entries().map(\.id)) }, isBusy: { coordinator.isBusy },
             onReport: { report in

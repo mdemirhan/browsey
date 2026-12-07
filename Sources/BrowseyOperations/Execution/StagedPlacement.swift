@@ -67,8 +67,10 @@ func stageThenPlace(
             movedByRename = true
             movedFrom = from
         } catch {
+            // Nothing moved: the record of the move goes. On another disk after all (EXDEV), it is copied below,
+            // under a record of its own once there is anything to record.
+            try? journal?.remove(journalEntry.id)
             if errorCode(error) != .errno(EXDEV) {
-                try? journal?.remove(journalEntry.id)
                 throw error
             }
         }

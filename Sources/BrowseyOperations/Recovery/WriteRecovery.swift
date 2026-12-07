@@ -66,11 +66,12 @@ public let recoveryAnswerWithinMs = 3_000
 /// Finishes or undoes what an earlier run left half done. Entries that couldn't be dealt with stay for later
 /// (see `RecoveryRetry`). Never throws: nothing here may keep the app from starting. `entryIds` limits it to those
 /// entries (a retry of what was left at start, never a Replace running now). A retry passes `runWriteAlone`, so
-/// its changes never happen alongside an operation the person started.
+/// its changes never happen alongside an operation the person started. Every try shares one `lookups`, so a folder
+/// whose disk stopped answering keeps one lookup hanging on it, not one more at each try.
 public func recoverWrites(
     _ journal: some RecoverableWriteJournal, _ fileSystem: some WriteServiceFileSystem, logger: RecoveryLogger,
     caches: RecoveryCaches = .none, entryIds: Set<String>? = nil, answerWithinMs: Int? = nil, retry: Bool = false,
-    runWriteAlone: RunWriteAlone? = nil
+    runWriteAlone: RunWriteAlone? = nil, lookups: DiskLookups = DiskLookups()
 ) -> RecoveryReport {
     var report = RecoveryReport()
     let entries = journal.entries().filter { entryIds == nil || entryIds?.contains($0.id) == true }
@@ -84,7 +85,7 @@ public func recoverWrites(
         case .batchRename(let batchRename): batchRenames.append(batchRename)
         }
     }
-    let options = RecoveryOptions(answerWithinMs: answerWithinMs, runWriteAlone: runWriteAlone)
+    let options = RecoveryOptions(answerWithinMs: answerWithinMs, runWriteAlone: runWriteAlone, lookups: lookups)
     if !partialFiles.isEmpty {
         removePartialFiles(journal, partialFiles, fileSystem, logger, caches, options)
     }
@@ -111,7 +112,7 @@ private func putBackRenamedItems(
         let folders = entry.items.map { dirnameOf($0.temporaryPath) }.filter {
             seen.insert(NameKeys.Exact($0)).inserted
         }
-        if !allAnswerWithin(fileSystem, folders, ms) {
+        if !allAnswerWithin(fileSystem, folders, ms, options.lookups) {
             return
         }
     }
@@ -130,7 +131,9 @@ private func putBackRenamedItems(
         if recovery.remaining.isEmpty {
             try journal.remove(entry.id)
         } else {
-            try journal.add(.batchRename(BatchRenameJournalEntry(id: entry.id, items: recovery.remaining)))
+            // What is left keeps its disk, which tells it from another disk of the same name in its place later.
+            try journal.add(
+                .batchRename(BatchRenameJournalEntry(id: entry.id, items: recovery.remaining, disk: entry.disk)))
         }
     } catch {
         logger.error("[browsey] couldn't update the write journal", describeCopyPasteError(error))

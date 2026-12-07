@@ -1,5 +1,6 @@
 // A Replace of a folder, and a large file, whose journal can't be written: nothing of what was there is lost, and no
 // hidden copy is left without a record
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -106,6 +107,37 @@ struct JournalFailureTests {
             }
             #expect(entry.stagingPath == staging)
             #expect(entry.finalPath == dst + "/F")
+        }
+    }
+
+    // A folder moved over one of its name that turns out to be on another disk (EXDEV), whose hidden folder can't
+    // then be made: nothing moved, and no record of a move is left behind for the next start.
+    @Test func aMoveThatFallsBackToACopyAndCantStartLeavesNoRecord() async throws {
+        try await withPlaces { src, dst, trash in
+            try folders(src, dst)
+            let fileSystem = TestFileSystem(NativePaste.withTrash(trash))
+            fileSystem.renameExclusiveImpl = { from, to in
+                if from == src + "/F" {
+                    throw NativeError(message: "EXDEV: \(from)", code: .errno(EXDEV), path: from)
+                }
+                try fileSystem.base.renameExclusive(from, to)
+            }
+            fileSystem.mkdirImpl = { path in
+                if NodePath.dirname(path) == dst, NodePath.basename(path).hasPrefix(".") {
+                    throw NativeError(message: "EACCES: \(path)", code: .errno(EACCES), path: path)
+                }
+                try fileSystem.base.mkdir(path)
+            }
+            let journal = MemoryJournal()
+
+            let run = try await runPaste(
+                mode: .cut, sources: [src + "/F"], into: dst, policy: NativePaste.replaceAll, fileSystem: fileSystem,
+                writeJournal: journal)
+
+            #expect(run.result?.status == .failed)
+            #expect(Disk.list(src + "/F") == ["a.txt", "b.txt"])
+            #expect(Disk.list(dst + "/F") == ["old.txt"])
+            #expect(journal.entries.isEmpty)
         }
     }
 
