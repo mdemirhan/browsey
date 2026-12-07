@@ -834,6 +834,77 @@ private final class LightsAsked: @unchecked Sendable {
         #expect(loader.versions(of: url.path)?.madeHDR == true)
     }
 
+    // A photo with a gain map made with its light above white, its window moved to a display without it: the whole
+    // asked for there is made with the light too, as the picture it is drawn over was, not with the display's.
+    @Test func aWholeIsMadeWithTheLightOfThePictureItIsDrawnOver() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = folder.appending("bright.heic")
+        try TestPictures.writeHDRWithGainMap(width: 400, height: 300, to: url)
+        let loader = PictureLoader(pressure: MemoryPressure())
+        // A small room, so the whole adds to the picture made for it.
+        let room = CGSize(width: 100, height: 75)
+        let token = loader.load(
+            url.path, wants: PictureWants(embedded: true, rendered: true, room: room, hdr: true), ahead: false
+        ) { _ in }
+        #expect(await waitUntil(timeout: .seconds(60)) { loader.versions(of: url.path)?.madeHDR == true })
+
+        loader.load(
+            url.path,
+            wants: PictureWants(
+                embedded: true, rendered: true, room: room, hdr: false, whole: true, wholeNow: true),
+            ahead: false)
+        #expect(await waitUntil(timeout: .seconds(60)) { loader.keptWhole(of: url.path) != nil })
+        let whole = try #require(loader.keptWhole(of: url.path))
+        // Made with the light: in extended linear Display P3, which holds it, marked to be drawn brighter than white.
+        #expect(whole.picture.isHDR)
+        #expect(whole.picture.image.colorSpace?.name == CGColorSpace.extendedLinearDisplayP3)
+        #expect(whole.picture.image.width == 400)
+        #expect(loader.versions(of: url.path)?.madeHDR == true)
+        loader.stopListening(url.path, token)
+    }
+
+    // Two windows on displays of each kind, the one without the light in the larger room: the picture is made again for
+    // that room, keeping the light above white it was made with, so the window on the brighter display keeps it.
+    @Test func aPictureMadeAgainForALargerRoomKeepsItsLight() async throws {
+        let bright = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000), hasGainMap: true)
+        let asked = LightsAsked()
+        let loader = PictureLoader(pressure: MemoryPressure(), work: lightWork(bright, asked: asked))
+        loader.load(
+            "/bright.heic",
+            wants: PictureWants(embedded: true, rendered: true, room: CGSize(width: 800, height: 500), hdr: true),
+            ahead: false)
+        #expect(await loaded(loader, "/bright.heic") { $0.renderTried } != nil)
+        loader.load(
+            "/bright.heic", wants: PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: false),
+            ahead: false)
+        #expect(await waitUntil { asked.all.count == 2 && loader.versions(of: "/bright.heic")?.renderTried == true })
+        #expect(asked.all == [true, true])
+        #expect(loader.versions(of: "/bright.heic")?.madeHDR == true)
+        #expect(
+            loader.versions(of: "/bright.heic")?.longestSide
+                == PictureDecodeSize.longestSide(of: bright.pixelSize, room: Self.screen))
+    }
+
+    // The other way: made in a larger room without the light, asked for in a smaller one with it (a smaller display
+    // that shows light above white): made again with the light, at the larger size it had, which another window shows.
+    @Test func aPictureMadeAgainForTheLightKeepsItsLargerRoom() async throws {
+        let bright = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000), hasGainMap: true)
+        let asked = LightsAsked()
+        let loader = PictureLoader(pressure: MemoryPressure(), work: lightWork(bright, asked: asked))
+        loader.load(
+            "/bright.heic", wants: PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: false),
+            ahead: false)
+        #expect(await loaded(loader, "/bright.heic") { $0.renderTried } != nil)
+        let larger = try #require(loader.versions(of: "/bright.heic")?.longestSide)
+        loader.load(
+            "/bright.heic",
+            wants: PictureWants(embedded: true, rendered: true, room: CGSize(width: 800, height: 500), hdr: true),
+            ahead: false)
+        #expect(await waitUntil { asked.all.count == 2 && loader.versions(of: "/bright.heic")?.madeHDR == true })
+        #expect(loader.versions(of: "/bright.heic")?.longestSide == larger)
+    }
+
     // A picture no one waits for any more isn't made again once it changed: only the file shown and those listened
     // to are.
     @Test func aPictureChangedWhileItIsMadeAheadIsLeft() async throws {

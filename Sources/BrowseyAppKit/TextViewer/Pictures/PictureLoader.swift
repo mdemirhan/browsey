@@ -601,6 +601,7 @@ final class PictureLoader {
         _ path: String, wants: PictureWants, modified: Date? = nil, ahead: Bool, takesWholes: Bool = true,
         onChange: ((PictureVersions) -> Void)? = nil
     ) -> Int? {
+        var wants = wants
         let key = PictureKey(DiskPath(path), wants.adjustments)
         // What the file shown asks for now (J may ask for the other kind), which its work begun ahead goes on to.
         if !ahead { shownWants = (key, wants) }
@@ -632,7 +633,15 @@ final class PictureLoader {
                     standIn = kept
                     standIn?.standsIn = true
                 }
-                // Changed on disk, every way it was asked for goes; made for a smaller room, only this way.
+                // Changed on disk, every way it was asked for goes; made for a smaller room or without the light, only
+                // this way, keeping what it had more of: the light above white it was made with, and the larger room it
+                // was made for, as another window may show it on a display with that light, or on a larger one.
+                if !changed, kept.madeHDR { wants.hdr = true }
+                if !changed, kept.header != nil, kept.longestSide > longest {
+                    // A square of its side makes it that size again, whatever the picture's shape.
+                    let side = CGFloat(kept.longestSide)
+                    wants.room = CGSize(width: side, height: side)
+                }
                 if changed { forget(path) } else { forget(key) }
             }
         } else if let other = keptOtherwise(key, modified: modified, room: wants.room) {
@@ -864,7 +873,8 @@ final class PictureLoader {
             let screen = kept.rendered?.image, !wholesRefused.contains(key)
         else { return false }
         if wholes[key]?.screen === screen || heldWhole(of: key.path, screen: screen) != nil { return false }
-        guard wholeAsk.allows(header, hdr: wants.hdr, longestSide: kept.longestSide) else {
+        // With the light its picture was made with, which it is drawn over (on a display without it too).
+        guard wholeAsk.allows(header, hdr: kept.madeHDR, longestSide: kept.longestSide) else {
             wholesRefused.insert(key)
             return false
         }
@@ -880,9 +890,11 @@ final class PictureLoader {
     /// refused.
     private func wholeAsk(for job: Job, kept: PictureVersions) -> WholeAsk? {
         guard job.wants.whole, job.step != .first, takesWholes(job.key) else { return nil }
+        // A whole of its own has the light of the picture it is drawn over; one rendered with a RAW, that rendering's.
+        let hdr = job.step == .whole ? kept.madeHDR : job.wants.hdr
         if let header = kept.header, kept.headerTried,
             !wholeAsk.allows(
-                header, hdr: job.wants.hdr,
+                header, hdr: hdr,
                 longestSide: kept.longestSide > 0 ? kept.longestSide : Self.longestSide(header, room: job.wants.room))
         {
             wholesRefused.insert(job.key)
@@ -918,8 +930,8 @@ final class PictureLoader {
             }
             let whole = wholeAsk(for: next, kept: kept)
             // A whole step whose whole is refused as it begins has nothing to do. That is rare (its rules were weighed as
-            // the step was asked for, but another viewer's ask may have joined it since, with the light above white);
-            // its slot is told, and has the part shown made.
+            // the step was asked for, but the picture under it may have been made again since, with the light above
+            // white); its slot is told, and has the part shown made.
             if next.step == .whole, whole == nil {
                 if takesWholes(next.key) { refusedAtStart.append(next.key) }
                 continue
@@ -1178,7 +1190,8 @@ final class PictureLoader {
             return PictureMade(made, refused: !analyzes && job.whole != nil)
         case .whole:
             guard let ask = job.whole else { return PictureMade(made) }
-            return wholeMade(ask, url: url, made: made, hdr: wants.hdr)
+            // With the light the picture it is drawn over was made with, whatever the display asking has.
+            return wholeMade(ask, url: url, made: made, hdr: made.madeHDR)
         }
         return PictureMade(made)
     }

@@ -846,7 +846,9 @@ final class PictureSlot {
     /// (`PictureLoader.finished`); any other only where its room grew (`roomMayHaveGrown`).
     func screenChanged() {
         guard let path else { return }
-        let inProgress = versions.header == nil || (versions.header?.holdsHDR == true && !versions.renderTried)
+        // A RAW rendered again as its switches are now draws the picture before meanwhile, rendered already.
+        let rendering = !versions.renderTried || awaitingAdjusted
+        let inProgress = versions.header == nil || (versions.header?.holdsHDR == true && rendering)
         guard inProgress || versions.lacksLight(room().hdr) else { return roomMayHaveGrown() }
         loader.load(path, wants: currentWants, ahead: false)
     }
@@ -969,14 +971,16 @@ final class PictureSlot {
     /// was very short nor refused, as its rules allow, and adding to the picture drawn.
     private func mayBeWhole(_ header: PictureHeader, _ drawn: DecodedPicture) -> Bool {
         guard makesWholes, !wholeLetGo, wholeDenied !== drawn.image else { return false }
-        return loader.wholeRules.allows(header, hdr: header.madeHDR(room().hdr), physicalMemory: loader.physicalMemory)
+        // With the light the picture drawn was made with, which its whole is made with too.
+        return loader.wholeRules.allows(
+            header, hdr: header.madeHDR(versions.madeHDR), physicalMemory: loader.physicalMemory)
             && PictureWholeRules.addsToScreen(header, longestSide: max(drawn.image.width, drawn.image.height))
     }
 
     /// What `settled` makes of the picture drawn, `shown` the share of its pixels the screen shows.
     private func wholePlan(header: PictureHeader, drawn: DecodedPicture, shown: CGFloat) -> WholePlan {
         guard mayBeWhole(header, drawn) else { return .areas }
-        let hdr = header.madeHDR(room().hdr)
+        let hdr = header.madeHDR(versions.madeHDR)
         return loader.wholeRules.areaFirst(header, hdr: hdr, shown: shown) ? .areaFirst : .whole
     }
 
