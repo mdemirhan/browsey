@@ -428,6 +428,62 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         }
     }
 
+    // A position inside a tag of the XMP's own goes too, at any depth, and what holds it keeps the rest: a camera's
+    // struct with a latitude beside its altitude, an array of shots each with a longitude beside its lens, the
+    // camera's standard GPS tag inside a struct of a struct, a struct that holds nothing but a latitude (gone whole).
+    @Test func removingTheLocationTakesItFromInsideTheXMPsOwnTags() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = folder.appending("nested.jpg")
+        let packet = """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+              xmlns:cam="http://example.com/cam/1.0/" xmlns:exif="http://ns.adobe.com/exif/1.0/">
+             <xmp:Rating>4</xmp:Rating>
+             <cam:Position rdf:parseType="Resource">
+              <cam:Latitude>+41.512345</cam:Latitude><cam:Altitude>77.25</cam:Altitude>
+             </cam:Position>
+             <cam:Where rdf:parseType="Resource"><cam:GpsLatitude>+40.000001</cam:GpsLatitude></cam:Where>
+             <cam:Shots><rdf:Seq>
+              <rdf:li rdf:parseType="Resource">
+               <cam:GpsLongitude>+28.976543</cam:GpsLongitude><cam:Lens>Kept Lens</cam:Lens>
+              </rdf:li>
+              <rdf:li rdf:parseType="Resource">
+               <cam:GpsLongitude>+29.111111</cam:GpsLongitude><cam:Lens>Other Lens</cam:Lens>
+              </rdf:li>
+             </rdf:Seq></cam:Shots>
+             <cam:Deep rdf:parseType="Resource"><cam:Inner rdf:parseType="Resource">
+              <exif:GPSLatitude>41,30.5N</exif:GPSLatitude><cam:Note>Kept Note</cam:Note>
+             </cam:Inner></cam:Deep>
+            </rdf:Description></rdf:RDF></x:xmpmeta>
+            """
+        let metadata = try #require(CGImageMetadataCreateFromXMPData(Data(packet.utf8) as CFData))
+        let destination = try #require(
+            CGImageDestinationCreateWithURL(url as CFURL, "public.jpeg" as CFString, 1, nil))
+        CGImageDestinationAddImageAndMetadata(destination, Pictures.image(width: 400, height: 300), metadata, nil)
+        #expect(CGImageDestinationFinalize(destination))
+        let positions = ["41.512345", "40.000001", "28.976543", "29.111111", "41,30.5N"]
+        let rest = ["77.25", "Kept Lens", "Other Lens", "Kept Note"]
+        let source = try Written(Data(contentsOf: url)).everything
+        for text in positions + rest { #expect(source.contains(text), "\(text)") }
+
+        for format in ImageFormat.allCases {
+            for size in [ImageSize.actual, .fitWithin(200)] {
+                let label = "\(format) \(size)"
+                let written = try await Written(
+                    converted(url.path, ImageConversionOptions(format: format, size: size, removeLocation: true)))
+                for text in positions { #expect(!written.everything.contains(text), "\(label) \(text)") }
+                for text in rest { #expect(written.everything.contains(text), "\(label) \(text)") }
+                #expect(!written.xmpTags.contains("cam:Where"), "\(label)")
+                #expect(written.xmp("xmp:Rating") == "4", "\(label)")
+            }
+        }
+        // With the location kept, a picture drawn again keeps all of it with the rest of its XMP.
+        let kept = try await Written(
+            converted(url.path, ImageConversionOptions(format: .jpeg, size: .fitWithin(200))))
+        for text in positions + rest { #expect(kept.everything.contains(text), "\(text)") }
+    }
+
     // Nothing of the camera's, the location, the caption data, a PNG's text or the XMP is written, in any format,
     // whether the picture is written at its size or made smaller; its orientation and color profile still are.
     @Test func withoutMetadataNoneIsWritten() async throws {
@@ -832,6 +888,78 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
             let written = try await Written(
                 converted(url.path, ImageConversionOptions(format: .png, size: size)))
             #expect(!written.hasGainMap)
+        }
+    }
+
+    // A camera's RAW is converted from its sensor's data, not from the JPEG it carries for a quick look: red data
+    // with a blue preview comes out red, at the RAW's size, in every format, drawn again or not, with its metadata or
+    // without. One from a camera macOS can't read is refused, as the sheet lists it with the failures.
+    @Test func aRAWIsConvertedFromItsOwnDataNotThePreviewItCarries() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let dng = folder.appending("photo.dng")
+        try TestPictures.writeDNG(width: 600, height: 400, raw: .red, embedded: .blue, embeddedWidth: 160, to: dng)
+        #expect(ImageConverter.info(ofImageAt: dng.path)?.size == PixelSize(width: 600, height: 400))
+        for format in ImageFormat.allCases {
+            for size in [ImageSize.actual, .fitWithin(200)] {
+                for keepMetadata in [true, false] {
+                    let label = "\(format) \(size) \(keepMetadata)"
+                    let written = try await Written(
+                        converted(
+                            dng.path, ImageConversionOptions(format: format, size: size, keepMetadata: keepMetadata)))
+                    #expect(written.type == format.typeIdentifier, "\(label)")
+                    let expected =
+                        size == .actual ? PixelSize(width: 600, height: 400) : PixelSize(width: 200, height: 133)
+                    #expect(written.size == expected, "\(label)")
+                    let color = try #require(TestPictures.middleColor(of: try written.upright))
+                    #expect(color.red > 0.8 && color.blue < 0.6, "\(label) \(color)")
+                }
+            }
+        }
+        let unknown = folder.appending("photo.arw")
+        try TestPictures.writeDNG(
+            width: 600, height: 400, raw: .red, embedded: .blue, embeddedWidth: 160, make: "Unknown", to: unknown)
+        #expect(ImageConverter.info(ofImageAt: unknown.path) == nil)
+        await #expect(throws: ImageConverter.Failure.notAnImage) {
+            try await converted(unknown.path, ImageConversionOptions())
+        }
+    }
+
+    // A file cut short or empty, named as a picture: refused when what is left isn't a picture ImageIO opens (an empty
+    // file, a JPEG cut inside its header, a HEIC or a RAW cut in half), in every format; a JPEG cut in its data is
+    // what the system shows of it, the rows it lacks gray, at its own size. The sheet never sees what it can't size.
+    @Test func aPictureCutShortIsRefusedOrConvertedAsTheSystemShowsIt() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let whole = folder.appending("whole.heic")
+        try Pictures.write([Pictures.image(width: 600, height: 400)], as: .heic, to: whole)
+        let heic = try Data(contentsOf: whole)
+        let dng = folder.appending("photo.dng")
+        try TestPictures.writeDNG(width: 600, height: 400, raw: .red, embedded: .blue, embeddedWidth: 160, to: dng)
+        let raw = try Data(contentsOf: dng)
+        let jpeg = TestPictures.jpeg(width: 600, height: 400)
+        let refused: [(String, Data)] = [
+            ("empty.png", Data()), ("header.jpg", jpeg.prefix(300)), ("half.heic", heic.prefix(heic.count / 2)),
+            ("half.dng", raw.prefix(raw.count / 2)), ("header.dng", raw.prefix(64)),
+        ]
+        for (name, data) in refused {
+            let url = folder.appending(name)
+            try data.write(to: url)
+            #expect(ImageConverter.info(ofImageAt: url.path) == nil, "\(name)")
+            for format in ImageFormat.allCases {
+                for size in [ImageSize.actual, .fitWithin(200)] {
+                    await #expect(throws: ImageConverter.Failure.notAnImage, "\(name) \(format) \(size)") {
+                        try await converted(url.path, ImageConversionOptions(format: format, size: size))
+                    }
+                }
+            }
+        }
+        let cut = folder.appending("half.jpg")
+        try jpeg.prefix(jpeg.count / 2).write(to: cut)
+        #expect(ImageConverter.info(ofImageAt: cut.path)?.size == PixelSize(width: 600, height: 400))
+        for format in ImageFormat.allCases {
+            let written = try await Written(converted(cut.path, ImageConversionOptions(format: format)))
+            #expect(written.size == PixelSize(width: 600, height: 400), "\(format)")
         }
     }
 

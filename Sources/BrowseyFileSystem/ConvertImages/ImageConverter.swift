@@ -312,15 +312,18 @@ public enum ImageConverter {
         else { return nil }
         var removed = storageTags
         var removedTags: [CGImageMetadataTag] = []
+        var rebuiltTags: [CGImageMetadataTag] = []
         if options.removeLocation {
-            // The GPS position, the places only the XMP names, and the place names where ImageIO keeps the caption
-            // data's in the XMP.
+            // The GPS position, the places only the XMP names, the place names where ImageIO keeps the caption
+            // data's in the XMP, and any of them inside a tag of the XMP's own (a camera's struct, an array of them).
             CGImageMetadataEnumerateTagsUsingBlock(metadata, nil, nil) { path, tag in
-                if CGImageMetadataTagCopyNamespace(tag) as String? == kCGImageMetadataNamespaceExif as String,
-                    (CGImageMetadataTagCopyName(tag) as String?)?.hasPrefix("GPS") == true
-                {
+                if isCameraPosition(tag) {
                     removed.append(path as String)
                 } else if isPlaceInXMPAlone(tag) {
+                    removedTags.append(tag)
+                } else if let left = withoutLocation(tag) {
+                    if left !== tag { rebuiltTags.append(left) }
+                } else {
                     removedTags.append(tag)
                 }
                 return true
@@ -335,11 +338,13 @@ public enum ImageConverter {
             }
         }
         for path in removed { CGImageMetadataRemoveTagWithPath(metadata, nil, path as CFString) }
-        // By the prefix the tag itself has: its namespace is one ImageIO has no prefix of its own for.
         for tag in removedTags {
-            guard let prefix = CGImageMetadataTagCopyPrefix(tag), let name = CGImageMetadataTagCopyName(tag)
-            else { continue }
-            CGImageMetadataRemoveTagWithPath(metadata, nil, "\(prefix):\(name)" as CFString)
+            guard let path = topLevelPath(tag) else { continue }
+            CGImageMetadataRemoveTagWithPath(metadata, nil, path)
+        }
+        for tag in rebuiltTags {
+            guard let path = topLevelPath(tag) else { continue }
+            CGImageMetadataSetTagWithPath(metadata, nil, path, tag)
         }
         CGImageMetadataSetValueMatchingImageProperty(
             metadata, kCGImagePropertyTIFFDictionary, kCGImagePropertyTIFFOrientation, 1 as CFNumber)
@@ -373,12 +378,82 @@ public enum ImageConverter {
         return lowered.hasPrefix("gps") || lowered.contains("latitude") || lowered.contains("longitude")
     }
 
-    /// Whether the picture's XMP names a place in one of those fields.
+    /// One of the camera's standard GPS tags (the EXIF ones, kept in the XMP as `exif:GPS…`).
+    private static func isCameraPosition(_ tag: CGImageMetadataTag) -> Bool {
+        CGImageMetadataTagCopyNamespace(tag) as String? == kCGImageMetadataNamespaceExif as String
+            && (CGImageMetadataTagCopyName(tag) as String?)?.hasPrefix("GPS") == true
+    }
+
+    /// The tag with every part of the location inside it taken out, at any depth: a latitude in a struct of a camera's
+    /// own, a position in an array of shots. The same tag when it holds none; a tag made again without them when it
+    /// held some; nil when it is one itself, or held nothing else. Made again rather than taken out by its path, as
+    /// ImageIO's removal of a tag inside another crashes (macOS 27); one that can't be made again goes whole.
+    private static func withoutLocation(_ tag: CGImageMetadataTag) -> CGImageMetadataTag? {
+        if isCameraPosition(tag) || isPlaceInXMPAlone(tag) { return nil }
+        let value: CFTypeRef
+        switch CGImageMetadataTagCopyValue(tag) {
+        case let fields as [String: Any]:
+            var left: [String: Any] = [:]
+            var changed = false
+            for (name, field) in fields {
+                guard let inner = metadataTag(field) else {
+                    left[name] = field
+                    continue
+                }
+                let kept = withoutLocation(inner)
+                if kept !== inner { changed = true }
+                if let kept { left[name] = kept }
+            }
+            guard changed else { return tag }
+            guard !left.isEmpty else { return nil }
+            value = left as CFDictionary
+        case let items as [Any]:
+            var left: [Any] = []
+            var changed = false
+            for item in items {
+                guard let inner = metadataTag(item) else {
+                    left.append(item)
+                    continue
+                }
+                let kept = withoutLocation(inner)
+                if kept !== inner { changed = true }
+                if let kept { left.append(kept) }
+            }
+            guard changed else { return tag }
+            guard !left.isEmpty else { return nil }
+            value = left as CFArray
+        default:
+            return tag
+        }
+        guard let namespace = CGImageMetadataTagCopyNamespace(tag), let name = CGImageMetadataTagCopyName(tag)
+        else { return nil }
+        return CGImageMetadataTagCreate(
+            namespace, CGImageMetadataTagCopyPrefix(tag), name, CGImageMetadataTagGetType(tag), value)
+    }
+
+    /// A struct's field or an array's item, when it is a tag, as ImageIO gives them.
+    private static func metadataTag(_ value: Any) -> CGImageMetadataTag? {
+        let object = value as CFTypeRef
+        guard CFGetTypeID(object) == CGImageMetadataTagGetTypeID() else { return nil }
+        return unsafeDowncast(object, to: CGImageMetadataTag.self)
+    }
+
+    /// A top-level tag's path, by the prefix the tag itself has: its namespace may be one ImageIO has no prefix of its
+    /// own for.
+    private static func topLevelPath(_ tag: CGImageMetadataTag) -> CFString? {
+        guard let prefix = CGImageMetadataTagCopyPrefix(tag), let name = CGImageMetadataTagCopyName(tag)
+        else { return nil }
+        return "\(prefix):\(name)" as CFString
+    }
+
+    /// Whether the picture's XMP names a place in one of those fields, or holds any part of the location inside a tag
+    /// of its own: a picture written as it is would carry it along, as only the GPS and the caption data's
+    /// dictionaries are told to go.
     private static func namesAPlaceInXMPAlone(_ source: CGImageSource, _ index: Int) -> Bool {
         guard let metadata = CGImageSourceCopyMetadataAtIndex(source, index, nil) else { return false }
         var found = false
         CGImageMetadataEnumerateTagsUsingBlock(metadata, nil, nil) { _, tag in
-            found = isPlaceInXMPAlone(tag)
+            found = !isCameraPosition(tag) && withoutLocation(tag) !== tag
             return !found
         }
         return found
