@@ -31,6 +31,9 @@ struct browsey_copy_control {
        thread running the copy, read once the copy returned. Only the tests read it, so a release build has none. */
     char trace[512];
     size_t trace_length;
+    /* Set by a test: the stop is asked for as copyfile begins, past the check before it, as a Stop pressed in that
+       moment lands. */
+    bool stops_as_copy_begins;
 #endif
 };
 
@@ -63,6 +66,10 @@ int browsey_copy_control_is_stopped(const browsey_copy_control *control) {
 #ifdef DEBUG
 const char *browsey_copy_control_trace(const browsey_copy_control *control) { return control->trace; }
 
+void browsey_copy_control_stop_as_copy_begins(browsey_copy_control *control) {
+    control->stops_as_copy_begins = true;
+}
+
 /* Adds to the trace while it has room; what doesn't fit is cut off. */
 static void add_trace(browsey_copy_control *control, const char *format, ...) {
     size_t room = sizeof(control->trace) - control->trace_length;
@@ -82,6 +89,8 @@ const char *browsey_copy_control_trace(const browsey_copy_control *control) {
     (void)control;
     return "";
 }
+
+void browsey_copy_control_stop_as_copy_begins(browsey_copy_control *control) { (void)control; }
 #endif
 
 int64_t browsey_copy_control_copied(const browsey_copy_control *control) {
@@ -220,6 +229,11 @@ int browsey_copyfile(const char *source, const char *destination, browsey_copy_c
     copy_work_t work = {.control = control, .errnum = 0};
     copyfile_state_set(state, COPYFILE_STATE_STATUS_CB, (const void *)&copy_status);
     copyfile_state_set(state, COPYFILE_STATE_STATUS_CTX, (const void *)&work);
+#ifdef DEBUG
+    if (control->stops_as_copy_begins) {
+        browsey_copy_control_stop(control);
+    }
+#endif
     errno = 0;
     int rc = copyfile(source, destination, state, flags);
     int saved = errno;
@@ -230,6 +244,10 @@ int browsey_copyfile(const char *source, const char *destination, browsey_copy_c
     int result;
     if (rc == 0) {
         result = check_resource_fork(source, destination, &wanted, &found);
+    } else if (saved == EEXIST) {
+        /* EXCL found the name taken, before anything was written: nothing at the destination is this copy's. Said
+           so even when a stop came in that moment, as a stop would have the caller clear away what is there. */
+        result = EEXIST;
     } else if (browsey_copy_control_is_stopped(control)) {
         /* A copy told to quit reports ECANCELED, though some versions leave errno as it was: a stop
            asked for is a stop. */

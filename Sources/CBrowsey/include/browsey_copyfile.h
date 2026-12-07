@@ -25,9 +25,14 @@ int64_t browsey_copy_control_copied(const browsey_copy_control *control);
 const char *browsey_copy_control_trace(const browsey_copy_control *control);
 void browsey_copy_control_set_copied(browsey_copy_control *control, int64_t copied);
 
+/// For a test, in a debug build: the copy that uses this control is stopped as copyfile begins, past the check that
+/// keeps a stopped copy from starting, as a Stop pressed in that moment lands. Does nothing in a release build.
+void browsey_copy_control_stop_as_copy_begins(browsey_copy_control *control);
+
 /// copyfile(3) with COPYFILE_ALL | CLONE | NOFOLLOW_SRC | EXCL | DATA_SPARSE. Without a
 /// control the copy has no status callback and can't be stopped part way. Returns 0, or the errno:
-/// ECANCELED when stopped (or stopped before it began), the write's own errno when the resource fork
+/// ECANCELED when stopped (or stopped before it began), EEXIST when the destination's name is taken (even when a stop
+/// came in that moment: nothing there is the copy's), the write's own errno when the resource fork
 /// couldn't be written. A failure copyfile gives no errno for is never 0: ENOSPC or EIO as the fork's check says,
 /// EIO when the fork is whole.
 int browsey_copyfile(const char *source, const char *destination, browsey_copy_control *control);

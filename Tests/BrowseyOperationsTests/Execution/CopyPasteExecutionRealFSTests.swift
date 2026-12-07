@@ -224,4 +224,32 @@ struct CopyPasteExecutionRealFSTests {
             #expect(Disk.read(destination + "/keep.txt") == "keep me")
         }
     }
+
+    // A copy of a locked file is locked too. One that failed once copyfile had made it (its resource fork came out
+    // short) is cleared away all the same: nothing is left under a hidden name beside the item's place.
+    @Test func aFailedCopyOfALockedFileLeavesNothingBehind() async throws {
+        try await withTemporaryDirectory { root in
+            let (source, destination) = (root.path + "/src", root.path + "/dst")
+            try Disk.write(source + "/locked.txt", "locked")
+            Disk.lock(source + "/locked.txt")
+            try Disk.makeDirectories(destination)
+            let fileSystem = TestFileSystem()
+            let native = NativeWriteFileSystem()
+            let madeLocked = OSAllocatedUnfairLock(initialState: false)
+            fileSystem.copyFileImpl = { from, to, stop, progress in
+                try native.copyFile(from, to, stop: stop, onProgress: progress)
+                madeLocked.withLock { $0 = Disk.flags(to) & UInt32(UF_IMMUTABLE) != 0 }
+                throw NativeError.errno(EIO, syscall: "copyfile", path: from, dest: to)
+            }
+            let operation = try realOperation(
+                fileSystem, mode: .copy, sources: [source + "/locked.txt"], into: destination)
+
+            let events = await execute(fileSystem, operation, operationId: "realfs-locked-failed-1")
+
+            #expect(madeLocked.withLock { $0 })
+            #expect(events.last?.result?.items.map(\.status) == [.failed])
+            #expect(Disk.list(destination) == [])
+            #expect(Disk.read(source + "/locked.txt") == "locked")
+        }
+    }
 }

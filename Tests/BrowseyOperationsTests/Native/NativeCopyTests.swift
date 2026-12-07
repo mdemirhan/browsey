@@ -145,6 +145,22 @@ struct NativeCopyStopFlagTests {
         }
     }
 
+    // A stop that lands as the copy finds the name taken says the name is taken: the item there is someone else's,
+    // and a stop would have the caller clear away what the copy left.
+    @Test func saysTheNameIsTakenWhenAStopLandsInThatMoment() throws {
+        try withSource { root in
+            try Files.write(root.appending("b.txt").path, "existing")
+            let control = CopyControl()
+            control.stopAsCopyBegins()
+            let error = #expect(throws: NativeError.self) {
+                try NativeFS.copyFile(root.appending("a.txt").path, root.appending("b.txt").path, control: control)
+            }
+            #expect(control.isStopped)
+            #expect(error?.code == .errno(EEXIST))
+            #expect(Files.read(root.appending("b.txt").path) == Array("existing".utf8))
+        }
+    }
+
     // Across volumes the copy can't be a clone, so a large file takes long enough to stop. The stop lands as the
     // destination appears, while copyfile is still copying extended attributes: a stop seen there once left an
     // empty file behind.

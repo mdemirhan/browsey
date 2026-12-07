@@ -13,11 +13,22 @@ extension LocalOperations {
     }
 
     /// Copies the file at `source` to `destination` with its metadata, never over an item there; a name taken is
-    /// said, never numbered. Blocks on the disk: call it off the main thread.
-    static func copyFile(_ source: String, to destination: String, _ fileSystem: any LocalWriteFileSystem) -> MadeCopy {
+    /// said, never numbered. `stop` stops it part way. A copy that failed or was stopped leaves nothing under the
+    /// new name: what it had made there is removed (an item there before it is someone else's, and is left).
+    /// Blocks on the disk: call it off the main thread.
+    static func copyFile(
+        _ source: String, to destination: String, _ fileSystem: any LocalWriteFileSystem, stop: StopSignal? = nil
+    ) -> MadeCopy {
+        let wasThere = (try? fileSystem.lstat(destination)) != nil
         do {
-            try fileSystem.copyFile(source, destination, stop: nil, onProgress: nil)
+            try fileSystem.copyFile(source, destination, stop: stop, onProgress: nil)
         } catch {
+            if !wasThere, let made = try? fileSystem.lstat(destination), made.type == .file {
+                try? fileSystem.rm(destination, recursive: false, force: true)
+            }
+            if isAbortError(error) {
+                return stoppedCopies([source])[0]
+            }
             return MadeCopy(
                 item: WriteOperationItem(
                     sourcePath: source, destinationPath: destination, status: .failed,
@@ -83,15 +94,20 @@ extension LocalOperations {
         var made: [MadeCopy] = []
         for (index, copy) in copies.enumerated() {
             if signal.isStopped {
-                made += LocalWriteResults.notStartedItems(copies[index...].map(\.source)).map {
-                    var item = $0
-                    item.mode = .copy
-                    return MadeCopy(item: item, step: nil)
-                }
+                made += stoppedCopies(copies[index...].map(\.source))
                 break
             }
-            made.append(copyFile(copy.source, to: copy.destination, fileSystem))
+            made.append(copyFile(copy.source, to: copy.destination, fileSystem, stop: signal))
         }
         return made
+    }
+
+    /// The copies of `sources` a stop kept from being made: nothing of them is left.
+    private static func stoppedCopies(_ sources: [String]) -> [MadeCopy] {
+        LocalWriteResults.notStartedItems(sources).map {
+            var item = $0
+            item.mode = .copy
+            return MadeCopy(item: item, step: nil)
+        }
     }
 }

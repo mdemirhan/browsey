@@ -34,6 +34,10 @@ public final class CopyControl: @unchecked Sendable {
     /// Debug builds only, for the tests; empty in a release build.
     public var trace: String { String(cString: browsey_copy_control_trace(pointer)) }
 
+    /// For a test, in a debug build: the copy is stopped as copyfile begins, past the check that keeps a stopped copy
+    /// from starting, as a Stop pressed in that moment lands.
+    func stopAsCopyBegins() { browsey_copy_control_stop_as_copy_begins(pointer) }
+
     fileprivate var raw: OpaquePointer { pointer }
 }
 

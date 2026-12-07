@@ -137,11 +137,12 @@ private func writeFileContents(
             )
         }
         // Leave no half-written file behind, but only one this copy created: an item that was already there, or
-        // something other than a file, belongs to someone else.
+        // something other than a file, belongs to someone else. The target is always one of this paste's own hidden
+        // names, and a copy of a locked file is locked too, so it is unlocked to be removed.
         if !before.exists {
             let after = captureFingerprint(fileSystem, targetPath)
             if after.exists && after.kind == .file {
-                try? fileSystem.rm(targetPath, recursive: false, force: true)
+                try? removeStagedItem(fileSystem, targetPath)
             }
         }
         throw error
