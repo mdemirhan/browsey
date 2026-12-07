@@ -5,40 +5,40 @@ nav: 8
 navTitle: Reading Files
 -->
 <h2>Open a file in the pane</h2>
-<p>Select a file and press <kbd>Space</kbd>. The pane shows it in the Viewer, large, ready for the keyboard, with the folder in a filmstrip under it. <kbd>→</kbd> and <kbd>←</kbd> select the next and previous item, of any kind, folders too, and <kbd>Esc</kbd> goes back to the view you were in, with that file selected. Back and Forward go between folders, as in every view.</p>
-<p>The Viewer is a view of the folder, like Icons or List: <kbd>⌘6</kbd> makes it the pane's view, and going to another folder keeps it, unless that folder is saved with another view (Settings → General can have every folder change leave it). What you do there acts on what's selected, as in a list.</p>
+<p>Select a file and press <kbd>Space</kbd>. The pane shows it large in the Viewer, with the folder in a filmstrip under it. <kbd>→</kbd> and <kbd>←</kbd> step through the folder, and <kbd>Esc</kbd> goes back to the view you were in.</p>
+<p>The Viewer is a view of the folder, like Icons or List: <kbd>⌘6</kbd> makes it the pane's view, and it stays as you go from folder to folder, unless a folder has a view of its own.</p>
 <switcher label="Kinds of file">
-  <shot name="viewer" tab="Code" alt="A components folder on the left with TripCard.jsx selected, and its code highlighted in the other pane" caption="Code highlighted for its language, here followed in the second pane."></shot>
+  <shot name="viewer" tab="Code" alt="A components folder on the left with TripCard.jsx selected, and its code highlighted in the other pane" caption="Code highlighted for its language."></shot>
   <shot name="markdown-pane" tab="Markdown" alt="A project folder on the left with README.md selected, and the Markdown rendered in the right pane with headings, a list and a table" caption="Markdown rendered, its links working."></shot>
-  <shot name="viewer-pdf" tab="PDF" alt="A PDF contact sheet open in the viewer, fitted to the pane's width" caption="A PDF, fitted to the width and ready to scroll, search and zoom."></shot>
+  <shot name="viewer-pdf" tab="PDF" alt="A PDF contact sheet open in the viewer, fitted to the pane's width" caption="A PDF, ready to scroll, search and zoom."></shot>
 </switcher>
-<aside class="note"><p><strong>Quick Look is still there</strong> on <kbd>⌘Y</kbd>. If you'd rather <kbd>Space</kbd> opened Quick Look, give it <kbd>Space</kbd> in Settings → Shortcuts.</p></aside>
+<aside class="note"><p><strong>Quick Look is still there</strong> on <kbd>⌘Y</kbd>, and Settings → Shortcuts can give it <kbd>Space</kbd>.</p></aside>
 
 <h2>Code and text</h2>
 <ul>
-  <li><strong>Highlighted for dozens of languages and formats</strong>, including the scripts and styles inside HTML, Vue, Svelte and Markdown code blocks.</li>
-  <li><strong>Make a quick fix.</strong> Switch from Read to Edit in the viewer's bar, or press <kbd>Return</kbd>, change what you need, and <kbd>⌘S</kbd> saves; <kbd>Esc</kbd> goes back to Read. Browsey asks before leaving a file with unsaved changes.</li>
-  <li><strong>The ⋯ menu</strong> has Find (<kbd>⌘F</kbd>), the language, a light or dark look with three themes each, the text size, line wrapping and line numbers.</li>
-  <li><strong>For bigger edits</strong>, <kbd>⌘E</kbd> opens the file in your own text editor, which you choose in Settings → Files.</li>
+  <li><strong>Highlighted for dozens of languages and formats.</strong></li>
+  <li><strong>Make a quick fix.</strong> Press <kbd>Return</kbd> to edit, and <kbd>⌘S</kbd> saves; <kbd>Esc</kbd> goes back to reading.</li>
+  <li><strong>The ⋯ menu</strong> has Find (<kbd>⌘F</kbd>), the theme, the text size, line wrapping and line numbers.</li>
+  <li><strong>For bigger edits</strong>, <kbd>⌘E</kbd> opens the file in your own text editor.</li>
 </ul>
 
 <h2 id="follow">Follow the selection in the other pane</h2>
-<p>Select a file and press <kbd>⌥⌘↓</kbd>. The other pane shows it in its Viewer with <strong>Follow</strong> on: as you move through the list with the arrow keys, the other pane shows each file in turn, going to its folder when it's in another, even while you edit one (it asks before leaving unsaved changes). Follow is a button in the Viewer's bar whenever there are two panes; one pane follows the other at a time. A tab view keeps Follow, and so does a relaunch.</p>
+<p>Select a file and press <kbd>⌥⌘↓</kbd>. The other pane shows it in its Viewer with <strong>Follow</strong> on: as you move through the list, the other pane shows each file in turn. Follow is a button in the Viewer's bar whenever there are two panes.</p>
 
 <h2>Markdown</h2>
 <ul>
-  <li>Links go to local files, folders and headings in the same document, or open web pages in your browser. A link to a file beside the document selects that file, so the document is an arrow key away.</li>
-  <li>Images on your disk show in place. Images on the web are never fetched, for your privacy: their description shows instead.</li>
-  <li><kbd>Return</kbd> switches to editing at the line you're reading, and <kbd>Esc</kbd> back to the rendered page at the same place.</li>
+  <li>Links work: to local files, to headings in the document, and to web pages, which open in your browser.</li>
+  <li>Images on your disk show in place. Images on the web are never fetched, for your privacy.</li>
+  <li><kbd>Return</kbd> switches to editing at the line you're reading, and <kbd>Esc</kbd> back.</li>
 </ul>
 
 <h2>PDFs, Office files and media</h2>
 <table class="wrap">
   <thead><tr><th>Keys</th><th>What they do</th></tr></thead>
   <tbody>
-    <tr><td><kbd>⌘F</kbd></td><td>Find, with every match highlighted, in text, PDFs, Word, Excel, OpenDocument, RTF and Markdown</td></tr>
+    <tr><td><kbd>⌘F</kbd></td><td>Find, with every match highlighted, in text, PDFs, Office files and others</td></tr>
     <tr><td><kbd>⌥⌘G</kbd></td><td>Go to a page</td></tr>
-    <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd> <kbd>⌘9</kbd></td><td>Zoom in, out, to 100%, and to fit; the zoom you choose stays as you step to the next file of its kind</td></tr>
+    <tr><td><kbd>⌘+</kbd> <kbd>⌘−</kbd> <kbd>⌘0</kbd> <kbd>⌘9</kbd></td><td>Zoom in, out, to 100%, and to fit</td></tr>
     <tr><td><kbd>↑</kbd> <kbd>↓</kbd></td><td>The previous and next slide of a presentation</td></tr>
     <tr><td><kbd>Space</kbd></td><td>Play or pause a movie or a sound</td></tr>
     <tr><td><kbd>⌥←</kbd> <kbd>⌥→</kbd></td><td>Pan a wide page, or seek five seconds in a movie</td></tr>
@@ -47,10 +47,10 @@ navTitle: Reading Files
 <p>Text can be selected and copied from PDFs, Word files and spreadsheets.</p>
 
 <h2>Everything else</h2>
-<p>Apps, installers, disk images, archives, web links and aliases show a card with their icon, the details that matter (an app's version, a link's address, where an alias points) and one button: Open, Mount, Extract or Show Original. So stepping through a folder never skips a file. <kbd>⌘O</kbd> opens the file shown in its own app.</p>
+<p>Apps, installers, disk images, archives and aliases show a card with their icon, the details that matter and one button, such as Open or Extract, so stepping through a folder never skips a file. <kbd>⌘O</kbd> opens the file shown in its own app.</p>
 <ul>
-  <li><strong>See a few together.</strong> Select some files and press <kbd>Space</kbd> to see just those side by side, the arrows moving through them, “3 of 12 selected”, the rest of the folder still in the filmstrip.</li>
-  <li><strong>Folders too.</strong> Folders are in the filmstrip. Select one to see how many items it holds, and Open, or a double-click, goes inside, staying in the Viewer.</li>
-  <li><strong>Right-click</strong> anywhere in the Viewer for the same menu a list has, for what's selected.</li>
-  <li><strong>Choose what a double-click does.</strong> Settings → Files → Opening Files sets what a double-click on a file does (open it with its app, or show it in the Viewer) and what <kbd>Return</kbd> does (rename it, or show it in the Viewer), apart for Icons, List and Compact List and for Preview Grid and Rows. <kbd>⌥</kbd>-double-click does the other one, once. A double-click in the Viewer's filmstrip follows the preview views' choice: a file already shown stays shown, or opens in its app.</li>
+  <li><strong>See a few together.</strong> Select some files and press <kbd>Space</kbd> to step through just those.</li>
+  <li><strong>Folders too.</strong> Folders are in the filmstrip, and opening one stays in the Viewer.</li>
+  <li><strong>Right-click</strong> anywhere in the Viewer for the same menu a list has.</li>
+  <li><strong>Choose what a double-click does.</strong> Settings → Files → Opening Files sets whether a double-click opens a file in its app or shows it in the Viewer, and whether <kbd>Return</kbd> renames it or shows it. <kbd>⌥</kbd>-double-click does the other one, once.</li>
 </ul>
