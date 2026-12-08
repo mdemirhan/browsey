@@ -329,7 +329,7 @@ public enum CommandAvailability {
         return entry.path
     }
 
-    /// The folder File > Open in New Tab opens: the tree's folder when the tree has the
+    /// The folder File > Open In > New Tab opens: the tree's folder when the tree has the
     /// keyboard, otherwise the one folder selected in the list.
     public static func newTabTargetPath(_ context: TargetContext) -> String? {
         if context.focusedPane == .tree {

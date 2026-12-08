@@ -80,7 +80,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // File ▸ Open in New Tab and Open in New Window open the alias's folder.
+        // File ▸ Open In ▸ New Tab and New Window open the alias's folder.
         @Test func openingASelectedFolderAliasInANewTabOrWindowOpensItsTarget() async throws {
             let harness = try ExplorerHarness.windowless()
             try FileManager.default.createSymbolicLink(

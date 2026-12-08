@@ -577,7 +577,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   The plan, with what is built and what waits for the owner's word (the size limits, the themes, tree-sitter), is [plans/text-viewer.md](../plans/text-viewer.md).
   What was decided:
   - **The ways in, and nothing else in the menu bar.**
-    File ▸ Open in Viewer (Space), and a file's right-click menu after Open With, for one file; View ▸ as Viewer (⌘6), the toolbar's view control and View As; each a view chosen (2026-12-06; Space a passing look until then).
+    File ▸ Open In ▸ Viewer (Space), and a file's right-click menu after Open With, for one file; View ▸ as Viewer (⌘6), the toolbar's view control and View As; each a view chosen (2026-12-06; Space a passing look until then).
     Open in Other Pane (⌥⌘↓) takes a file as well as a folder: the other pane shows it in its Viewer view ("Follow links a Viewer view to the other pane").
     Dropped: View File, a Viewer Pane toggle, Follow Selection, Next and Previous Item, Edit Text and Save in the menus (dimmed items, and a toggle that could disagree with Two Panes).
   - **The viewer shows a file's content, or a card for a file it has nothing to show of** (the owner, 2026-11-30).

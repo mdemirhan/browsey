@@ -361,10 +361,10 @@ extension ShortcutCommands {
             defaults: ["Ctrl+Shift+Tab", "Cmd+Shift+["], menuPath: "Window > Show Previous Tab"),
         ShortcutCommandDefinition(
             id: .openSelectionInNewTab, label: "Open in New Tab", group: .tabs, defaults: [],
-            menuPath: "File > Open in New Tab"),
+            menuPath: "File > Open In > New Tab"),
         ShortcutCommandDefinition(
             id: .openSelectionInNewWindow, label: "Open in New Window", group: .tabs, defaults: [],
-            menuPath: "File > Open in New Window"),
+            menuPath: "File > Open In > New Window"),
         ShortcutCommandDefinition(
             id: .moveTabToNewWindow, label: "Move Tab to New Window", group: .tabs, defaults: [],
             menuPath: "Window > Move Tab to New Window"),
@@ -432,14 +432,14 @@ extension ShortcutCommands {
             menuPath: "View > Two Panes"),
         ShortcutCommandDefinition(
             id: .duplicatePane, label: "Duplicate Pane", group: .tabs, defaults: [],
-            menuPath: "View > Duplicate Pane"),
+            menuPath: "View > Panes > Duplicate Pane"),
         ShortcutCommandDefinition(
             id: .switchToOtherPane, label: "Switch to Other Pane", group: .tabs, defaults: [],
             menuPath: "Window > Switch to Other Pane"),
         ShortcutCommandDefinition(
             id: .openSelectionInOtherPane, label: "Open in Other Pane", group: .tabs,
             defaults: ["Cmd+Option+Down"],
-            menuPath: "File > Open in Other Pane"),
+            menuPath: "File > Open In > Other Pane"),
         ShortcutCommandDefinition(
             id: .copyToOtherPane, label: "Copy to Other Pane", group: .tabs, defaults: ["F5"],
             menuPath: "Edit > Copy to Other Pane"),
@@ -447,10 +447,11 @@ extension ShortcutCommands {
             id: .moveToOtherPane, label: "Move to Other Pane", group: .tabs, defaults: ["F6"],
             menuPath: "Edit > Move to Other Pane"),
         ShortcutCommandDefinition(
-            id: .swapPanes, label: "Swap Panes", group: .tabs, defaults: ["Cmd+U"], menuPath: "View > Swap Panes"),
+            id: .swapPanes, label: "Swap Panes", group: .tabs, defaults: ["Cmd+U"],
+            menuPath: "View > Panes > Swap Panes"),
         ShortcutCommandDefinition(
             id: .closeOtherPane, label: "Close Other Pane", group: .tabs, defaults: [],
-            menuPath: "View > Close Other Pane"),
+            menuPath: "View > Panes > Close Other Pane"),
         ShortcutCommandDefinition(
             id: .showFolderInOtherPane, label: "Show This Folder in Other Pane", group: .tabs, defaults: [],
             menuPath: "Go > Show This Folder in Other Pane"),
@@ -459,7 +460,7 @@ extension ShortcutCommands {
             menuPath: "Go > Go to Other Pane\u{2019}s Folder"),
         ShortcutCommandDefinition(
             id: .equalizePanes, label: "Make Panes Equal Width", group: .tabs, defaults: [],
-            menuPath: "View > Make Panes Equal Width"),
+            menuPath: "View > Panes > Make Panes Equal Width"),
         ShortcutCommandDefinition(
             id: .openSelection, label: "Open", group: .files, defaults: ["Cmd+O"], menuPath: "File > Open"),
         ShortcutCommandDefinition(
@@ -472,7 +473,7 @@ extension ShortcutCommands {
             menuPath: "File > Quick Look", alsoAllowed: ["Space"]),
         ShortcutCommandDefinition(
             id: .viewFile, label: "Open in Viewer", group: .files, defaults: ["Space"],
-            menuPath: "File > Open in Viewer"),
+            menuPath: "File > Open In > Viewer"),
         ShortcutCommandDefinition(
             id: .deselectAll, label: "Deselect All", group: .files, defaults: ["Cmd+Option+A"],
             menuPath: "Edit > Deselect All"),
@@ -526,7 +527,7 @@ extension ShortcutCommands {
             menuPath: "File > New File > Open Templates Folder"),
         ShortcutCommandDefinition(
             id: .saveAsTemplate, label: "Save as Template", group: .files, defaults: [],
-            menuPath: "File > Save as Template"),
+            menuPath: "File > New File > Save as Template"),
         ShortcutCommandDefinition(
             id: .pasteAsFile, label: "Paste as File", group: .files, defaults: ["Cmd+Shift+V"],
             menuPath: "Edit > Paste as File"),

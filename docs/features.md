@@ -58,7 +58,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Two panes** in any tab (`⌘\`), each with its own folder, history, view, filter, and search.
   `F5` copies the selection to the other pane and `F6` moves it;
   `⌥⌘↓` opens the selected folder in the other pane, or shows the selected file there in the Viewer, and `⌘U` swaps the two panes.
-- **Duplicate Pane**, in the View menu and available as a toolbar button (with no key to begin with; one can be given in Settings → Shortcuts), opens a copy of the active pane beside it with the same folder, view, history, selection, and scroll, replacing the other pane if two are already open.
+- **Duplicate Pane**, in View ▸ Panes and available as a toolbar button (with no key to begin with; one can be given in Settings → Shortcuts), opens a copy of the active pane beside it with the same folder, view, history, selection, and scroll, replacing the other pane if two are already open.
 - **Working across panes**: `Tab` cycles through the folder tree, left pane, and right pane;
   `⌥`-click a folder in the tree to open it in the other pane;
   drag files straight across;
@@ -179,7 +179,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **Standard Finder commands**: *Move To* (`⇧⌘M`, with a fuzzy folder picker), *Duplicate* (`⌘D`), *New Folder* (`⇧⌘N`), *New Folder with Selection* (`⌃⌘N`), *Move to Trash* (`⌘⌫`), *Delete Immediately…* (`⌥⌘⌫`, for items in the Trash, always asking first), and *Empty Trash…* (`⇧⌘⌫`).
 - **Create missing destinations on the fly**: typing a nonexistent path in *Move To* or *Extract To* creates the folder after a second Return, undone separately from the move.
-- **New File and Templates**: create an empty text file or start from any file in your Templates folder (right-click a file and choose *Save as Template*, or open File ▸ New File ▸ Open Templates Folder);
+- **New File and Templates**: create an empty text file or start from any file in your Templates folder (right-click a file or choose File ▸ New File ▸ *Save as Template*, or open File ▸ New File ▸ Open Templates Folder);
   the new file opens inline for naming.
 - **Drag and drop** inside Browsey and with Finder or other apps in both directions, following Finder's rules: `⌥` copies, `⌘` moves, and hovering over a folder springs it open. Dropping on an alias or a symbolic link of a folder puts the items in its original, such as the Applications link beside an app on a disk image.
 

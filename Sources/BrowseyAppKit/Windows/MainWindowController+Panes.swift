@@ -28,7 +28,7 @@ extension MainWindowController {
         }
     }
 
-    /// View ▸ Duplicate Pane: the second pane opens as a copy of the active one, never where a pane was last
+    /// View ▸ Panes ▸ Duplicate Pane: the second pane opens as a copy of the active one, never where a pane was last
     /// closed, the room shared evenly. With two panes already, the other one is put in its place as that copy, on its
     /// side and at its width (`paneDuplicatePaneReplaces` asks about its edits first).
     func duplicatePane() {

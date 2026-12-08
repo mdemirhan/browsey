@@ -38,7 +38,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **Open in Other Pane is ⌥⌘↓ and Swap Panes ⌘U.**
     A swap keeps the active pane active, on the other side, and the keyboard where it was.
     Tab walks the tree, the left pane and the right pane in that order (⇧Tab back; a hidden tree is left out).
-  - **View ▸ Close Other Pane closes the pane that isn't active**, its file's edits asked about first, the active one kept on its side's place as the only pane; dimmed with one pane, and with no key until one is given in Settings → Shortcuts (the owner, 2026-11-30). Two Panes (⌘\\) closes the same pane, but opens a second one with one pane.
+  - **View ▸ Panes ▸ Close Other Pane closes the pane that isn't active**, its file's edits asked about first, the active one kept on its side's place as the only pane; dimmed with one pane, and with no key until one is given in Settings → Shortcuts (the owner, 2026-11-30). Two Panes (⌘\\) closes the same pane, but opens a second one with one pane.
   - **The right-click menus have one Other Pane submenu while the tab shows two panes**, an item that can't run now dimmed, not hidden, so the submenu keeps its shape.
     A folder in the tree or the favorites has Open in Other Pane itself.
     With one pane, the right-click menus have Open in Other Pane, which opens the second: for a folder of the tree or the favorites, and for one folder or one file of a list, the file shown there in its Viewer view (the owner, 2026-11-20; "Follow links a Viewer view to the other pane" in [views.md](views.md)); an app or an alias too, as its key takes them.
@@ -372,12 +372,21 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   Deselect All (⌥⌘A, Finder's key) and Invert Selection follow Select All, Deselect All as an item of its own where Finder shows it with ⌥;
   and what goes to and from the system's clipboard (Copy Path, Copy Contents, Paste as File) follows Cut, Copy and Paste.
   Layout is the app's own menu, after View, as Finder has nothing like it (2026-11-21).
-  The commands for the two panes stay in the five menus they are in (File, Edit, View, Go, Window), each with the commands of its kind, not in a menu or submenu of their own.
+  The commands for the two panes stay in the five menus they are in (File, Edit, View, Go, Window), each with the commands of its kind, not in a menu of their own;
+  View's four after Two Panes are its Panes ▸ submenu (below).
   Window keeps Finder's four tab items together, with Switch to Other Pane after them.
 - **An item's right-click menu starts with Open and Open With**, as Finder's does, and has Compress, Extract, Extract To and Convert Images in a group after Rename, Duplicate, Make Alias, Make Symbolic Link, Move to… and New Folder;
   the tag colors and Tags… come after both (Tags… under the colors, as in Finder: 2026-11-26).
   Share…, Save as Template, Add to Favorites, Open in Terminal and Show in Finder are one group after them, what hands the items to something else and leaves them as they are (the owner, 2026-11-21).
-- **The File menu is in the right-click menu's groups** (the owner, 2026-11-21): opening and looking (Open, Open With ▸, Open in Viewer, the Open in … items, Edit in, Quick Look, Calculate Size, Reveal in Folder, Show Original);
+- **The File and View menus fit a laptop's screen, with no scrolling** (the owner, 2026-12-08): a group of items that share a name is a submenu, so the File menu's end (Move to Trash, Eject, the Close items) is never cut off below a scroll arrow.
+  - File ▸ Open In ▸ has Viewer, New Tab, New Window and Other Pane, under Open With ▸;
+    Open in Terminal and Show in Finder keep their own items, with what hands the items on (the owner, 2026-12-08).
+  - File ▸ New File ▸ has Save as Template, beside Open Templates Folder.
+  - View ▸ Panes ▸ has Duplicate Pane, Swap Panes, Close Other Pane and Make Panes Equal Width, under Two Panes, which stays an item of View.
+  - The right-click menus keep them as items of their own, as they list only what fits what was clicked and are short already;
+    their keys work as before, and the palette, Help and Settings → Shortcuts name the submenu.
+  Replaced: every item at the top level, about 39 items in File, which scrolled on a 13-inch screen.
+- **The File menu is in the right-click menu's groups** (the owner, 2026-11-21): opening and looking (Open, Open With ▸, Open In ▸, Edit in, Quick Look, Calculate Size, Reveal in Folder, Show Original);
   what changes the items (Rename, Duplicate, Make Alias, Make Symbolic Link, Move to…);
   what makes files of them (Compress, Extract, Extract To…, Convert Images…);
   the tag colors and Tags… (2026-11-26: Finder has them at the end of its File menu, where this one has closing);

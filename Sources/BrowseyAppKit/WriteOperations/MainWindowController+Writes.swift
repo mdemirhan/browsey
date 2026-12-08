@@ -229,7 +229,7 @@ extension MainWindowController {
         }
     }
 
-    /// File ▸ Save as Template: the files copied into the Templates folder (made the first time), as Copy To copies, so
+    /// File ▸ New File ▸ Save as Template: the files copied into the Templates folder (made the first time), as Copy To copies, so
     /// a name already there is asked about and Undo takes the copies back; New File lists them from then on.
     func saveAsTemplate(_ paths: [String]) {
         guard let actions = writeActions, let folder = Self.templatesFolderPath, !paths.isEmpty else { return }

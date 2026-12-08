@@ -26,9 +26,8 @@ import Testing
             ])
         #expect(
             titles(submenu(main, "File")) == [
-                "New Window", "New Tab", "Duplicate Tab", "New Folder", "New Folder with Selection", "New File",
-                "Save as Template", "-",
-                "Open", "Open With", "Open in Viewer", "Open in New Tab", "Open in New Window", "Open in Other Pane",
+                "New Window", "New Tab", "Duplicate Tab", "New Folder", "New Folder with Selection", "New File", "-",
+                "Open", "Open With", "Open In",
                 "Edit in Text Editor", "Quick Look", "Calculate Size", "Reveal in Folder", "Show Original", "-",
                 "Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move to…", "-",
                 "Compress", "Extract", "Extract To…", "Convert Images…", "-",
@@ -57,9 +56,22 @@ import Testing
                 "Default Size", "Zoom to Fit", "-", "Group By", "Sort By", "Folders First", "Hidden Files",
                 "Sidecar Files", "Columns", "-",
                 "Show Filters", "Add Name to Filters", "Clear Filters", "Refresh",
-                "-", "Hide Folder Tree", "Folder Tree", "Info Panel", "-", "Two Panes", "Duplicate Pane",
-                "Swap Panes",
-                "Close Other Pane", "Make Panes Equal Width", "-", "Customize Toolbar…", "Command Palette…",
+                "-", "Hide Folder Tree", "Folder Tree", "Info Panel", "-", "Two Panes", "Panes", "-",
+                "Customize Toolbar…", "Command Palette…",
+            ])
+        // Where in Browsey the items open, and what is done with the two panes, each a submenu so the File and View
+        // menus fit a laptop's screen; Save as Template beside the Templates folder it adds to.
+        #expect(
+            titles(item(submenu(main, "File"), "Open In").submenu!) == [
+                "Viewer", "New Tab", "New Window", "Other Pane",
+            ])
+        #expect(
+            titles(item(submenu(main, "File"), "New File").submenu!) == [
+                "Text File", "-", "Save as Template", "Open Templates Folder",
+            ])
+        #expect(
+            titles(item(submenu(main, "View"), "Panes").submenu!) == [
+                "Duplicate Pane", "Swap Panes", "Close Other Pane", "Make Panes Equal Width",
             ])
         #expect(
             titles(item(submenu(main, "View"), "Group By").submenu!) == [
@@ -258,7 +270,7 @@ import Testing
         if let pane, let tab { #expect(file.index(of: tab) == file.index(of: pane) + 1) }
     }
 
-    @Test func duplicatePaneIsAnItemOfItsOwnAfterTwoPanes() {
+    @Test func duplicatePaneIsAnItemOfItsOwnInThePanesSubmenuAfterTwoPanes() {
         let (built, _) = build()
         let view = submenu(built.menu, "View")
         let panes = flatten(view).first { $0.identifier?.rawValue == "toggleTwoPanes" }
@@ -268,7 +280,10 @@ import Testing
         // No key to begin with: an item of its own, never the one ⌥ shows in Two Panes' place.
         #expect(duplicate?.isAlternate == false)
         #expect(duplicate?.keyEquivalent == "")
-        if let panes, let duplicate { #expect(view.index(of: duplicate) == view.index(of: panes) + 1) }
+        // The Panes submenu follows Two Panes, Duplicate Pane first in it.
+        let panesItem = item(view, "Panes")
+        if let panes { #expect(view.index(of: panesItem) == view.index(of: panes) + 1) }
+        #expect(panesItem.submenu?.items.first === duplicate)
     }
 
     @Test func closeTabGivenAnotherKeyShowsAsAnItemOfItsOwn() {
@@ -319,9 +334,11 @@ import Testing
             ("File", "New Folder with Selection", "Control+Command+N", .newFolderWithSelection),
             ("File", "Open", "Command+O", .openSelection),
             // Space, its only key, which the window handles: the item shows it, as Rename shows F2.
-            ("File", "Open in Viewer", "Space", .viewFile),
-            ("File", "Open in New Tab", nil, .openSelectionInNewTab),
-            ("File", "Open in New Window", nil, .openSelectionInNewWindow),
+            ("File > Open In", "Viewer", "Space", .viewFile),
+            ("File > Open In", "New Tab", nil, .openSelectionInNewTab),
+            ("File > Open In", "New Window", nil, .openSelectionInNewWindow),
+            ("File > Open In", "Other Pane", "Command+Alt+Down", .openSelectionInOtherPane),
+            ("File > New File", "Save as Template", nil, .saveAsTemplate),
             ("File", "Quick Look", "Command+Y", .quickLookSelection),
             ("File", "Reveal in Folder", nil, .revealInFolder),
             ("File", "Show Original", nil, .showOriginal),
@@ -371,6 +388,11 @@ import Testing
             ("View", "Add Name to Filters", nil, .togglePinFilter),
             ("View", "Clear Filters", nil, .clearFilters),
             ("View", "Info Panel", "Command+I", .toggleInfoPanel),
+            ("View", "Two Panes", "Command+\\", .toggleTwoPanes),
+            ("View > Panes", "Duplicate Pane", nil, .duplicatePane),
+            ("View > Panes", "Swap Panes", "Command+U", .swapPanes),
+            ("View > Panes", "Close Other Pane", nil, .closeOtherPane),
+            ("View > Panes", "Make Panes Equal Width", nil, .equalizePanes),
             ("View", "Refresh", "Command+R", .refreshOrApplySearchSort),
             ("Go", "Back", "Command+[", .goBack),
             ("Go", "Forward", "Command+]", .goForward),
@@ -393,8 +415,11 @@ import Testing
             ("Help", "Browsey Help", nil, .openHelp),
             ("Help", "Quick Reference", nil, .openKeyboardShortcuts),
         ]
-        for (menu, title, key, command) in expected {
-            let found = item(submenu(built.menu, menu), title)
+        for (path, title, key, command) in expected {
+            // "File > Open In": a menu of the menu bar, then a submenu of it.
+            let names = path.components(separatedBy: " > ")
+            let menu = names.dropFirst().reduce(submenu(built.menu, names[0])) { item($0, $1).submenu! }
+            let found = item(menu, title)
             #expect(accelerator(found) == key, "\(title)")
             if title != "Close Window" {
                 #expect(found.identifier?.rawValue == command.rawValue, "\(title)")

@@ -80,7 +80,6 @@ enum ApplicationMenuBuilder {
             let newFile = NSMenuItem(title: "New File", action: nil, keyEquivalent: "")
             newFile.submenu = context.newFileMenu()
             menu.addItem(newFile)
-            menu.addItem(context.command(.saveAsTemplate, "Save as Template"))
             menu.addItem(.separator())
             // Opening and looking: what changes nothing of the items.
             menu.addItem(context.command(.openSelection, "Open"))
@@ -88,11 +87,17 @@ enum ApplicationMenuBuilder {
             let openWith = NSMenuItem(title: "Open With", action: nil, keyEquivalent: "")
             openWith.submenu = MenuBarOpenWith.shared.makeMenu()
             menu.addItem(openWith)
+            // Where in Browsey the items open, one submenu so the File menu fits a laptop's screen; the right-click
+            // menus, short already, keep them as items of their own.
+            let openIn = NSMenuItem(title: "Open In", action: nil, keyEquivalent: "")
+            let openInMenu = NSMenu(title: "Open In")
             // The file's text in this pane, to read or edit: the viewer holds the rest of what it does.
-            menu.addItem(context.command(.viewFile, "Open in Viewer"))
-            menu.addItem(context.command(.openSelectionInNewTab, "Open in New Tab"))
-            menu.addItem(context.command(.openSelectionInNewWindow, "Open in New Window"))
-            menu.addItem(context.command(.openSelectionInOtherPane, "Open in Other Pane"))
+            openInMenu.addItem(context.command(.viewFile, "Viewer"))
+            openInMenu.addItem(context.command(.openSelectionInNewTab, "New Tab"))
+            openInMenu.addItem(context.command(.openSelectionInNewWindow, "New Window"))
+            openInMenu.addItem(context.command(.openSelectionInOtherPane, "Other Pane"))
+            openIn.submenu = openInMenu
+            menu.addItem(openIn)
             let editor = MenuName.shortened(options.textEditorName ?? "Text Editor")
             menu.addItem(context.command(.editSelection, "Edit in \(editor)"))
             menu.addItem(context.command(.quickLookSelection, "Quick Look"))
@@ -309,10 +314,15 @@ enum ApplicationMenuBuilder {
             menu.addItem(context.command(.toggleInfoPanel, "Info Panel"))
             menu.addItem(.separator())
             menu.addItem(context.command(.toggleTwoPanes, "Two Panes"))
-            menu.addItem(context.command(.duplicatePane, "Duplicate Pane"))
-            menu.addItem(context.command(.swapPanes, "Swap Panes"))
-            menu.addItem(context.command(.closeOtherPane, "Close Other Pane"))
-            menu.addItem(context.command(.equalizePanes, "Make Panes Equal Width"))
+            // What is done with the two panes, under Two Panes, so the View menu fits a laptop's screen.
+            let panes = NSMenuItem(title: "Panes", action: nil, keyEquivalent: "")
+            let panesMenu = NSMenu(title: "Panes")
+            panesMenu.addItem(context.command(.duplicatePane, "Duplicate Pane"))
+            panesMenu.addItem(context.command(.swapPanes, "Swap Panes"))
+            panesMenu.addItem(context.command(.closeOtherPane, "Close Other Pane"))
+            panesMenu.addItem(context.command(.equalizePanes, "Make Panes Equal Width"))
+            panes.submenu = panesMenu
+            menu.addItem(panes)
             menu.addItem(.separator())
             menu.addItem(context.command(.customizeToolbar, "Customize Toolbar…"))
             menu.addItem(context.plain("Command Palette…", id: commandPaletteItemID, chosen: .showCommandPalette))
@@ -568,6 +578,8 @@ enum ApplicationMenuBuilder {
                 menu.addItem(item)
             }
             menu.addItem(.separator())
+            // What makes a template, beside where they are kept.
+            menu.addItem(command(.saveAsTemplate, "Save as Template"))
             menu.addItem(command(.openTemplatesFolder, "Open Templates Folder"))
             return menu
         }
