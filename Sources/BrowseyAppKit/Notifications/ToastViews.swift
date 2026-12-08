@@ -253,7 +253,7 @@ final class ToastCardView: NSView, ThemeApplying {
             action.frame = NSRect(x: end - width, y: textY, width: width, height: line)
             end -= actionSpace
         }
-        let titleWidth = min(Double(title.naturalWidth), end - x)
+        let titleWidth = max(0, min(Double(title.naturalWidth), end - x))
         title.frame = NSRect(x: x, y: textY, width: titleWidth, height: line)
         if let detail {
             let start = x + titleWidth + metrics.bodyGap

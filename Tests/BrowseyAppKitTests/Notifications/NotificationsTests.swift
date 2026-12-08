@@ -89,6 +89,12 @@ extension ExplorerWindowlessTests {
             let field = try title(of: short)
             #expect(field.frame.width == field.naturalWidth)
             #expect(Double(size.width) <= Double(500) - metrics.windowMargin + 0.5)
+            // Laid out narrower than its button needs (a window shrinking under it), the title takes no room rather
+            // than a width below none.
+            let squeezed = card("Saved \u{201C}\(name)\u{201D}", action: "Show in Folder")
+            squeezed.frame = NSRect(x: 0, y: 0, width: 60, height: 40)
+            squeezed.layoutSubtreeIfNeeded()
+            #expect(try title(of: squeezed).frame.width == 0)
         }
 
         // (each goes after four seconds: ToastTimersTests; no more than three show: BrowseyFoundation's ToastsTests; the
