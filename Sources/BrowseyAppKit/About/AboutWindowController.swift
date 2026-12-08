@@ -26,8 +26,8 @@ public struct AboutActions {
     }
 }
 
-/// The About window: what the app is, the versions a bug report needs, and the way to the project and to the licenses of
-/// the software inside it. 460 wide and as high as what it shows, not resizable; replaces the standard About panel.
+/// The About window: what the app is, the versions a bug report needs, and the way to its website, its source and its
+/// issues. 460 wide and as high as what it shows, not resizable; replaces the standard About panel.
 @MainActor
 public final class AboutWindowController: PageWindowController {
     public static let contentWidth: CGFloat = 460
@@ -66,6 +66,7 @@ public final class AboutView: ThemedView {
     private var labels: [ThemedText] = []
     private var values: [ThemedText] = []
     public let copyButton: SystemButton
+    public let websiteButton: SystemButton
     public let gitHubButton: SystemButton
     public let issuesButton: SystemButton
     private let copyright: ThemedText
@@ -96,6 +97,7 @@ public final class AboutView: ThemedView {
         name = ThemedText(AboutText.appName, style: Self.nameStyle)
         tagline = ThemedText(AboutText.tagline, style: Self.taglineStyle)
         copyButton = SystemButton(title: "Copy Details", theme: theme)
+        websiteButton = SystemButton(title: "Website", theme: theme)
         gitHubButton = SystemButton(title: "GitHub", theme: theme)
         issuesButton = SystemButton(title: "Report an Issue", theme: theme)
         copyright = ThemedText(AboutText.copyright, style: Self.footerStyle)
@@ -116,7 +118,8 @@ public final class AboutView: ThemedView {
         tagline.setAccessibilityIdentifier("about.tagline")
         copyright.setAccessibilityIdentifier("about.copyright")
         for (button, id) in [
-            (copyButton, "about.button"), (gitHubButton, "about.button"), (issuesButton, "about.button"),
+            (copyButton, "about.button"), (websiteButton, "about.button"), (gitHubButton, "about.button"),
+            (issuesButton, "about.button"),
         ] {
             button.setAccessibilityIdentifier(id)
             addSubview(button)
@@ -127,6 +130,8 @@ public final class AboutView: ThemedView {
         copyButton.target = self
         copyButton.action = #selector(copyDetails(_:))
         copyButton.isEnabled = info != nil
+        websiteButton.target = self
+        websiteButton.action = #selector(openWebsite(_:))
         gitHubButton.target = self
         gitHubButton.action = #selector(openGitHub(_:))
         issuesButton.target = self
@@ -221,7 +226,7 @@ public final class AboutView: ThemedView {
         let detailsBottom = Self.detailsTop + 1 + CGFloat(labels.count) * rowHeight
         let buttonsTop = detailsBottom + 16
         var x = Self.sidePadding
-        for button in [copyButton, gitHubButton, issuesButton] {
+        for button in [copyButton, websiteButton, gitHubButton, issuesButton] {
             let buttonWidth = button.preferredWidth
             button.frame = NSRect(x: x, y: buttonsTop, width: buttonWidth, height: CGFloat(SystemButton.height))
             x += buttonWidth + 8
@@ -268,6 +273,8 @@ public final class AboutView: ThemedView {
         }
         needsLayout = true
     }
+
+    @objc private func openWebsite(_ sender: Any?) { actions.openURL(HelpSite.url) }
 
     @objc private func openGitHub(_ sender: Any?) {
         if let url = URL(string: AboutText.repositoryURL) { actions.openURL(url) }

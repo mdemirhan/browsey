@@ -63,7 +63,7 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
         #expect(texts("about.copyright", in: view) == ["© 2026 Mustafa Demirhan"])
         #expect(
             views("about.button", in: view).compactMap { ($0 as? NSButton)?.title } == [
-                "Copy Details", "GitHub", "Report an Issue",
+                "Copy Details", "Website", "GitHub", "Report an Issue",
             ])
         #expect(controller.window?.title == "About Browsey")
     }
@@ -117,11 +117,13 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
     @Test func linksToTheProject() {
         let recorder = Recorder()
         let view = make(info, recorder).aboutView
+        view.websiteButton.perform()
         view.gitHubButton.perform()
         view.issuesButton.perform()
         #expect(
             recorder.opened.map(\.absoluteString) == [
-                "https://github.com/mdemirhan/browsey", "https://github.com/mdemirhan/browsey/issues",
+                "https://browsey.app/", "https://github.com/mdemirhan/browsey",
+                "https://github.com/mdemirhan/browsey/issues",
             ])
     }
 
@@ -157,7 +159,7 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
         #expect(window?.backgroundColor == NSColor(AppearanceModel.shared.theme.pageWindowBackground))
     }
 
-    // The layout: the 72 point icon 28 in, the rows of 31 under a hairline, then the buttons 28 in, and the copyright
+    // The layout: the 72 point icon 28 in, the rows of 31 under a hairline, then the four buttons 28 in, and the copyright
     // centred under them
     @Test func laysOutTheIconRowsButtonsAndCopyright() {
         let view = make(info, Recorder()).aboutView
@@ -167,9 +169,11 @@ func texts(_ identifier: String, in root: NSView) -> [String] {
         // 40 for the title strip, 2 + 72 + 18 for the header, a hairline, then rows of 8 + 14 + 8 + 1.
         #expect(labels.map(\.minY) == [141, 172])
         let buttons = views("about.button", in: view).map(\.frame)
-        #expect(buttons.map(\.minY) == [211, 211, 211])
-        #expect(buttons.map(\.height) == [24, 24, 24])
+        #expect(buttons.map(\.minY) == [211, 211, 211, 211])
+        #expect(buttons.map(\.height) == [24, 24, 24, 24])
         #expect(abs((buttons.first?.minX ?? 0) - 28) < 0.01)
+        // The four fit in the row, the last 28 or more in from the right.
+        #expect((buttons.map(\.maxX).max() ?? .infinity) <= view.bounds.width - 28)
         let copyright = views("about.copyright", in: view).first?.frame
         #expect(abs((copyright?.midX ?? 0) - view.bounds.width / 2) <= 1)
         // 22 under the buttons, then the footer's line and 18 to the bottom.
