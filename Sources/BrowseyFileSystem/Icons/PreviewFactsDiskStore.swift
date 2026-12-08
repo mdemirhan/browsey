@@ -129,18 +129,18 @@ public final class PreviewFactsDiskStore: Sendable {
     private let now: @Sendable () -> TimeInterval
     private let givenVolume: String?
     private let encrypted: (@Sendable (String) -> Bool)?
-    private let onLocalDisk: @Sendable (String) -> Bool
+    private let onLocalDisk: @Sendable (String) -> Bool?
     private let firstWalkAfter: TimeInterval
 
     /// A store in `directory` of `limit` folders at most. `now` is the clock its dates are read by; `ownVolume` the
     /// token of the volume it is on (found from `directory` when nil); `encrypted` says whether a folder's volume is
     /// encrypted (a test's stands for one); `onLocalDisk` whether a folder is on a disk of this Mac's rather than a
-    /// share (by its volume's flags when nil); `firstWalkAfter` how long after `walkSoon` the first trim waits.
+    /// share, nil when that can't be told (by the mount table when nil); `firstWalkAfter` how long after `walkSoon` the first trim waits.
     public init(
         directory: DiskPath, limit: Int = 20_000,
         now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 }, ownVolume: String? = nil,
         encrypted: (@Sendable (String) -> Bool)? = nil,
-        onLocalDisk: (@Sendable (String) -> Bool)? = nil, firstWalkAfter: TimeInterval = 30,
+        onLocalDisk: (@Sendable (String) -> Bool?)? = nil, firstWalkAfter: TimeInterval = 30,
         writeAfter: TimeInterval = 1, writeWithin: TimeInterval = 30
     ) {
         self.writeAfter = writeAfter
@@ -151,7 +151,7 @@ public final class PreviewFactsDiskStore: Sendable {
         self.now = now
         givenVolume = ownVolume
         self.encrypted = encrypted
-        self.onLocalDisk = onLocalDisk ?? { VolumeTokens.isLocal($0) }
+        self.onLocalDisk = onLocalDisk ?? { VolumeTokens.localness($0) }
         self.firstWalkAfter = firstWalkAfter
     }
 
@@ -257,7 +257,7 @@ public final class PreviewFactsDiskStore: Sendable {
         // Files gone from the folder since go, so a folder whose files come and go doesn't keep every one it ever held.
         // Only on a disk of this Mac's: the folder is listed on the queue quit waits on, and a share that stopped
         // answering would hold quit there; a share's folder keeps what it had, within the store's limit.
-        if !stored.files.isEmpty, onLocalDisk(folder), let names = Self.names(inFolder: folder) {
+        if !stored.files.isEmpty, onLocalDisk(folder) == true, let names = Self.names(inFolder: folder) {
             stored.files = stored.files.filter { names.contains($0.key) }
         }
         for (name, kept) in files { stored.files[name] = File(kept) }
@@ -293,8 +293,12 @@ public final class PreviewFactsDiskStore: Sendable {
 
     /// Whether a folder's facts are kept: not those of an encrypted volume other than the store's own, whose facts
     /// would otherwise stay readable on this one after it is ejected. Asked each time a folder is read or written, as
-    /// the volume at a path can change (another disk of the same name, a volume encrypted while mounted).
+    /// the volume at a path can change (another disk of the same name, a volume encrypted while mounted). A share's
+    /// folder is kept without a look at its volume: a share is no encrypted volume of this Mac's, and a `statfs` of
+    /// one that stopped answering waits for it, on the queue quit waits on (`onLocalDisk` asks the mount table). A
+    /// folder the mount table can't place is looked at, as any disk of this Mac's.
     func keeps(folder: String) -> Bool {
+        if onLocalDisk(folder) == false { return true }
         if let encrypted { return !encrypted(folder) || folderVolume(folder) == ownVolume }
         guard let volume = VolumeTokens.volume(ofPath: folder) else { return false }
         return !volume.encrypted || volume.token == ownVolume

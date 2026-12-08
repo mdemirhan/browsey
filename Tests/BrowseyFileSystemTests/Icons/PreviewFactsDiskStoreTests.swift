@@ -13,7 +13,7 @@ import os
     private func store(
         _ directory: TemporaryDirectory, limit: Int = 100, encrypted: (@Sendable (String) -> Bool)? = { _ in false },
         ownVolume: String? = "own", now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 },
-        onLocalDisk: @escaping @Sendable (String) -> Bool = { _ in true }
+        onLocalDisk: @escaping @Sendable (String) -> Bool? = { _ in true }
     ) -> PreviewFactsDiskStore {
         PreviewFactsDiskStore(
             directory: DiskPath(directory.url.appending(path: "facts").path), limit: limit, now: now,
@@ -158,6 +158,32 @@ import os
         #expect(store.load(folder: "/Volumes/Secret/Photos").isEmpty)
         #expect(!FileManager.default.fileExists(atPath: store.fileURL(folder: "/Volumes/Secret/Photos").path))
         #expect(store.load(folder: "/Volumes/Plain/Photos").count == 1)
+    }
+
+    // A share's folder is kept without its volume being looked at, so a share that stopped answering never holds the
+    // writes quit waits for: the store asks the mount table, not the disk.
+    @Test func aSharesFolderIsKeptWithoutAskingItsDisk() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let asked = OSAllocatedUnfairLock(initialState: [String]())
+        let onShare = store(
+            directory,
+            encrypted: { folder in
+                asked.withLock { $0.append(folder) }
+                return true
+            },
+            onLocalDisk: { $0.hasPrefix("/Volumes/Share") ? false : $0.hasPrefix("/Volumes/Unknown") ? nil : true })
+        onShare.record(folder: "/Volumes/Share/Photos", name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
+        onShare.flush()
+        #expect(onShare.load(folder: "/Volumes/Share/Photos")["a.jpg"]?.found == .facts(facts))
+        #expect(asked.withLock { $0 }.isEmpty)
+        // A local folder is still looked at.
+        #expect(!onShare.keeps(folder: "/Volumes/Secret/Photos"))
+        #expect(asked.withLock { $0 } == ["/Volumes/Secret/Photos"])
+        // A folder the mount table can't place is looked at too, so an encrypted volume's facts are never kept on a
+        // guess.
+        #expect(!onShare.keeps(folder: "/Volumes/Unknown/Photos"))
+        #expect(asked.withLock { $0 } == ["/Volumes/Secret/Photos", "/Volumes/Unknown/Photos"])
     }
 
     // A damaged file, one of another format, or another folder's of the same name is a miss, and is replaced by the

@@ -540,8 +540,12 @@ enum VolumeTokens {
     /// Whether the volume `path` is on is a disk of this Mac's, not a share on the network; false when it can't be told.
     /// From the mount table the system keeps (`MountTable`), never from the disk: a `statfs` of a path on a share that
     /// stopped answering waits for the share, and this is asked on the queue quit waits on.
-    static func isLocal(_ path: String) -> Bool {
-        MountTable.mount(holding: path, in: MountTable.list())?.isLocal ?? false
+    static func isLocal(_ path: String) -> Bool { localness(path) ?? false }
+
+    /// Whether the volume `path` is on is a disk of this Mac's (true) or a share (false), as `isLocal` tells it; nil
+    /// when the mount table doesn't say.
+    static func localness(_ path: String) -> Bool? {
+        MountTable.mount(holding: path, in: MountTable.list())?.isLocal
     }
 
     static func volume(ofPath path: String) -> Volume? {

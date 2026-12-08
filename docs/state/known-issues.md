@@ -139,6 +139,10 @@ not fixed yet.
   Both need a power cut in a given moment.
 - **A crash can leave a partial file under 32 MB behind**: smaller files aren't journaled.
   Fixing it needs a measured cost of journaling them.
+- **Quit can still wait on a share reached through a link** (2026-12-08).
+  The facts kept of pictures are written at quit without a look at a share's volume, which waits on a share that stopped answering; whether a folder is on a share comes from the mount table, by the path as it is spelled (`PreviewFactsDiskStore.keeps`).
+  A folder opened through a link to a share (`~/NAS` pointing at `/Volumes/NAS`) is taken for one of this Mac's, and is looked at.
+  Following the link without asking the share needs the path read one name at a time (`lstat`, `readlink`), stopping at the first mount that isn't local: worth doing if someone browses shares that way.
 - **Alerts are not clamped to the window's height**: one with a long list can run past a short window.
 - **In the code**: `Metrics` has members only its tests read;
   `WriteOperationOutcome`/`WriteOperationProgress` might give way to `WriteOperationEvent`;
