@@ -40,7 +40,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **Go To (`⌘K` or `⇧⌘G`)** lists the folders you visit most frequently alongside your Favorites, matching from a few letters, and finds the folders inside the one you're in by name too.
   Start with `/` or `~` to enter a path directly, with Tab completion.
-- **The path bar**: click any segment to jump there, click a `›` separator to list sibling folders at that level, or double-click the bar to type a path with live suggestions like Go To.
+- **The path bar**: click any segment to jump there, click a `›` separator to list sibling folders at that level, or double-click the bar to type a path with live suggestions like Go To, starting from the folders inside the one shown.
 - **Back and Forward** keep multi-step history: press and hold either button to pick from the folders it leads to.
 - **The Go menu** includes Home, Documents, Desktop, Downloads, Library, Macintosh HD, Applications, and the Trash, matching Finder, with Finder's keys (`⇧⌘H` Home, `⇧⌘O` Documents, `⇧⌘D` Desktop, `⌥⌘L` Downloads, `⇧⌘A` Applications), each customizable in Shortcuts.
 - **Live folder updates**: files added, renamed, or removed by other apps appear as they happen.

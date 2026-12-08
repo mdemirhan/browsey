@@ -181,6 +181,28 @@ struct PathBarModelTests {
         #expect(state.suggestions.isEmpty && state.highlighted == -1 && state.preview == nil)
     }
 
+    @Test func theEditorOpensOnAFolderWithASlashAfterIt() {
+        #expect(PathSuggestionState.opening("/Users/demo/Desktop") == "/Users/demo/Desktop/")
+        #expect(PathSuggestionState.opening("/") == "/")
+        #expect(PathSuggestionState.opening("/Volumes/Disk/") == "/Volumes/Disk/")
+        #expect(PathSuggestionState.opening("") == "")
+    }
+
+    @Test func aSlashTypedAfterAPreviewEndingInOneIsNotDoubled() {
+        var state = PathSuggestionState(draft: "/Users/demo/Desktop")
+        state.receive([PathSuggestionRow(path: "/Users/demo/Desktop", name: "Desktop")])
+        state.previewSuggestion(0)
+        #expect(state.displayed == "/Users/demo/Desktop/")
+        #expect(state.setTyped("/Users/demo/Desktop//") == "/Users/demo/Desktop/")
+        #expect(state.draft == "/Users/demo/Desktop/" && state.preview == nil && state.suggestions.isEmpty)
+        // Without a preview a typed slash is the field's own: two stay two.
+        #expect(state.setTyped("/Users/demo/Desktop//") == "/Users/demo/Desktop//")
+        // Any other key after a preview goes on from it.
+        state.receive([PathSuggestionRow(path: "/Users/demo/Desktop/Books", name: "Books")])
+        state.previewSuggestion(0)
+        #expect(state.setTyped("/Users/demo/Desktop/Books/a") == "/Users/demo/Desktop/Books/a")
+    }
+
     @Test func homeShortcutIsExpanded() {
         #expect(PathText2.expandHome("~", homePath: "/Users/demo") == "/Users/demo")
         #expect(PathText2.expandHome("~/Docs", homePath: "/Users/demo") == "/Users/demo/Docs")

@@ -183,15 +183,18 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
 
     // MARK: Opening and closing
 
+    /// The field opens on the folder with a slash after it, as a suggestion accepted fills it, so the folders inside
+    /// are listed; one Backspace lists the folders beside it.
     func open(currentPath path: String) {
         currentPath = path
         editing = true
-        state = PathSuggestionState(draft: path)
+        let draft = PathSuggestionState.opening(path)
+        state = PathSuggestionState(draft: draft)
         listFocused = false
-        field.stringValue = path
+        field.stringValue = draft
         window?.makeFirstResponder(field)
-        putCaretAtEnd(of: path)
-        scheduleRequest(path)
+        putCaretAtEnd(of: draft)
+        scheduleRequest(draft)
         applyColors()
         needsDisplay = true
     }
@@ -309,8 +312,11 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
 
     func controlTextDidChange(_ notification: Notification) {
         guard editing else { return }
-        let value = field.stringValue
-        state.setDraft(value)
+        let value = state.setTyped(field.stringValue)
+        if value != field.stringValue {
+            field.stringValue = value
+            putCaretAtEnd(of: value)
+        }
         hideSuggestions()
         listFocused = false
         scheduleRequest(value)

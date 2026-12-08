@@ -89,6 +89,38 @@ struct PathEditorSuggestionTests {
         #expect(bar.editor.field.stringValue == "/typed/one/")
     }
 
+    // The editor opens on the folder with a slash after it and asks for what is inside it.
+    @Test func theEditorAsksForTheFoldersInsideTheFolder() async throws {
+        let editing = Editing()
+        var asked: [String] = []
+        let rows = rows
+        editing.bar.requestSuggestions = { input in
+            asked.append(input)
+            return rows
+        }
+        editing.bar.beginEditing()
+        #expect(editing.bar.editor.field.stringValue == "/start/")
+        await editing.suggestionsCome()
+        #expect(asked == ["/start/"])
+    }
+
+    // A "/" typed after the row under the pointer put its path, slash and all, in the field isn't doubled.
+    @Test func aSlashTypedAfterAHoveredRowIsNotDoubled() async throws {
+        let editing = await editing()
+        let bar = editing.bar
+        let root = try #require(editing.window.contentView)
+        let row = try #require(allViews(in: root).compactMap { $0 as? GoToRowView }.first)
+        row.owner?.pointerMoved(over: row.index, at: .zero)
+        #expect(bar.editor.field.stringValue == "/typed/one/")
+        bar.editor.field.stringValue = "/typed/one//"
+        bar.editor.controlTextDidChange(
+            Notification(name: NSControl.textDidChangeNotification, object: bar.editor.field))
+        #expect(bar.editor.field.stringValue == "/typed/one/")
+        #expect(bar.editor.state.draft == "/typed/one/")
+        let editor = try #require(bar.editor.field.currentEditor())
+        #expect(editor.selectedRange == NSRange(location: "/typed/one/".utf16.count, length: 0))
+    }
+
     // A click on a suggestion never took the keyboard from the field, which goes on being edited.
     @Test func aClickOnASuggestionLeavesTheKeyboardInTheField() async throws {
         let editing = await editing()
@@ -215,7 +247,7 @@ extension ExplorerWindowlessTests {
             #expect(bar.editor.isHidden)
             #expect(bar.editor.field.currentEditor() == nil)
             bar.beginEditing()
-            #expect(bar.editor.field.stringValue == bar.path)
+            #expect(bar.editor.field.stringValue == bar.path + "/")
             await harness.close()
         }
 

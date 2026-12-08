@@ -304,6 +304,18 @@ public struct PathSuggestionState: Equatable, Sendable {
 
     public static func slashed(_ path: String) -> String { path.hasSuffix("/") ? path : path + "/" }
 
+    /// What the editor opens on for a folder: its path with a slash after it; nothing for no folder.
+    public static func opening(_ path: String) -> String { path.isEmpty ? path : slashed(path) }
+
+    /// The field's text after a key: as `setDraft`, except a "/" typed after a preview that already ends in one (a
+    /// row under the pointer) isn't doubled. Returns the draft, for the field to show.
+    public mutating func setTyped(_ value: String) -> String {
+        var typed = value
+        if let preview, preview.hasSuffix("/"), value == preview + "/" { typed = preview }
+        setDraft(typed)
+        return typed
+    }
+
     public mutating func previewSuggestion(_ index: Int) {
         guard suggestions.indices.contains(index) else { return }
         highlighted = index

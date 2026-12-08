@@ -417,18 +417,21 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A double click opens the editor on the current path; Escape closes it.
+        // A double click opens the editor on the current path with a slash after it, so the folders inside are
+        // listed; Escape closes it.
         @Test func theEditorOpensOnTheCurrentPathAndEscapeClosesIt() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let bar = tab.content.contentShell.pathBarRow
             bar.beginEditing()
             harness.layout(tab)
+            let opened = harness.folder.path + "/"
             #expect(bar.isEditing)
-            #expect(bar.editor.field.stringValue == harness.folder.path)
+            #expect(bar.editor.field.stringValue == opened)
+            #expect(bar.editor.state.draft == opened)
             #expect(bar.status.isHidden)
             let editor = try #require(bar.editor.field.currentEditor() as? NSTextView)
-            #expect(editor.selectedRange.location == harness.folder.path.utf16.count)
+            #expect(editor.selectedRange.location == opened.utf16.count)
             _ = bar.editor.control(
                 bar.editor.field, textView: editor, doCommandBy: #selector(NSResponder.cancelOperation(_:)))
             #expect(!bar.isEditing)
