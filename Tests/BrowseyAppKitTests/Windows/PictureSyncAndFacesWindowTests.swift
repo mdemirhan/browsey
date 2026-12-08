@@ -312,6 +312,9 @@ extension ExplorerWindowlessTests {
             gate.open()
             #expect(await waitUntil { told == ["No faces or subjects found"] })
             #expect(viewer.pictures.faceRank == nil && slot.imageView.fit != .none)
+            // That read again ends first: one read again before it ends keeps what it kept (no face), so the faces
+            // given below would be dropped and looked for again, as a busy run showed.
+            #expect(await waitUntil { slot.isReadNow && slot.drawn != nil })
 
             // Read again with its file unchanged (a sidecar's stars changed): what was found stays, nothing looked at
             // again.
