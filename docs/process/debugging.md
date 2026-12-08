@@ -9,6 +9,11 @@ Look once and find the cause:
 
 - The logs of a failed run are kept in `build/logs/failed-*`, with how long each test took.
   Many unrelated tests that took the same time waited on one shared thing, not on themselves.
+- First make sure the failed run tested the code that passes now: the lines its issues name (`AlertTests.swift:458`) are checked against the file, and the branch's reflog (`git reflog --date=iso`) says what it stood on at the run's time.
+  A branch rebased after its run fails on code `main` had already fixed, and passes alone afterwards for that reason, not for being alone.
+  `aLongListScrollsInAShortWindow` failed so in another session's run with a build beside it (2026-12-08), which looked like load: its issues named lines four above today's, and the branch was on a commit from before `main` fixed that very failure (a list a fraction of a point off its top, 0.2 from its clip view's origin).
+  With the fix taken out, the test failed alone the same way, to the same 0.2; with it, it passed alone and in its whole bundle with every core kept busy.
+  Its 48 s there were its waits behind the bundle's other tests on the main actor (a test of another suite beside it took as long), not work of its own.
 - `scripts/ci.sh` samples a test process whose log stops for 10 s into `build/logs/bundles/<bundle>.stall-N.txt`: where every thread waits.
   By hand, `sample` the `swiftpm-testing-helper`.
 - A windowless test whose `waitUntil` gives up samples its process's threads into `bundles/wait-<file>-<line>-<pid>.txt` (`BROWSEY_WAIT_SAMPLES`, which `scripts/ci.sh` sets), and the run's result names the file: what the work it waited for was doing then.
