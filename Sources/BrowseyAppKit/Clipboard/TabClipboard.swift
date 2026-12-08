@@ -202,9 +202,11 @@ extension MainWindowController {
     }
 
     /// Files another app copied took the place of the list. Nothing is said, as the button and the marks show them,
-    /// unless they replaced a list built with Add: the toast says so, with Put Back.
+    /// unless they replaced a list built with Add: the toast says so, with Put Back, while that list can still be put
+    /// back (a Clear or a Copy while the look went on let it go).
     func clipboardTookIn(_ taken: SharedClipboard.TakenIn) {
-        guard let kept = taken.kept else { return }
+        let clipboard = services.clipboard
+        guard let kept = taken.kept, clipboard.offersPutBack, clipboard.previous == kept else { return }
         NotificationOverlay.push(
             .success, title: ClipboardTexts.takenInMessage(count: taken.count, replaced: kept.picks.count),
             in: window, action: (ClipboardTexts.putBackButton, { [weak self] in self?.putBackClipboard() }))

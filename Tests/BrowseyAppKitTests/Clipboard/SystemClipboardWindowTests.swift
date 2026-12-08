@@ -191,6 +191,31 @@ extension ExplorerWindowlessTests {
             await bridged.close()
         }
 
+        /// The toast offers Put Back only while the gathered list can still be put back: cleared while the look went
+        /// on, it is gone, and no toast offers a button that would do nothing.
+        @Test func noPutBackIsOfferedForAListClearedWhileTheLookWentOn() async throws {
+            let bridged = try await Bridged.open()
+            let tab = bridged.tab
+            let clipboard = tab.services.clipboard
+            try bridged.write("Alpha/a.txt", "a")
+            try bridged.write("Beta/b.txt", "b")
+            try bridged.write("Finder/f.txt", "f")
+            await bridged.open("Alpha", showing: ["a.txt"])
+            bridged.select(["Alpha/a.txt"])
+            tab.perform(.copySelection)
+            await bridged.open("Beta", showing: ["b.txt"])
+            bridged.select(["Beta/b.txt"])
+            tab.perform(.addToCopied)
+            #expect(await waitUntil { clipboard.contents.picks.count == 2 })
+            await bridged.finderCopies(["Finder/f.txt"])
+            let taken = try #require(await clipboard.lookAtSystem())
+            #expect(taken.kept != nil && clipboard.offersPutBack)
+            clipboard.set(.empty, from: nil)
+            tab.clipboardTookIn(taken)
+            #expect(tab.notifications?.toasts.entries.contains { $0.actionTitle == "Put Back" } != true)
+            await bridged.close()
+        }
+
         /// Text copied elsewhere leaves the list: ⌘V still pastes it here, and its list says it pastes in Browsey only,
         /// with Copy Again for Other Apps, which puts it back on the system's clipboard and goes.
         @Test func afterTextIsCopiedTheListOffersToCopyItAgain() async throws {
