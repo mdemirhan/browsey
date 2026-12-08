@@ -184,17 +184,24 @@ final class DialogScrim: NSView {
 
     override func layout() {
         super.layout()
-        let room = placement == .sheet ? tabBarRoom : 0
+        let room = placement == .sheet ? tabBarRoom : centeredTop
         let size = panel.panelSize(in: NSSize(width: bounds.width, height: bounds.height - room))
         let x = ((bounds.width - size.width) / 2).rounded()
         let y: CGFloat =
             switch placement {
-            case .centered: max(0, ((bounds.height - size.height) / 2).rounded())
+            // In the middle of the window, and never over its toolbar and tab bar, where a tall one's title would hide.
+            case .centered: max(room, ((bounds.height - size.height) / 2).rounded())
             case .sheet: CGFloat(DialogLayout.sheetTop) + room
             }
         panel.frame = NSRect(x: x, y: y, width: size.width, height: size.height)
         placeTitlebarVeil()
         needsDisplay = true
+    }
+
+    /// The toolbar and the tab bar lie over the content of a browser window: a tall alert starts under them.
+    private var centeredTop: CGFloat {
+        guard let window, window.contentView is WorkspaceView else { return 0 }
+        return WindowChrome.panesTop(window)
     }
 
     /// The system tab bar lies over the content, under the band: a sheet starts that much lower, or the bar hides its top.
@@ -454,6 +461,10 @@ enum KeyCode {
     static let keypadEnter: UInt16 = 76
     static let down: UInt16 = 125
     static let up: UInt16 = 126
+    static let pageUp: UInt16 = 116
+    static let pageDown: UInt16 = 121
+    static let home: UInt16 = 115
+    static let end: UInt16 = 119
     static let period: UInt16 = 47
 
     /// Escape, or ⌘..

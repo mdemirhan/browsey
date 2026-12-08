@@ -23,6 +23,25 @@ extension ExplorerWindowlessTests {
             return tab.frontAlert
         }
 
+        // In a browser window, whose content runs under its toolbar, an alert too tall for the middle starts under the
+        // toolbar and the tab bar, so its title shows.
+        @Test func aTallAlertStartsUnderTheToolbar() async throws {
+            let (harness, tab, window) = try await open()
+            window.setFrame(NSRect(x: 0, y: 0, width: 900, height: 300), display: false)
+            harness.layout(tab)
+            let lines = (1...7).map { "“Holiday photo \($0).jpg” couldn’t be copied because the disk is locked." }
+            InWindowAlerts.notice(
+                title: "Couldn’t Copy", message: "Some items couldn’t be copied.", detailLines: lines, in: window)
+            let alert = try #require(await card(tab))
+            let top = WindowChrome.panesTop(window)
+            #expect(top > 0)
+            #expect(alert.frame.minY >= top)
+            let content = try #require(window.contentView)
+            #expect(alert.frame.maxY <= content.bounds.height)
+            alert.press("OK")
+            await harness.close()
+        }
+
         // A notice has one OK, focused; a click outside does nothing; Return dismisses it, and the keys typed meanwhile
         // go nowhere.
         @Test func aNoticeHasOneFocusedOKAndClosesOnlyFromIt() async throws {
@@ -96,13 +115,13 @@ extension ExplorerWindowlessTests {
 /// The alerts themselves, on a window of the app's with no tab in it.
 @MainActor
 struct AlertCardTests {
-    private func window() -> ExplorerTabWindow {
+    private func window(height: CGFloat = 600) -> ExplorerTabWindow {
         _ = NSApplication.shared
         let window = ExplorerTabWindow(
-            contentRect: NSRect(x: 0, y: 0, width: 800, height: 600), styleMask: [.titled], backing: .buffered,
+            contentRect: NSRect(x: 0, y: 0, width: 800, height: height), styleMask: [.titled], backing: .buffered,
             defer: true)
         window.isReleasedWhenClosed = false
-        window.contentView = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        window.contentView = NSView(frame: NSRect(x: 0, y: 0, width: 800, height: height))
         return window
     }
 
@@ -411,5 +430,38 @@ struct AlertCardTests {
         #expect(alert.buttons.map(\.title) == ["OK"])
         alert.press("OK")
         #expect(await waitUntil { frontAlert(window) == nil })
+    }
+
+    // A long list in a short window: the alert stays inside the window with its buttons in view, and the list scrolls.
+    // In a tall window the same list is drawn whole.
+    @Test func aLongListScrollsInAShortWindow() async throws {
+        let lines = (1...7).map {
+            "“Holiday photo \($0).jpg” couldn’t be copied because the disk is locked for writing."
+        }
+        for height: CGFloat in [600, 300] {
+            let window = window(height: height)
+            InWindowAlerts.notice(
+                title: "Couldn’t Copy", message: "Some items couldn’t be copied.", detailLines: lines, in: window)
+            let alert = try #require(await card(window))
+            let list = try #require(alert.content.accessory as? DetailListView)
+            let room = try #require(window.contentView).bounds.height
+            #expect(alert.frame.height <= room, "window \(height)")
+            let button = try #require(alert.buttons.first)
+            #expect(alert.bounds.contains(button.frame), "window \(height)")
+            #expect(list.scrolls == (height < 600), "window \(height)")
+            #expect(list.bounds.height >= (list.scrollingHeight(forWidth: list.bounds.width) ?? 0) - 1)
+            // The keys scroll it, and only when it scrolls; the default button keeps the keyboard.
+            let clip = list.scroll.contentView
+            DialogKeys.press(119, "\u{F72B}", in: window)
+            let end = clip.bounds.origin.y
+            #expect((end > 0) == list.scrolls, "window \(height)")
+            DialogKeys.press(126, "\u{F700}", in: window)
+            if list.scrolls { #expect(clip.bounds.origin.y < end) }
+            DialogKeys.press(115, "\u{F729}", in: window)
+            #expect(clip.bounds.origin.y == 0)
+            #expect(window.firstResponder === alert.defaultButton)
+            alert.press("OK")
+            #expect(await waitUntil { frontAlert(window) == nil })
+        }
     }
 }

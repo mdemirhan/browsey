@@ -12,6 +12,13 @@ struct AlertButton {
 @MainActor
 protocol AlertAccessory: NSView {
     func height(forWidth width: CGFloat) -> CGFloat
+    /// The least it can be drawn in when the window is too short for all of it, scrolling the rest; nil when it
+    /// can't scroll and is always drawn whole.
+    func scrollingHeight(forWidth width: CGFloat) -> CGFloat?
+}
+
+extension AlertAccessory {
+    func scrollingHeight(forWidth width: CGFloat) -> CGFloat? { nil }
 }
 
 /// What an alert shows (`Alert`'s props).
@@ -135,13 +142,30 @@ final class AlertCard: DialogPanelView {
         return defaultButton ?? buttons.last
     }
 
+    /// The accessory's height when the window is too short for all of it: its list scrolls in that much.
+    private var accessoryLimit: CGFloat?
+
     override func panelSize(in size: NSSize) -> NSSize {
         let layout = DialogLayout.Alert.self
-        let width =
-            content.wide
-            ? min(layout.wideWidth, max(0, size.width - layout.wideViewportInset))
-            : min(layout.width, max(0, size.width - layout.viewportInset))
-        return NSSize(width: width, height: measure(width: width))
+        let inset = content.wide ? layout.wideViewportInset : layout.viewportInset
+        let width = min(content.wide ? layout.wideWidth : layout.width, max(0, size.width - inset))
+        // An alert is never taller than the window, as long as what it lists can scroll: its title, message and
+        // buttons stay in view, and the list takes what room is left, down to a few lines.
+        accessoryLimit = nil
+        var height = measure(width: width)
+        let room = max(0, size.height - inset)
+        if height > room, let accessory = content.accessory {
+            let inner = max(0, width - 2 * padding.horizontal)
+            if let least = accessory.scrollingHeight(forWidth: inner) {
+                let whole = accessory.height(forWidth: inner)
+                let limit = max(least, whole - (height - room)).rounded(.down)
+                if limit < whole {
+                    accessoryLimit = limit
+                    height = measure(width: width)
+                }
+            }
+        }
+        return NSSize(width: width, height: height)
     }
 
     override func handleKey(_ event: NSEvent) -> Bool {
@@ -154,6 +178,9 @@ final class AlertCard: DialogPanelView {
             return true
         }
         let plain = event.modifierFlags.intersection([.command, .control, .option]).isEmpty
+        // A list too long for the window scrolls with the arrows, Page Up and Down, Home and End; Tab stays on the
+        // buttons.
+        if plain, let list = content.accessory as? DetailListView, list.scroll(byKey: event.keyCode) { return true }
         guard KeyCode.isReturn(event), plain else {
             // The keys typed while an alert without a field is up go nowhere; Space presses the focused
             // button, or checks the focused checkbox.
@@ -213,6 +240,11 @@ final class AlertCard: DialogPanelView {
         CGFloat(content.wide ? DesignTokens.controlHeights.regular : DesignTokens.controlHeights.large)
     }
 
+    private func accessoryHeight(_ accessory: any AlertAccessory, forWidth width: CGFloat) -> CGFloat {
+        let whole = accessory.height(forWidth: width)
+        return accessoryLimit.map { min($0, whole) } ?? whole
+    }
+
     /// The panel's height at `width`: the texts wrapped, the accessory, the buttons.
     private func measure(width: CGFloat) -> CGFloat {
         let layout = DialogLayout.Alert.self
@@ -222,7 +254,7 @@ final class AlertCard: DialogPanelView {
         if let accessory = content.accessory {
             height +=
                 CGFloat(content.wide ? layout.wideAccessoryGap : layout.accessoryGap)
-                + accessory.height(forWidth: inner)
+                + accessoryHeight(accessory, forWidth: inner)
         }
         height += CGFloat(layout.buttonsGap)
         let rows =
@@ -249,7 +281,7 @@ final class AlertCard: DialogPanelView {
         }
         if let accessory = content.accessory {
             y += CGFloat(content.wide ? layout.wideAccessoryGap : layout.accessoryGap)
-            let height = accessory.height(forWidth: inner)
+            let height = accessoryHeight(accessory, forWidth: inner)
             accessory.frame = NSRect(x: x, y: y, width: inner, height: height)
             y += height
         }
@@ -296,11 +328,16 @@ final class AlertCard: DialogPanelView {
     }
 }
 
-/// The lines an alert lists under its message: a tinted box, the names one under another.
+/// The lines an alert lists under its message: a tinted box, the names one under another. In a window too short for
+/// them all, the box scrolls.
 @MainActor
 final class DetailListView: NSView, AlertAccessory, ThemeApplying {
     let rows: [ThemedText]
+    let scroll = NSScrollView()
+    private let lines = FlippedView()
     private var theme = AppearanceModel.shared.theme
+    /// The rows shown at least when the box scrolls.
+    static let scrollingRows = 3
 
     init(lines: [String]) {
         let style = TextStyle(
@@ -309,9 +346,23 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
         rows = lines.map { ThemedText($0, style: style, wrapping: true) }
         super.init(frame: .zero)
         setAccessibilityIdentifier("alert.detailList")
+        // Its corners clip what scrolls, and the scroller lies over the text, so the lines wrap at the width they
+        // were measured at whatever scroll bars the Mac shows.
+        wantsLayer = true
+        layer?.cornerRadius = CGFloat(DesignTokens.radii.control)
+        layer?.masksToBounds = true
+        scroll.drawsBackground = false
+        scroll.hasVerticalScroller = true
+        scroll.autohidesScrollers = true
+        scroll.scrollerStyle = .overlay
+        scroll.borderType = .noBorder
+        scroll.automaticallyAdjustsContentInsets = false
+        scroll.contentInsets = NSEdgeInsetsZero
+        scroll.documentView = self.lines
+        addSubview(scroll)
         for row in rows {
             row.setAccessibilityIdentifier("alert.detailList.item")
-            addSubview(row)
+            self.lines.addSubview(row)
         }
     }
 
@@ -326,14 +377,53 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
 
     func height(forWidth width: CGFloat) -> CGFloat {
         let list = DialogLayout.DetailList.self
+        return ceil(textHeight(forWidth: width, rows: rows[...]) + 2 * CGFloat(list.paddingVertical))
+    }
+
+    func scrollingHeight(forWidth width: CGFloat) -> CGFloat? {
+        let list = DialogLayout.DetailList.self
+        return ceil(
+            textHeight(forWidth: width, rows: rows.prefix(Self.scrollingRows)) + 2 * CGFloat(list.paddingVertical))
+    }
+
+    private func textHeight(forWidth width: CGFloat, rows: ArraySlice<ThemedText>) -> CGFloat {
+        let list = DialogLayout.DetailList.self
         let inner = max(0, width - 2 * CGFloat(list.paddingHorizontal))
         let text = rows.reduce(0) { $0 + $1.height(forWidth: inner) }
-        return ceil(text + CGFloat(max(0, rows.count - 1)) * CGFloat(list.rowGap) + 2 * CGFloat(list.paddingVertical))
+        return text + CGFloat(max(0, rows.count - 1)) * CGFloat(list.rowGap)
+    }
+
+    /// Whether the box is shorter than its lines, so they scroll.
+    var scrolls: Bool { bounds.height < height(forWidth: bounds.width) }
+
+    /// ↑ and ↓ a line, Page Up and Page Down a box less a line, Home and End to either end; false when the key is
+    /// none of those or the lines all show.
+    func scroll(byKey keyCode: UInt16) -> Bool {
+        guard scrolls else { return false }
+        let clip = scroll.contentView
+        let line = ceil(CGFloat(DesignTokens.typeScale.small * DialogLayout.DetailList.lineHeight))
+        let page = max(line, clip.bounds.height - line)
+        let end = max(0, lines.frame.height - clip.bounds.height)
+        var y = clip.bounds.origin.y
+        switch keyCode {
+        case KeyCode.up: y -= line
+        case KeyCode.down: y += line
+        case KeyCode.pageUp: y -= page
+        case KeyCode.pageDown: y += page
+        case KeyCode.home: y = 0
+        case KeyCode.end: y = end
+        default: return false
+        }
+        clip.scroll(to: NSPoint(x: 0, y: min(max(0, y), end)))
+        scroll.reflectScrolledClipView(clip)
+        return true
     }
 
     override func layout() {
         super.layout()
         let list = DialogLayout.DetailList.self
+        // The box's padding is inside what scrolls, so the first and last lines scroll clear of its edge.
+        scroll.frame = bounds
         let inner = max(0, bounds.width - 2 * CGFloat(list.paddingHorizontal))
         var y = CGFloat(list.paddingVertical)
         for row in rows {
@@ -341,6 +431,8 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
             row.frame = NSRect(x: CGFloat(list.paddingHorizontal), y: y, width: inner, height: ceil(height))
             y += height + CGFloat(list.rowGap)
         }
+        let whole = rows.isEmpty ? 0 : y - CGFloat(list.rowGap) + CGFloat(list.paddingVertical)
+        lines.frame = NSRect(x: 0, y: 0, width: scroll.contentSize.width, height: max(ceil(whole), bounds.height))
     }
 
     override func draw(_ dirtyRect: NSRect) {
