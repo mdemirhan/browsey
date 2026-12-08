@@ -28,8 +28,8 @@ enum ViewsWindowPane: String, CaseIterable, Sendable {
 /// first pane, below; Tab Views and Window Views are `SavedViewsPane`s.
 ///
 /// Folder Views: every folder customized on its own, as a tree, a customized folder inside another listed
-/// under it. A row has the folder's icon, its name and where it is, and on the right what it keeps, whether it applies
-/// to subfolders, and whether its folder is still there. Remove forgets the selected folders' customizations (⌫ too),
+/// under it. A row is the folder: its icon and where it is, and on the right whether its view applies to subfolders
+/// and whether the folder is still there; what it keeps is in Folder View Options, as the row has no room for it. Remove forgets the selected folders' customizations (⌫ too),
 /// leaving those of the folders inside them; Remove with Subfolders forgets those inside each selected folder too, and
 /// nothing outside the selected folders. Remove All… forgets every one after asking, and Open (Return, or a
 /// double-click) opens the folder in the window that asked. Esc closes the window.
@@ -324,42 +324,23 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
 
     func outlineViewSelectionDidChange(_ notification: Notification) { syncButtons() }
 
-    /// What a row shows of a folder's customization.
+    /// What a row shows of a customized folder: the folder and whether its view covers the folders inside, not what
+    /// the view keeps.
     struct Summary: Equatable {
         var name: String
         var path: String
-        var tags: [String]
         var subfolders: Bool
         /// Why the folder isn't there; nil when it is.
         var missing: String?
     }
 
-    /// What a folder's view keeps, a tag each, in the order Folder View Options lists them; every view's own
-    /// options kept are one tag, so a view that keeps everything doesn't push its path out of the row, and a view's
-    /// options all kept are one tag, the view's name.
-    static func tags(_ keeps: FolderViewKeeps) -> [String] {
-        let kept = keeps.kept
-        let others = kept.filter { $0.ownView == nil }.map(\.label)
-        guard !FolderViewSetting.eachView.allSatisfy(kept.contains) else {
-            return others + ["Each View\u{2019}s Options"]
-        }
-        return others
-            + ExplorerViewMode.menuOrder.flatMap { mode -> [String] in
-                let lines = FolderViewSetting.options(of: mode)
-                let keptLines = lines.filter(kept.contains)
-                return keptLines.count == lines.count && lines.count > 1 ? [mode.menuName] : keptLines.map(\.label)
-            }
-    }
-
     static func summary(_ view: FolderView) -> Summary {
-        let kept = tags(view.keeps)
         let missing =
             FolderIdentity.isFolder(view.path)
             ? nil : (view.path.hasPrefix("/Volumes/") ? "Disk Not Connected" : "Not Found")
         return Summary(
-            name: FolderViewText.name(view.path),
-            path: shortPath(view.path),
-            tags: kept.isEmpty ? ["Nothing Kept"] : kept, subfolders: view.subfolders, missing: missing)
+            name: FolderViewText.name(view.path), path: shortPath(view.path), subfolders: view.subfolders,
+            missing: missing)
     }
 
     /// A path under the home folder starts with ~.
@@ -540,8 +521,9 @@ final class FolderViewsTable: NSOutlineView {
     }
 }
 
-/// One customized folder on one line: its icon and its path, and on the right what it keeps. On a selected row's
-/// accent color, the path and tags turn white, as a selected row's text does.
+/// One customized folder on one line: its icon and its path, and on the right Subfolders when its view covers the
+/// folders inside, and why it isn't there when it isn't. On a selected row's accent color, the path and tags turn
+/// white, as a selected row's text does.
 final class FolderViewRowView: NSTableCellView {
     private var path = NSTextField()
     private var tags: [FolderViewTag] = []
@@ -568,14 +550,9 @@ final class FolderViewRowView: NSTableCellView {
         path.lineBreakMode = .byTruncatingMiddle
         path.toolTip = summary.path
         path.setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
-        tags = summary.tags.map { FolderViewTag($0, tint: nil) }
+        if let missing = summary.missing { tags.append(FolderViewTag(missing, tint: .systemOrange)) }
         if summary.subfolders { tags.append(FolderViewTag("Subfolders", tint: .controlAccentColor)) }
-        if let missing = summary.missing { tags.insert(FolderViewTag(missing, tint: .systemOrange), at: 0) }
-        let tagRow = NSStackView(views: tags)
-        tagRow.orientation = .horizontal
-        tagRow.spacing = 4
-        tagRow.setContentCompressionResistancePriority(.required, for: .horizontal)
-        for view in [icon, path, tagRow] {
+        for view in [icon, path] {
             view.translatesAutoresizingMaskIntoConstraints = false
             addSubview(view)
         }
@@ -586,33 +563,51 @@ final class FolderViewRowView: NSTableCellView {
             icon.heightAnchor.constraint(equalToConstant: 20),
             path.leadingAnchor.constraint(equalTo: icon.trailingAnchor, constant: 8),
             path.centerYAnchor.constraint(equalTo: centerYAnchor),
+        ])
+        setAccessibilityLabel(summary.name)
+        // A row with no tags gives its path the whole width.
+        guard !tags.isEmpty else {
+            path.trailingAnchor.constraint(lessThanOrEqualTo: trailingAnchor, constant: -8).isActive = true
+            return
+        }
+        let tagRow = NSStackView(views: tags)
+        tagRow.orientation = .horizontal
+        tagRow.spacing = 4
+        tagRow.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(tagRow)
+        NSLayoutConstraint.activate([
             tagRow.leadingAnchor.constraint(greaterThanOrEqualTo: path.trailingAnchor, constant: 12),
             tagRow.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -8),
             tagRow.centerYAnchor.constraint(equalTo: centerYAnchor),
         ])
-        setAccessibilityLabel(summary.name)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    #if DEBUG
+        /// The path's field and the tags, for tests.
+        var pathField: NSTextField { path }
+        var tagViews: [FolderViewTag] { tags }
+    #endif
 }
 
-/// A small rounded label of what a folder keeps: grey, or in its tint; white on a selected row.
+/// A small rounded label on a folder's row, in its tint; white on a selected row.
 final class FolderViewTag: NSView {
-    private let tint: NSColor?
+    private let tint: NSColor
     private let field: NSTextField
     var selected = false {
         didSet {
-            field.textColor = selected ? .alternateSelectedControlTextColor : tint ?? .secondaryLabelColor
+            field.textColor = selected ? .alternateSelectedControlTextColor : tint
             needsDisplay = true
         }
     }
 
-    init(_ text: String, tint: NSColor?) {
+    init(_ text: String, tint: NSColor) {
         self.tint = tint
         field = NSTextField(labelWithString: text)
         super.init(frame: .zero)
         field.font = .systemFont(ofSize: NSFont.smallSystemFontSize - 1, weight: .medium)
-        field.textColor = tint ?? .secondaryLabelColor
+        field.textColor = tint
         field.translatesAutoresizingMaskIntoConstraints = false
         addSubview(field)
         NSLayoutConstraint.activate([
@@ -625,6 +620,10 @@ final class FolderViewTag: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    #if DEBUG
+        var text: String { field.stringValue }
+    #endif
+
     override var wantsUpdateLayer: Bool { true }
 
     override func updateLayer() {
@@ -632,7 +631,7 @@ final class FolderViewTag: NSView {
         let fill =
             selected
             ? NSColor.alternateSelectedControlTextColor.withAlphaComponent(0.22)
-            : tint?.withAlphaComponent(0.14) ?? NSColor.quaternaryLabelColor
+            : tint.withAlphaComponent(0.14)
         effectiveAppearance.performAsCurrentDrawingAppearance { layer?.backgroundColor = fill.cgColor }
     }
 

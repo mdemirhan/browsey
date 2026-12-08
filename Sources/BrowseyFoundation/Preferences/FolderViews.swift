@@ -12,26 +12,6 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
     case viewerCaptions, viewerFilmstrip, viewerBackground, viewerSidecars, viewerEditing, pictureTools, pointerTool,
         rawFiles
 
-    /// What the Folder Views list tags it with.
-    public var label: String {
-        if let preview = previewPart { return "\(preview.layout.title) \(lineTitle)" }
-        switch self {
-        case .view: return "View"
-        case .groupBy: return "Group By"
-        case .sort: return "Sort"
-        case .foldersFirst: return "Folders First"
-        case .icons: return "Icons"
-        case .columns: return "Columns"
-        case .compactList: return "Compact List"
-        case .viewerCaptions: return "Several Shown Captions"
-        case .viewerFilmstrip: return "Viewer Filmstrip"
-        case .viewerBackground: return "Viewer Background"
-        case .viewerSidecars: return "Viewer Sidecar Files"
-        case .viewerEditing: return "Read or Edit"
-        default: return lineTitle
-        }
-    }
-
     /// What its line in a view's options is called, under the view's name.
     public var lineTitle: String {
         switch self {
@@ -49,7 +29,10 @@ public enum FolderViewSetting: String, CaseIterable, Sendable, Hashable {
         case .pictureTools: "Picture Tools"
         case .pointerTool: "Pointer Tool"
         case .rawFiles: "RAW Files"
-        case .view, .groupBy, .sort, .foldersFirst: label
+        case .view: "View"
+        case .groupBy: "Group By"
+        case .sort: "Sort"
+        case .foldersFirst: "Folders First"
         }
     }
 

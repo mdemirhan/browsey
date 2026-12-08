@@ -760,7 +760,7 @@ final class FolderViewPopover {
         case .groupBy: "Group By"
         case .sort: "Sort By"
         case .foldersFirst: "Folders First"
-        default: setting.label
+        default: setting.lineTitle
         }
     }
 

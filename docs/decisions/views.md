@@ -222,7 +222,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   The names are whole ("Update Folder View") as the palette, Help and Settings show them alone.
   The toolbar button is in Customize Toolbar only.
   Dropped: a headed section in the View Options menu, as no other part of that menu has a heading.
-  - Manage Folder Views… opens the Views window on its Folder Views pane (2026-11-21; before, a window of its own), listing every customized folder as a tree, one row a folder: the path with tags of what it keeps (every view's own options kept are one tag, Each View's Options, so a folder that keeps everything doesn't push its path out of the row; 2026-12-05; a view with all its lines kept is one tag, its name, and a line kept alone a tag of its own, "Viewer Background", 2026-12-06).
+  - Manage Folder Views… opens the Views window on its Folder Views pane (2026-11-21; before, a window of its own), listing every customized folder as a tree, one row a folder: its icon and path, with a Subfolders tag when its view covers the folders inside and Not Found (or Disk Not Connected) when the folder isn't there; what the view keeps is in Folder View Options, not on the row (the owner, 2026-12-08: "we have now too many options to show as pills … only show the folders", keeping Subfolders "as it is important").
+    Replaced: tags of what each folder keeps (2026-12-05 and 2026-12-06), which ran over the paths once views kept more lines.
     Remove forgets the selected folders' customizations, Remove with Subfolders those inside them too;
     neither asks, as each says what it does.
     Remove All… asks.

@@ -797,25 +797,10 @@ extension ExplorerWindowlessTests {
                 ViewsWindowController.summary(tree[0].children[0].view),
                 ViewsWindowController.summary(tree[1].view),
             ]
-            #expect(summaries[0].path == "~" && summaries[0].tags == ["View", "Sort"] && summaries[0].subfolders)
-            #expect(summaries[0].missing == nil)
-            #expect(summaries[1].name == "App" && summaries[1].path == "~/Projects/App")
-            #expect(summaries[2].name == "Old Scans" && summaries[2].tags == ["Folders First"])
-            // Each view's own options kept: a tag a view with all its lines, a line kept alone a tag of its own, or one
-            // for them all.
-            var some = FolderViewKeeps(view: .icons)
-            some.sizes.iconSize = 64
-            some.viewer = ViewerKeeps.first
-            #expect(ViewsWindowController.tags(some) == ["View", "Icons", "Viewer"])
-            some.viewer = ViewerKeeps(background: .black)
-            some.sizes[.rows] = PreviewViewKeeps(sidecars: .fold)
-            #expect(
-                ViewsWindowController.tags(some)
-                    == ["View", "Icons", "Preview Rows Sidecar Files", "Viewer Background"])
-            let every = FolderViewKeeps(
-                view: .icons, columns: FolderViewColumns(visibility: .defaults, order: [], widths: .defaults),
-                sizes: ViewSizesKeeps(FolderViewSizes.defaults), viewer: ViewerKeeps.first)
-            #expect(ViewsWindowController.tags(every) == ["View", "Each View\u{2019}s Options"])
+            // A row is the folder and whether its view covers the folders inside, not what the view keeps.
+            #expect(summaries[0].path == "~" && summaries[0].subfolders && summaries[0].missing == nil)
+            #expect(summaries[1].name == "App" && summaries[1].path == "~/Projects/App" && !summaries[1].subfolders)
+            #expect(summaries[2].name == "Old Scans")
             #expect(summaries[2].missing == "Not Found")
             #expect(!window.removeButton.isEnabled)
 
@@ -833,6 +818,37 @@ extension ExplorerWindowlessTests {
             window.pressRemove()
             #expect(window.shownRows.map(\.path) == [app, app + "/Sources"])
             #expect(window.shownLevels == [0, 1])
+        }
+
+        // A row is the folder's path, with Not Found and Subfolders on the right when they apply: a long path is cut in
+        // the middle short of the tags, never under them, and a row with no tags gives its path the whole width.
+        @Test func aFolderViewsRowCutsItsPathShortOfItsTags() {
+            _ = NSApplication.shared
+            let long = "/nowhere/" + String(repeating: "A folder with a long name/", count: 6) + "Old Scans"
+            func row(_ summary: ViewsWindowController.Summary) -> FolderViewRowView {
+                let row = FolderViewRowView(summary, icon: NSWorkspace.shared.icon(for: .folder))
+                row.frame = NSRect(x: 0, y: 0, width: 420, height: 30)
+                row.layoutSubtreeIfNeeded()
+                return row
+            }
+            let tagged = row(.init(name: "Old Scans", path: long, subfolders: true, missing: "Not Found"))
+            #expect(tagged.tagViews.map(\.text) == ["Not Found", "Subfolders"])
+            let firstTag = tagged.tagViews[0].convert(tagged.tagViews[0].bounds, to: tagged)
+            // Laid out by its alignment rect, which a label has a little inside its frame.
+            func pathEnd(_ row: FolderViewRowView) -> CGFloat {
+                row.pathField.alignmentRect(forFrame: row.pathField.frame).maxX
+            }
+            #expect(pathEnd(tagged) + 12 <= firstTag.minX + 0.5)
+            #expect(tagged.tagViews[1].convert(tagged.tagViews[1].bounds, to: tagged).maxX <= 420 - 8 + 0.5)
+
+            let plain = row(.init(name: "Old Scans", path: long, subfolders: false, missing: nil))
+            #expect(plain.tagViews.isEmpty)
+            #expect(abs(pathEnd(plain) - (420 - 8)) < 0.5)
+
+            tagged.backgroundStyle = .emphasized
+            #expect(tagged.pathField.textColor == .alternateSelectedControlTextColor)
+            tagged.backgroundStyle = .normal
+            #expect(tagged.pathField.textColor == .secondaryLabelColor)
         }
 
         // A row drawn again as it scrolls back in shows what was found of its folder when the rows were made: the disk
