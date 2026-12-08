@@ -1,0 +1,2054 @@
+{
+  "preferences": {
+    "theme": "dark",
+    "accent": "#ff2d55",
+    "viewMode": "previewRows",
+    "searchViewMode": "icons",
+    "sortBy": "dateTaken",
+    "sortDirection": "desc",
+    "foldersFirst": false,
+    "detailColumns": {
+      "modified": false,
+      "size": false,
+      "kind": false,
+      "created": true,
+      "added": true,
+      "lastOpened": true,
+      "dateTaken": true,
+      "permissions": true,
+      "tags": true,
+      "category": true
+    },
+    "detailColumnOrder": [
+      "tags",
+      "size",
+      "kind",
+      "category",
+      "permissions",
+      "modified",
+      "created",
+      "lastOpened",
+      "added",
+      "dateTaken"
+    ],
+    "detailColumnWidths": {
+      "name": 410,
+      "modified": 171,
+      "size": 97,
+      "kind": 163,
+      "created": 181,
+      "added": 166,
+      "lastOpened": 177,
+      "dateTaken": 188,
+      "permissions": 119,
+      "tags": 230,
+      "category": 141
+    },
+    "searchColumns": {
+      "folder": false,
+      "modified": false,
+      "size": false,
+      "kind": true,
+      "created": true,
+      "added": true,
+      "lastOpened": true,
+      "dateTaken": true,
+      "permissions": true,
+      "tags": true,
+      "category": true
+    },
+    "searchColumnOrder": [
+      "kind",
+      "folder",
+      "size",
+      "modified",
+      "created",
+      "lastOpened",
+      "added",
+      "dateTaken",
+      "category",
+      "tags",
+      "permissions"
+    ],
+    "searchColumnWidths": {
+      "name": 333,
+      "folder": 260,
+      "modified": 161,
+      "size": 99,
+      "kind": 157,
+      "created": 163,
+      "added": 164,
+      "lastOpened": 165,
+      "dateTaken": 166,
+      "permissions": 101,
+      "tags": 201,
+      "category": 131
+    },
+    "compactListWidth": 352,
+    "iconSize": 128,
+    "previewPointSizes": {
+      "grid": 256,
+      "rows": 320
+    },
+    "previewLooks": {
+      "grid": {
+        "background": "black",
+        "caption": "details",
+        "captionPlace": "over"
+      },
+      "rows": {
+        "background": "neutralGrey",
+        "caption": "none",
+        "captionPlace": "under"
+      }
+    },
+    "searchCompactListWidth": 400,
+    "searchIconSize": 96,
+    "searchPreviewSizes": {
+      "grid": 224,
+      "rows": 384
+    },
+    "searchPreviewLooks": {
+      "grid": {
+        "background": "neutralGrey",
+        "caption": "details",
+        "captionPlace": "under"
+      },
+      "rows": {
+        "background": "black",
+        "caption": "name",
+        "captionPlace": "under"
+      }
+    },
+    "previewSidecars": {
+      "grid": "fold",
+      "rows": "fold"
+    },
+    "searchPreviewSidecars": {
+      "grid": "fold",
+      "rows": "files"
+    },
+    "viewerCaptions": {
+      "caption": "details",
+      "place": "over"
+    },
+    "viewerBackground": "black",
+    "viewerSidecars": "files",
+    "viewerFilmstrip": {
+      "size": 96,
+      "caption": "twoLines"
+    },
+    "leavesViewerInAnotherFolder": true,
+    "notificationsEnabled": false,
+    "markClipboardItems": false,
+    "iconPreviewKindsOff": [
+      "movies",
+      "pdfs",
+      "other"
+    ],
+    "previewFormatBadges": true,
+    "autoCalculateFolderSizes": false,
+    "showAvailableSpace": true,
+    "folderTreeOpen": false,
+    "propertiesOpen": true,
+    "infoPanelPoppedOut": true,
+    "infoPanelPopOutShown": true,
+    "infoFoldedSections": [
+      "dates",
+      "permissions"
+    ],
+    "topToolbarItems": [
+      "back",
+      "forward",
+      "up",
+      "topSeparator",
+      "title",
+      "undoHistory",
+      "groupBy",
+      "hidden",
+      "compactSearch",
+      "newFolder",
+      "quickLook",
+      "share",
+      "infoPanel"
+    ],
+    "terminalApp": {
+      "appPath": "/Applications/iTerm.app",
+      "appName": "iTerm"
+    },
+    "defaultTextEditor": {
+      "appPath": "/Applications/Zed.app",
+      "appName": "Zed"
+    },
+    "openWithApplications": [
+      {
+        "id": "a1",
+        "appPath": "/Applications/Preview.app",
+        "appName": "Preview"
+      },
+      {
+        "id": "a2",
+        "appPath": "/Applications/Pixelmator Pro.app",
+        "appName": "Pixelmator Pro"
+      }
+    ],
+    "diskImageOpensIn": "tab",
+    "returnKeyAction": "viewer",
+    "previewsReturnKeyAction": "viewer",
+    "doubleClickAction": "viewer",
+    "previewsDoubleClickAction": "open",
+    "shortcutOverrides": {
+      "goBack": [
+        "Cmd+Option+Left",
+        "Cmd+["
+      ],
+      "newFolder": [],
+      "newTab": [
+        "Cmd+Y"
+      ],
+      "quickLookSelection": []
+    },
+    "tagKeys": {
+      "tagKey1": {
+        "color": 2,
+        "name": "Keep"
+      },
+      "tagKey3": {
+        "color": 6,
+        "name": "Reject"
+      }
+    },
+    "tagKeysCleared": [
+      "tagKey2",
+      "tagKey5"
+    ],
+    "selectNextAfterTagKey": true,
+    "openItemLimit": 12,
+    "includeHidden": true,
+    "searchPatternMode": "regex",
+    "searchMatchScope": "path",
+    "searchRecursive": false,
+    "searchSkipGitFolders": false,
+    "searchResultsSortBy": "size",
+    "searchResultsSortDirection": "desc",
+    "searchGroupBy": "kind",
+    "searchGroupReversed": true,
+    "treeWidth": 333,
+    "inspectorWidth": 360,
+    "restoreSessionOnStartup": false,
+    "openTabs": [
+      {
+        "path": "/Users/demo/Pictures/Trip",
+        "treeRootPath": "/Users/demo",
+        "favoritePath": "/Users/demo/Pictures",
+        "viewMode": "previewGrid",
+        "searchViewMode": "list",
+        "sortBy": "size",
+        "sortDirection": "desc",
+        "includeHidden": true,
+        "foldersFirst": false,
+        "favoritesExpanded": false,
+        "locationsExpanded": false,
+        "secondPane": {
+          "path": "/Users/demo/Documents",
+          "viewMode": "viewer",
+          "searchViewMode": "previewRows",
+          "sortBy": "kind",
+          "sortDirection": "desc",
+          "includeHidden": true,
+          "foldersFirst": false,
+          "viewSizes": {
+            "iconSize": 48,
+            "compactListWidth": 352,
+            "previewSizes": {
+              "grid": 256,
+              "rows": 320
+            },
+            "previewLooks": {
+              "grid": {
+                "background": "black",
+                "caption": "details",
+                "captionPlace": "over"
+              },
+              "rows": {
+                "background": "neutralGrey",
+                "caption": "none",
+                "captionPlace": "under"
+              }
+            },
+            "detailColumns": {
+              "modified": false,
+              "size": false,
+              "kind": false,
+              "created": true,
+              "added": true,
+              "lastOpened": true,
+              "dateTaken": true,
+              "permissions": true,
+              "tags": true,
+              "category": true
+            },
+            "detailColumnOrder": [
+              "tags",
+              "size",
+              "kind",
+              "category",
+              "permissions",
+              "modified",
+              "created",
+              "lastOpened",
+              "added",
+              "dateTaken"
+            ],
+            "detailColumnWidths": {
+              "name": 410,
+              "modified": 171,
+              "size": 97,
+              "kind": 163,
+              "created": 181,
+              "added": 166,
+              "lastOpened": 177,
+              "dateTaken": 188,
+              "permissions": 119,
+              "tags": 230,
+              "category": 141
+            },
+            "searchIconSize": 96,
+            "searchCompactListWidth": 400,
+            "searchPreviewSizes": {
+              "grid": 224,
+              "rows": 384
+            },
+            "searchPreviewLooks": {
+              "grid": {
+                "background": "neutralGrey",
+                "caption": "details",
+                "captionPlace": "under"
+              },
+              "rows": {
+                "background": "black",
+                "caption": "name",
+                "captionPlace": "under"
+              }
+            },
+            "searchColumns": {
+              "folder": false,
+              "modified": false,
+              "size": false,
+              "kind": true,
+              "created": true,
+              "added": true,
+              "lastOpened": true,
+              "dateTaken": true,
+              "permissions": true,
+              "tags": true,
+              "category": true
+            },
+            "searchColumnOrder": [
+              "kind",
+              "folder",
+              "size",
+              "modified",
+              "created",
+              "lastOpened",
+              "added",
+              "dateTaken",
+              "category",
+              "tags",
+              "permissions"
+            ],
+            "searchColumnWidths": {
+              "name": 333,
+              "folder": 260,
+              "modified": 161,
+              "size": 99,
+              "kind": 157,
+              "created": 163,
+              "added": 164,
+              "lastOpened": 165,
+              "dateTaken": 166,
+              "permissions": 101,
+              "tags": 201,
+              "category": 131
+            },
+            "searchResultsSortBy": "modified",
+            "searchResultsSortDirection": "desc",
+            "searchPatternMode": "glob",
+            "searchMatchScope": "path",
+            "searchRecursive": false,
+            "searchSkipGitFolders": false,
+            "viewerEditing": true,
+            "viewerFollows": false,
+            "pictureTools": {
+              "exposureWarnings": true,
+              "filmstrip": false,
+              "focusPeaking": true,
+              "focusPoint": true,
+              "histogram": true,
+              "info": true,
+              "navigator": false,
+              "pointer": "liveText",
+              "scores": true,
+              "sync": false
+            },
+            "rawFiles": {
+              "autoAdjust": true,
+              "savedEdits": true,
+              "show": "rawOnly"
+            },
+            "previewSidecars": {
+              "grid": "fold",
+              "rows": "fold"
+            },
+            "searchPreviewSidecars": {
+              "grid": "fold",
+              "rows": "files"
+            },
+            "viewerCaptions": {
+              "caption": "details",
+              "place": "over"
+            },
+            "viewerBackground": "neutralGrey",
+            "viewerSidecars": "files",
+            "viewerFilmstrip": {
+              "size": 80,
+              "caption": "oneLine"
+            }
+          },
+          "filterMode": "contains",
+          "groupBy": "modified",
+          "searchGroupBy": "folder",
+          "groupReversed": true,
+          "searchGroupReversed": true,
+          "filters": {
+            "chosen": {
+              "tags": [
+                "tag:work"
+              ]
+            },
+            "isShown": false,
+            "names": [
+              {
+                "excludes": false,
+                "mode": "fuzzy",
+                "text": "draft"
+              }
+            ]
+          },
+          "viewer": {
+            "before": "list",
+            "editing": true,
+            "mode": "following",
+            "path": "/Users/demo/Documents/notes.md",
+            "preview": false
+          }
+        },
+        "activePane": 1,
+        "paneSplit": 0.35,
+        "viewSizes": {
+          "iconSize": 128,
+          "compactListWidth": 352,
+          "previewSizes": {
+            "grid": 256,
+            "rows": 320
+          },
+          "previewLooks": {
+            "grid": {
+              "background": "black",
+              "caption": "details",
+              "captionPlace": "over"
+            },
+            "rows": {
+              "background": "neutralGrey",
+              "caption": "none",
+              "captionPlace": "under"
+            }
+          },
+          "detailColumns": {
+            "modified": false,
+            "size": false,
+            "kind": false,
+            "created": true,
+            "added": true,
+            "lastOpened": true,
+            "dateTaken": true,
+            "permissions": true,
+            "tags": true,
+            "category": true
+          },
+          "detailColumnOrder": [
+            "tags",
+            "size",
+            "kind",
+            "category",
+            "permissions",
+            "modified",
+            "created",
+            "lastOpened",
+            "added",
+            "dateTaken"
+          ],
+          "detailColumnWidths": {
+            "name": 410,
+            "modified": 171,
+            "size": 97,
+            "kind": 163,
+            "created": 181,
+            "added": 166,
+            "lastOpened": 177,
+            "dateTaken": 188,
+            "permissions": 119,
+            "tags": 230,
+            "category": 141
+          },
+          "searchIconSize": 96,
+          "searchCompactListWidth": 400,
+          "searchPreviewSizes": {
+            "grid": 224,
+            "rows": 384
+          },
+          "searchPreviewLooks": {
+            "grid": {
+              "background": "neutralGrey",
+              "caption": "details",
+              "captionPlace": "under"
+            },
+            "rows": {
+              "background": "black",
+              "caption": "name",
+              "captionPlace": "under"
+            }
+          },
+          "searchColumns": {
+            "folder": false,
+            "modified": false,
+            "size": false,
+            "kind": true,
+            "created": true,
+            "added": true,
+            "lastOpened": true,
+            "dateTaken": true,
+            "permissions": true,
+            "tags": true,
+            "category": true
+          },
+          "searchColumnOrder": [
+            "kind",
+            "folder",
+            "size",
+            "modified",
+            "created",
+            "lastOpened",
+            "added",
+            "dateTaken",
+            "category",
+            "tags",
+            "permissions"
+          ],
+          "searchColumnWidths": {
+            "name": 333,
+            "folder": 260,
+            "modified": 161,
+            "size": 99,
+            "kind": 157,
+            "created": 163,
+            "added": 164,
+            "lastOpened": 165,
+            "dateTaken": 166,
+            "permissions": 101,
+            "tags": 201,
+            "category": 131
+          },
+          "searchResultsSortBy": "modified",
+          "searchResultsSortDirection": "desc",
+          "searchPatternMode": "glob",
+          "searchMatchScope": "path",
+          "searchRecursive": false,
+          "searchSkipGitFolders": false,
+          "viewerEditing": true,
+          "viewerFollows": false,
+          "pictureTools": {
+            "exposureWarnings": true,
+            "filmstrip": false,
+            "focusPeaking": true,
+            "focusPoint": true,
+            "histogram": true,
+            "info": true,
+            "navigator": false,
+            "pointer": "selectArea",
+            "scores": true,
+            "sync": false
+          },
+          "rawFiles": {
+            "autoAdjust": true,
+            "savedEdits": true,
+            "show": "embeddedOnly"
+          },
+          "previewSidecars": {
+            "grid": "fold",
+            "rows": "fold"
+          },
+          "searchPreviewSidecars": {
+            "grid": "fold",
+            "rows": "files"
+          },
+          "viewerCaptions": {
+            "caption": "details",
+            "place": "over"
+          },
+          "viewerBackground": "neutralGrey",
+          "viewerSidecars": "files",
+          "viewerFilmstrip": {
+            "size": 112,
+            "caption": "twoLines"
+          }
+        },
+        "filterMode": "contains",
+        "groupBy": "kind",
+        "searchGroupBy": "folder",
+        "groupReversed": true,
+        "searchGroupReversed": true,
+        "filters": {
+          "chosen": {
+            "date": [
+              "date:today"
+            ],
+            "fileExtension": [
+              "ext:jpg",
+              "ext:png"
+            ],
+            "kind": [
+              "kind:pictures"
+            ],
+            "rating": [
+              "rating:5"
+            ],
+            "tags": [
+              "tag:red"
+            ]
+          },
+          "isShown": true,
+          "names": [
+            {
+              "excludes": true,
+              "mode": "contains",
+              "text": "copy"
+            },
+            {
+              "excludes": false,
+              "mode": "fuzzy",
+              "text": "img"
+            }
+          ]
+        },
+        "treeFilterMode": "contains",
+        "viewer": {
+          "before": "details",
+          "editing": true,
+          "mode": "inPlace",
+          "path": "/Users/demo/Pictures/Trip/a.jpg",
+          "preview": false
+        }
+      },
+      {
+        "path": "/Users/demo/Music",
+        "treeRootPath": null,
+        "favoritePath": null,
+        "viewMode": "details",
+        "searchViewMode": "details",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "includeHidden": false,
+        "foldersFirst": true,
+        "favoritesExpanded": false,
+        "locationsExpanded": false
+      }
+    ],
+    "activeTabIndex": 1,
+    "treeRootPath": "/Users/demo",
+    "lastVisitedPath": "/Users/demo/Music",
+    "lastVisitedFavoritePath": "/Users/demo/Desktop",
+    "favorites": [
+      {
+        "path": "/Users/demo/Desktop",
+        "icon": "folder",
+        "symbol": "leaf"
+      },
+      {
+        "path": "/Users/demo/Pictures",
+        "icon": "folder",
+        "symbol": "folder"
+      }
+    ],
+    "favoritesPlacement": "separate",
+    "favoritesExpanded": false,
+    "locationsExpanded": false,
+    "favoritesInitialized": true,
+    "singleClickExpandTreeItems": true,
+    "folderTree": {
+      "foldsLeftFolders": true,
+      "pinsParents": true,
+      "shortensLongFolders": true,
+      "showsBackButton": true
+    },
+    "batchRenameSettings": {
+      "addText": "x",
+      "addWhere": "before",
+      "applyTo": "both",
+      "caseStyle": "title",
+      "customDatePattern": "YYYY",
+      "customName": "Trip",
+      "dateFormat": "dmy",
+      "dateSeparator": ".",
+      "dateSource": "taken",
+      "digits": 3,
+      "find": "IMG",
+      "formatWhere": "before",
+      "keepNames": true,
+      "matchCase": true,
+      "mode": "format",
+      "nameFormat": "date",
+      "onConflict": "skip",
+      "replaceWith": "Photo",
+      "separator": "_",
+      "startAt": 10,
+      "step": 2,
+      "useRegex": true
+    },
+    "batchRenamePresets": [
+      {
+        "name": "Photos",
+        "settings": {
+          "addText": " (edited)",
+          "addWhere": "after",
+          "applyTo": "name",
+          "caseStyle": "lower",
+          "customDatePattern": "YYYY-MM-DD at HH.mm",
+          "customName": "File",
+          "dateFormat": "ymd",
+          "dateSeparator": "-",
+          "dateSource": "created",
+          "digits": 5,
+          "find": "",
+          "formatWhere": "after",
+          "keepNames": false,
+          "matchCase": false,
+          "mode": "add",
+          "nameFormat": "index",
+          "onConflict": "number",
+          "replaceWith": "",
+          "separator": " ",
+          "startAt": 1,
+          "step": 1,
+          "useRegex": false
+        }
+      }
+    ],
+    "listFilterMatch": "contains",
+    "treeFilterMatch": "contains",
+    "convertImagesSettings": {
+      "customHeight": 100,
+      "customUnit": "percent",
+      "customWidth": 100,
+      "destinationFolder": "/Users/demo/Out",
+      "fitWithin": 1920,
+      "format": "heic",
+      "keepMetadata": false,
+      "proportional": false,
+      "quality": 0.6,
+      "removeLocation": true,
+      "scale": 25,
+      "sizeMode": "fitWithin"
+    },
+    "textViewerSettings": {
+      "appearance": "dark",
+      "darkTheme": "midnight",
+      "fontSize": 15,
+      "lightTheme": "sand",
+      "lineNumbers": false,
+      "opensForEditing": true,
+      "pictureTools": {
+        "exposureWarnings": true,
+        "filmstrip": false,
+        "focusPeaking": true,
+        "focusPoint": true,
+        "histogram": true,
+        "info": true,
+        "navigator": false,
+        "pointer": "zoom",
+        "scores": true,
+        "sync": false
+      },
+      "rawFiles": {
+        "autoAdjust": true,
+        "savedEdits": true,
+        "show": "rawOnly"
+      },
+      "toolbarItems": [
+        "histogram",
+        "zoomTool",
+        "compare",
+        "find",
+        "rotate",
+        "filmstrip"
+      ],
+      "wrapLines": false
+    },
+    "tabViews": [
+      {
+        "id": "tv1",
+        "name": "Culling",
+        "keeps": {
+          "panes": 2,
+          "divider": {
+            "share": 0.4
+          },
+          "includeHidden": true,
+          "left": {
+            "folder": "/Users/demo/Pictures",
+            "view": {
+              "columns": {
+                "order": [
+                  "tags",
+                  "size",
+                  "kind",
+                  "category",
+                  "permissions",
+                  "modified",
+                  "created",
+                  "lastOpened",
+                  "added",
+                  "dateTaken"
+                ],
+                "visibility": {
+                  "added": true,
+                  "category": true,
+                  "created": true,
+                  "dateTaken": true,
+                  "kind": false,
+                  "lastOpened": true,
+                  "modified": false,
+                  "permissions": true,
+                  "size": false,
+                  "tags": true
+                },
+                "widths": {
+                  "added": 166,
+                  "category": 141,
+                  "created": 181,
+                  "dateTaken": 188,
+                  "kind": 163,
+                  "lastOpened": 177,
+                  "modified": 171,
+                  "name": 410,
+                  "permissions": 119,
+                  "size": 97,
+                  "tags": 230
+                }
+              },
+              "foldersFirst": false,
+              "groupBy": "dateTaken",
+              "groupReversed": true,
+              "sort": {
+                "by": "created",
+                "direction": "desc"
+              },
+              "view": "viewer",
+              "viewer": {
+                "background": "neutralGrey",
+                "captions": {
+                  "caption": "details",
+                  "place": "over"
+                },
+                "editing": true,
+                "filmstrip": {
+                  "caption": "twoLines",
+                  "size": 120
+                },
+                "pictureTools": {
+                  "exposureWarnings": true,
+                  "filmstrip": false,
+                  "focusPeaking": true,
+                  "focusPoint": true,
+                  "histogram": true,
+                  "info": true,
+                  "navigator": false,
+                  "scores": true,
+                  "sync": false
+                },
+                "pointerTool": "liveText",
+                "rawFiles": {
+                  "autoAdjust": true,
+                  "savedEdits": true,
+                  "show": "rawOnly"
+                },
+                "sidecars": "files"
+              },
+              "viewerClosesTo": "previewRows"
+            },
+            "filters": {
+              "chosen": {
+                "rating": [
+                  "rating:4"
+                ],
+                "tags": [
+                  "tag:green"
+                ]
+              },
+              "isShown": true,
+              "names": [
+                {
+                  "excludes": true,
+                  "mode": "contains",
+                  "text": "raw"
+                }
+              ]
+            },
+            "opensViewer": true,
+            "pictureTools": {
+              "exposureWarnings": true,
+              "filmstrip": false,
+              "focusPeaking": true,
+              "focusPoint": true,
+              "histogram": false,
+              "info": true,
+              "navigator": false,
+              "scores": true,
+              "sync": false
+            },
+            "pointerTool": "zoom",
+            "rawFiles": {
+              "autoAdjust": false,
+              "savedEdits": true,
+              "show": "embeddedOnly"
+            },
+            "searchResults": {
+              "columnOrder": [
+                "kind",
+                "folder",
+                "size",
+                "modified",
+                "created",
+                "lastOpened",
+                "added",
+                "dateTaken",
+                "category",
+                "tags",
+                "permissions"
+              ],
+              "columnWidths": {
+                "added": 164,
+                "category": 131,
+                "created": 163,
+                "dateTaken": 166,
+                "folder": 260,
+                "kind": 157,
+                "lastOpened": 165,
+                "modified": 161,
+                "name": 333,
+                "permissions": 101,
+                "size": 99,
+                "tags": 201
+              },
+              "columns": {
+                "added": true,
+                "category": true,
+                "created": true,
+                "dateTaken": true,
+                "folder": false,
+                "kind": true,
+                "lastOpened": true,
+                "modified": false,
+                "permissions": true,
+                "size": false,
+                "tags": true
+              },
+              "compactListWidth": 400,
+              "groupBy": "folder",
+              "groupReversed": true,
+              "iconSize": 96,
+              "previewLooks": {
+                "grid": {
+                  "background": "neutralGrey",
+                  "caption": "details",
+                  "captionPlace": "under"
+                },
+                "rows": {
+                  "background": "black",
+                  "caption": "name",
+                  "captionPlace": "under"
+                }
+              },
+              "previewSidecars": {
+                "grid": "fold",
+                "rows": "files"
+              },
+              "previewSizes": {
+                "grid": 224,
+                "rows": 384
+              },
+              "sortBy": "dateTaken",
+              "sortDirection": "desc",
+              "view": "previewGrid"
+            },
+            "sizes": {
+              "compactListWidth": 380,
+              "iconSize": 128,
+              "previewGrid": {
+                "background": "black",
+                "caption": "none",
+                "captionPlace": "over",
+                "sidecars": "fold",
+                "size": 288
+              },
+              "previewRows": {
+                "background": "neutralGrey",
+                "caption": "details",
+                "captionPlace": "under",
+                "sidecars": "fold",
+                "size": 416
+              }
+            },
+            "viewerEditing": true,
+            "viewerFollows": false
+          },
+          "right": {
+            "folder": "/Users/demo/Documents",
+            "view": {
+              "groupBy": "kind",
+              "sort": {
+                "by": "size",
+                "direction": "desc"
+              },
+              "view": "details"
+            },
+            "viewerFollows": true
+          }
+        }
+      },
+      {
+        "id": "tv2",
+        "name": "Listening",
+        "keeps": {
+          "panes": 1,
+          "pane": {
+            "folder": "/Users/demo/Music",
+            "view": {
+              "view": "previewRows"
+            },
+            "pointerTool": "none",
+            "sizes": {
+              "previewRows": {
+                "background": "neutralGrey",
+                "caption": "details",
+                "captionPlace": "under",
+                "sidecars": "fold",
+                "size": 416
+              }
+            }
+          },
+          "forgetsSecondPane": true
+        }
+      },
+      {
+        "id": "tv3",
+        "name": "Even",
+        "keeps": {
+          "panes": 2,
+          "divider": {
+            "even": true
+          },
+          "includeHidden": false
+        }
+      }
+    ],
+    "windowViews": [
+      {
+        "id": "wv1",
+        "name": "Sorting",
+        "tabs": [
+          "tv1",
+          null,
+          "tv2"
+        ],
+        "frontTab": 2,
+        "size": {
+          "height": 900,
+          "width": 1400
+        },
+        "folderTreeOpen": false,
+        "propertiesOpen": true
+      },
+      {
+        "id": "wv2",
+        "name": "Big",
+        "tabs": [
+          null
+        ],
+        "frontTab": 0,
+        "sizing": "fullScreen"
+      }
+    ],
+    "newTabViewID": "tv2",
+    "memoryForSpeed": "more"
+  },
+  "windows": [
+    {
+      "id": "window-3",
+      "bounds": {
+        "width": 1500,
+        "height": 950,
+        "maximized": false,
+        "x": 40,
+        "y": 60
+      },
+      "session": {
+        "openTabs": [
+          {
+            "path": "/Users/demo/Pictures/Trip",
+            "treeRootPath": "/Users/demo",
+            "favoritePath": "/Users/demo/Pictures",
+            "viewMode": "previewGrid",
+            "searchViewMode": "list",
+            "sortBy": "size",
+            "sortDirection": "desc",
+            "includeHidden": true,
+            "foldersFirst": false,
+            "favoritesExpanded": false,
+            "locationsExpanded": false,
+            "secondPane": {
+              "path": "/Users/demo/Documents",
+              "viewMode": "viewer",
+              "searchViewMode": "previewRows",
+              "sortBy": "kind",
+              "sortDirection": "desc",
+              "includeHidden": true,
+              "foldersFirst": false,
+              "viewSizes": {
+                "iconSize": 48,
+                "compactListWidth": 352,
+                "previewSizes": {
+                  "grid": 256,
+                  "rows": 320
+                },
+                "previewLooks": {
+                  "grid": {
+                    "background": "black",
+                    "caption": "details",
+                    "captionPlace": "over"
+                  },
+                  "rows": {
+                    "background": "neutralGrey",
+                    "caption": "none",
+                    "captionPlace": "under"
+                  }
+                },
+                "detailColumns": {
+                  "modified": false,
+                  "size": false,
+                  "kind": false,
+                  "created": true,
+                  "added": true,
+                  "lastOpened": true,
+                  "dateTaken": true,
+                  "permissions": true,
+                  "tags": true,
+                  "category": true
+                },
+                "detailColumnOrder": [
+                  "tags",
+                  "size",
+                  "kind",
+                  "category",
+                  "permissions",
+                  "modified",
+                  "created",
+                  "lastOpened",
+                  "added",
+                  "dateTaken"
+                ],
+                "detailColumnWidths": {
+                  "name": 410,
+                  "modified": 171,
+                  "size": 97,
+                  "kind": 163,
+                  "created": 181,
+                  "added": 166,
+                  "lastOpened": 177,
+                  "dateTaken": 188,
+                  "permissions": 119,
+                  "tags": 230,
+                  "category": 141
+                },
+                "searchIconSize": 96,
+                "searchCompactListWidth": 400,
+                "searchPreviewSizes": {
+                  "grid": 224,
+                  "rows": 384
+                },
+                "searchPreviewLooks": {
+                  "grid": {
+                    "background": "neutralGrey",
+                    "caption": "details",
+                    "captionPlace": "under"
+                  },
+                  "rows": {
+                    "background": "black",
+                    "caption": "name",
+                    "captionPlace": "under"
+                  }
+                },
+                "searchColumns": {
+                  "folder": false,
+                  "modified": false,
+                  "size": false,
+                  "kind": true,
+                  "created": true,
+                  "added": true,
+                  "lastOpened": true,
+                  "dateTaken": true,
+                  "permissions": true,
+                  "tags": true,
+                  "category": true
+                },
+                "searchColumnOrder": [
+                  "kind",
+                  "folder",
+                  "size",
+                  "modified",
+                  "created",
+                  "lastOpened",
+                  "added",
+                  "dateTaken",
+                  "category",
+                  "tags",
+                  "permissions"
+                ],
+                "searchColumnWidths": {
+                  "name": 333,
+                  "folder": 260,
+                  "modified": 161,
+                  "size": 99,
+                  "kind": 157,
+                  "created": 163,
+                  "added": 164,
+                  "lastOpened": 165,
+                  "dateTaken": 166,
+                  "permissions": 101,
+                  "tags": 201,
+                  "category": 131
+                },
+                "searchResultsSortBy": "modified",
+                "searchResultsSortDirection": "desc",
+                "searchPatternMode": "glob",
+                "searchMatchScope": "path",
+                "searchRecursive": false,
+                "searchSkipGitFolders": false,
+                "viewerEditing": true,
+                "viewerFollows": false,
+                "pictureTools": {
+                  "exposureWarnings": true,
+                  "filmstrip": false,
+                  "focusPeaking": true,
+                  "focusPoint": true,
+                  "histogram": true,
+                  "info": true,
+                  "navigator": false,
+                  "pointer": "liveText",
+                  "scores": true,
+                  "sync": false
+                },
+                "rawFiles": {
+                  "autoAdjust": true,
+                  "savedEdits": true,
+                  "show": "rawOnly"
+                },
+                "previewSidecars": {
+                  "grid": "fold",
+                  "rows": "fold"
+                },
+                "searchPreviewSidecars": {
+                  "grid": "fold",
+                  "rows": "files"
+                },
+                "viewerCaptions": {
+                  "caption": "details",
+                  "place": "over"
+                },
+                "viewerBackground": "neutralGrey",
+                "viewerSidecars": "files",
+                "viewerFilmstrip": {
+                  "size": 80,
+                  "caption": "oneLine"
+                }
+              },
+              "filterMode": "contains",
+              "groupBy": "modified",
+              "searchGroupBy": "folder",
+              "groupReversed": true,
+              "searchGroupReversed": true,
+              "filters": {
+                "chosen": {
+                  "tags": [
+                    "tag:work"
+                  ]
+                },
+                "isShown": false,
+                "names": [
+                  {
+                    "excludes": false,
+                    "mode": "fuzzy",
+                    "text": "draft"
+                  }
+                ]
+              },
+              "viewer": {
+                "before": "list",
+                "editing": true,
+                "mode": "following",
+                "path": "/Users/demo/Documents/notes.md",
+                "preview": false
+              }
+            },
+            "activePane": 1,
+            "paneSplit": 0.35,
+            "viewSizes": {
+              "iconSize": 128,
+              "compactListWidth": 352,
+              "previewSizes": {
+                "grid": 256,
+                "rows": 320
+              },
+              "previewLooks": {
+                "grid": {
+                  "background": "black",
+                  "caption": "details",
+                  "captionPlace": "over"
+                },
+                "rows": {
+                  "background": "neutralGrey",
+                  "caption": "none",
+                  "captionPlace": "under"
+                }
+              },
+              "detailColumns": {
+                "modified": false,
+                "size": false,
+                "kind": false,
+                "created": true,
+                "added": true,
+                "lastOpened": true,
+                "dateTaken": true,
+                "permissions": true,
+                "tags": true,
+                "category": true
+              },
+              "detailColumnOrder": [
+                "tags",
+                "size",
+                "kind",
+                "category",
+                "permissions",
+                "modified",
+                "created",
+                "lastOpened",
+                "added",
+                "dateTaken"
+              ],
+              "detailColumnWidths": {
+                "name": 410,
+                "modified": 171,
+                "size": 97,
+                "kind": 163,
+                "created": 181,
+                "added": 166,
+                "lastOpened": 177,
+                "dateTaken": 188,
+                "permissions": 119,
+                "tags": 230,
+                "category": 141
+              },
+              "searchIconSize": 96,
+              "searchCompactListWidth": 400,
+              "searchPreviewSizes": {
+                "grid": 224,
+                "rows": 384
+              },
+              "searchPreviewLooks": {
+                "grid": {
+                  "background": "neutralGrey",
+                  "caption": "details",
+                  "captionPlace": "under"
+                },
+                "rows": {
+                  "background": "black",
+                  "caption": "name",
+                  "captionPlace": "under"
+                }
+              },
+              "searchColumns": {
+                "folder": false,
+                "modified": false,
+                "size": false,
+                "kind": true,
+                "created": true,
+                "added": true,
+                "lastOpened": true,
+                "dateTaken": true,
+                "permissions": true,
+                "tags": true,
+                "category": true
+              },
+              "searchColumnOrder": [
+                "kind",
+                "folder",
+                "size",
+                "modified",
+                "created",
+                "lastOpened",
+                "added",
+                "dateTaken",
+                "category",
+                "tags",
+                "permissions"
+              ],
+              "searchColumnWidths": {
+                "name": 333,
+                "folder": 260,
+                "modified": 161,
+                "size": 99,
+                "kind": 157,
+                "created": 163,
+                "added": 164,
+                "lastOpened": 165,
+                "dateTaken": 166,
+                "permissions": 101,
+                "tags": 201,
+                "category": 131
+              },
+              "searchResultsSortBy": "modified",
+              "searchResultsSortDirection": "desc",
+              "searchPatternMode": "glob",
+              "searchMatchScope": "path",
+              "searchRecursive": false,
+              "searchSkipGitFolders": false,
+              "viewerEditing": true,
+              "viewerFollows": false,
+              "pictureTools": {
+                "exposureWarnings": true,
+                "filmstrip": false,
+                "focusPeaking": true,
+                "focusPoint": true,
+                "histogram": true,
+                "info": true,
+                "navigator": false,
+                "pointer": "selectArea",
+                "scores": true,
+                "sync": false
+              },
+              "rawFiles": {
+                "autoAdjust": true,
+                "savedEdits": true,
+                "show": "embeddedOnly"
+              },
+              "previewSidecars": {
+                "grid": "fold",
+                "rows": "fold"
+              },
+              "searchPreviewSidecars": {
+                "grid": "fold",
+                "rows": "files"
+              },
+              "viewerCaptions": {
+                "caption": "details",
+                "place": "over"
+              },
+              "viewerBackground": "neutralGrey",
+              "viewerSidecars": "files",
+              "viewerFilmstrip": {
+                "size": 112,
+                "caption": "twoLines"
+              }
+            },
+            "filterMode": "contains",
+            "groupBy": "kind",
+            "searchGroupBy": "folder",
+            "groupReversed": true,
+            "searchGroupReversed": true,
+            "filters": {
+              "chosen": {
+                "date": [
+                  "date:today"
+                ],
+                "fileExtension": [
+                  "ext:jpg",
+                  "ext:png"
+                ],
+                "kind": [
+                  "kind:pictures"
+                ],
+                "rating": [
+                  "rating:5"
+                ],
+                "tags": [
+                  "tag:red"
+                ]
+              },
+              "isShown": true,
+              "names": [
+                {
+                  "excludes": true,
+                  "mode": "contains",
+                  "text": "copy"
+                },
+                {
+                  "excludes": false,
+                  "mode": "fuzzy",
+                  "text": "img"
+                }
+              ]
+            },
+            "treeFilterMode": "contains",
+            "viewer": {
+              "before": "details",
+              "editing": true,
+              "mode": "inPlace",
+              "path": "/Users/demo/Pictures/Trip/a.jpg",
+              "preview": false
+            }
+          },
+          {
+            "path": "/Users/demo/Downloads",
+            "treeRootPath": null,
+            "favoritePath": null,
+            "viewMode": "list",
+            "searchViewMode": "details",
+            "sortBy": "added",
+            "sortDirection": "asc",
+            "includeHidden": true,
+            "foldersFirst": false,
+            "favoritesExpanded": false,
+            "locationsExpanded": false
+          }
+        ],
+        "activeTabIndex": 1,
+        "treeRootPath": "/Users/demo/Pictures",
+        "lastVisitedPath": "/Users/demo/Downloads",
+        "lastVisitedFavoritePath": "/Users/demo/Pictures",
+        "viewMode": "list",
+        "searchViewMode": "previewGrid",
+        "sortBy": "added",
+        "sortDirection": "desc",
+        "searchResultsSortBy": "kind",
+        "searchResultsSortDirection": "desc",
+        "includeHidden": true,
+        "foldersFirst": false,
+        "favoritesExpanded": false,
+        "locationsExpanded": false,
+        "folderTreeOpen": false,
+        "propertiesOpen": true,
+        "treeWidth": 301,
+        "inspectorWidth": 377
+      }
+    },
+    {
+      "id": "window-4",
+      "bounds": {
+        "width": 900,
+        "height": 640,
+        "maximized": true
+      },
+      "session": {
+        "openTabs": [
+          {
+            "path": "/Volumes/Photos",
+            "treeRootPath": null,
+            "favoritePath": null,
+            "viewMode": "icons",
+            "searchViewMode": "details",
+            "sortBy": "name",
+            "sortDirection": "asc",
+            "includeHidden": true,
+            "foldersFirst": false,
+            "favoritesExpanded": false,
+            "locationsExpanded": false
+          }
+        ],
+        "activeTabIndex": 0,
+        "treeRootPath": "/Users/demo",
+        "lastVisitedPath": "/Users/demo/Music",
+        "lastVisitedFavoritePath": "/Users/demo/Desktop",
+        "viewMode": "previewRows",
+        "searchViewMode": "icons",
+        "sortBy": "dateTaken",
+        "sortDirection": "desc",
+        "searchResultsSortBy": "size",
+        "searchResultsSortDirection": "desc",
+        "includeHidden": true,
+        "foldersFirst": false,
+        "favoritesExpanded": false,
+        "locationsExpanded": false,
+        "folderTreeOpen": false,
+        "propertiesOpen": true,
+        "treeWidth": 250,
+        "inspectorWidth": 360
+      }
+    }
+  ],
+  "lastClosedWindow": {
+    "id": "window-2",
+    "bounds": {
+      "width": 1000,
+      "height": 700,
+      "maximized": false
+    },
+    "session": {
+      "openTabs": [
+        {
+          "path": "/Users/demo/Pictures/Trip",
+          "treeRootPath": "/Users/demo",
+          "favoritePath": "/Users/demo/Pictures",
+          "viewMode": "previewGrid",
+          "searchViewMode": "list",
+          "sortBy": "size",
+          "sortDirection": "desc",
+          "includeHidden": true,
+          "foldersFirst": false,
+          "favoritesExpanded": false,
+          "locationsExpanded": false,
+          "secondPane": {
+            "path": "/Users/demo/Documents",
+            "viewMode": "viewer",
+            "searchViewMode": "previewRows",
+            "sortBy": "kind",
+            "sortDirection": "desc",
+            "includeHidden": true,
+            "foldersFirst": false,
+            "viewSizes": {
+              "iconSize": 48,
+              "compactListWidth": 352,
+              "previewSizes": {
+                "grid": 256,
+                "rows": 320
+              },
+              "previewLooks": {
+                "grid": {
+                  "background": "black",
+                  "caption": "details",
+                  "captionPlace": "over"
+                },
+                "rows": {
+                  "background": "neutralGrey",
+                  "caption": "none",
+                  "captionPlace": "under"
+                }
+              },
+              "detailColumns": {
+                "modified": false,
+                "size": false,
+                "kind": false,
+                "created": true,
+                "added": true,
+                "lastOpened": true,
+                "dateTaken": true,
+                "permissions": true,
+                "tags": true,
+                "category": true
+              },
+              "detailColumnOrder": [
+                "tags",
+                "size",
+                "kind",
+                "category",
+                "permissions",
+                "modified",
+                "created",
+                "lastOpened",
+                "added",
+                "dateTaken"
+              ],
+              "detailColumnWidths": {
+                "name": 410,
+                "modified": 171,
+                "size": 97,
+                "kind": 163,
+                "created": 181,
+                "added": 166,
+                "lastOpened": 177,
+                "dateTaken": 188,
+                "permissions": 119,
+                "tags": 230,
+                "category": 141
+              },
+              "searchIconSize": 96,
+              "searchCompactListWidth": 400,
+              "searchPreviewSizes": {
+                "grid": 224,
+                "rows": 384
+              },
+              "searchPreviewLooks": {
+                "grid": {
+                  "background": "neutralGrey",
+                  "caption": "details",
+                  "captionPlace": "under"
+                },
+                "rows": {
+                  "background": "black",
+                  "caption": "name",
+                  "captionPlace": "under"
+                }
+              },
+              "searchColumns": {
+                "folder": false,
+                "modified": false,
+                "size": false,
+                "kind": true,
+                "created": true,
+                "added": true,
+                "lastOpened": true,
+                "dateTaken": true,
+                "permissions": true,
+                "tags": true,
+                "category": true
+              },
+              "searchColumnOrder": [
+                "kind",
+                "folder",
+                "size",
+                "modified",
+                "created",
+                "lastOpened",
+                "added",
+                "dateTaken",
+                "category",
+                "tags",
+                "permissions"
+              ],
+              "searchColumnWidths": {
+                "name": 333,
+                "folder": 260,
+                "modified": 161,
+                "size": 99,
+                "kind": 157,
+                "created": 163,
+                "added": 164,
+                "lastOpened": 165,
+                "dateTaken": 166,
+                "permissions": 101,
+                "tags": 201,
+                "category": 131
+              },
+              "searchResultsSortBy": "modified",
+              "searchResultsSortDirection": "desc",
+              "searchPatternMode": "glob",
+              "searchMatchScope": "path",
+              "searchRecursive": false,
+              "searchSkipGitFolders": false,
+              "viewerEditing": true,
+              "viewerFollows": false,
+              "pictureTools": {
+                "exposureWarnings": true,
+                "filmstrip": false,
+                "focusPeaking": true,
+                "focusPoint": true,
+                "histogram": true,
+                "info": true,
+                "navigator": false,
+                "pointer": "liveText",
+                "scores": true,
+                "sync": false
+              },
+              "rawFiles": {
+                "autoAdjust": true,
+                "savedEdits": true,
+                "show": "rawOnly"
+              },
+              "previewSidecars": {
+                "grid": "fold",
+                "rows": "fold"
+              },
+              "searchPreviewSidecars": {
+                "grid": "fold",
+                "rows": "files"
+              },
+              "viewerCaptions": {
+                "caption": "details",
+                "place": "over"
+              },
+              "viewerBackground": "neutralGrey",
+              "viewerSidecars": "files",
+              "viewerFilmstrip": {
+                "size": 80,
+                "caption": "oneLine"
+              }
+            },
+            "filterMode": "contains",
+            "groupBy": "modified",
+            "searchGroupBy": "folder",
+            "groupReversed": true,
+            "searchGroupReversed": true,
+            "filters": {
+              "chosen": {
+                "tags": [
+                  "tag:work"
+                ]
+              },
+              "isShown": false,
+              "names": [
+                {
+                  "excludes": false,
+                  "mode": "fuzzy",
+                  "text": "draft"
+                }
+              ]
+            },
+            "viewer": {
+              "before": "list",
+              "editing": true,
+              "mode": "following",
+              "path": "/Users/demo/Documents/notes.md",
+              "preview": false
+            }
+          },
+          "activePane": 1,
+          "paneSplit": 0.35,
+          "viewSizes": {
+            "iconSize": 128,
+            "compactListWidth": 352,
+            "previewSizes": {
+              "grid": 256,
+              "rows": 320
+            },
+            "previewLooks": {
+              "grid": {
+                "background": "black",
+                "caption": "details",
+                "captionPlace": "over"
+              },
+              "rows": {
+                "background": "neutralGrey",
+                "caption": "none",
+                "captionPlace": "under"
+              }
+            },
+            "detailColumns": {
+              "modified": false,
+              "size": false,
+              "kind": false,
+              "created": true,
+              "added": true,
+              "lastOpened": true,
+              "dateTaken": true,
+              "permissions": true,
+              "tags": true,
+              "category": true
+            },
+            "detailColumnOrder": [
+              "tags",
+              "size",
+              "kind",
+              "category",
+              "permissions",
+              "modified",
+              "created",
+              "lastOpened",
+              "added",
+              "dateTaken"
+            ],
+            "detailColumnWidths": {
+              "name": 410,
+              "modified": 171,
+              "size": 97,
+              "kind": 163,
+              "created": 181,
+              "added": 166,
+              "lastOpened": 177,
+              "dateTaken": 188,
+              "permissions": 119,
+              "tags": 230,
+              "category": 141
+            },
+            "searchIconSize": 96,
+            "searchCompactListWidth": 400,
+            "searchPreviewSizes": {
+              "grid": 224,
+              "rows": 384
+            },
+            "searchPreviewLooks": {
+              "grid": {
+                "background": "neutralGrey",
+                "caption": "details",
+                "captionPlace": "under"
+              },
+              "rows": {
+                "background": "black",
+                "caption": "name",
+                "captionPlace": "under"
+              }
+            },
+            "searchColumns": {
+              "folder": false,
+              "modified": false,
+              "size": false,
+              "kind": true,
+              "created": true,
+              "added": true,
+              "lastOpened": true,
+              "dateTaken": true,
+              "permissions": true,
+              "tags": true,
+              "category": true
+            },
+            "searchColumnOrder": [
+              "kind",
+              "folder",
+              "size",
+              "modified",
+              "created",
+              "lastOpened",
+              "added",
+              "dateTaken",
+              "category",
+              "tags",
+              "permissions"
+            ],
+            "searchColumnWidths": {
+              "name": 333,
+              "folder": 260,
+              "modified": 161,
+              "size": 99,
+              "kind": 157,
+              "created": 163,
+              "added": 164,
+              "lastOpened": 165,
+              "dateTaken": 166,
+              "permissions": 101,
+              "tags": 201,
+              "category": 131
+            },
+            "searchResultsSortBy": "modified",
+            "searchResultsSortDirection": "desc",
+            "searchPatternMode": "glob",
+            "searchMatchScope": "path",
+            "searchRecursive": false,
+            "searchSkipGitFolders": false,
+            "viewerEditing": true,
+            "viewerFollows": false,
+            "pictureTools": {
+              "exposureWarnings": true,
+              "filmstrip": false,
+              "focusPeaking": true,
+              "focusPoint": true,
+              "histogram": true,
+              "info": true,
+              "navigator": false,
+              "pointer": "selectArea",
+              "scores": true,
+              "sync": false
+            },
+            "rawFiles": {
+              "autoAdjust": true,
+              "savedEdits": true,
+              "show": "embeddedOnly"
+            },
+            "previewSidecars": {
+              "grid": "fold",
+              "rows": "fold"
+            },
+            "searchPreviewSidecars": {
+              "grid": "fold",
+              "rows": "files"
+            },
+            "viewerCaptions": {
+              "caption": "details",
+              "place": "over"
+            },
+            "viewerBackground": "neutralGrey",
+            "viewerSidecars": "files",
+            "viewerFilmstrip": {
+              "size": 112,
+              "caption": "twoLines"
+            }
+          },
+          "filterMode": "contains",
+          "groupBy": "kind",
+          "searchGroupBy": "folder",
+          "groupReversed": true,
+          "searchGroupReversed": true,
+          "filters": {
+            "chosen": {
+              "date": [
+                "date:today"
+              ],
+              "fileExtension": [
+                "ext:jpg",
+                "ext:png"
+              ],
+              "kind": [
+                "kind:pictures"
+              ],
+              "rating": [
+                "rating:5"
+              ],
+              "tags": [
+                "tag:red"
+              ]
+            },
+            "isShown": true,
+            "names": [
+              {
+                "excludes": true,
+                "mode": "contains",
+                "text": "copy"
+              },
+              {
+                "excludes": false,
+                "mode": "fuzzy",
+                "text": "img"
+              }
+            ]
+          },
+          "treeFilterMode": "contains",
+          "viewer": {
+            "before": "details",
+            "editing": true,
+            "mode": "inPlace",
+            "path": "/Users/demo/Pictures/Trip/a.jpg",
+            "preview": false
+          }
+        },
+        {
+          "path": "/Users/demo/Downloads",
+          "treeRootPath": null,
+          "favoritePath": null,
+          "viewMode": "list",
+          "searchViewMode": "details",
+          "sortBy": "added",
+          "sortDirection": "asc",
+          "includeHidden": true,
+          "foldersFirst": false,
+          "favoritesExpanded": false,
+          "locationsExpanded": false
+        }
+      ],
+      "activeTabIndex": 1,
+      "treeRootPath": "/Users/demo/Pictures",
+      "lastVisitedPath": "/Users/demo/Downloads",
+      "lastVisitedFavoritePath": "/Users/demo/Pictures",
+      "viewMode": "list",
+      "searchViewMode": "previewGrid",
+      "sortBy": "added",
+      "sortDirection": "desc",
+      "searchResultsSortBy": "kind",
+      "searchResultsSortDirection": "desc",
+      "includeHidden": true,
+      "foldersFirst": false,
+      "favoritesExpanded": false,
+      "locationsExpanded": false,
+      "folderTreeOpen": false,
+      "propertiesOpen": true,
+      "treeWidth": 301,
+      "inspectorWidth": 377
+    }
+  }
+}
