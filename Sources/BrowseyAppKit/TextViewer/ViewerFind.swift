@@ -61,7 +61,8 @@ final class TextViewFind: ViewerFinding {
     /// The view the marks are in, to take them out of even once another is shown.
     private weak var marked: NSTextView?
     /// The characters whose matches are marked, and the match marked as the one shown, which may lie outside them.
-    private var markedSpan: NSRange?
+    /// Nothing is marked as one of all outside the span, so taking the marks out of it takes out every one of them.
+    private(set) var markedSpan: NSRange?
     private var markedShown: NSRange?
     /// The view scrolled, or laid out at another width: the matches now near the view are marked.
     private var observers: [any NSObjectProtocol] = []
@@ -170,16 +171,13 @@ final class TextViewFind: ViewerFinding {
         let inView = Self.charactersInView(view, length: length)
         if let span = markedSpan, let inView, inView.location >= span.location, NSMaxRange(inView) <= NSMaxRange(span) {
             guard shown != markedShown else { return }
-            // Only the one shown changed: the one before is marked as one of all again where those around it are,
-            // and left unmarked away from them.
+            // Only the one shown changed: the one before, marked whole, is marked as one of all again within the
+            // span, where those around it are, and left unmarked outside it.
             if let before = markedShown {
-                let among = NSMaxRange(before) > span.location && before.location < NSMaxRange(span)
-                if among, NSMaxRange(before) <= length {
-                    paint(view, [before], FindColors.all)
-                } else {
-                    let within = NSIntersectionRange(before, NSRange(location: 0, length: length))
-                    if within.length > 0 { paint(view, [within], nil) }
-                }
+                let within = NSIntersectionRange(before, NSRange(location: 0, length: length))
+                let among = NSMaxRange(before) <= length ? NSIntersectionRange(before, span) : NSRange()
+                if among != before, within.length > 0 { paint(view, [within], nil) }
+                if among.length > 0 { paint(view, [among], FindColors.all) }
             }
             if let shown { paint(view, [shown], FindColors.shown) }
             markedShown = shown
@@ -193,8 +191,13 @@ final class TextViewFind: ViewerFinding {
         unmark(view)
         let first = Self.firstIndex(in: ranges) { NSMaxRange($0) > span.location }
         let end = Self.firstIndex(in: ranges) { $0.location >= NSMaxRange(span) }
+        // Within the span only: a match running over its edge, marked whole, would keep its mark outside it once the
+        // marks are taken out of the span. What is outside it is out of view, as the view stays within it.
         if first < end {
-            paint(view, ranges[first..<end].filter { NSMaxRange($0) <= length }, FindColors.all)
+            let marks = ranges[first..<end].compactMap {
+                NSMaxRange($0) <= length ? NSIntersectionRange($0, span) : nil
+            }
+            paint(view, marks, FindColors.all)
         }
         if let shown { paint(view, [shown], FindColors.shown) }
         markedSpan = span

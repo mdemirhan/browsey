@@ -183,6 +183,70 @@ struct TextViewFindTests {
         #expect(markedRuns(view) == 0)
     }
 
+    /// The middle match of a text of dashes, 60 to a line, shown by a find (stepped to from a match at the top when
+    /// `fromTheTop`), so the view is scrolled to it; then "sea" put in place of the dashes over each edge of the
+    /// characters marked around the view, the text keeping its lines and the view its place, and the text searched
+    /// again. `starting` runs over the span's start, `ending` over its end, each with one character outside it.
+    private func matchesOverTheEdges(fromTheTop: Bool) throws -> (
+        view: NSTextView, find: TextViewFind, window: NSWindow, span: NSRange, starting: NSRange, ending: NSRange
+    ) {
+        let (view, find, window) = preview(lines: 0)
+        let line = String(repeating: "-", count: 60)
+        view.string = Array(repeating: line, count: 1_000).joined(separator: "\n")
+        let storage = try #require(view.textStorage)
+        func put(_ text: String, at location: Int) {
+            storage.replaceCharacters(in: NSRange(location: location, length: (text as NSString).length), with: text)
+        }
+        let top = 10
+        let middle = 500 * 61 + 10
+        put("sea", at: middle)
+        if fromTheTop { put("sea", at: top) }
+        find.find("sea")
+        if fromTheTop { find.stepMatch(forward: true) }
+        let span = try #require(find.markedSpan)
+        let starting = NSRange(location: span.location - 1, length: 3)
+        let ending = NSRange(location: NSMaxRange(span) - 2, length: 3)
+        let string = view.string as NSString
+        // Within a line of dashes, past the match at the top.
+        try #require(starting.location > top + 3 && NSMaxRange(ending) < string.length)
+        try #require(string.substring(with: starting) == "---" && string.substring(with: ending) == "---")
+        if fromTheTop { put("---", at: top) }
+        put("sea", at: starting.location)
+        put("sea", at: ending.location)
+        find.textChanged()
+        try #require(find.markedSpan == span, "marked around the same characters in view")
+        return (view, find, window, span, starting, ending)
+    }
+
+    // A match running over the start or the end of the characters marked around the view is marked only within them,
+    // so Done takes every mark away.
+    @Test func matchesOverTheEdgesOfWhatIsMarkedLeaveNoMarkAfterDone() throws {
+        let (view, find, window, _, starting, ending) = try matchesOverTheEdges(fromTheTop: true)
+        defer { window.close() }
+        #expect(find.matchIndex == 1, "the middle one shown")
+        #expect(mark(view, at: starting.location) == .none, "before the span")
+        #expect(mark(view, at: starting.location + 1) == .all)
+        #expect(mark(view, at: ending.location + 1) == .all)
+        #expect(mark(view, at: ending.location + 2) == .none, "past the span")
+        find.stopFinding()
+        #expect(markedRuns(view) == 0)
+    }
+
+    // A match shown over the start of what is marked, marked whole, is left by a step to one in view as one of all
+    // within what is marked only, so Done takes every mark away.
+    @Test func aStepFromAMatchShownOverTheEdgeLeavesNoMarkAfterDone() throws {
+        let (view, find, window, span, starting, _) = try matchesOverTheEdges(fromTheTop: false)
+        defer { window.close() }
+        #expect(find.matchIndex == 0)
+        #expect(mark(view, at: starting.location) == .shown, "the one shown is marked whole")
+        find.stepMatch(forward: true)
+        #expect(find.matchIndex == 1 && find.markedSpan == span, "a step within what is marked")
+        #expect(mark(view, at: starting.location) == .none, "before the span")
+        #expect(mark(view, at: starting.location + 1) == .all)
+        find.stopFinding()
+        #expect(markedRuns(view) == 0)
+    }
+
     // A find over a megabyte and a half whose 250,000 matches are one letter's, typed first into the find bar, costs
     // about what looking through the text costs, and a step costs next to nothing. Marking every match took 0.40 s
     // where the search alone took 0.16, and 100 steps 26 s; now 0.17 s and 1 ms.
