@@ -148,8 +148,11 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Items renamed or moved inside Browsey stay tracked on the clipboard;
   items deleted or moved externally come off with a notice.
 - **Works with the Mac's clipboard**: files you copy or cut in Browsey paste in Finder, Mail and any other app, and files copied there paste in Browsey with `⌘V` (`⌥⌘V` moves them, as in Finder).
+  Finder has no cut for files, so it pastes files cut in Browsey as copies, and its `⌥⌘V` moves them.
+  Taking items off the list, renaming them, pasting or clearing updates what other apps paste too, but never over something copied since.
   Copying text or a picture never takes your files off Browsey's clipboard; its popover then says they paste in Browsey only and offers *Copy Again for Other Apps*.
-  A gathered batch replaced by files copied elsewhere can be put back, and the Clipboard button shows a dot while it can.
+  A gathered batch replaced by a copy, in Browsey or another app, can be put back, and a red dot on the Clipboard button and on the list's *Put Back* row shows while it can.
+  Browsey looks at the Mac's clipboard when you switch to it, open a menu or paste, never in the background, and in a way that doesn't make macOS ask for permission.
 
 ### Paste as File and Copy Contents
 

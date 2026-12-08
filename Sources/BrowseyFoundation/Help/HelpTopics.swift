@@ -424,12 +424,17 @@ extension HelpContent {
                         HelpRow(
                             label: "Files",
                             description:
-                                "Files copied here paste in Finder and other apps, and files copied there paste here, as copies; {moveItemsHere} moves them. Finder has no cut, so it copies what you cut here."
+                                "Files copied or cut here paste in Finder and other apps, and files copied there paste here, as copies; {moveItemsHere} moves them. Finder has no cut: it copies what you cut here, and its Move Item Here moves them."
                         ),
                         HelpRow(
                             label: "Text in between",
                             description:
                                 "Copying text or a picture leaves your files on the clipboard: Paste still pastes them here. The Clipboard button’s list then offers to copy them again for other apps."
+                        ),
+                        HelpRow(
+                            label: "Put Back",
+                            description:
+                                "A batch you gathered is kept when a copy here or in another app replaces it: a red dot on the Clipboard button stays until you put it back from its list."
                         ),
                         HelpRow(
                             label: "Image or text as a file",

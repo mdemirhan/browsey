@@ -190,7 +190,8 @@ PY
         build/readme-photos --tag Green "$project/photos/Cape Point.jpg" "$project/photos/Desert dusk.jpg" "$project/photos/Milford Sound.jpg"
         build/readme-photos --tag Yellow "$project/photos/Alpine lake.jpg" "$project/photos/Coast road.jpg"
     fi
-    # The gather clip collects photos from two shoots into Keepers. Only that scene has these folders.
+    # The gather clip collects photos from two shoots into Keepers, and the other-apps pictures gather them before
+    # copying something else. Only those scenes have these folders.
     if has gather; then
         touch -r "$project" "$out/project-time"
         mkdir -p "$project/Shoots/Monday" "$project/Shoots/Tuesday" "$project/Keepers"

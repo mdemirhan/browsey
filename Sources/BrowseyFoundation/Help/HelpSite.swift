@@ -67,7 +67,7 @@ public enum WelcomeText {
         Item(
             symbol: "scissors", title: "Cut and paste files",
             detail: "{cut} and {paste} move files. {addToCopied} and {addToCut} gather them "
-                + "from several folders first."),
+                + "from several folders first. Files paste between Browsey and Finder both ways."),
         Item(
             symbol: "eye", title: "Look inside",
             detail: "{viewFile} shows a file in the pane: photos, code, PDFs and more. "
