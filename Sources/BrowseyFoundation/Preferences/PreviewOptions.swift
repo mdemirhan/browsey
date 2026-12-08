@@ -21,8 +21,7 @@ public enum PreviewsLayout: String, Codable, CaseIterable, Sendable, Hashable {
     public var other: PreviewsLayout { self == .grid ? .rows : .grid }
 }
 
-/// A value for each preview view, Preview Grid's and Preview Rows', as each keeps its own options. Read from a file
-/// that kept one value for both (before the views were two), that one is both views'.
+/// A value for each preview view, Preview Grid's and Preview Rows', as each keeps its own options.
 public struct PerPreviewView<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
     public var grid: Value
     public var rows: Value
@@ -42,21 +41,15 @@ public struct PerPreviewView<Value: Codable & Equatable & Sendable>: Codable, Eq
 
     private enum CodingKeys: String, CodingKey { case grid, rows }
 
-    /// Each view's on its own, one the file doesn't have or can't be read as the other's; one value of the earlier
-    /// form both views'.
+    /// Each view's on its own, one the file doesn't have or can't be read as the other's.
     public init(from decoder: any Decoder) throws {
-        if let keyed = try? decoder.container(keyedBy: CodingKeys.self),
-            keyed.contains(.grid) || keyed.contains(.rows)
-        {
-            let grid = try? keyed.decode(Value.self, forKey: .grid)
-            let rows = try? keyed.decode(Value.self, forKey: .rows)
-            guard let either = grid ?? rows else {
-                throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no value"))
-            }
-            self.init(grid: grid ?? either, rows: rows ?? either)
-            return
+        let keyed = try decoder.container(keyedBy: CodingKeys.self)
+        let grid = try? keyed.decode(Value.self, forKey: .grid)
+        let rows = try? keyed.decode(Value.self, forKey: .rows)
+        guard let either = grid ?? rows else {
+            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no value"))
         }
-        self.init(both: try decoder.singleValueContainer().decode(Value.self))
+        self.init(grid: grid ?? either, rows: rows ?? either)
     }
 }
 
@@ -165,8 +158,7 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
 
     private enum CodingKeys: String, CodingKey { case caption, captionPlace, background }
 
-    /// Read part by part: one the file doesn't have, or doesn't know, is as Preview Grid's first is. An earlier
-    /// file's `layout` is passed over: it names a view now (`ExplorerViewMode.init(saved:layout:)`).
+    /// Read part by part: one the file doesn't have, or doesn't know, is as Preview Grid's first is.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         func read<Choice: RawRepresentable>(_ key: CodingKeys, _ fallback: Choice) -> Choice
@@ -177,24 +169,6 @@ public struct PreviewLook: Codable, Equatable, Sendable, Hashable {
         self.init(
             caption: read(.caption, first.caption), captionPlace: read(.captionPlace, first.captionPlace),
             background: read(.background, first.background))
-    }
-}
-
-extension PreviewLooks {
-    /// Both views' looks with `background` behind their pictures.
-    public func withBackground(_ background: PictureBackground) -> PreviewLooks {
-        var looks = self
-        looks.grid.background = background
-        looks.rows.background = background
-        return looks
-    }
-
-    /// These looks with each view's background as `other` has it.
-    public func withBackgrounds(of other: PreviewLooks) -> PreviewLooks {
-        var looks = self
-        looks.grid.background = other.grid.background
-        looks.rows.background = other.rows.background
-        return looks
     }
 }
 
@@ -300,7 +274,7 @@ public struct PreviewSizes: Codable, Equatable, Sendable {
         self.rows = rows
     }
 
-    /// The same size in both layouts: what one size saved before each layout had its own starts both at.
+    /// The same size in both layouts.
     public init(both size: Int) {
         self.init(grid: size, rows: size)
     }
@@ -329,19 +303,16 @@ public struct PreviewSizes: Codable, Equatable, Sendable {
         self = Self.sanitize(try JSONNode(from: decoder), .defaults)
     }
 
-    /// The sizes as a file has them (`SavedSize`), each held to the sizes there are. A layout's size that the file
-    /// doesn't have, or has as something other than a size, is the other layout's; then the one size of a file saved
-    /// before each layout had its own (`{"standard": 240, "finder": 160}`), which both layouts start at; then
-    /// `fallback`'s. Nil and what is no record at all give `fallback`.
+    /// The sizes as a file has them, each held to the sizes there are. A layout's size that the file doesn't have, or
+    /// has as something other than a number, is the other layout's; then `fallback`'s. Nil and what is no record at
+    /// all give `fallback`.
     public static func sanitize(_ value: JSONNode?, _ fallback: PreviewSizes) -> PreviewSizes {
         guard let record = value?.object else { return fallback }
         var sizes = fallback
         for layout in PreviewsLayout.allCases {
-            let other: PreviewsLayout = layout == .grid ? .rows : .grid
-            let saved =
-                SavedSize.number(record[layout.rawValue]) ?? SavedSize.number(record[other.rawValue])
-                ?? record["standard"]?.number
-            if let saved { sizes[layout] = AppPreferenceLimits.clampPreviewSize(saved) }
+            if let saved = record[layout.rawValue]?.number ?? record[layout.other.rawValue]?.number {
+                sizes[layout] = AppPreferenceLimits.clampPreviewSize(saved)
+            }
         }
         return sizes
     }
@@ -365,15 +336,5 @@ extension AppPreferenceLimits {
         let step = Double(previewSizeStep)
         let stepped = (value / step).rounded() * step
         return clampRounded(stepped, Double(previewSizeRange.lowerBound), Double(previewSizeRange.upperBound))
-    }
-
-    /// The size in `layout` an earlier build's count of previews at a time is read as: nine as the default size, four
-    /// larger, two and one as large as it goes. Any other number is no count, and gives the default.
-    public static func previewSize(fromCount count: Double, _ layout: PreviewsLayout) -> Int {
-        switch Int(exactly: count.rounded()) {
-        case 4: 256
-        case 2, 1: 512
-        default: previewSizeDefault(layout)
-        }
     }
 }

@@ -33,14 +33,13 @@ struct ToolbarItemsTests {
         #expect(ToolbarItems.sanitizeTopItems(.null).map(\.rawValue) == ["title", "search"])
     }
 
-    // View Options is gone (its items are in the Sort and View Mode menus): a toolbar saved with it loses it, and one
-    // saved as the default it was in is today's default.
-    @Test func dropsViewOptionsSavedByAnEarlierVersion() {
+    // An item the app doesn't have, View Options among them, is dropped; a toolbar without Filters keeps its items.
+    @Test func dropsAnItemTheAppDoesntHave() {
         #expect(Self.sanitized(["back", "viewOptions", "title", "search"]) == ["back", "title", "search"])
         let withViewOptions = Self.defaults.map(\.rawValue).flatMap { $0 == "twoPanes" ? ["viewOptions", $0] : [$0] }
         #expect(ToolbarItems.sanitizeTopItems(Self.list(withViewOptions)) == Self.defaults)
-        let beforeFilters = withViewOptions.filter { $0 != "filters" }
-        #expect(ToolbarItems.sanitizeTopItems(Self.list(beforeFilters)) == Self.defaults)
+        let withoutFilters = Self.defaults.filter { $0 != .filters }
+        #expect(ToolbarItems.sanitizeTopItems(Self.list(withoutFilters.map(\.rawValue))) == withoutFilters)
     }
 
     // The clipboard and Undo History buttons can be taken off, and stay off; a new toolbar has the clipboard's only,

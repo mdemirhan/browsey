@@ -4737,8 +4737,6 @@
               ["duplicateSelection", "calculateSize"]
             ]
           },
-          "returnKeyAction": "viewer",
-          "previewsReturnKeyAction": "viewer",
           "shortcutOverrides": {"goBack": []},
           "openItemLimit": 1,
           "searchPatternMode": "regex",
@@ -4860,8 +4858,6 @@
           "openWithApplications": [{"id": "zed", "appPath": "/Applications/Zed.app", "appName": "Zed"}],
           "fileActivationAction": "edit",
           "diskImageOpensIn": "tab",
-          "returnKeyAction": "viewer",
-          "previewsReturnKeyAction": "viewer",
           "openItemLimit": 1,
           "searchPatternMode": "glob",
           "searchResultsSortBy": "name",
@@ -5458,8 +5454,6 @@
             "openInTerminal"
           ],
           "fileActivationAction": "edit",
-          "returnKeyAction": "viewer",
-          "previewsReturnKeyAction": "viewer",
           "openItemLimit": 1,
           "searchPatternMode": "glob",
           "searchMatchScope": "path",
@@ -6465,12 +6459,6 @@
       "base": "0: empty object",
       "input": {"defaultTheme": null, "text": "{\"preferences\":{\"textViewerSettings\":{\"toolbarItems\":\"zoom\"}}}"},
       "changes": {}
-    },
-    {
-      "name": "322: an earlier version's RAW choice, a string, is what RAW files show, the switches off",
-      "base": "0: empty object",
-      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"textViewerSettings\":{\"rawFiles\":\"rawOnly\"}}}"},
-      "changes": {"preferences": {"textViewerSettings": {"rawFiles": {"show": "rawOnly", "savedEdits": false, "autoAdjust": false}}}}
     },
     {
       "name": "323: how RAW files show is read part by part, a part not understood as at first",

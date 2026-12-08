@@ -212,7 +212,7 @@ public enum ShortcutCommands {
     /// command, a `keyless` one or an unusable key is dropped, and a key two commands claim goes to the one that was
     /// given it over the one that has it by default.
     public static func resolve(_ overrides: JSONNode?) -> ResolvedShortcuts {
-        let saved = withEarlierIDs(overrides?.object ?? [:])
+        let saved = overrides?.object ?? [:]
         var taken: [String: ShortcutCommandID] = [:]
         var takenOrder: [String] = []
         var bindings: ShortcutBindings = [:]
@@ -271,21 +271,6 @@ public enum ShortcutCommands {
         let resolved = resolve(.object(overrides.mapValues { .array($0.map(JSONNode.string)) }))
         lastResolved.withLock { $0 = (overrides, resolved) }
         return resolved
-    }
-
-    /// Keys saved for commands since renamed, under their names now, where the new name has none of its own: View as
-    /// Previews' and Previews in a Grid's are View as Preview Grid's, Previews in Rows' View as Preview Rows' (the one
-    /// Previews view became two, 2026-11-30).
-    static func withEarlierIDs(_ saved: [String: JSONNode]) -> [String: JSONNode] {
-        let earlier: [(new: ShortcutCommandID, old: [String])] = [
-            (.viewAsPreviewGrid, ["viewAsPreviews", "previewLayoutGrid"]), (.viewAsPreviewRows, ["previewLayoutRows"]),
-        ]
-        var next = saved
-        for (new, old) in earlier where next[new.rawValue] == nil {
-            if let found = old.lazy.compactMap({ saved[$0] }).first { next[new.rawValue] = found }
-        }
-        for (_, old) in earlier { for name in old { next[name] = nil } }
-        return next
     }
 
     /// The last table worked out from changed keys, and those keys.

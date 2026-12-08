@@ -28,23 +28,10 @@ struct PreviewOptionsTests {
         #expect(ExplorerViewMode.allCases.filter(\.isPreviews) == [.previewGrid, .previewRows])
     }
 
-    // A file from before the one Previews view was two: its view is Preview Grid or Preview Rows by the layout it
-    // kept, and its captions are both views'.
-    @Test func anEarlierPreviewsViewIsReadAsGridOrRows() throws {
-        #expect(ExplorerViewMode(saved: "previews", layout: "rows") == .previewRows)
-        #expect(ExplorerViewMode(saved: "previews", layout: "grid") == .previewGrid)
-        #expect(ExplorerViewMode(saved: "previews") == .previewGrid)
-        #expect(ExplorerViewMode(saved: "previewRows") == .previewRows)
-        #expect(ExplorerViewMode(saved: "gallery") == nil)
-        let looks = try JSONDecoder().decode(
-            PreviewLooks.self, from: Data(#"{"layout": "rows", "caption": "details", "captionPlace": "over"}"#.utf8))
-        #expect(looks == PreviewLooks(both: PreviewLook(caption: .details, captionPlace: .over)))
+    // Each preview view's captions are read on their own.
+    @Test func eachPreviewViewsCaptionsAreReadOnTheirOwn() throws {
         let each = PreviewLooks(grid: PreviewLook(caption: .name), rows: PreviewLook(caption: .none))
         #expect(try JSONDecoder().decode(PreviewLooks.self, from: JSONEncoder().encode(each)) == each)
-        let folder = try JSONDecoder().decode(
-            FolderViewKeeps.self,
-            from: Data(#"{"view": "previews", "size": {"previewLook": {"layout": "rows"}}}"#.utf8))
-        #expect(folder.view == .previewRows)
     }
 
     // The background: the window's, an 18% grey card's 118 of 255 alike in light and dark, or black; light text over
@@ -74,7 +61,7 @@ struct PreviewOptionsTests {
     private static let gridAndRows = PreviewSizes(
         grid: 120, rows: 320)
 
-    // Each layout's size is reached by its layout; one size from before is both layouts'.
+    // Each layout's size is reached by its layout.
     @Test func eachLayoutHasItsOwnSize() {
         var sizes = Self.gridAndRows
         #expect(sizes[.grid] == 120 && sizes[.rows] == 320)
@@ -116,8 +103,7 @@ struct PreviewOptionsTests {
             shown.previewPointSizes == changed.previewSizes && shown.searchPreviewSizes == changed.searchPreviewSizes)
     }
 
-    // A tab view keeps each preview view's size apart, applied in the pane's place; its results' own too. An earlier
-    // file's one Previews size is both views'.
+    // A tab view keeps each preview view's size apart, applied in the pane's place; its results' own too.
     @Test func aTabViewKeepsEachPreviewViewsSizeApart() throws {
         var sizes = FolderViewSizes(
             iconSize: AppPreferenceLimits.iconSizeDefault,
@@ -136,10 +122,6 @@ struct PreviewOptionsTests {
             ViewSizesKeeps(iconSize: AppPreferenceLimits.iconSizeDefault).applied(to: pane).previewSizes == .defaults)
         let written = try JSONEncoder().encode(keeps)
         #expect(try JSONDecoder().decode(ViewSizesKeeps.self, from: written) == keeps)
-        let earlier = try JSONDecoder().decode(
-            ViewSizesKeeps.self, from: Data(#"{"previewSizes": {"standard": 240, "finder": 96}}"#.utf8))
-        #expect(earlier.previewGrid?.size == 240)
-        #expect(earlier.previewRows?.size == 240)
         // A view's size by its kind.
         #expect(sizes[.previewRows] == Self.gridAndRows.rows)
         sizes[.previewRows] = 400

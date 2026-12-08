@@ -36,7 +36,7 @@
                     AutomationPrefs.apply(prefs, context: .init(controller: tab, window: window, prefs: prefs))
                 }
                 #expect(!AutomationPrefs.hasHandler(.returnKeyAction))
-                #expect(apply(["returnKeyAction": .string("open")]).status == .ok)
+                #expect(apply(["returnKeyAction": .string("viewer")]).status == .ok)
                 #expect(tab.preferences.returnKeyAction == .viewer)
                 // A window session key has no handler: it is only seeded before launch.
                 #expect(!AutomationPrefs.hasHandler(.lastVisitedPath))

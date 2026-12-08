@@ -1007,8 +1007,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.filmstrip.listsShown == shownBefore)
         }
 
-        // A saved record of the Viewer view keeps the view before it; an earlier version's record has none, and one of
-        // a file shown beside the list ("pinned") keeps the one it has.
+        // A saved record of the Viewer view keeps the view before it; one that doesn't say it has none.
         @Test func theViewerRecordKeepsTheViewBefore() throws {
             let kept = ViewerPreference(path: "/a/b.txt", before: .icons)
             let data = try JSONEncoder().encode(kept)
@@ -1018,9 +1017,6 @@ extension ExplorerWindowlessTests {
             let earlier = try JSONDecoder().decode(
                 JSONNode.self, from: Data(#"{"mode":"inPlace","path":"/a/b.txt","preview":true,"editing":false}"#.utf8))
             #expect(ViewerPreference.sanitize(earlier) == ViewerPreference(path: "/a/b.txt"))
-            let beside = try JSONDecoder().decode(
-                JSONNode.self, from: Data(#"{"mode":"pinned","path":"/a/b.txt","before":"icons"}"#.utf8))
-            #expect(ViewerPreference.sanitize(beside) == ViewerPreference(path: "/a/b.txt", before: .icons))
             #expect(ViewerPreference(path: "/a", before: .viewer).before == nil)
         }
     }

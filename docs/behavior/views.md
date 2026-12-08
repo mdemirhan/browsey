@@ -279,9 +279,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   View ▸ as Preview Grid (⌘4) and as Preview Rows (⌘5), the toolbar's view switch (`photo.on.rectangle`, `rectangle.grid.1x2`), Starts In and a folder's View list have them among the six views, the Viewer's included.
   Each keeps its own size, its captions (what, then where) and how it shows sidecar files, the pane's and the app's as set last, by a tab view and by a folder's view (Preview Grid's and Preview Rows' options in each, each with its Size, Captions, Background and Sidecar Files lines, a folder's view keeping each apart).
   Preview Grid starts with the name below, Preview Rows with the name on top, on each picture's foot so the rows stay one surface of pictures.
-  There is no command to go from one to the other: ⌘4 and ⌘5 do it, and a key an earlier build gave View ▸ Switch Preview Grid and Rows is dropped.
+  There is no command to go from one to the other: ⌘4 and ⌘5 do it.
   Opening Files' second column is "Preview Grid and Rows", the two opening pictures alike.
-  A file saved before reads its one Previews view as Preview Grid or Preview Rows by the layout it kept, its captions and sidecar choice as both views', and a key given to View as Previews or Previews in a Grid as View as Preview Grid's, to Previews in Rows as View as Preview Rows'.
   In the code they are one view where the two are the same (`PreviewsViewController`, `PreviewsLayout` naming which).
   What below says of "the Previews view" is said of both, each with its own options.
 - **Previews is the fourth view, a browser of pictures that scrolls as the other views do**.
@@ -294,7 +293,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     The size is a row's height in Rows and a place's side in Grid.
     **Grid starts at 160, Rows at 192**.
     A pane, app or file with a size of its own keeps it;
-    only what has none starts at the default, and an earlier build's count of nine previews at a time is read as each layout's default.
+    only what has none starts at the default.
     **Grid and Rows each have their own size**: the same number showed pictures at very different sizes in the two, and they step differently (Rows by the pictures a row holds, Grid by 8 points).
     The slider, Make Bigger, Make Smaller, Default Size (each layout's own), a pinch and the size the status bar shows act on the size of the layout shown;
     switching layout brings back that layout's last size, and nothing is converted between them.
@@ -434,7 +433,6 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     With More, the previews of the last three folders a pane left are kept apart, so the next folder's don't push them out and Back shows them at once.
     Those let go come back from the disk cache, or from Quick Look's cache for what isn't a picture.
     Its budget is in [the previews' pipeline](../records/previews-pipeline.md).
-  - The count of 9, 4, 2 or 1 at a time an earlier build kept (in each pane, the app's, search results', tab views and folder views) is read once as a size, 9 as 160, 4 as 256, 2 and 1 as 512, and goes at the next write.
   - Not built: a triage mode with single-letter keys, as tag keys with ⌥ do it in every view;
     one picture at a time in the view, as the viewer shows one picture.
 - **Background behind pictures: Window, Neutral Gray or Black**.
@@ -1286,8 +1284,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
       A name takes the place's width and most of the gaps beside it, the pill reaching 3 points past it, two selected side by side keeping their pills apart;
       a name has as much room under it as above it.
       View ▸ Captions ▸ Filmstrip, the status bar's options and the toolbar's view menu choose them in the Viewer view, under a Filmstrip heading after the Viewer's own captions, dimmed in the other views.
-      Not built: names on top, white on a fade at the picture's foot, as on a strip's small places they can't be read;
-      a view saved with them on top reads as None, and one saved with them below as One Line.
+      Not built: names on top, white on a fade at the picture's foot, as on a strip's small places they can't be read.
       **The pane's, as the Viewer's other options are**: kept with its tab and at quit, taken by a pane opened from it, the app's as set last, and kept by a folder's view and a tab view on a line of their own, Filmstrip, its size (which can be typed) and its captions together, after the Viewer's Captions, a line of its own rather than sharing the Captions line, though the popover grows by a line.
       Every place shows its name on hover, whatever the captions show, as a name below or on top is often cut.
       **It runs along the bottom or down the right side**.

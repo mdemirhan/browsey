@@ -25,13 +25,18 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case tabViews, windowViews, newTabViewID, memoryForSpeed, lastRunVersion
 
     /// Preferences this app had and took away: a file's are dropped at the next write, not kept as a newer version's
-    /// settings would be (`AppState.unknownPreferences`).
-    /// `previewCounts` and `searchPreviewCounts` were how many previews filled the pane: read once as sizes.
-    /// `previewLook`, `searchPreviewLook` and `sidecars` were the one Previews view's: read once as both preview views'.
+    /// settings would be (`AppState.unknownPreferences`), and none of these names is used again for something new.
+    /// `previewCounts` and `searchPreviewCounts` were how many previews filled the pane.
+    /// `previewLook`, `searchPreviewLook` and `sidecars` were the one Previews view's, `pictureBackground` the app's one
+    /// background behind pictures.
     /// `compactListWidths`, `iconSizes`, `searchCompactListWidths` and `searchIconSizes` were a size for each of two sets
-    /// of sizes, `density` the set shown and the four `compact…View` switches the set before it: the sizes are read once
-    /// as the app's sizes today.
+    /// of sizes, `density` the set shown and the four `compact…View` switches the set before it.
     /// `detailRowOpen` was whether a window showed the Info Row.
+    /// Names retired below the top level, which nothing reads any more and nothing may take again either: a folder
+    /// view's `size`; a pane's and a tab view's `previewSizes`, `previewLook`, `sidecars`, `iconSizes`,
+    /// `compactListWidths` and `viewer`; a preview view's `look` and `sizes`; the picture tools' `liveText`; the
+    /// commands `viewAsPreviews`, `previewLayoutGrid` and `previewLayoutRows`; and the values `"previews"` (a view),
+    /// `"open"` (Return), `"pinned"` (the viewer) and `"under"` (the filmstrip's captions).
     public static let retired: Set<String> = [
         "workspaces", "fileActivationAction", "previewSizes", "previewCounts", "searchPreviewCounts", "previewLook",
         "searchPreviewLook", "sidecars", "pictureBackground", "density", "compactListWidths", "iconSizes",

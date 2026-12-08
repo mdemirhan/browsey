@@ -21,18 +21,14 @@ import Testing
         #expect(Set(RawAdjustments.every).count == 4 && RawAdjustments.every.first == RawAdjustments.none)
     }
 
-    // Saved and read back whole; an earlier version's choice alone, a string, is what it shows; anything not
-    // understood is as at first, part by part.
-    @Test func savedReadBackAndAnEarlierChoiceIsWhatItShows() throws {
+    // Saved and read back whole; anything not understood is as at first, part by part.
+    @Test func savedReadBackAndWhatIsNotUnderstoodIsAsAtFirst() throws {
         let options = RawFilesOptions(show: .rawOnly, savedEdits: true, autoAdjust: true)
         let saved = try JSONDecoder().decode(JSONNode.self, from: JSONEncoder().encode(options))
         #expect(RawFilesOptions.sanitize(saved) == options)
         #expect(try JSONDecoder().decode(RawFilesOptions.self, from: JSONEncoder().encode(options)) == options)
-        #expect(RawFilesOptions.sanitize(.string("rawOnly")) == RawFilesOptions(show: .rawOnly))
-        #expect(
-            try JSONDecoder().decode(RawFilesOptions.self, from: Data(#""embeddedOnly""#.utf8)).show == .embeddedOnly)
         let defaults = RawFilesOptions(show: .rawOnly, savedEdits: true)
-        #expect(RawFilesOptions.sanitize(.string("sometimes"), defaults: defaults) == defaults)
+        #expect(RawFilesOptions.sanitize(.string("embeddedOnly"), defaults: defaults) == defaults)
         let odd = JSONNode.object(["show": .string("never"), "savedEdits": .string("yes"), "autoAdjust": .bool(true)])
         #expect(RawFilesOptions.sanitize(odd) == RawFilesOptions(autoAdjust: true))
         #expect(RawFilesOptions.sanitize(nil, defaults: defaults) == defaults)
@@ -40,10 +36,8 @@ import Testing
         #expect(partial == RawFilesOptions(savedEdits: true))
     }
 
-    // The app's settings read back the earlier string, and settings saved with the switches.
-    @Test func theViewerSettingsReadTheEarlierStringAndTheSwitches() {
-        let earlier = JSONNode.object(["rawFiles": .string("embeddedOnly")])
-        #expect(TextViewerSettings.sanitize(earlier).rawFiles == RawFilesOptions(show: .embeddedOnly))
+    // The app's settings read back what RAW files show with the switches.
+    @Test func theViewerSettingsReadWhatRawFilesShowAndTheSwitches() {
         let now = JSONNode.object(["rawFiles": .object(["show": .string("rawOnly"), "autoAdjust": .bool(true)])])
         #expect(TextViewerSettings.sanitize(now).rawFiles == RawFilesOptions(show: .rawOnly, autoAdjust: true))
     }

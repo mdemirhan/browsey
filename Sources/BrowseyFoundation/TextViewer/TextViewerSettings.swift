@@ -137,12 +137,10 @@ public struct ViewerPreference: Codable, Equatable, Sendable {
         ViewerPreference(path: path, preview: preview, editing: editing, before: before)
     }
 
-    /// A saved record read back, or nil for none or one not understood. A file an earlier version showed beside the
-    /// other pane's list ("pinned") comes back as a Viewer view on its own. One with no file was saying nothing is
+    /// A saved record read back, or nil for none or one not understood. One with no file was saying nothing is
     /// selected, and comes back saying so.
     public static func sanitize(_ value: JSONNode?) -> ViewerPreference? {
-        guard let record = value?.object, let mode = record["mode"]?.string,
-            ["inPlace", "following", "pinned"].contains(mode)
+        guard let record = value?.object, let mode = record["mode"]?.string, ["inPlace", "following"].contains(mode)
         else { return nil }
         let path: String?
         switch record["path"] {

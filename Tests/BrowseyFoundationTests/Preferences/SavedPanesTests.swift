@@ -72,22 +72,20 @@ struct SavedPanesTests {
         #expect(read[1].paneSplit == 0.2)
     }
 
-    // Each pane keeps the sizes it shows its views at. A file saved before that has none, and the pane starts from
-    // the app's; one it doesn't say is the size before any is set, and one out of range is brought into it.
+    // Each pane keeps the sizes it shows its views at. A tab without them has none, and the pane starts from the
+    // app's; one it doesn't say is the size before any is set, and one out of range is brought into it.
     @Test func readsEachPanesOwnSizes() throws {
         let read = try tabs(
-            #"[{"path": "/a", "viewSizes": {"iconSizes": {"standard": 96, "finder": 9999}, "previewCounts": {"standard": 4}}, "secondPane": {"path": "/b", "viewSizes": {"compactListWidths": {"standard": 400, "finder": 180}, "previewSizes": {"standard": 301, "finder": 9999}}}}, {"path": "/c"}]"#
+            #"[{"path": "/a", "viewSizes": {"iconSize": 96}, "secondPane": {"path": "/b", "viewSizes": {"compactListWidth": 400, "previewSizes": {"grid": 301, "rows": 9999}}}}, {"path": "/c"}]"#
         )
         let first = try #require(read[0].viewSizes)
         #expect(first.iconSize == 96)
-        // An earlier build's count of previews at a time is read as a size of both layouts: four as 256.
-        #expect(first.previewSizes == PreviewSizes(both: 256))
+        #expect(first.previewSizes == .defaults)
         #expect(first.compactListWidth == AppPreferenceLimits.compactListWidthDefault)
         let second = try #require(read[0].secondPane?.viewSizes)
         #expect(second.compactListWidth == 400)
         #expect(second.iconSize == AppPreferenceLimits.iconSizeDefault)
-        // One size saved before each layout had its own is both layouts'.
-        #expect(second.previewSizes == PreviewSizes(both: 304))
+        #expect(second.previewSizes == PreviewSizes(grid: 304, rows: 512))
         #expect(read[1].viewSizes == nil)
         // Written and read again, they are what they were.
         let data = try JSONEncoder().encode(read)
@@ -98,7 +96,7 @@ struct SavedPanesTests {
     // relaunch; a layout's size it doesn't say is the other layout's.
     @Test func readsEachPanesPreviewsSizePerLayout() throws {
         let read = try tabs(
-            #"[{"path": "/a", "viewSizes": {"previewSizes": {"grid": {"standard": 120, "finder": 96}, "rows": {"standard": 320, "finder": 200}}, "searchPreviewSizes": {"grid": {"standard": 400}}}}]"#
+            #"[{"path": "/a", "viewSizes": {"previewSizes": {"grid": 120, "rows": 320}, "searchPreviewSizes": {"grid": 400}}}]"#
         )
         let own = try #require(read[0].viewSizes)
         #expect(own.previewSizes.grid == 120)
@@ -116,7 +114,7 @@ struct SavedPanesTests {
     // pane.
     @Test func theActivePaneAloneIsWhatANewWindowStartsFrom() throws {
         let read = try tabs(
-            #"[{"path": "/a", "viewMode": "list", "viewSizes": {"iconSizes": {"standard": 96}}, "secondPane": {"path": "/b", "viewMode": "icons", "sortBy": "size", "viewSizes": {"iconSizes": {"standard": 40}}}, "activePane": 1, "paneSplit": 0.4}]"#
+            #"[{"path": "/a", "viewMode": "list", "viewSizes": {"iconSize": 96}, "secondPane": {"path": "/b", "viewMode": "icons", "sortBy": "size", "viewSizes": {"iconSize": 40}}, "activePane": 1, "paneSplit": 0.4}]"#
         )
         let second = read[0].activePaneAlone
         #expect(second.path == "/b" && second.viewMode == .icons && second.sortBy == .size)

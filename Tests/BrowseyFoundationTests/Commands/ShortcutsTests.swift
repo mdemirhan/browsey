@@ -42,25 +42,13 @@ struct ShortcutsTests {
         #expect(own.command(pressed: "Cmd+Plus") == .increaseSize)
     }
 
-    // The one Previews view became two: ⌘4 is Preview Grid, ⌘5 Preview Rows, and a key saved for View as Previews or
-    // Previews in a Grid is Preview Grid's, one for Previews in Rows Preview Rows', where those have none of their own.
-    @Test func keysOfTheOnePreviewsViewGoToThePreviewViews() {
+    // ⌘4 is Preview Grid, ⌘5 Preview Rows; a key saved under a name no command has is no command's.
+    @Test func eachPreviewViewHasItsKey() {
         let defaults = ShortcutCommands.resolve(ShortcutOverrides())
         #expect(defaults.command(pressed: "Cmd+4") == .viewAsPreviewGrid)
         #expect(defaults.command(pressed: "Cmd+5") == .viewAsPreviewRows)
-        let earlier = ShortcutCommands.resolve(
-            JSONNode.object([
-                "viewAsPreviews": .array([.string("Ctrl+Cmd+G")]), "previewLayoutRows": .array([.string("Ctrl+Cmd+R")]),
-            ]))
-        #expect(earlier.command(pressed: "Ctrl+Cmd+G") == .viewAsPreviewGrid)
-        #expect(earlier.command(pressed: "Ctrl+Cmd+R") == .viewAsPreviewRows)
-        let own = ShortcutCommands.resolve(
-            JSONNode.object([
-                "viewAsPreviews": .array([.string("Ctrl+Cmd+G")]),
-                "viewAsPreviewGrid": .array([.string("Ctrl+Cmd+H")]),
-            ]))
-        #expect(own.command(pressed: "Ctrl+Cmd+H") == .viewAsPreviewGrid)
-        #expect(own.command(pressed: "Ctrl+Cmd+G") == nil)
+        let unknown = ShortcutCommands.resolve(JSONNode.object(["viewAsPreviews": .array([.string("Ctrl+Cmd+G")])]))
+        #expect(unknown.command(pressed: "Ctrl+Cmd+G") == nil)
     }
 
     @Test func namesEveryCommandOnceAndGivesNoKeyToTwoCommands() {

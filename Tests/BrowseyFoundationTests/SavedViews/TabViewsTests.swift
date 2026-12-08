@@ -86,44 +86,6 @@ struct TabViewsTests {
         #expect(try JSONDecoder().decode(TabViewKeeps.self, from: data) == both)
     }
 
-    // A tab view saved when the viewer was a choice of View, which kept nothing else, reads as opening the viewer with
-    // its Follow and Read or Edit; one that kept the sizes together keeps every view's.
-    @Test func tabViewsSavedBeforeReadAsTheyWorked() throws {
-        let viewer = Data(
-            #"{"panes": 2, "right": {"viewer": {"follows": false, "editing": true}, "folder": "/a"}}"#.utf8)
-        let read = try JSONDecoder().decode(TabViewKeeps.self, from: viewer)
-        #expect(read.right == PaneKeeps(folder: "/a", opensViewer: true, viewerFollows: false, viewerEditing: true))
-        let partial = Data(#"{"panes": 2, "right": {"viewer": {}}}"#.utf8)
-        #expect(
-            try JSONDecoder().decode(TabViewKeeps.self, from: partial).right
-                == PaneKeeps(opensViewer: true, viewerFollows: true, viewerEditing: false))
-        let sizes = Data(
-            #"{"pane": {"view": {"view": "icons", "size": {"iconSizes": {"standard": 96, "finder": 80}}}}}"#.utf8)
-        let pane = try #require(try JSONDecoder().decode(TabViewKeeps.self, from: sizes).pane)
-        #expect(pane.view == FolderViewKeeps(view: .icons))
-        #expect(pane.sizes?.kept == [.icons, .compactList, .previewGrid, .previewRows])
-        #expect(pane.sizes?.iconSize == 96)
-        #expect(pane.sizes?.compactListWidth == AppPreferenceLimits.compactListWidthDefault)
-    }
-
-    // The one Previews view of an earlier tab view is Preview Rows when the sizes it kept beside the view were in Rows,
-    // as when the view kept them itself; with no layout it is Preview Grid.
-    @Test func anEarlierPreviewsViewIsTheLayoutItsSizesKept() throws {
-        func view(_ json: String) throws -> ExplorerViewMode? {
-            try JSONDecoder().decode(TabViewKeeps.self, from: Data(json.utf8)).pane?.view.view
-        }
-        #expect(
-            try view(#"{"pane": {"view": {"view": "previews"}, "sizes": {"previewLook": {"layout": "rows"}}}}"#)
-                == .previewRows)
-        #expect(
-            try view(#"{"pane": {"view": {"view": "previews", "size": {"previewLook": {"layout": "rows"}}}}}"#)
-                == .previewRows)
-        #expect(try view(#"{"pane": {"view": {"view": "previews"}, "sizes": {"iconSizes": {}}}}"#) == .previewGrid)
-        #expect(
-            try view(#"{"pane": {"view": {"view": "icons"}, "sizes": {"previewLook": {"layout": "rows"}}}}"#)
-                == .icons)
-    }
-
     // Applied, a Viewer view starts as the pane's own Follow and Read or Edit, with what the tab view keeps of them
     // over those, which are the pane's from then on; the list behind it takes the rest. Following, it shows what the
     // other pane selects, whatever that pane shows; otherwise its own pane's selection. One pane follows the other at

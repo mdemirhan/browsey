@@ -344,7 +344,7 @@ extension TabViewDraftTests {
     }
 
     // The pointer tool is a line of its own, though the pane holds it with the picture tools: either is kept without
-    // the other, and a tab view saved while it was kept with them keeps it with them still.
+    // the other.
     @Test func thePointerToolIsKeptOnALineOfItsOwn() throws {
         var state = Self.tab(["/a"])
         var tools = PictureToolsShown()
@@ -364,11 +364,6 @@ extension TabViewDraftTests {
         let node = try JSONDecoder().decode(JSONNode.self, from: written)
         #expect(node.object?["pictureTools"]?.object?["pointer"] == nil)
         #expect(try JSONDecoder().decode(PaneKeeps.self, from: written).pointerTool == nil)
-        // Saved with the picture tools, before it had a line: kept with them.
-        let earlier = Data(#"{"view":{},"pictureTools":{"histogram":true,"pointer":"liveText"}}"#.utf8)
-        let read = try JSONDecoder().decode(PaneKeeps.self, from: earlier)
-        #expect(read.pointerTool == .liveText && read.pictureTools?.histogram == true)
-        #expect(read.pictureTools?.pointer == PointerTool.none)
     }
 
     // Written and read back, the picture tools stay; a file without them, or with a part not understood, reads.
@@ -379,11 +374,11 @@ extension TabViewDraftTests {
         let keeps = PaneKeeps(view: FolderViewKeeps(view: .previewGrid), pictureTools: tools)
         let data = try JSONEncoder().encode(keeps)
         #expect(try JSONDecoder().decode(PaneKeeps.self, from: data) == keeps)
-        let partial = Data(#"{"view":{"view":"previews"},"pictureTools":{"histogram":true}}"#.utf8)
+        let partial = Data(#"{"view":{"view":"previewGrid"},"pictureTools":{"histogram":true}}"#.utf8)
         var expected = PictureToolsShown()
         expected.histogram = true
         #expect(try JSONDecoder().decode(PaneKeeps.self, from: partial).pictureTools == expected)
-        let none = Data(#"{"view":{"view":"previews"}}"#.utf8)
+        let none = Data(#"{"view":{"view":"previewGrid"}}"#.utf8)
         #expect(try JSONDecoder().decode(PaneKeeps.self, from: none).pictureTools == nil)
     }
 }

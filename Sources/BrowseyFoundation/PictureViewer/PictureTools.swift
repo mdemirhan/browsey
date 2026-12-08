@@ -130,15 +130,9 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         case histogram, exposureWarnings, focusPeaking, focusPoint, scores, info, pointer, filmstrip, navigator, sync
     }
 
-    /// What settings saved before the pointer tools said: Live Text on or off (2026-12-06).
-    private enum EarlierKeys: String, CodingKey { case liveText }
-
-    /// Read back with each tool as saved, and one saved before it existed (Sync Pictures, Focus Point and Scores,
-    /// 2026-12-05; the pointer tool, 2026-12-06) as it is at first, or for the pointer tool as Live Text was saved:
-    /// settings saved by an earlier version load whole, and one that had Live Text on has it on still.
+    /// Read back with each tool as saved, and one the file doesn't have as it is at first.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let earlier = try decoder.container(keyedBy: EarlierKeys.self)
         let defaults = PictureToolsShown()
         histogram = try container.decodeIfPresent(Bool.self, forKey: .histogram) ?? defaults.histogram
         exposureWarnings =
@@ -149,19 +143,16 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         info = try container.decodeIfPresent(Bool.self, forKey: .info) ?? defaults.info
         // A tool a later version adds is no tool here, as one not understood is.
         let saved = (try? container.decodeIfPresent(String.self, forKey: .pointer)) ?? nil
-        let liveText = (try? earlier.decodeIfPresent(Bool.self, forKey: .liveText)) ?? nil
-        pointer = Self.pointer(saved: saved, liveText: liveText, defaults: defaults.pointer)
+        pointer = Self.pointer(saved: saved, defaults: defaults.pointer)
         filmstrip = try container.decodeIfPresent(Bool.self, forKey: .filmstrip) ?? defaults.filmstrip
         navigator = try container.decodeIfPresent(Bool.self, forKey: .navigator) ?? defaults.navigator
         sync = try container.decodeIfPresent(Bool.self, forKey: .sync) ?? defaults.sync
     }
 
-    /// The pointer tool a saved value says: its own where it has one, a tool not understood being none; else Live Text
-    /// where an earlier version saved it on, none where it saved it off; else `defaults`.
-    private static func pointer(saved: String?, liveText: Bool?, defaults: PointerTool) -> PointerTool {
-        if let saved { return PointerTool(rawValue: saved) ?? .none }
-        if let liveText { return liveText ? .liveText : .none }
-        return defaults
+    /// The pointer tool a saved value says: its own where it has one, a tool not understood being none; else
+    /// `defaults`.
+    private static func pointer(saved: String?, defaults: PointerTool) -> PointerTool {
+        saved.map { PointerTool(rawValue: $0) ?? .none } ?? defaults
     }
 
     /// Each tool a pane shows or not, with its name, in the order of the bar, Navigator last: as the Picture Tools
@@ -246,14 +237,6 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         return next
     }
 
-    /// The pointer tool a saved value names, on its own or as Live Text was saved before the pointer tools; nil where
-    /// it names none: how a folder's view or a tab view saved while the picture tools kept the pointer tool with them
-    /// is read as keeping it.
-    public static func savedPointer(_ value: JSONNode?) -> PointerTool? {
-        guard let record = value?.object, record["pointer"] != nil || record["liveText"] != nil else { return nil }
-        return pointer(saved: record["pointer"]?.string, liveText: record["liveText"]?.bool, defaults: .none)
-    }
-
     /// The tools alone, the pointer tool left out: as a folder's view and a tab view write them, keeping the pointer
     /// tool on a line of its own (`ViewerKeeps.pointerTool`, `PaneKeeps.pointerTool`).
     struct ToolsAlone: Encodable {
@@ -273,8 +256,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
         }
     }
 
-    /// A saved value read back: anything not understood is as `defaults` has it, a pointer tool not understood none;
-    /// one saved before the pointer tools is Live Text where Live Text was saved on.
+    /// A saved value read back: anything not understood is as `defaults` has it, a pointer tool not understood none.
     public static func sanitize(_ value: JSONNode?, defaults: PictureToolsShown = PictureToolsShown())
         -> PictureToolsShown
     {
@@ -284,8 +266,7 @@ public struct PictureToolsShown: Codable, Equatable, Sendable {
             if let on = record[tool.rawValue]?.bool { shown[tool] = on }
         }
         if let on = record["navigator"]?.bool { shown.navigator = on }
-        shown.pointer = pointer(
-            saved: record["pointer"]?.string, liveText: record["liveText"]?.bool, defaults: defaults.pointer)
+        shown.pointer = pointer(saved: record["pointer"]?.string, defaults: defaults.pointer)
         return shown
     }
 }

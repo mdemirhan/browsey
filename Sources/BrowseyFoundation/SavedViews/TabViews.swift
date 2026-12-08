@@ -173,45 +173,24 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         try container.encodeIfPresent(rawFiles, forKey: .rawFiles)
     }
 
-    /// The keys a file written before the viewer had rows of its own may have: `viewer`, with its Follow and Read or
-    /// Edit, which opened the viewer and kept nothing else.
-    private enum EarlierKeys: String, CodingKey { case viewer }
-
     /// Each part is read on its own: one that can't be read is not kept, and the others are.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let earlier = try decoder.container(keyedBy: EarlierKeys.self)
-        let viewer = try? earlier.decode(PaneViewer.self, forKey: .viewer)
         let tools = try? container.decode(JSONNode.self, forKey: .pictureTools)
-        var view = viewer != nil ? nil : try? container.decode(FolderViewKeeps.self, forKey: .view)
-        if view != nil, let layout = Self.earlierPreviewsLayout((try? JSONNode(from: decoder))?.object) {
-            view?.setView(ExplorerViewMode(saved: "previews", layout: layout))
-        }
         self.init(
             folder: (try? container.decode(SavedPathIfAny.self, forKey: .folder))?.wrappedValue,
-            view: view ?? FolderViewKeeps(),
-            sizes: viewer != nil ? nil : try? container.decode(ViewSizesKeeps.self, forKey: .sizes),
-            opensViewer: viewer != nil || (try? container.decode(Bool.self, forKey: .opensViewer)) == true,
-            viewerFollows: viewer?.follows ?? (try? container.decode(Bool.self, forKey: .viewerFollows)),
-            viewerEditing: viewer?.editing ?? (try? container.decode(Bool.self, forKey: .viewerEditing)),
-            searchResults: viewer != nil ? nil : try? container.decode(SearchResultsKeeps.self, forKey: .searchResults),
+            view: (try? container.decode(FolderViewKeeps.self, forKey: .view)) ?? FolderViewKeeps(),
+            sizes: try? container.decode(ViewSizesKeeps.self, forKey: .sizes),
+            opensViewer: (try? container.decode(Bool.self, forKey: .opensViewer)) == true,
+            viewerFollows: try? container.decode(Bool.self, forKey: .viewerFollows),
+            viewerEditing: try? container.decode(Bool.self, forKey: .viewerEditing),
+            searchResults: try? container.decode(SearchResultsKeeps.self, forKey: .searchResults),
             filters: PaneFilters.keeps(try? container.decode(JSONNode.self, forKey: .filters)),
             pictureTools: tools.flatMap { $0.object == nil ? nil : PictureToolsShown.sanitize($0) },
-            // On its own; in a file written before it was kept apart, with the picture tools, kept with them.
-            pointerTool: ViewerKeeps.pointerTool(container, key: .pointerTool, tools: tools),
+            pointerTool: ViewerKeeps.pointerTool(container, key: .pointerTool),
             rawFiles: (try? container.decode(JSONNode.self, forKey: .rawFiles)).flatMap {
                 $0.object == nil ? nil : RawFilesOptions.sanitize($0)
             })
-    }
-
-    /// The layout an earlier file's one Previews view had when the pane kept its sizes beside the view, in `sizes`,
-    /// rather than in the view's own: Preview Grid or Preview Rows by it. Nil when the view isn't that Previews view
-    /// or its own sizes name the layout, which the view's decoder reads.
-    private static func earlierPreviewsLayout(_ pane: [String: JSONNode]?) -> String? {
-        guard let saved = pane?["view"]?.object, saved["view"]?.string == "previews",
-            saved["size"]?.object?["previewLook"]?.object?["layout"] == nil
-        else { return nil }
-        return pane?["sizes"]?.object?["previewLook"]?.object?["layout"]?.string
     }
 
     /// Keeps nothing and changes nothing: not kept.

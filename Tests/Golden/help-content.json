@@ -2924,11 +2924,11 @@
   },
   "cases": [
     {
-      "name": "1: the default keys, Return opens",
+      "name": "1: the default keys, Return shows in the viewer",
       "base": "0: the default keys",
       "input": {
         "overrides": {},
-        "returnKeyAction": "open",
+        "returnKeyAction": "viewer",
         "queries": [
           "",
           "   ",
@@ -5017,7 +5017,7 @@
       "base": "0: the default keys",
       "input": {
         "overrides": {"renameSelection": ["F2", "Cmd+Y"]},
-        "returnKeyAction": "open",
+        "returnKeyAction": "viewer",
         "queries": [
           "",
           "   ",
@@ -8082,7 +8082,7 @@
       "base": "0: the default keys",
       "input": {
         "overrides": {"sortBySize": ["Cmd+;"], "goForward": ["Cmd+Shift+Backspace", "Cmd+Option+Left"]},
-        "returnKeyAction": "open",
+        "returnKeyAction": "viewer",
         "queries": [
           "",
           "   ",
@@ -9156,7 +9156,7 @@
           "refreshOrApplySearchSort": [],
           "goDocuments": ["Cmd+Up"]
         },
-        "returnKeyAction": "open",
+        "returnKeyAction": "viewer",
         "queries": [
           "",
           "   ",
@@ -10206,7 +10206,7 @@
       "base": "0: the default keys",
       "input": {
         "overrides": {"openSelectionInNewTab": ["Cmd+Shift+Y", "Cmd+Up"]},
-        "returnKeyAction": "open",
+        "returnKeyAction": "viewer",
         "queries": [
           "",
           "   ",
@@ -11271,7 +11271,7 @@
           "goHomeRootTree": ["Ctrl+Cmd+S"],
           "openSelectionInNewWindow": []
         },
-        "returnKeyAction": "open",
+        "returnKeyAction": "viewer",
         "queries": [
           "",
           "   ",
@@ -13424,7 +13424,7 @@
       "base": "0: the default keys",
       "input": {
         "overrides": {"openSelectionInNewTab": [], "goForward": ["Cmd+Shift+J"]},
-        "returnKeyAction": "open",
+        "returnKeyAction": "viewer",
         "queries": [
           "",
           "   ",
@@ -14487,7 +14487,7 @@
           "openSelectedItem": [],
           "reopenClosedTab": ["Cmd+Option+Y", "Cmd+Option+Left"]
         },
-        "returnKeyAction": "open",
+        "returnKeyAction": "viewer",
         "queries": [
           "",
           "   ",
@@ -16594,7 +16594,7 @@
           "calculateSize": [],
           "goMacintoshHD": ["Cmd+Shift+J", "Ctrl+Y"]
         },
-        "returnKeyAction": "open",
+        "returnKeyAction": "viewer",
         "queries": [
           "",
           "   ",

@@ -1,4 +1,5 @@
-// A full app-state.json is read, sanitized and written back with the same meaning
+// A full app-state.json is read, sanitized and written back with the same meaning: the file's format holds within a
+// major version, so what one release writes another of it reads back the same
 import BrowseyFoundation
 import Foundation
 import Testing
@@ -134,34 +135,6 @@ struct AppStateRoundTripTests {
             second.update { $0.propertiesOpen = true }
             second.flush()
             #expect(try String(contentsOfFile: path, encoding: .utf8) == text)
-        }
-    }
-
-    // One Previews size saved before each layout had its own is written back as both layouts'; nothing jumps after the
-    // update.
-    @Test func oneSavedPreviewsSizeIsWrittenBackAsBothLayouts() throws {
-        try Kit.withFolder { folder in
-            let path = Kit.statePath(folder)
-            try
-                #"{"preferences": {"previewPointSizes": {"standard": 240, "finder": 96}, "searchPreviewSizes": {"standard": 320}}}"#
-                .write(toFile: path, atomically: true, encoding: .utf8)
-            let store = Kit.store(path)
-            #expect(
-                store.preferences().previewPointSizes == PreviewSizes(both: 240))
-            store.update { $0.propertiesOpen = !$0.propertiesOpen }
-            store.flush()
-            let written = Kit.readFile(path)["preferences"]
-            #expect(
-                written?["previewPointSizes"]
-                    == Kit.json(#"{"grid": 240, "rows": 240}"#))
-            #expect(
-                written?["searchPreviewSizes"]
-                    == Kit.json(#"{"grid": 320, "rows": 320}"#))
-            let text = try String(contentsOfFile: path, encoding: .utf8)
-            #expect(
-                text.contains(
-                    "\"previewPointSizes\": {\n      \"grid\": 240,\n      \"rows\": 240\n    }"
-                ))
         }
     }
 

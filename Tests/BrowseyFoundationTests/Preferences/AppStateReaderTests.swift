@@ -382,7 +382,7 @@ struct AppStateReaderTests {
                           "session": {"openTabs": [{"path": "/Users/demo/a",
                                                     "viewSizes": {"viewerEditing": false, "viewerFollows": false,
                                                                   "viewerPreview": true}},
-                                                   {"path": "/Users/demo/b", "viewSizes": {"iconSizes": {"standard": 96}}},
+                                                   {"path": "/Users/demo/b", "viewSizes": {"iconSize": 96}},
                                                    {"path": "/Users/demo/c", "viewSizes": {"viewerFollows": "no"}}]}}]}
             """)
         let tabs = state.windows?.first?.session.openTabs ?? []
@@ -422,36 +422,6 @@ struct AppStateReaderTests {
         #expect(tabs[2].viewSizes?.pictureTools == app)
     }
 
-    // A window kept the List's column widths before each pane had its own: a pane saved with its sizes but without
-    // widths takes its window's, as it showed them, and one saved without sizes starts from the app's when it is
-    // first read. The window's session keeps none from then on; the app's are those set last.
-    @Test func aPaneSavedWithoutColumnWidthsTakesItsWindows() {
-        let state = Self.read(
-            """
-            {"preferences": {"detailColumnWidths": {"name": 300}, "searchColumnWidths": {"folder": 200}},
-             "windows": [{"id": "window-a",
-                          "session": {"detailColumnWidths": {"name": 410}, "searchColumnWidths": {"folder": 150},
-                                      "openTabs": [{"path": "/Users/demo/a", "viewSizes": {"iconSizes": {"standard": 96}},
-                                                    "secondPane": {"path": "/Users/demo/b",
-                                                                   "viewSizes": {"detailColumnWidths": {"name": 500}}}},
-                                                   {"path": "/Users/demo/c"}]}}]}
-            """)
-        let tabs = state.windows?.first?.session.openTabs ?? []
-        #expect(tabs.count == 2)
-        #expect(tabs.first?.viewSizes?.iconSize == 96)
-        #expect(tabs.first?.viewSizes?.detailColumnWidths.name == 410)
-        #expect(tabs.first?.viewSizes?.detailColumnWidths.size == DetailColumnWidths.defaults.size)
-        #expect(tabs.first?.viewSizes?.searchColumnWidths.folder == 150)
-        // A width it has is its own, and a column's it doesn't say is its window's.
-        #expect(tabs.first?.secondPane?.viewSizes?.detailColumnWidths.name == 500)
-        #expect(tabs.first?.secondPane?.viewSizes?.searchColumnWidths.folder == 150)
-        #expect(tabs.last?.viewSizes == nil)
-        #expect(state.preferences?.detailColumnWidths.name == 300)
-        let encoded = (try? JSONNode.of(state.windows?.first?.session))?.object ?? [:]
-        #expect(encoded["detailColumnWidths"] == nil)
-        #expect(encoded["searchColumnWidths"] == nil)
-    }
-
     // A pane saved while the columns shown, the results' order and the search options were the window's kept only its
     // sizes and widths: it comes back with the columns, order and options it showed, not a new install's, and its
     // results at its folders' sizes. What the pane says is its own.
@@ -460,18 +430,14 @@ struct AppStateReaderTests {
             """
             {"preferences": {"detailColumns": {"kind": false, "created": true}, "detailColumnOrder": ["created", "size"],
                              "searchColumns": {"folder": false}, "searchPatternMode": "regex",
-                             "searchSkipGitIgnored": true, "searchResultsSortBy": "name",
-                             "iconSizes": {"standard": 112}, "previewCounts": {"standard": 4}},
+                             "searchSkipGitIgnored": true, "searchResultsSortBy": "name"},
              "windows": [{"id": "window-a",
                           "session": {"searchResultsSortBy": "modified", "searchResultsSortDirection": "desc",
                                       "openTabs": [{"path": "/Users/demo/a",
-                                                    "viewSizes": {"iconSizes": {"standard": 96},
-                                                                  "compactListWidths": {"standard": 320},
-                                                                  "previewCounts": {"standard": 2},
+                                                    "viewSizes": {"iconSize": 96, "compactListWidth": 320,
                                                                   "detailColumnWidths": {"name": 410}},
                                                     "secondPane": {"path": "/Users/demo/b",
-                                                                   "viewSizes": {"iconSizes": {"standard": 48},
-                                                                                 "searchIconSizes": {"standard": 80},
+                                                                   "viewSizes": {"iconSize": 48, "searchIconSize": 80,
                                                                                  "detailColumns": {"kind": true},
                                                                                  "searchPatternMode": "glob"}}}]}}]}
             """)
@@ -487,61 +453,12 @@ struct AppStateReaderTests {
         // The results' order was the window's.
         #expect(own?.searchResultsSortBy == .modified && own?.searchResultsSortDirection == .desc)
         #expect(own?.detailColumnWidths.name == 410)
-        // Results showed at the folders' sizes: the pane's, and for the app the app's.
+        // Results' sizes it doesn't say are its folders'.
         #expect(own?.searchIconSize == 96 && own?.searchCompactListWidth == 320)
-        // An earlier build's counts of previews at a time are read as sizes of both layouts: two as 512, four as 256.
-        #expect(own?.searchPreviewSizes.grid == 512 && own?.previewSizes.grid == 512)
-        #expect(own?.searchPreviewSizes.rows == 512 && own?.previewSizes.rows == 512)
-        #expect(app.searchIconSize == 112 && app.searchPreviewSizes.grid == 256)
-        #expect(app.previewPointSizes.grid == 256 && app.previewPointSizes.rows == 256)
-        #expect(app.searchPreviewSizes.rows == 256)
         let second = tab?.secondPane?.viewSizes
         #expect(second?.detailColumns[.kind] == true && second?.detailColumns[.created] == true)
         #expect(second?.searchPatternMode == .glob)
         #expect(second?.searchIconSize == 80 && second?.iconSize == 48)
-    }
-
-    // Results' sizes the file has are kept, whatever the folders' are.
-    @Test func resultsSizesTheFileHasAreNotTheFolders() {
-        let app = Self.preferences(
-            #"{"preferences": {"iconSizes": {"standard": 112}, "searchIconSizes": {"standard": 48}}}"#)
-        #expect(app.iconSize == 112 && app.searchIconSize == 48)
-    }
-
-    // A window and the window closed last, as 1.2 saved them, kept the List's column widths in their session too: each
-    // pane saved without widths takes those of the window it is in, not the app's nor another's.
-    @Test func aWindowAndTheWindowClosedLastSavedWithoutPaneWidthsTakeTheirOwn() {
-        func session(_ name: Int, _ folder: Int, tabs: String) -> String {
-            """
-            {"detailColumnWidths": {"name": \(name)}, "searchColumnWidths": {"folder": \(folder)},
-             "openTabs": \(tabs)}
-            """
-        }
-        let panes = """
-            [{"path": "/Users/demo/a", "viewSizes": {"iconSizes": {"standard": 96}},
-              "secondPane": {"path": "/Users/demo/b", "viewSizes": {"iconSizes": {"standard": 48}}}}]
-            """
-        let state = Self.read(
-            """
-            {"preferences": {"detailColumnWidths": {"name": 300}, "searchColumnWidths": {"folder": 200}},
-             "windows": [{"id": "window-a", "session": \(session(410, 150, tabs: panes))}],
-             "lastClosedWindow": {"id": "window-b", "session": \(session(430, 170, tabs: panes))}}
-            """)
-        let sessions = [
-            (state.windows?.first?.session, 410, 150), (state.lastClosedWindow?.session, 430, 170),
-        ]
-        for (session, name, folder) in sessions {
-            let tab = session?.openTabs.first
-            #expect(tab?.viewSizes?.detailColumnWidths.name == name)
-            #expect(tab?.viewSizes?.searchColumnWidths.folder == folder)
-            #expect(tab?.viewSizes?.iconSize == 96)
-            #expect(tab?.secondPane?.viewSizes?.detailColumnWidths.name == name)
-            #expect(tab?.secondPane?.viewSizes?.searchColumnWidths.folder == folder)
-            #expect(tab?.secondPane?.viewSizes?.iconSize == 48)
-            // Saved before a pane kept its filter mode: it starts with the one chosen last.
-            #expect(tab?.filterMode == nil && tab?.secondPane?.filterMode == nil)
-        }
-        #expect(state.preferences?.detailColumnWidths.name == 300)
     }
 
     @Test func halfPixelWidthsRoundUpAndBadBoundsFallBack() {

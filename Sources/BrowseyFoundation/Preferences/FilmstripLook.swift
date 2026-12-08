@@ -8,11 +8,6 @@ import Foundation
 public enum FilmstripCaption: String, Codable, CaseIterable, Sendable, Hashable {
     case none, oneLine, twoLines
 
-    /// As a file has it: "under", the one line of the first build to have names, read as one line.
-    public init?(saved: String) {
-        self.init(rawValue: saved == "under" ? "oneLine" : saved)
-    }
-
     /// How many lines the names take below the places.
     public var lineCount: Int {
         switch self {
@@ -104,8 +99,8 @@ public struct FilmstripLook: Codable, Equatable, Sendable, Hashable {
     /// is held to it.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let size = SavedSize.number(try? container.decode(JSONNode.self, forKey: .size))
-        let caption = (try? container.decode(String.self, forKey: .caption)).flatMap(FilmstripCaption.init(saved:))
+        let size = try? container.decode(Double.self, forKey: .size)
+        let caption = (try? container.decode(String.self, forKey: .caption)).flatMap(FilmstripCaption.init(rawValue:))
         let side = (try? container.decode(String.self, forKey: .side)).flatMap(FilmstripSide.init(rawValue:))
         self.init(
             size: size.map { AppPreferenceLimits.clampFilmstripSize($0) } ?? Self.first.size,
@@ -116,8 +111,8 @@ public struct FilmstripLook: Codable, Equatable, Sendable, Hashable {
     /// doesn't say, or says wrongly, is `fallback`'s. Nil and what is no record give `fallback`.
     public static func sanitize(_ value: JSONNode?, _ fallback: FilmstripLook) -> FilmstripLook {
         guard let record = value?.object else { return fallback }
-        let size = SavedSize.number(record["size"]).map { AppPreferenceLimits.clampFilmstripSize($0) }
-        let caption = record["caption"]?.string.flatMap(FilmstripCaption.init(saved:))
+        let size = record["size"]?.number.map { AppPreferenceLimits.clampFilmstripSize($0) }
+        let caption = record["caption"]?.string.flatMap(FilmstripCaption.init(rawValue:))
         let side = record["side"]?.string.flatMap(FilmstripSide.init(rawValue:))
         return FilmstripLook(
             size: size ?? fallback.size, caption: caption ?? fallback.caption, side: side ?? fallback.side)

@@ -52,9 +52,8 @@ struct SearchResultsKeepsTests {
                                "groupReversed": true, "columns": {"folder": false, "size": "yes"},
                                "columnOrder": ["size", "size", "nope", "folder"],
                                "columnWidths": {"name": 99999, "folder": 1},
-                               "iconSizes": {"standard": 5000},
-                               "previewSizes": {"grid": {"standard": 7}, "rows": {"finder": "big"}},
-                               "previewLook": {"layout": "grid", "caption": "nope"}}}
+                               "iconSize": 5000, "previewSizes": {"grid": 7, "rows": "big"},
+                               "previewLooks": {"grid": {"caption": "nope", "captionPlace": "over"}}}}
             """
         let read = try #require(try JSONDecoder().decode(PaneKeeps.self, from: Data(json.utf8)).searchResults)
         let defaults = SearchResultsKeeps.defaults
@@ -71,7 +70,8 @@ struct SearchResultsKeepsTests {
         // Grid's size is held to the sizes there are, and Rows', which the file doesn't say, is Grid's.
         #expect(read.previewSizes.grid == AppPreferenceLimits.previewSizeRange.lowerBound)
         #expect(read.previewSizes.rows == AppPreferenceLimits.previewSizeRange.lowerBound)
-        #expect(read.previewLooks == PreviewLooks(both: PreviewLook(caption: .name, captionPlace: .under)))
+        #expect(read.previewLooks.grid == PreviewLook(caption: defaults.previewLooks.grid.caption, captionPlace: .over))
+        #expect(read.previewLooks.rows == defaults.previewLooks.rows)
         // What is no record at all is not kept.
         let none = try JSONDecoder().decode(PaneKeeps.self, from: Data(#"{"searchResults": 3}"#.utf8))
         #expect(none.searchResults == nil)

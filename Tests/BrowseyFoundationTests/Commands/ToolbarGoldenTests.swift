@@ -24,7 +24,7 @@ struct ToolbarGoldenTests {
 
     @Test func toolbarOrdersAreSanitizedAsTheGoldenFileSays() throws {
         let cases: [GoldenCase<Input, Output>] = try GoldenChanges.load(suite: "toolbar-sanitize")
-        #expect(cases.count == 27)
+        #expect(cases.count == 26)
         Golden.expectMatches(cases) { Self.run($0) }
     }
 }

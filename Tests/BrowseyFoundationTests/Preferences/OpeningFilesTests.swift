@@ -32,21 +32,18 @@ import Testing
         #expect(DoubleClickAction.open.other == .viewer && DoubleClickAction.viewer.other == .open)
     }
 
-    // "Open", Return's choice until the owner took it back, reads as Show in Viewer, in both columns; a file from
-    // before Previews had its own Return gives Previews the one Return had everywhere.
-    @Test func aSavedReturnOpenIsReadAsShowInViewer() throws {
-        let old = try read(#"{"returnKeyAction":"open"}"#)
-        #expect(old.returnKeyAction == .viewer && old.previewsReturnKeyAction == .viewer)
-        #expect(ReturnKeyAction(rawValue: "open") == .viewer)
+    // Each column's Return is read on its own: one the file doesn't say is the default, and "open", no choice, too.
+    @Test func eachColumnsReturnIsReadOnItsOwn() throws {
+        let viewer = try read(#"{"returnKeyAction":"viewer"}"#)
+        #expect(viewer.returnKeyAction == .viewer && viewer.previewsReturnKeyAction == .rename)
+        #expect(ReturnKeyAction(rawValue: "open") == nil)
         #expect(ReturnKeyAction.viewer.rawValue == "viewer")
-        let renaming = try read(#"{"returnKeyAction":"rename"}"#)
-        #expect(renaming.returnKeyAction == .rename && renaming.previewsReturnKeyAction == .rename)
-        let apart = try read(#"{"returnKeyAction":"open","previewsReturnKeyAction":"rename"}"#)
-        #expect(apart.returnKeyAction == .viewer && apart.previewsReturnKeyAction == .rename)
+        let open = try read(#"{"returnKeyAction":"open","previewsReturnKeyAction":"viewer"}"#)
+        #expect(open.returnKeyAction == .rename && open.previewsReturnKeyAction == .viewer)
         // Written and read again, it stays.
-        let written = try JSONEncoder().encode(old)
+        let written = try JSONEncoder().encode(viewer)
         let again = try JSONDecoder().decode(AppPreferences.self, from: written)
-        #expect(again.returnKeyAction == .viewer && again.previewsReturnKeyAction == .viewer)
+        #expect(again.returnKeyAction == .viewer && again.previewsReturnKeyAction == .rename)
     }
 
     // What isn't one of the choices takes the default, column by column.

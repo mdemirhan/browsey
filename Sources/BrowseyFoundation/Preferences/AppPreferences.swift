@@ -229,10 +229,6 @@ extension WindowSession {
     ]
 
     static let keySet = Set(keys)
-
-    /// The keys a session is read with: its own, and the List's column widths, which a window kept before each pane
-    /// had its own. A pane saved without them takes its window's, as it showed them.
-    public static let readKeys: [PreferenceKey] = keys + [.detailColumnWidths, .searchColumnWidths]
 }
 
 /// What belongs to one explorer window rather than to the app: its tabs and where they are, how its front tab shows its

@@ -179,8 +179,7 @@ struct AppPreferencesTests {
         #expect(!PreferenceKey.iconPreviewKindsOff.isWindowSessionKey)
     }
 
-    // The Compact List's width is kept within 160…600; a missing one is the default. A file from before December 2026
-    // kept one for each of two sets of sizes under `compactListWidths`: the app's own (`standard`) is read once.
+    // The Compact List's width is kept within 160…600; a missing one is the default.
     @Test func theCompactListWidthIsKeptWithinItsLimits() throws {
         #expect(AppPreferences.defaults().compactListWidth == 292)
         func read(_ json: String) throws -> Int {
@@ -189,24 +188,21 @@ struct AppPreferencesTests {
         #expect(try read(#"{"compactListWidth": 9000}"#) == 600)
         #expect(try read(#"{"compactListWidth": 12.4}"#) == 160)
         #expect(try read(#"{"compactListWidth": "wide"}"#) == 292)
-        #expect(try read(#"{"compactListWidths": {"standard": 9000, "finder": "wide"}}"#) == 600)
-        #expect(try read(#"{"compactListWidths": {"finder": 12.4}}"#) == 292)
-        // The new name wins over the old.
-        #expect(try read(#"{"compactListWidth": 400, "compactListWidths": {"standard": 200}}"#) == 400)
+        // A retired name is not read.
+        #expect(try read(#"{"compactListWidths": {"standard": 200}}"#) == 292)
         #expect(!PreferenceKey.compactListWidth.isWindowSessionKey)
         #expect(PreferenceKey.retired.isSuperset(of: ["compactListWidths", "searchCompactListWidths", "density"]))
     }
 
-    // The Icons view's icon size goes from 32 to 128 in steps of 8; a missing one is 64. A file from before December
-    // 2026 kept one for each of two sets of sizes under `iconSizes`: the app's own (`standard`) is read once.
+    // The Icons view's icon size goes from 32 to 128 in steps of 8; a missing one is 64.
     @Test func theIconSizeIsKeptInStepsWithinItsLimits() throws {
         #expect(AppPreferences.defaults().iconSize == 64)
         let read = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(Data(#"{"iconSizes": {"standard": 99, "finder": 4}}"#.utf8)), defaults: .defaults())
+            try JSONNode.parse(Data(#"{"iconSize": 99}"#.utf8)), defaults: .defaults())
         #expect(read.iconSize == 96)
-        let large = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(Data(#"{"iconSizes": {"finder": 500}}"#.utf8)), defaults: .defaults())
-        #expect(large.iconSize == 64)
+        let retired = PreferencesSanitizer.sanitize(
+            try JSONNode.parse(Data(#"{"iconSizes": {"standard": 96}}"#.utf8)), defaults: .defaults())
+        #expect(retired.iconSize == 64)
         let named = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"iconSize": 500, "searchIconSize": 40}"#.utf8)), defaults: .defaults())
         #expect(named.iconSize == 128 && named.searchIconSize == 40)
@@ -228,7 +224,7 @@ struct AppPreferencesTests {
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
-                    #"{"previewPointSizes": {"grid": {"standard": 300, "finder": 64}, "rows": {"standard": 3, "finder": 9000}}}"#
+                    #"{"previewPointSizes": {"grid": 300, "rows": 3}}"#
                         .utf8)),
             defaults: .defaults())
         #expect(read.previewPointSizes.grid == 304)
@@ -238,29 +234,11 @@ struct AppPreferencesTests {
             defaults: .defaults())
         #expect(numbers.previewPointSizes == PreviewSizes(grid: 304, rows: 512))
         #expect(!PreferenceKey.previewPointSizes.isWindowSessionKey)
-        // An earlier build's count of previews at a time is read once as a size of both layouts, and goes at the next
-        // write.
+        // A retired name is not read.
         let counted = PreferencesSanitizer.sanitize(
             try JSONNode.parse(Data(#"{"previewCounts": {"standard": 4, "finder": 1}}"#.utf8)), defaults: .defaults())
-        #expect(counted.previewPointSizes == PreviewSizes(both: 256))
+        #expect(counted.previewPointSizes == .defaults)
         #expect(PreferenceKey.retired.isSuperset(of: ["previewCounts", "searchPreviewCounts"]))
-        // Nine, or no count, is each layout's default.
-        let counts: [Double] = [9, 4, 2, 1, 3, .infinity]
-        #expect(counts.map { AppPreferenceLimits.previewSize(fromCount: $0, .grid) } == [160, 256, 512, 512, 160, 160])
-        #expect(counts.map { AppPreferenceLimits.previewSize(fromCount: $0, .rows) } == [192, 256, 512, 512, 192, 192])
-    }
-
-    // One size saved before each layout had its own is where both start, so nothing jumps after the update; the
-    // results' as well.
-    @Test func oneSavedPreviewsSizeBecomesBothLayouts() throws {
-        let read = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(
-                Data(
-                    #"{"previewPointSizes": {"standard": 300, "finder": 64}, "searchPreviewSizes": {"standard": 3}}"#
-                        .utf8)),
-            defaults: .defaults())
-        #expect(read.previewPointSizes == PreviewSizes(both: 304))
-        #expect(read.searchPreviewSizes == PreviewSizes(grid: 64, rows: 64))
     }
 
     // A layout's size the file doesn't have, or has wrongly, is the other layout's, then the default.
@@ -268,13 +246,13 @@ struct AppPreferencesTests {
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
-                    #"{"previewPointSizes": {"grid": {"standard": 240, "finder": "big"}, "rows": {"standard": null}}}"#
+                    #"{"previewPointSizes": {"grid": 240, "rows": null}}"#
                         .utf8)),
             defaults: .defaults())
         #expect(read.previewPointSizes.grid == 240)
         #expect(read.previewPointSizes.rows == 240)
         let rowsOnly = PreferencesSanitizer.sanitize(
-            try JSONNode.parse(Data(#"{"previewPointSizes": {"rows": {"standard": 400}}}"#.utf8)),
+            try JSONNode.parse(Data(#"{"previewPointSizes": {"rows": 400}}"#.utf8)),
             defaults: .defaults())
         #expect(rowsOnly.previewPointSizes == PreviewSizes(grid: 400, rows: 400))
         // What is no record at all is the default.
@@ -293,9 +271,8 @@ struct AppPreferencesTests {
         #expect(PreviewSizes.sanitize(node, .defaults) == preferences.previewPointSizes)
     }
 
-    // Each preview view's captions are read part by part, one the file doesn't know as it first is; the one Previews
-    // view's of an earlier file are both views', and its layout says which view it was in. Each view's background is
-    // its own, Window at first; the app's one background of an earlier file becomes both views'.
+    // Each preview view's captions are read part by part, one the file doesn't know as it first is. Each view's
+    // background is its own, Window at first.
     @Test func thePreviewsLookAndTheBackgroundAreReadPartByPart() throws {
         let defaults = AppPreferences.defaults()
         #expect(defaults.previewLooks == PreviewLooks.defaults)
@@ -304,27 +281,25 @@ struct AppPreferencesTests {
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
-                    #"{"previewLook": {"layout": "grid", "caption": "nope", "captionPlace": "over"}, "pictureBackground": "neutralGrey", "searchPreviewLook": 3}"#
+                    #"{"previewLooks": {"grid": {"caption": "nope", "captionPlace": "over", "background": "neutralGrey"}}, "searchPreviewLooks": 3}"#
                         .utf8)), defaults: .defaults())
-        #expect(
-            read.previewLooks
-                == PreviewLooks(both: PreviewLook(caption: .name, captionPlace: .over, background: .neutralGrey)))
+        #expect(read.previewLooks.grid == PreviewLook(caption: .name, captionPlace: .over, background: .neutralGrey))
+        #expect(read.previewLooks.rows == PreviewLooks.defaults.rows)
+        #expect(read.searchPreviewLooks == defaults.searchPreviewLooks)
         let own = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
-                    #"{"pictureBackground": "black", "previewLooks": {"grid": {"background": "neutralGrey"}, "rows": {"background": "pink"}}}"#
+                    #"{"previewLooks": {"grid": {"background": "neutralGrey"}, "rows": {"background": "pink"}}}"#
                         .utf8)), defaults: .defaults())
-        #expect(own.previewLooks.grid.background == .neutralGrey && own.previewLooks.rows.background == .black)
-        #expect(own.searchPreviewLooks.grid.background == .black && own.searchPreviewLooks.rows.background == .black)
+        #expect(own.previewLooks.grid.background == .neutralGrey && own.previewLooks.rows.background == .window)
         let rows = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
-                    #"{"viewMode": "previews", "previewLook": {"layout": "rows"}, "sidecars": "fold", "previewLooks": {"rows": {"caption": "details"}}, "previewSidecars": {"grid": "fold"}}"#
+                    #"{"viewMode": "previewRows", "previewLooks": {"rows": {"caption": "details"}}, "previewSidecars": {"grid": "fold"}}"#
                         .utf8)), defaults: .defaults())
         #expect(rows.viewMode == .previewRows)
         #expect(rows.previewLooks.rows.caption == .details && rows.previewLooks.grid == PreviewLooks.defaults.grid)
         #expect(rows.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
-        #expect(read.searchPreviewLooks == PreviewLooks.defaults.withBackground(.neutralGrey))
         #expect(!PreferenceKey.previewLooks.isWindowSessionKey)
         #expect(PreferenceKey.retired.contains("pictureBackground"))
     }

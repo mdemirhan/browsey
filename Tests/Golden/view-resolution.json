@@ -68,7 +68,7 @@
               "sort": {"by": "modified", "direction": "desc"},
               "foldersFirst": false,
               "columns": {"visibility": {"kind": false}},
-              "sizes": {"iconSize": 96, "previewGrid": {"size": 240, "look": {"caption": "name"}}},
+              "sizes": {"iconSize": 96, "previewGrid": {"size": 240, "caption": "name", "captionPlace": "under", "background": "window", "sidecars": "files"}},
               "viewer": {"captions": {"caption": "details", "place": "over"}, "background": "black"}
             }
           }
@@ -153,7 +153,7 @@
               "sizes": {"iconSize": 96}
             }
           },
-          {"path": "/u/a", "subfolders": false, "keeps": {"view": "previews"}}
+          {"path": "/u/a", "subfolders": false, "keeps": {"view": "previewGrid"}}
         ],
         "folder": "/u/a"
       },
@@ -395,43 +395,6 @@
         "pictureTools": "filmstrip, histogram, navigator, sync · folderView",
         "pointerTool": "none · pane",
         "rawFiles": "embedded JPEG, then RAW · pane"
-      }
-    },
-    "12 own view keeping the pointer tool with the picture tools, saved before each had a line": {
-      "input": {
-        "views": [
-          {
-            "path": "/u/a",
-            "subfolders": false,
-            "keeps": {"viewer": {"background": "window", "sidecars": "fold", "pictureTools": {"info": true, "pointer": "zoom"}, "rawFiles": {"show": "rawOnly"}}}
-          }
-        ],
-        "folder": "/u/a"
-      },
-      "output": {
-        "view": "icons · pane",
-        "groupBy": "none · pane",
-        "sort": "name asc · pane",
-        "foldersFirst": "true · pane",
-        "columns": "kind shown · pane",
-        "icons": "64 · pane",
-        "compactList": "292 · pane",
-        "previewGridSize": "160 · pane",
-        "previewGridCaptions": "name under · pane",
-        "previewGridBackground": "window · pane",
-        "previewGridSidecars": "files · pane",
-        "previewRowsSize": "192 · pane",
-        "previewRowsCaptions": "name over · pane",
-        "previewRowsBackground": "window · pane",
-        "previewRowsSidecars": "files · pane",
-        "viewerCaptions": "name under · pane",
-        "viewerFilmstrip": "64 none · pane",
-        "viewerBackground": "window · folderView",
-        "viewerSidecars": "fold · folderView",
-        "viewerEditing": "read · pane",
-        "pictureTools": "filmstrip, info, navigator, sync · folderView",
-        "pointerTool": "zoom · folderView",
-        "rawFiles": "RAW only · folderView"
       }
     }
   },

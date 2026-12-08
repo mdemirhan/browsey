@@ -34,7 +34,9 @@ public struct StoredExplorerWindow: Codable, Equatable, Sendable {
     }
 }
 
-/// The contents of `app-state.json`.
+/// The contents of `app-state.json`. Its format holds within a major version: a file an earlier release of it wrote
+/// reads back the same here, and a file this release writes reads back the same there. `AppStateRoundTripTests` and
+/// the `prefs-sanitize` golden check it.
 public struct AppState: Codable, Equatable, Sendable {
     public var preferences: AppPreferences?
     /// Front to back.
@@ -102,8 +104,7 @@ public enum AppStateReader {
     /// way (`read(data:)` throws for it).
     public static func read(_ parsed: JSONNode, defaults: AppPreferences) -> AppState {
         guard let file = parsed.object else { return AppState() }
-        let preferences = PreferencesSanitizer.sanitize(
-            resultsSizesFromFolders(file["preferences"]), defaults: defaults)
+        let preferences = PreferencesSanitizer.sanitize(file["preferences"], defaults: defaults)
         let lastClosedWindow = sanitizeWindows(
             JSONNode.array([file["lastClosedWindow"] ?? .null]), preferences: preferences)?.first
         let windows: [StoredExplorerWindow]
@@ -126,27 +127,6 @@ public enum AppStateReader {
             unknownPreferences: (file["preferences"]?.object ?? [:]).filter { key, _ in
                 PreferenceKey(rawValue: key) == nil && !PreferenceKey.retired.contains(key)
             })
-    }
-
-    /// The file's preferences with search results' sizes, where it has none, set to its folders': a file saved while
-    /// results showed at the folders' sizes starts results where they were.
-    private static func resultsSizesFromFolders(_ preferences: JSONNode?) -> JSONNode? {
-        guard var record = preferences?.object else { return preferences }
-        let sizes: [(results: String, folders: String)] = [
-            ("searchIconSize", "iconSize"), ("searchCompactListWidth", "compactListWidth"),
-            // A file written before December 2026 (`SavedSize`).
-            ("searchIconSizes", "iconSizes"), ("searchCompactListWidths", "compactListWidths"),
-            ("searchPreviewLooks", "previewLooks"),
-        ]
-        for size in sizes where record[size.results] == nil {
-            record[size.results] = record[size.folders]
-        }
-        // The Previews view's: the results' sizes, or an earlier build's counts read as sizes, or else the folders'.
-        if record["searchPreviewSizes"] == nil, record["searchPreviewCounts"] == nil {
-            record["searchPreviewSizes"] = record["previewPointSizes"]
-            record["searchPreviewCounts"] = record["previewCounts"]
-        }
-        return .object(record)
     }
 
     /// The saved state from the file's bytes: throws when they are not JSON.
@@ -172,7 +152,7 @@ public enum AppStateReader {
             for key in [PreferenceKey.tabViews, .windowViews, .newTabViewID] {
                 merged[key.rawValue] = nil
             }
-            for key in WindowSession.readKeys {
+            for key in WindowSession.keys {
                 if let value = saved[key.rawValue] { merged[key.rawValue] = value }
             }
             var session = PreferencesSanitizer.sanitize(.object(merged), defaults: preferences).windowSession

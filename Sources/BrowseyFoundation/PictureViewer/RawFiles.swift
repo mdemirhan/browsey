@@ -77,13 +77,8 @@ public struct RawFilesOptions: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey { case show, savedEdits, autoAdjust }
 
-    /// Read back part by part, one not understood as it is at first; an earlier version's choice alone (a string,
-    /// written before the switches existed) is what it shows.
+    /// Read back part by part, one not understood as it is at first.
     public init(from decoder: any Decoder) throws {
-        if let single = try? decoder.singleValueContainer(), let earlier = try? single.decode(String.self) {
-            self.init(show: RawFilesShow(rawValue: earlier) ?? .embeddedThenRaw)
-            return
-        }
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let defaults = RawFilesOptions()
         self.init(
@@ -93,13 +88,9 @@ public struct RawFilesOptions: Codable, Equatable, Sendable {
     }
 
     /// A saved value read back: what it shows and each switch on its own, anything not understood as `defaults` has
-    /// it; an earlier version's choice alone (a string) is what it shows, the switches as `defaults` has them.
+    /// it.
     public static func sanitize(_ value: JSONNode?, defaults: RawFilesOptions = RawFilesOptions()) -> RawFilesOptions {
         var options = defaults
-        if let earlier = value?.string {
-            if let show = RawFilesShow(rawValue: earlier) { options.show = show }
-            return options
-        }
         let record = value?.object ?? [:]
         if let show = record["show"]?.string.flatMap(RawFilesShow.init(rawValue:)) { options.show = show }
         if let on = record["savedEdits"]?.bool { options.savedEdits = on }

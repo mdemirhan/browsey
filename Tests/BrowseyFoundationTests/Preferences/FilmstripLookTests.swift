@@ -25,8 +25,7 @@ struct FilmstripLookTests {
             try JSONDecoder().decode(FilmstripLook.self, from: Data(text.utf8))
         }
         #expect(try read(#"{"size": 112, "caption": "twoLines"}"#) == FilmstripLook(size: 112, caption: .twoLines))
-        // Below, the one line of the first build to have names, is one line.
-        #expect(try read(#"{"caption": "under"}"#) == FilmstripLook(caption: .oneLine))
+        #expect(try read(#"{"caption": "oneLine"}"#) == FilmstripLook(caption: .oneLine))
         // On Top, offered for a day, is no more: the captions as they first are.
         #expect(try read(#"{"size": 112, "caption": "over"}"#) == FilmstripLook(size: 112))
         #expect(try read(#"{"size": 1000}"#) == FilmstripLook(size: 128))

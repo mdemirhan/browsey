@@ -194,31 +194,8 @@ struct SidecarsTests {
 
     // MARK: Kept with each preview view's size
 
-    // A folder's view keeps how each preview view shows sidecars with its sizes and captions; written only when one
-    // folds, so a view saved before reads as showing them as files. The one Previews view's choice of an earlier file
-    // is both views'.
-    @Test func aFoldersViewKeepsEachPreviewViewsSidecars() throws {
-        var size = FolderViewSizes(
-            iconSize: AppPreferenceLimits.iconSizeDefault,
-            compactListWidth: AppPreferenceLimits.compactListWidthDefault, previewSizes: .defaults)
-        #expect(size.previewSidecars == .defaults)
-        let plain = try JSONEncoder().encode(size)
-        #expect(!String(decoding: plain, as: UTF8.self).contains("previewSidecars"))
-        size.previewSidecars.rows = .fold
-        let folded = try JSONEncoder().encode(size)
-        #expect(String(decoding: folded, as: UTF8.self).contains(#""previewSidecars":{"#))
-        let read = try JSONDecoder().decode(FolderViewSizes.self, from: folded)
-        #expect(read == size && read.previewSidecars.grid == .files && read.previewSidecars.rows == .fold)
-        let earlier = Data(#"{"sidecars":"fold"}"#.utf8)
-        #expect(
-            try JSONDecoder().decode(FolderViewSizes.self, from: earlier).previewSidecars
-                == PreviewSidecars(both: .fold))
-        let unknown = Data(#"{"sidecars":"stacked"}"#.utf8)
-        #expect(try JSONDecoder().decode(FolderViewSizes.self, from: unknown).previewSidecars == .defaults)
-    }
-
     // A tab view keeps a preview view's choice with that view's size, and only with it; applied, it takes the pane's
-    // place for that view alone. An earlier file's one Previews choice is both views'.
+    // place for that view alone.
     @Test func aTabViewKeepsEachPreviewViewsSidecarsWithItsSize() throws {
         var sizes = FolderViewSizes(
             iconSize: AppPreferenceLimits.iconSizeDefault,
@@ -238,9 +215,6 @@ struct SidecarsTests {
         #expect(try JSONDecoder().decode(ViewSizesKeeps.self, from: written) == keeps)
         let iconsOnly = try JSONEncoder().encode(ViewSizesKeeps(sizes, only: [.icons]))
         #expect(!String(decoding: iconsOnly, as: UTF8.self).contains("sidecars"))
-        let earlier = Data(#"{"previewSizes":{"grid":{"standard":160,"finder":160}},"sidecars":"fold"}"#.utf8)
-        let read = try JSONDecoder().decode(ViewSizesKeeps.self, from: earlier)
-        #expect(read.previewGrid?.sidecars == .fold && read.previewRows?.sidecars == .fold)
     }
 
     // View > Sidecar Files is the preview views': dimmed in the other views, as their captions are; over search results

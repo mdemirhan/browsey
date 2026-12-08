@@ -435,7 +435,8 @@ public final class AppStateStore: @unchecked Sendable {
     private func saveSoon() {
         cancelDeferredSave?()
         cancelDeferredSave = nil
-        // One write takes in a burst of changes (a drag, repeated toggles), and the changes after it don't put it off.
+        // One write takes in a burst of changes (a drag, repeated toggles), and the changes after it don't put it off:
+        // a continuous control dragged, as the color panel is, would otherwise write the file at every step.
         guard cancelPromptSave == nil else { return }
         var delay = Self.promptSaveDelayMilliseconds
         if let lastSaveAt {

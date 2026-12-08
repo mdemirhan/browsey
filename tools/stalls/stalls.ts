@@ -12,7 +12,7 @@ const views: Record<View, { viewMode: string; label: string }> = {
   icons: { viewMode: "icons", label: "Icons 32 pt" },
   list: { viewMode: "details", label: "List, 5 columns" },
   compact: { viewMode: "list", label: "Compact List 160 pt" },
-  previews: { viewMode: "previews", label: "Previews 64 pt, Rows" },
+  previews: { viewMode: "previewRows", label: "Previews 64 pt, Rows" },
 };
 
 /** The smallest sizes, where a screen holds the most items. */

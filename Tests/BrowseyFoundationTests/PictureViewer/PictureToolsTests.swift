@@ -142,9 +142,8 @@ import Testing
         #expect(saved == ["viewerZoomTool": ["Shift+M"]])
     }
 
-    // Settings saved before the pointer tools said Live Text on or off: on is Live Text still, off no pointer tool, and
-    // a pointer tool a later version adds is none; one saved with neither takes the defaults given.
-    @Test func pointerToolIsReadFromLiveTextSavedBefore() throws {
+    // The pointer tool is read as saved: one a later version adds is none, and one not saved takes the defaults given.
+    @Test func pointerToolIsReadAsSaved() throws {
         func decoded(_ json: String) throws -> PictureToolsShown {
             try JSONDecoder().decode(PictureToolsShown.self, from: Data(json.utf8))
         }
@@ -154,21 +153,16 @@ import Testing
         }
         let before = try decoded(#"{"histogram":true,"focusPoint":true,"scores":false,"info":true}"#)
         #expect(before.histogram && before.focusPoint && before.info && before.pointer == .none && before.filmstrip)
-        #expect(try decoded(#"{"liveText":true}"#).pointer == .liveText)
-        #expect(try decoded(#"{"liveText":false}"#).pointer == .none)
-        #expect(try decoded(#"{"liveText":true,"pointer":"zoom"}"#).pointer == .zoom)
+        #expect(try decoded(#"{"pointer":"zoom"}"#).pointer == .zoom)
         #expect(try decoded(#"{"pointer":"lasso"}"#).pointer == .none)
-        #expect(try sanitized(#"{"liveText":true}"#).pointer == .liveText)
-        #expect(try sanitized(#"{"pointer":"selectArea","liveText":true}"#).pointer == .selectArea)
+        #expect(try sanitized(#"{"pointer":"selectArea"}"#).pointer == .selectArea)
         #expect(try sanitized(#"{"pointer":7}"#).pointer == .none)
         var zoom = PictureToolsShown()
         zoom.pointer = .zoom
         #expect(try sanitized(#"{"histogram":true}"#, defaults: zoom).pointer == .zoom)
-        #expect(try sanitized(#"{"liveText":false}"#, defaults: zoom).pointer == .none)
-        // An earlier version's written Live Text isn't written again: the pointer tool says it.
-        let written = try JSONDecoder().decode(
-            JSONNode.self, from: JSONEncoder().encode(try decoded(#"{"liveText":true}"#)))
-        #expect(written.object?["liveText"] == nil && written.object?["pointer"]?.string == "liveText")
+        // A key the app doesn't know names no pointer tool.
+        #expect(try sanitized(#"{"liveText":true}"#, defaults: zoom).pointer == .zoom)
+        #expect(try decoded(#"{"liveText":true}"#).pointer == .none)
     }
 
     @Test func eachToolHasItsNameSymbolAndCommand() {
@@ -187,15 +181,14 @@ import Testing
         #expect(!RawFilesShow.rawOnly.showsEmbedded && RawFilesShow.rawOnly.rendersRaw)
     }
 
-    // Each preview view's background is the window's at first; one an earlier file saved for the app is both views';
-    // a background the app doesn't know is the window's. Its commands set the look's background and nothing else.
+    // Each preview view's background is the window's at first; a background the app doesn't know is the window's. Its
+    // commands set the look's background and nothing else.
     @Test func theBackgroundBehindPicturesIsTheWindowsAtFirst() throws {
         #expect(AppPreferences.defaults().previewLooks.grid.background == .window)
         #expect(PictureBackground.allCases == [.window, .neutralGrey, .black])
         let defaults = AppPreferences.defaults()
-        let saved = PreferencesSanitizer.sanitize(.object(["pictureBackground": .string("black")]), defaults: defaults)
-        #expect(saved.previewLooks.grid.background == .black && saved.previewLooks.rows.background == .black)
-        let odd = PreferencesSanitizer.sanitize(.object(["pictureBackground": .string("pink")]), defaults: defaults)
+        let odd = PreferencesSanitizer.sanitize(
+            .object(["previewLooks": .object(["grid": .object(["background": .string("pink")])])]), defaults: defaults)
         #expect(odd.previewLooks.grid.background == .window)
         var look = PreviewLooks.defaults.grid
         PreviewLook.apply(.pictureBackgroundNeutralGrey, to: &look)

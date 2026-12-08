@@ -42,26 +42,6 @@ public enum ExplorerViewMode: String, Codable, CaseIterable, Sendable, Hashable 
         default: nil
         }
     }
-
-    /// The view a file names: one of today's, or the one Previews view of before, with the layout it kept (`grid` or
-    /// `rows`; Preview Grid when it kept none).
-    public init?(saved raw: String, layout: String? = nil) {
-        if raw == "previews" {
-            self = layout == PreviewsLayout.rows.rawValue ? .previewRows : .previewGrid
-        } else if let mode = ExplorerViewMode(rawValue: raw) {
-            self = mode
-        } else {
-            return nil
-        }
-    }
-
-    public init(from decoder: any Decoder) throws {
-        let raw = try decoder.singleValueContainer().decode(String.self)
-        guard let mode = ExplorerViewMode(saved: raw) else {
-            throw DecodingError.dataCorrupted(.init(codingPath: decoder.codingPath, debugDescription: "no view \(raw)"))
-        }
-        self = mode
-    }
 }
 
 /// How the search text is matched.
@@ -289,18 +269,9 @@ public enum DiskImageOpensIn: String, Codable, CaseIterable, Sendable, Hashable 
 }
 
 /// What Return does to the selected file in a view (Settings → Files → Opening Files): renames it, as Finder's
-/// Return does, or shows it in the viewer. A file saved with "open", Return's choice until 2026-11-30, reads as the
-/// viewer, which opens a folder, an app or what the viewer doesn't show as Open did.
+/// Return does, or shows it in the viewer, which opens a folder, an app or what the viewer doesn't show.
 public enum ReturnKeyAction: String, Codable, CaseIterable, Sendable, Hashable {
     case rename, viewer
-
-    public init?(rawValue: String) {
-        switch rawValue {
-        case "rename": self = .rename
-        case "viewer", "open": self = .viewer
-        default: return nil
-        }
-    }
 }
 
 /// What a double-click does to a file in a view (Settings → Files → Opening Files): opens it in its app, as Finder
@@ -506,14 +477,6 @@ public struct DetailColumnWidths: Codable, Equatable, Sendable {
     }
 }
 
-/// A view's size as a file has it: a number, or as files before December 2026 kept it, one for each of two sets of
-/// sizes the app had (`{"standard": 64, "finder": 64}`), of which `standard` is the app's sizes today.
-public enum SavedSize {
-    public static func number(_ value: JSONNode?) -> Double? {
-        value?.number ?? value?.object?["standard"]?.number
-    }
-}
-
 public struct SearchColumnVisibility: Codable, Equatable, Sendable {
     public var folder: Bool
     public var modified: Bool
@@ -682,7 +645,8 @@ public struct FavoritePreference: Codable, Equatable, Sendable {
     }
 }
 
-/// Encodes an absent value as JSON `null`, rather than leaving the key out.
+/// Encodes an absent value as JSON `null`, rather than leaving the key out. The state file holds its keys with `null`
+/// where there is no value, and other releases read it so: that is part of the file's format.
 @propertyWrapper
 public struct NullEncoded<Value: Codable & Equatable & Sendable>: Codable, Equatable, Sendable {
     public var wrappedValue: Value?

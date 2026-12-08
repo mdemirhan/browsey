@@ -85,7 +85,7 @@ struct PaneViewResolutionGoldenTests {
 
     @Test func eachSettingShowsTheValueAndSourceTheGoldenGives() throws {
         let cases: [GoldenCase<Input, [String: String]>] = try GoldenChanges.load(suite: "view-resolution")
-        #expect(cases.count == 12)
+        #expect(cases.count == 11)
         Golden.expectMatches(cases) { Self.shown($0) }
     }
 

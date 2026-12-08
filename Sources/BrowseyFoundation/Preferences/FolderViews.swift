@@ -202,9 +202,7 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
         case captions, filmstrip, background, sidecars, editing, pictureTools, pointerTool, rawFiles
     }
 
-    /// Each read on its own: one the file doesn't have, or the app doesn't know, isn't kept. A file written before
-    /// each part was kept apart always has the background and the sidecars, so keeps them as it did; and one written
-    /// before the pointer tool was kept apart has it with the picture tools, so keeps it with them.
+    /// Each read on its own: one the file doesn't have, or the app doesn't know, isn't kept.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         let tools = try? container.decode(JSONNode.self, forKey: .pictureTools)
@@ -218,26 +216,17 @@ public struct ViewerKeeps: Codable, Equatable, Sendable {
             editing: try? container.decode(Bool.self, forKey: .editing),
             // Tool by tool, as a tab view reads them: one the app gains later is as it first is, the others kept.
             pictureTools: tools.flatMap { $0.object == nil ? nil : PictureToolsShown.sanitize($0) },
-            pointerTool: Self.pointerTool(container, tools: tools),
+            pointerTool: Self.pointerTool(container, key: .pointerTool),
             // Part by part, as the pane's own is read: one the app gains later is as it first is, the others kept.
             rawFiles: (try? container.decode(JSONNode.self, forKey: .rawFiles)).flatMap {
                 $0.object == nil ? nil : RawFilesOptions.sanitize($0)
             })
     }
 
-    /// The pointer tool saved on its own, one not understood being none; else the one saved with the picture tools
-    /// (`tools`) before it was kept apart; else none kept. Shared with a tab view's pane, which keeps it as this does.
-    static func pointerTool<Key: CodingKey>(
-        _ container: KeyedDecodingContainer<Key>, key: Key, tools: JSONNode?
-    ) -> PointerTool? {
-        if let saved = try? container.decode(String.self, forKey: key) {
-            return PointerTool(rawValue: saved) ?? PointerTool.none
-        }
-        return PictureToolsShown.savedPointer(tools)
-    }
-
-    private static func pointerTool(_ container: KeyedDecodingContainer<CodingKeys>, tools: JSONNode?) -> PointerTool? {
-        pointerTool(container, key: .pointerTool, tools: tools)
+    /// The pointer tool saved under `key`, one not understood being none; nil where none is saved. Shared with a tab
+    /// view's pane, which keeps it as this does.
+    static func pointerTool<Key: CodingKey>(_ container: KeyedDecodingContainer<Key>, key: Key) -> PointerTool? {
+        (try? container.decode(String.self, forKey: key)).map { PointerTool(rawValue: $0) ?? PointerTool.none }
     }
 
     /// Written part by part, the picture tools without the pointer tool, which is written on its own where kept.
@@ -387,24 +376,15 @@ private struct FolderViewFileKey: CodingKey {
 }
 
 /// Every view's size, and each preview view's captions, background and sidecar files, as a pane has them all. A folder's
-/// view and a tab view keep each view's apart (`ViewSizesKeeps`); one written before December 2026 kept these whole,
-/// and is read as keeping each view's.
-public struct FolderViewSizes: Codable, Equatable, Sendable {
+/// view and a tab view keep each view's apart (`ViewSizesKeeps`).
+public struct FolderViewSizes: Equatable, Sendable {
     public var iconSize: Int
     public var compactListWidth: Int
     /// Preview Grid's and Preview Rows' sizes.
     public var previewSizes: PreviewSizes
     public var previewLooks: PreviewLooks
-    /// How each preview view shows sidecar files: as files, or folded into their pictures. Written only when one folds.
+    /// How each preview view shows sidecar files: as files, or folded into their pictures.
     public var previewSidecars: PreviewSidecars
-
-    private enum CodingKeys: String, CodingKey {
-        case iconSize, compactListWidth, previewSizes, previewLooks, previewSidecars
-        /// The one Previews view's, in a file written before it was two.
-        case previewLook, sidecars
-        /// The sizes in a file written before December 2026 (`SavedSize`).
-        case iconSizes, compactListWidths
-    }
 
     public init(
         iconSize: Int, compactListWidth: Int, previewSizes: PreviewSizes, previewLooks: PreviewLooks = .defaults,
@@ -421,37 +401,6 @@ public struct FolderViewSizes: Codable, Equatable, Sendable {
     public static let defaults = FolderViewSizes(
         iconSize: ViewSizeKind.icons.defaultValue, compactListWidth: ViewSizeKind.compactList.defaultValue,
         previewSizes: .defaults)
-
-    /// Read size by size, each checked as the app's own sizes are; one the file doesn't have is as it first is. An
-    /// earlier build's count of previews at a time is read as a size, one Previews size saved before each layout had
-    /// its own as both preview views', and the one Previews view's captions and sidecars as both views'.
-    public init(from decoder: any Decoder) throws {
-        let container = try decoder.container(keyedBy: CodingKeys.self)
-        func read(_ size: ViewSizeKind, _ key: CodingKeys, earlier: CodingKeys) -> Int {
-            ViewSizeKind.read(size, from: container, key) ?? ViewSizeKind.read(size, from: container, earlier)
-                ?? size.defaultValue
-        }
-        let looks =
-            (try? container.decode(PreviewLooks.self, forKey: .previewLooks))
-            ?? (try? container.decode(PreviewLook.self, forKey: .previewLook)).map { PreviewLooks(both: $0) }
-        let sidecars =
-            (try? container.decode(PreviewSidecars.self, forKey: .previewSidecars))
-            ?? (try? container.decode(SidecarMode.self, forKey: .sidecars)).map { PreviewSidecars(both: $0) }
-        self.init(
-            iconSize: read(.icons, .iconSize, earlier: .iconSizes),
-            compactListWidth: read(.compactList, .compactListWidth, earlier: .compactListWidths),
-            previewSizes: ViewSizeKind.readPreviews(from: decoder, container, .previewSizes) ?? .defaults,
-            previewLooks: looks ?? .defaults, previewSidecars: sidecars ?? .defaults)
-    }
-
-    public func encode(to encoder: any Encoder) throws {
-        var container = encoder.container(keyedBy: CodingKeys.self)
-        try container.encode(iconSize, forKey: .iconSize)
-        try container.encode(compactListWidth, forKey: .compactListWidth)
-        try container.encode(previewSizes, forKey: .previewSizes)
-        try container.encode(previewLooks, forKey: .previewLooks)
-        if previewSidecars != .defaults { try container.encode(previewSidecars, forKey: .previewSidecars) }
-    }
 
     /// A view's size.
     public subscript(size: ViewSizeKind) -> Int {
@@ -517,28 +466,11 @@ public enum ViewSizeKind: String, CaseIterable, Sendable, Hashable {
         }
     }
 
-    /// The Previews view's sizes under `key`, Grid's and Rows' (`PreviewSizes.sanitize`: one size saved before each
-    /// layout had its own is both layouts'), or an earlier build's counts of previews at a time under
-    /// `previewCounts`, read as sizes of both layouts. Nil when the file has neither.
-    static func readPreviews<Key: CodingKey>(
-        from decoder: any Decoder, _ container: KeyedDecodingContainer<Key>, _ key: Key
-    ) -> PreviewSizes? {
-        if let saved = try? container.decode(JSONNode.self, forKey: key), saved.object != nil {
-            return PreviewSizes.sanitize(saved, .defaults)
-        }
-        guard let named = try? decoder.container(keyedBy: FolderViewFileKey.self),
-            let count = SavedSize.number(try? named.decode(JSONNode.self, forKey: FolderViewFileKey("previewCounts")))
-        else { return nil }
-        return PreviewSizes(
-            grid: AppPreferenceLimits.previewSize(fromCount: count, .grid),
-            rows: AppPreferenceLimits.previewSize(fromCount: count, .rows))
-    }
-
-    /// `size` read from `key` of `container` (`SavedSize`), checked. Nil when the file has no size there.
+    /// `size` read from `key` of `container`, checked. Nil when the file has no size there.
     static func read<Key: CodingKey>(_ size: ViewSizeKind, from container: KeyedDecodingContainer<Key>, _ key: Key)
         -> Int?
     {
-        SavedSize.number(try? container.decode(JSONNode.self, forKey: key)).map(size.valid)
+        (try? container.decode(Double.self, forKey: key)).map(size.valid)
     }
 }
 
@@ -634,11 +566,6 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case size, caption, captionPlace, background, sidecars
-        /// The captions and background in one, in a file written before each part was kept apart: that file kept
-        /// every part.
-        case look
-        /// The size in a file written before December 2026 (`SavedSize`).
-        case sizes
     }
 
     /// Preview Grid's, each part checked as `init(from:_:)` checks it.
@@ -646,21 +573,9 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
         try self.init(from: decoder, .grid)
     }
 
-    /// `layout`'s, each part checked; one the file doesn't have or know isn't kept. A file written before each part
-    /// was kept apart (one with `look`) kept every part: a size or captions it doesn't have are as the view first is,
-    /// and sidecars it doesn't have are shown as files, as it wrote them only when folded.
+    /// `layout`'s, each part checked; one the file doesn't have or know isn't kept.
     init(from decoder: any Decoder, _ layout: PreviewsLayout) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let size =
-            ViewSizeKind.read(.previews(layout), from: container, .size)
-            ?? ViewSizeKind.read(.previews(layout), from: container, .sizes)
-        let sidecars = try? container.decode(SidecarMode.self, forKey: .sidecars)
-        if container.contains(.look) {
-            let look = (try? container.decode(PreviewLook.self, forKey: .look)) ?? PreviewLooks.defaults[layout]
-            self.init(
-                size: size ?? AppPreferenceLimits.previewSizeDefault(layout), look: look, sidecars: sidecars ?? .files)
-            return
-        }
         func read<Choice: RawRepresentable>(_ key: CodingKeys) -> Choice? where Choice.RawValue == String {
             (try? container.decode(String.self, forKey: key)).flatMap(Choice.init(rawValue:))
         }
@@ -668,10 +583,10 @@ public struct PreviewViewKeeps: Codable, Equatable, Sendable {
         let place: PreviewCaptionPlace? = read(.captionPlace)
         let first = PreviewLooks.defaults[layout]
         self.init(
-            size: size,
+            size: ViewSizeKind.read(.previews(layout), from: container, .size),
             // What they show decides: a place alone, or with a caption not understood, keeps no captions.
             captions: caption.map { PreviewCaptions(caption: $0, place: place ?? first.captionPlace) },
-            background: read(.background), sidecars: sidecars)
+            background: read(.background), sidecars: read(.sidecars))
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -695,10 +610,6 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case iconSize, compactListWidth, previewGrid, previewRows
-        /// The one Previews view's, in a file written before it was two: both views' sizes, captions and sidecars.
-        case previewSizes, previewLook, sidecars
-        /// The sizes in a file written before December 2026 (`SavedSize`).
-        case iconSizes, compactListWidths
     }
 
     public init(
@@ -730,26 +641,14 @@ public struct ViewSizesKeeps: Codable, Equatable, Sendable {
         }
     }
 
-    /// Size by size, each checked as a folder's view's are; one the file doesn't have isn't kept. An earlier file's
-    /// Previews sizes (or count of previews at a time), captions and sidecars are both preview views'.
+    /// Size by size, each checked as a folder's view's are; one the file doesn't have isn't kept.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(
-            iconSize: ViewSizeKind.read(.icons, from: container, .iconSize)
-                ?? ViewSizeKind.read(.icons, from: container, .iconSizes),
-            compactListWidth: ViewSizeKind.read(.compactList, from: container, .compactListWidth)
-                ?? ViewSizeKind.read(.compactList, from: container, .compactListWidths),
+            iconSize: ViewSizeKind.read(.icons, from: container, .iconSize),
+            compactListWidth: ViewSizeKind.read(.compactList, from: container, .compactListWidth),
             previewGrid: Self.read(.grid, from: container, .previewGrid),
             previewRows: Self.read(.rows, from: container, .previewRows))
-        if previewGrid == nil, previewRows == nil,
-            let sizes = ViewSizeKind.readPreviews(from: decoder, container, .previewSizes)
-        {
-            let look = (try? container.decode(PreviewLook.self, forKey: .previewLook)) ?? PreviewLooks.defaults.grid
-            let sidecars = (try? container.decode(SidecarMode.self, forKey: .sidecars)) ?? .files
-            for layout in PreviewsLayout.allCases {
-                self[layout] = PreviewViewKeeps(size: sizes[layout], look: look, sidecars: sidecars)
-            }
-        }
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -865,8 +764,8 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
         didSet { if viewer?.isEmpty == true { viewer = nil } }
     }
 
-    /// The view the Viewer closes to where none is said (a folder's or tab view's saved before Closes To was, a pane
-    /// that was never in another view): Icons, the view a new window starts in (the owner, 2026-12-06; List before).
+    /// The view the Viewer closes to where none is said (a pane that was never in another view): Icons, the view a new
+    /// window starts in (the owner, 2026-12-06; List before).
     public static let viewerClosesToFirst = ExplorerViewMode.icons
 
     public init(
@@ -911,28 +810,16 @@ public struct FolderViewKeeps: Codable, Equatable, Sendable {
 
     private enum CodingKeys: String, CodingKey {
         case view, viewerClosesTo, groupBy, groupReversed, sort, foldersFirst, columns, sizes, viewer
-        /// Every view's size in one, kept whole, in a file written before December 2026 (`FolderViewSizes`).
-        case size
     }
 
     /// Each setting is read on its own: one that can't be read (a view or a field the app doesn't know) is not
     /// kept, and the others are.
-    /// The one Previews view of an earlier file is Preview Grid or Preview Rows by the layout its size kept
-    /// (`previewLook`'s `layout`). An earlier file's sizes, kept whole, are each view's kept.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let layout = (try? container.decode(JSONNode.self, forKey: .size))?.object?["previewLook"]?.object?["layout"]
-        let sizes =
-            container.contains(.sizes)
-            ? (try? container.decode(ViewSizesKeeps.self, forKey: .sizes))
-            : (try? container.decode(FolderViewSizes.self, forKey: .size)).map { ViewSizesKeeps($0) }
+        let sizes = try? container.decode(ViewSizesKeeps.self, forKey: .sizes)
         self.init(
-            view: (try? container.decode(String.self, forKey: .view)).flatMap {
-                ExplorerViewMode(saved: $0, layout: layout?.string)
-            },
-            viewerClosesTo: (try? container.decode(String.self, forKey: .viewerClosesTo)).flatMap {
-                ExplorerViewMode(saved: $0)
-            },
+            view: try? container.decode(ExplorerViewMode.self, forKey: .view),
+            viewerClosesTo: try? container.decode(ExplorerViewMode.self, forKey: .viewerClosesTo),
             groupBy: try? container.decode(GroupByPreference.self, forKey: .groupBy),
             groupReversed: (try? container.decode(Bool.self, forKey: .groupReversed)) ?? false,
             sort: try? container.decode(FolderViewSort.self, forKey: .sort),
@@ -1041,8 +928,7 @@ public struct FolderView: Codable, Equatable, Sendable {
         self.keeps = keeps
     }
 
-    /// Only the path is needed; what else the file has for a view and the app doesn't use (a disk and a file ID,
-    /// in a file that kept them) is passed over.
+    /// Only the path is needed; a setting that can't be read is not kept, and a view with no settings keeps none.
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
         self.init(

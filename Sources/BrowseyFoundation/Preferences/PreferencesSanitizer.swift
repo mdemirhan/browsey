@@ -23,12 +23,9 @@ public enum PreferencesSanitizer {
         record[key]?.string.flatMap { Choice(rawValue: $0) } ?? fallback
     }
 
-    /// A view as saved; the one Previews view of before is Preview Grid or Preview Rows by the layout `look` kept
-    /// (the earlier `previewLook`'s `layout`).
-    private static func viewMode(_ value: JSONNode?, _ fallback: ExplorerViewMode = .icons, look: JSONNode? = nil)
-        -> ExplorerViewMode
-    {
-        value?.string.flatMap { ExplorerViewMode(saved: $0, layout: look?.object?["layout"]?.string) } ?? fallback
+    /// A view as saved; one this build doesn't know is `fallback`.
+    private static func viewMode(_ value: JSONNode?, _ fallback: ExplorerViewMode = .icons) -> ExplorerViewMode {
+        value?.string.flatMap(ExplorerViewMode.init(rawValue:)) ?? fallback
     }
 
     private static func nonEmptyString(_ value: JSONNode?) -> String? {
@@ -60,9 +57,7 @@ public enum PreferencesSanitizer {
             var secondPane = record["secondPane"]?.object.map { pane in
                 OpenPanePreference(
                     path: nonEmptyString(pane["path"]),
-                    viewMode: viewMode(pane["viewMode"], look: pane["viewSizes"]?.object?["previewLook"]),
-                    searchViewMode: viewMode(
-                        pane["searchViewMode"], .details, look: pane["viewSizes"]?.object?["searchPreviewLook"]),
+                    viewMode: viewMode(pane["viewMode"]), searchViewMode: viewMode(pane["searchViewMode"], .details),
                     sortBy: Self.sortBy(pane),
                     sortDirection: pane["sortDirection"]?.string == "desc" ? .desc : .asc,
                     includeHidden: bool(pane, "includeHidden", firstHidden),
@@ -81,10 +76,8 @@ public enum PreferencesSanitizer {
             tabs.append(
                 OpenTabPreference(
                     path: nonEmptyString(record["path"]), treeRootPath: nonEmptyString(record["treeRootPath"]),
-                    favoritePath: nonEmptyString(record["favoritePath"]),
-                    viewMode: viewMode(record["viewMode"], look: record["viewSizes"]?.object?["previewLook"]),
-                    searchViewMode: viewMode(
-                        record["searchViewMode"], .details, look: record["viewSizes"]?.object?["searchPreviewLook"]),
+                    favoritePath: nonEmptyString(record["favoritePath"]), viewMode: viewMode(record["viewMode"]),
+                    searchViewMode: viewMode(record["searchViewMode"], .details),
                     sortBy: sortBy,
                     sortDirection: record["sortDirection"]?.string == "desc" ? .desc : .asc,
                     includeHidden: includesHidden, foldersFirst: showsFoldersFirst,
@@ -130,10 +123,8 @@ public enum PreferencesSanitizer {
         sizes.iconSize = iconSize(record, "iconSize", AppPreferenceLimits.iconSizeDefault)
         sizes.compactListWidth = compactListWidth(
             record, "compactListWidth", AppPreferenceLimits.compactListWidthDefault)
-        sizes.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", .defaults)
-        // A background the file doesn't say is the app's, which an earlier file's one background became.
-        sizes.previewLooks = previewLooks(
-            record, "previewLooks", earlier: "previewLook", PreviewLooks.defaults.withBackgrounds(of: own.previewLooks))
+        sizes.previewSizes = PreviewSizes.sanitize(record["previewSizes"], .defaults)
+        sizes.previewLooks = previewLooks(record["previewLooks"], .defaults)
         sizes.detailColumns = detailColumns(record["detailColumns"], sizes.detailColumns)
         if record["detailColumnOrder"] != nil {
             sizes.detailColumnOrder = AppPreferenceLimits.normalizeDetailColumnOrder(record["detailColumnOrder"])
@@ -141,10 +132,8 @@ public enum PreferencesSanitizer {
         sizes.detailColumnWidths = detailColumnWidths(record["detailColumnWidths"], own.detailColumnWidths)
         sizes.searchIconSize = iconSize(record, "searchIconSize", sizes.iconSize)
         sizes.searchCompactListWidth = compactListWidth(record, "searchCompactListWidth", sizes.compactListWidth)
-        sizes.searchPreviewSizes = previewSizes(
-            record, "searchPreviewSizes", counts: "searchPreviewCounts", sizes.previewSizes)
-        sizes.searchPreviewLooks = previewLooks(
-            record, "searchPreviewLooks", earlier: "searchPreviewLook", sizes.previewLooks)
+        sizes.searchPreviewSizes = PreviewSizes.sanitize(record["searchPreviewSizes"], sizes.previewSizes)
+        sizes.searchPreviewLooks = previewLooks(record["searchPreviewLooks"], sizes.previewLooks)
         sizes.searchColumns = searchColumns(record["searchColumns"], sizes.searchColumns)
         if record["searchColumnOrder"] != nil {
             sizes.searchColumnOrder = AppPreferenceLimits.normalizeSearchColumnOrder(record["searchColumnOrder"])
@@ -179,7 +168,7 @@ public enum PreferencesSanitizer {
     static func searchResultsKeeps(_ value: JSONNode?) -> SearchResultsKeeps? {
         guard let record = value?.object else { return nil }
         var keeps = SearchResultsKeeps.defaults
-        keeps.view = viewMode(record["view"], keeps.view, look: record["previewLook"])
+        keeps.view = viewMode(record["view"], keeps.view)
         keeps.sortBy = choice(record, "sortBy", keeps.sortBy)
         keeps.sortDirection = choice(record, "sortDirection", keeps.sortDirection)
         keeps.groupBy = groupBy(record["groupBy"]).flatMap { $0.isForSearch ? $0 : nil } ?? .none
@@ -191,8 +180,8 @@ public enum PreferencesSanitizer {
         keeps.columnWidths = searchColumnWidths(record["columnWidths"], keeps.columnWidths)
         keeps.iconSize = iconSize(record, "iconSize", keeps.iconSize)
         keeps.compactListWidth = compactListWidth(record, "compactListWidth", keeps.compactListWidth)
-        keeps.previewSizes = previewSizes(record, "previewSizes", counts: "previewCounts", keeps.previewSizes)
-        keeps.previewLooks = previewLooks(record, "previewLooks", earlier: "previewLook", keeps.previewLooks)
+        keeps.previewSizes = PreviewSizes.sanitize(record["previewSizes"], keeps.previewSizes)
+        keeps.previewLooks = previewLooks(record["previewLooks"], keeps.previewLooks)
         keeps.previewSidecars = previewSidecars(record, keeps.previewSidecars)
         return keeps
     }
@@ -302,35 +291,15 @@ public enum PreferencesSanitizer {
         return result
     }
 
-    /// A size under `key`, or for a file written before it had that name, under the name with an "s" after it
-    /// (`iconSizes` for `iconSize`), as `SavedSize` reads it; nil when the file has neither.
-    private static func size(_ record: [String: JSONNode], _ key: String) -> Double? {
-        SavedSize.number(record[key]) ?? SavedSize.number(record[key + "s"])
-    }
-
     /// The Icons view's icon size under `key`, held to its range and steps; `fallback` when the file has none.
     private static func iconSize(_ record: [String: JSONNode], _ key: String, _ fallback: Int) -> Int {
-        size(record, key).map { AppPreferenceLimits.clampIconSize($0) } ?? fallback
+        record[key]?.number.map { AppPreferenceLimits.clampIconSize($0) } ?? fallback
     }
 
     /// The Compact List's column width under `key`, held to its range; `fallback` when the file has none.
     private static func compactListWidth(_ record: [String: JSONNode], _ key: String, _ fallback: Int) -> Int {
-        size(record, key).map { AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange) }
+        record[key]?.number.map { AppPreferenceLimits.clampPaneWidth($0, AppPreferenceLimits.compactListWidthRange) }
             ?? fallback
-    }
-
-    /// The Previews view's sizes under `key`, Grid's and Rows', each checked (`PreviewSizes.sanitize`: one size saved
-    /// before each layout had its own is both layouts'); or, from a file an earlier build wrote, its counts of previews
-    /// at a time under `countsKey`, read as sizes of both layouts once (the count goes at the next write). `defaults`
-    /// where the file has neither.
-    static func previewSizes(
-        _ record: [String: JSONNode], _ key: String, counts countsKey: String, _ defaults: PreviewSizes
-    ) -> PreviewSizes {
-        if record[key] != nil { return PreviewSizes.sanitize(record[key], defaults) }
-        guard let count = SavedSize.number(record[countsKey]) else { return defaults }
-        return PreviewSizes(
-            grid: AppPreferenceLimits.previewSize(fromCount: count, .grid),
-            rows: AppPreferenceLimits.previewSize(fromCount: count, .rows))
     }
 
     /// A preview view's captions, part by part: one the file doesn't have or know is `fallback`'s.
@@ -342,58 +311,48 @@ public enum PreferencesSanitizer {
             background: choice(record, "background", fallback.background))
     }
 
-    /// Each preview view's captions under `key` (`grid`, `rows`), or the one Previews view's of an earlier file under
-    /// `earlier`, which become both views'; `fallback`'s where the file has neither.
-    static func previewLooks(_ record: [String: JSONNode], _ key: String, earlier: String, _ fallback: PreviewLooks)
-        -> PreviewLooks
-    {
-        if let looks = record[key]?.object {
-            return PreviewLooks(
-                grid: previewLook(looks["grid"], fallback.grid), rows: previewLook(looks["rows"], fallback.rows))
-        }
-        guard let one = record[earlier], one.object != nil else { return fallback }
-        return PreviewLooks(grid: previewLook(one, fallback.grid), rows: previewLook(one, fallback.grid))
+    /// Each preview view's captions (`grid`, `rows`), each part checked on its own; `fallback`'s where the file doesn't
+    /// say them.
+    static func previewLooks(_ value: JSONNode?, _ fallback: PreviewLooks) -> PreviewLooks {
+        guard let looks = value?.object else { return fallback }
+        return PreviewLooks(
+            grid: previewLook(looks["grid"], fallback.grid), rows: previewLook(looks["rows"], fallback.rows))
     }
 
     /// The Viewer's captions (`viewerCaptions`: `caption`, `place`), each part checked on its own: one the file doesn't
-    /// say, or says wrongly, is `fallback`'s. A file written before the Viewer had its own has none: names under.
+    /// say, or says wrongly, is `fallback`'s.
     static func viewerCaptions(_ record: [String: JSONNode], _ fallback: PreviewCaptions) -> PreviewCaptions {
         guard let saved = record["viewerCaptions"]?.object else { return fallback }
         return PreviewCaptions(
             caption: choice(saved, "caption", fallback.caption), place: choice(saved, "place", fallback.place))
     }
 
-    /// How each preview view shows sidecars (`previewSidecars`: `grid`, `rows`), or the one Previews view's choice of
-    /// an earlier file (`sidecars`), which becomes both views'.
-    /// Search results' (`searchPreviewSidecars`) have no earlier form.
+    /// How each preview view shows sidecars (`previewSidecars`, or search results' `searchPreviewSidecars`: `grid`,
+    /// `rows`), each checked on its own; `fallback`'s where the file doesn't say them.
     static func previewSidecars(
         _ record: [String: JSONNode], _ fallback: PreviewSidecars, key: String = "previewSidecars"
     ) -> PreviewSidecars {
-        if let each = record[key]?.object {
-            return PreviewSidecars(grid: choice(each, "grid", fallback.grid), rows: choice(each, "rows", fallback.rows))
-        }
-        guard key == "previewSidecars", record["sidecars"] != nil else { return fallback }
-        return PreviewSidecars(both: choice(record, "sidecars", fallback.grid))
+        guard let each = record[key]?.object else { return fallback }
+        return PreviewSidecars(grid: choice(each, "grid", fallback.grid), rows: choice(each, "rows", fallback.rows))
     }
 
     // MARK: Preferences
 
     /// Every saved value is checked; one that is missing or invalid takes its default from
-    /// `defaults` (what a new install starts with, or the preferences a change is applied to).
+    /// `defaults` (what a new install starts with, or the preferences a change is applied to). A damaged or
+    /// hand-edited state file never keeps the app from starting: each bad value takes its default, and the rest is
+    /// read as it is.
     public static func sanitize(_ value: JSONNode?, defaults: AppPreferences) -> AppPreferences {
         guard let record = value?.object else { return defaults }
         let global = AppPreferences.defaults()
         let detailWidths = detailColumnWidths(record["detailColumnWidths"], defaults.detailColumnWidths)
         let searchWidths = searchColumnWidths(record["searchColumnWidths"], defaults.searchColumnWidths)
-        // "open", Return's choice until 2026-11-30, reads as the viewer (`ReturnKeyAction.init(rawValue:)`).
-        let returnKey: ReturnKeyAction = choice(record, "returnKeyAction", defaults.returnKeyAction)
         var checked = AppPreferences(
             theme: choice(record, "theme", defaults.theme),
             accent: record["accent"]?.string.map { AppPreferenceLimits.normalizeAccent($0) ?? defaults.accent }
                 ?? defaults.accent,
-            viewMode: viewMode(record["viewMode"], look: record["previewLook"]),
-            searchViewMode: viewMode(
-                record["searchViewMode"], global.searchViewMode, look: record["searchPreviewLook"]),
+            viewMode: viewMode(record["viewMode"]),
+            searchViewMode: viewMode(record["searchViewMode"], global.searchViewMode),
             sortBy: choice(record, "sortBy", defaults.sortBy),
             sortDirection: choice(record, "sortDirection", defaults.sortDirection),
             foldersFirst: bool(record, "foldersFirst", defaults.foldersFirst),
@@ -411,21 +370,13 @@ public enum PreferencesSanitizer {
             searchColumnWidths: searchWidths,
             compactListWidth: compactListWidth(record, "compactListWidth", defaults.compactListWidth),
             iconSize: iconSize(record, "iconSize", defaults.iconSize),
-            previewPointSizes: previewSizes(
-                record, "previewPointSizes", counts: "previewCounts", defaults.previewPointSizes),
-            // The app's one background of an earlier file becomes both preview views'.
-            previewLooks: previewLooks(
-                record, "previewLooks", earlier: "previewLook",
-                defaults.previewLooks.withBackground(choice(record, "pictureBackground", PictureBackground.window))),
+            previewPointSizes: PreviewSizes.sanitize(record["previewPointSizes"], defaults.previewPointSizes),
+            previewLooks: previewLooks(record["previewLooks"], defaults.previewLooks),
             searchCompactListWidth: compactListWidth(
                 record, "searchCompactListWidth", defaults.searchCompactListWidth),
             searchIconSize: iconSize(record, "searchIconSize", defaults.searchIconSize),
-            searchPreviewSizes: previewSizes(
-                record, "searchPreviewSizes", counts: "searchPreviewCounts", defaults.searchPreviewSizes),
-            searchPreviewLooks: previewLooks(
-                record, "searchPreviewLooks", earlier: "searchPreviewLook",
-                defaults.searchPreviewLooks.withBackground(
-                    choice(record, "pictureBackground", PictureBackground.window))),
+            searchPreviewSizes: PreviewSizes.sanitize(record["searchPreviewSizes"], defaults.searchPreviewSizes),
+            searchPreviewLooks: previewLooks(record["searchPreviewLooks"], defaults.searchPreviewLooks),
             previewSidecars: previewSidecars(record, defaults.previewSidecars),
             searchPreviewSidecars: previewSidecars(
                 record, defaults.searchPreviewSidecars, key: "searchPreviewSidecars"),
@@ -452,10 +403,8 @@ public enum PreferencesSanitizer {
             defaultTextEditor: application(record["defaultTextEditor"]) ?? defaults.defaultTextEditor,
             openWithApplications: openWithApplications(record["openWithApplications"], defaults.openWithApplications),
             diskImageOpensIn: choice(record, "diskImageOpensIn", defaults.diskImageOpensIn),
-            returnKeyAction: returnKey,
-            // A file from before Previews had its own takes the one Return had everywhere.
-            previewsReturnKeyAction: record["previewsReturnKeyAction"] == nil && record["returnKeyAction"] != nil
-                ? returnKey : choice(record, "previewsReturnKeyAction", defaults.previewsReturnKeyAction),
+            returnKeyAction: choice(record, "returnKeyAction", defaults.returnKeyAction),
+            previewsReturnKeyAction: choice(record, "previewsReturnKeyAction", defaults.previewsReturnKeyAction),
             doubleClickAction: choice(record, "doubleClickAction", defaults.doubleClickAction),
             previewsDoubleClickAction: choice(record, "previewsDoubleClickAction", defaults.previewsDoubleClickAction),
             shortcutOverrides: ShortcutCommands.sanitizeOverrides(record["shortcutOverrides"]),

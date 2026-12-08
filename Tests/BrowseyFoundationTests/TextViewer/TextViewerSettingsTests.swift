@@ -47,17 +47,16 @@ import Testing
         }
     }
 
-    // A Viewer view saved following the other pane, or on its own, reads back as saved; one an earlier version showed
-    // beside the other pane's list ("pinned") reads back as a Viewer view on its own. One with no file said nothing was
-    // selected, and reads back so.
+    // A Viewer view saved following the other pane, or on its own, reads back as saved. One with no file said nothing
+    // was selected, and reads back so.
     @Test func aSavedViewerIsReadBackOrDropped() throws {
         let following = ViewerPreference.sanitize(
             try node(#"{"mode": "following", "path": "/a/b.md", "editing": true, "before": "icons"}"#))
         #expect(following == ViewerPreference(follows: true, path: "/a/b.md", editing: true, before: .icons))
         #expect(following?.follows == true)
-        let pinned = ViewerPreference.sanitize(try node(#"{"mode": "pinned", "path": "/a/b.md", "preview": false}"#))
-        #expect(pinned == ViewerPreference(path: "/a/b.md", preview: false))
-        #expect(pinned?.follows == false)
+        let own = ViewerPreference.sanitize(try node(#"{"mode": "inPlace", "path": "/a/b.md", "preview": false}"#))
+        #expect(own == ViewerPreference(path: "/a/b.md", preview: false))
+        #expect(own?.follows == false)
         #expect(
             ViewerPreference.sanitize(try node(#"{"mode": "following", "path": null, "before": "list"}"#))
                 == ViewerPreference(follows: true, path: nil, before: .list))
