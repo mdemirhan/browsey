@@ -20,6 +20,12 @@ extension BrowserPane {
         return PaneViewer(follows: own.viewerFollows, editing: own.viewerEditing)
     }
 
+    /// Whether Markdown opens to its Preview in this pane: the pane's own, or, before it has its own, the app's.
+    /// Neither a folder's view nor a tab view keeps it.
+    var viewerOpensPreview: Bool {
+        (viewSizes ?? tab.map { PaneViewSizes($0.preferences) })?.viewerPreview ?? true
+    }
+
     /// The viewer's settings in this pane: the app's look, with its own picture tools and RAW options, or, before it
     /// has its own, the app's; the folder's view's where it keeps the Viewer's, unless `own`.
     func viewerSettings(_ preferences: AppPreferences, own: Bool = false) -> TextViewerSettings {

@@ -12,6 +12,8 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
     public var lineNumbers: Bool
     /// A file opens to Edit rather than Read: the one chosen last.
     public var opensForEditing: Bool
+    /// Markdown opens to its Preview rather than its source: the one chosen last.
+    public var opensPreview: Bool
     /// The picture tools shown, as last turned on or off.
     public var pictureTools: PictureToolsShown
     /// How a camera's RAW file shows: its embedded JPEG, the RAW rendered, or the one then the other, and what a RAW
@@ -27,8 +29,9 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
     public init(
         appearance: TextViewerAppearance = .matchApp, lightTheme: String = TextViewerTheme.defaultLightID,
         darkTheme: String = TextViewerTheme.defaultDarkID, fontSize: Double = 13, wrapLines: Bool = true,
-        lineNumbers: Bool = true, opensForEditing: Bool = false, pictureTools: PictureToolsShown = PictureToolsShown(),
-        rawFiles: RawFilesOptions = RawFilesOptions(), toolbarItems: [ViewerToolbarItem]? = nil
+        lineNumbers: Bool = true, opensForEditing: Bool = false, opensPreview: Bool = true,
+        pictureTools: PictureToolsShown = PictureToolsShown(), rawFiles: RawFilesOptions = RawFilesOptions(),
+        toolbarItems: [ViewerToolbarItem]? = nil
     ) {
         self.appearance = appearance.rawValue
         self.lightTheme = lightTheme
@@ -37,9 +40,19 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
         self.wrapLines = wrapLines
         self.lineNumbers = lineNumbers
         self.opensForEditing = opensForEditing
+        self.opensPreview = opensPreview
         self.pictureTools = pictureTools
         self.rawFiles = rawFiles
         self.toolbarItems = toolbarItems
+    }
+
+    /// These, what a file opens to (Read or Edit, Source or Preview) left as at first: what changes how the file
+    /// shown looks.
+    public var look: TextViewerSettings {
+        var look = self
+        look.opensForEditing = Self.defaults.opensForEditing
+        look.opensPreview = Self.defaults.opensPreview
+        return look
     }
 
     public var viewerAppearance: TextViewerAppearance {
@@ -71,6 +84,7 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
             fontSize: size ?? d.fontSize, wrapLines: record["wrapLines"]?.bool ?? d.wrapLines,
             lineNumbers: record["lineNumbers"]?.bool ?? d.lineNumbers,
             opensForEditing: record["opensForEditing"]?.bool ?? d.opensForEditing,
+            opensPreview: record["opensPreview"]?.bool ?? d.opensPreview,
             pictureTools: PictureToolsShown.sanitize(record["pictureTools"]),
             rawFiles: RawFilesOptions.sanitize(record["rawFiles"], defaults: d.rawFiles),
             toolbarItems: ViewerToolbar.sanitize(record["toolbarItems"]))

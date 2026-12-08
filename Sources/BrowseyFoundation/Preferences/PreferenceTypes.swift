@@ -734,9 +734,10 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     public var searchMatchScope: SearchMatchScopePreference
     public var searchRecursive: Bool
     public var searchSkipGitFolders: Bool
-    /// How a viewer in the pane starts: Read or Edit (the app's is the one chosen last in any pane) and Follow (the
-    /// pane's alone; on until turned off).
+    /// How a viewer in the pane starts: Read or Edit and Markdown as its Preview or its source (the app's are the ones
+    /// chosen last in any pane), and Follow (the pane's alone; on until turned off).
     public var viewerEditing: Bool
+    public var viewerPreview: Bool
     public var viewerFollows: Bool
     /// The viewer's picture tools shown in the pane: the filmstrip, the histogram, the exposure warnings, the info
     /// over the picture and the navigator (the app's are the ones chosen last in any pane).
@@ -780,6 +781,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         searchRecursive = preferences.searchRecursive
         searchSkipGitFolders = preferences.searchSkipGitFolders
         viewerEditing = preferences.textViewerSettings.opensForEditing
+        viewerPreview = preferences.textViewerSettings.opensPreview
         viewerFollows = true
         pictureTools = preferences.textViewerSettings.pictureTools
         rawFiles = preferences.textViewerSettings.rawFiles
@@ -839,6 +841,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         take(\.viewerFilmstrip, \.viewerFilmstrip)
         // Follow is the pane's alone: the app has none.
         if before.viewerEditing != viewerEditing { next.textViewerSettings.opensForEditing = viewerEditing }
+        if before.viewerPreview != viewerPreview { next.textViewerSettings.opensPreview = viewerPreview }
         next.textViewerSettings.pictureTools = pictureTools.changes(
             from: before.pictureTools, appliedTo: next.textViewerSettings.pictureTools)
         next.textViewerSettings.rawFiles = rawFiles.changes(

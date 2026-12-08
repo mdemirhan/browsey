@@ -511,6 +511,20 @@ extension ExplorerWindowlessTests {
             // Revert: the saved Read or Edit and tools again, on the text shown.
             pane.revertFolderView()
             #expect(viewer.isEditing == !appEdits && viewer.settings.pictureTools == tools)
+            // Return and Esc there are this file's alone: the folder's view stays as saved, the pane's own as it was.
+            if viewer.isEditing { viewer.textView.cancelOperation(nil) } else { viewer.textView.onEdit() }
+            #expect(viewer.isEditing == appEdits)
+            #expect(pane.folderView?.hasUnsavedChanges == false && viewer.opensForEditing == !appEdits)
+            #expect(tab.preferences.textViewerSettings.opensForEditing == appEdits)
+            // A choice in the bar there is the folder's view's, unsaved; Return or Esc back takes it back to the one
+            // saved, as the bar's other choice would.
+            viewer.setEditing(appEdits, chosen: true)
+            #expect(pane.folderView?.hasUnsavedChanges == true)
+            if viewer.isEditing { viewer.textView.cancelOperation(nil) } else { viewer.textView.onEdit() }
+            #expect(viewer.isEditing == !appEdits)
+            #expect(pane.folderView?.hasUnsavedChanges == false && viewer.opensForEditing == !appEdits)
+            #expect(tab.preferences.textViewerSettings.opensForEditing == appEdits)
+            if viewer.isEditing { viewer.textView.cancelOperation(nil) } else { viewer.textView.onEdit() }
             // No longer kept: the pane's own.
             pane.setFolderViewKeeps(FolderViewSetting.options(of: .viewer), false)
             #expect(viewer.isEditing == appEdits && viewer.settings.pictureTools == appTools)

@@ -423,7 +423,8 @@ extension MainWindowController {
     /// The Viewer view's viewer of `pane`, made by the view itself (`makeViewerPane`).
     func makeViewer(in pane: BrowserPane) -> TextViewerController {
         let viewer = TextViewerController(
-            settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing)
+            settings: pane.viewerSettings(preferences), opensForEditing: pane.viewerDefaults.editing,
+            opensPreview: pane.viewerOpensPreview)
         _ = viewer.view
         viewer.filmstrip.iconStore = services.iconStore
         // Copy of Select Area's area says it is under way where it takes a while, then what it took, or that it
@@ -507,10 +508,12 @@ extension MainWindowController {
             }
             self.updatePreferences {
                 let editing = $0.textViewerSettings.opensForEditing
+                let preview = $0.textViewerSettings.opensPreview
                 let tools = $0.textViewerSettings.pictureTools
                 let raw = $0.textViewerSettings.rawFiles
                 $0.textViewerSettings = settings
                 $0.textViewerSettings.opensForEditing = editing
+                $0.textViewerSettings.opensPreview = preview
                 $0.textViewerSettings.pictureTools = tools
                 $0.textViewerSettings.rawFiles = raw
             }
@@ -522,6 +525,16 @@ extension MainWindowController {
             } else {
                 pane.changeOwnSettings { $0.viewerEditing = editing }
             }
+            if let self { self.group?.tabChanged(self) }
+        }
+        viewer.keysChooseEditing = { [weak pane] editing in
+            guard let pane, pane.folderViewKeeps(.viewerEditing) else { return true }
+            return pane.folderView?.saved.viewer?.editing == editing
+        }
+        // Source or Preview chosen by hand: the pane's, and the app's as chosen last, never a folder's or a tab view's.
+        viewer.onPreviewChosen = { [weak self, weak pane] preview in
+            guard let pane else { return }
+            pane.changeOwnSettings { $0.viewerPreview = preview }
             if let self { self.group?.tabChanged(self) }
         }
         viewer.onOpenInEditor = { [weak self] path in self?.openInTextEditor(path) }
@@ -702,11 +715,12 @@ extension MainWindowController {
     }
 
     /// `viewer`, made now or kept from the pane's last Viewer view, is `pane`'s viewer, with what the pane and the app
-    /// say now: the picture tools, Read or Edit, the background behind pictures, the memory to use, Show Next File After
-    /// a Tag Key.
+    /// say now: the picture tools, Read or Edit, Source or Preview, the background behind pictures, the memory to use,
+    /// Show Next File After a Tag Key.
     func takeUp(_ viewer: TextViewerController, in pane: BrowserPane) {
         viewer.settings = pane.viewerSettings(preferences)
         viewer.opensForEditing = pane.viewerDefaults.editing
+        viewer.opensPreview = pane.viewerOpensPreview
         viewer.readFile = readViewerFile
         viewer.pictureBackground = pane.content.pictureBackground
         // The filmstrip's size and captions, the Viewer's own as the pane or the folder's view keeps them: changed
@@ -1035,7 +1049,7 @@ extension MainWindowController {
         // settings bring back.
         if let viewer = viewerOfView(in: pane) {
             viewer.editingWhenShown = (path, saved.editing)
-            viewer.setPreview(saved.preview)
+            viewer.previewWhenShown = (path, saved.preview)
         }
         pane.whenFirstReadFinished { [weak pane] read in
             guard read, let pane, pane.content.listedEntry(at: path) != nil else { return }

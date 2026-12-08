@@ -312,11 +312,12 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 </p>
 
 - **Syntax-highlighted code and in-place editing**: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks.
-  Switch between Read and Edit (`⌘S` saves, in the background, so a slow or stalled network share never freezes the app; the bar says *Saving…* while it takes long), with smooth arrow-key scrolling in Read mode, `⌘↑` and `⌘↓` to the top and the end, and prompts before discarding unsaved edits.
+  Switch between Read and Edit — the bar's button, Return and `Esc` alike, the next file opening the way you left the last (`⌘S` saves, in the background, so a slow or stalled network share never freezes the app; the bar says *Saving…* while it takes long), with smooth arrow-key scrolling in Read mode, `⌘↑` and `⌘↓` to the top and the end, and prompts before discarding unsaved edits.
   Files are read as UTF-8, UTF-16 or UTF-32 by their byte-order mark, and older Western files as Windows Latin 1, saved back the same way.
 - **Rendered Markdown**: links jump directly to local files (selected in the Viewer) and heading anchors, folders, or web pages in your browser.
   Scroll with arrows, Space, or page keys;
-  press Return to jump into Edit mode at your reading line, and `Esc` to return to the preview at the same spot.
+  press Return to jump into Edit mode at your reading line, and `Esc` to go back to reading at the same spot.
+  Source or Preview chosen in the bar is the pane's: the next Markdown file opens the same way, kept with the pane in a saved tab.
   Local images render inline;
   remote web images are never fetched for privacy and display their alt description instead.
   Even a very large Markdown file is laid out in the background, so the window never waits for it.

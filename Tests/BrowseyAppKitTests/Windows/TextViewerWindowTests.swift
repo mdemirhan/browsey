@@ -801,7 +801,7 @@ extension ExplorerWindowlessTests {
             viewer.textView.cancelOperation(nil)
             #expect(!viewer.isEditing)
             #expect(pane.viewer === viewer)
-            // Return in Read is Edit again, and Esc Read.
+            // Return in Read is Edit again, and Esc Read, each the pane's for the next file as the bar's are.
             let window = try #require(tab.window)
             let returnKey = try #require(
                 NSEvent.keyEvent(
@@ -810,9 +810,10 @@ extension ExplorerWindowlessTests {
                     charactersIgnoringModifiers: "\r", isARepeat: false, keyCode: 36))
             viewer.textView.keyDown(with: returnKey)
             #expect(viewer.isEditing)
-            #expect(!tab.preferences.textViewerSettings.opensForEditing)
+            #expect(tab.preferences.textViewerSettings.opensForEditing)
             viewer.textView.cancelOperation(nil)
             #expect(!viewer.isEditing)
+            #expect(!tab.preferences.textViewerSettings.opensForEditing)
             // In place, Esc in Read closes the file: its folder again.
             viewer.textView.cancelOperation(nil)
             #expect(await waitUntil { pane.viewer == nil })
@@ -1022,7 +1023,7 @@ extension ExplorerWindowlessTests {
             #expect(top() > beforePalette)
 
             // Return: Edit, in the source, with the keyboard, at the paragraph the Preview showed at its top, the caret
-            // on its line; the next file still opens in Read.
+            // on its line; the next file opens in Edit too, as with the bar's Edit.
             for _ in 0..<12 { try press(pageDown, pageDown, 121) }
             let preview = viewer.previewView
             let previewString = preview.string as NSString
@@ -1035,7 +1036,7 @@ extension ExplorerWindowlessTests {
             #expect(window.firstResponder === viewer.textView)
             #expect(preview.enclosingScrollView?.isHidden == true)
             #expect(!viewer.scrollView.isHidden)
-            #expect(!tab.preferences.textViewerSettings.opensForEditing)
+            #expect(tab.preferences.textViewerSettings.opensForEditing)
             let source = viewer.textView.string as NSString
             func sourceLine(_ location: Int) -> String {
                 source.substring(with: source.lineRange(for: NSRange(location: location, length: 0)))
@@ -1077,6 +1078,97 @@ extension ExplorerWindowlessTests {
             // Esc in the Preview closes the file, as in Read.
             viewer.previewView.cancelOperation(nil)
             #expect(await waitUntil { pane.viewer == nil })
+        }
+
+        // Source or Preview chosen is the pane's: the next Markdown file opens that way after the Viewer view was
+        // closed, and the app's next pane starts with it. One set as a saved tab had it is that file's alone.
+        @Test func sourceOrPreviewChosenIsThePanesForTheNextMarkdown() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "# One\n\nThe first file.\n".write(
+                to: harness.folder.appending("a1.md"), atomically: true, encoding: .utf8)
+            try "# Two\n\nThe second file.\n".write(
+                to: harness.folder.appending("a2.md"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            let (first, second) = (real(harness, "a1.md"), real(harness, "a2.md"))
+            #expect(await waitUntil { pane.content.listedEntry(at: second) != nil })
+            func open(_ path: String) async throws -> TextViewerController {
+                select(path, in: tab)
+                tab.perform(.viewFile)
+                let viewer = try #require(pane.viewer)
+                #expect(await waitUntil { viewer.path == path && viewer.isText }, "\(shown(viewer))")
+                return viewer
+            }
+            func showsPreview(_ viewer: TextViewerController) -> Bool {
+                viewer.previewView.enclosingScrollView?.isHidden == false && viewer.scrollView.isHidden
+            }
+            func close(_ viewer: TextViewerController) async {
+                viewer.textView.cancelOperation(nil)
+                #expect(await waitUntil { pane.viewer == nil })
+            }
+
+            var viewer = try await open(first)
+            #expect(await waitUntil { showsPreview(viewer) })
+            // Set as a saved tab sets it: this file only, the next stepped to as the pane opens Markdown.
+            viewer.setPreview(false)
+            #expect(!showsPreview(viewer))
+            #expect(tab.preferences.textViewerSettings.opensPreview)
+            tab.stepFile(by: 1)
+            #expect(await waitUntil { viewer.path == second && viewer.isText })
+            #expect(await waitUntil { showsPreview(viewer) })
+            await close(viewer)
+            viewer = try await open(second)
+            #expect(await waitUntil { showsPreview(viewer) })
+
+            // Chosen in the bar: the pane's and the app's from then on.
+            viewer.setPreview(false, chosen: true)
+            #expect(await waitUntil { !tab.preferences.textViewerSettings.opensPreview })
+            #expect(!pane.viewerOpensPreview)
+            await close(viewer)
+            viewer = try await open(first)
+            #expect(!viewer.showsPreview && !showsPreview(viewer))
+            #expect(viewer.textView.string.contains("The first file."))
+            tab.stepFile(by: 1)
+            #expect(await waitUntil { viewer.path == second && viewer.isText })
+            #expect(!showsPreview(viewer))
+
+            viewer.setPreview(true, chosen: true)
+            #expect(await waitUntil { tab.preferences.textViewerSettings.opensPreview })
+            await close(viewer)
+            viewer = try await open(first)
+            #expect(await waitUntil { showsPreview(viewer) })
+        }
+
+        // The bar's Edit, then Esc to Read and Esc again to close: the next file opens in Read, as after Return.
+        @Test func editChosenThenEscToReadOpensTheNextFileInRead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "# One\n\nThe first file.\n".write(
+                to: harness.folder.appending("a1.md"), atomically: true, encoding: .utf8)
+            let tab = try await tabWithFiles(harness)
+            let pane = tab.activePane
+            let notes = real(harness, "a1.md")
+            #expect(await waitUntil { pane.content.listedEntry(at: notes) != nil })
+            for path in [notes, real(harness, "a.swift")] {
+                select(path, in: tab)
+                tab.perform(.viewFile)
+                let viewer = try #require(pane.viewer)
+                #expect(await waitUntil { viewer.path == path && viewer.isText })
+                #expect(!viewer.isEditing, "\(shown(viewer))")
+                viewer.setEditing(true, chosen: true)
+                #expect(await waitUntil { tab.preferences.textViewerSettings.opensForEditing })
+                viewer.textView.cancelOperation(nil)
+                #expect(!viewer.isEditing)
+                #expect(await waitUntil { !tab.preferences.textViewerSettings.opensForEditing })
+                viewer.textView.cancelOperation(nil)
+                #expect(await waitUntil { pane.viewer == nil })
+            }
+            select(notes, in: tab)
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path == notes && viewer.isText })
+            #expect(!viewer.isEditing)
         }
 
         // Long lines wrap: Edit from the Preview starts at a line's start, and each half page from there moves the text

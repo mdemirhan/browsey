@@ -372,15 +372,16 @@ struct AppStateReaderTests {
         #expect(state.preferences?.treeWidth == 300)
     }
 
-    // A pane's Read or Edit and Follow are read back with it; a pane saved before it had them starts at the app's
-    // Read or Edit, with Follow on.
+    // A pane's Read or Edit, Source or Preview and Follow are read back with it; a pane saved before it had them
+    // starts at the app's Read or Edit and Source or Preview, with Follow on.
     @Test func aPanesReadOrEditAndFollowAreReadBack() {
         let state = Self.read(
             """
-            {"preferences": {"textViewerSettings": {"opensForEditing": true}},
+            {"preferences": {"textViewerSettings": {"opensForEditing": true, "opensPreview": false}},
              "windows": [{"id": "window-a",
                           "session": {"openTabs": [{"path": "/Users/demo/a",
-                                                    "viewSizes": {"viewerEditing": false, "viewerFollows": false}},
+                                                    "viewSizes": {"viewerEditing": false, "viewerFollows": false,
+                                                                  "viewerPreview": true}},
                                                    {"path": "/Users/demo/b", "viewSizes": {"iconSizes": {"standard": 96}}},
                                                    {"path": "/Users/demo/c", "viewSizes": {"viewerFollows": "no"}}]}}]}
             """)
@@ -389,6 +390,7 @@ struct AppStateReaderTests {
         #expect(tabs[0].viewSizes?.viewerEditing == false && tabs[0].viewSizes?.viewerFollows == false)
         #expect(tabs[1].viewSizes?.viewerEditing == true && tabs[1].viewSizes?.viewerFollows == true)
         #expect(tabs[2].viewSizes?.viewerFollows == true)
+        #expect(tabs[0].viewSizes?.viewerPreview == true && tabs[1].viewSizes?.viewerPreview == false)
     }
 
     // A pane's picture tools are read back with it, each checked: a tool it doesn't say, or says wrongly, is the

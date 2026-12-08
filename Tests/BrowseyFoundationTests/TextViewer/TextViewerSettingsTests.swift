@@ -22,6 +22,9 @@ import Testing
         #expect(read.lineNumbers)
         #expect(!read.opensForEditing)
         #expect(TextViewerSettings.sanitize(try node(#"{"opensForEditing": true}"#)).opensForEditing)
+        #expect(read.opensPreview)
+        #expect(!TextViewerSettings.sanitize(try node(#"{"opensPreview": false}"#)).opensPreview)
+        #expect(TextViewerSettings.sanitize(try node(#"{"opensPreview": "no"}"#)).opensPreview)
         #expect(TextViewerSettings.sanitize(nil) == .defaults)
     }
 

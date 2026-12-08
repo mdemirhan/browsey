@@ -158,6 +158,7 @@ public enum PreferencesSanitizer {
         sizes.searchRecursive = bool(record, "searchRecursive", sizes.searchRecursive)
         sizes.searchSkipGitFolders = bool(record, "searchSkipGitFolders", sizes.searchSkipGitFolders)
         sizes.viewerEditing = bool(record, "viewerEditing", sizes.viewerEditing)
+        sizes.viewerPreview = bool(record, "viewerPreview", sizes.viewerPreview)
         sizes.viewerFollows = bool(record, "viewerFollows", sizes.viewerFollows)
         if let tools = record["pictureTools"] {
             sizes.pictureTools = PictureToolsShown.sanitize(tools, defaults: sizes.pictureTools)

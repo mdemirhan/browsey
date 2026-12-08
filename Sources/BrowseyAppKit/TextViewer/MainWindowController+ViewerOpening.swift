@@ -222,12 +222,13 @@ extension MainWindowController {
         for followUp in opening.followUps { followUp() }
     }
 
-    /// The Preview of `file`, begun now, where it is Markdown the pane's viewer will show as its Preview: in Read, as the
-    /// pane opens files, with the pane's theme as the window draws it and its size. Nil for any other file; a viewer
+    /// The Preview of `file`, begun now, where it is Markdown the pane's viewer will show as its Preview: in Read and
+    /// as its Preview, as the pane opens files, with the pane's theme as the window draws it and its size. Nil for any
+    /// other file; a viewer
     /// that makes its Preview from anything else after all (Edit chosen meanwhile) makes its own.
     private func previewAhead(of file: ViewerFile, in pane: BrowserPane) -> ViewerPreviewAhead? {
         guard case .text(let text, _, let language, _) = file.content, language.hasPreview,
-            !pane.viewerDefaults.editing, let window
+            !pane.viewerDefaults.editing, pane.viewerOpensPreview, let window
         else { return nil }
         let settings = pane.viewerSettings(preferences)
         let theme = settings.theme(appAppearance: ChromeColors.appearance(of: window.contentView))

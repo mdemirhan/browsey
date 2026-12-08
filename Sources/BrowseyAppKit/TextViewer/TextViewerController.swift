@@ -46,7 +46,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// Counts what the edits are measured against changing: the text read or saved (`savedText`), or edits let go. A
     /// save that finds it changed since it began leaves the edits as they are (`saveEnded`).
     private var textBase = 0
-    /// Markdown shows its preview while reading.
+    /// Markdown shows its preview while reading: as its pane opens Markdown (`opensPreview`), until Source or Preview
+    /// is chosen.
     private(set) var showsPreview = true
     /// The file's place among the folder's files: "3 of 12".
     var position: (index: Int, count: Int)? {
@@ -69,7 +70,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var filmstripApplies: Bool { (filmstripItems?.count ?? 0) > 0 }
     var settings: TextViewerSettings {
         didSet {
-            guard settings != oldValue else { return }
+            // Read or Edit and Source or Preview chosen are what the next file opens to, not the look: the file shown
+            // isn't drawn again for them, which would lose its place.
+            guard settings.look != oldValue.look else { return }
             pictures.settings = settings
             updateFilmstripShown()
             applyLook()
@@ -121,11 +124,25 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var onSettingsChange: (TextViewerSettings) -> Void = { _ in }
     /// Read or Edit chosen by hand: the pane's from then on.
     var onEditingChosen: (Bool) -> Void = { _ in }
+    /// Whether Return (true) or Esc (false) chooses Read or Edit as the bar does. Where the folder's view keeps the
+    /// Viewer's Read or Edit, only to bring it back to the one saved (a choice in the bar taken back), never to mark it
+    /// unsaved; otherwise the file's alone there.
+    var keysChooseEditing: (Bool) -> Bool = { _ in true }
     /// What a file opens to, Edit or Read, where nothing else says: its pane's.
     var opensForEditing: Bool
+    /// Source or Preview chosen by hand: the pane's from then on.
+    var onPreviewChosen: (Bool) -> Void = { _ in }
+    /// What Markdown opens to, its Preview or its source, where nothing else says (a saved tab's file): its pane's.
+    /// Taken up with nothing shown, the next file shows that way.
+    var opensPreview: Bool {
+        didSet { if path == nil { showsPreview = opensPreview } }
+    }
     /// Read or Edit for one file the next time it shows, as a saved tab had it (a pane brought back in the Viewer
     /// view), apart from `opensForEditing`, the pane's own, for the files after it.
     var editingWhenShown: (path: String, editing: Bool)?
+    /// Source or Preview for one Markdown file the next time it shows, as a saved tab had it, apart from
+    /// `opensPreview`, the pane's own, for the files after it.
+    var previewWhenShown: (path: String, preview: Bool)?
     var onOpenInEditor: (String) -> Void = { _ in }
     var onFocusChange: () -> Void = {}
     /// The line, column, language and format, for the pane's bottom bar.
@@ -329,10 +346,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// it has loaded, unless something else took it meanwhile.
     private var keyboardAwaitsQuickLook = false
 
-    /// `opensForEditing`: its pane's Read or Edit.
-    init(settings: TextViewerSettings, opensForEditing: Bool) {
+    /// `opensForEditing`: its pane's Read or Edit; `opensPreview`: its Source or Preview.
+    init(settings: TextViewerSettings, opensForEditing: Bool, opensPreview: Bool = true) {
         self.settings = settings
         self.opensForEditing = opensForEditing
+        self.opensPreview = opensPreview
+        showsPreview = opensPreview
         let storage = NSTextStorage()
         let manager = NSLayoutManager()
         manager.allowsNonContiguousLayout = true
@@ -450,8 +469,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         textView.setAccessibilityIdentifier("textViewer.text")
         textView.onCancel = { [weak self] in self?.cancel() ?? false }
         textView.onTab = { [weak self] in self?.onTab() }
-        // Return and Esc switch for this file only; the Read and Edit switch is what a next file opens in.
-        textView.onEdit = { [weak self] in self?.setEditing(true) }
+        // Return and Esc switch as the bar's Read and Edit does: what the next file opens in too (`keysChooseEditing`).
+        textView.onEdit = { [weak self] in self?.setEditing(true, chosen: self?.keysChooseEditing(true) ?? false) }
         textView.commandForKey = { [weak self] event in self?.commandForKey(event) }
         textView.onFocusChange = { [weak self] in self?.onFocusChange() }
         textView.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
@@ -479,7 +498,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewView.setAccessibilityIdentifier("textViewer.previewText")
         previewView.onCancel = { [weak self] in self?.cancel() ?? false }
         previewView.onTab = { [weak self] in self?.onTab() }
-        previewView.onEdit = { [weak self] in self?.setEditing(true) }
+        previewView.onEdit = { [weak self] in self?.setEditing(true, chosen: self?.keysChooseEditing(true) ?? false) }
         previewView.commandForKey = { [weak self] event in self?.commandForKey(event) }
         previewView.onFocusChange = { [weak self] in self?.onFocusChange() }
         previewView.onLink = { [weak self] link in self?.follow(link: link) }
@@ -1075,7 +1094,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Esc. With the keyboard in the source's find bar it closes the bar only; with text selected in the picture (Live
-    /// Text) or an area drawn on it (Select Area) it clears the selection or the area only. In Edit it goes to Read, keeping the keyboard; in Compare it ends Compare.
+    /// Text) or an area drawn on it (Select Area) it clears the selection or the area only. In Edit it goes to Read,
+    /// keeping the keyboard, and the next file the pane opens opens in Read (`keysChooseEditing`); in Compare it ends
+    /// Compare.
     /// Otherwise, one item shown or several, it leaves the Viewer view for the view before it, the selection kept:
     /// several shown are no level of their own (the owner, 2026-12-05).
     private func cancel() -> Bool {
@@ -1086,7 +1107,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if pictures.isComparing {
             endCompare()
         } else if isEditing {
-            setEditing(false)
+            setEditing(false, chosen: keysChooseEditing(false))
         } else {
             onClose()
         }
@@ -1116,6 +1137,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let savedEditing = once.flatMap { saved in path.flatMap { samePath($0, saved.path) ? saved.editing : nil } }
         // Otherwise the pane's Read or Edit as it is once the file is read: a folder's view arriving meanwhile has its say.
         let chosen = editing ?? savedEditing
+        // Source or Preview the same: a saved file's own once, else the pane's.
+        let previewOnce = previewWhenShown
+        previewWhenShown = nil
+        showsPreview =
+            previewOnce.flatMap { saved in path.flatMap { samePath($0, saved.path) ? saved.preview : nil } }
+            ?? opensPreview
         leaveSeveral()
         forgetFileShown()
         previewAhead = preview
@@ -1231,6 +1258,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         keptMiddle = nil
         documentFitsWidth = true
         editingWhenShown = nil
+        previewWhenShown = nil
         compareWhenShown = nil
         showsNothing = false
         nothingSaysNoSelection = false
@@ -1239,7 +1267,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         knownModified = nil
         headingShown = nil
         pendingHeading = nil
-        showsPreview = true
+        showsPreview = opensPreview
         messageGivenWay = false
         keyboardAwaitsQuickLook = false
         cardIfMade?.dropState = nil
@@ -1838,9 +1866,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     // MARK: Read and Edit
 
-    /// Read or Edit. `chosen`: by the person, so the next file the pane opens opens the same way.
+    /// Read or Edit. `chosen`: by the person (the bar's Read or Edit; Return and Esc from Edit, as
+    /// `keysChooseEditing` says), so the next file the pane opens opens the same way; Edit only where this file can be
+    /// edited.
     func setEditing(_ editing: Bool, focus: Bool = true, chosen: Bool = false) {
-        if chosen {
+        if chosen, !editing || canEdit {
             opensForEditing = editing
             onEditingChosen(editing)
         }
@@ -1860,7 +1890,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         refreshChrome()
     }
 
-    func setPreview(_ preview: Bool) {
+    /// Source or Preview. `chosen`: by the person, so the next Markdown the pane opens opens the same way.
+    func setPreview(_ preview: Bool, chosen: Bool = false) {
+        if chosen {
+            opensPreview = preview
+            onPreviewChosen(preview)
+        }
         showsPreview = preview
         if language.hasPreview && !isEditing { showKeepingPlace(preview ? .preview : .text) }
         refreshChrome()
@@ -2248,7 +2283,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .save: save()
         case .revert: revertToSaved()
         case .editing(let editing): setEditing(editing, chosen: true)
-        case .preview(let preview): setPreview(preview)
+        case .preview(let preview): setPreview(preview, chosen: true)
         case .language(let id): setLanguage(id)
         case .find: showFind()
         case .openInEditor: if let path { onOpenInEditor(path) }
