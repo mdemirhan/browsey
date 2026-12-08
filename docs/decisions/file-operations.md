@@ -307,6 +307,8 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     a name whose extension says image never is.
   - **The copy asked for last, in any tab or window, is the one that lands, and never over what was copied meanwhile** (made on the owner's behalf while they were away, 2026-12-08; the order was each tab's before, so an earlier copy in one tab could land over a later one asked for in another).
     A copy read from a slow disk while another tab's copy landed, or while something was copied in another app, writes nothing: its "Copying…" ends, and nothing is said, as Copy Area does.
+    What Browsey writes of its list of files is no copy made meanwhile when it was asked for before (a large Copy still being written, Put Back, Copy Again, an Add) or only tidies the list (a cut moved, an item taken off): the copy lands after it, in turn with Browsey's writes, as before it a Copy of 150,000 items still being written, or a cut's move ending, made it land nothing (2026-12-08).
+    A Copy, Cut, Add, Put Back or Copy Again for Other Apps in Browsey, or another copy of contents, asked for after it is, and stays: a copy still waiting its turn behind Browsey's writes then lands nothing.
 
 ## Share and Convert Images
 

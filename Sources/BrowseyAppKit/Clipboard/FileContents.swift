@@ -4,7 +4,7 @@ import ImageIO
 import UniformTypeIdentifiers
 
 /// A file's image or text, read for Copy Contents, and how it goes on the system's clipboard.
-enum FileContents: Equatable {
+enum FileContents: Equatable, Sendable {
     /// The file's bytes as they are, under the type ImageIO found them to be, and a PNG copy where one is needed.
     case image(type: String, data: Data, png: Data?)
     /// The text, and the file itself when it is RTF, which keeps its styles.
@@ -222,9 +222,8 @@ enum FileContents: Equatable {
     }
 
     /// Puts it on `pasteboard` as one item, its richest type first; `concealed` marks it as private, as password
-    /// managers mark what they copy. False when the pasteboard refused it.
-    @MainActor
-    func write(to pasteboard: NSPasteboard, concealed: Bool) -> Bool {
+    /// managers mark what they copy. Off the main thread too, the clipboard opened by its name there.
+    nonisolated func write(to pasteboard: NSPasteboard, concealed: Bool) -> PasteboardWrite {
         let item = NSPasteboardItem()
         switch self {
         case .image(let type, let data, let png):
@@ -235,7 +234,19 @@ enum FileContents: Equatable {
             item.setString(string, forType: .string)
         }
         if concealed { item.setData(Data(), forType: NSPasteboard.PasteboardType(PasteAsFile.concealedType)) }
-        pasteboard.clearContents()
-        return pasteboard.writeObjects([item])
+        let emptied = pasteboard.clearContents()
+        let wrote = pasteboard.writeObjects([item])
+        guard pasteboard.changeCount == emptied else { return .overtaken }
+        return wrote ? .written(changeCount: emptied) : .refused
     }
+}
+
+/// What came of writing on the system's clipboard.
+enum PasteboardWrite: Equatable, Sendable {
+    /// It holds what was written, at this change count.
+    case written(changeCount: Int)
+    /// Something else was copied as it was written, and is what it holds.
+    case overtaken
+    /// The clipboard refused it.
+    case refused
 }

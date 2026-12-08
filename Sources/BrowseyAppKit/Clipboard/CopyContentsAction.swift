@@ -29,6 +29,11 @@ final class CopyContentsAction {
     }
     /// How long a read runs before "Copying…" is shown.
     var slowDelay: Duration = .milliseconds(500)
+    /// Browsey's list of files as it is written on the system's clipboard (`SharedClipboard.system`); nil where there
+    /// is none. Where it is written on the clipboard copied onto, as in the live app, a copy lands in turn with its
+    /// writes, and neither those asked for before the copy nor a tidy-up of the list counts as something copied
+    /// meanwhile.
+    var listClipboard: () -> SystemFileClipboard? = { nil }
 
     /// The copies asked for onto each clipboard, by its name, from every tab and window: one that finds a later one
     /// asked for drops what it read, so the copy asked for last lands whichever is read first.
@@ -72,7 +77,7 @@ final class CopyContentsAction {
         Self.copyingIn[board]?.copier?.endCopyingToast()
         endCopyingToast()
         // What was copied last when this was asked: anything copied since, here or in another app, isn't written over.
-        let copiedAt = pasteboard().changeCount
+        var asked = askedAt()
         let name = NodePath.basename(shownPath)
         // An alias copies what its original holds, as a symbolic link does.
         guard let path = await aliasOriginal(shownPath) else {
@@ -100,31 +105,91 @@ final class CopyContentsAction {
             Self.copyingIn[board] = WeakCopier(self)
         }
         let result = await read(path, guess)
-        slow.cancel()
-        endCopyingToast(of: mine)
+        // "Copying…" stays until the copy lands or is dropped, as it may wait for Browsey's writes of its list.
+        let doneCopying = {
+            slow.cancel()
+            self.endCopyingToast(of: mine)
+        }
+        defer { doneCopying() }
         // A later copy took over, in this tab or another: what it reads is what lands.
         guard isLatest() else { return false }
-        // Something else was copied while it was read: that stays, and nothing is said, as for a later copy.
-        guard pasteboard().changeCount == copiedAt else { return false }
-        // Asked once the file is read, and only of text, the only kind copied as a secret: a Keynote document
-        // (".key") or a picture named like a key is copied without a question.
-        if concealed, case .success(let contents) = result, contents.kind == .text {
-            guard await confirm(Self.secretQuestion(name), window()), isLatest() else { return false }
-        }
+        let contents: FileContents
         switch result {
-        case .success(let contents):
-            // Only text is marked as private: an image found in a file named like a key is no secret.
-            guard contents.write(to: pasteboard(), concealed: concealed && contents.kind == .text) else {
-                notices.show(
-                    title: CopyContents.failureTitle(contents.kind), message: CopyContents.pasteboardMessage,
-                    in: window())
-                return false
-            }
-            if announce { toasts()?.push(.success, title: CopyContents.copiedTitle(contents.kind), message: name) }
-            return true
+        case .success(let read):
+            contents = read
         case .failure(let failure):
+            // Something else was copied while it was read: that stays, and nothing is said, as for a later copy.
+            guard await nothingCopied(since: asked), isLatest() else { return false }
+            doneCopying()
             report(failure, name: name, guess: guess)
             return false
+        }
+        // Asked once the file is read, and only of text, the only kind copied as a secret: a Keynote document
+        // (".key") or a picture named like a key is copied without a question. Only text is marked as private: an
+        // image found in a file named like a key is no secret.
+        let secret = concealed && contents.kind == .text
+        if secret {
+            guard await nothingCopied(since: asked), isLatest() else { return false }
+            doneCopying()
+            guard await confirm(Self.secretQuestion(name), window()), isLatest() else { return false }
+            // Copy is asked for again in the answer: what was copied while the question was up stays under it.
+            asked = askedAt()
+        }
+        let landing = await land(contents, concealed: secret, since: asked)
+        doneCopying()
+        switch landing {
+        case .landed:
+            if announce { toasts()?.push(.success, title: CopyContents.copiedTitle(contents.kind), message: name) }
+            return true
+        case .overtaken:
+            // Something else was copied, or another copy of contents asked for, before it landed: that stays, and
+            // nothing is said.
+            return false
+        case .refused:
+            notices.show(
+                title: CopyContents.failureTitle(contents.kind), message: CopyContents.pasteboardMessage,
+                in: window())
+            return false
+        }
+    }
+
+    /// The clipboard as a copy is asked for: marked by the writer of Browsey's list where the list goes on the same
+    /// clipboard, so its writes are told from a copy; else by its change count alone.
+    private enum AskedAt {
+        case withList(SystemFileClipboard, SystemFileClipboard.ContentsMark)
+        case alone(NSPasteboard, changeCount: Int)
+    }
+
+    private func askedAt() -> AskedAt {
+        let board = pasteboard()
+        if let list = listClipboard(), list.pasteboard.name == board.name {
+            return .withList(list, list.markContents())
+        }
+        return .alone(board, changeCount: board.changeCount)
+    }
+
+    /// Nothing was copied since the copy was asked for, in Browsey or another app.
+    private func nothingCopied(since asked: AskedAt) async -> Bool {
+        switch asked {
+        case .withList(let list, let mark): await list.nothingCopied(since: mark)
+        case .alone(let board, let changeCount): board.changeCount == changeCount
+        }
+    }
+
+    /// Puts `contents` on the clipboard, unless something was copied since the copy was asked for.
+    private func land(_ contents: FileContents, concealed: Bool, since asked: AskedAt) async
+        -> SystemFileClipboard.ContentsLanding
+    {
+        switch asked {
+        case .withList(let list, let mark):
+            return await list.land(since: mark) { contents.write(to: $0, concealed: concealed) }
+        case .alone(let board, let changeCount):
+            guard board.changeCount == changeCount else { return .overtaken }
+            switch contents.write(to: board, concealed: concealed) {
+            case .written: return .landed
+            case .overtaken: return .overtaken
+            case .refused: return .refused
+            }
         }
     }
 

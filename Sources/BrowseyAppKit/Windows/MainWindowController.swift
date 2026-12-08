@@ -349,9 +349,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The system's clipboard, which Paste as File writes from.
     let systemClipboard = SystemClipboard()
     /// Copy Contents, onto the clipboard Paste as File reads.
-    lazy var contentsCopier = CopyContentsAction(
-        pasteboard: { [unowned self] in systemClipboard.pasteboard }, window: { [unowned self] in window },
-        toasts: { [unowned self] in notifications?.toasts })
+    lazy var contentsCopier: CopyContentsAction = {
+        let copier = CopyContentsAction(
+            pasteboard: { [unowned self] in systemClipboard.pasteboard }, window: { [unowned self] in window },
+            toasts: { [unowned self] in notifications?.toasts })
+        copier.listClipboard = { [unowned self] in services.clipboard.system }
+        return copier
+    }()
     /// The right-click menus of the tab. Their file operations go to the write coordinator (WriteOperations/),
     /// Copy, Cut and Paste through the clipboard.
     lazy var contextMenus: ContextMenuCoordinator = {

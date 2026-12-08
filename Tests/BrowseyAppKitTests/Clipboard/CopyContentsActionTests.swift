@@ -323,6 +323,11 @@ import os
 
     // MARK: The clipboard
 
+    /// The clipboard holds what was written.
+    static func wrote(_ write: PasteboardWrite) -> Bool {
+        if case .written = write { true } else { false }
+    }
+
     static func privateBoard() -> NSPasteboard {
         NSPasteboard(name: NSPasteboard.Name("browsey-test-\(UUID().uuidString)"))
     }
@@ -332,7 +337,7 @@ import os
         defer { board.releaseGlobally() }
         let heic = Data([1, 2, 3])
         let contents = FileContents.image(type: "public.heic", data: heic, png: Data([4, 5]))
-        #expect(contents.write(to: board, concealed: false))
+        #expect(Self.wrote(contents.write(to: board, concealed: false)))
         let types = board.types?.map(\.rawValue) ?? []
         #expect(Array(types.prefix(2)) == ["public.heic", "public.png"])
         #expect(board.data(forType: NSPasteboard.PasteboardType("public.heic")) == heic)
@@ -342,11 +347,11 @@ import os
     @Test func textGoesOnAsPlainTextAndAnRTFFileAsItsStylesToo() {
         let board = Self.privateBoard()
         defer { board.releaseGlobally() }
-        #expect(FileContents.text("hello", rtf: nil).write(to: board, concealed: false))
+        #expect(Self.wrote(FileContents.text("hello", rtf: nil).write(to: board, concealed: false)))
         #expect(board.string(forType: .string) == "hello")
         #expect(board.data(forType: .rtf) == nil)
         let rtf = Data("{\\rtf1 hi}".utf8)
-        #expect(FileContents.text("hi", rtf: rtf).write(to: board, concealed: false))
+        #expect(Self.wrote(FileContents.text("hi", rtf: rtf).write(to: board, concealed: false)))
         #expect(board.data(forType: .rtf) == rtf && board.string(forType: .string) == "hi")
         #expect(SystemClipboard(board).choice == .text)
     }
@@ -354,9 +359,9 @@ import os
     @Test func aSecretIsMarkedAsPrivateOnTheClipboard() {
         let board = Self.privateBoard()
         defer { board.releaseGlobally() }
-        #expect(FileContents.text("KEY=1", rtf: nil).write(to: board, concealed: true))
+        #expect(Self.wrote(FileContents.text("KEY=1", rtf: nil).write(to: board, concealed: true)))
         #expect(PasteAsFile.isConcealed(types: board.types?.map(\.rawValue) ?? []))
-        #expect(FileContents.text("plain", rtf: nil).write(to: board, concealed: false))
+        #expect(Self.wrote(FileContents.text("plain", rtf: nil).write(to: board, concealed: false)))
         #expect(!PasteAsFile.isConcealed(types: board.types?.map(\.rawValue) ?? []))
     }
 
