@@ -1255,6 +1255,30 @@ private func request(
         await idle(queue)
     }
 
+    // Thousands of previews wanted now, asked for at once while others wait ahead of need, cost the main thread little
+    // each too: each goes into the queue before those ahead without the queue being gone through for it (3,000 held the
+    // main thread for a quarter of a second).
+    @Test func thousandsWantedNowAtOnceCostLittleEach() async {
+        let provider = ScriptedProvider()
+        let queue = ThumbnailLoadQueue(maxConcurrent: ThumbnailLoadQueue.iconLoads)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
+        let listing = Listing()
+        let ahead = (0..<100).map { store.prefetch(path: "/ahead/\($0).png", kind: .file, size: 64, listing: listing) }
+        let paths = (0..<3000).map { "/now/\($0).png" }
+        let (handles, seconds) = CPUTime.measureThread {
+            paths.map { store.load(path: $0, kind: .file, size: 64, listing: listing) { _ in } }
+        }
+        #expect(seconds < 0.1, "3,000 previews wanted now took \(seconds) s of the main thread")
+        // Those ahead that hadn't started still wait behind every one wanted now.
+        #expect(queue.queuedAheadCount == 100 - (ThumbnailLoadQueue.iconLoads - 1))
+        #expect(queue.queuedCount == 3000 - 1 + queue.queuedAheadCount)
+        for handle in ahead + handles { handle.cancel() }
+        #expect(queue.queuedCount == 0 && queue.queuedAheadCount == 0)
+        await pollUntil { provider.calls.count == ThumbnailLoadQueue.iconLoads }
+        provider.release(ThumbnailResponse(version: "1", unchanged: false, picture: nil))
+        await idle(queue)
+    }
+
     // Loads taken back before they started are forgotten in time: once more than 500 files have loads listed, the
     // files of those taken back are no longer said to have been asked for, and those of the loads under way still are.
     @Test func loadsTakenBackBeforeStartingAreForgotten() async {

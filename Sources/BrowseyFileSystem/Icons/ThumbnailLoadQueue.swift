@@ -23,7 +23,12 @@ public final class ThumbnailLoadQueue {
     }
 
     private let maxConcurrent: Int
+    /// The jobs waiting their turn: those wanted now first, then those asked for ahead of need.
     private var queued: [Job] = []
+    /// How many of those are asked for ahead of need: they are the last ones, so a job wanted now goes in before them
+    /// at once, rather than after a look through the queue, which hundreds of previews asked for at once would pay for
+    /// in proportion to their square.
+    private var aheadQueued = 0
     private var active = 0
     private var nextID = 0
     /// The jobs started, by their numbers.
@@ -36,7 +41,7 @@ public final class ThumbnailLoadQueue {
     public var activeCount: Int { active }
     public var queuedCount: Int { queued.count }
     /// How many of those queued were asked for ahead of need.
-    public var queuedAheadCount: Int { queued.count(where: \.isAhead) }
+    public var queuedAheadCount: Int { aheadQueued }
 
     /// Queues `work`; the handle takes it out of the queue again if it has not started yet, and tells it to stop if it
     /// has.
@@ -56,6 +61,7 @@ public final class ThumbnailLoadQueue {
         let job = Job(id: nextID, isAhead: ahead, work: work)
         if ahead {
             queued.append(job)
+            aheadQueued += 1
         } else {
             queued.insert(job, at: firstAhead)
         }
@@ -67,7 +73,7 @@ public final class ThumbnailLoadQueue {
     @discardableResult
     func remove(_ id: Int) -> Bool {
         guard let index = queued.firstIndex(where: { $0.id == id }) else { return false }
-        queued.remove(at: index)
+        if queued.remove(at: index).isAhead { aheadQueued -= 1 }
         return true
     }
 
@@ -104,15 +110,17 @@ public final class ThumbnailLoadQueue {
         guard let index = queued.firstIndex(where: { $0.id == id }), queued[index].isAhead else { return }
         var job = queued.remove(at: index)
         job.isAhead = false
+        aheadQueued -= 1
         queued.insert(job, at: firstAhead)
     }
 
     private var firstAhead: Int {
-        queued.firstIndex { $0.isAhead } ?? queued.count
+        queued.count - aheadQueued
     }
 
     public func removeAll() {
         queued.removeAll()
+        aheadQueued = 0
     }
 
     /// Those asked for ahead of need leave one load free for a preview wanted now, which then starts at once.
@@ -121,6 +129,7 @@ public final class ThumbnailLoadQueue {
             !next.isAhead || active < max(1, maxConcurrent - 1)
         {
             let job = queued.removeFirst()
+            if job.isAhead { aheadQueued -= 1 }
             active += 1
             running[job.id] = Task { [weak self] in
                 await job.work()
