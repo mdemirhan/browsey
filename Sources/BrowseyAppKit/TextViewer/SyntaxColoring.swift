@@ -199,13 +199,8 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
             }
         }
         lineStarts.replaceSubrange((first + 1)..<tailIndex, with: inserted)
-        if !states.isEmpty {
-            states.replaceSubrange(
-                (first + 1)..<min(tailIndex, states.count),
-                with: repeatElement(LexState.normal, count: insertedLines))
-            relex(from: first, through: first + insertedLines, text: text)
-        }
-        // Lines after the edit moved: what was colored is colored again where it now is.
+        // Lines after the edit moved: what was colored is known colored where it now is, before the lines lexed anew
+        // are taken out of it by their numbers now.
         let lineDelta = insertedLines - removedLines
         var shifted = IndexSet(colored.filter { $0 < first })
         if lineDelta == 0 {
@@ -214,6 +209,12 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
             for index in colored where index > first + removedLines { shifted.insert(index + lineDelta) }
         }
         colored = shifted
+        if !states.isEmpty {
+            states.replaceSubrange(
+                (first + 1)..<min(tailIndex, states.count),
+                with: repeatElement(LexState.normal, count: insertedLines))
+            relex(from: first, through: first + insertedLines, text: text)
+        }
         onLinesChanged()
         colorVisible()
     }

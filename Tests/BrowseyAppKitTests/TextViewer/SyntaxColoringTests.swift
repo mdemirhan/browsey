@@ -77,6 +77,98 @@ struct SyntaxColoringTests {
         }
     }
 
+    /// `text`, colored, its view as tall as the text laid out whole, the lines at its top colored as in view.
+    private func laidOut(_ text: String) throws -> (NSTextView, SyntaxColoring) {
+        let (view, coloring) = colored(text)
+        view.isVerticallyResizable = true
+        view.maxSize = NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude)
+        try #require(view.layoutManager).ensureLayout(for: try #require(view.textContainer))
+        view.sizeToFit()
+        coloring.recolorAll()
+        return (view, coloring)
+    }
+
+    /// `view` scrolled to put `line` at its top, laid out whole first: the lines that come into view are colored, as
+    /// a scroll colors them.
+    private func scroll(_ view: NSTextView, _ coloring: SyntaxColoring, toLine line: Int) throws {
+        let manager = try #require(view.layoutManager)
+        manager.ensureLayout(for: try #require(view.textContainer))
+        view.sizeToFit()
+        let glyph = manager.glyphIndexForCharacter(at: coloring.lineStarts[line])
+        let top = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY
+        let clip = try #require(view.enclosingScrollView?.contentView)
+        clip.scroll(to: NSPoint(x: 0, y: top))
+        try #require(view.visibleRect.minY == top, "scrolled")
+    }
+
+    /// Scrolled to `line`, the lines in and around the view have the colors of the same text colored anew there, by
+    /// character.
+    private func colorsAreThoseOfTheTextAnew(
+        _ view: NSTextView, _ coloring: SyntaxColoring, atLine line: Int
+    ) throws -> Bool {
+        try scroll(view, coloring, toLine: line)
+        let (fresh, freshColoring) = try laidOut(view.string)
+        try scroll(fresh, freshColoring, toLine: line)
+        let manager = try #require(fresh.layoutManager)
+        let around = fresh.visibleRect.insetBy(dx: 0, dy: -fresh.visibleRect.height / 2)
+        let glyphs = manager.glyphRange(forBoundingRect: around, in: try #require(fresh.textContainer))
+        let characters = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        let length = (fresh.string as NSString).length
+        let lines = freshColoring.line(at: characters.location)...freshColoring.line(at: NSMaxRange(characters))
+        for line in lines {
+            let range = freshColoring.lineRange(line, length: length)
+            for location in range.location..<NSMaxRange(range) {
+                let shown =
+                    view.layoutManager?.temporaryAttribute(
+                        .foregroundColor, atCharacterIndex: location, effectiveRange: nil) as? NSColor
+                let anew =
+                    manager.temporaryAttribute(
+                        .foregroundColor, atCharacterIndex: location, effectiveRange: nil) as? NSColor
+                if shown != anew {
+                    let at = "line \(line), character \(location - range.location)"
+                    Issue.record("\(at): \(String(describing: shown)), anew \(String(describing: anew))")
+                    return false
+                }
+            }
+        }
+        return true
+    }
+
+    /// 60 lines of code, a comment of four lines, 16 of code, a line that ends a comment, and 60 of code.
+    private let commentedCode: String = {
+        let code = { (name: String, count: Int) in (0..<count).map { "let \(name)\($0) = \"text\"" } }
+        let lines = code("a", 60) + ["/* a comment", "inside", "inside", "*/"] + code("b", 16) + ["*/"] + code("c", 60)
+        return lines.joined(separator: "\n")
+    }()
+
+    // An edit out of view takes two lines away and the end of a comment with them: the lines after it, lexed anew
+    // until a line starts as it did, are in the comment now, and once in view they are colored as comment, the last
+    // two of them (the line before the next "*/" and that line) too.
+    @Test func deletingLinesWithTheEndOfACommentColorsTheLinesAfterAnew() throws {
+        let (view, coloring) = try laidOut(commentedCode)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring, atLine: 70))
+        // Colored in view before the edit, as they were shown: the edit is made with the view back at the top.
+        try scroll(view, coloring, toLine: 0)
+        let storage = try #require(view.textStorage)
+        let start = (storage.string as NSString).range(of: "inside\ninside").location + 7
+        storage.replaceCharacters(in: NSRange(location: start, length: ("inside\n*/\n" as NSString).length), with: "")
+        #expect(coloring.lineStarts.count == 141 - 2)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring, atLine: 70))
+    }
+
+    // An edit out of view adds two lines and opens a comment: the lines after it, in the comment now until the next
+    // "*/", are colored as comment once in view.
+    @Test func insertingLinesThatOpenACommentColorsTheLinesAfterAnew() throws {
+        let (view, coloring) = try laidOut(commentedCode)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring, atLine: 70))
+        try scroll(view, coloring, toLine: 0)
+        let storage = try #require(view.textStorage)
+        let start = (storage.string as NSString).range(of: "let b2 ").location
+        storage.replaceCharacters(in: NSRange(location: start, length: 0), with: "let x = 1\n/* opened\n")
+        #expect(coloring.lineStarts.count == 141 + 2)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring, atLine: 70))
+    }
+
     // The lines worked out with the read are taken as they are; ones that can't be the text's are worked out anew.
     @Test func linesGivenWithTheTextAreTakenUnlessTheyCantBeIts() {
         let (view, coloring) = colored("one\ntwo\nthree")
