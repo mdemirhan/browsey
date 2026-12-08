@@ -27,6 +27,24 @@ final class SidebarFolderIcons {
             return nil
         }
     }
+
+    /// Posted, with the icons as its object, once a Refresh dropped the icons of links the tree had: its rows ask
+    /// for them again.
+    static let linksForgotten = Notification.Name("SidebarFolderIcons.linksForgotten")
+
+    /// A Refresh draws a symbolic link's icon again, as it is drawn from its original, whose tag may have changed
+    /// elsewhere (`FileIconStore.forget`): the tree's own icons of those links go too, and the tree draws them again.
+    /// Nothing is posted when the tree had none of them.
+    func forgetLinks(_ paths: [String]) {
+        var forgotten = false
+        for path in paths {
+            let request = IconRequest(entry: IconEntry(path: path, kind: .symlinkDirectory))
+            guard case .image = store.lookup(request) else { continue }
+            store.forget(request)
+            forgotten = true
+        }
+        if forgotten { NotificationCenter.default.post(name: Self.linksForgotten, object: self) }
+    }
 }
 
 /// A flipped view that is not hit by the mouse, for the parts of a row that only draw.

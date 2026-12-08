@@ -220,7 +220,16 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         NotificationCenter.default.addObserver(
             self, selector: #selector(accentDrawnIconsDropped(_:)), name: FileIconStore.accentDrawnIconsDropped,
             object: nil)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(linkIconsForgotten), name: SidebarFolderIcons.linksForgotten,
+            object: SidebarFolderIcons.shared)
         refresh()
+    }
+
+    /// A Refresh dropped the icons of links the tree shows: the rows ask for them again.
+    @objc private func linkIconsForgotten() {
+        guard isViewLoaded else { return }
+        tree.reloadAll()
     }
 
     /// The folders' icons were dropped as System Settings' colors changed: the rows ask for them again.

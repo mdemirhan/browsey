@@ -74,6 +74,35 @@ struct ViewerTablePreviewTests {
         #expect(cell.text.string == ViewerTablePreview.oneLine(view.table!.rows[row + 1][now.first! - 1]))
     }
 
+    // Find draws its marks again in the columns in view only, yet a match in a column far to the side is marked once
+    // the step to it brings it into view, and the one left behind loses its mark of the match shown.
+    @Test func aMatchInAColumnOutOfViewIsMarkedOnceItComesIntoView() async throws {
+        let columns = 150
+        let body = (0..<40).map { row in
+            (0..<columns).map { column in (row, column) == (1, 2) || (row, column) == (3, 120) ? "needle" : "x" }
+        }
+        let text = ([(0..<columns).map { "Column \($0)" }] + body).map { $0.joined(separator: ",") }
+            .joined(separator: "\n")
+        let (view, window) = shown(try #require(DelimitedText.parse(text)))
+        defer { window.close() }
+        let tableView = view.tableView
+        func mark(row: Int, field: Int) -> NSColor? {
+            (tableView.view(atColumn: field + 1, row: row, makeIfNecessary: false) as? PreviewCell)?.mark
+        }
+        #expect(!tableView.columnIndexes(in: tableView.visibleRect).contains(121))
+
+        view.find.find("needle")
+        #expect(await waitUntil { view.find.shown == ViewerTablePreview.Cell(row: 1, column: 2) })
+        view.layoutSubtreeIfNeeded()
+        #expect(mark(row: 1, field: 2) == FindColors.shown)
+
+        view.find.stepMatch(forward: true)
+        view.layoutSubtreeIfNeeded()
+        #expect(tableView.columnIndexes(in: tableView.visibleRect).contains(121))
+        #expect(mark(row: 3, field: 120) == FindColors.shown)
+        if let left = mark(row: 1, field: 2) { #expect(left == FindColors.all) }
+    }
+
     // A smaller text size fits more columns: those that come into view have their cells, not only those in view
     // before. Shown again with fewer rows while scrolled right and down (the source edited), it reads only rows there
     // are: the columns, taken out and made again, moved the table's place, which once asked for the rows before.

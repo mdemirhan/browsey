@@ -13,7 +13,8 @@ import WebKit
 /// - A rule list blocks every load that isn't the app's (`http`, `https`, `ws`, `ftp`, a `file` address), and each page
 ///   says so to the web view again in its content security policy, with DNS prefetching off: a picture on the web would
 ///   tell whoever serves it that the file was read, as in Markdown's Preview.
-/// - The page's scripts don't run; the app's own find (`QuickLookPageScript`) does, in a world the page can't reach.
+/// - The page's scripts don't run; the app's own find (`QuickLookPageScript`) does, in the page's world, where no
+///   script of the page's can meet it as none runs. The app's scrolling and zoom run in a world of their own.
 /// - A link clicked is the viewer's, as in Markdown's Preview: a file opens in the app, a web page in the browser.
 ///   Nothing else leaves the page: a form, a page that sends itself elsewhere, a frame's own navigation.
 /// - Nothing is kept between pages: no cookies, no storage, no cache on disk.
@@ -469,9 +470,12 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
         task.didFinish()
     }
 
-    /// A file a page names, and its type; nil for one that isn't there, a folder, or one past `resourceLimit`. A link
-    /// is read as its original.
+    /// A file a page names, and its type; nil for one that isn't there, a folder, one past `resourceLimit`, or one in
+    /// iCloud only, which a page naming it doesn't bring down, as a sidecar beside a picture doesn't. A link is read as
+    /// its original.
     nonisolated static func read(_ path: String) -> (Data, String)? {
+        var info = stat()
+        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let url = DiskPath(path).url(isDirectory: false).resolvingSymlinksInPath()
         guard let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .fileSizeKey]),
             values.isRegularFile == true, (values.fileSize ?? 0) <= resourceLimit,

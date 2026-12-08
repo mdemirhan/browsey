@@ -333,12 +333,17 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
         if index >= 0 { tableView.scrollColumnToVisible(index) }
     }
 
+    /// The rows in view drawn again with their marks, in the columns in view only: the others have no cells, and are
+    /// made with their marks as they come into view (`columnsInViewMayHaveChanged`). With VoiceOver on, every column
+    /// has its cells (`isInView`), so all are drawn again.
     private func repaint() {
         let rows = tableView.rows(in: tableView.visibleRect)
         guard rows.length > 0 else { return }
+        let columns =
+            NSWorkspace.shared.isVoiceOverEnabled
+            ? IndexSet(integersIn: 0..<tableView.numberOfColumns) : tableView.columnIndexes(in: tableView.visibleRect)
         tableView.reloadData(
-            forRowIndexes: IndexSet(integersIn: rows.location..<NSMaxRange(rows)),
-            columnIndexes: IndexSet(integersIn: 0..<tableView.numberOfColumns))
+            forRowIndexes: IndexSet(integersIn: rows.location..<NSMaxRange(rows)), columnIndexes: columns)
     }
 
     /// The rows selected, as tab-separated text, on the clipboard; false with none.

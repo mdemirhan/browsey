@@ -758,6 +758,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 ($0.hasCustomIcon == true || $0.isSymlink) && changedSet?.contains(DiskPath($0.path)) != false
             } : []
         for entry in customIconsChanged { iconStore?.forget(IconRequest(entry: entry.iconEntry)) }
+        // The folder tree keeps icons of its own: those of the links go as well.
+        SidebarFolderIcons.shared.forgetLinks(customIconsChanged.lazy.filter(\.isSymlink).map(\.path))
         let customIconPaths = Set(customIconsChanged.lazy.map { DiskPath($0.path) })
         let previousPaths = entryPaths
         let previousKeys = entryKeys
