@@ -14,7 +14,8 @@ one name each for ⌘I (Get Info), Edit in Text Editor, disk, results, Trash and
 and the patterns (curly apostrophes and quotes, "operation", Stop rather than cancelled, "can't").
 **Left:** raw system error text (rows 1–5 of the first table) and the rest of the rows below.
 **Done (2026-12-08), a second pass read against the code and measured in its controls:** most rows below that are plain replacements, among them the Quick Reference's words for itself and its lines, Reopen previous windows and tabs, Move To…, the failure titles as "Couldn’t …", the paste conflict's "after this started", Duplicate's own words, plurals in Convert Images, Batch Rename and the Views window, curly apostrophes, the menu-path separators, key hints, and the owner's renames (Neutral Gray, Zoom and Rotate, "unsaved changes", Save making a new file).
-**Done (2026-12-09), raw system error text:** the folder error card and the folder tree say why in words, naming the folder alone (EACCES, EPERM with where to allow it, gone, not a folder, else "couldn’t be read" and the system's sentence);
+**Done (2026-12-09), raw system error text:** the folder error card and the folder tree say why in words, naming the folder alone (EACCES, EPERM with where to allow it, "can’t be found", not a folder, else "couldn’t be read" and the system's sentence);
+EPERM names Full Disk Access beside Files & Folders, as `~/Library/Mail`, Safari and Messages are allowed only there, and a folder not found says "“x” can’t be found." rather than "is no longer there", as Go To shows it for a path mistyped too (the owner, 2026-12-09);
 folder sizes say "The folder is no longer there." / "You don’t have permission to read this folder." / "The size couldn’t be calculated." and the system's sentence;
 a failed search says "Couldn’t search “name”." and why;
 an unmapped copy, move or rename error shows the system's sentence alone;

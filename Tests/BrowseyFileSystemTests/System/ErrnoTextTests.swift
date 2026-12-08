@@ -132,8 +132,8 @@ import Testing
         #expect(
             ExplorerError.system(code: EPERM, path: path).message
                 == "Browsey isn’t allowed to open “Desktop”. Allow it in System Settings → Privacy & Security → "
-                + "Files & Folders.")
-        #expect(ExplorerError.system(code: ENOENT, path: path, call: "stat").message == "“Desktop” is no longer there.")
+                + "Files & Folders or Full Disk Access.")
+        #expect(ExplorerError.system(code: ENOENT, path: path, call: "stat").message == "“Desktop” can’t be found.")
         #expect(ExplorerError.system(code: ENOTDIR, path: path).message == "“Desktop” isn’t a folder.")
         #expect(ExplorerError.notADirectory(path + "/a.txt").message == "“a.txt” isn’t a folder.")
         #expect(

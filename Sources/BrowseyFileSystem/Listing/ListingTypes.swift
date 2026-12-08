@@ -242,8 +242,9 @@ public enum ExplorerError: Error, Equatable, CustomStringConvertible, Sendable {
         case EACCES: "You don\u{2019}t have permission to open \(name)."
         case EPERM:
             "Browsey isn\u{2019}t allowed to open \(name). Allow it in System Settings \u{2192} Privacy & Security "
-                + "\u{2192} Files & Folders."
-        case ENOENT: "\(name) is no longer there."
+                + "\u{2192} Files & Folders or Full Disk Access."
+        // Said of a folder gone and of a path mistyped in Go To alike.
+        case ENOENT: "\(name) can\u{2019}t be found."
         case ENOTDIR: "\(name) isn\u{2019}t a folder."
         default: "\(name) couldn\u{2019}t be read.\(Errno.namedSentence(of: code))"
         }
