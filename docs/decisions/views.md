@@ -680,6 +680,27 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **A text's encoding is told from its bytes**: a byte-order mark names it; without one, UTF-8; a file UTF-8 can't read anywhere, with no zero byte, is Windows Latin 1, written back so on Save (the owner, 2026-12-07).
     Before, only the first 8 KB were looked at, so a file whose byte UTF-8 can't read came later opened in Quick Look, read only; now it opens as text, to read and edit.
     The cost, accepted: a legacy file in another single-byte encoding (Cyrillic, Greek, Central European) shows its letters wrong instead of in Quick Look, as one whose odd byte came first already did.
+  - **Typing in Edit keeps the line's indent and carries a list on, as a code or notes editor does** (the owner, 2026-12-08: the editor was "a bit too raw"; chosen from a list of what editors do, without a setting, as editors that do this rarely have one).
+    Return keeps the indent before the caret;
+    on a line of only its indent it leaves that line empty, as Xcode and VS Code do, rather than with spaces at its end (decided while building it, after a review).
+    In Markdown, Plain Text, reStructuredText, AsciiDoc, Org and Typst it carries a list on: `-`, `*`, `+`, `•`, `1.` and `1)` counting up (`01.` going on as `02.`), AsciiDoc's `**` and `.`, and a task's `[x]` going on as `[ ]`.
+    In Markdown and Plain Text a `>` quote goes on too, and a list inside it.
+    Return on an item with nothing in it ends the list, the marker taken away, or takes a nested item a level out;
+    on an empty quote it takes a level of the quote away.
+    A `-`, `*` or a number with no space after it, a Markdown rule (`* * *`), an Org heading (a `*` at the line's start) and anything in a fenced code block or a comment are text.
+    A CSV's rows are text too, though it is shown without colors as Plain Text is: a row may start with `-` or `1.`, and its tab parts fields, so Tab always types one.
+    In code (and CSS and YAML), Return after `{`, `[` or `(`, or `:` in Python and YAML, ending the line before the caret (a comment after it passed over) goes a level deeper.
+    Between a bracket and its closer it puts the closer on a line of its own at the opener's indent.
+    A closing bracket typed with only the indent before it on its line goes back to the indent of the line above where that line opened the block, else a level less than that line's, never further right than it was;
+    so a closer typed after Backspace has taken the indent back already stays where it is.
+    A bracket in a string or a comment opens nothing, by the coloring's own lexing.
+    Tab with a selection over more than one line, or on a list item not in a quote, indents those lines a level, and Shift-Tab takes the selected lines, or the caret's, a level out, each one step of Undo;
+    lines selected with nothing in them are left as they are.
+    Otherwise Tab types the file's indent: spaces to the next stop in a file indented with spaces, a tab elsewhere.
+    Backspace in an indent of spaces takes back to the stop before;
+    with the caret right after a list's marker it takes the marker away, the item's text kept, and right after a quote's `>` that `>`.
+    A level is the file's own indent as the status bar names it, else two spaces in YAML, four in Python, a tab elsewhere.
+    ⌥Return and ⌥Tab type a plain line break and tab, as in any Mac text.
   - **The keyboard goes into the text when its pane is focused**, and a click anywhere in the viewer makes its pane active and gives it the keyboard.
     In Read the arrows, Space, Home and End move the text, and Tab goes on to the next pane.
     Esc in Edit goes to Read and Return in Read goes to Edit, what the next file opens in too ("A viewer's Read or Edit and Follow are the pane's"; for that file only until 2026-12-08);

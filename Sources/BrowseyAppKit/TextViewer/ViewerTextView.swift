@@ -19,6 +19,13 @@ final class ViewerTextView: NSTextView {
     /// The text's own right-click menu with what the viewer adds below it, the file's items.
     var onMenu: ((NSMenu?) -> NSMenu?)?
 
+    /// How Return, Tab, Shift-Tab, Backspace and a closing bracket edit the text: the file's language and indent.
+    /// Nil for the plain keys (Markdown's Preview).
+    var editRules: TextEditRules?
+    /// The lexer's state at the start of the line a location is on, so a bracket in a string or a comment opens
+    /// nothing and a list in a code block is only text.
+    var lineState: (Int) -> LexState = { _ in .normal }
+
     /// Posted once text being composed by an input method (marked text) has changed in the text, or stopped being
     /// composed: the view posts `NSText.didChangeNotification` only once it is confirmed.
     static let markedTextDidChange = Notification.Name("ViewerTextView.markedTextDidChange")
@@ -31,6 +38,88 @@ final class ViewerTextView: NSTextView {
     override func unmarkText() {
         super.unmarkText()
         NotificationCenter.default.post(name: Self.markedTextDidChange, object: self)
+    }
+
+    // MARK: Editing keys
+
+    /// The rules the editing keys follow now: while editing, one selection, nothing being composed.
+    private var activeRules: TextEditRules? {
+        guard isEditable, !hasMarkedText(), selectedRanges.count == 1 else { return nil }
+        return editRules
+    }
+
+    /// Return keeps the line's indent, carries a list on (or ends it on an empty item) and opens a block a level
+    /// deeper after a bracket. ⌥Return is a plain line break.
+    override func insertNewline(_ sender: Any?) {
+        guard let rules = activeRules else { return super.insertNewline(sender) }
+        let selection = selectedRange()
+        apply(
+            TextEditing.newline(
+                in: string as NSString, selection: selection, rules: rules, lineState: lineState(selection.location)))
+    }
+
+    /// Tab shifts the lines of a selection over several lines, or nests a list item, a level deeper; in a file
+    /// indented with spaces it types spaces to the next stop. ⌥Tab types a tab.
+    override func insertTab(_ sender: Any?) {
+        let selection = selectedRange()
+        guard let rules = activeRules else { return super.insertTab(sender) }
+        let text = string as NSString
+        guard
+            let change = TextEditing.tab(
+                in: text, selection: selection, rules: rules, lineState: lineState(selection.location))
+        else {
+            // Lines selected with nothing in them to shift: Tab leaves them, rather than typing a tab over them.
+            if TextEditing.spansLines(text, selection) { return }
+            return super.insertTab(sender)
+        }
+        // Lines shifted are a step of Undo of their own; spaces typed for a tab are typing.
+        apply(change, ownUndo: change.range != selection || change.selection.length > 0)
+    }
+
+    /// Shift-Tab takes the lines of the selection, or the caret's line, a level out.
+    override func insertBacktab(_ sender: Any?) {
+        guard let rules = activeRules else { return super.insertBacktab(sender) }
+        guard let change = TextEditing.backtab(in: string as NSString, selection: selectedRange(), rules: rules)
+        else { return }
+        apply(change, ownUndo: true)
+    }
+
+    /// Backspace just after a list's marker takes the marker away; in the indent of a file indented with spaces it
+    /// takes a level of them.
+    override func deleteBackward(_ sender: Any?) {
+        let selection = selectedRange()
+        guard let rules = activeRules,
+            let change = TextEditing.deleteBackward(
+                in: string as NSString, selection: selection, rules: rules, lineState: lineState(selection.location))
+        else { return super.deleteBackward(sender) }
+        apply(change)
+    }
+
+    /// A closing bracket typed on a line with only its indent goes a level back, under the line that opened it.
+    override func insertText(_ string: Any, replacementRange: NSRange) {
+        let selection = selectedRange()
+        // Typed at the selection: an input method names the selection, or no range, as where it goes.
+        guard replacementRange.location == NSNotFound || replacementRange == selection,
+            let typed = string as? String, typed.count == 1,
+            let rules = activeRules,
+            let change = TextEditing.closer(
+                typed, in: self.string as NSString, selection: selection, rules: rules, lineState: lineState)
+        else { return super.insertText(string, replacementRange: replacementRange) }
+        apply(change)
+    }
+
+    /// Makes `change` as typing is made: asked of the delegate, undoable, told of after. `ownUndo` makes it a step of
+    /// its own, not part of the typing around it.
+    private func apply(_ change: TextChange, ownUndo: Bool = false) {
+        guard let storage = textStorage else { return }
+        if ownUndo { breakUndoCoalescing() }
+        guard shouldChangeText(in: change.range, replacementString: change.replacement) else { return }
+        storage.replaceCharacters(
+            in: change.range, with: NSAttributedString(string: change.replacement, attributes: typingAttributes))
+        didChangeText()
+        if ownUndo { breakUndoCoalescing() }
+        setSelectedRange(change.selection)
+        scrollRangeToVisible(change.selection)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {

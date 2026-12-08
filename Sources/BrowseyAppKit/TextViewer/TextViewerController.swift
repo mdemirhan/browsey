@@ -222,9 +222,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// What the pane's status bar says of the file shown, as told last.
     private(set) var lastStatus: String?
 
-    private var language = TextLanguage.plainText
+    private var language = TextLanguage.plainText {
+        didSet { textView.editRules = TextEditRules(language: language, indentation: indentation) }
+    }
     private var format = TextFormat()
-    private var indentation: Indentation?
+    private var indentation: Indentation? {
+        didSet { textView.editRules = TextEditRules(language: language, indentation: indentation) }
+    }
     private var knownModified: Date?
     private var loadNumber = 0
     /// How the file is read: `ViewerFile.read`, or a test's, which changes the disk around a read.
@@ -474,6 +478,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         textView.commandForKey = { [weak self] event in self?.commandForKey(event) }
         textView.onFocusChange = { [weak self] in self?.onFocusChange() }
         textView.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
+        textView.editRules = TextEditRules(language: language, indentation: indentation)
+        textView.lineState = { [weak self] location in self?.coloring.state(at: location) ?? .normal }
 
         scrollView.documentView = textView
         scrollView.hasVerticalScroller = true

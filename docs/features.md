@@ -313,6 +313,12 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **Syntax-highlighted code and in-place editing**: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks.
   Switch between Read and Edit — the bar's button, Return and `Esc` alike, the next file opening the way you left the last (`⌘S` saves, in the background, so a slow or stalled network share never freezes the app; the bar says *Saving…* while it takes long), with smooth arrow-key scrolling in Read mode, `⌘↑` and `⌘↓` to the top and the end, and prompts before discarding unsaved edits.
+  Editing keeps your place: Return keeps the line's indent and carries a list on (`-`, `*`, `+`, `•`, numbers counting up and `- [ ]` checkboxes, in Markdown, plain text, reStructuredText, AsciiDoc, Org and Typst, and `>` quotes in Markdown and plain text).
+  Return on an empty item ends the list, or takes a nested one a level out.
+  In code, Return after `{`, `[` or `(` (or `:` in Python and YAML) goes a level deeper, between a bracket and its closer puts the closer on its own line, and a closing bracket typed alone on a line lines up with the line that opened it, never for a bracket in a string or comment.
+  Tab and `⇧Tab` indent and outdent the selected lines or nest a list item, and Tab types spaces in a file indented with spaces.
+  Backspace takes back a level of those spaces, or the list marker just before the caret.
+  `⌥Return` and `⌥Tab` type a plain line break and tab.
   Files are read as UTF-8, UTF-16 or UTF-32 by their byte-order mark, and older Western files as Windows Latin 1, saved back the same way.
 - **Rendered Markdown**: links jump directly to local files (selected in the Viewer) and heading anchors, folders, or web pages in your browser.
   Scroll with arrows, Space, or page keys;

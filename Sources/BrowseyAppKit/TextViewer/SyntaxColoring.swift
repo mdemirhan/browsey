@@ -179,6 +179,13 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         return low
     }
 
+    /// The lexer's state at the start of the line `location` is on: normal while the states aren't worked out, or
+    /// for text without colors.
+    func state(at location: Int) -> LexState {
+        let index = line(at: location)
+        return index < states.count ? states[index] : .normal
+    }
+
     func lineRange(_ line: Int, length: Int) -> NSRange {
         let start = lineStarts[line]
         let end = line + 1 < lineStarts.count ? lineStarts[line + 1] - 1 : length
