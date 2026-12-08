@@ -200,10 +200,14 @@ final class ShortcutSlotView: TextControl {
 final class RestoreDefaultButton: NSButton, ThemeApplying {
     static let size: CGFloat = 20
 
+    /// One for every row's button: the tab has a row for each command.
+    private static let symbol = NSImage(
+        systemSymbolName: "arrow.uturn.backward", accessibilityDescription: "Restore Default")?
+        .withSymbolConfiguration(.init(pointSize: 12, weight: .medium))
+
     init(theme: Theme) {
         super.init(frame: NSRect(x: 0, y: 0, width: Self.size, height: Self.size))
-        image = NSImage(systemSymbolName: "arrow.uturn.backward", accessibilityDescription: "Restore Default")?
-            .withSymbolConfiguration(.init(pointSize: 12, weight: .medium))
+        image = Self.symbol
         imagePosition = .imageOnly
         title = ""
         isBordered = false
@@ -275,6 +279,10 @@ final class ShortcutRowView: ThemedView {
         }
         restoreButton = RestoreDefaultButton(theme: theme)
         super.init(theme: theme)
+        // A view that may draw past its bounds, as views may since macOS 14, is drawn again for every part of the page
+        // a scroll brings into view, wherever it is: every row of the tab at each step of a scroll. A row clips, and
+        // `place` makes it wider than its keys and text by what draws past them.
+        clipsToBounds = true
         labelText.setAccessibilityIdentifier("settings.shortcuts.label")
         hintText?.setAccessibilityIdentifier("settings.shortcuts.hint")
         appCaption?.setAccessibilityIdentifier("settings.shortcuts.caption")
@@ -343,18 +351,22 @@ final class ShortcutRowView: ThemedView {
         showRestoreButton(customized)
         slots = syncSlots(slots, of: command, model: model)
         if let viewerCommand { viewerSlots = syncSlots(viewerSlots, of: viewerCommand, model: model) }
-        for clear in clearButtons { clear.removeFromSuperview() }
-        clearButtons = allSlots.enumerated().map { index, slot in
+        // A remove badge for each key, made once: the keys' places don't change.
+        let slots = allSlots
+        while clearButtons.count > slots.count { clearButtons.removeLast().removeFromSuperview() }
+        while clearButtons.count < slots.count {
             let clear = ClearButton(theme: theme)
-            clear.setAccessibilityLabel(
-                "Remove \(slot.shortcut.map(ShortcutLabels.format) ?? "") from \(slot.commandLabel)")
             clear.setAccessibilityIdentifier("settings.shortcuts.clear")
             clear.toolTip = nil
             clear.target = self
             clear.action = #selector(clearPressed(_:))
-            clear.tag = index
+            clear.tag = clearButtons.count
             addSubview(clear)
-            return clear
+            clearButtons.append(clear)
+        }
+        for (slot, clear) in zip(slots, clearButtons) {
+            clear.setAccessibilityLabel(
+                "Remove \(slot.shortcut.map(ShortcutLabels.format) ?? "") from \(slot.commandLabel)")
         }
         syncClearButtons()
         setNote(model.note.flatMap { shows($0.commandID) ? $0 : nil })
@@ -439,6 +451,21 @@ final class ShortcutRowView: ThemedView {
     }
 
     // MARK: Layout
+
+    /// How far the row's keys draw past its content on each side: the remove badge past the last key, and a key's
+    /// focus ring. The row is that much wider on each side, as it clips.
+    static let overhang = SettingsMetrics.slotClearOffset
+
+    /// Puts the row where its content goes (`arrange`'s width), wider by `overhang` on each side, its content where
+    /// it was laid out.
+    func place(_ content: NSRect) {
+        let overhang = Self.overhang
+        frame = content.insetBy(dx: -overhang, dy: 0)
+        setBoundsOrigin(NSPoint(x: -overhang, y: 0))
+    }
+
+    /// The width the row's content was laid out in, from 0: the row's own less its `overhang` each side.
+    var contentWidth: CGFloat { bounds.width - 2 * Self.overhang }
 
     func arrange(width: CGFloat) -> CGFloat {
         let border: CGFloat = drawsTopLine ? SettingsMetrics.separatorWidth : 0
@@ -538,7 +565,7 @@ final class ShortcutRowView: ThemedView {
         super.draw(dirtyRect)
         guard drawsTopLine else { return }
         NSColor(theme.palette.settingsSeparator).setFill()
-        NSRect(x: 0, y: 0, width: bounds.width, height: SettingsMetrics.separatorWidth).fill()
+        NSRect(x: 0, y: 0, width: contentWidth, height: SettingsMetrics.separatorWidth).fill()
     }
 
     // MARK: Pointer
@@ -609,21 +636,28 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
     let card = ThemedView()
     let edge = SettingsCardEdge()
     let groupNote: ThemedText?
+    /// Every row of the group, shown or not.
+    let allRows: [ShortcutRowView]
+    /// The rows shown: those the search finds, in the group's order.
     private(set) var rows: [ShortcutRowView] = []
 
     init(group: ShortcutGroup, rows: [ShortcutRowView], theme: Theme) {
         self.group = group
+        allRows = rows
         self.rows = rows
         titleText = ThemedText(ShortcutSettingsText.groupTitle(group), style: SettingsStyle.sectionTitle)
         groupNote = ShortcutSettingsText.groupNote(group).map {
             ThemedText($0, style: ShortcutSettingsView.hintStyle, wrapping: true)
         }
         super.init(theme: theme)
+        // Drawn again only as a scroll brings it into view (`ShortcutRowView.init`), as is its card; the rows fit in
+        // the card's padding.
+        clipsToBounds = true
         card.fill = { $0.palette.settingsCardBg }
         card.cornerRadius = SettingsMetrics.cardRadius
         card.wantsLayer = true
         card.layer?.cornerRadius = SettingsMetrics.cardRadius
-        card.layer?.masksToBounds = false
+        card.clipsToBounds = true
         titleText.setAccessibilityIdentifier("settings.sectionTitle")
         groupNote?.setAccessibilityIdentifier("settings.shortcuts.groupNote")
         setAccessibilityIdentifier("settings.group")
@@ -635,6 +669,18 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    /// Shows these of the group's rows, in its order; the others leave the card, kept for the next search.
+    func show(_ shown: Set<ShortcutCommandID>) {
+        let next = allRows.filter { shown.contains($0.command.id) }
+        guard next.map(\.command.id) != rows.map(\.command.id) else { return }
+        for row in rows where !shown.contains(row.command.id) {
+            row.unhover()
+            row.removeFromSuperview()
+        }
+        for row in next where row.superview !== card { card.addSubview(row, positioned: .below, relativeTo: edge) }
+        rows = next
+    }
 
     func arrange(width: CGFloat) -> CGFloat {
         let side = SettingsMetrics.sectionHeaderPaddingSide
@@ -656,7 +702,7 @@ final class ShortcutGroupView: ThemedView, SettingsBlock {
             // A group's first row has no line above it, unless the group's note comes before it.
             row.drawsTopLine = index > 0 || groupNote != nil
             let height = row.arrange(width: inner)
-            row.frame = NSRect(x: SettingsMetrics.cardPadding, y: y, width: inner, height: height)
+            row.place(NSRect(x: SettingsMetrics.cardPadding, y: y, width: inner, height: height))
             y += height
         }
         card.frame = NSRect(x: 0, y: header, width: width, height: y)
@@ -766,6 +812,9 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     private var keysHeld = false
     private let intro: ThemedText
     private var empty: ThemedText?
+    /// Every group, with a row for each of its commands, made once: a search shows some and leaves out the others.
+    private var allGroups: [ShortcutGroupView] = []
+    /// The groups shown: those with a row the search finds.
     private(set) var groups: [ShortcutGroupView] = []
     let restoreAllButton: SystemButton
     /// Saves the overrides.
@@ -829,12 +878,10 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
 
     // MARK: Rows
 
+    /// Makes a row for every command, then shows those the search finds.
     private func rebuild() {
-        for group in groups { group.removeFromSuperview() }
-        empty?.removeFromSuperview()
-        empty = nil
-        let found = model.groups
-        groups = found.map { entry in
+        for group in allGroups { group.removeFromSuperview() }
+        allGroups = ShortcutSettingsModel.allGroups.map { entry in
             let rows = entry.commands.map { command in
                 ShortcutRowView(
                     command: command,
@@ -843,7 +890,30 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
             }
             return ShortcutGroupView(group: entry.group, rows: rows, theme: theme)
         }
-        shownCommands = found.flatMap { $0.commands.map(\.id) }
+        groups = []
+        showFound()
+        refreshRows()
+    }
+
+    /// Shows the rows the search finds, in their groups, or says that none matches. The rows left out are kept, as
+    /// they are, for the next search.
+    private func showFound() {
+        let found = model.groups
+        let ids = found.flatMap { $0.commands.map(\.id) }
+        // Before any row leaves the window: a key recording there stops as it goes, and the model changing then
+        // already has these rows.
+        shownCommands = ids
+        let shown = Set(ids)
+        let shownGroups = Set(found.map(\.group))
+        let next = allGroups.filter { shownGroups.contains($0.group) }
+        for group in groups where !shownGroups.contains(group.group) { group.removeFromSuperview() }
+        for group in next {
+            group.show(shown)
+            if group.superview !== self { addSubview(group) }
+        }
+        groups = next
+        empty?.removeFromSuperview()
+        empty = nil
         if found.isEmpty {
             let text = ThemedText(
                 model.keyQuery.map(ShortcutSettingsText.noMatch) ?? ShortcutSettingsText.noMatch(model.query),
@@ -852,16 +922,21 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
             addSubview(text)
             empty = text
         }
-        for group in groups { addSubview(group) }
-        refreshRows()
     }
 
-    /// Every row shows the model as it is now, and a tag key's row its tag.
+    /// The words or the keys searched changed: the rows they find are shown, and the page is laid out again.
+    private func searchChanged() {
+        showFound()
+        onLayoutChange()
+    }
+
+    /// Every row shows the model as it is now, and a tag key's row its tag; the rows a search leaves out too, so they
+    /// are right when it shows them.
     private func refreshRows() {
         let names = tagColorNames
         let choices = TagKeyChoices.choices(inUse: tagsInUse, saved: Array(tagKeys.values), colorNames: names)
-        for group in groups {
-            for row in group.rows {
+        for group in allGroups {
+            for row in group.allRows {
                 row.update(model: model, tagChanged: TagKeys.isChanged(row.command.id, in: tagKeys, colorNames: names))
                 guard let picker = row.tagPicker else { continue }
                 let tag = TagKeys.tag(of: row.command.id, in: tagKeys)
@@ -880,7 +955,8 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
     /// The model changed: the rows follow; a search by keys may show other rows now.
     private func modelChanged() {
         let ids = model.groups.flatMap { $0.commands.map(\.id) }
-        if ids != shownCommands { rebuild() } else { refreshRows() }
+        if ids != shownCommands { showFound() }
+        refreshRows()
     }
 
     var rows: [ShortcutRowView] { groups.flatMap(\.rows) }
@@ -1004,7 +1080,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
             searchField.input.isEditable = true
         }
         model.query = text
-        rebuild()
+        searchChanged()
     }
 
     // MARK: Search by keys
@@ -1043,7 +1119,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         guard keys != model.keyQuery else { return }
         model.keyQuery = keys
         searchField.text = keys.label
-        rebuild()
+        searchChanged()
     }
 
     /// The keyboard went elsewhere: the keys found stay in the field, which takes typing again; with no key pressed
@@ -1063,7 +1139,7 @@ final class ShortcutSettingsView: ThemedView, SettingsBlock {
         let wasSearching = model.keyQuery != nil
         model.keyQuery = nil
         searchField.text = model.query
-        if wasSearching { rebuild() }
+        if wasSearching { searchChanged() }
     }
 
     /// Types into the search field, as typing does.

@@ -91,9 +91,12 @@ final class TagKeyPicker: NSPopUpButton, SettingsSized {
         }
     }
 
+    /// Measured once: measuring a pop-up button is slow, and the tab lays out every tag key's at each search.
+    private var measuredHeight: CGFloat?
+
     var preferredSize: NSSize {
-        let size = cell?.cellSize ?? intrinsicContentSize
-        return NSSize(width: Self.width, height: ceil(size.height))
+        if measuredHeight == nil { measuredHeight = ceil((cell?.cellSize ?? intrinsicContentSize).height) }
+        return NSSize(width: Self.width, height: measuredHeight ?? 0)
     }
 
     /// Chooses as the menu does: a tag by its name, or None.

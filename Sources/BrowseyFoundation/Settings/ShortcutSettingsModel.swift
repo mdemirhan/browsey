@@ -235,29 +235,37 @@ public struct ShortcutSettingsModel: Equatable, Sendable {
 
     // MARK: Search
 
-    /// The groups with the commands whose label, group name, keys (as written or as shown) or tag contain the text, or
-    /// that have the keys pressed (`keyQuery`), but the `keyless` ones. A command's key in the viewer
-    /// (`ViewerKeyRows.viewerCommand`) is on its row, and found with it.
-    public var groups: [(group: ShortcutGroup, commands: [ShortcutCommandDefinition])] {
-        let needle = JSString.trimmed(query).lowercased()
-        return ShortcutGroup.allCases.compactMap { group in
+    /// Every group with a row for each of its commands, as the tab lists them with nothing searched: all but the
+    /// `keyless` commands, and a command's key in the viewer (`ViewerKeyRows.viewerCommand`) is on its command's row.
+    public static let allGroups: [(group: ShortcutGroup, commands: [ShortcutCommandDefinition])] =
+        ShortcutGroup.allCases.compactMap { group in
             let commands = ShortcutCommands.all.filter { command in
-                guard command.group == group, !command.keyless, !ViewerKeyRows.isShownOnItsCommandsRow(command.id)
-                else {
-                    return false
-                }
-                let viewer = ViewerKeyRows.viewerCommand(of: command.id)
-                let keys = shortcuts(command.id) + (viewer.map(shortcuts) ?? [])
-                if let keyQuery { return keys.contains(where: keyQuery.matches) }
-                guard !needle.isEmpty else { return true }
-                let texts =
-                    [command.label, group.label] + (viewer.map { [ShortcutCommands.definition($0).label] } ?? [])
-                    + (tagNames[command.id].map { [$0] } ?? [])
-                    + keys.flatMap { [$0, ShortcutLabels.format($0)] }
-                return texts.contains { $0.lowercased().contains(needle) }
+                command.group == group && !command.keyless && !ViewerKeyRows.isShownOnItsCommandsRow(command.id)
             }
             return commands.isEmpty ? nil : (group, commands)
         }
+
+    /// The groups with the commands whose label, group name, keys (as written or as shown) or tag contain the text, or
+    /// that have the keys pressed (`keyQuery`).
+    public var groups: [(group: ShortcutGroup, commands: [ShortcutCommandDefinition])] {
+        let needle = JSString.trimmed(query).lowercased()
+        return Self.allGroups.compactMap { entry in
+            let commands = entry.commands.filter { matches($0, needle: needle) }
+            return commands.isEmpty ? nil : (entry.group, commands)
+        }
+    }
+
+    /// Whether `command`'s row is shown for the search: `needle` is the words searched, trimmed and in lowercase.
+    private func matches(_ command: ShortcutCommandDefinition, needle: String) -> Bool {
+        let viewer = ViewerKeyRows.viewerCommand(of: command.id)
+        let keys = shortcuts(command.id) + (viewer.map(shortcuts) ?? [])
+        if let keyQuery { return keys.contains(where: keyQuery.matches) }
+        guard !needle.isEmpty else { return true }
+        let texts =
+            [command.label, command.group.label] + (viewer.map { [ShortcutCommands.definition($0).label] } ?? [])
+            + (tagNames[command.id].map { [$0] } ?? [])
+            + keys.flatMap { [$0, ShortcutLabels.format($0)] }
+        return texts.contains { $0.lowercased().contains(needle) }
     }
 
     // MARK: Recording

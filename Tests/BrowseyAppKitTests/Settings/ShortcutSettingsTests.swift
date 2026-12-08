@@ -243,8 +243,9 @@ import Testing
         #expect(notes(view) == ["⌘D is already used by Duplicate."])
         Kit.layout(controller)
         let row = try #require(view.row(.trashSelection))
-        let width = row.frame.width
-        #expect(width == 540)
+        // The row is wider than its content by what its keys draw past it, on each side (`ShortcutRowView.place`).
+        let width = row.contentWidth
+        #expect(width == 540 && row.frame.width == 540 + 2 * ShortcutRowView.overhang)
         #expect(row.arrange(width: width) == 60)
         let note = try #require(row.noteText)
         let reassign = try #require(row.reassignButton)
