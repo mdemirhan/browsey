@@ -55,7 +55,7 @@ enum AppStateJSON {
         "previewPointSizes": PreviewsLayout.allCases.map(\.rawValue),
         "searchPreviewSizes": PreviewsLayout.allCases.map(\.rawValue),
         "previewLooks": PreviewsLayout.allCases.map(\.rawValue),
-        "viewerFilmstrip": ["size", "caption"],
+        "viewerFilmstrip": ["size", "caption", "side"],
         "searchPreviewLooks": PreviewsLayout.allCases.map(\.rawValue),
         "previewSidecars": PreviewsLayout.allCases.map(\.rawValue),
         "searchPreviewSidecars": PreviewsLayout.allCases.map(\.rawValue),

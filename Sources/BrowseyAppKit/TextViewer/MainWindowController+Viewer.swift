@@ -585,6 +585,12 @@ extension MainWindowController {
             look.size = size
             content.viewerFilmstripChanged(look)
         }
+        viewer.onFilmstripSide = { [weak pane] side in
+            guard let content = pane?.content else { return }
+            var look = content.viewerFilmstrip
+            look.side = side
+            content.viewerFilmstripChanged(look)
+        }
         viewer.onShowsNextAfterTagKeyChange = { [weak self] on in
             self?.updatePreferences { $0.selectNextAfterTagKey = on }
         }

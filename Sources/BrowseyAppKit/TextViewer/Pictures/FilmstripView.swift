@@ -34,31 +34,39 @@ struct FilmstripItem: Equatable {
     var kind: IconEntryKind { icon.kind }
 }
 
-/// The folder's files after the filter bar's choices, in a strip under the picture, as the list orders them: each a
-/// small preview with its tags, the file shown ringed in the accent, and the rest of the selection ringed more
-/// lightly. A click selects that file (with ⌘ or ⇧, as a list's), and a right-click opens the list's menu for it.
-/// It never takes the keyboard, which stays the viewer's. Only the places on
-/// screen and a screen's width either side are drawn and asked for their previews, which come from the Icons view's
-/// cache of Quick Look's previews, so a folder of thousands costs what a screen of it does.
-/// Its places are the size its look says, which dragging its top edge changes, with each item's name below its place
-/// or on top of its picture where the look has captions (the owner, 2026-12-07).
+/// The folder's files after the filter bar's choices, in a strip under the picture or down its right side, as the list
+/// orders them: each a small preview with its tags, the file shown ringed in the accent, and the rest of the selection
+/// ringed more lightly. A click selects that file (with ⌘ or ⇧, as a list's), and a right-click opens the list's menu
+/// for it. It never takes the keyboard, which stays the viewer's. Only the places on screen and a screen's length
+/// either side are drawn and asked for their previews, which come from the Icons view's cache of Quick Look's
+/// previews, so a folder of thousands costs what a screen of it does.
+/// Its places are the size its look says, which dragging its inner edge changes (its top at the bottom, its left on the
+/// right), with each item's name below its place where the look has captions (the owner, 2026-12-07).
+/// Its places run along the strip and its depth is across it: across the pane at the bottom, down it on the right.
 final class FilmstripView: NSView {
     /// A place's side as the strip first is (`FilmstripLook.first`).
     static let place = CGFloat(AppPreferenceLimits.filmstripSizeDefault)
     static let gap: CGFloat = 6
+    /// The room before the first place and after the last, along the strip.
     static let inset: CGFloat = 10
-    /// The room above and below a place.
+    /// The room either side of a place, across the strip.
     static let padding: CGFloat = 5
-    /// The line along its top.
+    /// The line along its inner edge, between it and the file shown.
     static let border: CGFloat = 1
-    /// The strip's height as it first is.
-    static let height = height(for: .first)
-    /// The band along its top by which its edge is dragged, over the line and the room above the places.
+    /// The strip's depth as it first is.
+    static let thickness = thickness(for: .first)
+    /// The band along its inner edge by which the edge is dragged, over the line and the room before the places.
     static let edgeGrip: CGFloat = 5
 
-    /// The strip's height for `look`: its places, and the captions' line where they go below.
-    static func height(for look: FilmstripLook) -> CGFloat {
-        border + padding + CGFloat(look.size) + captionRoom(look.caption) + padding
+    /// The strip's depth for `look`: its places, and at the bottom the captions' lines below them. On the right the names
+    /// make each place's step down the strip longer instead, and the strip keeps its width.
+    static func thickness(for look: FilmstripLook) -> CGFloat {
+        border + padding + CGFloat(look.size) + (look.side.isVertical ? 0 : captionRoom(look.caption)) + padding
+    }
+
+    /// From one place to the next along the strip for `look`: a place and the gap, and on the right its name below it.
+    static func step(for look: FilmstripLook) -> CGFloat {
+        CGFloat(look.size) + gap + (look.side.isVertical ? captionRoom(look.caption) : 0)
     }
 
     /// The room `caption`'s names take under the places.
@@ -66,23 +74,40 @@ final class FilmstripView: NSView {
     /// The height of a line of the names.
     static var captionLineHeight: CGFloat { FilmstripStrip.textLine }
 
-    /// The strip's height as it shows now.
-    var stripHeight: CGFloat { Self.height(for: look) }
+    /// The strip's depth as it shows now: its height at the bottom, its width on the right.
+    var stripThickness: CGFloat { Self.thickness(for: look) }
 
-    /// Its places' size and captions: the Viewer's own, as the pane or the folder's view keeps them.
+    /// Its places run down the pane, on its right.
+    var isVertical: Bool { look.side.isVertical }
+
+    /// Its places' size, captions and side: the Viewer's own, as the pane or the folder's view keeps them.
     var look = FilmstripLook.first {
         didSet {
             guard look != oldValue else { return }
             strip.look = look
+            if look.side != oldValue.side {
+                // Another side: its scroller goes the other way, and the file shown comes to its middle once the strip
+                // has its new frame.
+                setUpScroll()
+                centersOnLayout = true
+                needsLayout = true
+                needsDisplay = true
+                window?.invalidateCursorRects(for: self)
+            }
             layoutStrip()
-            followCurrent()
-            strip.askForShown()
-            if Self.height(for: look) != Self.height(for: oldValue) { onHeightChanged() }
+            // Another side: its places are asked for once it has its new frame (`layout`), not from the old one.
+            if !centersOnLayout {
+                followCurrent()
+                strip.askForShown()
+            }
+            if look.side != oldValue.side || Self.thickness(for: look) != Self.thickness(for: oldValue) {
+                onThicknessChanged()
+            }
         }
     }
-    /// The strip's height changed with its look: its container lays it out again.
-    var onHeightChanged: () -> Void = {}
-    /// Its top edge dragged to another size, as it goes (`done` false) and once let go: the pane keeps the last.
+    /// The strip's depth or side changed with its look: its container lays it out again.
+    var onThicknessChanged: () -> Void = {}
+    /// Its inner edge dragged to another size, as it goes (`done` false) and once let go: the pane keeps the last.
     var onResize: (_ size: Int, _ done: Bool) -> Void = { _, _ in }
 
     /// Where `count` tags go in `place`: its top right corner, on a dark backdrop, whatever the place draws, so the
@@ -123,10 +148,11 @@ final class FilmstripView: NSView {
         super.init(frame: frame)
         setAccessibilityIdentifier("textViewer.filmstrip")
         scroll.documentView = strip
-        scroll.hasHorizontalScroller = true
         scroll.autohidesScrollers = true
-        scroll.horizontalScrollElasticity = .allowed
-        scroll.verticalScrollElasticity = .none
+        // Over the places, as the lists' are: a legacy scroller would take room from a strip only a place deep, and on
+        // the right cover each place's tags and badge.
+        scroll.scrollerStyle = .overlay
+        setUpScroll()
         scroll.drawsBackground = false
         scroll.borderType = .noBorder
         scroll.automaticallyAdjustsContentInsets = false
@@ -149,7 +175,22 @@ final class FilmstripView: NSView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
+    /// The scroll view scrolls along the strip only: sideways at the bottom, as Finder's Gallery strip does, up and down
+    /// on the right.
+    private func setUpScroll() {
+        scroll.hasHorizontalScroller = !isVertical
+        scroll.hasVerticalScroller = isVertical
+        scroll.horizontalScrollElasticity = isVertical ? .none : .allowed
+        scroll.verticalScrollElasticity = isVertical ? .allowed : .none
+    }
+
     override var isFlipped: Bool { true }
+
+    // MARK: Along and across
+
+    /// Where `rect` starts along the strip, and how long it is; where an item ends is `itemEnd`.
+    private func start(_ rect: NSRect) -> CGFloat { isVertical ? rect.minY : rect.minX }
+    private func length(_ rect: NSRect) -> CGFloat { isVertical ? rect.height : rect.width }
 
     var items: [FilmstripItem] { strip.items }
     var current: Int? { strip.current }
@@ -246,7 +287,7 @@ final class FilmstripView: NSView {
         if changed {
             let before = strip.items
             if let shown = strip.current, before.indices.contains(shown) {
-                anchor = (before[shown].path, strip.rect(of: shown).minX - scroll.contentView.bounds.minX)
+                anchor = (before[shown].path, start(strip.rect(of: shown)) - start(scroll.contentView.bounds))
             }
             let listedBefore = Set(before.lazy.map(\.path))
             sameFolder = items.contains { listedBefore.contains($0.path) }
@@ -261,12 +302,13 @@ final class FilmstripView: NSView {
         strip.selectMark = selectMark
         if changed {
             layoutStrip()
-            if sameFolder, scroll.contentView.bounds.width > 0, !centersOnLayout {
+            if sameFolder, length(scroll.contentView.bounds) > 0, !centersOnLayout {
                 if let anchor, let place = items.firstIndex(where: { $0.path == anchor.path }) {
-                    move(to: strip.rect(of: place).minX - anchor.offset, animated: false)
+                    move(to: start(strip.rect(of: place)) - anchor.offset, animated: false)
                 }
                 followCurrent()
-            } else {
+            } else if !centersOnLayout {
+                // Waiting for a new frame (another side): `layout` puts the file shown in its middle once it has it.
                 centerCurrent()
             }
         } else if moved {
@@ -293,26 +335,35 @@ final class FilmstripView: NSView {
     }
 
     private func layoutStrip() {
-        let place = CGFloat(look.size)
-        let width = Self.inset * 2 + CGFloat(strip.items.count) * (place + Self.gap) - Self.gap
-        strip.frame = NSRect(x: 0, y: 0, width: max(width, scroll.bounds.width), height: stripHeight - Self.border)
+        let along = Self.inset * 2 + CGFloat(strip.items.count) * Self.step(for: look) - Self.gap
+        let across = stripThickness - Self.border
+        strip.frame =
+            isVertical
+            ? NSRect(x: 0, y: 0, width: across, height: max(along, scroll.bounds.height))
+            : NSRect(x: 0, y: 0, width: max(along, scroll.bounds.width), height: across)
         strip.needsDisplay = true
     }
 
-    /// The file shown in the middle, as far as the strip goes, at once; once the strip has a width, if it has none yet.
+    /// The file shown in the middle, as far as the strip goes, at once; once the strip has a length, if it has none yet.
     private func centerCurrent() {
         guard let current = strip.current else {
-            // Nothing to put in the middle: nothing waits for the strip's width either.
+            // Nothing to put in the middle: nothing waits for the strip's length either.
             centersOnLayout = false
             return
         }
         let visible = scroll.contentView.bounds
-        guard visible.width > 0 else {
+        guard length(visible) > 0 else {
             centersOnLayout = true
             return
         }
         centersOnLayout = false
-        move(to: strip.rect(of: current).midX - visible.width / 2, animated: false)
+        let place = strip.rect(of: current)
+        move(to: (start(place) + itemEnd(place)) / 2 - length(visible) / 2, animated: false)
+    }
+
+    /// Where a place's item ends along the strip: on the right, its name below it is part of it.
+    private func itemEnd(_ place: NSRect) -> CGFloat {
+        isVertical ? place.maxY + Self.captionRoom(look.caption) : place.maxX
     }
 
     /// After a step, the strip moves only when the file shown comes within `margin` places of an edge, as far as
@@ -320,20 +371,23 @@ final class FilmstripView: NSView {
     private func followCurrent() {
         guard let current = strip.current else { return }
         let visible = scroll.contentView.bounds
-        guard visible.width > 0 else { return centerCurrent() }
-        let place = CGFloat(look.size)
-        let room = CGFloat(Self.margin) * (place + Self.gap)
-        let wanted = strip.rect(of: current).insetBy(dx: -min(room, max(0, (visible.width - place) / 2)), dy: 0)
-        if wanted.minX < visible.minX {
-            move(to: wanted.minX, animated: true)
-        } else if wanted.maxX > visible.maxX {
-            move(to: wanted.maxX - visible.width, animated: true)
+        guard length(visible) > 0 else { return centerCurrent() }
+        let place = strip.rect(of: current)
+        let itemLength = itemEnd(place) - start(place)
+        let room = min(CGFloat(Self.margin) * Self.step(for: look), max(0, (length(visible) - itemLength) / 2))
+        let (first, last) = (start(place) - room, itemEnd(place) + room)
+        if first < start(visible) {
+            move(to: first, animated: true)
+        } else if last > start(visible) + length(visible) {
+            move(to: last - length(visible), animated: true)
         }
     }
 
-    private func move(to x: CGFloat, animated: Bool) {
+    /// Scrolls the strip to `offset` along it, held to how far it goes.
+    private func move(to offset: CGFloat, animated: Bool) {
         let clip = scroll.contentView
-        let origin = NSPoint(x: max(0, min(x, strip.frame.width - clip.bounds.width)), y: 0)
+        let along = max(0, min(offset, length(strip.frame) - length(clip.bounds)))
+        let origin = isVertical ? NSPoint(x: 0, y: along) : NSPoint(x: along, y: 0)
         guard origin != clip.bounds.origin else { return }
         guard animated, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, window != nil else {
             clip.scroll(to: origin)
@@ -352,11 +406,17 @@ final class FilmstripView: NSView {
         }
     }
 
-    @objc private func scrolled() { strip.askForShown() }
+    /// Scrolled: the places now shown are asked for, unless the strip waits for its frame to put the file shown in its
+    /// middle (a new side), when the old frame's would be the wrong ones.
+    @objc private func scrolled() { if !centersOnLayout { strip.askForShown() } }
 
     override func layout() {
         super.layout()
-        scroll.frame = NSRect(x: 0, y: Self.border, width: bounds.width, height: bounds.height - Self.border)
+        // Inside the line along its inner edge: its top at the bottom, its left on the right.
+        scroll.frame =
+            isVertical
+            ? NSRect(x: Self.border, y: 0, width: bounds.width - Self.border, height: bounds.height)
+            : NSRect(x: 0, y: Self.border, width: bounds.width, height: bounds.height - Self.border)
         layoutStrip()
         if centersOnLayout { centerCurrent() }
         // The previews of the places on screen are asked for once the strip has its size: shown first before it had
@@ -366,18 +426,24 @@ final class FilmstripView: NSView {
 
     override func viewDidUnhide() {
         super.viewDidUnhide()
-        strip.askForShown()
+        if !centersOnLayout { strip.askForShown() }
     }
 
     override func draw(_ dirtyRect: NSRect) {
         ChromeColors.color(infoTheme.palette.borderLight).setFill()
-        NSRect(x: 0, y: 0, width: bounds.width, height: Self.border).fill()
+        (isVertical
+            ? NSRect(x: 0, y: 0, width: Self.border, height: bounds.height)
+            : NSRect(x: 0, y: 0, width: bounds.width, height: Self.border)).fill()
     }
 
-    // MARK: Its size, by its top edge
+    // MARK: Its size, by its inner edge
 
-    /// The band along the top that drags the strip's edge, in its own coordinates.
-    private var edgeRect: NSRect { NSRect(x: 0, y: 0, width: bounds.width, height: Self.edgeGrip) }
+    /// The band along the inner edge that drags it, in its own coordinates: the top at the bottom, the left on the right.
+    private var edgeRect: NSRect {
+        isVertical
+            ? NSRect(x: 0, y: 0, width: Self.edgeGrip, height: bounds.height)
+            : NSRect(x: 0, y: 0, width: bounds.width, height: Self.edgeGrip)
+    }
 
     override func hitTest(_ point: NSPoint) -> NSView? {
         // The edge is the strip's own, over the scroll view under its line.
@@ -386,17 +452,21 @@ final class FilmstripView: NSView {
     }
 
     override func resetCursorRects() {
-        addCursorRect(edgeRect, cursor: .frameResize(position: .top, directions: .all))
+        addCursorRect(edgeRect, cursor: .frameResize(position: isVertical ? .left : .top, directions: .all))
     }
 
-    /// Dragged up the strip grows, down it shrinks, a point of size for a point dragged, within its sizes; it is drawn
-    /// at each size as it goes, and the pane keeps the one let go at.
+    /// Dragged toward the file shown the strip grows (up at the bottom, left on the right), away it shrinks, a point of
+    /// size for a point dragged, within its sizes; it is drawn at each size as it goes, and the pane keeps the one let
+    /// go at.
     override func mouseDown(with event: NSEvent) {
         guard edgeRect.contains(convert(event.locationInWindow, from: nil)) else { return super.mouseDown(with: event) }
-        let start = event.locationInWindow.y
+        let vertical = isVertical
+        // The window's own coordinates, unflipped: up is more, and so is right.
+        func grown(_ point: NSPoint) -> CGFloat { vertical ? -point.x : point.y }
+        let start = grown(event.locationInWindow)
         let startSize = look.size
         while let window, let next = PointerTracker.next(in: window, matching: [.leftMouseUp, .leftMouseDragged]) {
-            let size = AppPreferenceLimits.clampFilmstripSize(Double(startSize) + next.locationInWindow.y - start)
+            let size = AppPreferenceLimits.clampFilmstripSize(Double(startSize) + grown(next.locationInWindow) - start)
             if size != look.size {
                 look.size = size
                 onResize(size, false)
@@ -406,15 +476,15 @@ final class FilmstripView: NSView {
         if look.size != startSize { onResize(look.size, true) }
     }
 
-    /// The places of `count` that `shown`, a part of the strip, shows, and a screen's width either side, for places
-    /// of `place` points: none past the last, where the strip is scrolled further than its places go (a list grown
-    /// shorter, before the strip is laid out again).
-    static func range(shown: NSRect, count: Int, place: CGFloat = place) -> Range<Int> {
+    /// The places of `count` that `shown`, a part of the strip, shows, and a screen's length either side, for places
+    /// `step` points apart along it (down it where `vertical`): none past the last, where the strip is scrolled further
+    /// than its places go (a list grown shorter, before the strip is laid out again).
+    static func range(shown: NSRect, count: Int, step: CGFloat = place + gap, vertical: Bool = false) -> Range<Int> {
         guard count > 0 else { return 0..<0 }
-        let visible = shown.insetBy(dx: -max(shown.width, 1), dy: 0)
-        let step = place + gap
-        let first = min(count, max(0, Int(((visible.minX - inset) / step).rounded(.down))))
-        let last = min(count, Int(((visible.maxX - inset) / step).rounded(.up)) + 1)
+        let (start, length) = vertical ? (shown.minY, shown.height) : (shown.minX, shown.width)
+        let margin = max(length, 1)
+        let first = min(count, max(0, Int(((start - margin - inset) / step).rounded(.down))))
+        let last = min(count, Int(((start + length + margin - inset) / step).rounded(.up)) + 1)
         return first..<max(first, last)
     }
 
@@ -467,6 +537,12 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     }
     /// A place's side.
     private var place: CGFloat { CGFloat(look.size) }
+    /// Its places run down it, on the Viewer's right.
+    private var vertical: Bool { look.side.isVertical }
+    /// From one place to the next along it.
+    private var step: CGFloat { FilmstripView.step(for: look) }
+    /// Where `point` is along the strip.
+    private func along(_ point: NSPoint) -> CGFloat { vertical ? point.y : point.x }
     /// The previews kept that were made for another size of place, drawn until their own size's come.
     private var outdated: Set<String> = []
 
@@ -587,15 +663,18 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     override var isFlipped: Bool { true }
 
     func rect(of index: Int) -> NSRect {
-        NSRect(
-            x: FilmstripView.inset + CGFloat(index) * (place + FilmstripView.gap), y: FilmstripView.padding,
-            width: place, height: place)
+        let along = FilmstripView.inset + CGFloat(index) * step
+        return vertical
+            ? NSRect(x: FilmstripView.padding, y: along, width: place, height: place)
+            : NSRect(x: along, y: FilmstripView.padding, width: place, height: place)
     }
 
     /// The places on screen, and a screen's width either side: what the strip's scroll view shows of it, which is
     /// known before the strip is in a window or shown.
     private var shownRange: Range<Int> {
-        FilmstripView.range(shown: (superview as? NSClipView)?.bounds ?? visibleRect, count: items.count, place: place)
+        FilmstripView.range(
+            shown: (superview as? NSClipView)?.bounds ?? visibleRect, count: items.count, step: step, vertical: vertical
+        )
     }
 
     /// Asks for the previews of the places shown, and takes back those asked for places scrolled away from. The
@@ -617,9 +696,9 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         // The places on screen first, outward from the file shown (or from the nearest place on screen to it), then
         // those either side of the screen: the store makes them in the order asked.
         let clip = (superview as? NSClipView)?.bounds ?? visibleRect
-        let step = place + FilmstripView.gap
-        let first = max(range.lowerBound, Int(((clip.minX - FilmstripView.inset) / step).rounded(.down)))
-        let last = min(range.upperBound - 1, Int(((clip.maxX - FilmstripView.inset) / step).rounded(.down)))
+        let (clipStart, clipEnd) = vertical ? (clip.minY, clip.maxY) : (clip.minX, clip.maxX)
+        let first = max(range.lowerBound, Int(((clipStart - FilmstripView.inset) / step).rounded(.down)))
+        let last = min(range.upperBound - 1, Int(((clipEnd - FilmstripView.inset) / step).rounded(.down)))
         let onScreen = first <= last ? first...last : nil
         let middle =
             onScreen.map { screen in
@@ -860,8 +939,10 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         ]
         let name = NSAttributedString(string: name(at: index), attributes: attributes)
         // As wide as the name, at most the place and half the gap either side less a point, so two selected side by
-        // side keep their pills apart, less the pill's padding; as tall as its lines, one or two.
-        let room = place.width + FilmstripView.gap - 2 - 2 * Self.pillPadding.x
+        // side keep their pills apart, less the pill's padding; on the right, the place and the strip's room either
+        // side of it less a point. As tall as its lines, one or two.
+        let beside = vertical ? 2 * FilmstripView.padding : FilmstripView.gap
+        let room = place.width + beside - 2 - 2 * Self.pillPadding.x
         // Laid out whole at that width: the widest line, and how many lines a name takes, two at most shown.
         let measured =
             lines == 2
@@ -1023,19 +1104,19 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         return onMenu(index)
     }
 
-    /// What takes presses for the item at `index`: its place, the near half of the gap on either side and the room
-    /// above and below, its name below with it.
+    /// What takes presses for the item at `index`: its place, the near half of the gap on either side along the strip
+    /// and the room either side across it, its name below with it.
     private func takesPresses(_ index: Int) -> NSRect {
-        var rect = rect(of: index).insetBy(dx: -FilmstripView.gap / 2, dy: -8)
+        let half = FilmstripView.gap / 2
+        var rect = rect(of: index).insetBy(dx: vertical ? -FilmstripView.padding : -half, dy: vertical ? -half : -8)
         rect.size.height += Self.captionRoom(look.caption)
         return rect
     }
 
     /// The place of the file at `point`, the near half of the gap on either side with it; nil past the files.
     func index(at point: NSPoint) -> Int? {
-        let step = place + FilmstripView.gap
         // Each file's place reaches half the gap on either side of it.
-        let index = Int(((point.x - FilmstripView.inset + FilmstripView.gap / 2) / step).rounded(.down))
+        let index = Int(((along(point) - FilmstripView.inset + FilmstripView.gap / 2) / step).rounded(.down))
         guard items.indices.contains(index), takesPresses(index).contains(point) else { return nil }
         return index
     }

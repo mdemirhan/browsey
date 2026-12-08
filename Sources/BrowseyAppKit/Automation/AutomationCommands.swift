@@ -32,7 +32,7 @@
             "compare",
             "previewCaptionNone", "previewCaptionName", "previewCaptionDetails", "previewCaptionsUnder",
             "previewCaptionsOver", "filmstripCaptionNone", "filmstripCaptionsOneLine",
-            "filmstripCaptionsTwoLines",
+            "filmstripCaptionsTwoLines", "filmstripAtBottom", "filmstripOnRight",
             "pictureBackgroundWindow", "pictureBackgroundNeutralGrey", "pictureBackgroundBlack",
             "increaseSize", "decreaseSize", "resetSize",
             "groupByNone", "groupByName", "groupByModified", "groupByCreated", "groupByLastOpened", "groupByAdded",

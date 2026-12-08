@@ -294,7 +294,10 @@ final class TabViewOptionsSheet: SavedViewSheet {
     {
         let box = ClosureButton(checkboxWithTitle: title) { box in toggled(box.state == .on) }
         box.setAccessibilityIdentifier("\(identifierPrefix).keep.\(id)")
-        return KeepRow(view: row(indented(box), control, height: Self.lineHeight), box: box, control: control)
+        // A line whose controls take two rows (the Filmstrip line) has its checkbox beside the first.
+        let below = (control as? NSStackView)?.roomUnderFirstRow ?? 0
+        return KeepRow(
+            view: row(indented(box, below: below), control, height: Self.lineHeight), box: box, control: control)
     }
 
     /// A line of a view's options kept as `setting`.
@@ -459,6 +462,16 @@ final class TabViewOptionsSheet: SavedViewSheet {
         look.caption = FilmstripCaption.allCases[index]
         changePane { $0.set(.viewerFilmstrip) { $0.viewer?.filmstrip = look } }
     }
+    /// The side the filmstrip runs along, under its size and captions.
+    private lazy var filmstripSidePopUp = popUp(
+        FilmstripSide.allCases.map(\.title), label: "Filmstrip Side", width: FolderViewPopover.viewerLineWidth,
+        id: "filmstripSide"
+    ) { [weak self] index in
+        guard let self else { return }
+        var look = shownFilmstrip
+        look.side = FilmstripSide.allCases[index]
+        changePane { $0.set(.viewerFilmstrip) { $0.viewer?.filmstrip = look } }
+    }
     /// The filmstrip as the pane's page shows it.
     private var shownFilmstrip = FilmstripLook.first
     /// Between the two pop-ups of a pair (`pair`).
@@ -517,7 +530,10 @@ final class TabViewOptionsSheet: SavedViewSheet {
     /// The Viewer's lines, with the setting each keeps; Follow's none, as a folder's view has no Follow.
     private lazy var viewerRows: [(setting: FolderViewSetting?, row: KeepRow)] = [
         (.viewerCaptions, lineRow(.viewerCaptions, pair(viewerCaptionPopUp, viewerCaptionPlacePopUp))),
-        (.viewerFilmstrip, lineRow(.viewerFilmstrip, pair(filmstripSizeBox, filmstripCaptionPopUp))),
+        (
+            .viewerFilmstrip,
+            lineRow(.viewerFilmstrip, stacked(pair(filmstripSizeBox, filmstripCaptionPopUp), filmstripSidePopUp))
+        ),
         (.viewerBackground, lineRow(.viewerBackground, viewerBackgroundPopUp)),
         (.viewerSidecars, lineRow(.viewerSidecars, viewerSidecarsPopUp)),
         (.viewerEditing, lineRow(.viewerEditing, editPopUp)),
@@ -935,6 +951,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         filmstripSizeBox.show(
             Array(stride(from: range.lowerBound, through: range.upperBound, by: 16)), value: filmstrip.size)
         filmstripCaptionPopUp.selectItem(at: FilmstripCaption.allCases.firstIndex(of: filmstrip.caption) ?? 0)
+        filmstripSidePopUp.selectItem(at: FilmstripSide.allCases.firstIndex(of: filmstrip.side) ?? 0)
         shownFilmstrip = filmstrip
         viewerBackgroundPopUp.selectItem(
             at: PictureBackground.allCases.firstIndex(of: viewer.background ?? .window) ?? 0)

@@ -2055,7 +2055,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             sidecarMode: content.sidecarModeShown,
             folderTree: preferences.folderTree, treeSingleClickExpand: preferences.singleClickExpandTreeItems,
             treeFavoritesApart: preferences.favoritesPlacement == .separate,
-            filmstripCaption: content.viewerFilmstrip.caption,
+            filmstripCaption: content.viewerFilmstrip.caption, filmstripSide: content.viewerFilmstrip.side,
             canRun: availabilityMemo.answering(context))
     }
 
@@ -2472,7 +2472,8 @@ extension MainWindowController: ExplorerWindowHandle {
         case .viewAsPreviewRows: setMode(.previewRows)
         case .viewAsViewer: setMode(.viewer)
         case .compare: compareSelection()
-        case .filmstripCaptionNone, .filmstripCaptionsOneLine, .filmstripCaptionsTwoLines:
+        case .filmstripCaptionNone, .filmstripCaptionsOneLine, .filmstripCaptionsTwoLines, .filmstripAtBottom,
+            .filmstripOnRight:
             // The Viewer view's filmstrip's own.
             guard content.mode == .viewer else { return NSSound.beep() }
             var look = content.viewerFilmstrip

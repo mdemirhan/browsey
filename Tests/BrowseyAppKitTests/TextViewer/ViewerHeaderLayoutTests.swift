@@ -46,6 +46,32 @@ struct ViewerHeaderLayoutTests {
         #expect(!header.menuTitles.contains("Preview"))
     }
 
+    // The ⋯ menu has the filmstrip's side after Filmstrip, the one it runs along checked; choosing the other asks the
+    // viewer for it.
+    @Test func theMenuChoosesTheFilmstripsSide() throws {
+        let header = ViewerHeaderView(frame: NSRect(x: 0, y: 0, width: 600, height: ViewerHeaderView.height))
+        var asked: [FilmstripSide] = []
+        header.onAction = { action in
+            if case .filmstripSide(let side) = action { asked.append(side) }
+        }
+        var shown = state("a.jpg", 0, of: 2)
+        shown.filmstrip = ViewerHeaderView.Tool(enabled: true, on: true)
+        shown.filmstripSide = .right
+        header.update(shown)
+        let titles = header.menuTitles
+        let filmstrip = try #require(titles.firstIndex(of: "Filmstrip"))
+        #expect(Array(titles[filmstrip...].prefix(3)) == ["Filmstrip", "Filmstrip at Bottom", "Filmstrip on Right"])
+        let menu = try #require(
+            header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton
+        ).menu
+        let items = try #require(menu?.items.filter { $0.title.hasPrefix("Filmstrip ") })
+        #expect(items.map(\.state) == [.off, .on])
+        let bottom = try #require(items.first)
+        _ = (bottom.target as? NSObject)?.perform(bottom.action, with: bottom)
+        #expect(asked == [.bottom])
+        #expect(header.filmstripSideShown == .right, "the bar shows what it was given until told again")
+    }
+
     // Previous and Next come first, before the count and the name, and stay where they are from file to file: a
     // longer name or a count of more digits moved them when they came after the name, so the next click missed.
     @Test func thePreviousAndNextButtonsStayPutFromFileToFile() throws {

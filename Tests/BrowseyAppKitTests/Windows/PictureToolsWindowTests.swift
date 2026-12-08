@@ -1114,7 +1114,8 @@ extension ExplorerWindowlessTests {
                     "", "Next Item", "Previous Item", "Zoom In", "Zoom Out", "Zoom to 25%", "Zoom to 50%",
                     "Actual Size", "Zoom to 200%", "Zoom to Fit", "Zoom to Fit or Last Zoom", "Zoom to 100% or to Fit",
                     "Zoom to Next Face or Subject", "Zoom to Previous Face or Subject", "Zoom to Focus Point",
-                    "Filmstrip", "Show Next File After a Tag Key", "Toolbar", "Close Viewer",
+                    "Filmstrip", "Filmstrip at Bottom", "Filmstrip on Right", "Show Next File After a Tag Key",
+                    "Toolbar", "Close Viewer",
                 ])
             #expect(!pictureItems.contains { $0.hasPrefix("Set Keys") })
             #expect(!viewer.filmstrip.isHidden)

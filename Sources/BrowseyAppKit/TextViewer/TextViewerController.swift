@@ -83,6 +83,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         didSet { if showsNextAfterTagKey != oldValue { refreshChrome() } }
     }
     var onShowsNextAfterTagKeyChange: (Bool) -> Void = { _ in }
+    /// The side the filmstrip runs along chosen in the ⋯ menu: the pane keeps it, as it keeps the strip's size.
+    var onFilmstripSide: (FilmstripSide) -> Void = { _ in }
     /// What is drawn behind pictures: the Viewer view's own.
     var pictureBackground = PictureBackground.window {
         didSet { if pictureBackground != oldValue { applyLook() } }
@@ -558,7 +560,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         filmstrip.onShown = { [weak self] range in self?.onFilmstripShown(range) }
         // Another size or captions below: the picture gives the strip its room.
-        filmstrip.onHeightChanged = { [weak self] in self?.layoutViews() }
+        // Its depth or side changed: laid out again, and, for another side, the ⋯ menu checks the one it has now.
+        filmstrip.onThicknessChanged = { [weak self] in
+            guard let self else { return }
+            layoutViews()
+            if let shown = header.filmstripSideShown, shown != filmstrip.look.side { refreshChrome() }
+        }
         filmstrip.isHidden = true
         pictures.settings = settings
         root.addSubview(header)
@@ -2304,6 +2311,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .nextAfterTagKey(let on):
             showsNextAfterTagKey = on
             onShowsNextAfterTagKeyChange(on)
+        case .filmstripSide(let side): onFilmstripSide(side)
         }
     }
 
@@ -2453,10 +2461,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     ]
 
     /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one
-    /// to begin with).
+    /// to begin with); and the filmstrip's side, which no menu bar item has, so a key given it is taken here while the
+    /// viewer has the keyboard, before the view with it keeps the key.
     static let barCommands: Set<ShortcutCommandID> = [
         .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow, .viewerZoom25, .viewerZoom50,
-        .viewerZoom200,
+        .viewerZoom200, .filmstripAtBottom, .filmstripOnRight,
     ]
 
     /// Whether one of `barCommands` would act now: First Item and Last Item, Read or Edit for
@@ -2468,6 +2477,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .viewerEditing: canEdit || isEditing
         case .viewerFollow: canFollow()
         case .viewerZoom25, .viewerZoom50, .viewerZoom200: canZoom(to: Self.presetScale(command))
+        case .filmstripAtBottom, .filmstripOnRight: true
         default: false
         }
     }
@@ -2489,6 +2499,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .viewerEditing: perform(.editing(!isEditing))
         case .viewerFollow: perform(.follow(!follows))
         case .viewerZoom25, .viewerZoom50, .viewerZoom200: zoom(to: Self.presetScale(command))
+        case .filmstripAtBottom: onFilmstripSide(.bottom)
+        case .filmstripOnRight: onFilmstripSide(.right)
         default: return false
         }
         return true
@@ -3112,6 +3124,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                         }), tools: pictureToolKeys), pictureBar: pictureBar, tools: pictureMenuTools,
                 pictureMenu: showsPictureMenu,
                 filmstrip: ViewerHeaderView.Tool(enabled: filmstripApplies, on: settings.pictureTools.filmstrip),
+                filmstripSide: filmstrip.look.side,
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
                 rawFiles: settings.rawFiles, zoomPercent: percent,
                 canFollow: shownCanFollow, tags: tags.colors, tagNames: tags.names, rating: namedRating))
@@ -3227,8 +3240,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     // MARK: Full screen
 
     /// In full screen, a picture in a pane alone has the screen to itself: its bar and the filmstrip hide until the
-    /// pointer nears the top or the foot of the viewer, and the window's toolbar hides with the menu bar, as the
-    /// system hides them. The keys work as ever.
+    /// pointer nears the top, or the strip's side (the foot or the right), and the window's toolbar hides with the menu
+    /// bar, as the system hides them. The keys work as ever.
     func updateFullScreenBars(pointer: NSPoint? = nil) {
         guard isViewLoaded, let window = view.window else { return }
         let fullScreen = isInFullScreen(window) && showsPicture && hasScreenToItself()
@@ -3236,7 +3249,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         var hidden = fullScreen
         if fullScreen, let pointer {
             let near = ViewerHeaderView.height + 16
-            hidden = pointer.y > near && pointer.y < view.bounds.height - filmstrip.stripHeight - 16
+            let nearStrip =
+                filmstrip.isVertical
+                ? pointer.x >= view.bounds.width - filmstrip.stripThickness - 16
+                : pointer.y >= view.bounds.height - filmstrip.stripThickness - 16
+            hidden = pointer.y > near && !nearStrip
         } else if fullScreen {
             hidden = barsHidden
         }
@@ -3321,11 +3338,19 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             findBar.frame = NSRect(x: 0, y: top, width: bounds.width, height: ViewerFindBar.height)
             top += ViewerFindBar.height
         }
-        let stripHeight = filmstrip.stripHeight
-        let strip = filmstrip.isHidden ? 0 : stripHeight
-        let bodyHeight = max(0, bounds.height - top - strip)
-        body.frame = NSRect(x: 0, y: top, width: bounds.width, height: bodyHeight)
-        filmstrip.frame = NSRect(x: 0, y: top + bodyHeight, width: bounds.width, height: stripHeight)
+        // The strip under the file shown, or down its right side under the bars.
+        let thickness = filmstrip.stripThickness
+        let strip = filmstrip.isHidden ? 0 : thickness
+        let height = max(0, bounds.height - top)
+        if filmstrip.isVertical {
+            let bodyWidth = max(0, bounds.width - strip)
+            body.frame = NSRect(x: 0, y: top, width: bodyWidth, height: height)
+            filmstrip.frame = NSRect(x: bodyWidth, y: top, width: thickness, height: height)
+        } else {
+            let bodyHeight = max(0, height - strip)
+            body.frame = NSRect(x: 0, y: top, width: bounds.width, height: bodyHeight)
+            filmstrip.frame = NSRect(x: 0, y: top + bodyHeight, width: bounds.width, height: thickness)
+        }
         let parts: [NSView?] = [
             scrollView, previewScroll, message, quickLook, pdfViewIfMade, pictures.stage, mediaViewIfMade, cardIfMade,
         ]

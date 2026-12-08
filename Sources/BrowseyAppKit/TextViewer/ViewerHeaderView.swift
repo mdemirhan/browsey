@@ -48,6 +48,8 @@ final class ViewerHeaderView: NSView {
         var pictureMenu = false
         /// The filmstrip, in the bar and the menu for every kind of file.
         var filmstrip: Tool?
+        /// The side the filmstrip runs along, which the menu checks after it.
+        var filmstripSide = FilmstripSide.bottom
         /// After a tag key, the next file shows.
         var showsNextAfterTagKey = false
         /// Edit in Text Editor applies: text, and a document a text editor edits (RTF).
@@ -160,6 +162,8 @@ final class ViewerHeaderView: NSView {
         case barCommand(ShortcutCommandID)
         /// Show Next File After a Tag Key turned on or off.
         case nextAfterTagKey(Bool)
+        /// The side the filmstrip runs along chosen.
+        case filmstripSide(FilmstripSide)
     }
 
     var onAction: (Action) -> Void = { _ in }
@@ -223,6 +227,8 @@ final class ViewerHeaderView: NSView {
     private let badge = FlushTextField(labelWithString: "")
     private let spinner = NSProgressIndicator()
     private var state: State?
+    /// The side of the filmstrip the ⋯ menu checks; nil before the bar is first given its state.
+    var filmstripSideShown: FilmstripSide? { state?.filmstripSide }
     /// The state changed only in its zoom since the ⋯ menu and the Picture menu were made: each is made again as it
     /// opens, the zoom's items (Zoom to 25%, 50% and 200%) as they apply now.
     private var menuIsStale = false
@@ -845,6 +851,13 @@ final class ViewerHeaderView: NSView {
             bar.add(
                 ShortcutCommands.definition(.viewerFilmstrip).label, .tool(.viewerFilmstrip),
                 key: state.keys.tools[.viewerFilmstrip], enabled: filmstrip.enabled, on: filmstrip.on)
+            // Its side, after it: the pane's, as the status bar's options have it.
+            for side in FilmstripSide.allCases {
+                let command = ShortcutCommandID(rawValue: side.command.rawValue)
+                bar.add(
+                    command.map { ShortcutCommands.definition($0).label } ?? side.title, .filmstripSide(side),
+                    key: command.flatMap { state.keys.tools[$0] }, on: state.filmstripSide == side)
+            }
         }
         bar.add(
             "Show Next File After a Tag Key", .nextAfterTagKey(!state.showsNextAfterTagKey),

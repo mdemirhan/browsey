@@ -246,7 +246,9 @@ extension TextViewerController {
 
     /// The tools' keys, and Zoom to 25%, 50% and 200%'s, as Settings → Shortcuts has them.
     var pictureToolKeys: [ShortcutCommandID: String] {
-        let ids = ViewerHeaderView.menuTools + Self.zoomPresets.map(\.command)
+        // The filmstrip's side too, which the ⋯ menu lists after Filmstrip, its key shown beside it where it has one.
+        let sides = FilmstripSide.allCases.compactMap { ShortcutCommandID(rawValue: $0.command.rawValue) }
+        let ids = ViewerHeaderView.menuTools + Self.zoomPresets.map(\.command) + sides
         return Dictionary(uniqueKeysWithValues: ids.compactMap { id in keyLabel(id).map { (id, $0) } })
     }
 }

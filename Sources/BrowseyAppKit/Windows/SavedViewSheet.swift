@@ -361,6 +361,16 @@ class SavedViewSheet: DialogPanelView {
         return pair
     }
 
+    /// Controls of one line one above the other, lined up on their left: the Filmstrip line's size and captions, then
+    /// its side. Its checkbox goes beside the first (`NSStackView.roomUnderFirstRow`).
+    func stacked(_ views: NSView...) -> NSStackView {
+        let stack = NSStackView(views: views)
+        stack.orientation = .vertical
+        stack.alignment = .leading
+        stack.spacing = 6
+        return stack
+    }
+
     /// A pop-up identified as `id` and read out as `label`. Its items can change later (`show`).
     func popUp(
         _ titles: [String] = [], label: String, width: Double = FolderViewPopover.popUpWidth, id: String,
@@ -450,10 +460,12 @@ class SavedViewSheet: DialogPanelView {
     }
 
     /// A view lined up with the checkboxes' titles.
-    func indented(_ view: NSView) -> NSView {
+    /// `view` moved in under a checkbox's title; with room `below` it, so a line whose controls take two rows (the
+    /// Filmstrip line) has its checkbox beside the first of them.
+    func indented(_ view: NSView, below: Double = 0) -> NSView {
         let stack = NSStackView(views: [view])
         stack.edgeInsets = NSEdgeInsets(top: 0, left: 20, bottom: 0, right: 0)
-        return stack
+        return stack.withRoom(below: below)
     }
 
     func row(
@@ -858,4 +870,31 @@ final class SheetNameBox: NSComboBox, NSComboBoxDelegate {
 /// What the sheet's rows scroll in: top down, as the panel is.
 final class SheetDocumentView: NSView {
     override var isFlipped: Bool { true }
+}
+
+extension NSView {
+    /// This view with `below` points of room under it, so centred beside a taller control it sits by the control's top
+    /// row; itself where there is none. A spacer, as a stack's inset across its own axis isn't kept.
+    func withRoom(below: Double) -> NSView {
+        guard below > 0 else { return self }
+        let spacer = NSView()
+        spacer.translatesAutoresizingMaskIntoConstraints = false
+        spacer.heightAnchor.constraint(equalToConstant: below).isActive = true
+        let column = NSStackView(views: [self, spacer])
+        column.orientation = .vertical
+        column.alignment = .leading
+        column.spacing = 0
+        return column
+    }
+}
+
+extension NSStackView {
+    /// How much taller than its first row a stack of rows is: the room a line's checkbox leaves under it, centred beside
+    /// the rows, to sit beside the first.
+    var roomUnderFirstRow: Double {
+        guard orientation == .vertical else { return 0 }
+        // Each row after the first as it measures alone, with the room between: the stack itself measures nothing
+        // before it is laid out.
+        return arrangedSubviews.dropFirst().reduce(0) { $0 + spacing + ceil($1.fittingSize.height) }
+    }
 }

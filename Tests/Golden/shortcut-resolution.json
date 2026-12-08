@@ -138,6 +138,8 @@
           "filmstripCaptionNone": [],
           "filmstripCaptionsOneLine": [],
           "filmstripCaptionsTwoLines": [],
+          "filmstripAtBottom": [],
+          "filmstripOnRight": [],
           "pictureBackgroundWindow": [],
           "pictureBackgroundNeutralGrey": [],
           "pictureBackgroundBlack": [],

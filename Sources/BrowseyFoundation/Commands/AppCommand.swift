@@ -118,6 +118,8 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case filmstripCaptionNone
     case filmstripCaptionsOneLine
     case filmstripCaptionsTwoLines
+    case filmstripAtBottom
+    case filmstripOnRight
     case pictureBackgroundWindow
     case pictureBackgroundNeutralGrey
     case pictureBackgroundBlack

@@ -168,7 +168,11 @@ extension MainWindowController {
             }
             opening.listening = token ?? 0
         }
-        prefetchStrip(of: pane, around: lead, width: pane.content.view.bounds.width)
+        // The strip's length on screen: the pane's width at the bottom, its height on the right.
+        let bounds = pane.content.view.bounds
+        prefetchStrip(
+            of: pane, around: lead,
+            length: pane.content.viewerFilmstrip.side.isVertical ? bounds.height : bounds.width)
         opening.limit = Task { [weak self, weak pane, weak opening] in
             try? await Task.sleep(for: Self.viewerOpeningLimit)
             guard !Task.isCancelled, let self, let pane, let opening, pane.viewerOpening === opening else { return }
@@ -242,12 +246,12 @@ extension MainWindowController {
 
     /// The previews of the items the filmstrip will show on screen around `lead` are asked for now, while the Viewer
     /// view is made ready, as the strip asks for them: those kept are in its first frame, the rest come sooner.
-    private func prefetchStrip(of pane: BrowserPane, around lead: String, width: CGFloat) {
+    private func prefetchStrip(of pane: BrowserPane, around lead: String, length: CGFloat) {
         let content = pane.content
         guard let place = content.position(of: lead) else { return }
         let entries = content.entries
         let side = content.viewerFilmstrip.size
-        let half = Int(width / (CGFloat(side) + FilmstripView.gap)) / 2 + 1
+        let half = Int(length / FilmstripView.step(for: content.viewerFilmstrip)) / 2 + 1
         let range = max(0, place - half)..<min(entries.count, place + half + 1)
         let size = ThumbnailStore.pixelSize(forIconSize: Double(side))
         let listing = NSObject()

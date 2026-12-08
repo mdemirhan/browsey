@@ -392,7 +392,8 @@ extension ExplorerWindowlessTests {
             #expect(
                 options.checkedTitles == [
                     PreviewCaption.name.title, PreviewCaptionPlace.under.title, FilmstripCaption.none.title,
-                    pane.content.pictureBackground.title, pane.content.sidecarModeShown.title,
+                    FilmstripSide.bottom.title, pane.content.pictureBackground.title,
+                    pane.content.sidecarModeShown.title,
                 ])
             bar.needsLayout = true
             bar.layoutSubtreeIfNeeded()

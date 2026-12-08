@@ -848,9 +848,11 @@ enum FolderViewText {
         captions.caption == .none ? captions.caption.title : "\(captions.caption.title) \(captions.place.title)"
     }
 
-    /// The filmstrip's size and captions: "64 pt", "96 pt, Names on One Line", "96 pt, Names on Two Lines".
+    /// The filmstrip's size, captions and side: "64 pt", "96 pt, Names on One Line", "96 pt, Names on Two Lines, On
+    /// Right".
     static func filmstrip(_ look: FilmstripLook) -> String {
-        look.caption == .none ? "\(look.size) pt" : "\(look.size) pt, Names on \(look.caption.title)"
+        let names = look.caption == .none ? "" : ", Names on \(look.caption.title)"
+        return "\(look.size) pt\(names)\(look.side == .bottom ? "" : ", \(look.side.title)")"
     }
 
     /// The Viewer's parts kept: "Name Under · on Black · sidecars folded · Read · Filmstrip, Info · Zoom Tool · RAW Only

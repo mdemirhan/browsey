@@ -200,7 +200,8 @@ extension PreviewLooks {
 
 /// A preview view's options as its menus list them, group by group: Captions (what they show, then where), Background,
 /// then Sidecar Files, each the view's own; the Viewer view has the same, its own (its captions those of several items
-/// shown together: the owner, 2026-12-06), with its filmstrip's captions after its own (the owner, 2026-12-07). The
+/// shown together: the owner, 2026-12-06), with its filmstrip's captions after its own (the owner, 2026-12-07), then the
+/// side the strip runs along (the owner, 2026-12-08). The
 /// toolbar's view menu and the status bar's options button both list these, so the two list the same.
 public struct PreviewOptionGroup {
     public let heading: String?
@@ -219,6 +220,8 @@ public struct PreviewOptionGroup {
             groups.append(
                 PreviewOptionGroup(
                     heading: "Filmstrip", choices: FilmstripCaption.allCases.map { ($0.title, $0.command) }))
+            groups.append(
+                PreviewOptionGroup(heading: nil, choices: FilmstripSide.allCases.map { ($0.title, $0.command) }))
         }
         groups.append(
             PreviewOptionGroup(

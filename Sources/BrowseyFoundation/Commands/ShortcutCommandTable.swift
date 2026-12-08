@@ -156,6 +156,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case filmstripCaptionNone
     case filmstripCaptionsOneLine
     case filmstripCaptionsTwoLines
+    case filmstripAtBottom
+    case filmstripOnRight
     case pictureBackgroundWindow
     case pictureBackgroundNeutralGrey
     case pictureBackgroundBlack
@@ -656,6 +658,10 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .filmstripCaptionsTwoLines, label: "Filmstrip Captions: Two Lines", group: .view, defaults: [],
             menuPath: "View > Captions > Filmstrip > Two Lines", keyless: true),
+        // The side the Viewer's filmstrip runs along, in the status bar's options, the toolbar's view menu and the
+        // Viewer's ⋯ menu, none of the menu bar's; no key at first, one can be given in Settings.
+        ShortcutCommandDefinition(id: .filmstripAtBottom, label: "Filmstrip at Bottom", group: .view, defaults: []),
+        ShortcutCommandDefinition(id: .filmstripOnRight, label: "Filmstrip on Right", group: .view, defaults: []),
         ShortcutCommandDefinition(
             id: .pictureBackgroundWindow, label: "Background Behind Pictures: Window", group: .view, defaults: [],
             menuPath: "View > Background Behind Pictures > Window", keyless: true),

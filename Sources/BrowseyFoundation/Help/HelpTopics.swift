@@ -750,7 +750,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Filmstrip",
                             description:
-                                "{viewerFilmstrip} shows the folder’s files in a strip under the picture; drag its top edge to make its pictures bigger or smaller."
+                                "{viewerFilmstrip} shows the folder’s files in a strip under the picture, or down its right side (the ⋯ menu or the view options); drag its inner edge to make its pictures bigger or smaller."
                         ),
                     ]
                 ),
@@ -1510,6 +1510,10 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.filmstripCaptionsTwoLines),
             "Show each name on up to two lines under the Viewer’s filmstrip"),
+        HelpShortcutItem(
+            group: .views, .command(.filmstripAtBottom), "Run the Viewer’s filmstrip along the bottom, under the file"),
+        HelpShortcutItem(
+            group: .views, .command(.filmstripOnRight), "Run the Viewer’s filmstrip down the right side of the file"),
         HelpShortcutItem(
             group: .views, .command(.pictureBackgroundWindow), "Show pictures on the window’s own background"),
         HelpShortcutItem(

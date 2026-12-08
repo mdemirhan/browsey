@@ -536,9 +536,13 @@ final class FolderViewPopover {
         let measured = lineRow(
             .viewerBackground, popUp(["Window"], selected: 0, width: Self.popUpWidth) { _ in }, pane: pane,
             kept: true, changed: nil)
+        // The Filmstrip line has its side under its size and names: a pop-up's height more than a line.
+        let filmstripSide =
+            ceil(popUp(["At Bottom"], selected: 0, width: Self.viewerLineWidth) { _ in }.fittingSize.height)
+            + Self.captionPairSpacing
         let panel = ViewOptionsPanel(
             id: "folderViewPopover", shown: shown, rowHeight: Self.settingRowHeight,
-            linesHeight: Self.mostLines * ViewOptionsPanel.height(of: [measured])
+            linesHeight: Self.mostLines * ViewOptionsPanel.height(of: [measured]) + filmstripSide
         ) { [weak self, weak pane] mode, on in
             self?.takeTypedSize()
             pane?.setFolderViewKeeps(FolderViewSetting.options(of: mode), on)
@@ -1052,7 +1056,7 @@ final class FolderViewPopover {
             .viewerCaptions, captions, pane: pane, kept: captionsKept, changed: changed[.viewerCaptions])
         let filmstripLine = lineRow(
             .viewerFilmstrip, filmstrip, pane: pane, kept: kept.keeps(.viewerFilmstrip),
-            changed: changed[.viewerFilmstrip])
+            changed: changed[.viewerFilmstrip], below: (filmstrip as? NSStackView)?.roomUnderFirstRow ?? 0)
         return [captionsLine, filmstripLine]
             + lines.map { setting, control in
                 control.isEnabled = kept.keeps(setting)
@@ -1060,7 +1064,8 @@ final class FolderViewPopover {
             }
     }
 
-    /// The Filmstrip line's controls: the size of its places, which can be typed, then its captions.
+    /// The Filmstrip line's controls: the size of its places, which can be typed, then its captions, and under them the
+    /// side it runs along, all kept by the line's one checkbox.
     private func filmstripLine(_ look: FilmstripLook, pane: BrowserPane, kept: Bool) -> NSView {
         let box = SizeComboBox(valid: AppPreferenceLimits.clampFilmstripSize)
         let range = AppPreferenceLimits.filmstripSizeRange
@@ -1086,14 +1091,28 @@ final class FolderViewPopover {
         let pair = NSStackView(views: [box, caption])
         pair.orientation = .horizontal
         pair.spacing = Self.captionPairSpacing
-        return pair
+        let sides = FilmstripSide.allCases
+        let side = popUp(
+            sides.map(\.title), selected: sides.firstIndex(of: look.side) ?? 0, width: Self.viewerLineWidth
+        ) { [weak pane] index in
+            pane?.setFolderViewValue(.viewerFilmstrip) { $0.viewer?.filmstrip?.side = sides[index] }
+        }
+        side.setAccessibilityIdentifier("folderViewPopover.filmstripSide")
+        side.setAccessibilityLabel("Filmstrip Side")
+        side.isEnabled = kept
+        let line = NSStackView(views: [pair, side])
+        line.orientation = .vertical
+        line.alignment = .leading
+        line.spacing = Self.captionPairSpacing
+        return line
     }
 
     /// A line of a view's options with a checkbox of its own, titled with its name and lined up under the view's
     /// checkbox's title, which keeps it alone; a dot after it while it is changed; and its control in the lines'
     /// controls' column, dimmed while it isn't kept.
     private func lineRow(
-        _ setting: FolderViewSetting, _ control: NSView, pane: BrowserPane, kept: Bool, changed: String?
+        _ setting: FolderViewSetting, _ control: NSView, pane: BrowserPane, kept: Bool, changed: String?,
+        below: Double = 0
     ) -> NSView {
         let keep = ClosureButton(checkboxWithTitle: setting.lineTitle) { [weak self, weak pane] box in
             self?.takeTypedSize()
@@ -1103,7 +1122,9 @@ final class FolderViewPopover {
         keep.setAccessibilityIdentifier("folderViewPopover.keep.\(setting.rawValue)")
         let indented = NSStackView(views: [named(keep, changed: changed)])
         indented.edgeInsets = NSEdgeInsets(top: 0, left: Self.lineIndent, bottom: 0, right: 0)
-        return row(indented, control, height: Self.lineHeight, column: Self.linesControlColumn)
+        // Room under the checkbox for a line whose controls take two rows: beside the first.
+        return row(
+            indented.withRoom(below: below), control, height: Self.lineHeight, column: Self.linesControlColumn)
     }
 
     /// A view's one line, kept with the view's checkbox: its name lined up with the checkbox's title, dimmed with it

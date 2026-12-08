@@ -112,6 +112,8 @@ struct ApplicationMenuTests {
                 // The filmstrip's captions, none at first.
                 "filmstripCaptionNone": true, "filmstripCaptionsOneLine": false,
                 "filmstripCaptionsTwoLines": false,
+                // At the bottom at first.
+                "filmstripAtBottom": true, "filmstripOnRight": false,
                 "pictureBackgroundWindow": true,
                 "pictureBackgroundNeutralGrey": false, "pictureBackgroundBlack": false, "rememberFolderView": false,
                 "showFolderColumn": false, "showModifiedColumn": false, "showSizeColumn": false,

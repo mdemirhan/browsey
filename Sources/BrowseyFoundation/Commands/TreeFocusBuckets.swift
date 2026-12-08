@@ -29,7 +29,7 @@ extension ShortcutPolicy {
             .compare,
             .previewCaptionNone, .previewCaptionName, .previewCaptionDetails, .previewCaptionsUnder,
             .previewCaptionsOver, .filmstripCaptionNone, .filmstripCaptionsOneLine,
-            .filmstripCaptionsTwoLines,
+            .filmstripCaptionsTwoLines, .filmstripAtBottom, .filmstripOnRight,
             .pictureBackgroundWindow, .pictureBackgroundNeutralGrey, .pictureBackgroundBlack,
             .increaseSize, .decreaseSize, .resetSize, .zoomToFit, .goToPage, .groupByNone, .groupByName,
             .groupByModified,

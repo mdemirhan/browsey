@@ -8,15 +8,15 @@ import BrowseyFoundation
 /// view has its own (the owner, 2026-11-30), and the button shows those of the view on screen. One button where three
 /// took room the path needs (the owner, 2026-11-30), as what each chose shows already (the captions on the pictures,
 /// and the status text's "with sidecars" while they fold). The Viewer view has it too, with its own Captions, its
-/// filmstrip's (the owner, 2026-12-07), Background and Sidecar Files.
+/// filmstrip's captions (the owner, 2026-12-07) and side (2026-12-08), Background and Sidecar Files.
 final class PreviewOptionsButton: NSView {
     let button = NSPopUpButton(frame: .zero, pullsDown: true)
     /// Captions chosen.
     var onLook: (PreviewLook) -> Void = { _ in }
     /// A way of showing sidecars chosen.
     var onSidecarMode: (SidecarMode) -> Void = { _ in }
-    /// The filmstrip's captions chosen, in the Viewer view.
-    var onFilmstripCaption: (FilmstripCaption) -> Void = { _ in }
+    /// The filmstrip's captions or side chosen, in the Viewer view: its look with them.
+    var onFilmstrip: (FilmstripLook) -> Void = { _ in }
 
     var look = PreviewLooks.defaults.grid {
         didSet { if look != oldValue { show() } }
@@ -25,11 +25,18 @@ final class PreviewOptionsButton: NSView {
     var sidecarMode = SidecarMode.files {
         didSet { if sidecarMode != oldValue { show() } }
     }
-    /// The Viewer view's filmstrip's captions, which its menu lists after the view's own; nil in a preview view.
-    var filmstripCaption: FilmstripCaption? {
-        didSet { if filmstripCaption != oldValue { show() } }
+    /// The Viewer view's filmstrip's look, whose captions and side its menu lists after the view's own; nil in a preview
+    /// view.
+    var filmstrip: FilmstripLook? {
+        didSet { if filmstrip != oldValue { show() } }
     }
-    private var groups: [PreviewOptionGroup] { PreviewOptionGroup.all(viewer: filmstripCaption != nil) }
+    private var groups: [PreviewOptionGroup] { PreviewOptionGroup.all(viewer: filmstrip != nil) }
+
+    /// Whether `command` is one of the filmstrip's: its captions or its side.
+    private static func isFilmstrip(_ command: AppCommand) -> Bool {
+        FilmstripCaption.allCases.contains { $0.command == command }
+            || FilmstripSide.allCases.contains { $0.command == command }
+    }
 
     static let symbol = "text.below.photo"
 
@@ -60,8 +67,11 @@ final class PreviewOptionsButton: NSView {
     /// Whether `command` is what the pane shows now: choosing it would change nothing.
     private func isChosen(_ command: AppCommand) -> Bool {
         if let mode = SidecarMode.allCases.first(where: { $0.command == command }) { return mode == sidecarMode }
-        if let caption = FilmstripCaption.allCases.first(where: { $0.command == command }) {
-            return caption == filmstripCaption
+        if Self.isFilmstrip(command) {
+            guard let filmstrip else { return false }
+            var next = filmstrip
+            FilmstripLook.apply(command, to: &next)
+            return next == filmstrip
         }
         var next = look
         PreviewLook.apply(command, to: &next)
@@ -106,8 +116,10 @@ final class PreviewOptionsButton: NSView {
             onSidecarMode(mode)
             return
         }
-        if let caption = FilmstripCaption.allCases.first(where: { $0.command == command }) {
-            onFilmstripCaption(caption)
+        if Self.isFilmstrip(command) {
+            guard var next = filmstrip else { return }
+            FilmstripLook.apply(command, to: &next)
+            onFilmstrip(next)
             return
         }
         var next = look

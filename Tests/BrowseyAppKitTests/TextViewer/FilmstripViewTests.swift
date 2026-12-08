@@ -13,7 +13,7 @@ import Testing
     // further than a list grown shorter goes has none.
     @Test func thePlacesShownNeverGoPastTheLast() {
         let step = FilmstripView.place + FilmstripView.gap
-        let screen = NSRect(x: 0, y: 0, width: 10 * step, height: FilmstripView.height)
+        let screen = NSRect(x: 0, y: 0, width: 10 * step, height: FilmstripView.thickness)
         #expect(FilmstripView.range(shown: screen, count: 100) == 0..<21)
         #expect(FilmstripView.range(shown: screen, count: 5) == 0..<5)
         #expect(FilmstripView.range(shown: screen, count: 0) == 0..<0)
@@ -26,11 +26,11 @@ import Testing
     // A place is drawn whole, inside what the strip shows and clear of the line along its top; its tags go on the
     // place's top right corner whatever it draws, inside it, so the tags along the strip line up.
     @Test func aPlaceAndItsTagsAreNeverCut() {
-        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
         let shown = strip.shownRect
         #expect(shown.minY >= FilmstripView.border, "\(shown)")
-        #expect(shown.maxY <= FilmstripView.height, "\(shown)")
+        #expect(shown.maxY <= FilmstripView.thickness, "\(shown)")
         let place = strip.placeRect(of: 0)
         #expect(shown.contains(place), "\(place) in \(shown)")
         // No room kept under the places for anything: as much under them as above.
@@ -46,27 +46,77 @@ import Testing
     // The strip's height follows its look: its places' size, and a line or two more for names below. Its places are drawn
     // at that size, and its top edge is its own, over the scroll view, to drag.
     @Test func theLookSetsThePlacesAndTheHeight() {
-        #expect(FilmstripView.height(for: .first) == FilmstripView.height)
-        #expect(FilmstripView.height(for: FilmstripLook(size: 96)) == FilmstripView.height + 32)
+        #expect(FilmstripView.thickness(for: .first) == FilmstripView.thickness)
+        #expect(FilmstripView.thickness(for: FilmstripLook(size: 96)) == FilmstripView.thickness + 32)
         #expect(
-            FilmstripView.height(for: FilmstripLook(caption: .oneLine))
-                == FilmstripView.height + FilmstripView.captionRoom(.oneLine))
+            FilmstripView.thickness(for: FilmstripLook(caption: .oneLine))
+                == FilmstripView.thickness + FilmstripView.captionRoom(.oneLine))
         // Two lines take a line more than one.
         #expect(
             FilmstripView.captionRoom(.twoLines) - FilmstripView.captionRoom(.oneLine)
                 == FilmstripView.captionLineHeight)
-        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.thickness))
         var heights: [CGFloat] = []
-        strip.onHeightChanged = { heights.append(strip.stripHeight) }
+        strip.onThicknessChanged = { heights.append(strip.stripThickness) }
         strip.look = FilmstripLook(size: 112, caption: .oneLine)
-        #expect(heights == [FilmstripView.height + 48 + FilmstripView.captionRoom(.oneLine)])
+        #expect(heights == [FilmstripView.thickness + 48 + FilmstripView.captionRoom(.oneLine)])
         #expect(strip.placeRect(of: 1).minX == FilmstripView.inset + 112 + FilmstripView.gap)
         let container = NSView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
         container.addSubview(strip)
-        strip.frame = NSRect(x: 0, y: 100, width: 400, height: strip.stripHeight)
+        strip.frame = NSRect(x: 0, y: 100, width: 400, height: strip.stripThickness)
         strip.layoutSubtreeIfNeeded()
         #expect(strip.hitTest(strip.convert(NSPoint(x: 200, y: 2), to: container)) === strip, "the edge")
         #expect(strip.hitTest(strip.convert(NSPoint(x: 200, y: 40), to: container)) !== strip, "the places")
+    }
+
+    // On the right its places run down it: the line along its left edge, its places inside it, a name below each
+    // making each step longer while the strip keeps its width, its left edge its own to drag, a press on a place
+    // finding that place, and a new list putting the file shown in its middle.
+    @Test func onTheRightThePlacesRunDownIt() {
+        let step = FilmstripView.place + FilmstripView.gap
+        let screen = NSRect(x: 0, y: 0, width: FilmstripView.thickness, height: 10 * step)
+        #expect(FilmstripView.range(shown: screen, count: 100, vertical: true) == 0..<21)
+        #expect(
+            FilmstripView.range(shown: screen.offsetBy(dx: 0, dy: 80 * step), count: 100, vertical: true) == 69..<100)
+        let right = FilmstripLook(caption: .oneLine, side: .right)
+        #expect(FilmstripView.thickness(for: right) == FilmstripView.thickness, "names make no strip wider")
+        #expect(FilmstripView.step(for: right) == step + FilmstripView.captionRoom(.oneLine))
+        let container = NSView(frame: NSRect(x: 0, y: 0, width: 600, height: 500))
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
+        container.addSubview(strip)
+        var changes = 0
+        strip.onThicknessChanged = { changes += 1 }
+        strip.look = right
+        #expect(changes == 1 && strip.isVertical, "another side is laid out again")
+        strip.frame = NSRect(x: 600 - strip.stripThickness, y: 0, width: strip.stripThickness, height: 500)
+        strip.layoutSubtreeIfNeeded()
+        let shown = strip.shownRect
+        #expect(shown.minX >= FilmstripView.border && shown.maxX <= strip.bounds.width, "\(shown)")
+        let first = strip.placeRect(of: 0)
+        #expect(shown.contains(first), "\(first) in \(shown)")
+        #expect(shown.maxX - first.maxX == first.minX - shown.minX, "as much room either side: \(first) in \(shown)")
+        #expect(strip.placeRect(of: 1).minY - first.minY == FilmstripView.step(for: right))
+        #expect(strip.placeRect(of: 1).minX == first.minX)
+        #expect(strip.hitTest(strip.convert(NSPoint(x: 2, y: 200), to: container)) === strip, "the edge")
+        #expect(strip.hitTest(strip.convert(NSPoint(x: 40, y: 200), to: container)) !== strip, "the places")
+        let items = (0..<40).map { index in
+            FilmstripItem(path: "/f/\(index).jpg", icon: IconEntry(path: "/f/\(index).jpg"), tagColors: [])
+        }
+        strip.show(items, current: 20)
+        // The file shown in the middle with its name under it.
+        let place = strip.placeRect(of: 20)
+        let middle = place.minY + (place.height + FilmstripView.captionRoom(.oneLine)) / 2
+        #expect(abs(middle - strip.shownRect.midY) <= 1, "\(middle) in \(strip.shownRect)")
+        #expect(strip.index(atWindowPoint: strip.convert(NSPoint(x: place.midX, y: place.midY), to: nil)) == 20)
+        // A step near the foot moves the strip down only as far as keeps two places under the file shown, names and
+        // all.
+        strip.ring(23)
+        var ringed = strip.placeRect(of: 23)
+        ringed.size.height += FilmstripView.captionRoom(.oneLine)
+        #expect(strip.shownRect.contains(ringed), "\(ringed) in \(strip.shownRect)")
+        // Back at the bottom: its places run across it again, as wide as the pane.
+        strip.look = FilmstripLook(caption: .oneLine)
+        #expect(changes == 2 && !strip.isVertical)
     }
 
     // Items came or went in the folder shown (Move to Trash, Undo, another app's file): the previews of those still
@@ -84,7 +134,7 @@ import Testing
         }
         let items = try pictures((0..<40).map { String(format: "%02d.jpg", $0) }, in: folder.url)
         let step = FilmstripView.place + FilmstripView.gap
-        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 6 * step, height: FilmstripView.height))
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 6 * step, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
         strip.show(items, current: 20)
         let near = Set(items[17..<24].map(\.path))
@@ -122,7 +172,7 @@ import Testing
             try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
             items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
         }
-        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.height))
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
         strip.show(items, current: 0)
         #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 4 })
@@ -153,7 +203,7 @@ import Testing
             items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
         }
         let step = FilmstripView.place + FilmstripView.gap
-        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 6 * step, height: FilmstripView.height))
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 6 * step, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
         strip.show(items, current: 0)
         let first = Set(items[0..<5].map(\.path))
@@ -176,7 +226,7 @@ import Testing
             FilmstripItem(path: "/f/\(index).jpg", icon: IconEntry(path: "/f/\(index).jpg"), tagColors: [])
         }
         let step = FilmstripView.place + FilmstripView.gap
-        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 12 * step, height: FilmstripView.height))
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 12 * step, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
         strip.show(items, current: 2)
         strip.forgetRedrawn()
@@ -199,7 +249,7 @@ import Testing
         try TestPictures.writeDNG(
             width: 900, height: 600, raw: .green, embedded: .green, embeddedWidth: 450, to: url)
         let path = url.path
-        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
         strip.show([FilmstripItem(path: path, icon: IconEntry(path: path), tagColors: [])], current: 0)
         #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.contains(path) })
@@ -229,7 +279,7 @@ import Testing
         let path = "/System/Applications/Calculator.app"
         let entry = IconEntry(path: path, name: "Calculator.app", extension: "app", kind: .bundle)
         let store = FileIconStore()
-        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.height))
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.thickness))
         strip.iconStore = store
         strip.show([FilmstripItem(path: path, icon: entry, tagColors: [])], current: 0)
         let request = IconRequest(entry: entry)
