@@ -43,7 +43,9 @@ watch_stalls() {
         done
         [ -z "$helper" ] && continue
         taken=$((taken + 1))
-        sample "$helper" 3 -file "${log%.log}.stall-$taken.txt" >/dev/null 2>&1
+        # `|| true`: under a caller's `set -e` (scripts/release.sh), a process that ended as it was sampled would end
+        # this watch and lose the log line below.
+        sample "$helper" 3 -file "${log%.log}.stall-$taken.txt" >/dev/null 2>&1 || true
         # Only when there is one to point at: the process may have ended, or `sample` not be there.
         if [ -s "${log%.log}.stall-$taken.txt" ]; then
             echo "$caller: no output for ${still} s; the process's threads are in $(basename "${log%.log}").stall-$taken.txt" >>"$log"

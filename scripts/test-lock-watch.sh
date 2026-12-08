@@ -24,6 +24,9 @@
 # holds the lock, only if <pid> still holds it: TERM to it and its processes, then KILL to whatever is left 5 s on.
 # docs/process/debugging.md says when to stop a run.
 set -uo pipefail
+# Numbers with a point whatever the Mac's region: under a comma-decimal one, `ps` gives the CPU as "150,0", which awk
+# then compares as text ("150,0" < "2"), calling a busy run stalled.
+export LC_ALL=C
 here="$(cd "$(dirname "$0")" && pwd)"
 # shellcheck source=lib/test-lock.sh
 source "$here/lib/test-lock.sh"

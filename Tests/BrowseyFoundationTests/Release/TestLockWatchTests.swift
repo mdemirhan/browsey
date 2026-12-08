@@ -34,8 +34,8 @@ import Testing
             #expect(made.status == 0, "\(made.output)")
         }
 
-        func run(_ script: String, _ arguments: [String]) throws -> Outcome {
-            try TestLockWatchTests.run(root + "/scripts/" + script, arguments, in: root)
+        func run(_ script: String, _ arguments: [String], environment: [String: String] = [:]) throws -> Outcome {
+            try TestLockWatchTests.run(root + "/scripts/" + script, arguments, in: root, environment: environment)
         }
 
         /// Starts `sleep 60` behind the lock with these options; returns once it holds the lock, with its pid there.
@@ -81,7 +81,9 @@ import Testing
         }
     }
 
-    private static func run(_ tool: String, _ arguments: [String], in folder: String) throws -> Outcome {
+    private static func run(
+        _ tool: String, _ arguments: [String], in folder: String, environment: [String: String] = [:]
+    ) throws -> Outcome {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: tool)
         process.arguments = arguments
@@ -89,6 +91,7 @@ import Testing
         process.environment = ProcessInfo.processInfo.environment.filter {
             !$0.key.hasPrefix("GIT_") && !$0.key.hasPrefix("BROWSEY_TEST_")
         }
+        .merging(environment) { _, given in given }
         let output = Pipe()
         process.standardOutput = output
         process.standardError = output
@@ -191,6 +194,32 @@ import Testing
                 "test-lock-watch.sh",
                 ["--interval", "0.2", "--stall-seconds", "1", "--for", "2", "--ignore", String(pid)])
             #expect(ignored.output == "QUIET\n")
+        }
+    }
+
+    // Under a region that writes numbers with a comma, a run busy at 150% of a core isn't told stalled: `ps` gives
+    // its CPU as "150,0" there, which compared as text is less than 2. A `ps` that answers 150% in the locale it is
+    // given stands for a busy run, so the test doesn't hang on how busy the Mac lets a loop be.
+    @Test func aBusyRunIsNotToldStalledUnderACommaDecimalRegion() throws {
+        try withCheckout { checkout in
+            _ = try checkout.hold()
+            let tools = checkout.folder.appending("tools").path
+            try FileManager.default.createDirectory(atPath: tools, withIntermediateDirectories: true)
+            let ps = tools + "/ps"
+            try """
+            #!/bin/sh
+            case " $* " in
+                *pcpu=*) /usr/bin/printf "%5.1f\\n" 150 ;;
+                *) exec /bin/ps "$@" ;;
+            esac
+
+            """.write(toFile: ps, atomically: true, encoding: .utf8)
+            try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: ps)
+            let path = ProcessInfo.processInfo.environment["PATH"] ?? "/usr/bin:/bin"
+            let watched = try checkout.run(
+                "test-lock-watch.sh", ["--interval", "0.2", "--stall-seconds", "1", "--for", "3"],
+                environment: ["LC_ALL": "de_DE.UTF-8", "LANG": "de_DE.UTF-8", "PATH": tools + ":" + path])
+            #expect(watched.output == "QUIET\n", "\(watched.output)")
         }
     }
 
