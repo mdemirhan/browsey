@@ -197,7 +197,8 @@ extension RealWalks {
                 try await measure(NativeFolderSize(), "/nonexistent/path/xyz")
             }
             #expect(error?.errnum == ENOENT)
-            #expect(error?.message == "ENOENT: No such file or directory, folder size '/nonexistent/path/xyz'")
+            #expect(error?.message == "The folder is no longer there.")
+            #expect(error?.detail == "ENOENT: No such file or directory, folder size '/nonexistent/path/xyz'")
         }
 
         @Test func countsALinkToAFolderInsideAsAFileAndDoesntFollowIt() async throws {

@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 /// Converts one picture with ImageIO: into another format, smaller, without its metadata or its location.
 public enum ImageConverter {
     public enum Failure: Error, Equatable, Sendable {
-        /// The disk refused: its reason.
+        /// The disk refused: why, in a sentence of its own ("You don’t have permission to read it.").
         case unreadable(String)
         /// Named as an image, and not one ImageIO can open.
         case notAnImage
@@ -38,7 +38,7 @@ public enum ImageConverter {
 
     /// The new file's bytes.
     public static func convert(_ path: String, _ options: ImageConversionOptions) throws(Failure) -> Data {
-        guard access(path, R_OK) == 0 else { throw .unreadable(String(cString: strerror(errno))) }
+        guard access(path, R_OK) == 0 else { throw .unreadable(Errno.readReason(of: errno)) }
         guard let source = openSource(path), let header = header(source, path: path) else { throw .notAnImage }
         let upright = uprightSize(header)
         guard let target = ImageConversion.targetSize(upright, options.size) else { throw .tooSmall(upright) }

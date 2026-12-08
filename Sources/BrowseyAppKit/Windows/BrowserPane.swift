@@ -811,7 +811,7 @@ final class BrowserPane {
             if FolderReadFailure.isGone(error) {
                 await openNearestExistingFolder(above: path)
             } else {
-                content.showError(folder: path, error: FolderReadFailure.readError(error))
+                content.showError(folder: path, error: FolderReadFailure.shownError(error))
             }
             dropWriteEndRead()
         }
@@ -1192,7 +1192,7 @@ final class BrowserPane {
         case .failure(let error):
             let readError = FolderReadFailure.readError(error)
             if let goToFailure {
-                content.showReadError(readError)
+                content.showReadError(FolderReadFailure.shownError(error))
                 goToFailure(readError.message)
                 putHistoryBackOnScreen()
                 writeEndReadMissed()
@@ -1206,7 +1206,7 @@ final class BrowserPane {
             if opensWithError { listedModifiedTime = nil }
             guard opensWithError else {
                 // A quiet read shows nothing: the search for a folder that can be read goes on from it.
-                if !quiet { content.showReadError(readError) }
+                if !quiet { content.showReadError(FolderReadFailure.shownError(error)) }
                 if drivesSidebar { sidebar.openFailed() }
                 // The folder it came from is still the one on screen: the history is where that folder is, so Back
                 // and Forward go on from it, not from a folder that never opened.
@@ -1332,7 +1332,7 @@ final class BrowserPane {
             // tree and the path bar show it.
             if bringsResultsBack { searchStore?.session.showCachedResults() }
         case .failure(let error):
-            content.showError(folder: shownPath, error: FolderReadFailure.readError(error))
+            content.showError(folder: shownPath, error: FolderReadFailure.shownError(error))
         }
         if let carried { showCarried(carried, folderWasRead: !opensWithError) }
         if drivesSidebar {

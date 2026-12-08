@@ -1,4 +1,5 @@
 import AppKit
+import BrowseyFileSystem
 import BrowseyFoundation
 import ImageIO
 import UniformTypeIdentifiers
@@ -29,7 +30,7 @@ enum FileContents: Equatable, Sendable {
         case notAnImage
         /// Named as text, and not in an encoding that is read.
         case unknownEncoding
-        /// The disk refused: its reason.
+        /// The disk refused: why, in a sentence of its own ("You don’t have permission to read it.").
         case unreadable(String)
     }
 
@@ -74,7 +75,7 @@ enum FileContents: Equatable, Sendable {
         _ path: String, guess: CopyContentsGuess, physicalMemory: UInt64 = ProcessInfo.processInfo.physicalMemory
     ) -> Read {
         var info = stat()
-        guard stat(path, &info) == 0 else { return .done(.failure(.unreadable(String(cString: strerror(errno))))) }
+        guard stat(path, &info) == 0 else { return .done(.failure(.unreadable(Errno.readReason(of: errno)))) }
         // A package (a Keynote document, an app) or a folder named as a file, or a pipe, holds no image or text.
         guard info.st_mode & S_IFMT == S_IFREG else { return .done(.failure(.notImageOrText)) }
         let size = Int64(info.st_size)
@@ -98,8 +99,7 @@ enum FileContents: Equatable, Sendable {
         do {
             data = try Data(contentsOf: DiskPath(path).url(isDirectory: false))
         } catch {
-            return .done(
-                .failure(.unreadable((error as NSError).localizedFailureReason ?? error.localizedDescription)))
+            return .done(.failure(.unreadable(readReason(error))))
         }
         if data.isEmpty { return .done(.failure(.empty)) }
         let hint = imageType(ofExtension: (path as NSString).pathExtension)
@@ -115,6 +115,16 @@ enum FileContents: Equatable, Sendable {
             if let text = text(data, rtf: false) { return .done(.success(text)) }
             return .done(.failure(.notImageOrText))
         }
+    }
+
+    /// Why a read failed, in a sentence: the system's error under Foundation's, or Foundation's own words.
+    nonisolated static func readReason(_ error: any Error) -> String {
+        let error = error as NSError
+        if let posix = error.userInfo[NSUnderlyingErrorKey] as? NSError, posix.domain == NSPOSIXErrorDomain {
+            return Errno.readReason(of: Int32(truncatingIfNeeded: posix.code))
+        }
+        if error.domain == NSPOSIXErrorDomain { return Errno.readReason(of: Int32(truncatingIfNeeded: error.code)) }
+        return error.localizedFailureReason ?? error.localizedDescription
     }
 
     /// The image type a file's extension names, which ImageIO is told to try first: a Sony ARW, read without it, is

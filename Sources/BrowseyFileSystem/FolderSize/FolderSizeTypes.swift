@@ -201,17 +201,21 @@ public struct FolderSizeResult: Equatable, Sendable {
 /// A walk that failed or was stopped: the errno when there was one (ECANCELED for a stop), and a message.
 public struct FolderSizeError: Error, Equatable, Sendable, CustomStringConvertible {
     public var errnum: Int32?
+    /// What the size's tooltip and the status bar say: a sentence, with no error name or path.
     public var message: String
+    /// The system's own text of the error, for the log: "ENOENT: No such file or directory, folder size '/x'".
+    public var detail: String?
     /// The folder measured was moved away, removed or replaced while it was walked: what was measured inside it is
     /// no longer at its path.
     public var rootChanged = false
 
-    public init(errnum: Int32?, message: String) {
+    public init(errnum: Int32?, message: String, detail: String? = nil) {
         self.errnum = errnum
         self.message = message
+        self.detail = detail
     }
 
-    public var description: String { message }
+    public var description: String { detail ?? message }
 
     public static let cancelled = FolderSizeError(errnum: ECANCELED, message: "Folder size calculation stopped")
 }

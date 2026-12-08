@@ -1,10 +1,12 @@
+import BrowseyFileSystem
 import Darwin
 import Foundation
+import os
 
 // Readable reasons for what went wrong, without paths: the item is always shown next to them.
 
 public enum CopyPasteErrors {
-    /// The reason for each errno that has one of its own; the error's message for any other.
+    /// The reason for each errno that has one of its own; the system's sentence for any other.
     public static let errnoMessages: [Int32: String] = [
         ENOSPC: "There isn’t enough free space on the destination disk.",
         EDQUOT: "The destination’s storage quota is full.",
@@ -42,12 +44,20 @@ public enum CopyPasteErrors {
     public static let lockFlags = UInt32(UF_IMMUTABLE | UF_APPEND | SF_IMMUTABLE | SF_APPEND)
     /// The ones the item's owner may clear (the SF_ ones need root).
     public static let userLockFlags = UInt32(UF_IMMUTABLE | UF_APPEND)
+
+    /// Where the system's text of an error shown by its sentence alone goes.
+    static let log = Logger(subsystem: AppStatePaths.bundleID, category: "file-operations")
 }
 
-/// A readable, path-free reason for a failed item (the item itself is shown next to it).
+/// A readable, path-free reason for a failed item (the item itself is shown next to it): the app's own words for an
+/// errno that has them, the system's sentence alone for any other ("Resource deadlock avoided."), with no error name,
+/// call or path; an error without an errno says its own message. For an errno without words of its own, the log keeps
+/// `errorMessage`, the system's text with the call and the paths.
 public func describeCopyPasteError(_ error: any Error) -> String {
-    if case .errno(let errnum) = errorCode(error), let message = CopyPasteErrors.errnoMessages[errnum] {
-        return message
+    if case .errno(let errnum) = errorCode(error) {
+        if let message = CopyPasteErrors.errnoMessages[errnum] { return message }
+        CopyPasteErrors.log.info("an error without words of its own: \(errorMessage(error), privacy: .private)")
+        return Errno.sentence(of: errnum)
     }
     return errorMessage(error)
 }

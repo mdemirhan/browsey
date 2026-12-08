@@ -54,7 +54,7 @@ extension ExplorerWindowlessTests {
             forgetListings(harness)
             let history = tab.historyPaths
             tab.open([try entry(tab, "Alpha")])
-            let message = "EACCES: permission denied, scandir '\(alpha)'"
+            let message = ExplorerError.system(code: EACCES, path: alpha).message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.shownFolderPath == harness.folder.path)
             #expect(tab.historyPaths == history)
@@ -72,7 +72,7 @@ extension ExplorerWindowlessTests {
             defer { try? chmod(alpha, 0o755) }
             forgetListings(harness)
             tab.perform(.goEnclosingFolder)
-            let message = "EACCES: permission denied, scandir '\(alpha)'"
+            let message = ExplorerError.system(code: EACCES, path: alpha).message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.shownFolderPath == path(harness, "Alpha/Inner"))
             #expect(tab.historyPaths == [path(harness, "Alpha/Inner")])
@@ -90,7 +90,7 @@ extension ExplorerWindowlessTests {
             try FileManager.default.removeItem(atPath: alpha)
             forgetListings(harness)
             tab.perform(.goBack)
-            let message = "ENOENT: no such file or directory, stat '\(alpha)'"
+            let message = ExplorerError.system(code: ENOENT, path: alpha, call: "stat").message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.window?.attachedSheet == nil)
             #expect(tab.shownFolderPath == path(harness, "Beta"))
@@ -168,7 +168,7 @@ extension ExplorerWindowlessTests {
             let gone = path(harness, "Gone")
             let model = tab.sidebarController.model
             model.selectItem(.favorite(gone))
-            let message = "ENOENT: no such file or directory, stat '\(gone)'"
+            let message = ExplorerError.system(code: ENOENT, path: gone, call: "stat").message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.shownFolderPath == gone)
             #expect(tab.content.listed.isEmpty)
@@ -198,7 +198,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let gone = path(harness, "Gone")
             tab.sidebarController.model.selectItem(.filesystem(gone))
-            let message = "ENOENT: no such file or directory, stat '\(gone)'"
+            let message = ExplorerError.system(code: ENOENT, path: gone, call: "stat").message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.shownFolderPath == harness.folder.path)
             await harness.close()
@@ -282,7 +282,7 @@ extension ExplorerWindowlessTests {
             defer { try? chmod(alpha, 0o755) }
             forgetListings(harness)
             group.select(tab)
-            let message = "EACCES: permission denied, scandir '\(alpha)'"
+            let message = ExplorerError.system(code: EACCES, path: alpha).message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.shownFolderPath == alpha)
             #expect(tab.content.listed.isEmpty)
@@ -352,7 +352,7 @@ extension ExplorerWindowlessTests {
             let tab = MainWindowController(tab: startup, loadNow: false, startsTheWindow: true)
             tab.servicesOverride = harness.services
             tab.ensureLoaded()
-            let message = "ENOENT: no such file or directory, stat '\(gone)'"
+            let message = ExplorerError.system(code: ENOENT, path: gone, call: "stat").message
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
             #expect(tab.shownFolderPath == gone)
             #expect(tab.sidebarController.model.selected == .favorite(gone))

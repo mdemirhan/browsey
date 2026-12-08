@@ -174,7 +174,18 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
         let (update, _) = try runWalk(runtime, SearchRequest(rootPath: missing, query: "x"))
         #expect(update.status == .error)
         #expect(update.done)
-        #expect(update.error == "Can’t search “\(missing)”: \(Errno.description(of: ENOENT))")
+        #expect(update.error == "Couldn’t search “\(NodePath.basename(missing))”. It’s no longer there.")
+    }
+
+    // The folder by its name alone, and why in words: no error name or path.
+    @Test func aFailureSaysWhyInWords() {
+        #expect(
+            WalkSearchRuntime.failure(EACCES, rootPath: "/Users/me/Photos")
+                == "Couldn’t search “Photos”. You don’t have permission to read it.")
+        #expect(
+            WalkSearchRuntime.failure(EPERM, rootPath: "/Users/me/Desktop")
+                == "Couldn’t search “Desktop”. You don’t have permission to read it.")
+        #expect(WalkSearchRuntime.failure(EIO, rootPath: "/") == "Couldn’t search “/”. Input/output error.")
     }
 
     // A name never holds a slash, and only hidden items' names start with a dot: such a search says so rather than

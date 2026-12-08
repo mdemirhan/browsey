@@ -1119,7 +1119,7 @@ private func converted(_ path: String, _ options: ImageConversionOptions) async 
         await #expect(throws: ImageConverter.Failure.notAnImage) {
             try await converted(text.path, ImageConversionOptions())
         }
-        await #expect(throws: ImageConverter.Failure.unreadable("No such file or directory")) {
+        await #expect(throws: ImageConverter.Failure.unreadable("It’s no longer there.")) {
             try await converted(folder.appending("missing.jpg").path, ImageConversionOptions())
         }
     }

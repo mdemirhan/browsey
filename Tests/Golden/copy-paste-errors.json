@@ -12,7 +12,7 @@
       "output": {
         "code": "UNKNOWN",
         "message": "UNKNOWN: Undefined error: 0, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "UNKNOWN: Undefined error: 0, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Undefined error: 0."
       }
     },
     {
@@ -45,7 +45,7 @@
       "output": {
         "code": "ESRCH",
         "message": "ESRCH: No such process, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ESRCH: No such process, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "No such process."
       }
     },
     {
@@ -87,7 +87,7 @@
       "output": {
         "code": "E2BIG",
         "message": "E2BIG: Argument list too long, lstat '/Users/me/café 😀.txt'",
-        "described": "E2BIG: Argument list too long, lstat '/Users/me/café 😀.txt'"
+        "described": "Argument list too long."
       }
     },
     {
@@ -96,7 +96,7 @@
       "output": {
         "code": "ENOEXEC",
         "message": "ENOEXEC: Exec format error, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ENOEXEC: Exec format error, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Exec format error."
       }
     },
     {
@@ -111,7 +111,7 @@
       "output": {
         "code": "EBADF",
         "message": "EBADF: Bad file descriptor, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EBADF: Bad file descriptor, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Bad file descriptor."
       }
     },
     {
@@ -120,7 +120,7 @@
       "output": {
         "code": "ECHILD",
         "message": "ECHILD: No child processes, lstat '/Users/me/café 😀.txt'",
-        "described": "ECHILD: No child processes, lstat '/Users/me/café 😀.txt'"
+        "described": "No child processes."
       }
     },
     {
@@ -129,7 +129,7 @@
       "output": {
         "code": "EDEADLK",
         "message": "EDEADLK: Resource deadlock avoided, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EDEADLK: Resource deadlock avoided, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Resource deadlock avoided."
       }
     },
     {
@@ -162,7 +162,7 @@
       "output": {
         "code": "EFAULT",
         "message": "EFAULT: Bad address, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EFAULT: Bad address, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Bad address."
       }
     },
     {
@@ -177,7 +177,7 @@
       "output": {
         "code": "ENOTBLK",
         "message": "ENOTBLK: Block device required, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ENOTBLK: Block device required, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Block device required."
       }
     },
     {
@@ -285,7 +285,7 @@
       "output": {
         "code": "ENOTTY",
         "message": "ENOTTY: Inappropriate ioctl for device, lstat '/Users/me/café 😀.txt'",
-        "described": "ENOTTY: Inappropriate ioctl for device, lstat '/Users/me/café 😀.txt'"
+        "described": "Inappropriate ioctl for device."
       }
     },
     {
@@ -294,7 +294,7 @@
       "output": {
         "code": "ETXTBSY",
         "message": "ETXTBSY: Text file busy, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ETXTBSY: Text file busy, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Text file busy."
       }
     },
     {
@@ -327,7 +327,7 @@
       "output": {
         "code": "ESPIPE",
         "message": "ESPIPE: Illegal seek, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ESPIPE: Illegal seek, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Illegal seek."
       }
     },
     {
@@ -351,7 +351,7 @@
       "output": {
         "code": "EMLINK",
         "message": "EMLINK: Too many links, lstat '/Users/me/café 😀.txt'",
-        "described": "EMLINK: Too many links, lstat '/Users/me/café 😀.txt'"
+        "described": "Too many links."
       }
     },
     {
@@ -360,7 +360,7 @@
       "output": {
         "code": "EPIPE",
         "message": "EPIPE: Broken pipe, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EPIPE: Broken pipe, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Broken pipe."
       }
     },
     {
@@ -375,7 +375,7 @@
       "output": {
         "code": "EDOM",
         "message": "EDOM: Numerical argument out of domain, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EDOM: Numerical argument out of domain, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Numerical argument out of domain."
       }
     },
     {
@@ -384,7 +384,7 @@
       "output": {
         "code": "ERANGE",
         "message": "ERANGE: Result too large, lstat '/Users/me/café 😀.txt'",
-        "described": "ERANGE: Result too large, lstat '/Users/me/café 😀.txt'"
+        "described": "Result too large."
       }
     },
     {
@@ -408,7 +408,7 @@
       "output": {
         "code": "EINPROGRESS",
         "message": "EINPROGRESS: Operation now in progress, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EINPROGRESS: Operation now in progress, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Operation now in progress."
       }
     },
     {
@@ -417,7 +417,7 @@
       "output": {
         "code": "EALREADY",
         "message": "EALREADY: Operation already in progress, lstat '/Users/me/café 😀.txt'",
-        "described": "EALREADY: Operation already in progress, lstat '/Users/me/café 😀.txt'"
+        "described": "Operation already in progress."
       }
     },
     {
@@ -426,7 +426,7 @@
       "output": {
         "code": "ENOTSOCK",
         "message": "ENOTSOCK: Socket operation on non-socket, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ENOTSOCK: Socket operation on non-socket, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Socket operation on non-socket."
       }
     },
     {
@@ -441,7 +441,7 @@
       "output": {
         "code": "EDESTADDRREQ",
         "message": "EDESTADDRREQ: Destination address required, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EDESTADDRREQ: Destination address required, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Destination address required."
       }
     },
     {
@@ -450,7 +450,7 @@
       "output": {
         "code": "EMSGSIZE",
         "message": "EMSGSIZE: Message too long, lstat '/Users/me/café 😀.txt'",
-        "described": "EMSGSIZE: Message too long, lstat '/Users/me/café 😀.txt'"
+        "described": "Message too long."
       }
     },
     {
@@ -459,7 +459,7 @@
       "output": {
         "code": "EPROTOTYPE",
         "message": "EPROTOTYPE: Protocol wrong type for socket, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EPROTOTYPE: Protocol wrong type for socket, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Protocol wrong type for socket."
       }
     },
     {
@@ -474,7 +474,7 @@
       "output": {
         "code": "ENOPROTOOPT",
         "message": "ENOPROTOOPT: Protocol not available, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ENOPROTOOPT: Protocol not available, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Protocol not available."
       }
     },
     {
@@ -483,7 +483,7 @@
       "output": {
         "code": "EPROTONOSUPPORT",
         "message": "EPROTONOSUPPORT: Protocol not supported, lstat '/Users/me/café 😀.txt'",
-        "described": "EPROTONOSUPPORT: Protocol not supported, lstat '/Users/me/café 😀.txt'"
+        "described": "Protocol not supported."
       }
     },
     {
@@ -492,7 +492,7 @@
       "output": {
         "code": "ESOCKTNOSUPPORT",
         "message": "ESOCKTNOSUPPORT: Socket type not supported, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ESOCKTNOSUPPORT: Socket type not supported, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Socket type not supported."
       }
     },
     {
@@ -516,7 +516,7 @@
       "output": {
         "code": "EPFNOSUPPORT",
         "message": "EPFNOSUPPORT: Protocol family not supported, lstat '/Users/me/café 😀.txt'",
-        "described": "EPFNOSUPPORT: Protocol family not supported, lstat '/Users/me/café 😀.txt'"
+        "described": "Protocol family not supported."
       }
     },
     {
@@ -525,7 +525,7 @@
       "output": {
         "code": "EAFNOSUPPORT",
         "message": "EAFNOSUPPORT: Address family not supported by protocol family, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EAFNOSUPPORT: Address family not supported by protocol family, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Address family not supported by protocol family."
       }
     },
     {
@@ -540,7 +540,7 @@
       "output": {
         "code": "EADDRINUSE",
         "message": "EADDRINUSE: Address already in use, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EADDRINUSE: Address already in use, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Address already in use."
       }
     },
     {
@@ -549,7 +549,7 @@
       "output": {
         "code": "EADDRNOTAVAIL",
         "message": "EADDRNOTAVAIL: Can't assign requested address, lstat '/Users/me/café 😀.txt'",
-        "described": "EADDRNOTAVAIL: Can't assign requested address, lstat '/Users/me/café 😀.txt'"
+        "described": "Can't assign requested address."
       }
     },
     {
@@ -558,7 +558,7 @@
       "output": {
         "code": "ENETDOWN",
         "message": "ENETDOWN: Network is down, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ENETDOWN: Network is down, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Network is down."
       }
     },
     {
@@ -573,7 +573,7 @@
       "output": {
         "code": "ENETUNREACH",
         "message": "ENETUNREACH: Network is unreachable, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ENETUNREACH: Network is unreachable, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Network is unreachable."
       }
     },
     {
@@ -582,7 +582,7 @@
       "output": {
         "code": "ENETRESET",
         "message": "ENETRESET: Network dropped connection on reset, lstat '/Users/me/café 😀.txt'",
-        "described": "ENETRESET: Network dropped connection on reset, lstat '/Users/me/café 😀.txt'"
+        "described": "Network dropped connection on reset."
       }
     },
     {
@@ -591,7 +591,7 @@
       "output": {
         "code": "ECONNABORTED",
         "message": "ECONNABORTED: Software caused connection abort, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ECONNABORTED: Software caused connection abort, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Software caused connection abort."
       }
     },
     {
@@ -606,7 +606,7 @@
       "output": {
         "code": "ECONNRESET",
         "message": "ECONNRESET: Connection reset by peer, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ECONNRESET: Connection reset by peer, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Connection reset by peer."
       }
     },
     {
@@ -615,7 +615,7 @@
       "output": {
         "code": "ENOBUFS",
         "message": "ENOBUFS: No buffer space available, lstat '/Users/me/café 😀.txt'",
-        "described": "ENOBUFS: No buffer space available, lstat '/Users/me/café 😀.txt'"
+        "described": "No buffer space available."
       }
     },
     {
@@ -624,7 +624,7 @@
       "output": {
         "code": "EISCONN",
         "message": "EISCONN: Socket is already connected, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EISCONN: Socket is already connected, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Socket is already connected."
       }
     },
     {
@@ -639,7 +639,7 @@
       "output": {
         "code": "ENOTCONN",
         "message": "ENOTCONN: Socket is not connected, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ENOTCONN: Socket is not connected, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Socket is not connected."
       }
     },
     {
@@ -648,7 +648,7 @@
       "output": {
         "code": "ESHUTDOWN",
         "message": "ESHUTDOWN: Can't send after socket shutdown, lstat '/Users/me/café 😀.txt'",
-        "described": "ESHUTDOWN: Can't send after socket shutdown, lstat '/Users/me/café 😀.txt'"
+        "described": "Can't send after socket shutdown."
       }
     },
     {
@@ -657,7 +657,7 @@
       "output": {
         "code": "ETOOMANYREFS",
         "message": "ETOOMANYREFS: Too many references: can't splice, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ETOOMANYREFS: Too many references: can't splice, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Too many references: can't splice."
       }
     },
     {
@@ -681,7 +681,7 @@
       "output": {
         "code": "ECONNREFUSED",
         "message": "ECONNREFUSED: Connection refused, lstat '/Users/me/café 😀.txt'",
-        "described": "ECONNREFUSED: Connection refused, lstat '/Users/me/café 😀.txt'"
+        "described": "Connection refused."
       }
     },
     {
@@ -714,7 +714,7 @@
       "output": {
         "code": "EHOSTDOWN",
         "message": "EHOSTDOWN: Host is down, lstat '/Users/me/café 😀.txt'",
-        "described": "EHOSTDOWN: Host is down, lstat '/Users/me/café 😀.txt'"
+        "described": "Host is down."
       }
     },
     {
@@ -723,7 +723,7 @@
       "output": {
         "code": "EHOSTUNREACH",
         "message": "EHOSTUNREACH: No route to host, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EHOSTUNREACH: No route to host, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "No route to host."
       }
     },
     {
@@ -747,7 +747,7 @@
       "output": {
         "code": "EPROCLIM",
         "message": "EPROCLIM: Too many processes, lstat '/Users/me/café 😀.txt'",
-        "described": "EPROCLIM: Too many processes, lstat '/Users/me/café 😀.txt'"
+        "described": "Too many processes."
       }
     },
     {
@@ -756,7 +756,7 @@
       "output": {
         "code": "EUSERS",
         "message": "EUSERS: Too many users, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EUSERS: Too many users, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Too many users."
       }
     },
     {
@@ -789,7 +789,7 @@
       "output": {
         "code": "EREMOTE",
         "message": "EREMOTE: Too many levels of remote in path, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EREMOTE: Too many levels of remote in path, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Too many levels of remote in path."
       }
     },
     {
@@ -804,7 +804,7 @@
       "output": {
         "code": "EBADRPC",
         "message": "EBADRPC: RPC struct is bad, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EBADRPC: RPC struct is bad, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "RPC struct is bad."
       }
     },
     {
@@ -813,7 +813,7 @@
       "output": {
         "code": "ERPCMISMATCH",
         "message": "ERPCMISMATCH: RPC version wrong, lstat '/Users/me/café 😀.txt'",
-        "described": "ERPCMISMATCH: RPC version wrong, lstat '/Users/me/café 😀.txt'"
+        "described": "RPC version wrong."
       }
     },
     {
@@ -822,7 +822,7 @@
       "output": {
         "code": "EPROGUNAVAIL",
         "message": "EPROGUNAVAIL: RPC prog. not avail, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EPROGUNAVAIL: RPC prog. not avail, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "RPC prog. not avail."
       }
     },
     {
@@ -837,7 +837,7 @@
       "output": {
         "code": "EPROGMISMATCH",
         "message": "EPROGMISMATCH: Program version wrong, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EPROGMISMATCH: Program version wrong, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Program version wrong."
       }
     },
     {
@@ -846,7 +846,7 @@
       "output": {
         "code": "EPROCUNAVAIL",
         "message": "EPROCUNAVAIL: Bad procedure for program, lstat '/Users/me/café 😀.txt'",
-        "described": "EPROCUNAVAIL: Bad procedure for program, lstat '/Users/me/café 😀.txt'"
+        "described": "Bad procedure for program."
       }
     },
     {
@@ -855,7 +855,7 @@
       "output": {
         "code": "ENOLCK",
         "message": "ENOLCK: No locks available, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ENOLCK: No locks available, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "No locks available."
       }
     },
     {
@@ -870,7 +870,7 @@
       "output": {
         "code": "ENOSYS",
         "message": "ENOSYS: Function not implemented, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ENOSYS: Function not implemented, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Function not implemented."
       }
     },
     {
@@ -879,7 +879,7 @@
       "output": {
         "code": "EFTYPE",
         "message": "EFTYPE: Inappropriate file type or format, lstat '/Users/me/café 😀.txt'",
-        "described": "EFTYPE: Inappropriate file type or format, lstat '/Users/me/café 😀.txt'"
+        "described": "Inappropriate file type or format."
       }
     },
     {
@@ -888,7 +888,7 @@
       "output": {
         "code": "EAUTH",
         "message": "EAUTH: Authentication error, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EAUTH: Authentication error, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Authentication error."
       }
     },
     {
@@ -903,7 +903,7 @@
       "output": {
         "code": "ENEEDAUTH",
         "message": "ENEEDAUTH: Need authenticator, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ENEEDAUTH: Need authenticator, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Need authenticator."
       }
     },
     {
@@ -912,7 +912,7 @@
       "output": {
         "code": "EPWROFF",
         "message": "EPWROFF: Device power is off, lstat '/Users/me/café 😀.txt'",
-        "described": "EPWROFF: Device power is off, lstat '/Users/me/café 😀.txt'"
+        "described": "Device power is off."
       }
     },
     {
@@ -921,7 +921,7 @@
       "output": {
         "code": "EDEVERR",
         "message": "EDEVERR: Device error, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EDEVERR: Device error, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Device error."
       }
     },
     {
@@ -936,7 +936,7 @@
       "output": {
         "code": "EOVERFLOW",
         "message": "EOVERFLOW: Value too large to be stored in data type, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EOVERFLOW: Value too large to be stored in data type, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Value too large to be stored in data type."
       }
     },
     {
@@ -945,7 +945,7 @@
       "output": {
         "code": "EBADEXEC",
         "message": "EBADEXEC: Bad executable (or shared library), lstat '/Users/me/café 😀.txt'",
-        "described": "EBADEXEC: Bad executable (or shared library), lstat '/Users/me/café 😀.txt'"
+        "described": "Bad executable (or shared library)."
       }
     },
     {
@@ -954,7 +954,7 @@
       "output": {
         "code": "EBADARCH",
         "message": "EBADARCH: Bad CPU type in executable, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EBADARCH: Bad CPU type in executable, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Bad CPU type in executable."
       }
     },
     {
@@ -969,7 +969,7 @@
       "output": {
         "code": "ESHLIBVERS",
         "message": "ESHLIBVERS: Shared library version mismatch, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ESHLIBVERS: Shared library version mismatch, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Shared library version mismatch."
       }
     },
     {
@@ -978,7 +978,7 @@
       "output": {
         "code": "EBADMACHO",
         "message": "EBADMACHO: Malformed Mach-o file, lstat '/Users/me/café 😀.txt'",
-        "described": "EBADMACHO: Malformed Mach-o file, lstat '/Users/me/café 😀.txt'"
+        "described": "Malformed Mach-o file."
       }
     },
     {
@@ -987,7 +987,7 @@
       "output": {
         "code": "ECANCELED",
         "message": "ECANCELED: Operation canceled, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ECANCELED: Operation canceled, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Operation canceled."
       }
     },
     {
@@ -1002,7 +1002,7 @@
       "output": {
         "code": "EIDRM",
         "message": "EIDRM: Identifier removed, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EIDRM: Identifier removed, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Identifier removed."
       }
     },
     {
@@ -1011,7 +1011,7 @@
       "output": {
         "code": "ENOMSG",
         "message": "ENOMSG: No message of desired type, lstat '/Users/me/café 😀.txt'",
-        "described": "ENOMSG: No message of desired type, lstat '/Users/me/café 😀.txt'"
+        "described": "No message of desired type."
       }
     },
     {
@@ -1020,7 +1020,7 @@
       "output": {
         "code": "EILSEQ",
         "message": "EILSEQ: Illegal byte sequence, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EILSEQ: Illegal byte sequence, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Illegal byte sequence."
       }
     },
     {
@@ -1035,7 +1035,7 @@
       "output": {
         "code": "ENOATTR",
         "message": "ENOATTR: Attribute not found, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ENOATTR: Attribute not found, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Attribute not found."
       }
     },
     {
@@ -1044,7 +1044,7 @@
       "output": {
         "code": "EBADMSG",
         "message": "EBADMSG: Bad message, lstat '/Users/me/café 😀.txt'",
-        "described": "EBADMSG: Bad message, lstat '/Users/me/café 😀.txt'"
+        "described": "Bad message."
       }
     },
     {
@@ -1053,7 +1053,7 @@
       "output": {
         "code": "EMULTIHOP",
         "message": "EMULTIHOP: EMULTIHOP (Reserved), rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "EMULTIHOP: EMULTIHOP (Reserved), rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Unknown error."
       }
     },
     {
@@ -1068,7 +1068,7 @@
       "output": {
         "code": "ENODATA",
         "message": "ENODATA: No message available on STREAM, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ENODATA: No message available on STREAM, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "No message available on STREAM."
       }
     },
     {
@@ -1077,7 +1077,7 @@
       "output": {
         "code": "ENOLINK",
         "message": "ENOLINK: ENOLINK (Reserved), lstat '/Users/me/café 😀.txt'",
-        "described": "ENOLINK: ENOLINK (Reserved), lstat '/Users/me/café 😀.txt'"
+        "described": "Unknown error."
       }
     },
     {
@@ -1086,7 +1086,7 @@
       "output": {
         "code": "ENOSR",
         "message": "ENOSR: No STREAM resources, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ENOSR: No STREAM resources, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "No STREAM resources."
       }
     },
     {
@@ -1101,7 +1101,7 @@
       "output": {
         "code": "ENOSTR",
         "message": "ENOSTR: Not a STREAM, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "ENOSTR: Not a STREAM, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Not a STREAM."
       }
     },
     {
@@ -1110,7 +1110,7 @@
       "output": {
         "code": "EPROTO",
         "message": "EPROTO: Protocol error, lstat '/Users/me/café 😀.txt'",
-        "described": "EPROTO: Protocol error, lstat '/Users/me/café 😀.txt'"
+        "described": "Protocol error."
       }
     },
     {
@@ -1119,7 +1119,7 @@
       "output": {
         "code": "ETIME",
         "message": "ETIME: STREAM ioctl timeout, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ETIME: STREAM ioctl timeout, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "STREAM ioctl timeout."
       }
     },
     {
@@ -1143,7 +1143,7 @@
       "output": {
         "code": "ENOPOLICY",
         "message": "ENOPOLICY: Policy not found, lstat '/Users/me/café 😀.txt'",
-        "described": "ENOPOLICY: Policy not found, lstat '/Users/me/café 😀.txt'"
+        "described": "Policy not found."
       }
     },
     {
@@ -1152,7 +1152,7 @@
       "output": {
         "code": "ENOTRECOVERABLE",
         "message": "ENOTRECOVERABLE: State not recoverable, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "ENOTRECOVERABLE: State not recoverable, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "State not recoverable."
       }
     },
     {
@@ -1167,7 +1167,7 @@
       "output": {
         "code": "EOWNERDEAD",
         "message": "EOWNERDEAD: Previous owner died, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "EOWNERDEAD: Previous owner died, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Previous owner died."
       }
     },
     {
@@ -1176,7 +1176,7 @@
       "output": {
         "code": "EQFULL",
         "message": "EQFULL: Interface output queue is full, lstat '/Users/me/café 😀.txt'",
-        "described": "EQFULL: Interface output queue is full, lstat '/Users/me/café 😀.txt'"
+        "described": "Interface output queue is full."
       }
     },
     {
@@ -1185,7 +1185,7 @@
       "output": {
         "code": "UNKNOWN",
         "message": "UNKNOWN: Capabilities insufficient, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "UNKNOWN: Capabilities insufficient, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'"
+        "described": "Capabilities insufficient."
       }
     },
     {
@@ -1200,7 +1200,7 @@
       "output": {
         "code": "UNKNOWN",
         "message": "UNKNOWN: Unknown error: 108, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'",
-        "described": "UNKNOWN: Unknown error: 108, copyfile '/Volumes/Disk/a.txt' -> '/Users/me/Documents/a.txt'"
+        "described": "Unknown error: 108."
       }
     },
     {
@@ -1216,7 +1216,7 @@
     {
       "name": "node error ESRCH",
       "input": {"kind": "error", "message": "ESRCH: something, open '/x/y'", "code": "ESRCH"},
-      "output": {"described": "ESRCH: something, open '/x/y'"}
+      "output": {"described": "No such process."}
     },
     {
       "name": "node error EINTR",
@@ -1236,27 +1236,27 @@
     {
       "name": "node error E2BIG",
       "input": {"kind": "error", "message": "E2BIG: something, open '/x/y'", "code": "E2BIG"},
-      "output": {"described": "E2BIG: something, open '/x/y'"}
+      "output": {"described": "Argument list too long."}
     },
     {
       "name": "node error ENOEXEC",
       "input": {"kind": "error", "message": "ENOEXEC: something, open '/x/y'", "code": "ENOEXEC"},
-      "output": {"described": "ENOEXEC: something, open '/x/y'"}
+      "output": {"described": "Exec format error."}
     },
     {
       "name": "node error EBADF",
       "input": {"kind": "error", "message": "EBADF: something, open '/x/y'", "code": "EBADF"},
-      "output": {"described": "EBADF: something, open '/x/y'"}
+      "output": {"described": "Bad file descriptor."}
     },
     {
       "name": "node error ECHILD",
       "input": {"kind": "error", "message": "ECHILD: something, open '/x/y'", "code": "ECHILD"},
-      "output": {"described": "ECHILD: something, open '/x/y'"}
+      "output": {"described": "No child processes."}
     },
     {
       "name": "node error EDEADLK",
       "input": {"kind": "error", "message": "EDEADLK: something, open '/x/y'", "code": "EDEADLK"},
-      "output": {"described": "EDEADLK: something, open '/x/y'"}
+      "output": {"described": "Resource deadlock avoided."}
     },
     {
       "name": "node error ENOMEM",
@@ -1271,7 +1271,7 @@
     {
       "name": "node error EFAULT",
       "input": {"kind": "error", "message": "EFAULT: something, open '/x/y'", "code": "EFAULT"},
-      "output": {"described": "EFAULT: something, open '/x/y'"}
+      "output": {"described": "Bad address."}
     },
     {
       "name": "node error EBUSY",
@@ -1321,12 +1321,12 @@
     {
       "name": "node error ENOTTY",
       "input": {"kind": "error", "message": "ENOTTY: something, open '/x/y'", "code": "ENOTTY"},
-      "output": {"described": "ENOTTY: something, open '/x/y'"}
+      "output": {"described": "Inappropriate ioctl for device."}
     },
     {
       "name": "node error ETXTBSY",
       "input": {"kind": "error", "message": "ETXTBSY: something, open '/x/y'", "code": "ETXTBSY"},
-      "output": {"described": "ETXTBSY: something, open '/x/y'"}
+      "output": {"described": "Text file busy."}
     },
     {
       "name": "node error EFBIG",
@@ -1341,7 +1341,7 @@
     {
       "name": "node error ESPIPE",
       "input": {"kind": "error", "message": "ESPIPE: something, open '/x/y'", "code": "ESPIPE"},
-      "output": {"described": "ESPIPE: something, open '/x/y'"}
+      "output": {"described": "Illegal seek."}
     },
     {
       "name": "node error EROFS",
@@ -1351,22 +1351,22 @@
     {
       "name": "node error EMLINK",
       "input": {"kind": "error", "message": "EMLINK: something, open '/x/y'", "code": "EMLINK"},
-      "output": {"described": "EMLINK: something, open '/x/y'"}
+      "output": {"described": "Too many links."}
     },
     {
       "name": "node error EPIPE",
       "input": {"kind": "error", "message": "EPIPE: something, open '/x/y'", "code": "EPIPE"},
-      "output": {"described": "EPIPE: something, open '/x/y'"}
+      "output": {"described": "Broken pipe."}
     },
     {
       "name": "node error EDOM",
       "input": {"kind": "error", "message": "EDOM: something, open '/x/y'", "code": "EDOM"},
-      "output": {"described": "EDOM: something, open '/x/y'"}
+      "output": {"described": "Numerical argument out of domain."}
     },
     {
       "name": "node error ERANGE",
       "input": {"kind": "error", "message": "ERANGE: something, open '/x/y'", "code": "ERANGE"},
-      "output": {"described": "ERANGE: something, open '/x/y'"}
+      "output": {"described": "Result too large."}
     },
     {
       "name": "node error EAGAIN",
@@ -1376,42 +1376,42 @@
     {
       "name": "node error EINPROGRESS",
       "input": {"kind": "error", "message": "EINPROGRESS: something, open '/x/y'", "code": "EINPROGRESS"},
-      "output": {"described": "EINPROGRESS: something, open '/x/y'"}
+      "output": {"described": "Operation now in progress."}
     },
     {
       "name": "node error EALREADY",
       "input": {"kind": "error", "message": "EALREADY: something, open '/x/y'", "code": "EALREADY"},
-      "output": {"described": "EALREADY: something, open '/x/y'"}
+      "output": {"described": "Operation already in progress."}
     },
     {
       "name": "node error ENOTSOCK",
       "input": {"kind": "error", "message": "ENOTSOCK: something, open '/x/y'", "code": "ENOTSOCK"},
-      "output": {"described": "ENOTSOCK: something, open '/x/y'"}
+      "output": {"described": "Socket operation on non-socket."}
     },
     {
       "name": "node error EDESTADDRREQ",
       "input": {"kind": "error", "message": "EDESTADDRREQ: something, open '/x/y'", "code": "EDESTADDRREQ"},
-      "output": {"described": "EDESTADDRREQ: something, open '/x/y'"}
+      "output": {"described": "Destination address required."}
     },
     {
       "name": "node error EMSGSIZE",
       "input": {"kind": "error", "message": "EMSGSIZE: something, open '/x/y'", "code": "EMSGSIZE"},
-      "output": {"described": "EMSGSIZE: something, open '/x/y'"}
+      "output": {"described": "Message too long."}
     },
     {
       "name": "node error EPROTOTYPE",
       "input": {"kind": "error", "message": "EPROTOTYPE: something, open '/x/y'", "code": "EPROTOTYPE"},
-      "output": {"described": "EPROTOTYPE: something, open '/x/y'"}
+      "output": {"described": "Protocol wrong type for socket."}
     },
     {
       "name": "node error ENOPROTOOPT",
       "input": {"kind": "error", "message": "ENOPROTOOPT: something, open '/x/y'", "code": "ENOPROTOOPT"},
-      "output": {"described": "ENOPROTOOPT: something, open '/x/y'"}
+      "output": {"described": "Protocol not available."}
     },
     {
       "name": "node error EPROTONOSUPPORT",
       "input": {"kind": "error", "message": "EPROTONOSUPPORT: something, open '/x/y'", "code": "EPROTONOSUPPORT"},
-      "output": {"described": "EPROTONOSUPPORT: something, open '/x/y'"}
+      "output": {"described": "Protocol not supported."}
     },
     {
       "name": "node error ENOTSUP",
@@ -1421,57 +1421,57 @@
     {
       "name": "node error EAFNOSUPPORT",
       "input": {"kind": "error", "message": "EAFNOSUPPORT: something, open '/x/y'", "code": "EAFNOSUPPORT"},
-      "output": {"described": "EAFNOSUPPORT: something, open '/x/y'"}
+      "output": {"described": "Address family not supported by protocol family."}
     },
     {
       "name": "node error EADDRINUSE",
       "input": {"kind": "error", "message": "EADDRINUSE: something, open '/x/y'", "code": "EADDRINUSE"},
-      "output": {"described": "EADDRINUSE: something, open '/x/y'"}
+      "output": {"described": "Address already in use."}
     },
     {
       "name": "node error EADDRNOTAVAIL",
       "input": {"kind": "error", "message": "EADDRNOTAVAIL: something, open '/x/y'", "code": "EADDRNOTAVAIL"},
-      "output": {"described": "EADDRNOTAVAIL: something, open '/x/y'"}
+      "output": {"described": "Can't assign requested address."}
     },
     {
       "name": "node error ENETDOWN",
       "input": {"kind": "error", "message": "ENETDOWN: something, open '/x/y'", "code": "ENETDOWN"},
-      "output": {"described": "ENETDOWN: something, open '/x/y'"}
+      "output": {"described": "Network is down."}
     },
     {
       "name": "node error ENETUNREACH",
       "input": {"kind": "error", "message": "ENETUNREACH: something, open '/x/y'", "code": "ENETUNREACH"},
-      "output": {"described": "ENETUNREACH: something, open '/x/y'"}
+      "output": {"described": "Network is unreachable."}
     },
     {
       "name": "node error ENETRESET",
       "input": {"kind": "error", "message": "ENETRESET: something, open '/x/y'", "code": "ENETRESET"},
-      "output": {"described": "ENETRESET: something, open '/x/y'"}
+      "output": {"described": "Network dropped connection on reset."}
     },
     {
       "name": "node error ECONNABORTED",
       "input": {"kind": "error", "message": "ECONNABORTED: something, open '/x/y'", "code": "ECONNABORTED"},
-      "output": {"described": "ECONNABORTED: something, open '/x/y'"}
+      "output": {"described": "Software caused connection abort."}
     },
     {
       "name": "node error ECONNRESET",
       "input": {"kind": "error", "message": "ECONNRESET: something, open '/x/y'", "code": "ECONNRESET"},
-      "output": {"described": "ECONNRESET: something, open '/x/y'"}
+      "output": {"described": "Connection reset by peer."}
     },
     {
       "name": "node error ENOBUFS",
       "input": {"kind": "error", "message": "ENOBUFS: something, open '/x/y'", "code": "ENOBUFS"},
-      "output": {"described": "ENOBUFS: something, open '/x/y'"}
+      "output": {"described": "No buffer space available."}
     },
     {
       "name": "node error EISCONN",
       "input": {"kind": "error", "message": "EISCONN: something, open '/x/y'", "code": "EISCONN"},
-      "output": {"described": "EISCONN: something, open '/x/y'"}
+      "output": {"described": "Socket is already connected."}
     },
     {
       "name": "node error ENOTCONN",
       "input": {"kind": "error", "message": "ENOTCONN: something, open '/x/y'", "code": "ENOTCONN"},
-      "output": {"described": "ENOTCONN: something, open '/x/y'"}
+      "output": {"described": "Socket is not connected."}
     },
     {
       "name": "node error ETIMEDOUT",
@@ -1481,7 +1481,7 @@
     {
       "name": "node error ECONNREFUSED",
       "input": {"kind": "error", "message": "ECONNREFUSED: something, open '/x/y'", "code": "ECONNREFUSED"},
-      "output": {"described": "ECONNREFUSED: something, open '/x/y'"}
+      "output": {"described": "Connection refused."}
     },
     {
       "name": "node error ELOOP",
@@ -1496,12 +1496,12 @@
     {
       "name": "node error EHOSTDOWN",
       "input": {"kind": "error", "message": "EHOSTDOWN: something, open '/x/y'", "code": "EHOSTDOWN"},
-      "output": {"described": "EHOSTDOWN: something, open '/x/y'"}
+      "output": {"described": "Host is down."}
     },
     {
       "name": "node error EHOSTUNREACH",
       "input": {"kind": "error", "message": "EHOSTUNREACH: something, open '/x/y'", "code": "EHOSTUNREACH"},
-      "output": {"described": "EHOSTUNREACH: something, open '/x/y'"}
+      "output": {"described": "No route to host."}
     },
     {
       "name": "node error ENOTEMPTY",
@@ -1511,7 +1511,7 @@
     {
       "name": "node error EUSERS",
       "input": {"kind": "error", "message": "EUSERS: something, open '/x/y'", "code": "EUSERS"},
-      "output": {"described": "EUSERS: something, open '/x/y'"}
+      "output": {"described": "Too many users."}
     },
     {
       "name": "node error EDQUOT",
@@ -1526,57 +1526,57 @@
     {
       "name": "node error EREMOTE",
       "input": {"kind": "error", "message": "EREMOTE: something, open '/x/y'", "code": "EREMOTE"},
-      "output": {"described": "EREMOTE: something, open '/x/y'"}
+      "output": {"described": "Too many levels of remote in path."}
     },
     {
       "name": "node error ENOLCK",
       "input": {"kind": "error", "message": "ENOLCK: something, open '/x/y'", "code": "ENOLCK"},
-      "output": {"described": "ENOLCK: something, open '/x/y'"}
+      "output": {"described": "No locks available."}
     },
     {
       "name": "node error ENOSYS",
       "input": {"kind": "error", "message": "ENOSYS: something, open '/x/y'", "code": "ENOSYS"},
-      "output": {"described": "ENOSYS: something, open '/x/y'"}
+      "output": {"described": "Function not implemented."}
     },
     {
       "name": "node error EOVERFLOW",
       "input": {"kind": "error", "message": "EOVERFLOW: something, open '/x/y'", "code": "EOVERFLOW"},
-      "output": {"described": "EOVERFLOW: something, open '/x/y'"}
+      "output": {"described": "Value too large to be stored in data type."}
     },
     {
       "name": "node error ECANCELED",
       "input": {"kind": "error", "message": "ECANCELED: something, open '/x/y'", "code": "ECANCELED"},
-      "output": {"described": "ECANCELED: something, open '/x/y'"}
+      "output": {"described": "Operation canceled."}
     },
     {
       "name": "node error EIDRM",
       "input": {"kind": "error", "message": "EIDRM: something, open '/x/y'", "code": "EIDRM"},
-      "output": {"described": "EIDRM: something, open '/x/y'"}
+      "output": {"described": "Identifier removed."}
     },
     {
       "name": "node error ENOMSG",
       "input": {"kind": "error", "message": "ENOMSG: something, open '/x/y'", "code": "ENOMSG"},
-      "output": {"described": "ENOMSG: something, open '/x/y'"}
+      "output": {"described": "No message of desired type."}
     },
     {
       "name": "node error EILSEQ",
       "input": {"kind": "error", "message": "EILSEQ: something, open '/x/y'", "code": "EILSEQ"},
-      "output": {"described": "EILSEQ: something, open '/x/y'"}
+      "output": {"described": "Illegal byte sequence."}
     },
     {
       "name": "node error EBADMSG",
       "input": {"kind": "error", "message": "EBADMSG: something, open '/x/y'", "code": "EBADMSG"},
-      "output": {"described": "EBADMSG: something, open '/x/y'"}
+      "output": {"described": "Bad message."}
     },
     {
       "name": "node error ENOLINK",
       "input": {"kind": "error", "message": "ENOLINK: something, open '/x/y'", "code": "ENOLINK"},
-      "output": {"described": "ENOLINK: something, open '/x/y'"}
+      "output": {"described": "Unknown error."}
     },
     {
       "name": "node error EPROTO",
       "input": {"kind": "error", "message": "EPROTO: something, open '/x/y'", "code": "EPROTO"},
-      "output": {"described": "EPROTO: something, open '/x/y'"}
+      "output": {"described": "Protocol error."}
     },
     {
       "name": "node error EOPNOTSUPP",
@@ -1586,152 +1586,152 @@
     {
       "name": "node error ENOTBLK",
       "input": {"kind": "error", "message": "ENOTBLK: something, open '/x/y'", "code": "ENOTBLK"},
-      "output": {"described": "ENOTBLK: something, open '/x/y'"}
+      "output": {"described": "Block device required."}
     },
     {
       "name": "node error ESOCKTNOSUPPORT",
       "input": {"kind": "error", "message": "ESOCKTNOSUPPORT: something, open '/x/y'", "code": "ESOCKTNOSUPPORT"},
-      "output": {"described": "ESOCKTNOSUPPORT: something, open '/x/y'"}
+      "output": {"described": "Socket type not supported."}
     },
     {
       "name": "node error EPFNOSUPPORT",
       "input": {"kind": "error", "message": "EPFNOSUPPORT: something, open '/x/y'", "code": "EPFNOSUPPORT"},
-      "output": {"described": "EPFNOSUPPORT: something, open '/x/y'"}
+      "output": {"described": "Protocol family not supported."}
     },
     {
       "name": "node error ESHUTDOWN",
       "input": {"kind": "error", "message": "ESHUTDOWN: something, open '/x/y'", "code": "ESHUTDOWN"},
-      "output": {"described": "ESHUTDOWN: something, open '/x/y'"}
+      "output": {"described": "Can't send after socket shutdown."}
     },
     {
       "name": "node error ETOOMANYREFS",
       "input": {"kind": "error", "message": "ETOOMANYREFS: something, open '/x/y'", "code": "ETOOMANYREFS"},
-      "output": {"described": "ETOOMANYREFS: something, open '/x/y'"}
+      "output": {"described": "Too many references: can't splice."}
     },
     {
       "name": "node error EPROCLIM",
       "input": {"kind": "error", "message": "EPROCLIM: something, open '/x/y'", "code": "EPROCLIM"},
-      "output": {"described": "EPROCLIM: something, open '/x/y'"}
+      "output": {"described": "Too many processes."}
     },
     {
       "name": "node error EBADRPC",
       "input": {"kind": "error", "message": "EBADRPC: something, open '/x/y'", "code": "EBADRPC"},
-      "output": {"described": "EBADRPC: something, open '/x/y'"}
+      "output": {"described": "RPC struct is bad."}
     },
     {
       "name": "node error ERPCMISMATCH",
       "input": {"kind": "error", "message": "ERPCMISMATCH: something, open '/x/y'", "code": "ERPCMISMATCH"},
-      "output": {"described": "ERPCMISMATCH: something, open '/x/y'"}
+      "output": {"described": "RPC version wrong."}
     },
     {
       "name": "node error EPROGUNAVAIL",
       "input": {"kind": "error", "message": "EPROGUNAVAIL: something, open '/x/y'", "code": "EPROGUNAVAIL"},
-      "output": {"described": "EPROGUNAVAIL: something, open '/x/y'"}
+      "output": {"described": "RPC prog. not avail."}
     },
     {
       "name": "node error EPROGMISMATCH",
       "input": {"kind": "error", "message": "EPROGMISMATCH: something, open '/x/y'", "code": "EPROGMISMATCH"},
-      "output": {"described": "EPROGMISMATCH: something, open '/x/y'"}
+      "output": {"described": "Program version wrong."}
     },
     {
       "name": "node error EPROCUNAVAIL",
       "input": {"kind": "error", "message": "EPROCUNAVAIL: something, open '/x/y'", "code": "EPROCUNAVAIL"},
-      "output": {"described": "EPROCUNAVAIL: something, open '/x/y'"}
+      "output": {"described": "Bad procedure for program."}
     },
     {
       "name": "node error EFTYPE",
       "input": {"kind": "error", "message": "EFTYPE: something, open '/x/y'", "code": "EFTYPE"},
-      "output": {"described": "EFTYPE: something, open '/x/y'"}
+      "output": {"described": "Inappropriate file type or format."}
     },
     {
       "name": "node error EAUTH",
       "input": {"kind": "error", "message": "EAUTH: something, open '/x/y'", "code": "EAUTH"},
-      "output": {"described": "EAUTH: something, open '/x/y'"}
+      "output": {"described": "Authentication error."}
     },
     {
       "name": "node error ENEEDAUTH",
       "input": {"kind": "error", "message": "ENEEDAUTH: something, open '/x/y'", "code": "ENEEDAUTH"},
-      "output": {"described": "ENEEDAUTH: something, open '/x/y'"}
+      "output": {"described": "Need authenticator."}
     },
     {
       "name": "node error EPWROFF",
       "input": {"kind": "error", "message": "EPWROFF: something, open '/x/y'", "code": "EPWROFF"},
-      "output": {"described": "EPWROFF: something, open '/x/y'"}
+      "output": {"described": "Device power is off."}
     },
     {
       "name": "node error EDEVERR",
       "input": {"kind": "error", "message": "EDEVERR: something, open '/x/y'", "code": "EDEVERR"},
-      "output": {"described": "EDEVERR: something, open '/x/y'"}
+      "output": {"described": "Device error."}
     },
     {
       "name": "node error EBADEXEC",
       "input": {"kind": "error", "message": "EBADEXEC: something, open '/x/y'", "code": "EBADEXEC"},
-      "output": {"described": "EBADEXEC: something, open '/x/y'"}
+      "output": {"described": "Bad executable (or shared library)."}
     },
     {
       "name": "node error EBADARCH",
       "input": {"kind": "error", "message": "EBADARCH: something, open '/x/y'", "code": "EBADARCH"},
-      "output": {"described": "EBADARCH: something, open '/x/y'"}
+      "output": {"described": "Bad CPU type in executable."}
     },
     {
       "name": "node error ESHLIBVERS",
       "input": {"kind": "error", "message": "ESHLIBVERS: something, open '/x/y'", "code": "ESHLIBVERS"},
-      "output": {"described": "ESHLIBVERS: something, open '/x/y'"}
+      "output": {"described": "Shared library version mismatch."}
     },
     {
       "name": "node error EBADMACHO",
       "input": {"kind": "error", "message": "EBADMACHO: something, open '/x/y'", "code": "EBADMACHO"},
-      "output": {"described": "EBADMACHO: something, open '/x/y'"}
+      "output": {"described": "Malformed Mach-o file."}
     },
     {
       "name": "node error ENOATTR",
       "input": {"kind": "error", "message": "ENOATTR: something, open '/x/y'", "code": "ENOATTR"},
-      "output": {"described": "ENOATTR: something, open '/x/y'"}
+      "output": {"described": "Attribute not found."}
     },
     {
       "name": "node error EMULTIHOP",
       "input": {"kind": "error", "message": "EMULTIHOP: something, open '/x/y'", "code": "EMULTIHOP"},
-      "output": {"described": "EMULTIHOP: something, open '/x/y'"}
+      "output": {"described": "Unknown error."}
     },
     {
       "name": "node error ENODATA",
       "input": {"kind": "error", "message": "ENODATA: something, open '/x/y'", "code": "ENODATA"},
-      "output": {"described": "ENODATA: something, open '/x/y'"}
+      "output": {"described": "No message available on STREAM."}
     },
     {
       "name": "node error ENOSR",
       "input": {"kind": "error", "message": "ENOSR: something, open '/x/y'", "code": "ENOSR"},
-      "output": {"described": "ENOSR: something, open '/x/y'"}
+      "output": {"described": "No STREAM resources."}
     },
     {
       "name": "node error ENOSTR",
       "input": {"kind": "error", "message": "ENOSTR: something, open '/x/y'", "code": "ENOSTR"},
-      "output": {"described": "ENOSTR: something, open '/x/y'"}
+      "output": {"described": "Not a STREAM."}
     },
     {
       "name": "node error ETIME",
       "input": {"kind": "error", "message": "ETIME: something, open '/x/y'", "code": "ETIME"},
-      "output": {"described": "ETIME: something, open '/x/y'"}
+      "output": {"described": "STREAM ioctl timeout."}
     },
     {
       "name": "node error ENOPOLICY",
       "input": {"kind": "error", "message": "ENOPOLICY: something, open '/x/y'", "code": "ENOPOLICY"},
-      "output": {"described": "ENOPOLICY: something, open '/x/y'"}
+      "output": {"described": "Policy not found."}
     },
     {
       "name": "node error ENOTRECOVERABLE",
       "input": {"kind": "error", "message": "ENOTRECOVERABLE: something, open '/x/y'", "code": "ENOTRECOVERABLE"},
-      "output": {"described": "ENOTRECOVERABLE: something, open '/x/y'"}
+      "output": {"described": "State not recoverable."}
     },
     {
       "name": "node error EOWNERDEAD",
       "input": {"kind": "error", "message": "EOWNERDEAD: something, open '/x/y'", "code": "EOWNERDEAD"},
-      "output": {"described": "EOWNERDEAD: something, open '/x/y'"}
+      "output": {"described": "Previous owner died."}
     },
     {
       "name": "node error EQFULL",
       "input": {"kind": "error", "message": "EQFULL: something, open '/x/y'", "code": "EQFULL"},
-      "output": {"described": "EQFULL: something, open '/x/y'"}
+      "output": {"described": "Interface output queue is full."}
     },
     {
       "name": "node error code \"ERR_FS_EISDIR\"",
@@ -1800,12 +1800,12 @@
     {
       "name": "random 0",
       "input": {"kind": "error", "message": "random 838299 '/p/0'", "code": "EINPROGRESS"},
-      "output": {"described": "random 838299 '/p/0'"}
+      "output": {"described": "Operation now in progress."}
     },
     {
       "name": "random 1",
       "input": {"kind": "error", "message": "random 312156 '/p/1'", "code": "ENODATA"},
-      "output": {"described": "random 312156 '/p/1'"}
+      "output": {"described": "No message available on STREAM."}
     },
     {
       "name": "random 2",
@@ -1820,7 +1820,7 @@
     {
       "name": "random 4",
       "input": {"kind": "error", "message": "random 401150 '/p/4'", "code": "ENOPROTOOPT"},
-      "output": {"described": "random 401150 '/p/4'"}
+      "output": {"described": "Protocol not available."}
     },
     {
       "name": "random 5",
@@ -1830,12 +1830,12 @@
     {
       "name": "random 6",
       "input": {"kind": "error", "message": "random 612703 '/p/6'", "code": "ECONNABORTED"},
-      "output": {"described": "random 612703 '/p/6'"}
+      "output": {"described": "Software caused connection abort."}
     },
     {
       "name": "random 7",
       "input": {"kind": "error", "message": "random 500445 '/p/7'", "code": "EAFNOSUPPORT"},
-      "output": {"described": "random 500445 '/p/7'"}
+      "output": {"described": "Address family not supported by protocol family."}
     },
     {
       "name": "random 8",

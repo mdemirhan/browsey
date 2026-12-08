@@ -225,7 +225,37 @@ public enum ExplorerError: Error, Equatable, CustomStringConvertible, Sendable {
     /// A system call refused: `call` is the one the message names (`scandir`, `stat`).
     case system(code: Int32, path: String, call: String = "scandir")
 
-    /// A system error's text, "EACCES: permission denied, scandir '/x'".
+    /// What the folder's error card and the folder tree say, naming the folder alone: "You don’t have permission
+    /// to open “Desktop”." The code the app branches on is in the case; `description` keeps the system's own text, for
+    /// the log.
+    public var message: String {
+        switch self {
+        case .notADirectory(let path): "\(Self.quoted(path)) isn\u{2019}t a folder."
+        case .outsideDirectory(let path, let directory):
+            "\(Self.quoted(path)) isn\u{2019}t inside \(Self.quoted(directory))."
+        case .system(let code, let path, _): Self.message(code, Self.quoted(path))
+        }
+    }
+
+    private static func message(_ code: Int32, _ name: String) -> String {
+        switch code {
+        case EACCES: "You don\u{2019}t have permission to open \(name)."
+        case EPERM:
+            "Browsey isn\u{2019}t allowed to open \(name). Allow it in System Settings \u{2192} Privacy & Security "
+                + "\u{2192} Files & Folders."
+        case ENOENT: "\(name) is no longer there."
+        case ENOTDIR: "\(name) isn\u{2019}t a folder."
+        default: "\(name) couldn\u{2019}t be read.\(Errno.namedSentence(of: code))"
+        }
+    }
+
+    /// The item's name in quotes; the path itself for one without a name ("/").
+    private static func quoted(_ path: String) -> String {
+        let name = NodePath.basename(path)
+        return "\u{201C}\(name.isEmpty ? path : name)\u{201D}"
+    }
+
+    /// A system error's text, "EACCES: permission denied, scandir '/x'": what the log keeps.
     public var description: String {
         switch self {
         case .notADirectory(let path): "Path is not a directory: \(path)"

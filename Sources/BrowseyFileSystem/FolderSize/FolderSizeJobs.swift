@@ -1,5 +1,6 @@
 import BrowseyFoundation
 import Foundation
+import os
 
 public enum FolderSizeJobStatus: String, Equatable, Sendable {
     case queued, running, ready, cancelled, error
@@ -133,6 +134,8 @@ public enum FolderSizeWrites {
 /// The folder size jobs: the queue, the cache of what is measured, and what writes do to both.
 @MainActor
 public final class FolderSizeJobs {
+    /// Where a failed measurement's system text goes, as the window shows only its sentence.
+    private static let log = Logger(subsystem: AppStatePaths.bundleID, category: "folder-size")
     /// Finished folder-size jobs are kept so repeated status polls stay answerable, but only the most
     /// recent ones; queued and running jobs are never evicted.
     static let maxFinishedJobs = 256
@@ -560,6 +563,9 @@ public final class FolderSizeJobs {
             // Already marked as cancelled by the cancel handler, or waiting again after giving way.
         } else {
             let message = walkError?.message ?? error.localizedDescription
+            let code = walkError?.errnum.map { Errno.nameOrUnknown(of: $0) } ?? "none"
+            Self.log.info(
+                "folder size failed: \(code, privacy: .public) \(String(describing: error), privacy: .private)")
             setJob(
                 jobId, job(jobId, path, .error, measuredFolderCount: current?.measuredFolderCount ?? 0, error: message))
         }

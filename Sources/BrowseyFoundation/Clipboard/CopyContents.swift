@@ -180,7 +180,7 @@ public enum CopyContents {
     public static let unknownEncodingMessage =
         "Its text isn\u{2019}t UTF-8 or UTF-16, the only kinds that can be copied."
     public static func unreadableMessage(_ name: String, _ reason: String) -> String {
-        "Browsey couldn\u{2019}t read \u{201C}\(name)\u{201D}: \(reason)"
+        "Browsey couldn\u{2019}t read \u{201C}\(name)\u{201D}. \(reason)"
     }
     public static let pasteboardMessage = "Browsey couldn\u{2019}t put it on the clipboard."
 

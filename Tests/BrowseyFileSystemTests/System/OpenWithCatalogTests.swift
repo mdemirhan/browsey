@@ -165,6 +165,18 @@ import os
         }
         #expect(error?.message == "That kind of file isn’t known to macOS.")
     }
+
+    // macOS's own words where it gave some; never "The operation couldn’t be completed. (OSStatus error …)".
+    @Test func aRefusalIsASentence() {
+        #expect(
+            OpenWithCatalog.refusal(NSError(domain: NSOSStatusErrorDomain, code: -10814)) == "macOS refused the change."
+        )
+        #expect(
+            OpenWithCatalog.refusal(
+                NSError(domain: NSOSStatusErrorDomain, code: -54, userInfo: [NSLocalizedDescriptionKey: "Not allowed."])
+            )
+                == "Not allowed.")
+    }
 }
 
 struct SettingTheDefaultAppTests {

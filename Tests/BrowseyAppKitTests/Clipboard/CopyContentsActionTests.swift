@@ -318,7 +318,10 @@ import os
             Issue.record("a missing file was read")
             return
         }
-        #expect(!reason.isEmpty)
+        #expect(reason == "It’s no longer there.")
+        #expect(
+            CopyContents.unreadableMessage("gone.txt", reason)
+                == "Browsey couldn’t read “gone.txt”. It’s no longer there.")
     }
 
     // MARK: The clipboard

@@ -47,10 +47,21 @@ public final class NativeFolderSize: FolderSizeNative {
         active?.cancel()
     }
 
+    /// The error of a walk that failed: the sentence people see, and the system's text for the log.
     nonisolated static func error(_ errnum: Int32, _ syscall: String, _ path: String) -> FolderSizeError {
         let code = Errno.nameOrUnknown(of: errnum)
         let description = Errno.description(of: errnum)
-        return FolderSizeError(errnum: errnum, message: "\(code): \(description), \(syscall) '\(path)'")
+        return FolderSizeError(
+            errnum: errnum, message: message(errnum), detail: "\(code): \(description), \(syscall) '\(path)'")
+    }
+
+    /// Why the folder couldn't be measured, in words.
+    nonisolated static func message(_ errnum: Int32) -> String {
+        switch errnum {
+        case ENOENT, ENOTDIR: "The folder is no longer there."
+        case EACCES, EPERM: "You don\u{2019}t have permission to read this folder."
+        default: "The size couldn\u{2019}t be calculated.\(Errno.namedSentence(of: errnum))"
+        }
     }
 }
 

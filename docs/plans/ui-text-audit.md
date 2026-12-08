@@ -14,7 +14,14 @@ one name each for ⌘I (Get Info), Edit in Text Editor, disk, results, Trash and
 and the patterns (curly apostrophes and quotes, "operation", Stop rather than cancelled, "can't").
 **Left:** raw system error text (rows 1–5 of the first table) and the rest of the rows below.
 **Done (2026-12-08), a second pass read against the code and measured in its controls:** most rows below that are plain replacements, among them the Quick Reference's words for itself and its lines, Reopen previous windows and tabs, Move To…, the failure titles as "Couldn’t …", the paste conflict's "after this started", Duplicate's own words, plurals in Convert Images, Batch Rename and the Views window, curly apostrophes, the menu-path separators, key hints, and the owner's renames (Neutral Gray, Zoom and Rotate, "unsaved changes", Save making a new file).
-**Still left, as each needs more than a replacement:** raw system error text (rows 1–5 of the first table: the folder error card, folder sizes, search, unmapped copy errors, and the raw reasons of Copy Contents, Convert Images and Open With), the search summary under Match: Full Path, and the tab-view summary's field names as the List's columns show them.
+**Done (2026-12-09), raw system error text:** the folder error card and the folder tree say why in words, naming the folder alone (EACCES, EPERM with where to allow it, gone, not a folder, else "couldn’t be read" and the system's sentence);
+folder sizes say "The folder is no longer there." / "You don’t have permission to read this folder." / "The size couldn’t be calculated." and the system's sentence;
+a failed search says "Couldn’t search “name”." and why;
+an unmapped copy, move or rename error shows the system's sentence alone;
+Copy Contents, Convert Images and Always Open With give a reason in words, never "(OSStatus error …)".
+The error name, the call and the path go to the log.
+Row 1's tree row and card, and rows 2, 4 (its tooltip; the reason on the line itself is still to do) and 5.
+**Still left, as each needs more than a replacement:** the reason of a folder size on its own line rather than in a tooltip (row 4), the search summary under Match: Full Path, and the tab-view summary's field names as the List's columns show them.
 
 ## The worst, across the app
 

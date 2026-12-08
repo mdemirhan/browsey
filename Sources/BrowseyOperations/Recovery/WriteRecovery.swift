@@ -149,7 +149,7 @@ private func putBackRenamedItems(
                 .batchRename(BatchRenameJournalEntry(id: entry.id, items: recovery.remaining, disk: entry.disk)))
         }
     } catch {
-        logger.error("[browsey] couldn't update the write journal", describeCopyPasteError(error))
+        logger.error("[browsey] couldn't update the write journal", errorMessage(error))
     }
 }
 
@@ -206,7 +206,7 @@ private func removePartialFiles(
         do {
             try journal.remove(outcome.entry.id)
         } catch {
-            logger.error("[browsey] couldn't update the write journal", describeCopyPasteError(error))
+            logger.error("[browsey] couldn't update the write journal", errorMessage(error))
         }
     }
 }
@@ -259,7 +259,7 @@ private func recoverReplaces(
                 do {
                     try journal.add(.replace(notWhole))
                 } catch {
-                    logger.error("[browsey] couldn't update the write journal", describeCopyPasteError(error))
+                    logger.error("[browsey] couldn't update the write journal", errorMessage(error))
                 }
             }
             continue
@@ -308,7 +308,7 @@ private func recoverReplaces(
             try journal.remove(entry.id)
         } catch {
             // The item was dealt with; the next start finds nothing left for this entry.
-            logger.error("[browsey] couldn't update the write journal", describeCopyPasteError(error))
+            logger.error("[browsey] couldn't update the write journal", errorMessage(error))
         }
     }
 }

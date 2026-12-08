@@ -7,6 +7,8 @@ import Foundation
 import os
 
 public final class WalkSearchRuntime: @unchecked Sendable {
+    /// Where a failed search's error goes, as the window shows only its sentence.
+    private static let log = Logger(subsystem: AppStatePaths.bundleID, category: "search")
     private static let maxFinishedJobRecords = 64
 
     /// One search's walk: what it keeps of each item, and what it has kept. Worker threads add to it; the runtime reads
@@ -426,13 +428,23 @@ public final class WalkSearchRuntime: @unchecked Sendable {
                 job.status = .truncated
             } else if result.errnum != 0 {
                 job.status = .error
-                job.error = "Can’t search “\(walk.rootPath)”: \(Errno.description(of: result.errnum))"
+                job.error = Self.failure(result.errnum, rootPath: walk.rootPath)
+                Self.log.info(
+                    "search failed: \(Errno.nameOrUnknown(of: result.errnum), privacy: .public) \(walk.rootPath, privacy: .private)"
+                )
             } else {
                 job.status = .complete
             }
             job.done = true
             jobs[jobId] = job
         }
+    }
+
+    /// Why a search couldn't be made, naming its folder alone: "Couldn’t search “Photos”. It’s no longer there."
+    static func failure(_ errnum: Int32, rootPath: String) -> String {
+        let name = NodePath.basename(rootPath)
+        return
+            "Couldn\u{2019}t search \u{201C}\(name.isEmpty ? rootPath : name)\u{201D}. \(Errno.readReason(of: errnum))"
     }
 
     /// What the job found since `cursor`, and the folders it listed whole with the sidecars of its pictures since

@@ -55,7 +55,7 @@ public struct FolderReadError: Equatable, Sendable {
 
 /// Why a folder could not be read, as the window needs to tell it apart.
 enum FolderReadFailure {
-    /// The folder is no longer there (ENOENT, ENOTDIR, or "Path is not a directory"), and the
+    /// The folder is no longer there (ENOENT, ENOTDIR, or not a folder), and the
     /// same words later in the message do not count. EACCES and EPERM are not "gone".
     static func isGone(_ error: any Error) -> Bool {
         guard let explorer = error as? ExplorerError else {
@@ -69,10 +69,16 @@ enum FolderReadFailure {
         }
     }
 
-    /// The message the folder's error card shows.
-    private static func message(_ error: any Error) -> String {
-        if let explorer = error as? ExplorerError { return explorer.description }
+    /// The message the folder's error card shows: a sentence naming the folder, never the system's text.
+    static func message(_ error: any Error) -> String {
+        if let explorer = error as? ExplorerError { return explorer.message }
         return error.localizedDescription
+    }
+
+    /// `readError`, with the system's own text of the error put in the log, as the window shows only its sentence.
+    @MainActor static func shownError(_ error: any Error) -> FolderReadError {
+        AppLog.info("couldn't read a folder: \(String(describing: error))")
+        return readError(error)
     }
 
     /// The error as the window keeps it: its message, and the errno of a system call that failed.

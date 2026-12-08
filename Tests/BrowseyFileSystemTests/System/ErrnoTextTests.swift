@@ -106,11 +106,56 @@ import Testing
         }
     }
 
-    @Test func aFailedFolderSizeNamesItsError() {
+    // The log keeps the error's name, call and path; the tooltip says why in words.
+    @Test func aFailedFolderSizeSaysWhyAndLogsItsError() {
         for number in Self.numbers {
             let error = NativeFolderSize.error(number, "folder size", "/x")
-            let description = String(cString: strerror(number))
-            #expect(error.message == "\(Self.names[number] ?? "UNKNOWN"): \(description), folder size '/x'")
+            let description = Errno.description(of: number)
+            #expect(error.detail == "\(Self.names[number] ?? "UNKNOWN"): \(description), folder size '/x'")
+            #expect(error.description == error.detail)
+            switch number {
+            case ENOENT, ENOTDIR: #expect(error.message == "The folder is no longer there.")
+            case EACCES, EPERM: #expect(error.message == "You don’t have permission to read this folder.")
+            default:
+                let reason = Self.names[number] == nil ? "" : " \(Errno.sentence(of: number))"
+                #expect(error.message == "The size couldn’t be calculated.\(reason)")
+            }
+            #expect(Self.names[number].map { !error.message.contains($0) } ?? true, "\(number)")
         }
+    }
+
+    // The folder's error card and tree row name the folder alone, in words; the log keeps the system's text.
+    @Test func aFolderThatCantBeListedSaysWhyInWords() {
+        let path = "/Users/me/Desktop"
+        #expect(
+            ExplorerError.system(code: EACCES, path: path).message == "You don’t have permission to open “Desktop”.")
+        #expect(
+            ExplorerError.system(code: EPERM, path: path).message
+                == "Browsey isn’t allowed to open “Desktop”. Allow it in System Settings → Privacy & Security → "
+                + "Files & Folders.")
+        #expect(ExplorerError.system(code: ENOENT, path: path, call: "stat").message == "“Desktop” is no longer there.")
+        #expect(ExplorerError.system(code: ENOTDIR, path: path).message == "“Desktop” isn’t a folder.")
+        #expect(ExplorerError.notADirectory(path + "/a.txt").message == "“a.txt” isn’t a folder.")
+        #expect(
+            ExplorerError.system(code: EIO, path: path).message == "“Desktop” couldn’t be read. Input/output error.")
+        #expect(ExplorerError.system(code: -5, path: "/").message == "“/” couldn’t be read.")
+        #expect(
+            ExplorerError.outsideDirectory(path: "/other/file.txt", directory: "/workspace").message
+                == "“file.txt” isn’t inside “workspace”.")
+        for number in Self.numbers {
+            let message = ExplorerError.system(code: number, path: path).message
+            #expect(!message.contains("/Users"), "\(number)")
+            #expect(!message.contains("scandir"), "\(number)")
+            #expect(Self.names[number].map { !message.contains($0) } ?? true, "\(number)")
+        }
+    }
+
+    @Test func theSystemsWordsAreASentence() {
+        #expect(Errno.sentence(of: EDEADLK) == "Resource deadlock avoided.")
+        #expect(Errno.sentence(of: EMULTIHOP) == "Unknown error.")
+        #expect(Errno.sentence(of: ENOLINK) == "Unknown error.")
+        #expect(Errno.readReason(of: ENOENT) == "It’s no longer there.")
+        #expect(Errno.readReason(of: EACCES) == "You don’t have permission to read it.")
+        #expect(Errno.readReason(of: EIO) == "Input/output error.")
     }
 }

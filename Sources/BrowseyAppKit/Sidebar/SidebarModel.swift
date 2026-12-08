@@ -645,6 +645,7 @@ final class SidebarModel {
             if !listedAsNow { readKeptBranchesAgain(inside: path) }
         } catch {
             guard treeRequests[ExactKeyBox(path)] == requestID else { return }
+            AppLog.info("couldn't read a folder in the tree: \(String(describing: error))")
             update(path) {
                 $0.loading = false
                 $0.error = Self.message(of: error)
@@ -709,9 +710,9 @@ final class SidebarModel {
         }
     }
 
-    /// The text of an error, such as "EACCES: permission denied, scandir '…'".
+    /// The text of an error under its row, a sentence naming the folder: "You don’t have permission to open “x”."
     static func message(of error: Error) -> String {
-        (error as? ExplorerError)?.description ?? (error as NSError).localizedDescription
+        (error as? ExplorerError)?.message ?? (error as NSError).localizedDescription
     }
 
     /// A top a tab kept from an earlier launch may spell an accent otherwise than the folder's listing does, and
@@ -1203,6 +1204,7 @@ final class SidebarModel {
                     response, to: read.path, includeHidden: includeHidden, forcedHidden: read.forcedHidden,
                     forcedPackage: read.forcedPackage, expandOnSuccess: false)
             case .failure(let error):
+                AppLog.info("couldn't read a folder in the tree: \(String(describing: error))")
                 update(read.path) {
                     $0.loading = false
                     $0.error = Self.message(of: error)

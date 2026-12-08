@@ -170,8 +170,8 @@ final class PathBarRowView: NSView {
             availableField.stringValue = statusLine.available.map { " · " + $0 } ?? ""
             if case .calculating(let waiting)? = statusLine.size { stopButton.isWaiting = waiting }
             if case .calculate(let failure)? = statusLine.size {
-                calculateLink.toolTip =
-                    failure.map { "Couldn\u{2019}t calculate: \($0)" } ?? statusLine.calculateTooltip
+                // Why it couldn't be measured, a sentence of its own: "The folder is no longer there."
+                calculateLink.toolTip = failure ?? statusLine.calculateTooltip
             }
             needsLayout = true
         }

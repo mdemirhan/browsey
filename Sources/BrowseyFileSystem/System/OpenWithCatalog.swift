@@ -203,6 +203,18 @@ public final class OpenWithCatalog: @unchecked Sendable {
 
     // MARK: Always Open With
 
+    /// Where macOS's own text of a refusal goes, as the alert shows only a sentence.
+    private static let log = Logger(subsystem: AppStatePaths.bundleID, category: "open-with")
+
+    /// Why macOS refused, in a sentence: its own words where it gave some, never the made-up "The operation couldn’t be
+    /// completed. (OSStatus error -10814.)" Foundation puts in their place.
+    static func refusal(_ error: any Error) -> String {
+        let error = error as NSError
+        if let words = error.userInfo[NSLocalizedDescriptionKey] as? String, !words.isEmpty { return words }
+        if error.domain == NSCocoaErrorDomain, !error.localizedDescription.isEmpty { return error.localizedDescription }
+        return "macOS refused the change."
+    }
+
     public struct SetDefaultFailure: Error, LocalizedError, Equatable {
         public let message: String
         public var errorDescription: String? { message }
@@ -246,9 +258,11 @@ public final class OpenWithCatalog: @unchecked Sendable {
                     try await setter(appURL, type)
                     answer(.success(()))
                 } catch {
-                    let message = (error as NSError).localizedDescription
-                    answer(
-                        .failure(SetDefaultFailure(message: message.isEmpty ? "macOS refused the change." : message)))
+                    let code = "\((error as NSError).domain) \((error as NSError).code)"
+                    Self.log.info(
+                        "setting the default app failed: \(code, privacy: .public) \(String(describing: error), privacy: .private)"
+                    )
+                    answer(.failure(SetDefaultFailure(message: Self.refusal(error))))
                 }
                 timer.cancel()
             }

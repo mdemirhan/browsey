@@ -173,7 +173,7 @@ extension ExplorerWindowlessTests {
             let listed = tab.content.listed.map(\.name)
             let gone = harness.folder.appending("Gone")
             tab.perform(.viewAsDetails)
-            let message = "ENOENT: no such file or directory, stat '\(gone.path)'"
+            let message = ExplorerError.system(code: ENOENT, path: gone.path, call: "stat").message
             tab.go(to: gone.path)
             #expect(await waitUntil { tab.content.container(for: .error(message: message)) })
 

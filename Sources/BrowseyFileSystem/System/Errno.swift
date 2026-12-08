@@ -16,6 +16,31 @@ public enum Errno {
         return String(decoding: buffer.prefix { $0 != 0 }.map { UInt8(bitPattern: $0) }, as: UTF8.self)
     }
 
+    /// The system's words for the number as a sentence, with no name, call or path: "Resource deadlock avoided."
+    /// What a message shows for a number the app has no words of its own for.
+    public static func sentence(of errnum: Int32) -> String {
+        let words = description(of: errnum)
+        // Two numbers macOS keeps for later are described by their names alone: "EMULTIHOP (Reserved)".
+        if let name = name(of: errnum), words.contains(name) { return "Unknown error." }
+        return words.hasSuffix(".") ? words : words + "."
+    }
+
+    /// The sentence after a space, to follow a message's own; empty for a number without a name, whose words are
+    /// only "Unknown error: -5".
+    public static func namedSentence(of errnum: Int32) -> String {
+        name(of: errnum) == nil ? "" : " " + sentence(of: errnum)
+    }
+
+    /// Why an item couldn't be read, said of "it", for a message that has named it already: gone, refused, or the
+    /// system's sentence.
+    public static func readReason(of errnum: Int32) -> String {
+        switch errnum {
+        case ENOENT, ENOTDIR: "It\u{2019}s no longer there."
+        case EACCES, EPERM: "You don\u{2019}t have permission to read it."
+        default: sentence(of: errnum)
+        }
+    }
+
     /// Every number with a name, in a fixed order (the first name of a number wins).
     public static let names: [(Int32, String)] = [
         (EPERM, "EPERM"), (ENOENT, "ENOENT"), (ESRCH, "ESRCH"), (EINTR, "EINTR"), (EIO, "EIO"),
