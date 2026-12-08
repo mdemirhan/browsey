@@ -2922,8 +2922,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         view.needsLayout = true
     }
 
-    /// The file's text in place of the edits, as one change Undo takes back: as a save under way leaves it, once it
-    /// ends.
+    /// The file's text in place of the edits, as one change Undo takes back, in Read as in Edit: as a save under way
+    /// leaves it, once it ends. The Preview, shown, is drawn again from it.
     private func useFileOnDisk() {
         conflictBarIfMade?.isHidden = true
         view.needsLayout = true
@@ -2942,15 +2942,25 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             guard saves == self.savesBegun else { return self.useFileOnDisk() }
             self.format = format
             self.knownModified = file.modified
-            let whole = NSRange(location: 0, length: self.textView.string.utf16.count)
-            if self.textView.shouldChangeText(in: whole, replacementString: text) {
-                self.textView.replaceCharacters(in: whole, with: text)
-                self.textView.didChangeText()
-            }
             self.savedText = NSString(string: text)
-            self.isDirty = false
+            self.replaceWholeText(with: text)
+            self.isDirty = self.textDiffersFromFile
+            if !self.previewScroll.isHidden { self.renderPreview() }
             self.refreshChrome()
         }
+    }
+
+    /// `text` in place of the whole text, as typing would put it there: one change Undo takes back, the line numbers,
+    /// the colors and the edits told of as for one typed. The view refuses a change while it can't be edited, so in
+    /// Read it is let take this one alone.
+    private func replaceWholeText(with text: String) {
+        let editable = textView.isEditable
+        textView.isEditable = true
+        defer { textView.isEditable = editable }
+        let whole = NSRange(location: 0, length: (textView.string as NSString).length)
+        guard textView.shouldChangeText(in: whole, replacementString: text) else { return }
+        textView.replaceCharacters(in: whole, with: text)
+        textView.didChangeText()
     }
 
     // MARK: Look

@@ -680,5 +680,113 @@ extension ExplorerWindowlessTests {
             #expect(await ended(closing) == false)
             #expect(tab.frontAlert == nil && viewer.isDirty && other.isDirty)
         }
+
+        /// The bar's Use Their Version, pressed as a click would.
+        private func useTheirVersion(in viewer: TextViewerController) throws {
+            func button(in view: NSView) -> NSButton? {
+                if let button = view as? NSButton, button.title == "Use Their Version", !button.isHidden {
+                    return button
+                }
+                return view.subviews.lazy.compactMap(button(in:)).first
+            }
+            try #require(button(in: viewer.view)).performClick(nil)
+        }
+
+        // Revert to Saved chosen in Read puts the file's text on screen, as one change Undo takes back: the edits it
+        // let go never come back by a key typed in Edit and saved over the file.
+        @Test func revertToSavedInReadShowsTheFileAndSavesNoEditItLetGo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let held = HeldWrites()
+            held.releaseAll()
+            defer { Task { await harness.close() } }
+            let (_, _, viewer) = try await editing(harness, through: held)
+            type("X", in: viewer)
+            viewer.setEditing(false)
+            #expect(viewer.isDirty && !viewer.isEditing)
+
+            viewer.revertToSaved()
+            #expect(await waitUntil { !viewer.isDirty })
+            #expect(viewer.textView.string == "let a = 1\n")
+            #expect(!viewer.isEditing && !viewer.textView.isEditable, "still in Read")
+
+            try await undoRedoThenTypeAndSave(viewer, harness, edited: "Xlet a = 1\n", file: "let a = 1\n")
+        }
+
+        // Use Their Version chosen in Read, over edits another app changed the file under, does the same with the
+        // other app's version.
+        @Test func useTheirVersionInReadShowsTheirsAndSavesNoEditItLetGo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let held = HeldWrites()
+            held.releaseAll()
+            defer { Task { await harness.close() } }
+            let (_, _, viewer) = try await editing(harness, through: held)
+            type("X", in: viewer)
+            viewer.setEditing(false)
+            try "let a = 2\n".write(toFile: real(harness, "a.swift"), atomically: true, encoding: .utf8)
+            #expect(await waitUntil { viewer.conflictShown == .changed })
+
+            try useTheirVersion(in: viewer)
+            #expect(await waitUntil { !viewer.isDirty })
+            #expect(viewer.textView.string == "let a = 2\n")
+            #expect(viewer.conflictShown == nil)
+            #expect(!viewer.isEditing && !viewer.textView.isEditable, "still in Read")
+
+            try await undoRedoThenTypeAndSave(viewer, harness, edited: "Xlet a = 1\n", file: "let a = 2\n")
+        }
+
+        /// In Edit after the file's text was put in place of `edited`: Undo brings the edits back, Redo the file's
+        /// text, and a key typed then saved writes `file` with that key alone.
+        private func undoRedoThenTypeAndSave(
+            _ viewer: TextViewerController, _ harness: ExplorerHarness, edited: String, file: String
+        ) async throws {
+            viewer.setEditing(true)
+            let undo = try #require(viewer.textView.undoManager)
+            #expect(undo.canUndo)
+            undo.undo()
+            #expect(viewer.textView.string == edited && viewer.isDirty)
+            undo.redo()
+            #expect(viewer.textView.string == file && !viewer.isDirty)
+
+            type("k", in: viewer)
+            #expect(await ended(Task { await viewer.saveAndWait() }) == true)
+            #expect(try onDisk(harness, "a.swift") == "k" + file)
+        }
+
+        // In Markdown's Preview, Revert to Saved and Use Their Version show the text they put back, not the edits.
+        @Test func revertAndUseTheirVersionDrawThePreviewAgain() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "# Saved\n".write(to: harness.folder.appending("notes.md"), atomically: true, encoding: .utf8)
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            let notes = real(harness, "notes.md")
+            #expect(await waitUntil { tab.activePane.content.listedEntry(at: notes) != nil })
+            let pane = tab.activePane
+            pane.content.select(paths: [notes])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.isText && viewer.previewText.string.contains("Saved") })
+            func previewShows(_ text: String) async -> Bool {
+                await waitUntil { viewer.previewText.string.trimmingCharacters(in: .whitespacesAndNewlines) == text }
+            }
+
+            viewer.setEditing(true)
+            type("Mine ", in: viewer)
+            viewer.setEditing(false)
+            #expect(await previewShows("Mine # Saved"))
+            viewer.revertToSaved()
+            #expect(await previewShows("Saved"))
+            #expect(!viewer.isDirty)
+
+            viewer.setEditing(true)
+            type("Mine ", in: viewer)
+            viewer.setEditing(false)
+            #expect(await previewShows("Mine # Saved"))
+            try "# Theirs\n".write(toFile: notes, atomically: true, encoding: .utf8)
+            #expect(await waitUntil { viewer.conflictShown == .changed })
+            try useTheirVersion(in: viewer)
+            #expect(await previewShows("Theirs"))
+            #expect(!viewer.isDirty && viewer.textView.string == "# Theirs\n")
+        }
     }
 }
