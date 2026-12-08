@@ -92,9 +92,9 @@ public enum PathBarModel {
 
     /// The folder a segment is in ("/" for the folders at the top of the disk).
     public static func parentPath(_ path: String) -> String {
-        guard let slash = path.lastIndex(of: "/") else { return "/" }
-        let index = path.distance(from: path.startIndex, to: slash)
-        return String(path.prefix(max(1, index)))
+        // By bytes, as `segments` goes (below).
+        guard let slash = path.utf8.lastIndex(of: UInt8(ascii: "/")), slash != path.startIndex else { return "/" }
+        return String(path[..<slash])
     }
 
     /// One per folder from the top of the disk, a path on another volume starting at that volume.
@@ -107,17 +107,17 @@ public enum PathBarModel {
         }
         if path == "/" { return [PathbarSegment(label: startupDiskName, path: "/")] }
         let homeTrash = FavoriteLabel.trashPath(homePath: homePath)
-        if !homeTrash.isEmpty, path == homeTrash || path.hasPrefix(homeTrash + "/") {
-            return inTrash(start: homeTrash, rest: path.dropFirst(homeTrash.count), trashPath: homeTrash)
+        if !homeTrash.isEmpty, isOrIsIn(path, homeTrash) {
+            return inTrash(start: homeTrash, rest: folders(dropBytes(path, homeTrash)), trashPath: homeTrash)
         }
         let root = VolumePaths.volumeRootPath(path)
-        let rest = path.dropFirst(root == "/" ? 0 : root.count)
+        let rest = root == "/" ? path[...] : dropBytes(path, root)
         var result = [PathbarSegment(label: label(root, startupDiskName: startupDiskName), path: root)]
         var current = root == "/" ? "" : root
-        let parts = rest.split(separator: "/", omittingEmptySubsequences: true)
+        let parts = folders(rest)
         if root != "/" && parts.count > 1 && parts[0] == ".Trashes" {
             let own = "\(root)/.Trashes/\(parts[1])"
-            return inTrash(start: own, rest: path.dropFirst(own.count), trashPath: homeTrash.isEmpty ? own : homeTrash)
+            return inTrash(start: own, rest: parts.dropFirst(2), trashPath: homeTrash.isEmpty ? own : homeTrash)
         }
         for part in parts {
             current += "/" + part
@@ -126,15 +126,38 @@ public enum PathBarModel {
         return result
     }
 
-    /// What is in a Trash folder at `start`, after the segment of the Trash.
-    private static func inTrash(start: String, rest: Substring, trashPath: String) -> [PathbarSegment] {
+    /// What is in a Trash folder at `start` (the names after it, `rest`), after the segment of the Trash.
+    private static func inTrash(
+        start: String, rest: some Sequence<Substring>, trashPath: String
+    ) -> [PathbarSegment] {
         var result = [PathbarSegment(label: "Trash", path: trashPath)]
         var current = start
-        for part in rest.split(separator: "/", omittingEmptySubsequences: true) {
+        for part in rest {
             current += "/" + part
             result.append(PathbarSegment(label: String(part), path: current))
         }
         return result
+    }
+
+    // A path is compared, cut and split by its bytes, not its Characters: a name that starts with a combining mark
+    // ("\u{301}x") joins the slash before it into one Character, which a comparison of Characters doesn't take for a
+    // slash.
+
+    /// Whether `path` is `folder` or inside it.
+    private static func isOrIsIn(_ path: String, _ folder: String) -> Bool {
+        path.utf8.starts(with: folder.utf8)
+            && (path.utf8.count == folder.utf8.count
+                || path.utf8[path.utf8.index(path.utf8.startIndex, offsetBy: folder.utf8.count)] == UInt8(ascii: "/"))
+    }
+
+    /// What follows `prefix` in `path`, which starts with it.
+    private static func dropBytes(_ path: String, _ prefix: String) -> Substring {
+        path[path.utf8.index(path.utf8.startIndex, offsetBy: prefix.utf8.count)...]
+    }
+
+    /// The names between the slashes of `path`.
+    private static func folders(_ path: Substring) -> [Substring] {
+        path.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: true).map { Substring($0) }
     }
 
     /// How wide a segment is: its measured text and its padding, capped unless `uncapped`.
@@ -369,7 +392,11 @@ public enum PathText2 {
     public static func expandHome(_ path: String, homePath: String) -> String {
         if homePath.isEmpty { return path }
         if path == "~" { return homePath }
-        if path.hasPrefix("~/") { return homePath + "/" + path.dropFirst(2) }
+        // By bytes: a name that starts with a combining mark ("~/\u{301}x") joins the slash before it into one
+        // Character, which `hasPrefix("~/")` wouldn't find.
+        if path.utf8.starts(with: "~/".utf8) {
+            return homePath + "/" + path[path.utf8.index(path.utf8.startIndex, offsetBy: 2)...]
+        }
         return path
     }
 }

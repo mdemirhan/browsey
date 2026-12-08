@@ -28,6 +28,7 @@ struct PathBarModelTests {
         #expect(inside.map(\.label) == ["Trash", "album"])
         #expect(inside.map(\.path) == ["/Volumes/Photos/.Trashes/501", "/Volumes/Photos/.Trashes/501/album"])
         #expect(PathBarModel.segments("/Volumes/Photos/.Trashes").map(\.label) == ["Photos", ".Trashes"])
+        #expect(PathBarModel.segments("/Volumes/Photos//.Trashes/501/album").map(\.label) == ["Trash", "album"])
         #expect(PathBarModel.segments("/.Trashes/501").map(\.label) == ["Macintosh HD", ".Trashes", "501"])
     }
 
@@ -43,6 +44,30 @@ struct PathBarModelTests {
         let onDisk = PathBarModel.segments("/Volumes/Photos/.Trashes/501/album", homePath: home)
         #expect(onDisk.map(\.path) == ["/Users/demo/.Trash", "/Volumes/Photos/.Trashes/501/album"])
         #expect(PathBarModel.segments("/Users/demo/.Trash2", homePath: home).last?.label == ".Trash2")
+    }
+
+    // A name that starts with a combining mark joins the slash before it into one Character: the path is still
+    // compared and split at its slashes, in the Trash and anywhere else.
+    @Test func aNameStartingWithACombiningMarkIsItsOwnSegment() {
+        let home = "/Users/demo"
+        let inTrash = PathBarModel.segments("/Users/demo/.Trash/\u{301}x/y", homePath: home)
+        #expect(inTrash.map(\.label) == ["Trash", "\u{301}x", "y"])
+        #expect(
+            inTrash.map(\.path) == [
+                "/Users/demo/.Trash", "/Users/demo/.Trash/\u{301}x", "/Users/demo/.Trash/\u{301}x/y",
+            ])
+        let elsewhere = PathBarModel.segments("/Users/\u{301}a/b", homePath: home)
+        #expect(elsewhere.map(\.label) == ["Macintosh HD", "Users", "\u{301}a", "b"])
+        #expect(elsewhere.map(\.path) == ["/", "/Users", "/Users/\u{301}a", "/Users/\u{301}a/b"])
+        let onDisk = PathBarModel.segments("/Volumes/Photos/.Trashes/501/\u{301}a", homePath: home)
+        #expect(onDisk.map(\.label) == ["Trash", "\u{301}a"])
+        #expect(onDisk.map(\.path) == ["/Users/demo/.Trash", "/Volumes/Photos/.Trashes/501/\u{301}a"])
+        #expect(PathBarModel.parentPath("/Users/\u{301}a").utf8.elementsEqual("/Users".utf8))
+        #expect(PathBarModel.parentPath("/\u{301}a") == "/")
+        #expect(PathText2.expandHome("~/\u{301}x", homePath: home).utf8.elementsEqual("/Users/demo/\u{301}x".utf8))
+        #expect(PathText2.expandHome("~/a", homePath: home) == "/Users/demo/a")
+        #expect(PathText2.expandHome("~", homePath: home) == home)
+        #expect(PathText2.expandHome("~a/b", homePath: home) == "~a/b")
     }
 
     @Test func parentAndLabel() {
