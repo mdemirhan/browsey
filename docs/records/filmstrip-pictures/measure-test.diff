@@ -1,9 +1,9 @@
 diff --git a/Tests/BrowseyFileSystemTests/Icons/FilmstripSourceMeasure.swift b/Tests/BrowseyFileSystemTests/Icons/FilmstripSourceMeasure.swift
 new file mode 100644
-index 00000000..4fd422c8
+index 00000000..2979faa4
 --- /dev/null
 +++ b/Tests/BrowseyFileSystemTests/Icons/FilmstripSourceMeasure.swift
-@@ -0,0 +1,134 @@
+@@ -0,0 +1,138 @@
 +// Measures the filmstrip's two possible sources, Quick Look and the Previews view's pipeline, as the strip asks: its
 +// range at once, then the next places, then the rest of a folder in batches (`docs/records/filmstrip-pictures/`). Kept
 +// with the record, not in the test suite.
@@ -77,12 +77,16 @@ index 00000000..4fd422c8
 +        let store: ThumbnailStore
 +        let size: Int
 +        var cache: PreviewDiskCache?
-+        if source == "ql" {
++        // "qlscreen": Quick Look at the screen's pixels past 128 points (320 at 160), as the Icons view's store asks.
++        if source == "ql" || source == "qlscreen" {
 +            store = ThumbnailStore(
 +                provider: FileThumbnailService(
 +                    renderer: SidecarTurnedRenderer(), version: { SidecarTurnedRenderer.version(ofPath: $0) }),
 +                queue: ThumbnailLoadQueue(maxConcurrent: ThumbnailLoadQueue.iconLoads), memoryLimit: 512 * 1_048_576)
-+            size = ThumbnailStore.pixelSize(forIconSize: points)
++            size =
++                source == "ql"
++                ? ThumbnailStore.pixelSize(forIconSize: points)
++                : max(ThumbnailStore.pixelSize(forIconSize: points), Int((points * 2 / 64).rounded(.up)) * 64)
 +        } else {
 +            let made = PreviewDiskCache(directory: DiskPath(try #require(env["STRIP_CACHE"])), limit: 4 << 30)
 +            cache = made
@@ -94,7 +98,7 @@ index 00000000..4fd422c8
 +            size = ThumbnailStore.pixelSize(forPreviewSize: points, scale: 2, limit: 4000)
 +        }
 +        let space: ScreenColorSpace? =
-+            source == "ql" ? nil : ScreenColorSpace(CGColorSpace(name: CGColorSpace.displayP3)!)
++            source != "previews" ? nil : ScreenColorSpace(CGColorSpace(name: CGColorSpace.displayP3)!)
 +        // A 1,280-point strip: the places on screen, and its range (the screen and a screen either side).
 +        let visible = Int((1_260 / (points + 6)).rounded(.up))
 +        let range = visible * 3

@@ -9,7 +9,7 @@ behalf, is at the end.
 
 Here: [previews-pipeline.diff](previews-pipeline.diff), the change built and tested for the other way (not applied;
 its comments name the owner as deciding, which is to be rewritten if it ever is);
-[measure-test.diff](measure-test.diff), the test that took the fill times (not in the suite); [scripts/](scripts/),
+[measure-test.diff](measure-test.diff), the test that took the fill times (not in the suite; its `qlscreen` source was added for "Past 128 points"); [scripts/](scripts/),
 what ran them (`measure2.sh`, `qlnextday.sh`, `frames.sh` with its scenarios and the two shorter runs of ←, `quiet.sh` and `lib.sh` for the quiet
 waits and the test lock); [fill-times.jsonl](fill-times.jsonl) and
 [quick-look-next-day.jsonl](quick-look-next-day.jsonl), every run kept; [frames/](frames/), each frame run's report and
@@ -127,3 +127,42 @@ the screen's pixels where Quick Look's 256 are drawn larger, the Previews view's
 and JPEGs answered at once on a return. It came with a late frame in each scroll of the strip at 160 points, not traced
 to it, and four times the memory a picture and a disk cache of its own. If stepping through new shoots is the case to
 win, or the picture at the larger sizes, the question comes back, starting from `previews-pipeline.diff`.
+
+## Past 128 points: Quick Look at the screen's pixels (2026-12-08, later)
+
+Kept on Quick Look, the strip's pictures past 128 points were still the Icons view's 256 pixels, drawn larger than they
+were made. Asked whether Quick Look could simply be asked for the screen's pixels: 2× the place on a Retina screen,
+in steps of 64 (320 for 129 to 160 points), against 256, at 160 points. The same Mac, method, quiet waits and test
+lock as above; `scripts/measure-screen.sh` (2,000 RAWs: three first visits with a return and a relaunch, two with
+Quick Look the next day; `STRIP_COUNTS="500 1000"`: two of each with a relaunch, one the next day at 500), with
+`clone.sh` given a count; every run kept in [screen-pixels.jsonl](screen-pixels.jsonl).
+
+| 2,000 RAWs, 160 pt | First visit: screen / range / next / rest | Return: range / next | Relaunch: range / next | The next day: range / next |
+|---|---|---|---|---|
+| Quick Look, 256 px | 0.14 / 0.21 / 1.38 / 14.2 s | 17 / 87 ms | 49–202 / 81–1,352 ms | 50–53 / 84–85 ms |
+| Quick Look, 320 px | 0.14 / 0.19 / 1.27 / 12.9 s | 183 ms / 1.24 s | 55–93 / 677–1,034 ms | 184–380 ms / 1.23–1.24 s |
+
+Medians of five first visits and returns (the first two returns at 256 took 57–74 / 317–503 ms, the others 15–17 /
+80–87); the relaunches and next days are the range of three and two runs.
+
+| 160 pt | 500 RAWs: return / relaunch, range / next | 1,000 RAWs: return / relaunch, range / next |
+|---|---|---|
+| Quick Look, 256 px | 11–96 / 63–140 ms; 94–212 / 167–1,400 ms | 11 / 63–64 ms; 48–200 / 64–1,329 ms |
+| Quick Look, 320 px | 11–14 / 60–72 ms; 52–184 / 79–1,221 ms | 13–35 / 77–95 ms; 49–55 / 84–223 ms |
+
+The next day at 500: 48 / 59 ms at 256, 49 / 71 ms at 320. A relaunch in four, at either size, came as slowly as a
+first visit, the cache's own doing.
+
+- **A first visit** costs no more at 320 (the range 0.19 against 0.21 s, the folder 12.9 against 14.2 s).
+- **Quick Look's cache holds 1,000 RAWs at 320 but not 2,000**, where it holds 2,000 at 256: a return to a shoot of
+  2,000 seen whole, once the app's memory has let it go, fills as a first visit does (the range in 183 ms against 17,
+  the next places in 1.2 s against 87 ms), the next day too.
+- **Memory**: 270 KB a picture against 176 KB (the strip's range of 25 at 160 points, 6.6 against 4.3 MB).
+- **By hand**, in a debug build at 128, 144 and 160 points in light and dark, the 320-pixel pictures were sharp and
+  drawn as before.
+
+**Decided (the owner, 2026-12-08)**: neither. The strip stops at 128 points, where the Icons view's 256 pixels are
+already the screen's, and its pictures stay as they are ([views.md](../../decisions/views.md), "Up to 128 points, for
+now"). A larger strip is to be looked into and measured with care first; this record is where to start: Quick Look at
+the screen's pixels costs a large shoot's returns, and the Previews pipeline (above) its late frame, its memory a
+picture at its own steps (512 pixels for a 320-pixel place) and a step of the strip's size it doesn't have.

@@ -5,11 +5,12 @@ import Testing
 @testable import BrowseyFoundation
 
 struct FilmstripLookTests {
-    // A place of 64 points with no captions at first; a size out of its range is held to it, in whole points.
+    // A place of 64 points with no captions at first; a size out of its range, 48 to 128, is held to it, in whole points.
     @Test func startsAsTheStripWasAndHoldsItsSize() {
         #expect(FilmstripLook.first == FilmstripLook(size: 64, caption: .none))
         #expect(FilmstripLook(size: 20).size == 48)
-        #expect(FilmstripLook(size: 400).size == 160)
+        #expect(FilmstripLook(size: 400).size == 128)
+        #expect(FilmstripLook(size: 160).size == 128)
         #expect(AppPreferenceLimits.clampFilmstripSize(96.4) == 96)
         #expect(FilmstripLook(size: 96, caption: .oneLine).summary == "96 pt, names on one line")
         #expect(FilmstripLook(caption: .twoLines).summary == "64 pt, names on two lines")
@@ -26,7 +27,9 @@ struct FilmstripLookTests {
         #expect(try read(#"{"caption": "under"}"#) == FilmstripLook(caption: .oneLine))
         // On Top, offered for a day, is no more: the captions as they first are.
         #expect(try read(#"{"size": 112, "caption": "over"}"#) == FilmstripLook(size: 112))
-        #expect(try read(#"{"size": 1000}"#) == FilmstripLook(size: 160))
+        #expect(try read(#"{"size": 1000}"#) == FilmstripLook(size: 128))
+        // A strip of 160 points, kept before the strip stopped at 128, is 128.
+        #expect(try read(#"{"size": 160}"#) == FilmstripLook(size: 128))
         #expect(try read(#"{"caption": "sideways"}"#) == .first)
         let fallback = FilmstripLook(size: 80, caption: .oneLine)
         #expect(
