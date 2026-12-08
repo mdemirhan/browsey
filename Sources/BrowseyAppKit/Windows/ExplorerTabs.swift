@@ -198,10 +198,7 @@ public enum ExplorerTabs {
 
     /// `/Volumes/<name>` for a path on another disk, else `/`.
     public static func volumeRootPath(_ path: String) -> String {
-        let prefix = "/Volumes/"
-        guard path.hasPrefix(prefix) else { return "/" }
-        let name = path.dropFirst(prefix.count).prefix { $0 != "/" }
-        return name.isEmpty ? "/" : prefix + name
+        VolumePaths.volumeRootPath(path)
     }
 
     /// The startup disk's name for `/`, "Trash" for a Trash folder.

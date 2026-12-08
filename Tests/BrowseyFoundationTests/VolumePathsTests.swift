@@ -25,6 +25,17 @@ import Testing
         #expect(VolumePaths.volumeRootPath("/VolumesX/y") == "/")
     }
 
+    // A name that starts with a combining mark joins the slash before it into one Character: the slash still ends
+    // the disk's name, and still ends /Volumes.
+    @Test func aNameStartingWithACombiningMarkStillSplitsAtItsSlash() {
+        #expect(VolumePaths.volumeRootPath("/Volumes/Disk/\u{301}foo/bar") == "/Volumes/Disk")
+        #expect(VolumePaths.volumeRootPath("/Volumes/Disk/\u{301}foo") == "/Volumes/Disk")
+        #expect(VolumePaths.volumeRootPath("/Volumes/\u{301}Disk/a") == "/Volumes/\u{301}Disk")
+        #expect(VolumePaths.isVolumeRootPath("/Volumes/\u{301}Disk"))
+        #expect(!VolumePaths.isVolumeRootPath("/Volumes/Disk/\u{301}foo"))
+        #expect(VolumePaths.volumeRootPath("/Users/\u{301}a") == "/")
+    }
+
     @Test func rootPaths() {
         #expect(VolumePaths.isVolumeRootPath("/"))
         #expect(VolumePaths.isVolumeRootPath("/Volumes/Backup"))
