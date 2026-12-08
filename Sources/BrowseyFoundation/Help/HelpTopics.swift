@@ -38,7 +38,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Disks",
                             description:
-                                "Disks, disk images and servers appear under Locations. Click ⏏ beside one, or use {ejectVolume}, before you disconnect it."
+                                "Disks, disk images and servers appear under Locations. Click ⏏ beside one, or use {ejectVolume}, to eject it before you disconnect it."
                         ),
                         HelpRow(
                             label: "Tree root",

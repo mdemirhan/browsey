@@ -346,7 +346,7 @@ import Testing
             // Return, while it renames, and F2 work from the window itself: the menu shows Return and never takes
             // it, so text fields and dialogs keep it.
             ("File", "Rename", "Return", .renameSelection),
-            ("File", "Edit in Text Editor", "Command+E", .editSelection),
+            ("File", "Edit in Text Editor", "Command+Shift+E", .editSelection),
             ("File", "Duplicate", "Command+D", .duplicateSelection),
             ("File", "Make Alias", "Control+Command+A", .makeAlias),
             ("File", "Make Symbolic Link", nil, .makeSymbolicLink),
@@ -356,6 +356,7 @@ import Testing
             ("File", "Show in Finder", nil, .showInFinder),
             ("File", "Move to Trash", "Command+Backspace", .trashSelection),
             ("File", "Delete Immediately…", "Command+Alt+Backspace", .deleteImmediately),
+            ("File", "Eject", "Command+E", .ejectVolume),
             ("File", "Reopen Closed Tab", "Command+Shift+T", .reopenClosedTab),
             // Close Pane, named Close Tab until the menu is synced with a tab of two panes.
             ("File", "Close Tab", "Command+W", .closePane),
@@ -407,7 +408,7 @@ import Testing
             ("Go", "Trash", nil, .goTrash),
             ("Go", "Go to Folder…", "Command+K", .openLocationSheet),
             ("Go", "Go to Page…", "Command+Alt+G", .goToPage),
-            ("Go", "Use as Tree Root", "Command+Shift+R", .rootTreeAtSelection),
+            ("Go", "Use as Tree Root", nil, .rootTreeAtSelection),
             ("Window", "Show Previous Tab", "Control+Shift+Tab", .selectPreviousTab),
             ("Window", "Show Next Tab", "Control+Tab", .selectNextTab),
             ("Window", "Move Tab to New Window", nil, .moveTabToNewWindow),

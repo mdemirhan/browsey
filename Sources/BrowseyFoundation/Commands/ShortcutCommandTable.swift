@@ -332,7 +332,7 @@ extension ShortcutCommands {
             id: .goToPage, label: "Go to Page…", group: .navigation, defaults: ["Cmd+Option+G"],
             menuPath: "Go > Go to Page…"),
         ShortcutCommandDefinition(
-            id: .rootTreeAtSelection, label: "Use as Tree Root", group: .navigation, defaults: ["Cmd+Shift+R"],
+            id: .rootTreeAtSelection, label: "Use as Tree Root", group: .navigation, defaults: [],
             menuPath: "Go > Use as Tree Root"),
         ShortcutCommandDefinition(
             id: .refreshOrApplySearchSort, label: "Refresh", group: .navigation, defaults: ["Cmd+R"],
@@ -474,7 +474,7 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .openSelectedItem, label: "Open Selected Item", group: .files, defaults: ["Cmd+Down"]),
         ShortcutCommandDefinition(
-            id: .editSelection, label: "Edit in Text Editor", group: .files, defaults: ["Cmd+E"],
+            id: .editSelection, label: "Edit in Text Editor", group: .files, defaults: ["Cmd+Shift+E"],
             menuPath: "File > Edit in Text Editor"),
         ShortcutCommandDefinition(
             id: .quickLookSelection, label: "Quick Look", group: .files, defaults: ["Cmd+Y"],
@@ -546,8 +546,9 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .deleteImmediately, label: "Delete Immediately…", group: .files, defaults: ["Cmd+Option+Backspace"],
             menuPath: "File > Delete Immediately…, with Option"),
+        // Finder's key for Eject.
         ShortcutCommandDefinition(
-            id: .ejectVolume, label: "Eject", group: .files, defaults: [], menuPath: "File > Eject"),
+            id: .ejectVolume, label: "Eject", group: .files, defaults: ["Cmd+E"], menuPath: "File > Eject"),
         ShortcutCommandDefinition(
             id: .emptyTrash, label: "Empty Trash…", group: .files, defaults: ["Cmd+Shift+Backspace"],
             menuPath: "Browsey > Empty Trash…"),

@@ -295,6 +295,27 @@ struct ShortcutsTests {
         #expect(bindings[.closePane] == [])
     }
 
+    // Eject has ⌘E, Edit in Text Editor ⇧⌘E and Use as Tree Root no key. A key saved in Settings for any of them, or
+    // for another command, stays where it was saved, and no key goes to two commands.
+    @Test func keysSavedForEditEjectAndTreeRootStayAsSaved() {
+        let editKept = ShortcutCommands.resolve(["editSelection": ["Cmd+E"]])
+        #expect(editKept.bindings[.editSelection] == ["Cmd+E"])
+        #expect(editKept.bindings[.ejectVolume] == [])
+        #expect(editKept.commandByShortcut["Cmd+E"] == .editSelection)
+        #expect(ShortcutCommands.overrides(for: editKept.bindings) == ["editSelection": ["Cmd+E"], "ejectVolume": []])
+        let movedOn = ShortcutCommands.resolve(["swapPanes": ["Cmd+E"], "editSelection": []])
+        #expect(movedOn.bindings[.swapPanes] == ["Cmd+E"])
+        #expect(movedOn.bindings[.editSelection] == [])
+        #expect(movedOn.bindings[.ejectVolume] == [])
+        let viewerKept = ShortcutCommands.resolve(["viewFile": ["Space", "Cmd+Shift+E"]])
+        #expect(viewerKept.commandByShortcut["Cmd+Shift+E"] == .viewFile)
+        #expect(viewerKept.bindings[.editSelection] == [])
+        #expect(viewerKept.bindings[.ejectVolume] == ["Cmd+E"])
+        let rootKept = ShortcutCommands.resolve(["rootTreeAtSelection": ["Cmd+Shift+R"]])
+        #expect(rootKept.bindings[.rootTreeAtSelection] == ["Cmd+Shift+R"])
+        #expect(ShortcutCommands.defaultResolved.commandByShortcut["Cmd+Shift+R"] == nil)
+    }
+
     // Close Pane keeps ⌘W whatever Close Tab is given, but ⌘W itself: Close Tab left with no key, by hand or because
     // another command took ⌥⌘W in Settings, leaves ⌘W closing the pane, then and after the keys are saved and read.
     @Test func closePaneKeepsCmdWWhateverCloseTabIsGiven() {
@@ -476,7 +497,7 @@ struct ShortcutsTests {
             (.goBack, ["Cmd+[", "Cmd+Left"]), (.goForward, ["Cmd+]", "Cmd+Right"]), (.goEnclosingFolder, ["Cmd+Up"]),
             (.goHomeRootTree, ["Cmd+Shift+H"]), (.openLocationSheet, ["Cmd+K", "Cmd+Shift+G"]),
             (.goToPage, ["Cmd+Option+G"]),
-            (.rootTreeAtSelection, ["Cmd+Shift+R"]), (.refreshOrApplySearchSort, ["Cmd+R"]),
+            (.rootTreeAtSelection, []), (.refreshOrApplySearchSort, ["Cmd+R"]),
             // Finder's keys for the places it has keys for.
             (.goDocuments, ["Cmd+Shift+O"]), (.goDesktop, ["Cmd+Shift+D"]), (.goDownloads, ["Cmd+Option+L"]),
             (.goLibrary, []), (.goMacintoshHD, []), (.goApplications, ["Cmd+Shift+A"]), (.goTrash, []),
@@ -498,7 +519,7 @@ struct ShortcutsTests {
             (.moveToOtherPane, ["F6"]), (.swapPanes, ["Cmd+U"]), (.closeOtherPane, []), (.showFolderInOtherPane, []),
             (.goToOtherPaneFolder, []), (.equalizePanes, []),
             (.openSelection, ["Cmd+O"]), (.openSelectedItem, ["Cmd+Down"]),
-            (.editSelection, ["Cmd+E"]), (.quickLookSelection, ["Cmd+Y"]),
+            (.editSelection, ["Cmd+Shift+E"]), (.quickLookSelection, ["Cmd+Y"]),
             (.viewFile, ["Space"]),
             (.deselectAll, ["Cmd+Option+A"]), (.invertSelection, []), (.renameSelection, ["F2"]),
             (.duplicateSelection, ["Cmd+D"]), (.makeAlias, ["Ctrl+Cmd+A"]),
@@ -508,7 +529,9 @@ struct ShortcutsTests {
             (.newFolderWithSelection, ["Ctrl+Cmd+N"]), (.newTextFile, []), (.openTemplatesFolder, []),
             (.saveAsTemplate, []),
             (.pasteAsFile, ["Cmd+Shift+V"]), (.trashSelection, ["Cmd+Backspace"]),
-            (.deleteImmediately, ["Cmd+Option+Backspace"]), (.ejectVolume, []),
+            (.deleteImmediately, ["Cmd+Option+Backspace"]),
+            // Finder's key for Eject.
+            (.ejectVolume, ["Cmd+E"]),
             (.emptyTrash, ["Cmd+Shift+Backspace"]),
             (.copyPath, ["Cmd+Option+C"]), (.copyContents, ["Cmd+Shift+C"]), (.shareSelection, []),
             (.openInTerminal, ["Cmd+Option+T"]),

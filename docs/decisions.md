@@ -195,7 +195,6 @@ every other key Finder has means here what it means there.
 | Key | In Finder | In Browsey | Why |
 |---|---|---|---|
 | ⌘K | Connect to Server | Go To | The app has no Connect to Server. |
-| ⌘E | Eject | Edit in Text Editor | The owner's choice. Eject has no default key. |
 | Space | Quick Look | Open in Viewer | The viewer shows a file with the keyboard, in the Viewer view. Quick Look keeps ⌘Y, and Settings can give it Space back. |
 | ⌘R | Show Original | Refresh | Show Original has no default key. |
 | ⌘3 | as Columns | as Compact List | There is no column view; ⌘4 is Preview Grid, as Finder's is Gallery, and the Viewer is ⌘6, the next key after the five views. |
@@ -203,7 +202,6 @@ every other key Finder has means here what it means there.
 | ⇧⌘P | Show Preview | Command Palette | Sublime Text's and VS Code's key; the app has no preview column. |
 | ⇧⌘T | Show Tab Bar | Reopen Closed Tab | Safari's key; the tab bar shows whenever there are tabs. |
 | ⇧⌘F | Recents | Show Filters | The filter bar is shown and hidden far more often than the last results are brought back, and the key sits with ⌘F and ⌥⌘F; Show Last Search Results has no key until one is set. |
-| ⇧⌘R | AirDrop | Use as Tree Root | No reason recorded: the owner's to give. |
 | ⌥⌘T | Hide Toolbar | Open in Terminal | The app has no Hide Toolbar. |
 | ⌥⌘F | Go to the search field | Advanced Search… | ⌘F already goes to the field, results or none; the box is the field made larger. |
 | ⌥⌘W | Close All (Close Other Tabs in a window of tabs) | Close Tab | ⌘W closes the pane first. |
@@ -223,7 +221,6 @@ until they are, the app stays as it is.
 - **Browsing archives as read-only folders** in place of extracting them on open: the three questions in [plans/archives.md](plans/archives.md) ("Decisions open").
 - **Sidecars on the system's clipboard**: Cut writes a shared sidecar (to be copied) on the system's clipboard with its pictures, so Finder's ⌘V copies it, but Finder's ⌥⌘V would then move it from its RAW.
   Leaving such sidecars off the system's clipboard, as a drag out does, would keep Finder's ⌥⌘V from taking one from its RAW but leave it out of Finder's ⌘V.
-- **The two keys with no reason recorded**, ⇧⌘R and ⌥⌘T, in the table above.
 
 ## How the work is done
 

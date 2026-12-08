@@ -153,9 +153,10 @@ struct ContentKeysTests {
         #expect(action("Backspace", code: "Backspace", filter: filter) == .filter(.erase))
         #expect(action("Escape", code: "Escape", filter: filter) == .filter(.clear))
         #expect(action(" ", code: "Space", shift: true, filter: filter) == .filter(.type(" ")))
-        // ⌘E is Edit in Text Editor and ⌘Y Quick Look while the filter is there; ⇧⌘E is no command's.
-        #expect(action("E", code: "KeyE", meta: true, shift: true, filter: filter) == nil)
-        #expect(action("e", code: "KeyE", meta: true, filter: filter) == .command(.editSelection))
+        // ⇧⌘E is Edit in Text Editor, ⌘E Eject and ⌘Y Quick Look while the filter is there; ⇧⌘R is no command's.
+        #expect(action("R", code: "KeyR", meta: true, shift: true, filter: filter) == nil)
+        #expect(action("E", code: "KeyE", meta: true, shift: true, filter: filter) == .command(.editSelection))
+        #expect(action("e", code: "KeyE", meta: true, filter: filter) == .command(.ejectVolume))
         #expect(action("y", code: "KeyY", meta: true, filter: filter) == .command(.quickLookSelection))
         // Space is Open in Viewer, with the filter and without it (Esc ended it).
         #expect(action(" ", code: "Space", filter: filter) == .command(.viewFile))

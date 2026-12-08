@@ -225,8 +225,12 @@ struct ShortcutPolicyTests {
             #expect(Self.handle(.rootTreeAtSelection, context))
         }
         #expect(!Self.handle(.rootTreeAtSelection, Self.ctx(mainView: .help)))
+        // No key until one is chosen in Settings; then the tree's menus show it.
+        let treeFolder = Self.ctx(focusedPane: .tree, selectedTreeTargetKind: .filesystemFolder)
+        #expect(Self.badge("rootTreeHere", treeFolder) == nil)
+        let chosen = ShortcutDisplay(shortcuts: ShortcutCommands.resolve(["rootTreeAtSelection": ["Cmd+Shift+R"]]))
         #expect(
-            Self.badge("rootTreeHere", Self.ctx(focusedPane: .tree, selectedTreeTargetKind: .filesystemFolder))
+            ShortcutPolicy.contextMenuShortcutLabel(actionID: "rootTreeHere", context: treeFolder, shortcuts: chosen)
                 == "⇧⌘R")
     }
 

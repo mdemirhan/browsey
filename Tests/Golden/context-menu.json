@@ -2024,7 +2024,7 @@
           "selectedTreeTargetKind": "filesystemFolder"
         }
       },
-      "output": "⌘E"
+      "output": "⇧⌘E"
     },
     {
       "name": "shortcut edit: content/favorite",
@@ -2040,7 +2040,7 @@
           "selectedTreeTargetKind": "favorite"
         }
       },
-      "output": "⌘E"
+      "output": "⇧⌘E"
     },
     {
       "name": "shortcut edit: content/favoritesRoot",
@@ -2056,7 +2056,7 @@
           "selectedTreeTargetKind": "favoritesRoot"
         }
       },
-      "output": "⌘E"
+      "output": "⇧⌘E"
     },
     {
       "name": "shortcut edit: content/null",
@@ -2072,7 +2072,7 @@
           "selectedTreeTargetKind": null
         }
       },
-      "output": "⌘E"
+      "output": "⇧⌘E"
     },
     {
       "name": "shortcut edit: null/filesystemFolder",
@@ -3880,7 +3880,7 @@
           "selectedTreeTargetKind": "filesystemFolder"
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: tree/favorite",
@@ -3896,7 +3896,7 @@
           "selectedTreeTargetKind": "favorite"
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: tree/favoritesRoot",
@@ -3912,7 +3912,7 @@
           "selectedTreeTargetKind": "favoritesRoot"
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: tree/null",
@@ -3928,7 +3928,7 @@
           "selectedTreeTargetKind": null
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: content/filesystemFolder",
@@ -3944,7 +3944,7 @@
           "selectedTreeTargetKind": "filesystemFolder"
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: content/favorite",
@@ -3960,7 +3960,7 @@
           "selectedTreeTargetKind": "favorite"
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: content/favoritesRoot",
@@ -3976,7 +3976,7 @@
           "selectedTreeTargetKind": "favoritesRoot"
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: content/null",
@@ -3992,7 +3992,7 @@
           "selectedTreeTargetKind": null
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: null/filesystemFolder",
@@ -4008,7 +4008,7 @@
           "selectedTreeTargetKind": "filesystemFolder"
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: null/favorite",
@@ -4024,7 +4024,7 @@
           "selectedTreeTargetKind": "favorite"
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: null/favoritesRoot",
@@ -4040,7 +4040,7 @@
           "selectedTreeTargetKind": "favoritesRoot"
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut rootTreeHere: null/null",
@@ -4056,7 +4056,7 @@
           "selectedTreeTargetKind": null
         }
       },
-      "output": "⇧⌘R"
+      "output": null
     },
     {
       "name": "shortcut trash: tree/filesystemFolder",

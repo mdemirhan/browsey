@@ -223,7 +223,7 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
     the second gives the selection back, the item leading.
   - ⌘O, ⌘↓ and the right-click menu's Open always open, whatever the setting.
   - **"Open" is no choice of Return**: Show in Viewer opens a folder, an app or what the viewer doesn't show, and shows the rest.
-  - Edit is File ▸ Edit in… (⌘E) and the file's context menu.
+  - Edit is File ▸ Edit in… (⇧⌘E) and the file's context menu.
     A saved "Double-click a file to: Edit" is ignored.
 - **An item opened from another app waits for the items given before it for 3 seconds at most**, so a disk that doesn't answer holds up only its own item.
 

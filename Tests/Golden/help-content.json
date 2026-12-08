@@ -100,11 +100,6 @@
           {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
           {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
           {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
-          {
-            "group": "navigation",
-            "shortcut": "Cmd+Shift+R",
-            "description": "Make the selected folder, or the one you are in, the top of the folder tree"
-          },
           {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
           {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
           {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
@@ -175,7 +170,7 @@
           },
           {
             "group": "reading",
-            "shortcut": "Cmd+E",
+            "shortcut": "Cmd+Shift+E",
             "description": "Open the selected files in the text editor chosen in Settings"
           },
           {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"},
@@ -357,6 +352,7 @@
             "description": "Delete the items selected in the Trash for good, asking first"
           },
           {"group": "files", "shortcut": "Cmd+Shift+Backspace", "description": "Empty the Trash (asks first)"},
+          {"group": "navigation", "shortcut": "Cmd+E", "description": "Eject the disk selected in the folder tree"},
           {
             "group": "files",
             "shortcut": "Cmd+A",
@@ -514,7 +510,7 @@
         "mentions": [
           "⌘[ goes back; ⌘T opens a tab.",
           "*.{jpg,png} and \\d{2} and {nothing}",
-          "⌘K finds a folder; File ▸ Eject ejects; ↩ renames",
+          "⌘K finds a folder; ⌘E ejects; ↩ renames",
           "{",
           "}",
           "{}",
@@ -843,12 +839,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -1074,8 +1070,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -1222,6 +1218,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -1411,7 +1408,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -1431,7 +1438,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -1584,11 +1601,6 @@
           {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
           {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
           {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
-          {
-            "group": "navigation",
-            "shortcut": "Cmd+Shift+R",
-            "description": "Make the selected folder, or the one you are in, the top of the folder tree"
-          },
           {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
           {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
           {
@@ -1662,7 +1674,7 @@
           },
           {
             "group": "reading",
-            "shortcut": "Cmd+E",
+            "shortcut": "Cmd+Shift+E",
             "description": "Open the selected files in the text editor chosen in Settings"
           },
           {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"},
@@ -1843,6 +1855,7 @@
             "description": "Delete the items selected in the Trash for good, asking first"
           },
           {"group": "files", "shortcut": "Cmd+Shift+Backspace", "description": "Empty the Trash (asks first)"},
+          {"group": "navigation", "shortcut": "Cmd+E", "description": "Eject the disk selected in the folder tree"},
           {
             "group": "files",
             "shortcut": "Cmd+A",
@@ -1995,7 +2008,7 @@
         "mentions": [
           "⌘[ goes back; ⌘T opens a tab.",
           "*.{jpg,png} and \\d{2} and {nothing}",
-          "⇧⌘G finds a folder; File ▸ Eject ejects; ↩ renames",
+          "⇧⌘G finds a folder; ⌘E ejects; ↩ renames",
           "{",
           "}",
           "{}",
@@ -2306,12 +2319,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -2537,8 +2550,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -2680,6 +2693,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -2855,7 +2869,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -2875,7 +2899,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -3013,8 +3047,8 @@
           ]
         },
         "mentions": {
-          "$remove": ["⌘K finds a folder; File ▸ Eject ejects; ↩ renames"],
-          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File ▸ Eject ejects; F2 renames"]]
+          "$remove": ["⌘K finds a folder; ⌘E ejects; ↩ renames"],
+          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; ⌘E ejects; F2 renames"]]
         },
         "searches": [
           [],
@@ -3332,12 +3366,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -3563,8 +3597,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -3701,6 +3735,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -3890,7 +3925,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -3910,7 +3955,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -4384,12 +4439,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -4614,8 +4669,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -4757,6 +4812,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -4946,7 +5002,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -4966,7 +5032,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -5103,8 +5179,8 @@
           ]
         },
         "mentions": {
-          "$remove": ["⌘K finds a folder; File ▸ Eject ejects; ↩ renames"],
-          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File ▸ Eject ejects; F2 renames"]]
+          "$remove": ["⌘K finds a folder; ⌘E ejects; ↩ renames"],
+          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; ⌘E ejects; F2 renames"]]
         },
         "searches": [
           [],
@@ -5422,12 +5498,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -5653,8 +5729,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -5791,6 +5867,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -5987,7 +6064,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -6007,7 +6094,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -6224,11 +6321,6 @@
             {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
             {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
             {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
-            {
-              "group": "navigation",
-              "shortcut": "Cmd+Shift+R",
-              "description": "Make the selected folder, or the one you are in, the top of the folder tree"
-            },
             {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
             {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
             {
@@ -6268,7 +6360,7 @@
             },
             {
               "group": "reading",
-              "shortcut": "Cmd+E",
+              "shortcut": "Cmd+Shift+E",
               "description": "Open the selected files in the text editor chosen in Settings"
             },
             {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"},
@@ -6330,7 +6422,8 @@
               "description": "View as large icons, with previews of photos and documents"
             },
             {"group": "views", "shortcut": "Cmd+2", "description": "View as a list, with columns"},
-            {"group": "views", "shortcut": "Cmd+3", "description": "View as a compact list of names"}
+            {"group": "views", "shortcut": "Cmd+3", "description": "View as a compact list of names"},
+            {"group": "navigation", "shortcut": "Cmd+E", "description": "Eject the disk selected in the folder tree"}
           ],
           "$insert": [
             [
@@ -6362,7 +6455,7 @@
         "mentions": {
           "$remove": [
             "⌘[ goes back; ⌘T opens a tab.",
-            "⇧⌘G finds a folder; File ▸ Eject ejects; ↩ renames",
+            "⇧⌘G finds a folder; ⌘E ejects; ↩ renames",
             "{⌘[}",
             "File ▸ Show in Finder ⌃⌘T ⇧⌘⌫ ⌘↑"
           ],
@@ -7472,12 +7565,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -7703,8 +7796,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -7851,6 +7944,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -8011,7 +8105,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -8031,7 +8135,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -8194,11 +8308,11 @@
         },
         "mentions": {
           "$remove": [
-            "⌘K finds a folder; File ▸ Eject ejects; ↩ renames",
+            "⌘K finds a folder; ⌘E ejects; ↩ renames",
             "File ▸ Show in Finder ⌃⌘T ⇧⌘⌫ Window ▸ Merge All Windows"
           ],
           "$insert": [
-            ["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File ▸ Eject ejects; F2 renames"],
+            ["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; ⌘E ejects; F2 renames"],
             ["", "File ▸ Show in Finder ⌃⌘T Browsey ▸ Empty Trash… Window ▸ Merge All Windows"]
           ]
         },
@@ -8516,12 +8630,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -8747,8 +8861,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -8885,6 +8999,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -9078,7 +9193,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -9098,7 +9223,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -9285,8 +9420,8 @@
           ]
         },
         "mentions": {
-          "$remove": ["⌘K finds a folder; File ▸ Eject ejects; ↩ renames"],
-          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File ▸ Eject ejects; F2 renames"]]
+          "$remove": ["⌘K finds a folder; ⌘E ejects; ↩ renames"],
+          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; ⌘E ejects; F2 renames"]]
         },
         "searches": [
           [],
@@ -9601,8 +9736,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -9829,8 +9964,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -9972,6 +10107,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -10135,7 +10271,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -10155,7 +10301,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -10304,8 +10460,8 @@
           ]
         },
         "mentions": {
-          "$remove": ["⌘K finds a folder; File ▸ Eject ejects; ↩ renames"],
-          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File ▸ Eject ejects; F2 renames"]]
+          "$remove": ["⌘K finds a folder; ⌘E ejects; ↩ renames"],
+          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; ⌘E ejects; F2 renames"]]
         },
         "searches": [
           [],
@@ -10623,12 +10779,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -10859,8 +11015,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -10997,6 +11153,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -11191,7 +11348,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -11211,7 +11378,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -11354,7 +11531,8 @@
               "group": "views",
               "shortcut": "Cmd+Plus",
               "description": "Bigger icons, wider columns, larger previews, or zoom in on a file shown (⌘= also works)"
-            }
+            },
+            {"group": "navigation", "shortcut": "Cmd+E", "description": "Eject the disk selected in the folder tree"}
           ],
           "$insert": [
             [
@@ -11408,7 +11586,7 @@
           ]
         },
         "mentions": {
-          "$remove": ["⌘K finds a folder; File ▸ Eject ejects; ↩ renames"],
+          "$remove": ["⌘K finds a folder; ⌘E ejects; ↩ renames"],
           "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File ▸ Eject ejects; F2 renames"]]
         },
         "searches": [
@@ -11727,11 +11905,6 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
-                {
-                  "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
-                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"}
               ],
               "topic": "navigation",
@@ -11954,11 +12127,6 @@
                   "group": "navigation",
                   "shortcut": "Ctrl+Cmd+S",
                   "description": "Open your home folder and make it the top of the folder tree"
-                },
-                {
-                  "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
                 }
               ],
               "topic": "navigation",
@@ -12484,8 +12652,8 @@
           ]
         },
         "mentions": {
-          "$remove": ["⌘K finds a folder; File ▸ Eject ejects; ↩ renames"],
-          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⇧⌘G finds a folder; File ▸ Eject ejects; ↩ renames"]]
+          "$remove": ["⌘K finds a folder; ⌘E ejects; ↩ renames"],
+          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⇧⌘G finds a folder; ⌘E ejects; ↩ renames"]]
         },
         "searches": [
           [],
@@ -12792,12 +12960,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -13023,8 +13191,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -13166,6 +13334,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -13350,7 +13519,14 @@
           ],
           [
             {
-              "shortcuts": [{"group": "navigation", "shortcut": "Cmd+K", "description": "Open the startup disk"}],
+              "shortcuts": [
+                {"group": "navigation", "shortcut": "Cmd+K", "description": "Open the startup disk"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
@@ -13373,7 +13549,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -13526,8 +13712,8 @@
           ]
         },
         "mentions": {
-          "$remove": ["⌘K finds a folder; File ▸ Eject ejects; ↩ renames"],
-          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File ▸ Eject ejects; F2 renames"]]
+          "$remove": ["⌘K finds a folder; ⌘E ejects; ↩ renames"],
+          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; ⌘E ejects; F2 renames"]]
         },
         "searches": [
           [],
@@ -13857,12 +14043,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -14088,8 +14274,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -14221,6 +14407,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -14410,7 +14597,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -14430,7 +14627,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -14625,8 +14832,8 @@
           ]
         },
         "mentions": {
-          "$remove": ["⌘K finds a folder; File ▸ Eject ejects; ↩ renames"],
-          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File ▸ Eject ejects; F2 renames"]]
+          "$remove": ["⌘K finds a folder; ⌘E ejects; ↩ renames"],
+          "$insert": [["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; ⌘E ejects; F2 renames"]]
         },
         "searches": [
           [],
@@ -14920,12 +15127,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
-                },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"}
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
               ],
               "topic": "navigation",
               "rows": [
@@ -15150,8 +15357,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 }
               ],
               "topic": "navigation",
@@ -15282,6 +15489,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -15491,7 +15699,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -15511,7 +15729,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -15627,7 +15855,7 @@
           "$remove": [
             {
               "group": "reading",
-              "shortcut": "Cmd+E",
+              "shortcut": "Cmd+Shift+E",
               "description": "Open the selected files in the text editor chosen in Settings"
             }
           ]
@@ -15948,12 +16176,12 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
-                {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -16179,8 +16407,8 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -16327,6 +16555,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -16515,7 +16744,17 @@
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Several at once"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {
               "shortcuts": [],
               "topic": "search",
@@ -16535,7 +16774,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
@@ -16736,10 +16985,10 @@
           ]
         },
         "mentions": {
-          "$remove": ["⌘[ goes back; ⌘T opens a tab.", "⌘K finds a folder; File ▸ Eject ejects; ↩ renames"],
+          "$remove": ["⌘[ goes back; ⌘T opens a tab.", "⌘K finds a folder; ⌘E ejects; ↩ renames"],
           "$insert": [
             [null, "⌘[ goes back; File ▸ New Tab opens a tab."],
-            ["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; File ▸ Eject ejects; F2 renames"]
+            ["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; ⌘E ejects; F2 renames"]
           ]
         },
         "searches": [
@@ -17093,15 +17342,15 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
-                },
-                {
-                  "group": "navigation",
                   "shortcut": "Cmd+Shift+Y",
                   "description": "Move the keyboard to the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
               "topic": "navigation",
@@ -17316,13 +17565,13 @@
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+R",
-                  "description": "Make the selected folder, or the one you are in, the top of the folder tree"
+                  "shortcut": "Cmd+Shift+Y",
+                  "description": "Move the keyboard to the folder tree"
                 },
                 {
                   "group": "navigation",
-                  "shortcut": "Cmd+Shift+Y",
-                  "description": "Move the keyboard to the folder tree"
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 },
                 {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"}
               ],
@@ -17459,6 +17708,7 @@
               "rows": [
                 ["Folders", "Go to Folder"],
                 ["Folders", "Favorites"],
+                ["Folders", "Disks"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
                 ["Keyboard", "Command palette"]
@@ -17647,6 +17897,11 @@
                   "group": "navigation",
                   "shortcut": "Cmd+Shift+J",
                   "description": "Open the startup disk (⌃Y also works)"
+                },
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
                 }
               ],
               "topic": "navigation",
@@ -17671,7 +17926,17 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "Free space"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Cmd+E",
+                  "description": "Eject the disk selected in the folder tree"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Folders", "Disks"]]
+            },
             {"shortcuts": [], "topic": "photos", "rows": [["Culling", "Ratings"], ["Culling", "Rejects"]]}
           ],
           [
