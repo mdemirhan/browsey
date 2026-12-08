@@ -143,7 +143,7 @@ the rest is the plan as recommended, and is checked against the code when it is 
 - The folder tree gives an archive a disclosure triangle only while a pane shows a place inside it.
 - The filter works.
   The search field searches the archive's index (**Open 3**; otherwise it is dimmed).
-- Left out of right-click menus and dimmed in the menu bar: Paste, Cut, Move to…, Move to Other Pane (F6), Rename, Batch Rename, Duplicate, New Folder, New Folder with Selection, Compress, Convert Images, Move to Trash, Delete Immediately, tags, Make Alias, Add to Favorites, Open in Terminal, Paste as File.
+- Left out of right-click menus and dimmed in the menu bar: Paste, Cut, Move to…, Move to Other Pane (F6), Rename, Batch Rename, Duplicate, New Folder, New Folder with Selection, Compress, Convert Images, Move to Trash, Delete Immediately, tags, Make Alias, Make Symbolic Link, Add to Favorites, Open in Terminal, Paste as File.
   The commands are gated where the Trash's are (`CommandAvailability`, `ContextMenuRules`).
 - Kept: Open, Open With, Quick Look, Copy, Copy Path, Copy Contents, Share, Copy to Other Pane (F5), Open in New Tab, New Window and Other Pane, Calculate Size, Extract and Extract To… (of the archive, or of the items selected in it: Extract puts them beside the archive, each as itself, the next number when a name is taken).
   Show in Finder shows the archive file.

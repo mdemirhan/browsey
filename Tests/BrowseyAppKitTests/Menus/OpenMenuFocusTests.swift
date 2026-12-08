@@ -50,6 +50,12 @@ extension ExplorerWindowlessTests {
             override var canBecomeMain: Bool { false }
         }
 
+        /// A window minimized into the app's icon, which AppKit still counts as visible.
+        private final class InTheAppsIcon: NSWindow {
+            override var isVisible: Bool { true }
+            override var isMiniaturized: Bool { true }
+        }
+
         /// What the window shows as the menu is opened.
         enum Shown: String, CaseIterable, CustomTestStringConvertible {
             case nothingSelected, fileSelected, folderSelected, twoPanes, viewer, textFieldEditing
@@ -274,6 +280,13 @@ extension ExplorerWindowlessTests {
             #expect(KeyboardFocus.window(key: opened, lastKey: nil, main: explorer) === explorer)
             #expect(KeyboardFocus.window(key: opened, lastKey: nil, main: nil) == nil)
             #expect(KeyboardFocus.window(key: nil, lastKey: panel, main: explorer) == nil)
+            // Never a window minimized into the app's icon, though AppKit counts it as visible: a command would act
+            // unseen on its selection.
+            let minimized = InTheAppsIcon(
+                contentRect: NSRect(x: 0, y: 0, width: 200, height: 100), styleMask: [.titled], backing: .buffered,
+                defer: true)
+            #expect(KeyboardFocus.window(key: opened, lastKey: minimized, main: nil) == nil)
+            #expect(KeyboardFocus.window(key: opened, lastKey: minimized, main: explorer) === explorer)
         }
     }
 }

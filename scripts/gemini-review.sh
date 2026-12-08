@@ -74,15 +74,21 @@ for left in "$copies"/copy.*; do
     kill -0 "${left##*.}" 2>/dev/null || rm -rf "$left"
 done
 copy="$(cd "$copies" && pwd -P)/copy.$$"
+# Gone when the run ends, Ctrl-C and a kill too: bash 3.2 runs no EXIT trap on a signal it has no trap for.
 trap 'rm -rf "$copy"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # The copy: the commit checked out, then what isn't committed (staged or not, binary too) and the new files that
 # aren't ignored.
 git clone -q --no-checkout "$(git rev-parse --path-format=absolute --git-common-dir)" "$copy"
 git -C "$copy" remote remove origin
 git -C "$copy" checkout -q --detach "$(git rev-parse HEAD)"
-git diff --binary HEAD | git -C "$copy" apply --allow-empty --whitespace=nowarn
-git ls-files --others --exclude-standard -z | (cd "$checkout" && xargs -0 -r tar -cf - --) | tar -xf - -C "$copy"
+# The patch as `git apply` reads it, whatever the git config says (no prefixes, an external diff, colour).
+git diff --binary --no-ext-diff --no-color --no-relative --src-prefix=a/ --dst-prefix=b/ HEAD |
+    git -C "$copy" apply --allow-empty --whitespace=nowarn
+# One archive of the names read from git, however many: xargs would split a long list into archives tar reads one of.
+git ls-files --others --exclude-standard -z | tar -C "$checkout" -cf - --null -T - | tar -xf - -C "$copy"
 
 # Builds and tests: one test run at a time on this Mac, behind a lock these would go around, and each takes minutes.
 deny='["command(swift build)", "command(swift test)", "command(swift run)", "command(swift package)",

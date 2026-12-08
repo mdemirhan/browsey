@@ -494,15 +494,15 @@ struct ListItem {
                 if end < units.count, units[end] == 0x2E || units[end] == 0x29 { markerEnd = end + 1 }
             }
         }
+        // A Markdown rule (`* * *`, `- - -`) is no list: in a quote it is the quote's text, which goes on.
+        if markerEnd != nil, case .markdown = rules.language.grammar, Self.isRule(line.substring(from: markerStart)) {
+            markerEnd = nil
+        }
         // The marker counts only with a space or a tab after it: `-x`, `*bold*` and `1.5` are text.
         if let end = markerEnd, end < units.count, units[end] == 0x20 || units[end] == 0x09 {
             index = end
             skipSpaces()
-            let marker = string(markerStart, index)
-            // A Markdown rule (`* * *`, `- - -`) is no list.
-            let rest = line.substring(from: markerStart)
-            if case .markdown = rules.language.grammar, Self.isRule(rest) { return nil }
-            self.marker = marker
+            self.marker = string(markerStart, index)
             if quoted {
                 markerIndent = ""
                 lead = string(0, markerStart)

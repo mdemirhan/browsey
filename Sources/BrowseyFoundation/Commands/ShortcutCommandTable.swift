@@ -491,8 +491,8 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .makeAlias, label: "Make Alias", group: .files, defaults: ["Ctrl+Cmd+A"],
             menuPath: "File > Make Alias"),
-        // Make Symbolic Link has no key (the owner, 2026-12-08). Given Make Alias's with ⌥ in Settings, it is the
-        // item ⌥ shows in Make Alias's place.
+        // Make Symbolic Link has no key (the owner, 2026-12-08), and is an item of its own under Make Alias whatever
+        // keys they are given: never the one ⌥ shows in Make Alias's place.
         ShortcutCommandDefinition(
             id: .makeSymbolicLink, label: "Make Symbolic Link", group: .files, defaults: [],
             menuPath: "File > Make Symbolic Link"),

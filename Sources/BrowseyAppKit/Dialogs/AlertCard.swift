@@ -336,8 +336,8 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
     let scroll = NSScrollView()
     private let lines = FlippedView()
     private var theme = AppearanceModel.shared.theme
-    /// The rows shown at least when the box scrolls.
-    static let scrollingRows = 3
+    /// The lines shown at least when the box scrolls: lines of text, so a few long names that wrap scroll too.
+    static let scrollingLines = 3
 
     init(lines: [String]) {
         let style = TextStyle(
@@ -382,8 +382,13 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
 
     func scrollingHeight(forWidth width: CGFloat) -> CGFloat? {
         let list = DialogLayout.DetailList.self
-        return ceil(
-            textHeight(forWidth: width, rows: rows.prefix(Self.scrollingRows)) + 2 * CGFloat(list.paddingVertical))
+        let lines = CGFloat(Self.scrollingLines) * Self.line + 2 * CGFloat(list.paddingVertical)
+        return min(height(forWidth: width), ceil(lines))
+    }
+
+    /// One line of the list's text.
+    private static var line: CGFloat {
+        ceil(CGFloat(DesignTokens.typeScale.small * DialogLayout.DetailList.lineHeight))
     }
 
     private func textHeight(forWidth width: CGFloat, rows: ArraySlice<ThemedText>) -> CGFloat {
@@ -401,7 +406,7 @@ final class DetailListView: NSView, AlertAccessory, ThemeApplying {
     func scroll(byKey keyCode: UInt16) -> Bool {
         guard scrolls else { return false }
         let clip = scroll.contentView
-        let line = ceil(CGFloat(DesignTokens.typeScale.small * DialogLayout.DetailList.lineHeight))
+        let line = Self.line
         let page = max(line, clip.bounds.height - line)
         let end = max(0, lines.frame.height - clip.bounds.height)
         var y = clip.bounds.origin.y

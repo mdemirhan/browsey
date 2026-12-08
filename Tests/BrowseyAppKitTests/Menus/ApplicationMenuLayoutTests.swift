@@ -226,14 +226,21 @@ import Testing
         #expect(accelerator(delete) == "Command+Alt+Backspace")
     }
 
-    // Make Symbolic Link, with no key, shows under Make Alias.
+    // Make Symbolic Link, with no key, shows under Make Alias, an item of its own whatever keys the two are given:
+    // neither is the one ⌥ shows in the other's place, with no key on either or with keys that differ by ⌥ alone.
     @Test func makeSymbolicLinkShowsUnderMakeAlias() {
-        let file = submenu(build().0.menu, "File")
-        let alias = item(file, "Make Alias")
-        let link = item(file, "Make Symbolic Link")
-        #expect(!alias.isAlternate && !link.isAlternate)
-        #expect(file.index(of: link) == file.index(of: alias) + 1)
-        #expect(accelerator(link) == nil)
+        var noKeys = ShortcutCommands.defaultBindings
+        noKeys[.makeAlias] = []
+        var optionApart = ShortcutCommands.defaultBindings
+        optionApart[.makeSymbolicLink] = ["Ctrl+Cmd+Option+A"]
+        for bindings in [ShortcutCommands.defaultBindings, noKeys, optionApart] {
+            let file = submenu(build(ApplicationMenuOptions(shortcuts: bindings)).0.menu, "File")
+            let alias = item(file, "Make Alias")
+            let link = item(file, "Make Symbolic Link")
+            #expect(!alias.isAlternate && !link.isAlternate)
+            #expect(file.index(of: link) == file.index(of: alias) + 1)
+        }
+        #expect(accelerator(item(submenu(build().0.menu, "File"), "Make Symbolic Link")) == nil)
     }
 
     @Test func closeTabIsTheItemOptionShowsInClosePanesPlace() {

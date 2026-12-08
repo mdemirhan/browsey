@@ -144,6 +144,9 @@ import Testing
         #expect(try press(.newline, "1.5 litres|") == "1.5 litres\n|")
         #expect(try press(.newline, "* * *|", "markdown") == "* * *\n|")
         #expect(try press(.newline, "- - -|", "markdown") == "- - -\n|")
+        // A rule in a quote is the quote's text: the quote goes on.
+        #expect(try press(.newline, "> - - -|", "markdown") == "> - - -\n> |")
+        #expect(try press(.newline, "> * * *|", "markdown") == "> * * *\n> |")
         // An Org heading, not an item.
         #expect(try press(.newline, "* Heading|", "org") == "* Heading\n|")
         // In a fenced code block a list is only text.

@@ -231,6 +231,41 @@ extension ExplorerWindowlessTests {
 
         // MARK: The filmstrip
 
+        // Files dragged over an alias or a symbolic link of a folder, on its place in the strip or on its card, go into
+        // it as into the folder itself, as the list's rows take them: not into the folder shown.
+        @Test func anAliasOrALinkOfAFolderTakesADropInTheStripAndOnItsCard() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try Links.writeAlias(
+                of: harness.folder.appending("Beta").path, at: harness.folder.appending("Beta alias").path)
+            try FileManager.default.createSymbolicLink(
+                atPath: harness.folder.appending("Link").path,
+                withDestinationPath: harness.folder.appending("Alpha").path)
+            let tab = try await opened(harness)
+            let pane = tab.activePane
+            #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "Beta alias")) != nil })
+            pane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            let viewer = try viewer(tab)
+            for name in ["Beta alias", "Link"] {
+                let index = try place(name, harness, tab)
+                tab.filmstripChose(index, click: .plain, in: pane)
+                #expect(await waitUntil { viewer.shownCard == .folder })
+                let card = viewer.card
+                let onCard = card.convert(NSPoint(x: card.bounds.midX, y: card.bounds.midY), to: nil)
+                let target = MainWindowController.viewerDropFolder(at: onCard, viewer: viewer, content: pane.content)
+                #expect(target.map { samePath($0.path, real(harness, name)) } == true, "\(name) on its card")
+                let strip = viewer.filmstrip
+                let onStrip = stride(from: strip.bounds.minX, to: strip.bounds.maxX, by: 4)
+                    .flatMap { x in stride(from: strip.bounds.minY, to: strip.bounds.maxY, by: 4).map { (x, $0) } }
+                    .map { strip.convert(NSPoint(x: $0.0, y: $0.1), to: nil) }
+                    .first { strip.index(atWindowPoint: $0) == index }
+                let point = try #require(onStrip, "\(name)'s place in the strip")
+                let inStrip = MainWindowController.viewerDropFolder(at: point, viewer: viewer, content: pane.content)
+                #expect(inStrip.map { samePath($0.path, real(harness, name)) } == true, "\(name) in the strip")
+            }
+        }
+
         // A folder selected shows its card; Open, Return or a double-click in the strip go into it, the pane staying in
         // the Viewer view on its first file.
         @Test func aFolderShowsItsCardAndOpensInTheViewer() async throws {

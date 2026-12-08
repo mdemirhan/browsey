@@ -57,8 +57,8 @@ extension MainWindowController {
     static func viewerDropFolder(
         at point: NSPoint, viewer: TextViewerController, content: ContentPaneController
     ) -> DirectoryEntry? {
-        // A folder, or a link to one, as a list takes drops on its rows (an alias of a folder is no folder to drop into).
-        func takes(_ entry: DirectoryEntry) -> Bool { entry.kind == .directory || entry.kind == .symlinkDirectory }
+        // A folder, or a link or an alias of one, as a list takes drops on its rows: the drop goes into its original.
+        func takes(_ entry: DirectoryEntry) -> Bool { entry.kind.isDirectoryKind }
         if let index = viewer.filmstrip.index(atWindowPoint: point) {
             guard content.entries.indices.contains(index) else { return nil }
             let entry = content.entries[index]

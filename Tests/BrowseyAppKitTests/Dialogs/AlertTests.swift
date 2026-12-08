@@ -465,4 +465,22 @@ struct AlertCardTests {
             #expect(await waitUntil { frontAlert(window) == nil })
         }
     }
+
+    // A few names long enough to wrap over many lines scroll in a short window as many short ones do: the list keeps
+    // a few lines of text, not a few names, and the buttons stay in view.
+    @Test func aFewLongNamesScrollInAShortWindow() async throws {
+        let long = String(repeating: "A very long folder name that goes on ", count: 12)
+        let lines = (1...3).map { "“\(long)\($0)” couldn’t be copied." }
+        let window = window(height: 300)
+        InWindowAlerts.notice(
+            title: "Couldn’t Copy", message: "Some items couldn’t be copied.", detailLines: lines, in: window)
+        let alert = try #require(await card(window))
+        let list = try #require(alert.content.accessory as? DetailListView)
+        #expect(alert.frame.height <= (try #require(window.contentView).bounds.height))
+        let button = try #require(alert.buttons.first)
+        #expect(alert.bounds.contains(button.frame))
+        #expect(list.scrolls)
+        alert.press("OK")
+        #expect(await waitUntil { frontAlert(window) == nil })
+    }
 }

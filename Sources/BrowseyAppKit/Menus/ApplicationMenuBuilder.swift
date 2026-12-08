@@ -105,12 +105,9 @@ enum ApplicationMenuBuilder {
             // What changes the items, then makes or reads archives and images, in the order of the right-click menu.
             menu.addItem(context.command(.renameSelection, "Rename"))
             menu.addItem(context.command(.duplicateSelection, "Duplicate"))
-            // Make Symbolic Link is under Make Alias, and the item ⌥ shows in its place while their keys differ by ⌥ alone.
-            for item in context.alternatePair(
-                .makeAlias, MakeAlias.commandLabel, .makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel)
-            {
-                menu.addItem(item)
-            }
+            // Make Symbolic Link is under Make Alias, an item of its own whatever their keys: never the one ⌥ shows.
+            menu.addItem(context.command(.makeAlias, MakeAlias.commandLabel))
+            menu.addItem(context.command(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel))
             menu.addItem(context.command(.moveSelection, "Move to…"))
             menu.addItem(.separator())
             // Names what it makes a zip of once the menu is synced: Compress “Photos”, Compress 3 Items.

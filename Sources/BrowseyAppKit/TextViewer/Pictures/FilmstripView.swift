@@ -415,8 +415,8 @@ final class FilmstripView: NSView {
         // Inside the line along its inner edge: its top at the bottom, its left on the right.
         scroll.frame =
             isVertical
-            ? NSRect(x: Self.border, y: 0, width: bounds.width - Self.border, height: bounds.height)
-            : NSRect(x: 0, y: Self.border, width: bounds.width, height: bounds.height - Self.border)
+            ? NSRect(x: Self.border, y: 0, width: max(0, bounds.width - Self.border), height: bounds.height)
+            : NSRect(x: 0, y: Self.border, width: bounds.width, height: max(0, bounds.height - Self.border))
         layoutStrip()
         if centersOnLayout { centerCurrent() }
         // The previews of the places on screen are asked for once the strip has its size: shown first before it had

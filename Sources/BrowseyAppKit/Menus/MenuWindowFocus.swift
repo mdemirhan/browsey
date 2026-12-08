@@ -48,9 +48,11 @@ enum KeyboardFocus {
 
     /// The key window, unless it is a menu's: then the last other window that was key while it is still on screen (a
     /// panel such as Quick Look's or the Info panel's own window, which can't be the main window), else the main one.
+    /// One minimized into the app's icon is still visible to AppKit, but isn't on screen: a command must not act unseen
+    /// on its selection.
     static func window(key: NSWindow?, lastKey: NSWindow?, main: NSWindow?) -> NSWindow? {
         guard let key, key.isMenuWindow else { return key }
-        if let lastKey, lastKey.isVisible, !lastKey.isMenuWindow { return lastKey }
+        if let lastKey, lastKey.isVisible, !lastKey.isMiniaturized, !lastKey.isMenuWindow { return lastKey }
         return main
     }
 }

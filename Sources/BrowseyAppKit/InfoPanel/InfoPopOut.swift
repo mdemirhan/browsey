@@ -56,8 +56,9 @@ final class InfoPopOut: NSObject, NSWindowDelegate {
 
     /// On screen or in the Dock: a minimized window is still shown, so nothing brings it back by itself.
     var isShown: Bool { window.map { $0.isVisible || $0.isMiniaturized } ?? false }
-    /// Whether it has the keyboard: ⌘I hides it then, and otherwise brings it to the front.
-    var isKey: Bool { window?.isKeyWindow == true }
+    /// Whether it has the keyboard: ⌘I hides it then, and otherwise brings it to the front. Read through
+    /// `KeyboardFocus`, as View ▸ Info Panel chosen with the pointer runs while the menu's own window is the key one.
+    var isKey: Bool { window.map { $0 === NSApp.windowWithKeyboard } ?? false }
 
     /// Shows or hides it as the preferences say. `host` is the tab asking: it takes the window over when nothing
     /// holds it.

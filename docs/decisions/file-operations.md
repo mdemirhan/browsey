@@ -530,8 +530,8 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     Get Info's Original row does the same when clicked.
     Show Original has no default key, as Finder's ⌘R is Refresh here.
   - **Make Symbolic Link makes a symbolic link where Make Alias makes an alias** (the owner, 2026-12-08: Finder has none, but the Terminal, scripts, git and other systems' disks follow a symbolic link and not an alias).
-    It is under Make Alias in the File menu and in the right-click menu, wherever Make Alias is, and has no key (the owner, 2026-12-08);
-    given Make Alias's key with ⌥ in Settings, the File menu shows it in Make Alias's place while ⌥ is held.
+    It is under Make Alias in the File menu and in the right-click menu, wherever Make Alias is, and has no key (the owner, 2026-12-08).
+    It is an item of its own whatever keys the two are given, never the one ⌥ shows in Make Alias's place, nor Make Alias the one ⌥ shows in its place (the owner, 2026-12-08: behind ⌥ it is hard to find).
     The link holds the item's whole path, as `ln -s` with one does, so it leads there wherever it is moved, and breaks once the original moves, where an alias finds it again.
     It is named as an alias is ("Report.pdf symlink", then "Report.pdf symlink 2"), and goes, is selected and is undone as Make Alias's.
     An item gone by then is said to be gone and gets none, as Make Alias's would: a symbolic link can be written to nothing, and one leading nowhere is never left.
