@@ -165,6 +165,14 @@ public enum PasteAsFile {
     public static func filesTitle(pasteKey: String?) -> String {
         pasteKey.map { "Use \($0) to paste copied files" } ?? "Use Edit \u{25B8} Paste to paste copied files"
     }
+    /// ⌘V with no files to paste, and an image or text on the clipboard: Paste as File saves it, under
+    /// `pasteAsFileKey` when it has one, else by its name in the Edit menu as the menu shows it then. "Use ⇧⌘V to
+    /// save the copied image as a file", "Use Edit ▸ Paste Image as File to save the copied image as a file".
+    public static func pasteHintTitle(_ kind: PasteAsFileKind, pasteAsFileKey: String?) -> String {
+        let what = kind == .image ? "image" : "text"
+        return pasteAsFileKey.map { "Use \($0) to save the copied \(what) as a file" }
+            ?? "Use Edit \u{25B8} \(menuTitle(kind)) to save the copied \(what) as a file"
+    }
     /// Before a password manager's private text is written to a file.
     public static let concealedTitle = "The clipboard holds private text, such as a password. Save it in a file?"
     public static let concealedMessage =

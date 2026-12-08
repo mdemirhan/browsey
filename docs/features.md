@@ -156,7 +156,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 ### Paste as File and Copy Contents
 
-- **Paste as File (`⇧⌘V`)** saves an image or text copied in another app (such as a screenshot or snippet) as a new file in the folder on screen and opens its name for editing.
+- **Paste as File (`⇧⌘V`)** saves an image or text copied in another app (such as a screenshot or snippet) as a new file in the folder on screen and opens its name for editing. Pressing `⌘V` with an image or text and no files on the clipboard says so, with Paste as File's key.
 - **Paste as File into a specific folder**: right-click a single folder in the file list, a folder tree row, or a Favorite and choose *Paste Image as File into Folder* or *Paste Text as File into Folder* (under *Paste into Folder*; omitted in search results, the Trash, aliases, and packages).
   If that folder is not shown in a pane, the window stays where it is and a toast reports where the file was saved with a *Show* button;
   `⇧⌘V` always writes into the folder on screen regardless of selection.

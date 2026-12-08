@@ -29,10 +29,8 @@ Found in a review (2026-12-08) and left as it is for now, as macOS 27.2.1 never 
 
 ## Paste as File and Copy Contents
 
-Paste as File leaves two things for later:
+Paste as File leaves one thing for later:
 
-- **Only into the folder on screen.**
-  It isn't offered on a folder of the list or the tree, and ⌘V with nothing copied in Browsey doesn't point to it.
 - **A file stopped half written** (Browsey quit or crashed while it was being filled) stays next to where it was going, hidden, as `.<id>.browsey-partial`.
   Nothing cleans it up at the next start.
   The same is so of an extract or compress cut short by a quit or a crash on a disk with no folder of the system's own for items being saved (FAT, exFAT, SMB): it can leave a hidden `.<id>.browsey-partial` folder in the destination.

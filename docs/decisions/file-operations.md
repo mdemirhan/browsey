@@ -271,6 +271,11 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
 - **Paste as File saves the image or text on the system's clipboard as a new file** (⇧⌘V) in the folder on screen, named "Pasted Image.png" or "Pasted Text.txt" and opened for naming;
   Undo moves it to the Trash.
   Files there, copied in Browsey or another app, are Paste's: a toast says so with Paste's key ("Use ⌘V to paste copied files"), and nothing is written.
+  - **⌘V with an image or text and no files points the other way** (the owner, 2026-12-08): Paste and Paste Selection, with nothing to paste and a folder to paste into, say what Paste as File would do with its key ("Use ⇧⌘V to save the copied image as a file"), the same toast kept up however often ⌘V is pressed.
+    What is there is told as the Edit menu tells it, from the clipboard's types, and its text read only when an image comes with it: nothing is read that the menu doesn't read.
+    Move Items Here, a clipboard with nothing on it, search results or the Trash, and the hint with notifications off still beep.
+    With no key for Paste as File, it names the Edit menu's item as the menu shows it ("Use Edit ▸ Paste Image as File to …").
+    Replaced a beep alone, which left a screenshot taken to the clipboard looking as if it couldn't be pasted.
   - **Not ⌥⌘V**, Finder's Move Item Here: pressed after ⌘C out of habit, it would write whatever the system's clipboard held.
   - **Plain text wins over an image**, as a copy from a document carries a picture of it too, unless the text is only an address (a browser's Copy Image) or only white space.
   - **An image keeps the bytes it was copied as** (PNG, JPEG, HEIC, GIF), the first in the clipboard's order;

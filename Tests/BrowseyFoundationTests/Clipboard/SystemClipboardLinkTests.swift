@@ -226,4 +226,13 @@ struct SystemClipboardTextsTests {
         #expect(PasteAsFile.filesTitle(pasteKey: "\u{2318}V") == "Use \u{2318}V to paste copied files")
         #expect(PasteAsFile.filesTitle(pasteKey: nil) == "Use Edit \u{25B8} Paste to paste copied files")
     }
+
+    @Test func pasteWithAnImageOrTextPointsToPasteAsFile() {
+        #expect(
+            PasteAsFile.pasteHintTitle(.image, pasteAsFileKey: "\u{21E7}\u{2318}V")
+                == "Use \u{21E7}\u{2318}V to save the copied image as a file")
+        #expect(
+            PasteAsFile.pasteHintTitle(.text, pasteAsFileKey: nil)
+                == "Use Edit \u{25B8} Paste Text as File to save the copied text as a file")
+    }
 }

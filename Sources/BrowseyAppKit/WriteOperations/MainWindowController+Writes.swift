@@ -75,13 +75,22 @@ extension MainWindowController {
             // Pastes into the folder on screen from the keyboard or menu bar, whatever is selected; never into
             // search results or the Trash. Move Items Here moves every item, as Finder's does after Copy.
             // What was copied last is pasted, in any app: files copied in Finder are taken in first.
-            // With nothing on the clipboard, or nowhere to paste, the key beeps, as a key that can't act does.
+            // With nothing on the clipboard, or nowhere to paste, the key beeps, as a key that can't act does. With
+            // an image or text instead of files, Paste and Paste Selection say Paste as File saves it, or beep with
+            // notifications off.
             let moveAll = command == .moveItemsHere
             afterLookingAtSystemClipboard { [weak self] in
-                guard let self, let destination = pasteDestinationPath,
-                    !services.clipboard.contents.sourcePaths.isEmpty
+                guard let self else { return }
+                guard let destination = pasteDestinationPath, !services.clipboard.contents.sourcePaths.isEmpty
                 else {
-                    NSSound.beep()
+                    let hint = moveAll || pasteDestinationPath == nil ? nil : systemClipboard.kind
+                    let told =
+                        hint.map {
+                            NotificationOverlay.pushOnce(
+                                .info, title: PasteAsFile.pasteHintTitle($0, pasteAsFileKey: pasteAsFileKeyLabel),
+                                in: window)
+                        } ?? false
+                    if !told { NSSound.beep() }
                     return
                 }
                 Task { await actions.pasteFromClipboard(into: destination, moveAll: moveAll) }

@@ -218,11 +218,17 @@ extension MainWindowController {
     }
 
     /// Paste's key as the menus show it ("⌘V"), or nil when it has none.
-    var pasteKeyLabel: String? {
+    var pasteKeyLabel: String? { shortcutLabel(.paste) }
+
+    /// Paste as File's key as the menus show it, for the toast of ⌘V with an image or text on the clipboard; nil
+    /// when it has none.
+    var pasteAsFileKeyLabel: String? { shortcutLabel(.pasteAsFile) }
+
+    private func shortcutLabel(_ id: ShortcutCommandID) -> String? {
         ShortcutDisplay(
             shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides),
             returnKeyAction: preferences.returnKeyAction
-        ).label(.paste)
+        ).label(id)
     }
 
     /// The marks follow the clipboard and the setting.
