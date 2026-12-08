@@ -21,7 +21,8 @@ extension ExplorerWindowlessTests {
         }
 
         /// A tab on the harness's folder: its folders Alpha, Beta and Gamma and note.txt, with five pictures p1 to p5
-        /// and a text t.txt, read, in Icons. The list is Alpha, Beta, Gamma, note.txt, p1.jpg … p5.jpg, t.txt.
+        /// and a text t.txt, read, in Icons. The list is Alpha, Beta, Gamma, note.txt, p1.jpg … p5.jpg, t.txt. Leave the
+        /// Viewer when going to another folder is off, so the Viewer view goes on into the folders gone to.
         private func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
             let folder = harness.folder
             let colors: [TestPictures.Color] = [.blue, .green, .red, .grey, .blue]
@@ -31,6 +32,7 @@ extension ExplorerWindowlessTests {
             }
             try "words\n".write(to: folder.appending("t.txt"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "t.txt")) != nil })
             tab.perform(.viewAsIcons)

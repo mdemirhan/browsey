@@ -67,7 +67,7 @@ extension ExplorerWindowlessTests {
 
         // A link to a heading of the file brings it to the top of the Preview, whatever its letter case; one to a
         // file in another folder goes to that folder, a step of Back, the Viewer view kept, and selects the file, its
-        // Preview at the heading the link names. Back goes back to the folder the link was in.
+        // Preview at the heading the link names. Back goes back to the folder the link was in, leaving the Viewer.
         @Test func aLinkToAHeadingGoesThereInThisFileOrTheOneItNames() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -102,9 +102,11 @@ extension ExplorerWindowlessTests {
             let usage = try #require(MarkdownLink.headingLine("usage-now", in: guideText))
             #expect(await waitUntil { topLine(opened) == usage }, "\(String(describing: topLine(opened)))")
 
+            // Back is going to another folder: the Viewer is left there, as Leave the Viewer when going to another
+            // folder is on at first.
             tab.perform(.goBack)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, ".")) })
-            #expect(tab.shownViewMode == .viewer)
+            #expect(tab.shownViewMode != .viewer)
         }
 
         // Another file starts at its top, by a link or by Next Item, wherever the Preview of the one before was
@@ -178,7 +180,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert == nil })
         }
 
-        // A folder opens in the pane as a step of Back, the Viewer view kept; one that isn't there says so and leaves
+        // A folder opens in the pane as a step of Back, the Viewer view left; one that isn't there says so and leaves
         // the file shown; a web page is handed to the system, and the file stays.
         @Test func aFolderOpensAMissingItemSaysSoAndAWebPageGoesToTheSystem() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -200,10 +202,11 @@ extension ExplorerWindowlessTests {
             #expect(handed == [URL(string: "https://example.com/a")!])
             #expect(pane.viewer === viewer)
 
-            // A folder: the pane goes there, a step of Back, in the Viewer view still.
+            // A folder: the pane goes there, a step of Back, leaving the Viewer view, as Leave the Viewer when going
+            // to another folder is on at first.
             try click("Alpha", in: viewer)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) })
-            #expect(tab.shownViewMode == .viewer)
+            #expect(tab.shownViewMode != .viewer)
             #expect(pane.navigationHistory.backTarget.map { samePath($0, real(harness, ".")) } == true)
         }
 

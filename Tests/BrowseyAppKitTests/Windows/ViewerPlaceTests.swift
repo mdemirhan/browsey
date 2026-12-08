@@ -17,7 +17,8 @@ extension ExplorerWindowlessTests {
             return String(cString: resolved)
         }
 
-        /// A tab on the harness's folder with two text files beside its folders, and a folder "Work" with one, read.
+        /// A tab on the harness's folder with two text files beside its folders, and a folder "Work" with one, read;
+        /// Leave the Viewer when going to another folder off, so the Viewer view goes on into the folders gone to.
         private func tabWithFiles(_ harness: ExplorerHarness) async throws -> MainWindowController {
             try "let a = 1\n".write(to: harness.folder.appending("a.swift"), atomically: true, encoding: .utf8)
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)
@@ -25,6 +26,7 @@ extension ExplorerWindowlessTests {
                 at: harness.folder.appending("Work"), withIntermediateDirectories: true)
             try "work\n".write(to: harness.folder.appending("Work/w.txt"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "b.json")) != nil })
             return tab

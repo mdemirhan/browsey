@@ -27,6 +27,7 @@ extension ExplorerWindowlessTests {
             pane.changeShownFolderView { $0.viewer = viewer.applied(to: $0.viewer ?? ViewerKeeps()) }
         }
 
+        /// A tab on three pictures and a text, read; Leave the Viewer when going to another folder off.
         private func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
             for (index, color) in [TestPictures.Color.blue, .green, .red].enumerated() {
                 try TestPictures.writeJPEG(
@@ -34,6 +35,7 @@ extension ExplorerWindowlessTests {
             }
             try "words\n".write(to: harness.folder.appending("t.txt"), atomically: true, encoding: .utf8)
             let tab = try await harness.open()
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "t.txt")) != nil })
             tab.perform(.viewAsIcons)

@@ -45,6 +45,8 @@ extension ExplorerWindowlessTests {
                 atPath: folder.appending("Setup link").path, withDestinationPath: folder.appending("Beta/c.pkg").path)
             try Data([0, 1]).write(to: folder.appending("Beta/c.pkg"))
             let tab = try await harness.open()
+            // The Viewer view goes on into the folders gone to.
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "Setup link")) != nil })
             tab.perform(.viewAsIcons)

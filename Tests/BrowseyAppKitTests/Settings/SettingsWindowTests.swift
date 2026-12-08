@@ -267,16 +267,15 @@ import Testing
                 "Calculate folder sizes automatically", "Show available space in every folder",
                 "Leave the Viewer when going to another folder",
             ])
-        // On at first but the room left on the disk in every folder, which Finder too shows only when asked, and
-        // leaving the Viewer at another folder, which goes on into a folder with no view of its own.
-        #expect(switches.map(\.isOn) == [true, true, true, true, false, false])
+        // On at first but the room left on the disk in every folder, which Finder too shows only when asked.
+        #expect(switches.map(\.isOn) == [true, true, true, true, false, true])
         #expect(switches.allSatisfy { $0.frame.size == SettingsMetrics.switchSize })
         for control in switches { Kit.click(control) }
         #expect(
             recorder.saved == [
                 "restoreSessionOnStartup": .bool(false), "notificationsEnabled": .bool(false),
                 "markClipboardItems": .bool(false), "autoCalculateFolderSizes": .bool(false),
-                "showAvailableSpace": .bool(true), "leavesViewerInAnotherFolder": .bool(true),
+                "showAvailableSpace": .bool(true), "leavesViewerInAnotherFolder": .bool(false),
             ])
         // No duration to set for notifications.
         let notifications = try Kit.row("Show notifications", in: controller)

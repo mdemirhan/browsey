@@ -4,8 +4,9 @@
 // link). Esc goes back to the view the pane had before it, never to one a folder's view showed on the way; new panes,
 // tabs and windows go back to the same. Search results' Viewer view is theirs alone (the owner, 2026-12-07): a folder
 // gone to from them, or the folder they cover once they are cleared, shows the pane's own view, and leaving the
-// Viewer over them leaves their own view as it was. With Settings → General ▸ Leave the Viewer when going to another folder, every folder shows as if the
-// Viewer was left there, a file shown in its folder still keeping it.
+// Viewer over them leaves their own view as it was. All this is with Settings → General ▸ Leave the Viewer when going
+// to another folder off; on, as at first, every folder shows as if the Viewer was left there, a file shown in its
+// folder still keeping it.
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
@@ -26,7 +27,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// A tab on the harness's folder, in Icons, with two pictures in it and one in each of Alpha and Beta, and a
-        /// folder Inner inside Alpha with a picture of its own.
+        /// folder Inner inside Alpha with a picture of its own; Leave the Viewer when going to another folder off.
         private func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
             try FileManager.default.createDirectory(
                 at: harness.folder.appending("Alpha/Inner"), withIntermediateDirectories: true)
@@ -35,6 +36,7 @@ extension ExplorerWindowlessTests {
                 try TestPictures.writeJPEG(width: 60, height: 40, color: color, to: harness.folder.appending(place))
             }
             let tab = try await harness.open()
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { tab.activePane.content.listedEntry(at: real(harness, "p2.jpg")) != nil })
             tab.perform(.viewAsIcons)
@@ -222,7 +224,7 @@ extension ExplorerWindowlessTests {
             tab.go(to: real(harness, "Beta"))
             #expect(await arrive(tab, at: real(harness, "Beta")))
             #expect(pane.content.mode == .icons && pane.viewMode == .icons)
-            // Off, as at first, the Viewer goes on into a folder with no view.
+            // Off, the Viewer goes on into a folder with no view.
             tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
             tab.perform(.viewAsViewer)
             tab.go(to: real(harness, "Alpha"))
