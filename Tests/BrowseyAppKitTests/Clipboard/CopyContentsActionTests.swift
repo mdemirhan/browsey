@@ -128,7 +128,7 @@ import os
     // A RAW named by its extension is read as one: a Sony ARW, which ImageIO takes for a TIFF with no picture when
     // given its bytes alone, is copied as its own bytes under its own type. Within the RAW rule its PNG copy is made
     // in its turn; past it (a 50 MP ARW on an 8 GB Mac), its own bytes alone.
-    @Test func aSonyRawIsReadAsARaw() throws {
+    @Test func aSonyRawIsReadAsARaw() async throws {
         let arw = NSHomeDirectory() + "/Library/Caches/browsey-dev/guide-raw/2023_08_07_164049_1.ARW"
         try #require(FileManager.default.fileExists(atPath: arw), "the guide's fixtures aren't made")
         let bytes = try Data(contentsOf: URL(fileURLWithPath: arw))
@@ -140,9 +140,11 @@ import os
             return
         }
         #expect(type == "com.sony.arw-raw-image" && data == bytes)
-        // Its PNG at all its 50 megapixels takes seconds and gigabytes: a release's large-file run makes it.
+        // Its PNG at all its 50 megapixels takes seconds and gigabytes: a release's large-file run makes it, off the
+        // main thread as the app does, which the tests running beside it wait on (a minute held there starved one).
         guard ProcessInfo.processInfo.environment["BROWSEY_LARGE_FILE_TESTS"] == "1" else { return }
-        let size = try #require(FileContents.rawPNG(data, type: type).flatMap(Self.size(ofPNG:)))
+        let png = await Task.detached { FileContents.rawPNG(data, type: type) }.value
+        let size = try #require(png.flatMap(Self.size(ofPNG:)))
         #expect(size.0 * size.1 > 40_000_000, "\(size)")
     }
 
