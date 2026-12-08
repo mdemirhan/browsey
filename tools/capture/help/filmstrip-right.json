@@ -1,0 +1,66 @@
+{
+  "name": "filmstrip-right",
+  "description": "The same portrait photo in the Viewer, the filmstrip down the right side at 100 points",
+  "setup": [
+    "hideRaw"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1100,
+      "height": 660
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false,
+        "viewerFilmstrip": {
+          "size": 100,
+          "caption": "none",
+          "side": "right"
+        }
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "select",
+      "names": [
+        "Thingvellir.jpg"
+      ]
+    },
+    {
+      "step": "command",
+      "id": "viewAsViewer"
+    },
+    {
+      "step": "command",
+      "id": "filmstripOnRight"
+    },
+    {
+      "step": "wait",
+      "ms": 2500
+    },
+    {
+      "step": "windowShot",
+      "name": "filmstrip-right"
+    }
+  ]
+}

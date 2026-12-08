@@ -150,6 +150,17 @@
                 for pane in controller.panes { pane.content.setViewFilterMode(mode) }
                 return .applied
             },
+            // The Viewer's filmstrip (its size, captions and side) is the pane's once open: a scene's goes to the panes
+            // already open too, as the app's own goes to the panes opened later.
+            .viewerFilmstrip: { value, context in
+                guard let controller = context.controller else {
+                    return .unsupported("viewerFilmstrip outside an explorer")
+                }
+                set(.viewerFilmstrip, value, on: controller)
+                let look = read(.viewerFilmstrip, value).viewerFilmstrip
+                for pane in controller.panes { pane.content.viewerFilmstripChanged(look) }
+                return .applied
+            },
             .sortBy: { value, context in
                 guard let key = value.string else { return .failed("sortBy \(describe(value))") }
                 guard let controller = context.controller else { return .unsupported("sortBy outside an explorer") }
