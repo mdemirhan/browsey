@@ -43,7 +43,7 @@ public struct ClipboardAddPlan: Equatable, Sendable {
     public var switched: [String]
     /// Items on the clipboard with this intent already: nothing changes for them.
     public var alreadyThere: [String]
-    /// Items on the clipboard inside a folder being added: they come off, and go with the folder.
+    /// Items on the clipboard inside a folder being added: they come off once it is on, and go with the folder.
     public var absorbed: [String]
     /// Items inside a folder on the clipboard: left off, as they go with it already.
     public var insideListed: [(path: String, folder: String)]
@@ -160,12 +160,14 @@ extension ClipboardRules {
     ) -> (clipboard: CopyPasteClipboard, report: ClipboardAddReport) {
         var report = ClipboardAddReport(
             mode: plan.mode, added: [], switched: plan.switched, alreadyThere: plan.alreadyThere,
-            absorbed: plan.absorbed, insideListed: plan.insideListed, keptBoth: [], replacedOnClipboard: [],
+            absorbed: [], insideListed: plan.insideListed, keptBoth: [], replacedOnClipboard: [],
             leftOff: [], startedClipboard: !clipboard.hasItems)
-        let absorbed = Set(plan.absorbed.map(ExactKey.init))
+        // Items inside a folder the plan adds come off only once that folder is on: one left off (Don't Add) or
+        // replaced by a later one of its name (Use This One) leaves them where they are. Until then their names were
+        // never weighed (`planAdd`), so Use This One takes none of them off.
+        let insideAdded = Set(plan.absorbed.map(ExactKey.init))
         let switching = Set(plan.switched.map(ExactKey.init))
-        var picks: [ClipboardPick] = clipboard.picks.compactMap { pick in
-            if absorbed.contains(ExactKey(pick.path)) { return nil }
+        var picks: [ClipboardPick] = clipboard.picks.map { pick in
             var pick = pick
             if switching.contains(ExactKey(pick.path)) {
                 pick.mode = plan.mode
@@ -184,11 +186,14 @@ extension ClipboardRules {
                     report.keptBoth.append(path)
                 case .useThisOne:
                     let key = sharedNameKey(path)
-                    let others = picks.filter { sharedNameKey($0.path) == key }
+                    let isOther = { (pick: ClipboardPick) in
+                        sharedNameKey(pick.path) == key && !insideAdded.contains(ExactKey(pick.path))
+                    }
+                    let others = picks.filter(isOther)
                     report.replacedOnClipboard += others.map(\.path)
                     // An item this same Add put on and now takes off was never on the clipboard to the person.
                     report.added.removeAll { added in others.contains { JSString.equals($0.path, added) } }
-                    picks.removeAll { sharedNameKey($0.path) == key }
+                    picks.removeAll(where: isOther)
                 case .dontAdd:
                     report.leftOff.append(path)
                     continue
@@ -198,6 +203,13 @@ extension ClipboardRules {
             report.added.append(path)
         }
         report.replacedOnClipboard.removeAll { replaced in plan.added.contains { JSString.equals($0, replaced) } }
+        // What is inside a folder now on the clipboard comes off: it goes with the folder.
+        let addedKeys = Set(report.added.map(ExactKey.init))
+        report.absorbed = plan.absorbed.filter { path in
+            deepestHolder(parentPrefix(path), { addedKeys.contains(ExactKey($0)) }) != nil
+        }
+        let absorbed = Set(report.absorbed.map(ExactKey.init))
+        picks.removeAll { absorbed.contains(ExactKey($0.path)) }
         let wasEmpty = !clipboard.hasItems
         let next: CopyPasteClipboard =
             wasEmpty

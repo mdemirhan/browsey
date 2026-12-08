@@ -182,6 +182,44 @@ struct ClipboardShelfTests {
         #expect(report.added == ["/web/index.ts"])
     }
 
+    /// A folder left off as its name clashes takes nothing off: what of it is on the clipboard stays, and no toast says
+    /// it is inside.
+    @Test func dontAddOfAFolderLeavesWhatIsInsideItOn() {
+        let copied = ClipboardRules.set(.copy, ["/a/Photos", "/b/Photos/a.txt"], capturedAt: Self.t1)
+        let plan = ClipboardRules.planAdd(copied, .copy, ["/b/Photos"])
+        #expect(plan.clashes == [ClipboardNameClash(path: "/b/Photos", otherPath: "/a/Photos")])
+        let (next, report) = ClipboardRules.applyAdd(plan, to: copied, answer: .dontAdd, stamp: Self.t2)
+        #expect(next.sourcePaths == ["/a/Photos", "/b/Photos/a.txt"])
+        #expect(report.leftOff == ["/b/Photos"])
+        #expect(report.added.isEmpty)
+        #expect(report.absorbed.isEmpty)
+        #expect(ClipboardTexts.addMessage(report, clipboard: next)?.contains("inside") != true)
+    }
+
+    /// Answered otherwise, the folder goes on and takes what of it is on the clipboard off.
+    @Test func keepBothOrUseThisOneOfAFolderTakesWhatIsInsideItOff() {
+        let copied = ClipboardRules.set(.copy, ["/a/Photos", "/b/Photos/a.txt"], capturedAt: Self.t1)
+        let plan = ClipboardRules.planAdd(copied, .copy, ["/b/Photos"])
+        let (both, bothReport) = ClipboardRules.applyAdd(plan, to: copied, answer: .keepBoth, stamp: Self.t2)
+        #expect(both.sourcePaths == ["/a/Photos", "/b/Photos"])
+        #expect(bothReport.absorbed == ["/b/Photos/a.txt"])
+        let (one, oneReport) = ClipboardRules.applyAdd(plan, to: copied, answer: .useThisOne, stamp: Self.t2)
+        #expect(one.sourcePaths == ["/b/Photos"])
+        #expect(oneReport.absorbed == ["/b/Photos/a.txt"])
+        #expect(oneReport.replacedOnClipboard == ["/a/Photos"])
+    }
+
+    /// Use This One for two folders of one Add: the earlier never goes on, so what of it is on the clipboard stays.
+    @Test func useThisOneWithinOneAddLeavesWhatIsInsideTheEarlierFolderOn() {
+        let copied = ClipboardRules.set(.copy, ["/a/Photos/a.txt"], capturedAt: Self.t1)
+        let (next, report) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(copied, .copy, ["/a/Photos", "/b/Photos"]), to: copied, answer: .useThisOne,
+            stamp: Self.t2)
+        #expect(next.sourcePaths == ["/a/Photos/a.txt", "/b/Photos"])
+        #expect(report.added == ["/b/Photos"])
+        #expect(report.absorbed.isEmpty)
+    }
+
     /// The one that kept the name came off: the one renamed on paste keeps it now, as nothing else has it.
     @Test func aNameNoOtherItemKeepsGoesBackToTheFirstItemOfIt() {
         let copied = ClipboardRules.set(.copy, ["/api/README.md"], capturedAt: Self.t1)
