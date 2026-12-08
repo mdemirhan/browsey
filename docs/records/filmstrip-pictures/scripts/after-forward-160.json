@@ -1,0 +1,49 @@
+{
+ "name": "back-after-forward",
+ "root": "FOLDER",
+ "steps": [
+  {
+   "step": "window",
+   "width": 1280,
+   "height": 800
+  },
+  {
+   "step": "open",
+   "path": "FOLDER"
+  },
+  {
+   "step": "select",
+   "names": [
+    "DSC1000.ARW"
+   ]
+  },
+  {
+   "step": "command",
+   "id": "viewAsViewer"
+  },
+  {
+   "step": "wait",
+   "ms": 6000
+  },
+  {
+   "step": "hold",
+   "command": "nextViewerFile",
+   "count": 60,
+   "everyMs": 33
+  },
+  {
+   "step": "wait",
+   "ms": 3000
+  },
+  {
+   "step": "hold",
+   "command": "previousViewerFile",
+   "count": 20,
+   "everyMs": 33
+  },
+  {
+   "step": "wait",
+   "ms": 1000
+  }
+ ]
+}

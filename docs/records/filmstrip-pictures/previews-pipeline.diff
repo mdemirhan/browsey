@@ -1,0 +1,596 @@
+diff --git a/Sources/BrowseyAppKit/TextViewer/MainWindowController+ViewerOpening.swift b/Sources/BrowseyAppKit/TextViewer/MainWindowController+ViewerOpening.swift
+index a75f8611..de6915b6 100644
+--- a/Sources/BrowseyAppKit/TextViewer/MainWindowController+ViewerOpening.swift
++++ b/Sources/BrowseyAppKit/TextViewer/MainWindowController+ViewerOpening.swift
+@@ -241,13 +241,18 @@ extension MainWindowController {
+         let side = content.viewerFilmstrip.size
+         let half = Int(width / (CGFloat(side) + FilmstripView.gap)) / 2 + 1
+         let range = max(0, place - half)..<min(entries.count, place + half + 1)
+-        let size = ThumbnailStore.pixelSize(forIconSize: Double(side))
++        let screen = FilmstripScreen(of: window)
+         let listing = NSObject()
+-        // The file shown first, then outward from it, as they are drawn.
++        // The file shown first, then outward from it, as they are drawn, each from the store the strip asks.
+         for index in range.sorted(by: { abs($0 - place) < abs($1 - place) }) {
+             let entry = entries[index]
+-            IconThumbnails.store.load(path: entry.path, kind: entry.iconEntry.kind, size: size, listing: listing) { _ in
+-            }
++            let kind = entry.iconEntry.kind
++            let source = FilmstripPictures.source(of: entry.path, kind: kind)
++            _ = FilmstripPictures.load(
++                path: entry.path, kind: kind, source: source,
++                size: FilmstripPictures.pixelSize(source, points: side, scale: screen.scale), screen: screen.space,
++                listing: listing
++            ) { _ in }
+         }
+     }
+ }
+diff --git a/Sources/BrowseyAppKit/TextViewer/Pictures/FilmstripPictures.swift b/Sources/BrowseyAppKit/TextViewer/Pictures/FilmstripPictures.swift
+new file mode 100644
+index 00000000..fea216e6
+--- /dev/null
++++ b/Sources/BrowseyAppKit/TextViewer/Pictures/FilmstripPictures.swift
+@@ -0,0 +1,146 @@
++// Where the filmstrip's pictures come from: the Previews view's pipeline for a picture ImageIO reads, the Icons view's
++// Quick Look previews for everything else
++import AppKit
++import BrowseyFileSystem
++import BrowseyFoundation
++
++/// The filmstrip's pictures (the owner, 2026-12-08). A picture ImageIO reads (a JPEG, a HEIC, a PNG, a TIFF, a WebP, a
++/// GIF, a camera's RAW, a DNG; not an icon file) is the Previews view's: made by ImageIO, kept on disk by
++/// `PreviewDiskCache` and in memory by `PreviewThumbnails.store`, in the colour space of the strip's screen. So a
++/// picture Preview Grid or Rows holds already is the strip's at once, the same picture, and a folder seen before comes
++/// back from the disk after a relaunch too. A picture in iCloud only is Quick Look's there, as in the Previews view.
++/// Everything else (a document, a PDF, a movie, a folder, an app, an alias) has the Icons view's Quick Look preview
++/// (`IconThumbnails.store`), as before.
++@MainActor
++enum FilmstripPictures {
++    /// The store a file's picture comes from.
++    enum Source: Equatable {
++        /// The Previews view's: ImageIO and its disk cache.
++        case previews
++        /// The Icons view's: Quick Look.
++        case icons
++    }
++
++    /// The store the picture of the file at `path`, of `kind`, comes from: the Previews view's for a file of a kind of
++    /// picture ImageIO reads, by its extension; the Icons view's for anything else.
++    static func source(of path: String, kind: IconEntryKind) -> Source {
++        guard ThumbnailStore.canHaveThumbnail(kind),
++            PicturePreviewRenderer.isPicture(extension: String(NodePath.extname(path).dropFirst()))
++        else { return .icons }
++        return .previews
++    }
++
++    static func store(_ source: Source) -> ThumbnailStore {
++        switch source {
++        case .previews: PreviewThumbnails.store
++        case .icons: IconThumbnails.store
++        }
++    }
++
++    /// The pixels a picture for a place `points` across is asked for at on a screen of `scale`: the Previews view's
++    /// steps of 256, its disk cache's (256 up to 128 points on a Retina screen, 512 up to 256), or the Icons view's.
++    static func pixelSize(_ source: Source, points: Int, scale: CGFloat) -> Int {
++        switch source {
++        case .previews:
++            ThumbnailStore.pixelSize(
++                forPreviewSize: Double(points), scale: Double(scale), limit: PreviewDiskCache.buckets.last ?? 2048)
++        case .icons: ThumbnailStore.pixelSize(forIconSize: Double(points))
++        }
++    }
++
++    /// The previews kept of the files at `paths` (nil: any) are checked against them again the next time they are
++    /// asked for, in both stores.
++    static func markChanged(_ paths: Set<DiskPath>?) {
++        PreviewThumbnails.store.markChanged(paths)
++        IconThumbnails.store.markChanged(paths)
++    }
++
++    /// Asks for the picture of the file at `path`, of `kind`, from `source` at `size` pixels, made for a screen of
++    /// `screen`, checked against the file once for `listing`. `completion` is called as `ThumbnailStore.load` calls
++    /// it: at once with the picture kept, a smaller one, or nil, then with the picture made.
++    ///
++    /// The Previews view's pictures of RAWs are made turned as their sidecars say (`PreviewThumbnails.sidecarTurns`),
++    /// which the Previews view learns from the facts it reads and the strip doesn't read: a RAW whose folder's listing
++    /// gives it no sidecar has no turn, and is asked for at once; any other has its turn read first, off the main
++    /// thread, so it is never made on its side and then turned, the Previews view's picture of it kept in memory drawn
++    /// meanwhile.
++    static func load(
++        path: String, kind: IconEntryKind, source: Source, size: Int, screen: ScreenColorSpace, listing: AnyObject,
++        completion: @escaping @MainActor (ThumbnailPicture?) -> Void
++    ) -> FilmstripLoad {
++        let request = FilmstripLoad()
++        guard source == .previews else {
++            request.inner = IconThumbnails.store.load(
++                path: path, kind: kind, size: size, listing: listing, completion: completion)
++            return request
++        }
++        let store = PreviewThumbnails.store
++        func ask() {
++            request.inner = store.load(
++                path: path, kind: kind, size: size, shownIn: screen, listing: listing, completion: completion)
++        }
++        guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) else {
++            ask()
++            return request
++        }
++        if ListedXMPSidecars.hasSidecar(path) == false {
++            takeTurn(nil, of: path)
++            ask()
++            return request
++        }
++        if let kept = store.loadedPicture(forPath: path) { completion(kept) }
++        request.turnRead = Task { @MainActor in
++            // What its sidecars say (`XMPLookup.turn`), each read once while it is unchanged.
++            guard let turn = await BlockingWork.runUnlessCancelled({ XMPLookup.turn(ofPicture: path) }),
++                !Task.isCancelled
++            else {
++                return
++            }
++            takeTurn(turn, of: path)
++            ask()
++        }
++        return request
++    }
++
++    /// Takes in the turn a RAW's sidecars give it, or none: one that came, changed or went has its picture made again.
++    private static func takeTurn(_ turn: UInt8?, of path: String) {
++        if PreviewThumbnails.sidecarTurns.set(turn, forPath: path) {
++            PreviewThumbnails.store.markChanged([DiskPath(path)])
++        }
++    }
++}
++
++/// The screen the filmstrip is on, which its pictures are made for: its colour space, in which a picture is drawn
++/// without Core Animation converting it on the main thread, and its scale.
++struct FilmstripScreen: Equatable {
++    var space: ScreenColorSpace
++    var scale: CGFloat
++
++    init(space: ScreenColorSpace, scale: CGFloat) {
++        self.space = space
++        self.scale = scale
++    }
++
++    /// The screen of `window`; for a strip in no window yet, sRGB and the main screen's scale, as the Previews view
++    /// asks before its screen is known.
++    @MainActor
++    init(of window: NSWindow?) {
++        space = ScreenColorSpace.of(window)
++        scale = (window?.screen ?? NSScreen.main)?.backingScaleFactor ?? 2
++    }
++}
++
++/// A picture asked for by the filmstrip (`FilmstripPictures.load`): its turn being read, then its load in its store.
++@MainActor
++final class FilmstripLoad {
++    fileprivate var inner: LoadHandle?
++    fileprivate var turnRead: Task<Void, Never>?
++
++    /// Takes the request back: its turn is not read if it hasn't begun, and its load leaves the queue or is stopped.
++    func cancel() {
++        turnRead?.cancel()
++        turnRead = nil
++        inner?.cancel()
++        inner = nil
++    }
++}
+diff --git a/Sources/BrowseyAppKit/TextViewer/Pictures/FilmstripView.swift b/Sources/BrowseyAppKit/TextViewer/Pictures/FilmstripView.swift
+index 71c3baf4..31dcfd6b 100644
+--- a/Sources/BrowseyAppKit/TextViewer/Pictures/FilmstripView.swift
++++ b/Sources/BrowseyAppKit/TextViewer/Pictures/FilmstripView.swift
+@@ -38,8 +38,9 @@ struct FilmstripItem: Equatable {
+ /// small preview with its tags, the file shown ringed in the accent, and the rest of the selection ringed more
+ /// lightly. A click selects that file (with ⌘ or ⇧, as a list's), and a right-click opens the list's menu for it.
+ /// It never takes the keyboard, which stays the viewer's. Only the places on
+-/// screen and a screen's width either side are drawn and asked for their previews, which come from the Icons view's
+-/// cache of Quick Look's previews, so a folder of thousands costs what a screen of it does.
++/// screen and a screen's width either side are drawn and asked for their previews, so a folder of thousands costs what
++/// a screen of it does: a picture's from the Previews view's pipeline and its cache on disk, made for the strip's
++/// screen, anything else's from the Icons view's Quick Look previews (`FilmstripPictures`).
+ /// Its places are the size its look says, which dragging its top edge changes, with each item's name below its place
+ /// or on top of its picture where the look has captions (the owner, 2026-12-07).
+ final class FilmstripView: NSView {
+@@ -369,6 +370,37 @@ final class FilmstripView: NSView {
+         strip.askForShown()
+     }
+ 
++    // MARK: Its screen
++
++    /// The window whose screen the strip's pictures are made for, watched for another screen or scale.
++    private weak var watchedWindow: NSWindow?
++
++    override func viewDidMoveToWindow() {
++        super.viewDidMoveToWindow()
++        guard window !== watchedWindow else { return }
++        let center = NotificationCenter.default
++        for name in [NSWindow.didChangeScreenNotification, NSWindow.didChangeBackingPropertiesNotification] {
++            if let watchedWindow { center.removeObserver(self, name: name, object: watchedWindow) }
++            if let window { center.addObserver(self, selector: #selector(screenChanged), name: name, object: window) }
++        }
++        watchedWindow = window
++        screenChanged()
++    }
++
++    /// The window went to another screen, or its screen changed its scale or colour space: the pictures are asked for
++    /// again for it, those drawn kept until theirs come.
++    @objc private func screenChanged() { screen = FilmstripScreen(of: window) }
++
++    /// The screen the strip's pictures are made for: its window's, followed as the window moves.
++    var screen: FilmstripScreen {
++        get { strip.screen }
++        set {
++            guard newValue != strip.screen else { return }
++            strip.screen = newValue
++            strip.askForShown()
++        }
++    }
++
+     override func draw(_ dirtyRect: NSRect) {
+         ChromeColors.color(infoTheme.palette.borderLight).setFill()
+         NSRect(x: 0, y: 0, width: bounds.width, height: Self.border).fill()
+@@ -455,22 +487,50 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
+     var look = FilmstripLook.first {
+         didSet {
+             guard look != oldValue else { return }
+-            // Previews made for another size are drawn until those of this one come, asked for as their places show.
+-            if pixelSize(of: look) != pixelSize(of: oldValue) {
+-                for handle in loads.values { handle.cancel() }
+-                loads = [:]
+-                outdated = Set(previews.keys)
+-            }
++            wantedChanged(from: wanted(oldValue, on: screen))
+             tipsShown = nil
+             needsDisplay = true
+         }
+     }
++    /// The screen the strip is on, which its pictures are made for.
++    var screen = FilmstripScreen(of: nil) {
++        didSet {
++            guard screen != oldValue else { return }
++            wantedChanged(from: wanted(look, on: oldValue))
++        }
++    }
++
++    /// What the strip's pictures are asked for at: each store's pixels for its places, and the screen's colour space.
++    private struct Wanted: Equatable {
++        var previews: Int
++        var icons: Int
++        var space: ScreenColorSpace
++
++        func size(_ source: FilmstripPictures.Source) -> Int { source == .previews ? previews : icons }
++    }
++
++    private func wanted(_ look: FilmstripLook, on screen: FilmstripScreen) -> Wanted {
++        Wanted(
++            previews: FilmstripPictures.pixelSize(.previews, points: look.size, scale: screen.scale),
++            icons: FilmstripPictures.pixelSize(.icons, points: look.size, scale: screen.scale), space: screen.space)
++    }
++
++    /// What the pictures are asked for at now.
++    private var wanted: Wanted { wanted(look, on: screen) }
++
++    /// Pictures made for another size or screen are drawn until those of this one come, asked for as their places
++    /// show.
++    private func wantedChanged(from before: Wanted) {
++        guard wanted != before else { return }
++        for handle in loads.values { handle.cancel() }
++        loads = [:]
++        outdated = Set(previews.keys)
++    }
+     /// A place's side.
+     private var place: CGFloat { CGFloat(look.size) }
+     /// The previews kept that were made for another size of place, drawn until their own size's come.
+     private var outdated: Set<String> = []
+ 
+-    private func pixelSize(of look: FilmstripLook) -> Int { ThumbnailStore.pixelSize(forIconSize: Double(look.size)) }
+     var items: [FilmstripItem] = [] {
+         didSet {
+             guard !retagging else { return }
+@@ -511,7 +571,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
+         if sameFolder {
+             let before = Dictionary(items.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
+             let came = Set(next.lazy.filter { before[$0.path] != $0.icon }.map { DiskPath($0.path) })
+-            if !came.isEmpty { store.markChanged(came) }
++            if !came.isEmpty { FilmstripPictures.markChanged(came) }
+         }
+         keepsListing = sameFolder
+         items = next
+@@ -573,16 +633,16 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
+     var onBeginDrag: (Int, NSEvent, Bool) -> Bool = { _, _, _ in false }
+     var onShown: (Range<Int>) -> Void = { _ in }
+     private(set) var previews: [String: NSImage] = [:]
+-    /// The places whose preview drawn is the Preview views', until the strip's own comes.
++    /// The places of files the Icons view's store makes the pictures of whose preview drawn is the Preview views',
++    /// until the strip's own comes.
+     private var standIns: Set<String> = []
+     /// The icons of the kinds of file in the strip, by extension.
+     private var icons: [String: NSImage] = [:]
+-    private var loads: [String: LoadHandle] = [:]
++    private var loads: [String: FilmstripLoad] = [:]
+     /// The icons asked of the window's store, by their key in it.
+     private var iconLoads: [String: LoadHandle] = [:]
+-    /// Stands for this list of files in the previews' cache, which checks a preview against its file once for it.
++    /// Stands for this list of files in the previews' caches, which check a preview against its file once for it.
+     private var listing = NSObject()
+-    private var store: ThumbnailStore { IconThumbnails.store }
+ 
+     override var isFlipped: Bool { true }
+ 
+@@ -604,18 +664,18 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
+     func askForShown() {
+         let range = shownRange
+         if !range.isEmpty { onShown(range) }
+-        let wanted = Set(items[range].map(\.path))
+-        for (path, handle) in loads where !wanted.contains(path) {
++        let shown = Set(items[range].map(\.path))
++        for (path, handle) in loads where !shown.contains(path) {
+             handle.cancel()
+             loads[path] = nil
+         }
+-        if previews.keys.contains(where: { !wanted.contains($0) }) {
+-            previews = previews.filter { wanted.contains($0.key) }
+-            outdated = outdated.filter { wanted.contains($0) }
++        if previews.keys.contains(where: { !shown.contains($0) }) {
++            previews = previews.filter { shown.contains($0.key) }
++            outdated = outdated.filter { shown.contains($0) }
+         }
+-        let size = pixelSize(of: look)
++        let wanted = self.wanted
+         // The places on screen first, outward from the file shown (or from the nearest place on screen to it), then
+-        // those either side of the screen: the store makes them in the order asked.
++        // those either side of the screen: the stores make them in the order asked.
+         let clip = (superview as? NSClipView)?.bounds ?? visibleRect
+         let step = place + FilmstripView.gap
+         let first = max(range.lowerBound, Int(((clip.minX - FilmstripView.inset) / step).rounded(.down)))
+@@ -634,8 +694,11 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
+             && loads[items[index].path] == nil
+         {
+             let item = items[index]
+-            loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
+-                [weak self] picture in
++            let source = FilmstripPictures.source(of: item.path, kind: item.kind)
++            loads[item.path] = FilmstripPictures.load(
++                path: item.path, kind: item.kind, source: source, size: wanted.size(source), screen: wanted.space,
++                listing: listing
++            ) { [weak self] picture in
+                 guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
+                 // Both let go of: a stand-in can be outdated too, its strip resized while its own was made.
+                 let wasStandIn = self.standIns.remove(item.path) != nil
+@@ -652,10 +715,11 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
+                 self.previews[item.path] = picture.image
+                 self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
+             }
+-            // The Preview views' own preview of it, kept already, is drawn until the strip's comes, rather than its
+-            // kind's icon: coming from Preview Grid or Rows, the strip's first frame has the pictures. Only while the
+-            // strip's own is being made: a file the store makes none of keeps its icon.
+-            if previews[item.path] == nil, store.wasAsked(path: item.path),
++            // A file that isn't a picture: the Preview views' own preview of it, kept already, is drawn until the
++            // strip's comes, rather than its kind's icon, so coming from Preview Grid or Rows the strip's first frame
++            // has it. Only while the strip's own is being made: a file the store makes none of keeps its icon. A
++            // picture's is the Preview views' own, given at once where it is kept.
++            if source == .icons, previews[item.path] == nil, IconThumbnails.store.wasAsked(path: item.path),
+                 let kept = PreviewThumbnails.store.loadedPicture(forPath: item.path)
+             {
+                 previews[item.path] = kept.image
+@@ -697,7 +761,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
+     func picturesChanged(_ changed: Set<DiskPath>?) {
+         // Their files didn't change, only what is beside them: the previews kept are checked again all the same. Nil:
+         // any file may have, and the strip keeps previews only of the places shown, which are asked for again.
+-        store.markChanged(changed)
++        FilmstripPictures.markChanged(changed)
+         func isChanged(_ path: String) -> Bool { changed?.contains(DiskPath(path)) ?? true }
+         for (path, handle) in loads where isChanged(path) {
+             handle.cancel()
+@@ -715,11 +779,14 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
+             previews = previews.filter { shown.contains($0.key) }
+             outdated = outdated.filter { shown.contains($0) }
+         }
+-        let size = pixelSize(of: look)
++        let wanted = self.wanted
+         for index in range where isChanged(items[index].path) {
+             let item = items[index]
+-            loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
+-                [weak self] picture in
++            let source = FilmstripPictures.source(of: item.path, kind: item.kind)
++            loads[item.path] = FilmstripPictures.load(
++                path: item.path, kind: item.kind, source: source, size: wanted.size(source), screen: wanted.space,
++                listing: listing
++            ) { [weak self] picture in
+                 guard let self, let picture, self.items.indices.contains(index), self.items[index].path == item.path
+                 else { return }
+                 self.outdated.remove(item.path)
+diff --git a/Sources/BrowseyFileSystem/Icons/PicturePreviewRenderer.swift b/Sources/BrowseyFileSystem/Icons/PicturePreviewRenderer.swift
+index c3b883ba..c74905b3 100644
+--- a/Sources/BrowseyFileSystem/Icons/PicturePreviewRenderer.swift
++++ b/Sources/BrowseyFileSystem/Icons/PicturePreviewRenderer.swift
+@@ -281,7 +281,7 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
+ 
+     /// Whether files of the extension are pictures ImageIO reads, found once per extension: of a kind of image ImageIO
+     /// lists, but not an icon file (`.icns`, `.ico`, `.cur`), whose sizes Quick Look draws as the icon they are.
+-    static func isPicture(extension fileExtension: String) -> Bool {
++    public static func isPicture(extension fileExtension: String) -> Bool {
+         let lowered = fileExtension.lowercased()
+         guard !lowered.isEmpty else { return false }
+         if let known = pictures.withLock({ $0[lowered] }) { return known }
+diff --git a/Tests/BrowseyAppKitTests/TextViewer/FilmstripPicturesTests.swift b/Tests/BrowseyAppKitTests/TextViewer/FilmstripPicturesTests.swift
+new file mode 100644
+index 00000000..5af07908
+--- /dev/null
++++ b/Tests/BrowseyAppKitTests/TextViewer/FilmstripPicturesTests.swift
+@@ -0,0 +1,173 @@
++// Where the filmstrip's pictures come from: the Previews view's pipeline and its disk cache for a picture ImageIO reads,
++// made for the strip's size and screen; the Icons view's Quick Look previews for everything else
++import AppKit
++import BrowseyFileSystem
++import BrowseyFoundation
++import BrowseyTestSupport
++import Testing
++
++@testable import BrowseyAppKit
++
++@MainActor
++@Suite struct FilmstripPicturesTests {
++    private func item(_ path: String) -> FilmstripItem {
++        FilmstripItem(path: path, icon: IconEntry(path: path), tagColors: [])
++    }
++
++    private func strip(width: CGFloat = 400, screen: FilmstripScreen = .init(space: .sRGB, scale: 2)) -> FilmstripView {
++        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: width, height: FilmstripView.height))
++        strip.screen = screen
++        strip.layoutSubtreeIfNeeded()
++        return strip
++    }
++
++    private static let displayP3 = ScreenColorSpace(CGColorSpace(name: CGColorSpace.displayP3)!)
++
++    /// The picture the strip draws at `index`, as its pixels, where it draws a preview and not an icon.
++    private func drawn(_ strip: FilmstripView, _ index: Int) -> CGImage? {
++        guard strip.previewPaths.contains(strip.items[index].path) else { return nil }
++        return strip.drawnPicture(at: index).cgImage(forProposedRect: nil, context: nil, hints: nil)
++    }
++
++    // A file of a kind of picture ImageIO reads is the Previews view's, by its extension, a link to one too; an icon
++    // file, a document, a movie, a folder, an app and an alias are the Icons view's, as before.
++    @Test func eachKindOfFileHasItsStore() {
++        for name in ["a.jpg", "a.JPEG", "a.heic", "a.png", "a.tiff", "a.gif", "a.webp", "a.ARW", "a.nef", "a.dng"] {
++            #expect(FilmstripPictures.source(of: "/f/\(name)", kind: .file) == .previews, "\(name)")
++            #expect(FilmstripPictures.source(of: "/f/\(name)", kind: .symlinkFile) == .previews, "\(name)")
++        }
++        for name in ["a.icns", "a.ico", "a.pdf", "a.txt", "a.mov", "a.mp4", "a.docx", "a.svg", "noextension"] {
++            #expect(FilmstripPictures.source(of: "/f/\(name)", kind: .file) == .icons, "\(name)")
++        }
++        for kind in [IconEntryKind.directory, .bundle, .alias] {
++            #expect(FilmstripPictures.source(of: "/f/a.jpg", kind: kind) == .icons, "\(kind)")
++        }
++    }
++
++    // A picture is asked for at the Previews view's steps, which its disk cache keeps: 256 pixels up to 128 points on a
++    // Retina screen, 512 past it; the Icons view's sizes for anything else, as before.
++    @Test func thePicturesAreAskedForAtTheStepsTheDiskCacheKeeps() {
++        for points in [48, 64, 96, 128] {
++            #expect(FilmstripPictures.pixelSize(.previews, points: points, scale: 2) == 256, "\(points)")
++        }
++        #expect(FilmstripPictures.pixelSize(.previews, points: 129, scale: 2) == 512)
++        #expect(FilmstripPictures.pixelSize(.previews, points: 160, scale: 2) == 512)
++        #expect(FilmstripPictures.pixelSize(.previews, points: 160, scale: 1) == 256)
++        #expect(FilmstripPictures.pixelSize(.icons, points: 64, scale: 2) == 128)
++        #expect(FilmstripPictures.pixelSize(.icons, points: 160, scale: 2) == 256)
++        #expect(PreviewDiskCache.buckets.contains(FilmstripPictures.pixelSize(.previews, points: 160, scale: 2)))
++    }
++
++    // Coming from Preview Grid or Rows, the picture the Previews view keeps of a file is the one the strip draws, at
++    // once and for good: nothing takes its place, and Quick Look isn't asked.
++    @Test func aPictureThePreviewsViewKeepsIsDrawnAtOnceAndStays() async throws {
++        let folder = try TemporaryDirectory()
++        defer { folder.remove() }
++        let url = folder.url.appending(path: "kept.jpg")
++        try TestPictures.writeJPEG(width: 1200, height: 800, color: .blue, exif: nil, to: url)
++        let path = url.path
++        var kept: ThumbnailPicture?
++        PreviewThumbnails.store.load(path: path, kind: .file, size: 768, shownIn: .sRGB, listing: NSObject()) {
++            if let picture = $0 { kept = picture }
++        }
++        #expect(await waitUntil(timeout: .seconds(60)) { kept != nil })
++        let grid = try #require(kept)
++        let strip = strip()
++        strip.show([item(path)], current: 0)
++        #expect(strip.drawnPicture(at: 0) === grid.image, "drawn in the strip's first frame")
++        try await Task.sleep(for: .milliseconds(500))
++        #expect(strip.drawnPicture(at: 0) === grid.image, "the same picture, never swapped")
++        #expect(!IconThumbnails.store.wasAsked(path: path))
++    }
++
++    // A picture the Previews view hasn't made comes from its pipeline, at the strip's size and in its screen's colour
++    // space, and is kept in its store and on disk; a larger strip, or a screen of another space, asks again.
++    @Test func aPictureIsMadeForTheStripsSizeAndScreen() async throws {
++        let folder = try TemporaryDirectory()
++        defer { folder.remove() }
++        let url = folder.url.appending(path: "made.jpg")
++        try TestPictures.writeJPEG(width: 2400, height: 1600, color: .green, exif: nil, to: url)
++        let path = url.path
++        let strip = strip()
++        strip.show([item(path)], current: 0)
++        #expect(await waitUntil(timeout: .seconds(60)) { drawn(strip, 0).map { max($0.width, $0.height) } == 256 })
++        #expect(PreviewThumbnails.store.isKept(path: path))
++        #expect(!IconThumbnails.store.wasAsked(path: path))
++        strip.look = FilmstripLook(size: 160, caption: .none)
++        #expect(await waitUntil(timeout: .seconds(60)) { drawn(strip, 0).map { max($0.width, $0.height) } == 512 })
++        strip.screen = FilmstripScreen(space: Self.displayP3, scale: 2)
++        #expect(
++            await waitUntil(timeout: .seconds(60)) {
++                drawn(strip, 0)?.colorSpace.map { CFEqual($0, Self.displayP3.space) } == true
++            })
++    }
++
++    // A document is the Icons view's, Quick Look's, and the Previews view's store is never asked for it.
++    @Test func aDocumentComesFromQuickLookAsBefore() async throws {
++        let folder = try TemporaryDirectory()
++        defer { folder.remove() }
++        let url = folder.url.appending(path: "notes.txt")
++        try Data("Some notes\n".utf8).write(to: url)
++        let strip = strip()
++        strip.show([item(url.path)], current: 0)
++        #expect(IconThumbnails.store.wasAsked(path: url.path))
++        #expect(!PreviewThumbnails.store.wasAsked(path: url.path))
++    }
++
++    // Only the places on screen and a screen either side are asked for, in a folder of any size.
++    @Test func onlyThePlacesShownAreAskedFor() async throws {
++        let folder = try TemporaryDirectory()
++        defer { folder.remove() }
++        var items: [FilmstripItem] = []
++        for index in 0..<80 {
++            let url = folder.url.appending(path: String(format: "%02d.jpg", index))
++            try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
++            items.append(item(url.path))
++        }
++        let step = FilmstripView.place + FilmstripView.gap
++        let strip = strip(width: 6 * step)
++        strip.show(items, current: 0)
++        #expect(items[0..<12].allSatisfy { PreviewThumbnails.store.wasAsked(path: $0.path) })
++        #expect(items[20...].allSatisfy { !PreviewThumbnails.store.wasAsked(path: $0.path) })
++    }
++
++    // A RAW with no picture of its own is decoded from its sensor's data, in turn with the other decodes, and shown.
++    @Test func aRawWithNoPreviewOfItsOwnIsShown() async throws {
++        let folder = try TemporaryDirectory()
++        defer { folder.remove() }
++        let url = folder.url.appending(path: "bare.dng")
++        try TestPictures.writeDNG(width: 900, height: 600, raw: .green, embedded: nil, embeddedWidth: 0, to: url)
++        let strip = strip()
++        strip.show([item(url.path)], current: 0)
++        #expect(await waitUntil(timeout: .seconds(60)) { drawn(strip, 0) != nil })
++        #expect(PreviewThumbnails.store.isKept(path: url.path))
++        #expect(!IconThumbnails.store.wasAsked(path: url.path))
++    }
++
++    // A RAW its sidecar turns is drawn turned from the first: its turn is read before its picture is asked for, so it
++    // is never made on its side and then turned.
++    @Test func aRawItsSidecarTurnsIsDrawnTurnedFromTheFirst() async throws {
++        let folder = try TemporaryDirectory()
++        defer { folder.remove() }
++        let url = folder.url.appending(path: "turned.dng")
++        try TestPictures.writeDNG(width: 900, height: 600, raw: .green, embedded: .green, embeddedWidth: 450, to: url)
++        try Data(
++            """
++            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
++            <rdf:Description rdf:about="" xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6"/>
++            </rdf:RDF></x:xmpmeta>
++            """.utf8
++        ).write(to: folder.url.appending(path: "turned.xmp"))
++        let strip = strip()
++        strip.show([item(url.path)], current: 0)
++        var first: CGImage?
++        #expect(
++            await waitUntil(timeout: .seconds(60)) {
++                first = drawn(strip, 0)
++                return first != nil
++            })
++        let picture = try #require(first)
++        #expect(picture.height > picture.width, "\(picture.width) × \(picture.height)")
++        #expect(PreviewThumbnails.sidecarTurns.turn(ofPath: url.path) == 6)
++    }
++}

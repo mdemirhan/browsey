@@ -1,0 +1,69 @@
+{
+ "name": "strip-sample-160",
+ "root": "FOLDER",
+ "steps": [
+  {
+   "step": "window",
+   "width": 1280,
+   "height": 800
+  },
+  {
+   "step": "open",
+   "path": "FOLDER"
+  },
+  {
+   "step": "select",
+   "names": [
+    "DSC1000.ARW"
+   ]
+  },
+  {
+   "step": "command",
+   "id": "viewAsViewer"
+  },
+  {
+   "step": "wait",
+   "ms": 6000
+  },
+  {
+   "step": "scroll",
+   "view": "filmstrip",
+   "distance": 3000,
+   "ms": 1500
+  },
+  {
+   "step": "wait",
+   "ms": 4000
+  },
+  {
+   "step": "scroll",
+   "view": "filmstrip",
+   "distance": -3000,
+   "ms": 1500
+  },
+  {
+   "step": "wait",
+   "ms": 2000
+  },
+  {
+   "step": "scroll",
+   "view": "filmstrip",
+   "distance": 3000,
+   "ms": 1500
+  },
+  {
+   "step": "wait",
+   "ms": 6000
+  },
+  {
+   "step": "hold",
+   "command": "previousViewerFile",
+   "count": 30,
+   "everyMs": 33
+  },
+  {
+   "step": "wait",
+   "ms": 1000
+  }
+ ]
+}

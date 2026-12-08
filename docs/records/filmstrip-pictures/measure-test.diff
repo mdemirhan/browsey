@@ -1,0 +1,140 @@
+diff --git a/Tests/BrowseyFileSystemTests/Icons/FilmstripSourceMeasure.swift b/Tests/BrowseyFileSystemTests/Icons/FilmstripSourceMeasure.swift
+new file mode 100644
+index 00000000..4fd422c8
+--- /dev/null
++++ b/Tests/BrowseyFileSystemTests/Icons/FilmstripSourceMeasure.swift
+@@ -0,0 +1,134 @@
++// Measures the filmstrip's two possible sources, Quick Look and the Previews view's pipeline, as the strip asks: its
++// range at once, then the next places, then the rest of a folder in batches (`docs/records/filmstrip-pictures/`). Kept
++// with the record, not in the test suite.
++import AppKit
++import BrowseyFoundation
++import Foundation
++import Testing
++
++@testable import BrowseyFileSystem
++
++@MainActor
++private final class Batch {
++    var done: [Double?]
++    var left: Int
++    var continuation: CheckedContinuation<Void, Never>?
++    init(_ count: Int) {
++        done = Array(repeating: nil, count: count)
++        left = count
++    }
++}
++
++@MainActor
++@Suite(.serialized, .enabled(if: ProcessInfo.processInfo.environment["STRIP_MEASURE"] != nil))
++struct FilmstripSourceMeasure {
++    /// Asks for `paths` at once and waits for every picture, giving when each came, in ms from the ask. At most 400 are
++    /// asked at once: past 500 files with loads under way, `ThumbnailStore` sweeps its list of them at every ask, on the
++    /// main thread, which held every picture's arrival up by about 450 ms with 2,000 asked.
++    private func ask(
++        _ paths: ArraySlice<String>, of store: ThumbnailStore, size: Int, space: ScreenColorSpace?, listing: AnyObject
++    ) async -> [Double] {
++        precondition(paths.count <= 400)
++        let start = ContinuousClock.now
++        let batch = Batch(paths.count)
++        var handles: [LoadHandle] = []
++        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
++            batch.continuation = continuation
++            for (offset, path) in paths.enumerated() {
++                handles.append(
++                    store.load(path: path, kind: .file, size: size, shownIn: space, listing: listing) { picture in
++                        guard picture != nil, batch.done[offset] == nil else { return }
++                        let elapsed = ContinuousClock.now - start
++                        batch.done[offset] =
++                            Double(elapsed.components.seconds) * 1000 + Double(elapsed.components.attoseconds) / 1e15
++                        batch.left -= 1
++                        if batch.left == 0 {
++                            batch.continuation?.resume()
++                            batch.continuation = nil
++                        }
++                    })
++            }
++            if batch.left == 0 {
++                batch.continuation?.resume()
++                batch.continuation = nil
++            }
++        }
++        _ = handles
++        return batch.done.map { $0 ?? -1 }
++    }
++
++    @Test func measure() async throws {
++        let env = ProcessInfo.processInfo.environment
++        let folder = try #require(env["STRIP_FOLDER"])
++        let source = try #require(env["STRIP_SOURCE"])
++        let points = Double(env["STRIP_PT"] ?? "64")!
++        // "first": a first visit (the range, the next places, then the rest of the folder), then a return in the same
++        // process with the store's memory let go; "relaunch": the range and the next places in a new process.
++        let mode = env["STRIP_MODE"] ?? "first"
++        let label = env["STRIP_LABEL"] ?? ""
++        let paths = try FileManager.default.contentsOfDirectory(atPath: folder).filter { !$0.hasPrefix(".") }.sorted()
++            .map { folder + "/" + $0 }
++        let store: ThumbnailStore
++        let size: Int
++        var cache: PreviewDiskCache?
++        if source == "ql" {
++            store = ThumbnailStore(
++                provider: FileThumbnailService(
++                    renderer: SidecarTurnedRenderer(), version: { SidecarTurnedRenderer.version(ofPath: $0) }),
++                queue: ThumbnailLoadQueue(maxConcurrent: ThumbnailLoadQueue.iconLoads), memoryLimit: 512 * 1_048_576)
++            size = ThumbnailStore.pixelSize(forIconSize: points)
++        } else {
++            let made = PreviewDiskCache(directory: DiskPath(try #require(env["STRIP_CACHE"])), limit: 4 << 30)
++            cache = made
++            store = ThumbnailStore(
++                provider: FileThumbnailService(
++                    renderer: PicturePreviewRenderer(diskCache: made, turn: { _ in nil }),
++                    version: FileThumbnailService.fileVersion),
++                memoryLimit: 1 << 30, previewsAliasesOriginals: true)
++            size = ThumbnailStore.pixelSize(forPreviewSize: points, scale: 2, limit: 4000)
++        }
++        let space: ScreenColorSpace? =
++            source == "ql" ? nil : ScreenColorSpace(CGColorSpace(name: CGColorSpace.displayP3)!)
++        // A 1,280-point strip: the places on screen, and its range (the screen and a screen either side).
++        let visible = Int((1_260 / (points + 6)).rounded(.up))
++        let range = visible * 3
++        func report(_ pass: String, range times: [Double], next: [Double], rest: Double?) throws {
++            let line: [String: Any] = [
++                "label": label, "source": source, "pt": points, "pixels": size, "pass": pass,
++                "firstMs": times.min() ?? -1, "screenMs": times.prefix(visible).max() ?? -1,
++                "rangeMs": times.max() ?? -1, "nextMs": next.max() ?? -1, "nextCount": next.count,
++                "restMs": rest ?? -1, "memoryUsed": store.memoryUsed,
++                "pictureBytes": store.loadedPicture(forPath: paths[0])?.bytes ?? 0,
++            ]
++            let data = try JSONSerialization.data(withJSONObject: line, options: [.sortedKeys])
++            print("STRIPRESULT " + String(decoding: data, as: UTF8.self))
++        }
++        func rangeAndNext() async -> ([Double], [Double]) {
++            let listing = NSObject()
++            let first = await ask(paths[0..<range], of: store, size: size, space: space, listing: listing)
++            let next = await ask(paths[range..<200], of: store, size: size, space: space, listing: listing)
++            return (first, next)
++        }
++        if mode == "relaunch" {
++            let (first, next) = await rangeAndNext()
++            try report("relaunch", range: first, next: next, rest: nil)
++        } else {
++            let (first, next) = await rangeAndNext()
++            let start = ContinuousClock.now
++            var index = 200
++            while index < paths.count {
++                let end = min(paths.count, index + 400)
++                _ = await ask(paths[index..<end], of: store, size: size, space: space, listing: NSObject())
++                index = end
++            }
++            let rest =
++                Double((ContinuousClock.now - start).components.seconds) * 1000
++                + Double((ContinuousClock.now - start).components.attoseconds) / 1e15
++            try report("first", range: first, next: next, rest: rest)
++            store.reset()
++            let (again, againNext) = await rangeAndNext()
++            try report("return", range: again, next: againNext, rest: nil)
++        }
++        cache?.waitForWork()
++    }
++}

@@ -203,6 +203,16 @@ The folder-size walker needs one lookup per `._` entry, and should ask about the
 The paste engine's check also reads each file's AppleDouble header;
 a listing shouldn't, as that would be one small read per file on a slow USB stick.
 
+## Holding ← in the Viewer after the strip was scrolled
+
+Holding ← for 60 steps at a key's fast repeat held the main thread 0.1 to 0.7 s at a time, on 2,000 RAWs of 50 MP, after
+the filmstrip was scrolled 3,000 points away from the file shown, back and away again, → was held for 60 steps and 3 s
+passed; with the strip's pictures from Quick Look as from the Previews view's pipeline (2026-12-08, the app's own log of
+its main thread's blocks; [records/filmstrip-pictures/](../records/filmstrip-pictures/README.md), whose `scripts/` has the
+scenarios). Two shorter runs had none of them: ← for 20 steps right after 60 of → with no scrolls, and for 30 right after
+the scrolls with no →. Not looked into yet, nor whose it is, the viewer's or the strip's: a sample of the main thread
+while it happens is where to start.
+
 ## The text viewer
 
 - **Over 50 MB a file isn't shown**, and over 10 MB its text has no colors.

@@ -1,0 +1,87 @@
+{
+  "scenario" : "strip-sample-160",
+  "steps" : [
+    {
+      "index" : 1,
+      "milliseconds" : 145,
+      "status" : "ok",
+      "step" : "window"
+    },
+    {
+      "index" : 2,
+      "milliseconds" : 128,
+      "status" : "ok",
+      "step" : "open"
+    },
+    {
+      "index" : 3,
+      "milliseconds" : 173,
+      "status" : "ok",
+      "step" : "select"
+    },
+    {
+      "index" : 4,
+      "milliseconds" : 366,
+      "status" : "ok",
+      "step" : "command"
+    },
+    {
+      "index" : 5,
+      "milliseconds" : 6212,
+      "status" : "ok",
+      "step" : "wait"
+    },
+    {
+      "index" : 6,
+      "message" : "180 frames: median 0.4 ms, slowest 5.9 ms, 0 over 8.3 ms",
+      "milliseconds" : 2015,
+      "status" : "ok",
+      "step" : "scroll"
+    },
+    {
+      "index" : 7,
+      "milliseconds" : 4365,
+      "status" : "ok",
+      "step" : "wait"
+    },
+    {
+      "index" : 8,
+      "message" : "180 frames: median 1.0 ms, slowest 11.4 ms, 1 over 8.3 ms",
+      "milliseconds" : 2234,
+      "status" : "ok",
+      "step" : "scroll"
+    },
+    {
+      "index" : 9,
+      "milliseconds" : 2262,
+      "status" : "ok",
+      "step" : "wait"
+    },
+    {
+      "index" : 10,
+      "message" : "180 frames: median 0.6 ms, slowest 9.6 ms, 1 over 8.3 ms",
+      "milliseconds" : 2051,
+      "status" : "ok",
+      "step" : "scroll"
+    },
+    {
+      "index" : 11,
+      "milliseconds" : 6189,
+      "status" : "ok",
+      "step" : "wait"
+    },
+    {
+      "index" : 12,
+      "message" : "119 frames: median 0.0 ms, slowest 28.5 ms, 18 over 8.3 ms; between frames median 10.2 ms, slowest 48.4 ms, 31 over 16.7 ms",
+      "milliseconds" : 1793,
+      "status" : "ok",
+      "step" : "hold"
+    },
+    {
+      "index" : 13,
+      "milliseconds" : 1129,
+      "status" : "ok",
+      "step" : "wait"
+    }
+  ]
+}
