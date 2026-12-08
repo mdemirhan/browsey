@@ -132,10 +132,12 @@ extension ExplorerWindowlessTests {
                     subview: .tree, selection: .none, menuTarget: false, drop: nil, ejecting: false, dragging: false,
                     dropLine: nil, showsLoading: false, hasDisclosure: true)
             }
+            // A favorite takes a drop once it is known where it leads.
+            #expect(await waitUntil { drags.sidebarTarget(row(trash, .favorite), session: session) != nil })
             let targets = [
                 content,
                 try #require(drags.sidebarTarget(row(trash + "/Old Folder", .filesystem))),
-                try #require(drags.sidebarTarget(row(trash, .favorite))),
+                try #require(drags.sidebarTarget(row(trash, .favorite), session: session)),
                 try #require(drags.sidebarTarget(row(trash, .filesystem))),
             ]
             for target in targets {
@@ -147,11 +149,72 @@ extension ExplorerWindowlessTests {
             // The same row outside the Trash takes it.
             let elsewhere = try #require(drags.sidebarTarget(row(path(window, "Alpha"), .filesystem)))
             #expect(elsewhere.supportsMove)
+            // A favorite that is a link takes it into its original, selecting nothing in the tree; one of a real
+            // folder selects it.
+            let favorite = path(window, "Favorite link")
+            try FileManager.default.createSymbolicLink(atPath: favorite, withDestinationPath: path(window, "Alpha"))
+            #expect(await waitUntil { drags.sidebarTarget(row(favorite, .favorite), session: session) != nil })
+            let favoriteLink = try #require(drags.sidebarTarget(row(favorite, .favorite), session: session))
+            #expect(
+                favoriteLink.path == path(window, "Alpha") && favoriteLink.supportsMove && !favoriteLink.selectsInTree)
+            #expect(
+                await waitUntil { drags.sidebarTarget(row(path(window, "Beta"), .favorite), session: session) != nil })
+            #expect(drags.sidebarTarget(row(path(window, "Beta"), .favorite), session: session)?.selectsInTree == true)
             #expect(window.exists("note.txt"))
-            // An alias of a folder takes nothing.
-            let link = try #require(
-                drags.contentTarget(session, entry: try folderEntry(path(window, "Link"), kind: "symlink_directory")))
-            #expect(!link.supportsMove)
+            // A link that leads nowhere takes nothing, once it is known where it leads.
+            let link = try folderEntry(path(window, "Link"), kind: "symlink_directory")
+            #expect(await waitUntil { drags.contentTarget(session, entry: link) != nil })
+            #expect(drags.contentTarget(session, entry: link)?.supportsMove == false)
+            await window.close()
+        }
+
+        // A link or an alias of a folder takes a drop into its original, as Finder's do (an Applications link beside an
+        // app on a disk image), and stays as it was.
+        @Test func aLinkOrAnAliasOfAFolderTakesTheDropIntoItsOriginal() async throws {
+            let window = try await WritingWindow.open()
+            let tab = window.tab
+            let restore = noKeys()
+            defer { restore() }
+            let files = FileManager.default
+            try files.createSymbolicLink(atPath: path(window, "Link"), withDestinationPath: path(window, "Alpha"))
+            try Links.writeAlias(of: path(window, "Beta"), at: path(window, "Beta alias"))
+            let cases = [
+                (try folderEntry(path(window, "Link"), kind: "symlink_directory"), "Alpha", 120),
+                (try folderEntry(path(window, "Beta alias"), kind: "alias_directory"), "Beta", 121),
+            ]
+            for (entry, folder, sequence) in cases {
+                let file = path(window, "for \(folder).txt")
+                try "o".write(toFile: file, atomically: true, encoding: .utf8)
+                let drag = StubDraggingInfo(paths: [file], sequence: sequence, window: tab.window)
+                defer { drag.draggingPasteboard.releaseGlobally() }
+                #expect(await waitUntil { tab.dragDrop.contentDragUpdated(drag, entry: entry) == .copy })
+                #expect(tab.content.dropState(for: entry.path) == .valid)
+                #expect(tab.dragDrop.contentPerformDrop(drag, entry: entry))
+                #expect(await waitUntil { window.exists("\(folder)/for \(folder).txt") })
+                #expect(await waitUntil { !tab.isWriteLocked })
+            }
+            #expect((try? files.destinationOfSymbolicLink(atPath: path(window, "Link"))) == path(window, "Alpha"))
+            #expect(Links.isFinderAlias(path(window, "Beta alias")))
+            await window.close()
+        }
+
+        // A folder dropped on a link to itself, or items on a link to the folder they are in, are refused as they are
+        // on the folder itself.
+        @Test func aLinkIsRefusedWhatItsOriginalRefuses() async throws {
+            let window = try await WritingWindow.open()
+            let drags = window.tab.dragDrop
+            try FileManager.default.createSymbolicLink(
+                atPath: path(window, "Link"), withDestinationPath: path(window, "Alpha"))
+            let link = try folderEntry(path(window, "Link"), kind: "symlink_directory")
+            let folder = external([path(window, "Alpha")], kind: .directory)
+            let inside = external([try fileInAlpha(window, "inside.txt")])
+            for (session, refusal) in [(folder, DropRefusal.samePath), (inside, .alreadyInTarget)] {
+                #expect(await waitUntil { drags.contentTarget(session, entry: link) != nil })
+                let target = try #require(drags.contentTarget(session, entry: link))
+                #expect(target.path == path(window, "Alpha"))
+                #expect(
+                    drags.decide(session, target: target, offersMove: true, modifiers: [.command]).refusal == refusal)
+            }
             await window.close()
         }
 
@@ -477,6 +540,12 @@ extension ExplorerWindowlessTests {
             var ofAList = real
             ofAList.subview = .favorites
             for row in [favorite, location, link, ofAList] {
+                // A link takes the drop once it is known where it leads.
+                #expect(
+                    await waitUntil {
+                        _ = tab.dragDrop.sidebarDragUpdated(drag, row: row)
+                        return tab.sidebarController.dropStates[DiskPath(alpha)] != nil
+                    })
                 for _ in 0..<9 {
                     _ = tab.dragDrop.sidebarDragUpdated(drag, row: row)
                     #expect(tab.sidebarController.dropStates[DiskPath(alpha)] != nil)
@@ -501,10 +570,27 @@ extension ExplorerWindowlessTests {
             let real = try row("Alpha", window, in: tree)
             _ = tab.dragDrop.sidebarDragUpdated(drag, row: real)
             #expect(tab.sidebarController.dropStates == [DiskPath(alpha): .valid])
-            var refusing = real
-            refusing.item.isSymlink = true
-            #expect(tab.dragDrop.sidebarDragUpdated(drag, row: refusing) == [])
-            #expect(tab.sidebarController.dropStates == [DiskPath(alpha): .invalid])
+            // A link of the tree takes it into its original, and one that leads nowhere refuses it.
+            let linkPath = path(window, "Link")
+            let gone = path(window, "Gone")
+            try FileManager.default.createSymbolicLink(atPath: linkPath, withDestinationPath: alpha)
+            try FileManager.default.createSymbolicLink(atPath: gone, withDestinationPath: path(window, "Nowhere"))
+            var leading = real
+            leading.item.path = linkPath
+            leading.item.isSymlink = true
+            #expect(
+                await waitUntil {
+                    tab.dragDrop.sidebarDragUpdated(drag, row: leading) == .copy
+                        && tab.sidebarController.dropStates == [DiskPath(linkPath): .valid]
+                })
+            #expect(tab.dragDrop.sidebarTarget(leading, session: tab.dragDrop.session(for: drag))?.path == alpha)
+            var refusing = leading
+            refusing.item.path = gone
+            #expect(
+                await waitUntil {
+                    tab.dragDrop.sidebarDragUpdated(drag, row: refusing) == []
+                        && tab.sidebarController.dropStates == [DiskPath(gone): .invalid]
+                })
             tab.dragDrop.clearTargets()
             #expect(tab.sidebarController.dropStates.isEmpty)
 

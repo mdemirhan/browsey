@@ -510,7 +510,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   - **An alias is shown as Finder shows it**: its own size, tags and dates;
     the icon of its original's kind with the arrow macOS puts on a symbolic link (`IconSamples.aliasLink`), which is Finder's alias arrow at every size, so an alias of a file shows its type's icon and never a thumbnail, and an alias of a folder a plain folder with none of its original's tag color;
     an app's, a disk's or a special folder's alias shows that item's picture.
-    An alias of a folder is listed with the folders and opens as one, but nothing is pasted, made or rooted in it, and it isn't offered as a favorite: it is a file.
+    An alias of a folder is listed with the folders and opens as one, but nothing is pasted, made or rooted in it, and it isn't offered as a favorite: it is a file (a drop on it is the one exception, below).
     The Previews view shows the original, as Finder's gallery does;
     the Icons view and the lists keep its icon.
   - Where an alias leads is looked up away from the main thread, without mounting a disk or asking for a password, for the aliases of a listing and again for what is selected, so the menus offer what fits;
@@ -528,4 +528,10 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   - **Make Alias goes where Duplicate goes**: beside each item, never in the Trash, and for search results only from one folder at a time.
     It is named as Finder names one ("Report.pdf alias", then "Report.pdf alias 2").
     One Undo moves what one Make Alias made to the Trash.
-  - Left out for now: Fix Alias…, dropping items onto an alias of a folder, and making an alias by dragging with ⌥⌘.
+  - **A drop on an alias or a symbolic link of a folder goes into its original**, as Finder's does (the owner, 2026-12-08: a disk image's Applications link beside its app refused the app).
+    In the list, the grid, the tree and the favorites.
+    Where it leads is looked up once a drag, away from the main thread and without mounting anything, while the row shows nothing; it then takes or refuses the drop as its original would, on the original's disk for move or copy.
+    One listed as a folder's that no longer leads to one, or leads to a file or a package, shows invalid; one already broken when listed is a file, as any broken link is, and a drop there goes to the folder on screen.
+    Held on, it springs open the original; a drop selects nothing in the tree.
+    Replaced: every link and alias of a folder refusing drops, a favorite that is one showing the drop as taken and then refusing it.
+  - Left out for now: Fix Alias…, and making an alias by dragging with ⌥⌘.

@@ -94,6 +94,15 @@ final class TabDragDrop {
     private var refusedDropToastSequence: Int?
     /// What the disks have said about one drag's folders: asked again for each drag.
     private var disks: (session: DragSession, answers: DiskAnswers)?
+    /// Where the links and aliases of folders one drag has been over lead (nil: not to a folder), and those still
+    /// being looked up: asked again for each drag.
+    private var originals: (session: DragSession, found: [DiskPath: String?], asking: Set<DiskPath>)?
+    /// The folder a link or an alias leads to, as its disk spells it, or nil: one that leads nowhere, to a file or to
+    /// a package (injectable for tests).
+    static var lookUpOriginal: @Sendable (String) -> String? = { path in
+        guard let original = Links.originalItem(of: path), original.isFolder else { return nil }
+        return original.path
+    }
 
     init(tab: MainWindowController) {
         self.tab = tab
@@ -190,6 +199,7 @@ final class TabDragDrop {
         clearTargets()
         restoreSprings()
         disks = nil
+        originals = nil
         if Self.looksForDraggedAway(operation, over: over) {
             checkDraggedAway(paths, intoTrash: operation == .delete, after: DragTimings.draggedAwayChecksMs)
         }
@@ -310,19 +320,28 @@ final class TabDragDrop {
 
     // MARK: The content pane
 
-    /// The target of a drag over the content pane: a folder row (real folders take drops; an alias shows invalid),
-    /// search results' included, or the folder on screen, which takes a drag from another app, and the app's own once
-    /// it has sprung into it.
+    /// The target of a drag over the content pane: a folder row, search results' included, or the folder on screen,
+    /// which takes a drag from another app, and the app's own once it has sprung into it. A link or an alias of a
+    /// folder takes the drop into its original, as Finder's do (an Applications link beside an app on a disk image);
+    /// nil while where it leads is still being looked up, and one that leads nowhere shows invalid.
     func contentTarget(_ session: DragSession, entry: DirectoryEntry?) -> Target? {
         guard let pane = listPane else { return nil }
         let home = DiskPath.home.string
         let anotherList = fromTheOtherPane(session, into: pane)
         if let entry {
+            let isSelected = session.facts.sourcePaths.contains { samePath($0, entry.path) }
             let real = entry.kind == .directory && !entry.isSymlink
+            guard !real, entry.kind.isDirectoryKind else {
+                return Target(
+                    surface: .content, path: entry.path,
+                    supportsMove: real && !Paths.isInsideTrash(entry.path, homePath: home), isSelected: isSelected,
+                    isAnotherList: anotherList)
+            }
+            guard let original = original(session, of: entry.path) else { return nil }
             return Target(
-                surface: .content, path: entry.path,
-                supportsMove: real && !Paths.isInsideTrash(entry.path, homePath: home),
-                isSelected: session.facts.sourcePaths.contains { samePath($0, entry.path) }, isAnotherList: anotherList)
+                surface: .content, path: original ?? entry.path,
+                supportsMove: original.map { Self.takesDrops(link: entry.path, original: $0, homePath: home) } ?? false,
+                isSelected: isSelected, isAnotherList: anotherList)
         }
         // Search results have no background to drop on.
         guard pane.searchRootPath == nil else { return nil }
@@ -375,9 +394,10 @@ final class TabDragDrop {
             switch step {
             case .idle: content.setDropTarget(entry.path, state, background: nil)
             case .warning: content.setDropTarget(entry.path, .springing, background: nil)
-            case .open(let path):
+            case .open:
                 content.setDropTarget(nil, nil, background: nil)
-                springOpen(path, sequence: info.draggingSequenceNumber)
+                // A link or an alias opens its original.
+                springOpen(target.path, sequence: info.draggingSequenceNumber)
             }
         } else {
             spring.reset()
@@ -392,7 +412,7 @@ final class TabDragDrop {
     func canSpring(_ session: DragSession, into entry: DirectoryEntry, target: Target, refusal: DropRefusal?) -> Bool {
         guard let pane = listPane, pane.searchRootPath == nil, pane.viewer?.isDirty != true else { return false }
         return refusal == nil && target.supportsMove && !isBlocked && !samePath(entry.path, pane.folderPath)
-            && session.sourceSurface != .search
+            && !samePath(target.path, pane.folderPath) && session.sourceSurface != .search
     }
 
     /// Opens the folder a drag rests on in the tab, noting first where the tab was.
@@ -457,19 +477,30 @@ final class TabDragDrop {
 
     // MARK: The sidebar
 
-    /// The target of a drag over a sidebar row: a folder of the tree (not an alias), a favorite or a location (not
-    /// the Trash); nothing inside the Trash.
-    func sidebarTarget(_ row: SidebarRowState?) -> Target? {
+    /// The target of a drag over a sidebar row: a folder of the tree, a favorite or a location (not the Trash); nothing
+    /// inside the Trash. A link of the tree, or a favorite, takes the drop into its original (`contentTarget`), with
+    /// nothing selected after it when that is another folder; nil while where it leads is still being looked up.
+    func sidebarTarget(_ row: SidebarRowState?, session: DragSession? = nil) -> Target? {
         guard let row, let path = row.item.path, row.item.kind != .favoritesRoot, row.item.kind != .locationsRoot
         else { return nil }
         let home = DiskPath.home.string
         let trash = Paths.isInsideTrash(path, homePath: home)
         switch row.item.kind {
-        case .filesystem:
+        case .filesystem where row.item.isSymlink:
+            guard let session, let original = original(session, of: path) else { return nil }
             return Target(
-                surface: .tree, path: path, supportsMove: !row.item.isSymlink && !trash, selectsInTree: true)
+                surface: .tree, path: original ?? path,
+                supportsMove: original.map { Self.takesDrops(link: path, original: $0, homePath: home) } ?? false)
+        case .filesystem:
+            return Target(surface: .tree, path: path, supportsMove: !trash, selectsInTree: true)
         case .favorite:
-            return Target(surface: .favorite, path: path, supportsMove: !trash, selectsInTree: true)
+            // A favorite may be a link too: its original takes the drop, and the tree selects it only when it is the
+            // favorite's own folder.
+            guard let session, let original = original(session, of: path) else { return nil }
+            return Target(
+                surface: .favorite, path: original ?? path,
+                supportsMove: original.map { Self.takesDrops(link: path, original: $0, homePath: home) } ?? false,
+                selectsInTree: original.map { samePath($0, path) } ?? false)
         default:
             return Target(surface: .favorite, path: path, supportsMove: !trash)
         }
@@ -479,7 +510,7 @@ final class TabDragDrop {
         guard let tab else { return [] }
         noteDragOver()
         let session = session(for: info)
-        let target = sidebarTarget(row)
+        let target = sidebarTarget(row, session: session)
         guard let session, let target, let path = row?.item.path else {
             tab.sidebarController.dropStates = [:]
             cancelHoverExpand()
@@ -499,7 +530,39 @@ final class TabDragDrop {
     }
 
     func sidebarPerformDrop(_ info: any NSDraggingInfo, row: SidebarRowState) -> Bool {
-        drop(info, session: session(for: info), target: sidebarTarget(row))
+        let session = session(for: info)
+        return drop(info, session: session, target: sidebarTarget(row, session: session))
+    }
+
+    // MARK: Links and aliases of folders
+
+    /// Whether a link or an alias of a folder takes a drop into `original`: neither it nor its original is in the
+    /// Trash.
+    static func takesDrops(link: String, original: String, homePath: String) -> Bool {
+        !Paths.isInsideTrash(link, homePath: homePath) && !Paths.isInsideTrash(original, homePath: homePath)
+    }
+
+    /// The folder the link or alias at `path` leads to for this drag (`.some(nil)`: none), or nil while it is looked
+    /// up, away from the main thread and without mounting anything; drag-overs keep coming, and the next one has it.
+    private func original(_ session: DragSession, of path: String) -> String?? {
+        if originals?.session !== session { originals = (session, [:], []) }
+        let key = DiskPath(path)
+        if let found = originals?.found[key] { return found }
+        guard originals?.asking.insert(key).inserted == true else { return nil }
+        let lookUp = Self.lookUpOriginal
+        Task { [weak self] in
+            let found = await BlockingWork.run { lookUp(path) }
+            guard let self, self.originals?.session === session else { return }
+            self.originals?.asking.remove(key)
+            self.originals?.found[key] = .some(found)
+        }
+        return nil
+    }
+
+    /// Looks up where the link or alias at `path` leads now, on this thread, for a drop with no drag-overs before it.
+    func knowOriginal(_ session: DragSession, of path: String) {
+        if originals?.session !== session { originals = (session, [:], []) }
+        originals?.found[DiskPath(path)] = .some(Self.lookUpOriginal(path))
     }
 
     /// A folder of the tree held under a valid drag for 700 ms expands; another row starts the wait again.
@@ -605,6 +668,7 @@ final class TabDragDrop {
         // The drag ends with its drop: the drop keeps its own hold on what the disks have said, and are still to say.
         let answers = session.map(diskAnswers)
         disks = nil
+        originals = nil
         let decision = decide(
             session, target: target, offersMove: offersMove, modifiers: modifiers, answers: answers)
         if decision.refusal == .blocked, session?.sourceSurface == .external { tellDropRefused(sequence: sequence) }
@@ -714,10 +778,10 @@ final class TabDragDrop {
     }
 
     /// A copy or move to the target through the paste's flow, with the tree's target selected after it. The destination
-    /// is checked first: only a real folder takes a drop, so a favorite that links to one refuses it (an accepted risk:
-    /// the drop showed as taken). `sidecars`: those the pane the app's own drag came from folds into its pictures,
-    /// taken with them (a move copies one a picture left behind shares); nil when that pane is gone, the window then
-    /// asking its own panes (`carriesSidecars`).
+    /// is checked first: only a real folder takes a drop (a link's or an alias's original, for one of a row or a
+    /// favorite). `sidecars`: those the pane the app's own drag came from folds into its pictures, taken with them (a
+    /// move copies one a picture left behind shares); nil when that pane is gone, the window then asking its own panes
+    /// (`carriesSidecars`).
     private func start(
         _ session: DragSession, target: Target, operation: DropOperation, carriesSidecars: Bool,
         sidecars: DraggedSidecars? = nil

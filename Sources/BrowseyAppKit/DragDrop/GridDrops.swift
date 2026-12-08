@@ -42,12 +42,11 @@ extension ItemGridPane {
 
     // MARK: Drag in
 
-    /// The folder item under the drag, or nil for the folder on screen (a file or empty space).
+    /// The folder item under the drag, a link or an alias of one included, or nil for the folder on screen (a file or
+    /// empty space).
     func dropEntry(_ info: any NSDraggingInfo) -> DirectoryEntry? {
         let point = collection.convert(info.draggingLocation, from: nil)
-        guard let entry = entry(at: point), entry.kind == .directory || entry.kind == .symlinkDirectory else {
-            return nil
-        }
+        guard let entry = entry(at: point), entry.kind.isDirectoryKind else { return nil }
         return entry
     }
 }

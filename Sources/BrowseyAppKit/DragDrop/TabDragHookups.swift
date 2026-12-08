@@ -122,7 +122,9 @@ extension SidebarViewController {
         func automationDrop(_ paths: [String], entry: DirectoryEntry?, allowed: NSDragOperation) -> Bool {
             let session = automationSession(paths)
             defer { finishAutomationDrag() }
-            let folder = entry.flatMap { $0.kind == .directory || $0.kind == .symlinkDirectory ? $0 : nil }
+            let folder = entry.flatMap { $0.kind.isDirectoryKind ? $0 : nil }
+            // A link's or an alias's original is looked up at once: an automated drop has no drag-overs to wait on.
+            if let session, let link = folder, link.kind != .directory { knowOriginal(session, of: link.path) }
             let target = session.flatMap { contentTarget($0, entry: folder) }
             return drop(
                 session: session, target: target, offersMove: true, modifiers: automationModifiers(allowed),

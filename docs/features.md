@@ -181,7 +181,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Create missing destinations on the fly**: typing a nonexistent path in *Move To* or *Extract To* creates the folder after a second Return, undone separately from the move.
 - **New File and Templates**: create an empty text file or start from any file in your Templates folder (right-click a file and choose *Save as Template*, or open File ▸ New File ▸ Open Templates Folder);
   the new file opens inline for naming.
-- **Drag and drop** inside Browsey and with Finder or other apps in both directions, following Finder's rules: `⌥` copies, `⌘` moves, and hovering over a folder springs it open.
+- **Drag and drop** inside Browsey and with Finder or other apps in both directions, following Finder's rules: `⌥` copies, `⌘` moves, and hovering over a folder springs it open. Dropping on an alias or a symbolic link of a folder puts the items in its original, such as the Applications link beside an app on a disk image.
 
 ## Renaming
 
