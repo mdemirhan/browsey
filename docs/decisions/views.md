@@ -882,6 +882,8 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
       Edit in Text Editor opens it in the app that edits it.
     - **A movie or a sound plays in the pane, with AVKit's player**, paused as it opens: Space plays and pauses, and ⌥→ and ⌥← go five seconds forward and back.
       It stops when the viewer shows another file or leaves the window, so nothing plays out of sight.
+      Muted with its controls, the next movie or sound opens muted too, past pictures between them, and sound turned back on carries the same way (the owner, 2026-12-08: a camera's clips were unmuted one after another).
+      Leaving the Viewer forgets it (the pane keeps its viewer for its next Viewer view, so putting it away unmutes it), so it is no setting; before, each file opened with sound.
       A kind the system can't play (an AVI, an MKV) is Quick Look's.
       Before, Quick Look's player, whose place in the file can't be read, played it.
     - **Space is the file's while it has the keyboard**: it scrolls a PDF, a document or a picture and plays a movie, never the selection's Open in Viewer or Quick Look, which it opened before for a viewer without text.

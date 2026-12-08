@@ -1251,6 +1251,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         barsHidden = false
         header.isHidden = false
         showMessage(.noFiles)
+        mediaViewIfMade?.putAway()
         refreshChrome()
         lastStatus = nil
     }

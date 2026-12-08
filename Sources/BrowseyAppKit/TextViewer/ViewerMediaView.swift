@@ -4,10 +4,13 @@ import AppKit
 
 /// A movie or a sound the viewer plays itself, with the system's player and its controls: it opens paused, Space plays
 /// and pauses, and ⌥→ and ⌥← go forward and back five seconds. It stops when it shows another file or leaves the window,
-/// so nothing plays out of sight.
+/// so nothing plays out of sight. Muted, it stays muted from one file to the next until the Viewer is put away.
 final class ViewerMediaView: AVPlayerView {
     /// How far → and ← move.
     static let seekStep: Double = 5
+    /// Whether the last player was muted, by its controls: the next file's starts so, as one loud clip muted means
+    /// the camera's next ones are too.
+    private var keepsMuted = false
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -18,10 +21,18 @@ final class ViewerMediaView: AVPlayerView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    /// Plays `url` from its start, paused; nil stops what played.
+    /// Plays `url` from its start, paused, muted if the last file was; nil stops what played.
     func show(_ url: URL?) {
+        if let player { keepsMuted = player.isMuted }
         player?.pause()
         player = url.map { AVPlayer(url: $0) }
+        player?.isMuted = keepsMuted
+    }
+
+    /// The Viewer was left: nothing plays, and the next Viewer's first file opens with sound.
+    func putAway() {
+        show(nil)
+        keepsMuted = false
     }
 
     var isPlaying: Bool { (player?.rate ?? 0) != 0 }
