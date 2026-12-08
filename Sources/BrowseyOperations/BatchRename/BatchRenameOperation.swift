@@ -127,7 +127,10 @@ extension WriteCoordinator {
         let disk = fileSystem.disk
         let copiesMade =
             copies.isEmpty
-            ? [] : await LocalOperations.onDisk { LocalOperations.copyFiles(copies, disk, signal: signal) }
+            ? []
+            : await LocalOperations.onDisk {
+                LocalOperations.copyFiles(copies, disk, signal: signal, journal: journal)
+            }
         var run: BatchRenameRun
         do {
             run = try await LocalOperations.onDisk {

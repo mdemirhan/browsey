@@ -59,6 +59,7 @@ extension WriteCoordinator {
             return PreparedFolderWithSelection(folderPath: folderPath, itemPaths: items, copies: copies)
         } then: { prepared, reservation in
             let fileSystem = self.fileSystem
+            let journal = self.options.writeJournal
             // As for New Folder: undoing it puts the folder in the Trash.
             let undoable: @MainActor () -> Bool = { [weak self] in
                 self?.canBeTrashed(in: NodePath.dirname(prepared.folderPath)) ?? false
@@ -66,14 +67,15 @@ extension WriteCoordinator {
             return try queueLocalWriteOperation(
                 action: .newFolderWithSelection, window: window, reservation: reservation
             ) { local in
-                await Self.executeNewFolderWithSelection(prepared, local, fileSystem, undoable: undoable)
+                await Self.executeNewFolderWithSelection(
+                    prepared, local, fileSystem, journal: journal, undoable: undoable)
             }
         }
     }
 
     static func executeNewFolderWithSelection(
         _ prepared: PreparedFolderWithSelection, _ operation: LocalWriteOperation,
-        _ fileSystem: any LocalWriteFileSystem, undoable: @MainActor () -> Bool
+        _ fileSystem: any LocalWriteFileSystem, journal: (any WriteJournal)?, undoable: @MainActor () -> Bool
     ) async {
         let folderPath = prepared.folderPath
         let paths = prepared.itemPaths
@@ -188,7 +190,9 @@ extension WriteCoordinator {
                 (source: $0.path, destination: NodePath.join(folderPath, NodePath.basename($0.path)))
             }
             let signal = operation.signal
-            let made = await LocalOperations.onDisk { LocalOperations.copyFiles(copies, fileSystem, signal: signal) }
+            let made = await LocalOperations.onDisk {
+                LocalOperations.copyFiles(copies, fileSystem, signal: signal, journal: journal)
+            }
             for copy in made {
                 items.append(copy.item)
                 if let step = copy.step {

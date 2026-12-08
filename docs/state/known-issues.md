@@ -139,6 +139,8 @@ not fixed yet.
   Both need a power cut in a given moment.
 - **A crash can leave a partial file under 32 MB behind**: smaller files aren't journaled.
   Fixing it needs a measured cost of journaling them.
+  The same holds for the copy of a shared sidecar a rename or New Folder with Selection makes, built under a hidden name and renamed to its own once whole: a crash in between leaves the few kilobytes hidden.
+  Measured (2026-12-08, a 4 KB sidecar with a tag): the copy takes about 0.2 ms, and the journal's two unflushed writes for it 0.28 ms more, so journaling every such copy would more than double the time of a rename that makes hundreds.
 - **Quit can still wait on a share reached through a link** (2026-12-08).
   The facts kept of pictures are written at quit without a look at a share's volume, which waits on a share that stopped answering; whether a folder is on a share comes from the mount table, by the path as it is spelled (`PreviewFactsDiskStore.keeps`).
   A folder opened through a link to a share (`~/NAS` pointing at `/Volumes/NAS`) is taken for one of this Mac's, and is looked at.
