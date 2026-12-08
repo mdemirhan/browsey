@@ -22,6 +22,11 @@ Files copied in Finder or another app are taken in only where macOS lets Browsey
 On a macOS that asks first, or where Browsey isn't allowed, they are left as copied text is: Browsey's list stays and ⌘V pastes it, and Browsey's own copies still go out to other apps.
 Showing such files on the clipboard button before they are read, and reading them only on Paste, the Adds or the list, waits until such a macOS can be tried ("The system's clipboard keeps in step with the app's" in [decisions/file-operations.md](../decisions/file-operations.md)).
 
+On such a macOS, Paste as File's menus could bring its question with nothing done in Browsey that reads the clipboard.
+When a picture was copied with text beside it (a browser's Copy Image, a copy from a document), the text is read to tell which of the two ⇧⌘V would write, and so how the menus name it, the first time after the copy that each tab works out which commands can run: its toolbar, its menu bar and its keys do so whenever its window changes, not only when a menu opens.
+Files, text alone and a picture alone are told from the kinds on the clipboard, unread.
+Found in a review (2026-12-08) and left as it is for now, as macOS 27.2.1 never asks ("macOS may ask before Browsey reads" in [records/system-clipboard.md](../records/system-clipboard.md)).
+
 ## Paste as File and Copy Contents
 
 Paste as File leaves two things for later:

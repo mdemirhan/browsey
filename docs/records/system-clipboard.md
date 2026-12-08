@@ -164,6 +164,7 @@ Apple announced in 2025 that macOS would ask before an app reads the clipboard w
 **On macOS 27.2.1 it doesn't ask** (measured 2026-12-07 with a small app made for the test, never run before on that Mac): the system says the app is always allowed (`accessBehavior` is `.alwaysAllow`), and reading the files' kinds, the items and the text itself on launch, with no paste, showed no question.
 The developer switch (`EnablePasteboardPrivacyDeveloperPreview`) no longer changes that.
 Apple may still turn it on in a later macOS, or give people a setting for it, so the design keeps to this: Browsey never causes the question unless you did something that reads the clipboard.
+One read doesn't keep to it yet: Paste as File's menus reading the text beside a picture (below, under "What is built").
 The system tells Browsey which case it is in (`accessBehavior`), so the same code is right in both.
 
 What Apple says brings the question, if it is on: reading the clipboard's contents in code.
@@ -175,7 +176,10 @@ So each read outside a paste could ask again, every time, and the design keeps t
 **What is built** (the owner, 2026-12-08: the safe fallback now, the rest once such a macOS can be tried):
 
 - **Looking never asks.**
-  The change count and the kinds of things on the clipboard (files, text, a picture) are read without the system asking; Paste as File's menus already work this way.
+  The change count and the kinds of things on the clipboard (files, text, a picture) are read without the system asking.
+  Paste as File's menus work this way for files, text alone and a picture alone, but not yet for **a picture with text beside it** (a browser's Copy Image, which puts the picture's address beside it, or a copy from a document, which carries a picture of it): the text itself is read (`SystemClipboard.choice`), as it decides which of the two ⇧⌘V would write (an address alone or blank space leaves it the picture's; other text wins), and so whether the menus say "Paste Image as File" or "Paste Text as File".
+  It is read once for each copy in each tab, the first time after the copy that the tab works out which commands can run, which its toolbar, its menu bar and its keys do whenever its window changes (a selection, a folder opened, a tab coming to the front), not only when a menu opens (while a text field has the keyboard they leave it unread; a right-click menu reads it as it opens).
+  Where macOS would ask, it reads all the same, so the question could come before anything was done in Browsey that reads the clipboard: [known-issues.md](../state/known-issues.md).
 - **Files another app copied are read only where the system lets Browsey read without asking** (`accessBehavior` is `.alwaysAllow`, as on macOS 27.2.1).
   Where it would ask, or refuses, they are left as copied text is: Browsey's list stays, so the button still shows what ⌘V pastes, and the list says it pastes in Browsey only.
   Going out works either way: writing to the clipboard needs no permission.
