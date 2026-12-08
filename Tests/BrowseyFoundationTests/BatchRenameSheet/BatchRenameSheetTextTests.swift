@@ -34,7 +34,6 @@ import Testing
         #expect(BatchRenameSheetText.title(count: 1_234) == "Rename 1,234 Items")
         #expect(BatchRenameSheetText.renameButton(renameCount: 2, canRename: true) == "Rename 2 Items")
         #expect(BatchRenameSheetText.renameButton(renameCount: 2, canRename: false) == "Rename")
-        #expect(BatchRenameSheetText.moreRows(1_005) == "and 1,005 more")
     }
 
     @Test func theSummaryKeepsItsOrderOfPrecedence() {

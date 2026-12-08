@@ -5,7 +5,7 @@ What was planned, what was built and where it is, and what was learned, so a lat
 
 ## Where the work is
 
-Branch `claude/apple-intelligence-parked`, commit `a3e62231`, on top of `27bf59ac`.
+Branch `claude/apple-intelligence-parked`, commit `a3e62231`, on top of `27bf59ac`, in the repository the app had before its rename: this one's history was written again (2026-12-06) and holds neither commit.
 It builds;
 its tests were not run after the parser's last rewrite, and `DescriptionParserTests` still expect the parser's earlier behavior.
 It is not to be landed as it is.
@@ -19,9 +19,7 @@ It holds:
   the "Use Apple Intelligence" switch in Settings → General;
   Help, `features.md` and `privacy.md`.
 - **Tests**: `DescribedSearchTests`, `DescriptionParserTests`, `DescribedSearchArgsTests`, `DescribedSearchJudgeTests`, `DescribedSearchSessionTests` (with a stand-in for the model) and `DescribedSearchModelTests` (the real model, with `BROWSEY_MODEL_TESTS=1`).
-- **The Rename sheet's preview listing every item**, not only the first 1,000: `BatchRenamePreviewView` measures a row's height once for each note, not each row (50,000 rows laid out in about 25 ms in a debug build), with its tests and the decision's wording.
-  The owner asked for it (2026-11-24);
-  it was set aside with the rest so search is the only work under way.
+- **The Rename sheet's preview listing every item** was carried with it, and has since landed on its own (2026-12-08, "The Rename sheet's preview lists every item" in [decisions/names-and-search.md](../decisions/names-and-search.md)): only the rest is parked.
 
 The search-conditions plan takes the condition model and the per-item reads from it;
 what is about descriptions and the model stays parked.

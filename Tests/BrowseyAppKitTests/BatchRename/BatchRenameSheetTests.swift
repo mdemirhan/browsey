@@ -2,6 +2,7 @@
 import AppKit
 import BrowseyFoundation
 import BrowseyOperations
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -380,12 +381,42 @@ extension ExplorerWindowlessTests {
             oneDisk.close()
         }
 
-        @Test func listsAtMostAThousandRowsAndSaysHowManyMoreThereAre() async throws {
+        @Test func listsARowForEveryItemHoweverMany() async throws {
             let many = (0..<1_005).map { target("f\($0).txt") }
             let fixture = await Fixture(many)
-            #expect(fixture.sheet.preview.rows.count == 1_001)
-            #expect(fixture.rows.last == "and 5 more")
+            #expect(fixture.sheet.preview.rows.count == 1_005)
+            #expect(fixture.sheet.preview.table.numberOfRows == 1_005)
+            #expect(fixture.rows.last == "f1004.txtNo change")
             fixture.close()
+        }
+
+        // A row's height is measured once for each note it can carry, not once for each row, so fifty thousand rows
+        // with notes are laid out at once.
+        @Test func laysOutFiftyThousandRowsWithNotesQuickly() throws {
+            func note(number: Int?, hidden: Bool) throws -> BatchRenameSheetText.RowNote {
+                try #require(
+                    BatchRenameSheetText.describeRow(
+                        .rename(
+                            name: "Lisbon.HEIC", segments: [], addedNumber: number, numberedForItemInBatch: false,
+                            usedCreatedForTaken: false, becomesHidden: hidden)))
+            }
+            let taken = try note(number: 2, hidden: false)
+            let hidden = try note(number: nil, hidden: true)
+            let rows = (0..<50_000).map { index in
+                BatchRenamePreviewRow(
+                    path: "/trip/IMG_\(index).HEIC", oldName: "IMG_\(index).HEIC", newName: "Lisbon \(index).HEIC",
+                    note: index % 3 == 0 ? taken : index % 3 == 1 ? hidden : nil)
+            }
+            let preview = BatchRenamePreviewView(frame: NSRect(x: 0, y: 0, width: 700, height: 260))
+            let (_, seconds) = CPUTime.measureThread {
+                preview.setRows(rows)
+                preview.layoutSubtreeIfNeeded()
+            }
+            #expect(preview.table.numberOfRows == 50_000)
+            let heights = preview.rowHeights(width: 700)
+            #expect(heights[0] > heights[2])
+            #expect(heights[0] == heights[3])
+            #expect(seconds < 2, "took \(seconds) s of CPU time")
         }
 
         @Test func closesOnEscapeAndOnCancel() async throws {

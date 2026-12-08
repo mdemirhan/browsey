@@ -315,6 +315,9 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     past either the sheet says the pattern takes too long and renames nothing.
     The sheet matches every name again at each change, so 200 names at 36 ms each held it 7 s at every key;
     ordinary patterns measured at most 1.8 µs a character over 50,000 names.
+- **The Rename sheet's preview lists every item** (the owner, 2026-11-24, built 2026-12-08), however many, so every new name, and every clash, can be found before anything is renamed.
+  A row's height is measured once for each note it can carry, not for each row (`BatchRenamePreviewView.rowHeights`), and the list is told of the heights only when they were measured again: 50,000 rows are laid out in a fraction of a second (`laysOutFiftyThousandRowsWithNotesQuickly` keeps it under 2 s of CPU time).
+  Replaced 1,000 rows followed by "and N more", which came with the first version with no reason written; the counts under the list always covered every item.
 
 ## Go To, Move To and Extract To
 

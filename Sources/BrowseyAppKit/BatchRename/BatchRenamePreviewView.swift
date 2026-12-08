@@ -1,15 +1,8 @@
 import AppKit
 import BrowseyFoundation
 
-/// One row of the preview, as it is drawn.
+/// One row of the preview, as it is drawn: one for each item and each sidecar shown, however many there are.
 struct BatchRenamePreviewRow: Equatable {
-    enum Kind: Equatable {
-        case item
-        /// "and N more", after the last row drawn.
-        case more(String)
-    }
-
-    var kind: Kind
     var path = ""
     var oldName = ""
     var isFolder = false
@@ -23,40 +16,31 @@ struct BatchRenamePreviewRow: Equatable {
 
     /// The row's words as shown, without what is there only for screen readers ("IMG_1.jpgx1.jpg").
     var shownText: String {
-        switch kind {
-        case .more(let text): return text
-        case .item:
-            return oldName + (newName ?? BatchRenameSheetText.noChange) + (note?.text ?? "")
-        }
+        oldName + (newName ?? BatchRenameSheetText.noChange) + (note?.text ?? "")
     }
 
     /// What a screen reader reads of it.
     var accessibilityText: String {
-        switch kind {
-        case .more(let text): return text
-        case .item:
-            var text = oldName + BatchRenameSheetText.becomes + (newName ?? BatchRenameSheetText.noChange)
-            if tone == .skipped { text += BatchRenameSheetText.notRenamed }
-            if let note { text += " " + note.text }
-            return text
-        }
+        var text = oldName + BatchRenameSheetText.becomes + (newName ?? BatchRenameSheetText.noChange)
+        if tone == .skipped { text += BatchRenameSheetText.notRenamed }
+        if let note { text += " " + note.text }
+        return text
     }
 
-    /// The rows for `targets` and the plan: at most 1,000 items, each picture's sidecars under it as `sidecarNames`
-    /// says they go, then "and N more".
+    /// The rows for `targets` and the plan: every item, each picture's sidecars under it as `sidecarNames` says they
+    /// go.
     static func rows(
         targets: [BatchRenameTarget], plan: BatchRenamePlan,
         sidecarNames: (Int) -> [BatchRenameSidecarName] = { _ in [] }
     ) -> [BatchRenamePreviewRow] {
-        let limit = BatchRenameSheetText.previewRowLimit
         var rows: [BatchRenamePreviewRow] = []
-        for (index, target) in targets.prefix(limit).enumerated() {
+        for (index, target) in targets.enumerated() {
             let item = plan.items.indices.contains(index) ? plan.items[index] : .unchanged
             let new = BatchRenameSheetText.newName(item)
             let taken = plan.takenSidecars[index] ?? []
             rows.append(
                 BatchRenamePreviewRow(
-                    kind: .item, path: target.path, oldName: target.name, isFolder: target.isFolder,
+                    path: target.path, oldName: target.name, isFolder: target.isFolder,
                     newName: new?.name, segments: new?.segments ?? [], tone: BatchRenameSheetText.rowTone(item),
                     note: taken.isEmpty
                         ? BatchRenameSheetText.describeRow(item) : BatchRenameSheetText.describeSidecarHeld(item)))
@@ -66,7 +50,7 @@ struct BatchRenamePreviewRow: Equatable {
                 let outcome = names.indices.contains(place) ? names[place] : .keeps
                 // Shown under another picture of it.
                 if outcome == .withAnother { continue }
-                var row = BatchRenamePreviewRow(kind: .item, path: sidecar.path, oldName: sidecar.name, isSidecar: true)
+                var row = BatchRenamePreviewRow(path: sidecar.path, oldName: sidecar.name, isSidecar: true)
                 switch outcome {
                 case .renamed(let name):
                     row.newName = name
@@ -86,9 +70,6 @@ struct BatchRenamePreviewRow: Equatable {
                 }
                 rows.append(row)
             }
-        }
-        if targets.count > limit {
-            rows.append(BatchRenamePreviewRow(kind: .more(BatchRenameSheetText.moreRows(targets.count - limit))))
         }
         return rows
     }
@@ -132,7 +113,10 @@ final class BatchRenamePreviewView: NSView, ThemeApplying, NSTableViewDataSource
     private(set) var rows: [BatchRenamePreviewRow] = []
     private var theme = AppearanceModel.shared.theme
     private var heights: [CGFloat] = []
+    private var heightsTotal: CGFloat = 0
     private var heightsWidth: CGFloat = -1
+    /// The table has been told of `heights`; false once they are measured again.
+    private var heightsNoted = true
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -180,21 +164,33 @@ final class BatchRenamePreviewView: NSView, ThemeApplying, NSTableViewDataSource
         needsLayout = true
     }
 
-    /// The rows' heights at the list's width: 26, or taller for a note under the new name.
+    /// The rows' heights at the list's width: 26, or taller for a note under the new name. A row's height depends only
+    /// on its note, and the notes are a handful of sentences said again and again, so each is measured once: tens of
+    /// thousands of rows cost no more than a few.
     func rowHeights(width: CGFloat) -> [CGFloat] {
         if width == heightsWidth { return heights }
         let columns = BatchRenameSheetLayout.Preview.columns(width: Double(width))
         let newWidth = CGFloat(columns[3].width)
-        heights = rows.map { BatchRenameRowCell.height(of: $0, newNameWidth: newWidth) }
+        let plain = BatchRenameRowCell.height(of: BatchRenamePreviewRow(), newNameWidth: newWidth)
+        var byNote: [BatchRenameSheetText.RowNote: CGFloat] = [:]
+        heights = rows.map { row in
+            guard let note = row.note else { return plain }
+            if let known = byNote[note] { return known }
+            let height = BatchRenameRowCell.height(of: row, newNameWidth: newWidth)
+            byNote[note] = height
+            return height
+        }
+        heightsTotal = heights.reduce(0, +)
         heightsWidth = width
+        heightsNoted = false
         return heights
     }
 
     /// The height it takes at `width`: the header and the rows, the list at most 8 rows of 28.
     func naturalHeight(width: CGFloat) -> CGFloat {
         let layout = BatchRenameSheetLayout.Preview.self
-        let total = rowHeights(width: width).reduce(0, +)
-        return CGFloat(layout.headHeight) + min(total, CGFloat(layout.maxRowsHeight))
+        _ = rowHeights(width: width)
+        return CGFloat(layout.headHeight) + min(heightsTotal, CGFloat(layout.maxRowsHeight))
     }
 
     override func layout() {
@@ -203,9 +199,13 @@ final class BatchRenamePreviewView: NSView, ThemeApplying, NSTableViewDataSource
         head.frame = NSRect(x: 0, y: 0, width: bounds.width, height: headHeight)
         scroll.frame = NSRect(x: 0, y: headHeight, width: bounds.width, height: max(0, bounds.height - headHeight))
         table.tableColumns.first?.width = bounds.width
-        let total = rowHeights(width: bounds.width).reduce(0, +)
-        table.frame = NSRect(x: 0, y: 0, width: bounds.width, height: total)
-        table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<rows.count))
+        _ = rowHeights(width: bounds.width)
+        table.frame = NSRect(x: 0, y: 0, width: bounds.width, height: heightsTotal)
+        // Told only when the heights were measured again (new rows, a new width), not at every layout of the sheet.
+        if !heightsNoted {
+            table.noteHeightOfRows(withIndexesChanged: IndexSet(integersIn: 0..<rows.count))
+            heightsNoted = true
+        }
     }
 
     func applyTheme(_ theme: Theme) {
@@ -357,23 +357,21 @@ final class BatchRenameRowBackground: NSTableRowView {
 }
 
 /// A row: the glyph, the old name, the arrow, and the new name with the changed parts marked and the row's note under
-/// it; or "and N more".
+/// it. A sidecar's row has no glyph and its name set in.
 @MainActor
 final class BatchRenameRowCell: NSTableCellView {
     let glyph = BatchRenameGlyphView(.file, identifier: "batchRename.glyph")
     let oldLabel = ThemedText(wrapping: false) { _ in NSAttributedString() }
     let arrow = BatchRenameGlyphView(.arrow, identifier: "batchRename.arrow")
     let newColumn = BatchRenameNewNameView()
-    let moreLabel = ThemedText(wrapping: false) { _ in NSAttributedString() }
-    private(set) var row = BatchRenamePreviewRow(kind: .item)
+    private(set) var row = BatchRenamePreviewRow()
 
     init() {
         super.init(frame: .zero)
         setAccessibilityIdentifier("batchRename.row")
         oldLabel.setAccessibilityIdentifier("batchRename.old")
         oldLabel.lineBreakMode = .byTruncatingTail
-        moreLabel.setAccessibilityIdentifier("batchRename.more")
-        for view in [glyph, oldLabel, arrow, newColumn, moreLabel] as [NSView] { addSubview(view) }
+        for view in [glyph, oldLabel, arrow, newColumn] as [NSView] { addSubview(view) }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -386,9 +384,6 @@ final class BatchRenameRowCell: NSTableCellView {
     static func height(of row: BatchRenamePreviewRow, newNameWidth: CGFloat) -> CGFloat {
         let layout = BatchRenameSheetLayout.Preview.self
         let padding = CGFloat(2 * layout.rowPaddingVertical)
-        guard case .item = row.kind else {
-            return max(CGFloat(layout.rowMinHeight), nameLine + padding)
-        }
         let content = max(
             CGFloat(layout.glyphSize), CGFloat(layout.arrowSize),
             BatchRenameNewNameView.height(
@@ -400,24 +395,13 @@ final class BatchRenameRowCell: NSTableCellView {
         self.row = row
         toolTip = row.path.isEmpty ? nil : row.path
         setAccessibilityLabel(row.accessibilityText)
-        switch row.kind {
-        case .more(let text):
-            for view in [glyph, oldLabel, arrow, newColumn] as [NSView] { view.isHidden = true }
-            moreLabel.isHidden = false
-            moreLabel.content = {
-                batchRenameStyle(BatchRenameSheetLayout.Fonts.body, { $0.palette.textSecondary }).string(text, $0)
-            }
-        case .item:
-            for view in [glyph, oldLabel, arrow, newColumn] as [NSView] { view.isHidden = false }
-            moreLabel.isHidden = true
-            glyph.isHidden = row.isSidecar
-            glyph.kind = row.isFolder ? .folder : .file
-            oldLabel.content = { [name = row.oldName] theme in
-                batchRenameStyle(BatchRenameSheetLayout.Fonts.body, { $0.palette.textSecondary }).string(name, theme)
-            }
-            oldLabel.toolTip = row.oldName
-            newColumn.show(row)
+        glyph.isHidden = row.isSidecar
+        glyph.kind = row.isFolder ? .folder : .file
+        oldLabel.content = { [name = row.oldName] theme in
+            batchRenameStyle(BatchRenameSheetLayout.Fonts.body, { $0.palette.textSecondary }).string(name, theme)
         }
+        oldLabel.toolTip = row.oldName
+        newColumn.show(row)
         needsLayout = true
     }
 
@@ -425,13 +409,6 @@ final class BatchRenameRowCell: NSTableCellView {
         super.layout()
         let layout = BatchRenameSheetLayout.Preview.self
         let columns = layout.columns(width: Double(bounds.width))
-        let padding = CGFloat(layout.rowPaddingVertical)
-        if case .more = row.kind {
-            moreLabel.frame = NSRect(
-                x: CGFloat(layout.paddingHorizontal), y: padding,
-                width: max(0, bounds.width - CGFloat(2 * layout.paddingHorizontal)), height: Self.nameLine)
-            return
-        }
         func centered(_ height: CGFloat) -> CGFloat { ((bounds.height - height) / 2).rounded() }
         let glyphSize = CGFloat(layout.glyphSize)
         glyph.frame = NSRect(x: CGFloat(columns[0].x), y: centered(glyphSize), width: glyphSize, height: glyphSize)
@@ -455,7 +432,7 @@ final class BatchRenameNewNameView: NSView, TextStyleSource {
     let nameLabel = ThemedText(wrapping: false) { _ in NSAttributedString() }
     let noteLabel = ThemedText(wrapping: true) { _ in NSAttributedString() }
     private(set) var marks: [BatchRenameMarkView] = []
-    private var row = BatchRenamePreviewRow(kind: .item)
+    private var row = BatchRenamePreviewRow()
 
     override init(frame: NSRect) {
         super.init(frame: frame)

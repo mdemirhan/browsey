@@ -1,11 +1,9 @@
-// The Rename sheet's fixed text: the preview's row limit, the example date, the modes, the date tokens, the
-// pop-ups' choices, the note under each row and the footer's line.
+// The Rename sheet's fixed text: the example date, the modes, the date tokens, the pop-ups' choices, the note under
+// each row and the footer's line.
 import Foundation
 
 /// What the Rename sheet for several items says: its title, its choices, each row's note and the footer's summary.
 public enum BatchRenameSheetText {
-    /// Rows drawn in the preview; the counts below it always cover every item.
-    public static let previewRowLimit = 1_000
     /// The date the example under the date options is written for.
     public static let exampleDate: LocalDateTime = "2026-05-14T18:02:11"
 
@@ -26,11 +24,6 @@ public enum BatchRenameSheetText {
     public static func renameButton(renameCount: Int, canRename: Bool) -> String {
         guard renameCount > 0, canRename else { return "Rename" }
         return "Rename \(FormatLocale.count(renameCount)) \(renameCount == 1 ? "Item" : "Items")"
-    }
-
-    /// The line under the last row drawn: "and 5 more".
-    public static func moreRows(_ count: Int) -> String {
-        "and \(FormatLocale.count(count)) more"
     }
 
     // MARK: Choices
@@ -126,11 +119,11 @@ public enum BatchRenameSheetText {
     // MARK: Rows
 
     /// How a row's note is drawn.
-    public enum NoteTone: String, Equatable, Sendable {
+    public enum NoteTone: String, Hashable, Sendable {
         case danger, muted, warning
     }
 
-    public struct RowNote: Equatable, Sendable {
+    public struct RowNote: Hashable, Sendable {
         public var text: String
         public var tone: NoteTone
     }

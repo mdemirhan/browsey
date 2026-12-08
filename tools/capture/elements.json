@@ -431,7 +431,6 @@
     "batch rename arrow": {"swift": "batchRename.arrow"},
     "batch rename name": {"swift": "batchRename.name"},
     "batch rename mark": {"swift": "batchRename.mark"},
-    "batch rename more": {"swift": "batchRename.more"},
     "batch rename footer": {"swift": "batchRename.footer"},
     "batch rename summary": {"swift": "batchRename.summary"},
     "batch rename cancel": {"swift": "batchRename.cancel"},
