@@ -76,12 +76,12 @@ public final class AppStateStore: @unchecked Sendable {
         self.clock = clock
         let readFailed =
             onReadError ?? { error in
-                Self.log.error("[browsey] failed reading app state \(String(describing: error), privacy: .public)")
+                Self.log.error("[browsey] failed reading app state \(String(describing: error), privacy: .private)")
             }
         self.onPersistError =
             onPersistError ?? { error in
                 Self.log.error(
-                    "[browsey] failed persisting app state \(String(describing: error), privacy: .public)")
+                    "[browsey] failed persisting app state \(String(describing: error), privacy: .private)")
             }
         defaults = AppPreferences.defaults(theme: defaultTheme)
         // The files beside the state file, where `AppStatePaths` puts them: each by its URL's own bytes.

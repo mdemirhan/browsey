@@ -337,13 +337,28 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 "userDataPath": .string(userData.path),
                 "debugEnabled": .bool(logger.isDebugEnabled),
             ]))
-        store = AppStateStore(filePath: AppStatePaths.appState(in: userData).path)
+        store = Self.stateStore(in: userData, logger: logger)
         quit.hooks.log = { [weak logger] message in logger?.info(.text("[browsey] \(message)")) }
+    }
+
+    /// The store of the app's state in `userData`, whose read and write errors go to the app's log (`app.log` in full,
+    /// the unified log privately), or to the unified log alone without one.
+    private static func stateStore(in userData: URL, logger: AppLogger?) -> AppStateStore {
+        let path = AppStatePaths.appState(in: userData).path
+        guard let logger else { return AppStateStore(filePath: path) }
+        return AppStateStore(
+            filePath: path,
+            onReadError: { error in
+                logger.error(.text("[browsey] failed reading app state \(String(describing: error))"))
+            },
+            onPersistError: { error in
+                logger.error(.text("[browsey] failed persisting app state \(String(describing: error))"))
+            })
     }
 
     /// The explorer windows and Settings, Help and About, made here.
     private func startServices() -> (ExplorerWindows, PageWindows) {
-        let store = store ?? AppStateStore(filePath: AppStatePaths.appState(in: AppStatePaths.userDataDirectory()).path)
+        let store = store ?? Self.stateStore(in: AppStatePaths.userDataDirectory(), logger: logger)
         let windows = ExplorerWindows(store: store, quit: quit)
         explorerWindows = windows
         // Read off the main thread: the windows say "Macintosh HD" until it returns, then the name it read.

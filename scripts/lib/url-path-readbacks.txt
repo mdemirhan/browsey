@@ -18,8 +18,7 @@ Sources/BrowseyAppKit/App/AppDelegate.swift: "userDataPath": .string(userData.pa
 # The app's own files and folders (under Application Support or a folder a test names), its bundle and source tree,
 # and the temporary folder: no accents in practice.
 Sources/BrowseyAppKit/App/AppDelegate.swift: let logger = AppLogger(filePath: AppStatePaths.appLog(in: userData).path)
-Sources/BrowseyAppKit/App/AppDelegate.swift: store = AppStateStore(filePath: AppStatePaths.appState(in: userData).path)
-Sources/BrowseyAppKit/App/AppDelegate.swift: let store = store ?? AppStateStore(filePath: AppStatePaths.appState(in: AppStatePaths.userDataDirectory()).path)
+Sources/BrowseyAppKit/App/AppDelegate.swift: let path = AppStatePaths.appState(in: userData).path
 Sources/BrowseyAppKit/App/AppDelegate.swift: let templatesPath = AppStatePaths.templates(in: userDataDirectory ?? AppStatePaths.userDataDirectory()).path
 Sources/BrowseyAppKit/WriteOperations/AppWriteOperations.swift: userData.appendingPathComponent("replace-journal.json").path, diskId: { NativeFS.diskId(of: $0) })
 

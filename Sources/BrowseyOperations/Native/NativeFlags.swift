@@ -50,7 +50,9 @@ extension NativeFS {
             throw NativeError.errno(errno, syscall: "listxattr", path: path)
         }
         guard size > 0 else { return [:] }
-        var names = [CChar](repeating: 0, count: size)
+        // One byte more than listed, never written: the last name always ends in a NUL, as each name is read up to one
+        // (`String(cString:)`, `getxattr`), even if the disk's list came back without it.
+        var names = [CChar](repeating: 0, count: size + 1)
         let listed = listxattr(path, &names, size, options)
         if listed < 0 {
             throw NativeError.errno(errno, syscall: "listxattr", path: path)

@@ -486,7 +486,7 @@ final class InfoController {
     }
 
     private func requestLookup(_ path: String, type: String? = nil) {
-        guard let generation = lookup.request(path) else { return }
+        guard let host = liveHost, let generation = lookup.request(path) else { return }
         // The kind's last answer shows at once; macOS is asked all the same, and its answer takes its place.
         if let type, let known = lookupByType[type] { _ = lookup.answered(generation, known) }
         lookupPatience?.cancel()
@@ -937,11 +937,14 @@ final class InfoController {
             }
             return items
         }
-        let setOpen: (Bool) -> Void = { [weak self] open in
+        // The panel marked open is the one cleared, even when the menu closes after the tab has gone or the popped-out
+        // panel has gone to another tab: the window isn't asked again.
+        let marked = shownPanel
+        let setOpen: (Bool) -> Void = { [weak marked] open in
             if changeDefault {
-                self?.shownPanel.setOpensWithMenuOpen(open)
+                marked?.setOpensWithMenuOpen(open)
             } else {
-                self?.shownPanel.setOpenMenuOpen(open)
+                marked?.setOpenMenuOpen(open)
             }
         }
         let held = optionHeld()
