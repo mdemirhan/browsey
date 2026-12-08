@@ -71,6 +71,9 @@ final class PictureTextView: NSView {
     private let relay = Relay()
     /// The picture this shows the text of, whose place it follows.
     weak var picture: ViewerImageView?
+    /// A right-click on the text: the viewer's menu for the picture, under `own` (Copy, with text selected), at the
+    /// point in the window. Nil leaves the overlay's own.
+    var onMenu: ((_ own: NSMenu?, _ at: NSPoint) -> NSMenu?)?
 
     override init(frame: NSRect) {
         super.init(frame: frame)
@@ -203,6 +206,13 @@ final class PictureTextView: NSView {
         return true
     }
 
+    /// The menu of a right-click on the text at `point`, in the window: the viewer's (`onMenu`), under Copy where text
+    /// is selected. Nil without a viewer to ask.
+    func contextMenu(at point: NSPoint) -> NSMenu? {
+        guard let onMenu else { return nil }
+        return onMenu(hasSelection ? SelectionMenu.copy(for: self) : nil, point)
+    }
+
     /// Where Copy puts the text selected, with the keyboard in the text: the picture's own.
     @objc func copy(_ sender: Any?) {
         guard hasSelection, let picture else { return NSSound.beep() }
@@ -320,21 +330,28 @@ final class PictureTextView: NSView {
             if visible { view?.hideFloatingControls() }
         }
 
-        /// The overlay's menu without what may reach the network (`PictureTextMenu`).
+        /// A right-click on the text has the viewer's menu, Copy leading it with text selected (the owner, 2026-12-08),
+        /// in place of the overlay's text menu; a click on a date, an address, a number or a link keeps the overlay's
+        /// menu of what can be done with it, without what may reach the network (`PictureTextMenu`).
         func overlayView(
             _ overlayView: ImageAnalysisOverlayView, updatedMenuFor menu: NSMenu, for event: NSEvent,
             at point: CGPoint
         ) -> NSMenu {
-            PictureTextMenu.withoutNetwork(menu)
+            if PictureTextMenu.isRightClick(event), let view, let own = view.contextMenu(at: event.locationInWindow) {
+                return own
+            }
+            return PictureTextMenu.withoutNetwork(menu)
         }
 
         func overlayView(_ overlayView: ImageAnalysisOverlayView, needsUpdate menu: NSMenu) {
+            guard !PictureTextMenu.isTheViewers(menu) else { return }
             _ = PictureTextMenu.withoutNetwork(menu)
         }
 
         // A click on a date, an address, a number or a link may open its menu another way than a right-click: kept
         // to what is done on the Mac as it opens too.
         func overlayView(_ overlayView: ImageAnalysisOverlayView, willOpen menu: NSMenu) {
+            guard !PictureTextMenu.isTheViewers(menu) else { return }
             _ = PictureTextMenu.withoutNetwork(menu)
             #if DEBUG
                 PictureTextMenu.opened(menu)
@@ -352,7 +369,18 @@ enum PictureTextMenu {
     private static let asksServers = ["rvmenuitem", "lookup", "showdefinition", "translat", "openpreview"]
     /// How the English titles of Look Up and Translate begin, should their actions change: matched at a title's start
     /// only, as the rest quotes the text selected.
-    private static let titlesAskingServers = ["look up", "translate", "quick look"]
+    private static let titlesAskingServers = ["look up", "translate", "quick look link"]
+
+    /// Whether `event` asks for a context menu: a right-click, or a Control-click.
+    static func isRightClick(_ event: NSEvent) -> Bool {
+        event.type == .rightMouseDown || event.type == .rightMouseUp
+            || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
+    }
+
+    /// Whether `menu` is the viewer's own, given in place of the overlay's on a right-click: nothing is taken out of
+    /// it, as its Quick Look is the file's.
+    @MainActor
+    static func isTheViewers(_ menu: NSMenu) -> Bool { menu.delegate is ContextMenuSession }
 
     /// `menu` with its items, and its submenus' items, that may reach the network taken out, and the separators left
     /// at its ends or doubled tidied.

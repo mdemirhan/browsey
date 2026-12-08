@@ -22,23 +22,52 @@ extension MainWindowController {
         notifications?.progress.currentPath = { [weak self] in self?.folderPath ?? "" }
         guard let window else { return }
         WindowEventRouting.add(window) { [weak self] event in self?.handleSpaceKey(event) ?? false }
-        WindowEventRouting.add(window) { [weak self] event in self?.handleViewerRightClick(event) ?? false }
+        // After the open menu, the popovers and the toolbar's customizing have had the press, as it acts on it itself.
+        WindowEventRouting.add(window, last: true) { [weak self] event in self?.handleViewerRightClick(event) ?? false }
     }
 
-    /// A right-click, or a Control-click, on Quick Look's preview or the player in a pane's viewer: they make menus of
-    /// their own, which come before a view of the app's is asked, so the file's menu shows in their place here.
-    private func handleViewerRightClick(_ event: NSEvent) -> Bool {
+    /// A right-click, or a Control-click, on HTML's or SVG's Preview, Quick Look's preview or the player in a pane's
+    /// viewer: they make menus of their own, which come before a view of the app's is asked, so the file's menu shows
+    /// in their place here. A web page is asked first whether it has text selected; its menu opens once it has
+    /// answered, if nothing changed meanwhile and no later right-click came.
+    func handleViewerRightClick(_ event: NSEvent) -> Bool {
         let isRightClick =
             event.type == .rightMouseDown || (event.type == .leftMouseDown && event.modifierFlags.contains(.control))
-        guard isRightClick, panes.contains(where: { $0.viewer != nil }), let content = window?.contentView,
+        guard isRightClick, !blocksViewerMenu, panes.contains(where: { $0.viewer != nil }),
+            let content = window?.contentView,
             let hit = content.hitTest(
                 content.superview?.convert(event.locationInWindow, from: nil) ?? event.locationInWindow),
             let viewer = panes.lazy.compactMap(\.viewer).first(where: { $0.makesItsOwnMenu(at: hit) })
         else { return false }
         // The pane and the viewer take the keyboard first, as a press there does, so the keys shown are theirs.
         viewerPressed(viewer.view)
-        guard let menu = viewer.fileMenuInPlaceOfTheirs(at: hit) else { return false }
-        NSMenu.popUpContextMenu(menu, with: event, for: hit)
+        viewerPageRequest += 1
+        guard let page = viewer.page(at: hit) else {
+            guard let menu = viewer.fileMenuInPlaceOfTheirs(at: hit) else { return false }
+            popUpViewerMenu(menu, event, hit)
+            return true
+        }
+        let request = viewerPageRequest
+        let shown = viewer.path
+        Task { @MainActor [weak self, weak viewer, weak hit] in
+            let selected = await viewer?.askPageSelection(page)
+            // Opened from the run loop, not from this task: a menu open inside a task holds the main actor until it
+            // closes, and the file's menu fills in its Open With and its tags' colors by tasks of their own.
+            // In the run loop's default mode: a menu of the menu bar's, a drag or a modal panel tracking meanwhile is
+            // done before it opens.
+            let main = CFRunLoopGetMain()
+            CFRunLoopPerformBlock(main, CFRunLoopMode.defaultMode.rawValue) {
+                MainActor.assumeIsolated {
+                    guard let self, let viewer, let hit, self.viewerPageRequest == request, viewer.path == shown,
+                        viewer.page(at: hit) === page, hit.window === self.window, !self.blocksViewerMenu,
+                        self.panes.contains(where: { $0.viewer === viewer }),
+                        let menu = viewer.pageMenu(page, selected: selected)
+                    else { return }
+                    self.popUpViewerMenu(menu, event, hit)
+                }
+            }
+            CFRunLoopWakeUp(main)
+        }
         return true
     }
 

@@ -2,6 +2,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import UniformTypeIdentifiers
+import WebKit
 
 /// A file shown in a pane: its text with colors, read or edited, a picture, a PDF, a movie or a sound, or Quick Look's
 /// preview of a file that is none of these. It is the large area of the pane's Viewer view (`ViewerFolderPane`).
@@ -546,7 +547,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         body.addSubview(pictures.stage)
         body.addSubview(quickLook)
         quickLook.isHidden = true
-        // Inside Select Area's area, Copy Area leads the menu, as the text's items lead it over text.
+        // Inside Select Area's area, Copy Selected Area leads the menu, as the text's items lead it over text.
         body.onMenu = { [weak self] event in
             self?.fileContextMenu(
                 adding: self?.pictures.areaMenu(atWindowPoint: event.locationInWindow), at: event.locationInWindow)
@@ -562,6 +563,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.onZoomChange = { [weak self] in self?.toldPictureZoomed() }
         pictures.onChange = { [weak self] in self?.picturesChanged() }
         pictures.onPlaceClick = { [weak self] path in self?.onSeveralLead(path) }
+        pictures.onTextMenu = { [weak self] own, point in self?.fileContextMenu(adding: own, at: point) ?? own }
         pictures.onMoreClick = { [weak self] in
             guard let self, let several = self.several else { return }
             self.onSeveralLead(several.nextPage)
@@ -675,12 +677,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return parts.contains { $0.map(responder.isDescendant(of:)) == true }
     }
 
-    /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in text being read or
-    /// a PDF with some of it selected, in a picture with an area drawn on it (Select Area) or some of its text
-    /// selected (Live Text), or in Quick Look's
-    /// preview, which copies what its document has selected. Over a picture with none of its text selected, a movie or
-    /// a sound, and text or a PDF with nothing selected, Copy copies the file, as Cut does; Copy Image copies a
-    /// picture's pixels.
+    /// Whether Copy copies what is selected in the file shown rather than the file: the keyboard in text being read, a
+    /// PDF or Quick Look's text with some of it selected, in a picture with an area drawn on it (Select Area) or some
+    /// of its text selected (Live Text), in a table's or a tree's rows selected, or in a web page (HTML's Preview, a
+    /// document Quick Look shows) whose answer when asked last (`askPageSelection`) said so, or which hasn't said.
+    /// Where nothing is selected Copy copies the file, as Cut does; Copy Image copies a picture's pixels.
     var copiesWhatIsSelected: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
         if keyboardInReadText, let text = responder as? NSTextView { return text.selectedRange().length > 0 }
@@ -690,8 +691,47 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if let pdfView = pdfViewIfMade, responder.isDescendant(of: pdfView) {
             return pdfView.currentSelection?.string?.isEmpty == false
         }
+        // A page says what it has selected only when asked (`askPageSelection`): until then, its own Copy.
+        if let page = page(at: responder) {
+            let known = pageSelected.flatMap { $0.page == ObjectIdentifier(page) && $0.path == path ? $0 : nil }
+            return known?.selected ?? true
+        }
         if let rich = richPreviewIfMade, responder.isDescendant(of: rich) { return rich.hasSelection }
-        return responder.isDescendant(of: quickLook)
+        if let text = quickLook.textView, responder.isDescendant(of: text) { return text.selectedRange().length > 0 }
+        return false
+    }
+
+    /// The web page `view` is in, whose selection only its own script can tell: HTML's Preview (a drawing has no
+    /// text to select), or a document Quick Look shows in a web view.
+    func page(at view: NSView) -> WKWebView? {
+        if let web = richPreviewIfMade?.webIfMade, !web.isHiddenOrHasHiddenAncestor, !web.isDrawing,
+            let page = web.webView, view.isDescendant(of: page)
+        {
+            return page
+        }
+        if let page = quickLook.webView, !quickLook.isHiddenOrHasHiddenAncestor, quickLook.letsTextBeSelected,
+            view.isDescendant(of: page)
+        {
+            return page
+        }
+        return nil
+    }
+
+    /// The page the keyboard is in, if it is in one (`page(at:)`).
+    var pageWithKeyboard: WKWebView? { (view.window?.firstResponder as? NSView).flatMap(page(at:)) }
+
+    /// What the page asked last said of its selection, and the file it showed; nil where it couldn't say (a frame
+    /// without the app's script). The same web view shows the next HTML file: the file shown tells them apart.
+    private var pageSelected: (page: ObjectIdentifier, path: String?, selected: Bool)?
+
+    /// Asks `page` whether text is selected in it, and keeps the answer for Copy's keys in the menus; nil where it
+    /// can't say.
+    func askPageSelection(_ page: WKWebView) async -> Bool? {
+        let shown = path
+        let selected = await QuickLookPageScript.selection(in: page)
+        // An answer for a file no longer shown leaves the answer for the one shown as it is.
+        if path == shown { pageSelected = selected.map { (ObjectIdentifier(page), shown, $0) } }
+        return selected
     }
 
     /// What the large area shows, for Select All (`ViewerSelectAll`), `selected` items being selected: one alone, what
@@ -714,10 +754,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private static func hasText(_ text: NSTextView) -> Bool { (text.textStorage?.length ?? 0) > 0 }
 
     /// Whether Quick Look shows the file as a document whose text can be selected, which Select All reaches: a page (a
-    /// Word document, a spreadsheet, HTML), loaded; not pictures (Keynote, Pages and Numbers documents, slides), a font,
-    /// nor RTF and OpenDocument text, which it shows as text that can't be selected (Find finds in it all the same).
+    /// Word document, HTML), loaded; not a spreadsheet, shown to look at, nor pictures (Keynote, Pages and Numbers
+    /// documents, slides), a font, nor RTF and OpenDocument text, which it shows as text that can't be selected (Find
+    /// finds in them all the same).
     private var quickLookHasText: Bool {
-        guard !showsPictures else { return false }
+        guard !showsPictures, quickLook.letsTextBeSelected else { return false }
         if quickLook.webView != nil { return true }
         return quickLook.textView.map { $0.isSelectable && Self.hasText($0) } ?? false
     }
@@ -1105,6 +1146,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .editCopy: selector = #selector(NSText.copy(_:))
         case .editSelectAll: selector = #selector(NSResponder.selectAll(_:))
         default: return false
+        }
+        // Live Text's selection is copied by the picture's own Copy, which writes the text selected there and then:
+        // a drag leaves the keyboard in VisionKit's selection view, whose own Copy didn't always copy it.
+        if command == .editCopy, pictures.hasTextSelected,
+            let responder = view.window?.firstResponder as? NSView, responder.isDescendant(of: pictures.stage)
+        {
+            return NSApp.sendAction(selector, to: pictures.main.panel.text, from: nil)
         }
         var responder = view.window?.firstResponder
         while let each = responder, each !== view.nextResponder {

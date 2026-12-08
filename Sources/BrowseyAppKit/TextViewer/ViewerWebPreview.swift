@@ -24,7 +24,6 @@ import WebKit
 final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
     /// The view's keys and the file's menu, as the text's (`ViewerTextView`).
     var onEdit: () -> Void = {}
-    var onMenu: (NSMenu?) -> NSMenu? = { $0 }
     var onLink: (MarkdownLink) -> Void = { _ in }
     /// The page is on screen, or the drawing's zoom changed: the bar and the menus follow.
     var onChange: () -> Void = {}
@@ -201,16 +200,19 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
         web.allowsBackForwardNavigationGestures = false
         web.allowsMagnification = false
         web.setAccessibilityIdentifier("textViewer.webPreview")
+        // The app's script in every frame of every page from the first: find, and what is selected, asked of all.
+        QuickLookPageScript.install(in: web)
         web.onEdit = { [weak self] in self?.onEdit() }
-        web.onMenu = { [weak self] menu in self?.addFileItems(to: menu) }
+        web.onMenu = { menu in Self.trimPageItems(of: menu) }
         addSubview(web)
         webView = web
         return web
     }
 
     /// The web view's own items a page shown here has no use for go (Reload, Back, opening and downloading what a link
-    /// or a picture names), and the file's items come under what is left, as under the text's.
-    private func addFileItems(to menu: NSMenu) {
+    /// or a picture names). A right-click never brings this menu up: the window shows the file's in its place
+    /// (`fileMenuInPlaceOfTheirs`); another way of opening it (VoiceOver's Show Menu) does.
+    private static func trimPageItems(of menu: NSMenu) {
         let unwanted: Set<String> = [
             "WKMenuItemIdentifierReload", "WKMenuItemIdentifierGoBack", "WKMenuItemIdentifierGoForward",
             "WKMenuItemIdentifierOpenLinkInNewWindow", "WKMenuItemIdentifierDownloadLinkedFile",
@@ -225,12 +227,6 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
         }
         while let first = menu.items.first, first.isSeparatorItem { menu.removeItem(first) }
         while let last = menu.items.last, last.isSeparatorItem { menu.removeItem(last) }
-        guard let file = onMenu(nil), !file.items.isEmpty else { return }
-        if !menu.items.isEmpty { menu.addItem(.separator()) }
-        for item in file.items {
-            file.removeItem(item)
-            menu.addItem(item)
-        }
     }
 
     /// `color` as CSS, as it looks in `view`'s appearance.
@@ -329,8 +325,7 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
     }
 }
 
-/// The web view of HTML's and SVG's Preview: Return is Edit, as in text being read, and its right-click menu has the
-/// file's items under its own.
+/// The web view of HTML's and SVG's Preview: Return is Edit, as in text being read.
 final class PreviewWebView: WKWebView {
     var onEdit: () -> Void = {}
     var onMenu: (NSMenu) -> Void = { _ in }

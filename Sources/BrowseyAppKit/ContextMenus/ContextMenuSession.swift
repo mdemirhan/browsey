@@ -348,14 +348,20 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     /// The menu of a view that has items of its own, the text's or a PDF's: `own` first, then this menu's items below
     /// a line, the session living as long as that menu. An item named as one of the view's is named for the file
-    /// ("Copy File" under the text's Copy). Without items of its own, this menu.
+    /// ("Copy File" under the text's Copy, and under Copy Selected Text, Rows or Area). Without items of its own, this
+    /// menu.
     func adding(to own: NSMenu?) -> NSMenu {
         guard let own, !own.items.isEmpty else { return menu }
         let ownTitles = Set(own.items.map(\.title))
+        let copiesSelection = own.items.contains { $0.title.hasPrefix("Copy Selected") }
         own.addItem(.separator())
         for item in menu.items {
             menu.removeItem(item)
-            if ownTitles.contains(item.title), let named = Self.namedForTheFile[item.title] { item.title = named }
+            if ownTitles.contains(item.title) || copiesSelection && item.title == "Copy",
+                let named = Self.namedForTheFile[item.title]
+            {
+                item.title = named
+            }
             own.addItem(item)
         }
         own.minimumWidth = max(own.minimumWidth, menu.minimumWidth)

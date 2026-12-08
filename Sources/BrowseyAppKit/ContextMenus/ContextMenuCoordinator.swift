@@ -137,9 +137,9 @@ final class ContextMenuCoordinator: ContextMenuResponder {
     private func viewerKeys(for paths: [String]) -> (ShortcutCommandID) -> Bool {
         let canRun = tab.commandAvailability()
         let actsOnThem = Set(paths.map(DiskPath.init)) == Set(tab.selectedPaths.map(DiskPath.init))
-        // ⌘C copies the files, not text or a PDF's selection: over a picture, several shown, a card or text being read with
-        // nothing selected in it (a document, a movie, a PDF or text selected copy their own). Text being edited, or
-        // a field with the keyboard, copies its text.
+        // ⌘C copies the files where nothing is selected in the file shown (`copiesWhatIsSelected`): over a picture,
+        // several shown, a card, a movie, text, a page or a PDF with nothing selected; over a selection it copies that.
+        // Text being edited, or a field with the keyboard, copies its text.
         let fieldHasKeyboard = tab.isTextFieldEditing
         let copiesFile = !fieldHasKeyboard && tab.activePane.viewer.map { !$0.copiesWhatIsSelected } ?? false
         return { command in

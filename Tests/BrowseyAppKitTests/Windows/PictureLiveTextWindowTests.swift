@@ -473,6 +473,107 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.activePane.viewer == nil || tab.activePane.viewer?.view.window == nil })
         }
 
+        // A drag over the text leaves the keyboard in VisionKit's own selection view, which has a Copy of its own: ⌘C
+        // still copies the text selected, every press, by the picture's Copy, never the file.
+        @Test func copyWithTheKeyboardInVisionKitsSelectionCopiesTheTextEveryTime() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            let text = slot.panel.text
+            #expect(await waitUntil { slot.drawn != nil })
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            viewer.pictures.pasteboard = board
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil })
+            text.selectLines([1])
+            #expect(text.hasSelection)
+            // VisionKit's view that takes the keyboard as its text is dragged over, and has a Copy of its own.
+            func views(in view: NSView) -> [NSView] { [view] + view.subviews.flatMap(views(in:)) }
+            let selectionView = try #require(
+                views(in: text).first { $0.acceptsFirstResponder && $0.responds(to: #selector(NSText.copy(_:))) })
+            let window = try #require(tab.window)
+            #expect(window.makeFirstResponder(selectionView))
+            for _ in 0..<3 {
+                board.clearContents()
+                tab.perform(.editCopy)
+                #expect(board.string(forType: .string)?.contains("OPEN EVERY SATURDAY") == true)
+                #expect(board.string(forType: .string)?.contains("HARBOR") == false)
+            }
+            #expect(tab.services.clipboard.contents == .empty)
+        }
+
+        // A right-click on the text has the viewer's menu, not VisionKit's: Copy over the turns and the file's items,
+        // the file's Copy named Copy File beside it; a right-click away from the text, the turns and the file's items.
+        @Test func aRightClickOnTheTextHasTheViewersMenuWithCopyOverTheSelection() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "1.jpg") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            let text = slot.panel.text
+            #expect(await waitUntil { slot.drawn != nil })
+            let board = NSPasteboard.withUniqueName()
+            defer { board.releaseGlobally() }
+            viewer.pictures.pasteboard = board
+            try press("t", 17, in: tab)
+            #expect(await waitUntil { slot.pictureText != nil && text.takesPress(at: textPoint(slot, 0.2, 0.1)) })
+            let window = try #require(tab.window)
+            // The menu a right-click on the first line gets, asked of the views under it as AppKit asks them.
+            func menuOnTheText(at place: NSPoint, onText: Bool = true) throws -> NSMenu? {
+                let point = text.convert(place, to: nil)
+                let event = try #require(
+                    NSEvent.mouseEvent(
+                        with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
+                        windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                var view = window.contentView?.superview?.hitTest(point)
+                #expect(view.map { $0.isDescendant(of: text) } == onText)
+                while let each = view {
+                    if let menu = each.menu(for: event) { return menu }
+                    view = each.superview
+                }
+                return nil
+            }
+            func titles(_ menu: NSMenu?) -> [String] {
+                menu?.items.filter { !$0.isSeparatorItem && !$0.isHidden }.map(\.title) ?? []
+            }
+
+            text.selectLines([0])
+            let selected = try #require(try menuOnTheText(at: textPoint(slot, 0.2, 0.1)))
+            #expect(titles(selected).first == "Copy Selected Text")
+            #expect(titles(selected).contains("Copy File"))
+            #expect(titles(selected).contains("Rotate Left") && titles(selected).contains("Move to Trash"))
+            #expect(
+                !titles(selected).contains {
+                    $0.contains("Google") || $0.hasPrefix("Look Up") || $0.hasPrefix("Translate")
+                }, "\(titles(selected))")
+            // Its Copy copies the text selected.
+            let copy = try #require(selected.items.first)
+            #expect(NSApp.sendAction(try #require(copy.action), to: copy.target, from: copy))
+            #expect(board.string(forType: .string)?.contains("HARBOR STREET MARKET") == true)
+
+            // With none selected, the word under the pointer is selected first, as in any text on a Mac, and leads.
+            #expect(text.clearSelection())
+            let onAWord = try #require(try menuOnTheText(at: textPoint(slot, 0.2, 0.1)))
+            #expect(text.hasSelection && !text.selectedText.isEmpty)
+            #expect(titles(onAWord).first == "Copy Selected Text" && titles(onAWord).contains("Copy File"))
+            // Away from the text, the picture's menu: the turns and the file's items, the file's Copy its own.
+            #expect(text.clearSelection())
+            let away = try #require(try menuOnTheText(at: textPoint(slot, 0.8, 0.85), onText: false))
+            #expect(titles(away).first == "Rotate Left", "\(titles(away))")
+            #expect(titles(away).contains("Copy") && !titles(away).contains("Copy File"))
+        }
+
         // With the keyboard in text a press selected, the Viewer's keys still act, and once the text goes (Live Text
         // off, another file), the keyboard is the picture's again, not lost from the viewer.
         @Test func theKeyboardComesBackFromTheTextAsItGoes() async throws {

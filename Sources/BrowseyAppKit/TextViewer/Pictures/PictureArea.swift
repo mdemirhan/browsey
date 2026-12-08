@@ -646,7 +646,7 @@ enum PictureAreaCopy {
     }
 }
 
-/// What Copy Area and Zoom to Area in the right-click menu call: a menu's item needs an object to send its action to.
+/// What Copy Selected Area and Zoom to Area in the right-click menu call: a menu's item needs an object to send its action to.
 final class AreaMenuTarget: NSObject {
     private let copy: () -> Void
     private let zoom: () -> Void

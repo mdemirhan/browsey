@@ -68,7 +68,6 @@ final class ViewerRichPreview: NSView {
         if let made = webIfMade { return made }
         let made = ViewerWebPreview(frame: bounds)
         made.onEdit = { [weak self] in self?.onEdit() }
-        made.onMenu = { [weak self] own in self?.onMenu(own) ?? own }
         made.onLink = { [weak self] link in self?.onLink(link) }
         made.onChange = { [weak self] in self?.onChange() }
         made.pageFind.onFindChange = { [weak self] in self?.onFindChange() }

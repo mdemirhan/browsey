@@ -19,6 +19,11 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
     private var textSize: Double = 13
     /// The columns aligned right: their values are numbers.
     private var numeric: Set<Int> = []
+    /// The table's columns in view, whose cells are made: NSTableView makes a cell for every column of a row it shows,
+    /// and a file of a hundred columns or more made thousands for each page scrolled. Nil until asked again.
+    private var columnsInView: IndexSet?
+    /// VoiceOver turned on or off: every column's cells are made, or only those in view.
+    private var voiceOver: NSKeyValueObservation?
 
     struct Cell: Hashable, Sendable {
         /// The row among the rows under the titles, from 0, and the field.
@@ -52,7 +57,9 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
         tableView.allowsColumnResizing = true
         tableView.columnAutoresizingStyle = .noColumnAutoresizing
         tableView.style = .plain
-        tableView.gridStyleMask = [.solidVerticalGridLineMask]
+        // The lines between the columns are drawn by the table and its rows (`PreviewTableView.drawColumnLines`):
+        // the table's own grid placed a line for every column at each layout, most of what a wide file's scroll cost.
+        tableView.gridStyleMask = []
         tableView.intercellSpacing = NSSize(width: 0, height: 0)
         tableView.setAccessibilityIdentifier("textViewer.tablePreview")
         tableView.onEdit = { [weak self] in self?.onEdit() }
@@ -65,6 +72,47 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
         addSubview(scrollView)
         titles = PreviewTitles(table: tableView, scrollView: scrollView)
         addSubview(titles)
+        // The columns in view change as the table scrolls sideways, the room changes or a column is sized.
+        let center = NotificationCenter.default
+        scrollView.contentView.postsBoundsChangedNotifications = true
+        scrollView.contentView.postsFrameChangedNotifications = true
+        for name in [NSView.boundsDidChangeNotification, NSView.frameDidChangeNotification] {
+            center.addObserver(
+                self, selector: #selector(columnsInViewMayHaveChanged), name: name, object: scrollView.contentView)
+        }
+        center.addObserver(
+            self, selector: #selector(columnsInViewMayHaveChanged), name: NSTableView.columnDidResizeNotification,
+            object: tableView)
+        voiceOver = NSWorkspace.shared.observe(\.isVoiceOverEnabled) { [weak self] _, _ in
+            Task { @MainActor in self?.voiceOverChanged() }
+        }
+    }
+
+    /// The rows shown make their cells again, for every column with VoiceOver on (`isInView`).
+    private func voiceOverChanged() {
+        guard table != nil else { return }
+        columnsInView = nil
+        tableView.reloadData()
+    }
+
+    /// The columns in view now; the rows made so far get the cells of those that came into view.
+    @objc private func columnsInViewMayHaveChanged() {
+        guard let before = columnsInView else { return }
+        let now = tableView.columnIndexes(in: tableView.visibleRect)
+        columnsInView = now
+        let came = now.subtracting(before)
+        guard !came.isEmpty else { return }
+        var rows = IndexSet()
+        tableView.enumerateAvailableRowViews { _, row in rows.insert(row) }
+        if !rows.isEmpty { tableView.reloadData(forRowIndexes: rows, columnIndexes: came) }
+    }
+
+    /// Whether the table's column `index` is in view, worked out once for the cells of a pass.
+    private func isInView(column index: Int) -> Bool {
+        // With VoiceOver on, every column has its cells, so none is out of its reach.
+        if NSWorkspace.shared.isVoiceOverEnabled { return true }
+        if columnsInView == nil { columnsInView = tableView.columnIndexes(in: tableView.visibleRect) }
+        return columnsInView?.contains(index) ?? true
     }
 
     override func layout() {
@@ -122,6 +170,10 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
 
     /// A column for the rows' numbers, then one for each field, as wide as what its first rows hold, within limits.
     private func makeColumns() {
+        // The columns in view are asked again once the columns are made: taking them out moves the table's place,
+        // whose notice would otherwise keep the columns in view of none, or ask for the rows of the text before.
+        columnsInView = nil
+        defer { columnsInView = nil }
         for column in tableView.tableColumns { tableView.removeTableColumn(column) }
         guard let table else { return }
         let count = table.rows.count
@@ -237,13 +289,15 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
     func tableView(_ tableView: NSTableView, viewFor tableColumn: NSTableColumn?, row: Int) -> NSView? {
         guard let table, let tableColumn else { return nil }
         let id = tableColumn.identifier
-        let cell =
-            tableView.makeView(withIdentifier: id, owner: nil) as? PreviewCell ?? PreviewCell(identifier: id)
         if id.rawValue == "number" {
+            let cell = cell(Self.numberCell)
             cell.set(String(row + 1), font: numberFont, color: NSColor(theme.gutterText), alignment: .right, mark: nil)
             return cell
         }
         let column = Int(id.rawValue) ?? 0
+        // The rows' numbers are the table's first column, the fields' after it, in their order.
+        guard isInView(column: column + 1), row + 1 < table.rows.count else { return nil }
+        let cell = cell(Self.fieldCell)
         let fields = table.rows[row + 1]
         let text = column < fields.count ? Self.oneLine(fields[column]) : ""
         let place = Cell(row: row, column: column)
@@ -253,6 +307,14 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
             text, font: rowFont, color: NSColor(theme.text), alignment: numeric.contains(column) ? .right : .left,
             mark: mark)
         return cell
+    }
+
+    /// The cells kept to be used again, the fields' all of one kind whatever their column.
+    private static let numberCell = NSUserInterfaceItemIdentifier("number")
+    private static let fieldCell = NSUserInterfaceItemIdentifier("field")
+
+    private func cell(_ kind: NSUserInterfaceItemIdentifier) -> PreviewCell {
+        tableView.makeView(withIdentifier: kind, owner: nil) as? PreviewCell ?? PreviewCell(identifier: kind)
     }
 
     func tableView(_ tableView: NSTableView, rowViewForRow row: Int) -> NSTableRowView? {
@@ -293,12 +355,10 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
     }
 
     /// Copy, where rows are selected, over the file's items.
+    /// Copy Selected Rows where rows are selected, sent to the table itself whatever has the keyboard (the find bar's field
+    /// would copy its own text), over the file's items.
     private func menu() -> NSMenu? {
-        let own = NSMenu()
-        if !tableView.selectedRowIndexes.isEmpty {
-            own.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
-        }
-        return onMenu(own.items.isEmpty ? nil : own)
+        onMenu(tableView.selectedRowIndexes.isEmpty ? nil : SelectionMenu.copy(SelectionMenu.copyRows, for: tableView))
     }
 
     func page(_ pages: CGFloat) {
@@ -350,8 +410,47 @@ final class PreviewTableView: NSTableView {
     var onCopy: () -> Bool = { false }
 
     override func keyDown(with event: NSEvent) {
+        let flags = event.modifierFlags.intersection([.command, .option, .control, .shift])
+        let key = event.charactersIgnoringModifiers.flatMap(\.unicodeScalars.first).map { Int($0.value) } ?? 0
+        // ⌥→ and ⌥←: a column sideways, as they open and close a tree's items; → and ← are the viewer's files.
+        if flags == .option, key == NSRightArrowFunctionKey || key == NSLeftArrowFunctionKey {
+            scrollColumn(forward: key == NSRightArrowFunctionKey)
+            return
+        }
         if PreviewListKeys.handle(event, in: self, onEdit: onEdit) { return }
         super.keyDown(with: event)
+    }
+
+    /// Draws a line at the right of each column in `area` (in the table), into `view` (the table or a row), in the grid's
+    /// color; only the columns drawn, however many the table has.
+    func drawColumnLines(in area: NSRect, into view: NSView) {
+        guard gridStyleMask.isEmpty, tableColumns.count > 0 else { return }
+        gridColor.setFill()
+        let scale = view.window?.backingScaleFactor ?? 2
+        for column in columnIndexes(in: area) {
+            let edge = rect(ofColumn: column).maxX
+            let line = NSRect(x: edge - 1 / scale, y: area.minY, width: 1 / scale, height: area.height)
+            view.convert(line, from: self).fill()
+        }
+    }
+
+    override func drawBackground(inClipRect clipRect: NSRect) {
+        super.drawBackground(inClipRect: clipRect)
+        drawColumnLines(in: clipRect, into: self)
+    }
+
+    /// The next column brought to the left edge, or the one before; the first and the last stop it.
+    func scrollColumn(forward: Bool) {
+        guard let clip = enclosingScrollView?.contentView else { return }
+        let left = clip.bounds.minX
+        let edges = (0..<numberOfColumns).map { rect(ofColumn: $0).minX }
+        let target =
+            forward
+            ? edges.first { $0 > left + 0.5 } ?? left
+            : edges.last { $0 < left - 0.5 } ?? 0
+        let wanted = NSRect(origin: NSPoint(x: target, y: clip.bounds.minY), size: clip.bounds.size)
+        clip.scroll(to: clip.constrainBoundsRect(wanted).origin)
+        enclosingScrollView?.reflectScrolledClipView(clip)
     }
 
     override func menu(for event: NSEvent) -> NSMenu? {
@@ -472,33 +571,42 @@ final class PreviewRowView: NSTableRowView {
 
     override func drawBackground(in dirtyRect: NSRect) {
         super.drawBackground(in: dirtyRect)
-        guard let stripe else { return }
-        stripe.setFill()
-        bounds.fill()
+        if let stripe {
+            stripe.setFill()
+            bounds.fill()
+        }
+        // The lines between the columns over the stripe, as under the rows (`PreviewTableView`).
+        if let table = superview as? PreviewTableView {
+            table.drawColumnLines(in: convert(dirtyRect, to: table), into: self)
+        }
     }
 }
 
 /// A cell of the table or the tree: one line of text, cut short with an ellipsis, on the find's mark where it matches.
+/// It draws its text itself, with no text field and no constraints: each page of new rows laid its cells' constraints
+/// out anew, most of what scrolling a table cost. On a row selected where the table has the keyboard, on the accent,
+/// its text is drawn in the color the system gives text there, a cell find marked keeping its own on its mark.
 final class PreviewCell: NSTableCellView {
-    let label = NSTextField(labelWithString: "")
+    private(set) var text = NSAttributedString()
+    private(set) var mark: NSColor?
+    private var alignment: NSTextAlignment = .left
+    /// The space at each side of the text.
+    static let inset: CGFloat = 6
 
     init(identifier: NSUserInterfaceItemIdentifier) {
         super.init(frame: .zero)
         self.identifier = identifier
-        label.lineBreakMode = .byTruncatingTail
-        label.maximumNumberOfLines = 1
-        label.cell?.truncatesLastVisibleLine = true
-        label.translatesAutoresizingMaskIntoConstraints = false
-        addSubview(label)
-        textField = label
-        NSLayoutConstraint.activate([
-            label.leadingAnchor.constraint(equalTo: leadingAnchor, constant: 6),
-            label.trailingAnchor.constraint(equalTo: trailingAnchor, constant: -6),
-            label.centerYAnchor.constraint(equalTo: centerYAnchor),
-        ])
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    override var isFlipped: Bool { true }
+
+    override var backgroundStyle: NSView.BackgroundStyle {
+        didSet { if backgroundStyle != oldValue { needsDisplay = true } }
+    }
 
     func set(_ text: String, font: NSFont, color: NSColor, alignment: NSTextAlignment, mark: NSColor?) {
         set(
@@ -507,10 +615,46 @@ final class PreviewCell: NSTableCellView {
     }
 
     func set(_ text: NSAttributedString, alignment: NSTextAlignment, mark: NSColor?) {
-        label.attributedStringValue = text
-        label.alignment = alignment
-        label.drawsBackground = mark != nil
-        label.backgroundColor = mark ?? .clear
-        label.toolTip = text.length > 40 ? String(text.string.prefix(2000)) : nil
+        self.text = text
+        self.alignment = alignment
+        self.mark = mark
+        toolTip = text.length > 40 ? String(text.string.prefix(2000)) : nil
+        setAccessibilityValue(text.string)
+        needsDisplay = true
+    }
+
+    /// The text as it is drawn: in the color for text on the accent while its row is selected there, unless find
+    /// marked it; cut short with an ellipsis, aligned as its column is.
+    var shownText: NSAttributedString {
+        let shown = NSMutableAttributedString(attributedString: text)
+        let whole = NSRange(location: 0, length: shown.length)
+        if backgroundStyle == .emphasized, mark == nil {
+            shown.addAttribute(.foregroundColor, value: NSColor.alternateSelectedControlTextColor, range: whole)
+        }
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = alignment
+        paragraph.lineBreakMode = .byTruncatingTail
+        shown.addAttribute(.paragraphStyle, value: paragraph, range: whole)
+        return shown
+    }
+
+    /// The line the text is drawn on, its height the font's, in the middle of the cell.
+    var lineRect: NSRect {
+        let font = text.length > 0 ? text.attribute(.font, at: 0, effectiveRange: nil) as? NSFont : nil
+        let height = font.map { ceil($0.ascender - $0.descender + $0.leading) } ?? 0
+        return NSRect(
+            x: Self.inset, y: ((bounds.height - height) / 2).rounded(.down),
+            width: max(0, bounds.width - Self.inset * 2),
+            height: height)
+    }
+
+    override func draw(_ dirtyRect: NSRect) {
+        let line = lineRect
+        guard line.width > 0, line.height > 0 else { return }
+        if let mark {
+            mark.setFill()
+            line.fill(using: .sourceOver)
+        }
+        shownText.draw(with: line, options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
     }
 }

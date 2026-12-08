@@ -1,6 +1,26 @@
 // The right-click menu of the file a pane shows
 import AppKit
 import BrowseyFoundation
+import WebKit
+
+/// The item over what the file shown has selected, above the file's menu: Copy Selected Text (text, a page, a PDF, a
+/// document, Live Text), Copy Selected Rows (a table's or a tree's) or Copy Selected Area alone, named apart from the
+/// file's Copy File, Copy Path and Copy Text below it (the owner, 2026-12-08), for the view that has it to copy.
+@MainActor
+enum SelectionMenu {
+    static let copyText = "Copy Selected Text"
+    static let copyRows = "Copy Selected Rows"
+    static let copyArea = "Copy Selected Area"
+
+    /// `title` alone, sending Copy to `view`.
+    static func copy(_ title: String = copyText, for view: NSView) -> NSMenu {
+        let menu = NSMenu()
+        let copy = NSMenuItem(title: title, action: #selector(NSText.copy(_:)), keyEquivalent: "")
+        copy.target = view
+        menu.addItem(copy)
+        return menu
+    }
+}
 
 extension TextViewerController {
     /// A right-click on what the viewer shows: the window's items for the file (`fileMenu`), after `own`, the items of
@@ -68,16 +88,28 @@ extension TextViewerController {
         return menu
     }
 
-    /// Quick Look's preview and the player make menus of their own: a right-click there, on `view`, has the file's in
-    /// their place. Nil for a right-click anywhere else.
+    /// HTML's Preview, Quick Look's preview and the player make menus of their own: a right-click there, on `view`, has
+    /// the file's in their place, under Copy Selected Text where text is selected there, as over text. Nil for a
+    /// right-click anywhere else. A web page can say what it has selected only when asked, as it answers in a process
+    /// of its own: its menu is `pageMenu(_:selected:)`, once it has answered (`askPageSelection`).
     func fileMenuInPlaceOfTheirs(at view: NSView) -> NSMenu? {
-        makesItsOwnMenu(at: view) ? fileContextMenu() : nil
+        guard makesItsOwnMenu(at: view) else { return nil }
+        if let text = quickLook.textView, view.isDescendant(of: text), text.selectedRange().length > 0 {
+            return fileContextMenu(adding: SelectionMenu.copy(for: text))
+        }
+        return fileContextMenu()
     }
 
-    /// Whether `view` is in Quick Look's preview or the player, which make menus of their own.
+    /// The menu in place of a web page's own, `page`, having said whether it has text `selected`: nil (it couldn't
+    /// say, a frame without the app's script) has Copy Selected Text too, which copies what the page has.
+    func pageMenu(_ page: WKWebView, selected: Bool?) -> NSMenu? {
+        fileContextMenu(adding: selected == false ? nil : SelectionMenu.copy(for: page))
+    }
+
+    /// Whether `view` is in HTML's or SVG's Preview, Quick Look's preview or the player, which make menus of their own.
     func makesItsOwnMenu(at view: NSView) -> Bool {
-        ([quickLook, mediaViewIfMade] as [NSView?]).contains { part in
-            part.map { !$0.isHidden && view.isDescendant(of: $0) } == true
+        ([richPreviewIfMade?.webIfMade, quickLook, mediaViewIfMade] as [NSView?]).contains { part in
+            part.map { !$0.isHiddenOrHasHiddenAncestor && view.isDescendant(of: $0) } == true
         }
     }
 

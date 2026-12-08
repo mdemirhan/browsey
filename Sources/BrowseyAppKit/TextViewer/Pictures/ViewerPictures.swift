@@ -177,6 +177,8 @@ final class ViewerPictures {
             guard let text = self?.main.panel.text, text.hasSelection else { return nil }
             return text.selectedText
         }
+        // A right-click on Live Text's text has the viewer's menu, as one on the picture has.
+        main.panel.text.onMenu = { [weak self] own, point in self?.onTextMenu(own, point) }
         keepsZoom(main)
         keepsZoom(candidate)
         // A window not on screen (a test's) has no pointer over it.
@@ -947,7 +949,7 @@ final class ViewerPictures {
     /// Whether an area is being made for the clipboard, for a test.
     var isCopyingArea: Bool { areaCopying != nil }
 
-    /// The menu's own items for a right-click at `point`, in the window: Copy Area and Zoom to Area inside the area
+    /// The menu's own items for a right-click at `point`, in the window: Copy Selected Area and Zoom to Area inside the area
     /// drawn; nil elsewhere.
     func areaMenu(atWindowPoint point: NSPoint) -> NSMenu? {
         let view = main.panel.area
@@ -956,7 +958,8 @@ final class ViewerPictures {
         }
         let menu = NSMenu()
         for (title, action) in [
-            ("Copy Area", #selector(AreaMenuTarget.copyArea)), ("Zoom to Area", #selector(AreaMenuTarget.zoomToArea)),
+            (SelectionMenu.copyArea, #selector(AreaMenuTarget.copyArea)),
+            ("Zoom to Area", #selector(AreaMenuTarget.zoomToArea)),
         ] {
             let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
             item.target = areaMenuTarget
@@ -1201,6 +1204,8 @@ final class ViewerPictures {
     private var picturesComing: [ObjectIdentifier: String] = [:]
     /// A click on the place of the item at a path: it becomes the lead.
     var onPlaceClick: (String) -> Void = { _ in }
+    /// A right-click on Live Text's text: the viewer's menu under `own`, at the point in the window.
+    var onTextMenu: (_ own: NSMenu?, _ at: NSPoint) -> NSMenu? = { own, _ in own }
     /// A click on "and N more…": the next page.
     var onMoreClick: () -> Void = {}
     /// The icon of an item that isn't a picture, as the window's icons are drawn: what its tile shows until its

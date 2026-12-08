@@ -10,7 +10,7 @@ import UniformTypeIdentifiers
 @testable import BrowseyAppKit
 
 extension ExplorerWindowlessTests {
-    /// The viewer's pointer tools: zoom, move, Copy Area, the loupe, and what each press and key does with them.
+    /// The viewer's pointer tools: zoom, move, Copy Selected Area, the loupe, and what each press and key does with them.
     @MainActor
     @Suite struct PictureToolsWindowTests: PictureViewerWindowKit {
         /// The titles of a bar's menu, without separators, a title with a key cut before the tab that holds it.
@@ -354,7 +354,7 @@ extension ExplorerWindowlessTests {
         // M turns Select Area on: a drag over the picture draws an area, in the picture's own pixels; Copy puts that
         // part of the file on the clipboard as a PNG at its own pixels, turned as it shows. A click outside the area
         // clears it, and a double-click zooms as on the picture; Esc clears it before leaving anything; a turn and
-        // another file clear it too. Copy Area leads the right-click menu inside the area only. Compare and several
+        // another file clear it too. Copy Selected Area leads the right-click menu inside the area only. Compare and several
         // shown have no Select Area, the picture shown alone again has it.
         @Test func selectAreaCopiesThePartAtThePicturesOwnPixels() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -445,15 +445,17 @@ extension ExplorerWindowlessTests {
             viewer.pictures.onAreaCopy = { if $0 != .slow { copied.append($0) } }
             viewer.pictures.areaCopySlowDelay = .milliseconds(500)
             area.select(drawn)
-            // The right-click menu: Copy Area first inside the area, not outside it.
+            // The right-click menu: Copy Selected Area first inside the area, not outside it.
             let inside = try onPicture(image, x: 0.5, down: 0.5)
             let outside = try onPicture(image, x: 0.1, down: 0.1)
             #expect(
-                viewer.pictures.areaMenu(atWindowPoint: inside)?.items.map(\.title) == ["Copy Area", "Zoom to Area"])
+                viewer.pictures.areaMenu(atWindowPoint: inside)?.items.map(\.title) == [
+                    "Copy Selected Area", "Zoom to Area",
+                ])
             #expect(viewer.pictures.areaMenu(atWindowPoint: outside) == nil)
             #expect(
                 viewer.fileContextMenu(adding: viewer.pictures.areaMenu(atWindowPoint: inside))?.items.first?.title
-                    == "Copy Area")
+                    == "Copy Selected Area")
             // A double-click inside the area zooms to it, the area filling the pane, kept; again, the picture fits. ⇧ goes to
             // 100% as anywhere. The menu's Zoom to Area does the same.
             try click(area, at: inside, count: 2, in: window)

@@ -169,6 +169,182 @@ extension ExplorerWindowlessTests {
             #expect(body?.contains("Added.") == true)
         }
 
+        // A page says what it has selected when asked: with nothing, ⌘C copies the file and a right-click has the
+        // file's menu; with text selected, Copy is the page's, leading the file's menu, whose Copy is Copy File. None
+        // of WebKit's own items show.
+        @Test func anHTMLPagesCopyAndRightClickFollowWhatIsSelected() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try "<html><body><p id=\"p\">The keeper's log.</p></body></html>".write(
+                to: harness.folder.appending("page.html"), atomically: true, encoding: .utf8)
+            // A window that writes, so Copy can put the file on the clipboard.
+            let writing = try await WritingWindow.open(in: harness)
+            let tab = writing.tab
+            writing.select(["page.html"])
+            tab.perform(.viewFile)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.path == real(harness, "page.html") })
+            func web() -> WKWebView? { viewer.richPreviewIfMade?.webIfMade?.webView }
+            #expect(await waitUntil { web().map { !$0.isLoading && $0.url != nil } ?? false })
+            let page = try #require(web())
+            let window = try #require(tab.window)
+            #expect(window.makeFirstResponder(page))
+            #expect(viewer.pageWithKeyboard === page)
+            func titles(_ menu: NSMenu?) -> [String] {
+                menu?.items.filter { !$0.isSeparatorItem && !$0.isHidden }.map(\.title) ?? []
+            }
+
+            // Nothing selected: the file.
+            #expect(await viewer.askPageSelection(page) == false)
+            #expect(!viewer.copiesWhatIsSelected)
+            let unselected = titles(viewer.pageMenu(page, selected: await viewer.askPageSelection(page)))
+            #expect(unselected.contains("Copy") && !unselected.contains("Copy File"), "\(unselected)")
+            tab.perform(.editCopy)
+            #expect(
+                await waitUntil { tab.services.clipboard.contents.sourcePaths.map(NodePath.basename) == ["page.html"] })
+
+            // Text selected: the page's Copy.
+            _ = try await page.callAsyncJavaScript(
+                "getSelection().selectAllChildren(document.getElementById('p'))", arguments: [:],
+                contentWorld: .defaultClient)
+            #expect(await viewer.askPageSelection(page) == true)
+            #expect(viewer.copiesWhatIsSelected)
+            let selected = try #require(viewer.pageMenu(page, selected: await viewer.askPageSelection(page)))
+            #expect(
+                titles(selected).first == "Copy Selected Text" && titles(selected).contains("Copy File"),
+                "\(titles(selected))")
+            #expect(selected.items.first?.target === page && selected.items.first?.action == #selector(NSText.copy(_:)))
+        }
+
+        // A right-click on a page or a drawing has the file's menu in place of WebKit's: a drawing's opens at once; a
+        // page's once the page has said what it has selected, Copy Selected Text on top, for the latest right-click
+        // alone. It opens from the run loop, not from a task, so the menu's own tasks (Open With's apps, the tags'
+        // colors) run while it is open.
+        @Test func aRightClickOnAPageOpensTheFilesMenuOnceThePageHasAnswered() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let svg = #"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"/>"#
+            let (tab, viewer) = try await self.viewer(
+                harness, ["page.html": "<html><body><p id=\"p\">The keeper's log.</p></body></html>", "logo.svg": svg])
+            func web() -> WKWebView? { viewer.richPreviewIfMade?.webIfMade?.webView }
+            #expect(await waitUntil { web().map { !$0.isLoading && $0.url != nil } ?? false })
+            let page = try #require(web())
+            let window = try #require(tab.window)
+            harness.layout(tab)
+            final class Opened {
+                var menus: [NSMenu] = []
+                var taskRanWhileOpen = false
+            }
+            let opened = Opened()
+            tab.popUpViewerMenu = { menu, _, _ in
+                opened.menus.append(menu)
+                // As a menu tracks the mouse: a run loop of its own, in which a task of the main actor's must run.
+                var ran = false
+                Task { @MainActor in ran = true }
+                let until = Date().addingTimeInterval(1)
+                while !ran, Date() < until { RunLoop.current.run(mode: .eventTracking, before: until) }
+                opened.taskRanWhileOpen = ran
+            }
+            func rightClick(on view: NSView) -> NSEvent? {
+                let point = view.convert(NSPoint(x: view.bounds.midX, y: view.bounds.midY), to: nil)
+                return NSEvent.mouseEvent(
+                    with: .rightMouseDown, location: point, modifierFlags: [], timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: 0, clickCount: 1, pressure: 1)
+            }
+
+            _ = try await page.callAsyncJavaScript(
+                "getSelection().selectAllChildren(document.getElementById('p'))", arguments: [:],
+                contentWorld: .defaultClient)
+            // Two right-clicks before the page answers: the menu of the latest opens, once.
+            #expect(tab.handleViewerRightClick(try #require(rightClick(on: page))))
+            #expect(tab.handleViewerRightClick(try #require(rightClick(on: page))))
+            #expect(opened.menus.isEmpty)
+            #expect(await waitUntil { !opened.menus.isEmpty })
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(opened.menus.count == 1)
+            #expect(opened.menus.first?.items.first?.title == "Copy Selected Text")
+            #expect(opened.taskRanWhileOpen)
+            // The window losing the keyboard before the page answers: no menu opens over whatever is in front now.
+            opened.menus = []
+            #expect(tab.handleViewerRightClick(try #require(rightClick(on: page))))
+            tab.windowDidResignKey(Notification(name: NSWindow.didResignKeyNotification, object: window))
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(opened.menus.isEmpty)
+
+            // A drawing: the file's menu at once, no Copy over it.
+            opened.menus = []
+            tab.activePane.content.select(paths: [real(harness, "logo.svg")])
+            #expect(await waitUntil { viewer.richPreviewIfMade?.showsDrawing == true })
+            harness.layout(tab)
+            let drawing = try #require(web())
+            #expect(tab.handleViewerRightClick(try #require(rightClick(on: drawing))))
+            #expect(opened.menus.count == 1)
+            // Opened at once from the window's own handling of the press, as in the last release: here the test's task
+            // calls it, so whether other tasks run while it is open says nothing of the app's.
+            #expect(opened.menus.first?.items.first?.title != "Copy Selected Text")
+        }
+
+        // What is selected in a form's field, or in a frame of an old frameset page, is a selection of the page's.
+        @Test func aFieldsSelectionAndAFramesCountAsThePagesSelection() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, viewer) = try await self.viewer(
+                harness,
+                [
+                    "form.html": "<html><body><input id=\"q\" value=\"harbour tides\"></body></html>",
+                    "frames.html": "<html><frameset rows=\"*\"><frame src=\"inner.html\"></frameset></html>",
+                    "inner.html": "<html><body><p id=\"p\">Inner words.</p></body></html>",
+                ])
+            func web() -> WKWebView? { viewer.richPreviewIfMade?.webIfMade?.webView }
+            func loaded(_ name: String) async -> Bool {
+                // The web view showing that file's page, loaded: the one before stays until the next one loads.
+                await waitUntil {
+                    guard viewer.path == self.real(harness, name), let page = web(), !page.isLoading,
+                        let shown = page.url.flatMap(PreviewPages.path(of:))
+                    else { return false }
+                    return samePath(shown, self.real(harness, name))
+                }
+            }
+            #expect(await loaded("form.html"))
+            let page = try #require(web())
+            #expect(await viewer.askPageSelection(page) == false)
+            _ = try await page.callAsyncJavaScript(
+                "const q = document.getElementById('q'); q.focus(); q.setSelectionRange(0, 7)", arguments: [:],
+                contentWorld: .defaultClient)
+            #expect(await viewer.askPageSelection(page) == true)
+
+            tab.activePane.content.select(paths: [real(harness, "frames.html")])
+            #expect(await loaded("frames.html"))
+            #expect(await viewer.askPageSelection(page) == false)
+            let selectInFrame = """
+                const inner = document.querySelector('frame').contentDocument;
+                inner.getSelection().selectAllChildren(inner.getElementById('p'));
+                """
+            // The frame loads after its page: asked until its words are there to select.
+            var selected: Bool?
+            for _ in 0..<40 where selected != true {
+                _ = try? await page.callAsyncJavaScript(selectInFrame, arguments: [:], contentWorld: .defaultClient)
+                selected = await viewer.askPageSelection(page)
+                if selected != true { try await Task.sleep(for: .milliseconds(50)) }
+            }
+            #expect(selected == true)
+        }
+
+        // An SVG drawing has no text to select: its right-click is the file's menu alone.
+        @Test func anSVGDrawingsRightClickIsTheFilesMenu() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let svg =
+                #"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10"/></svg>"#
+            let (_, viewer) = try await self.viewer(harness, ["logo.svg": svg])
+            #expect(await waitUntil { viewer.richPreviewIfMade?.showsDrawing == true })
+            let page = try #require(viewer.richPreviewIfMade?.webIfMade?.webView)
+            #expect(viewer.page(at: page) == nil)
+            let menu = viewer.fileMenuInPlaceOfTheirs(at: page)
+            let titles = menu?.items.filter { !$0.isSeparatorItem }.map(\.title) ?? []
+            #expect(titles.contains("Copy") && !titles.contains("Copy File") && titles.contains("Move to Trash"))
+        }
+
         // An SVG drawing opens fitted to the room, and zooms as a picture: in and out from there, to its own size, and
         // back to fit.
         @Test func anSVGDrawingZoomsAsAPicture() async throws {

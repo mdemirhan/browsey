@@ -231,15 +231,22 @@ extension ExplorerWindowlessTests {
             #expect(tab.activePane.shownViewMode != .viewer)
         }
 
-        // Text being read keeps its own items a reader uses (Copy, Look Up, Search), not Cut and Paste, the list's
-        // menu for the file below a line; no turns. A PDF keeps PDFKit's items for its selection, without its zoom and
-        // pages, the list's menu below.
-        @Test func textAndAPDFKeepTheirOwnItemsWithTheFilesBelow() async throws {
+        // Over text selected, being read, Copy alone leads the list's menu for the file, whose Copy is named Copy File
+        // beside it; no turns. A PDF the same: Copy alone over what is selected, none of PDFKit's items,
+        // and the file's menu alone where nothing is.
+        @Test func textAndAPDFHaveCopyAloneOverTheFilesMenu() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             var box = CGRect(x: 0, y: 0, width: 612, height: 792)
             let context = try #require(CGContext(harness.folder.appending("d.pdf") as CFURL, mediaBox: &box, nil))
             context.beginPDFPage(nil)
+            NSGraphicsContext.saveGraphicsState()
+            NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
+            NSAttributedString(
+                string: "Tide tables for the harbour", attributes: [.font: NSFont.systemFont(ofSize: 24)]
+            )
+            .draw(at: NSPoint(x: 72, y: 700))
+            NSGraphicsContext.restoreGraphicsState()
             context.endPDFPage()
             context.closePDF()
             let tab = try await harness.open()
@@ -252,39 +259,32 @@ extension ExplorerWindowlessTests {
             let leftOut: Set = ["Open in Viewer"]
             let noteEntry = try #require(tab.activePane.content.listedEntry(at: note))
             let noteMenu = rows(tab.contextMenus.contentMenu(for: [noteEntry])).filter { !leftOut.contains($0) }
+            viewer.textView.selectAll(nil)
             let text = rows(viewer.textView.menu(for: try rightClick(on: viewer.textView)))
-            let line = try #require(text.firstIndex(of: noteMenu.first ?? "Open")) - 1
-            #expect(text[line] == "-")
-            #expect(
-                text[..<line].contains("Copy") && !text[..<line].contains("Cut") && !text[..<line].contains("Paste"))
-            // Beside the text's own Copy and Share, the file's are named for the file.
-            let named = noteMenu.map { $0 == "Copy" ? "Copy File" : $0 == "Share…" ? "Share File…" : $0 }
-            #expect(Array(text[(line + 1)...]) == named)
-            // Text being edited copies its text with ⌘C: Copy File shows no key.
+            let named = noteMenu.map { $0 == "Copy" ? "Copy File" : $0 }
+            #expect(text == ["Copy Selected Text", "-"] + named, "\(text)")
+            // Text being edited has the editor's items over the file's; ⌘C copies its text: Copy File shows no key.
             viewer.setEditing(true)
             tab.window?.makeFirstResponder(viewer.textView)
             #expect(tab.isTextFieldEditing)
             let editing = viewer.textView.menu(for: try rightClick(on: viewer.textView))
+            #expect(rows(editing).contains("Paste") && rows(editing).contains("Cut"))
             #expect(try item("Copy File", in: editing).keyEquivalent.isEmpty)
             viewer.setEditing(false)
 
             tab.stepFile(by: -1)
             #expect(await waitUntil { viewer.path == pdf && viewer.pdfView.document != nil })
-            let pages = rows(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
             let pdfEntry = try #require(tab.activePane.content.listedEntry(at: pdf))
             let pdfMenu = rows(tab.contextMenus.contentMenu(for: [pdfEntry])).filter { !leftOut.contains($0) }
-            #expect(Array(pages.suffix(pdfMenu.count)) == pdfMenu, "\(pages)")
-            #expect(!pages.contains("Zoom In") && !pages.contains("Single Page") && !pages.contains("Next Page"))
-            #expect(!pages.contains("Rotate Left"))
-
-            // PDFKit's items for a selection stay; its zoom, layouts and page steps go, with the lines between them.
-            let own = NSMenu()
-            own.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
-            own.addItem(.separator())
-            own.addItem(withTitle: "Zoom In", action: #selector(PDFView.zoomIn(_:)), keyEquivalent: "")
-            own.addItem(.separator())
-            own.addItem(withTitle: "Next Page", action: #selector(PDFView.goToNextPage(_:)), keyEquivalent: "")
-            #expect(rows(ViewerPDFView.selectionItems(of: own)) == ["Copy"])
+            viewer.pdfView.clearSelection()
+            let pages = rows(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
+            #expect(pages == pdfMenu, "\(pages)")
+            let page = try #require(viewer.pdfView.document?.page(at: 0))
+            viewer.pdfView.setCurrentSelection(page.selection(for: page.bounds(for: .mediaBox)), animate: false)
+            #expect(viewer.pdfView.currentSelection?.string?.contains("Tide") == true)
+            let selected = rows(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
+            let pdfNamed = pdfMenu.map { $0 == "Copy" ? "Copy File" : $0 }
+            #expect(selected == ["Copy Selected Text", "-"] + pdfNamed, "\(selected)")
         }
 
         // The other pane's Viewer view, Open in Other Pane's, has the list's menu for its own selection, as the pane's

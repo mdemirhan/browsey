@@ -1,5 +1,6 @@
 import AppKit
 import Quartz
+import UniformTypeIdentifiers
 import WebKit
 
 /// Quick Look's preview of a file that is neither text, a picture nor a PDF. Quick Look stops the app when its view is
@@ -36,6 +37,16 @@ final class QuickLookHost: NSView {
     private var keyboardWhenAskedAgain = false
     /// How many times an empty page is asked for again.
     static let emptyPageRetryLimit = 3
+
+    /// Whether the text of the file shown can be selected: not a spreadsheet's, which is shown to look at, as a
+    /// Keynote document's slides are (the owner, 2026-12-08: "treat spreadsheets like keynote documents"). Its sheet
+    /// comes in a frame loaded before the app's script can be put in it, so whether cells were selected couldn't be
+    /// told, and ⌘C couldn't choose between them and the file.
+    var letsTextBeSelected: Bool { item.map { !Self.isSpreadsheet($0) } ?? false }
+
+    static func isSpreadsheet(_ url: URL) -> Bool {
+        UTType(filenameExtension: url.pathExtension)?.conforms(to: .spreadsheet) == true
+    }
 
     /// The file shown, or none.
     var item: URL? {
@@ -160,8 +171,9 @@ final class QuickLookHost: NSView {
     /// turns off selecting the text (`-webkit-user-select: none !important`, which no style of the page's can undo)
     /// and keeps the arrow pointer over it. It is taken out, so the text can be selected and copied, as a PDF's can (the
     /// owner, 2026-11-23). Asked first, as Quick Look's other calls are: without it the text stays as Quick Look has it.
+    /// A spreadsheet keeps it: its text isn't selected (`letsTextBeSelected`).
     private func allowSelecting() {
-        guard let controller = webView?.configuration.userContentController else { return }
+        guard letsTextBeSelected, let controller = webView?.configuration.userContentController else { return }
         let remove = NSSelectorFromString("_removeAllUserStyleSheets")
         guard controller.responds(to: remove) else { return }
         controller.perform(remove)

@@ -361,12 +361,11 @@ final class ViewerTreePreview: NSView, NSOutlineViewDataSource, NSOutlineViewDel
         return true
     }
 
+    /// Copy Selected Rows where rows are selected, sent to the tree itself whatever has the keyboard (the find bar's field
+    /// would copy its own text), over the file's items.
     private func menu() -> NSMenu? {
-        let own = NSMenu()
-        if !outlineView.selectedRowIndexes.isEmpty {
-            own.addItem(withTitle: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "")
-        }
-        return onMenu(own.items.isEmpty ? nil : own)
+        onMenu(
+            outlineView.selectedRowIndexes.isEmpty ? nil : SelectionMenu.copy(SelectionMenu.copyRows, for: outlineView))
     }
 
     func page(_ pages: CGFloat) {

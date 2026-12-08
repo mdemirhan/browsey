@@ -1,6 +1,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import PDFKit
 import Testing
@@ -2226,6 +2227,145 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == w2 })
             let second = await selectsAll("Second document's words")
             #expect(second == nil, "\(second ?? "")")
+        }
+
+        // A document Quick Look shows in a web view says what it has selected when asked: nothing, and Copy is the file's
+        // (a right-click has the file's menu alone); its text selected, Copy is the page's, leading the file's menu.
+        @Test func aWordDocumentsCopyAndRightClickFollowWhatIsSelected() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let text = NSAttributedString(string: "The document's words.\nAnother paragraph.\n")
+            try text.data(
+                from: NSRange(location: 0, length: text.length),
+                documentAttributes: [.documentType: NSAttributedString.DocumentType.officeOpenXML]
+            ).write(to: harness.folder.appending("w.docx"))
+            // A window that writes, so Copy can put the file on the clipboard.
+            let writing = try await WritingWindow.open(in: harness)
+            let tab = writing.tab
+            writing.select(["w.docx"])
+            tab.perform(.viewFile)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.hasKeyboard && viewer.quickLook.webView != nil }, "\(shown(viewer))")
+            let page = try #require(viewer.quickLook.webView)
+            func titles(_ menu: NSMenu?) -> [String] {
+                menu?.items.filter { !$0.isSeparatorItem && !$0.isHidden }.map(\.title) ?? []
+            }
+            // Quick Look reads the document in a process of its own: its words may come a moment after the page.
+            func words() async -> String {
+                (try? await page.evaluateJavaScript("document.body ? document.body.innerText : ''") as? String) ?? ""
+            }
+            let deadline = ContinuousClock.now + .seconds(30)
+            while ContinuousClock.now < deadline, await !words().contains("document's words") {
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            #expect(await words().contains("document's words"))
+            #expect(tab.window?.makeFirstResponder(page) == true && viewer.pageWithKeyboard === page)
+
+            _ = try await page.evaluateJavaScript("window.getSelection().removeAllRanges()")
+            #expect(await viewer.askPageSelection(page) == false)
+            let unselected = titles(viewer.pageMenu(page, selected: await viewer.askPageSelection(page)))
+            #expect(unselected.first == "Open" && !unselected.contains("Copy File"), "\(unselected)")
+            // ⌘C with nothing selected copies the file.
+            tab.perform(.editCopy)
+            #expect(
+                await waitUntil { tab.services.clipboard.contents.sourcePaths.map(NodePath.basename) == ["w.docx"] })
+
+            _ = try await page.evaluateJavaScript("window.getSelection().selectAllChildren(document.body)")
+            #expect(await viewer.askPageSelection(page) == true)
+            let selected = try #require(viewer.pageMenu(page, selected: await viewer.askPageSelection(page)))
+            #expect(
+                titles(selected).first == "Copy Selected Text" && titles(selected).contains("Copy File"),
+                "\(titles(selected))")
+            #expect(selected.items.first?.target === page)
+        }
+
+        // A spreadsheet Quick Look shows is to look at, as a Keynote document is: its text isn't selected, ⌘C copies the
+        // file, Select All has nothing to select, and the right-click is the file's menu alone.
+        @Test func aSpreadsheetIsViewOnly() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            try Self.writeSpreadsheet(
+                rows: [["Region", "Sales"], ["North", "1200"], ["South", "950"]], to: harness.folder.appending("s.xlsx")
+            )
+            let writing = try await WritingWindow.open(in: harness)
+            let tab = writing.tab
+            writing.select(["s.xlsx"])
+            tab.perform(.viewFile)
+            let viewer = try #require(tab.activePane.viewer)
+            #expect(await waitUntil { viewer.hasKeyboard && viewer.quickLook.webView != nil }, "\(shown(viewer))")
+            let page = try #require(viewer.quickLook.webView)
+            #expect(!viewer.quickLook.letsTextBeSelected)
+            #expect(tab.window?.makeFirstResponder(page) == true)
+            #expect(viewer.pageWithKeyboard == nil && !viewer.copiesWhatIsSelected)
+            #expect(tab.viewerSelectAll(in: tab.activePane) == .nothing)
+            let menu = viewer.fileMenuInPlaceOfTheirs(at: page)
+            #expect(menu?.items.first?.title == "Open")
+            #expect(menu?.items.contains { $0.title == SelectionMenu.copyText || $0.title == "Copy File" } == false)
+            tab.perform(.editCopy)
+            #expect(
+                await waitUntil { tab.services.clipboard.contents.sourcePaths.map(NodePath.basename) == ["s.xlsx"] })
+            // A Word document's text stays selectable.
+            #expect(!QuickLookHost.isSpreadsheet(URL(fileURLWithPath: "/d/w.docx")))
+            #expect(QuickLookHost.isSpreadsheet(URL(fileURLWithPath: "/d/s.xls")))
+        }
+
+        /// A spreadsheet of `rows`, as Excel writes one: a zip of the workbook's parts, its cells strings of its own.
+        static func writeSpreadsheet(rows: [[String]], to url: URL) throws {
+            let scratch = try TemporaryDirectory(prefix: "browsey-xlsx")
+            defer { scratch.remove() }
+            func escaped(_ text: String) -> String {
+                text.replacingOccurrences(of: "&", with: "&amp;").replacingOccurrences(of: "<", with: "&lt;")
+            }
+            let columns = "ABCDEFGHIJKLMNOPQRSTUVWXYZ".map(String.init)
+            let sheetRows = rows.enumerated().map { index, row in
+                let cells = row.enumerated().map { column, value in
+                    "<c r=\"\(columns[column])\(index + 1)\" t=\"inlineStr\"><is><t>\(escaped(value))</t></is></c>"
+                }
+                return "<row r=\"\(index + 1)\">\(cells.joined())</row>"
+            }
+            let parts: [String: String] = [
+                "[Content_Types].xml": """
+                <?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">\
+                <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>\
+                <Default Extension="xml" ContentType="application/xml"/>\
+                <Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>\
+                <Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>\
+                </Types>
+                """,
+                "_rels/.rels": """
+                <?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\
+                <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/>\
+                </Relationships>
+                """,
+                "xl/workbook.xml": """
+                <?xml version="1.0" encoding="UTF-8"?><workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" \
+                xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">\
+                <sheets><sheet name="Sales" sheetId="1" r:id="rId1"/></sheets></workbook>
+                """,
+                "xl/_rels/workbook.xml.rels": """
+                <?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">\
+                <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>\
+                </Relationships>
+                """,
+                "xl/worksheets/sheet1.xml": """
+                <?xml version="1.0" encoding="UTF-8"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">\
+                <sheetData>\(sheetRows.joined())</sheetData></worksheet>
+                """,
+            ]
+            for (name, text) in parts {
+                let file = URL(fileURLWithPath: scratch.path + "/" + name)
+                try FileManager.default.createDirectory(
+                    at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+                try text.write(to: file, atomically: true, encoding: .utf8)
+            }
+            let process = Process()
+            process.executableURL = URL(fileURLWithPath: "/usr/bin/zip")
+            process.currentDirectoryURL = URL(fileURLWithPath: scratch.path)
+            process.arguments = ["-q", "-r", "made.xlsx"] + parts.keys.sorted()
+            try process.run()
+            process.waitUntilExit()
+            #expect(process.terminationStatus == 0)
+            try Data(contentsOf: URL(fileURLWithPath: scratch.path + "/made.xlsx")).write(to: url)
         }
 
         // Quick Look's page of a Word document that comes empty, as it does when quicklookd quits between making the page

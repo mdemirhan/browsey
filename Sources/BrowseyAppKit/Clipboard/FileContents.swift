@@ -42,7 +42,7 @@ enum FileContents: Equatable, Sendable {
     /// Reads the file at `path` (a link's target, for a link), off the main thread and out of Swift's shared pool,
     /// as a disk that stopped answering holds the read until it gives up. `guess` is what its name said. A RAW's PNG
     /// copy is made after, in its turn with the RAWs the viewer renders, one at a time, as each takes gigabytes while
-    /// it runs (as Copy Area's does).
+    /// it runs (as Copy Selected Area's does).
     nonisolated static func read(_ path: String, guess: CopyContentsGuess) async -> Result<FileContents, Failure> {
         switch await BlockingWork.run({ readFile(path, guess: guess) }) {
         case .done(let contents):

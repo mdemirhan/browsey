@@ -348,6 +348,20 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     let explorerToolbar: ExplorerToolbar
     /// The system's clipboard, which Paste as File writes from.
     let systemClipboard = SystemClipboard()
+    /// The latest right-click on a web page in a viewer, and ⌘C over one: each waits for the page to say what it has
+    /// selected, and only the latest acts once it has. The window losing the keyboard or closing lets go of both.
+    var viewerPageRequest = 0
+
+    /// Whether something over the window takes its presses and keys, so a viewer's menu doesn't open nor its Copy act:
+    /// a sheet, a modal window, a dialog or its scrim, the toolbar being customized.
+    var blocksViewerMenu: Bool {
+        guard let window else { return true }
+        if window.attachedSheet != nil || isDialogOpen || isCustomizingToolbar { return true }
+        if DialogScrim.front(in: window) != nil { return true }
+        return NSApp.modalWindow.map { $0 !== window } ?? false
+    }
+    /// Opens a viewer's menu in place of a page's, Quick Look's or the player's own: the system's, or a test's.
+    var popUpViewerMenu: (NSMenu, NSEvent, NSView) -> Void = { NSMenu.popUpContextMenu($0, with: $1, for: $2) }
     /// Copy Contents, onto the clipboard Paste as File reads.
     lazy var contentsCopier: CopyContentsAction = {
         let copier = CopyContentsAction(
@@ -2220,6 +2234,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     }
 
     func windowWillClose(_ notification: Notification) {
+        viewerPageRequest += 1
         // Closing a tab stops its searches.
         for pane in panes { pane.searchStore?.session.close() }
         group?.tabWillClose(self)
@@ -2238,6 +2253,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func windowDidResignKey(_ notification: Notification) {
         // Its key-ups and mouse-ups go to another window now: a Z or a mouse held in a viewer lets go.
         for pane in panes { pane.viewer?.letGoOfHolds() }
+        // A page still answering a right-click or ⌘C answers a window no longer in front: nothing comes of it.
+        viewerPageRequest += 1
     }
 
     func windowDidBecomeKey(_ notification: Notification) {
@@ -2437,17 +2454,38 @@ extension MainWindowController: ExplorerWindowHandle {
     ])
 
     private func performCommand(_ command: AppCommand) {
-        // Copy while the keyboard is in a PDF, a picture, Quick Look's preview or text being read acts there, but over
-        // a picture and text with nothing selected: the list's selection isn't what is in front. Over a picture Copy
-        // copies the file shown, as Cut does. Select All in the Viewer view is decided below (`selectAllInViewer`).
+        // Copy while the keyboard is in what the viewer shows copies what is selected there, and the file shown where
+        // nothing is, as over a picture (the owner, 2026-12-08). A web page (HTML's Preview, a document Quick Look
+        // shows) is asked first; one that can't say copies what it has. Select All in the Viewer view is decided below
+        // (`selectAllInViewer`).
         if command == .editCopy,
             let viewer = panes.first(where: {
                 $0.viewer?.keyboardInPages == true || $0.viewer?.keyboardInReadText == true
-            })?.viewer,
-            viewer.copiesWhatIsSelected
+            })?.viewer
         {
-            if !viewer.performEdit(command) { NSSound.beep() }
-            return
+            if let page = viewer.pageWithKeyboard {
+                // The page answers in a process of its own: once it has, Copy acts if nothing changed meanwhile (the
+                // file, where the keyboard is, a sheet or a dialog opened) and no later ⌘C or right-click came.
+                viewerPageRequest += 1
+                let request = viewerPageRequest
+                let shown = viewer.path
+                Task { @MainActor [weak self, weak viewer] in
+                    let selected = await viewer?.askPageSelection(page) ?? true
+                    guard let self, let viewer, self.viewerPageRequest == request, viewer.path == shown,
+                        viewer.pageWithKeyboard === page, !self.blocksViewerMenu
+                    else { return }
+                    if selected {
+                        if !viewer.performEdit(command) { NSSound.beep() }
+                    } else {
+                        _ = self.performWriteCommand(command)
+                    }
+                }
+                return
+            }
+            if viewer.copiesWhatIsSelected {
+                if !viewer.performEdit(command) { NSSound.beep() }
+                return
+            }
         }
         // Cut, Copy, Paste and the file operations go to the write coordinator (WriteOperations/).
         if !isCustomizingToolbar, performWriteCommand(command) { return }

@@ -84,6 +84,7 @@
             if let field = view as? NSTextField {
                 return field.stringValue.isEmpty ? (field.placeholderString ?? "") : field.stringValue
             }
+            if let cell = view as? PreviewCell { return cell.text.string }
             if let cell = view as? NSTableCellView, let field = cell.textField { return ownText(of: field) }
             if let button = view as? NSButton, !button.title.isEmpty { return button.title }
             return nil

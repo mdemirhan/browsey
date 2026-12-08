@@ -19,7 +19,14 @@ enum QuickLookPageScript {
             WKUserScript(source: engine, injectionTime: .atDocumentEnd, forMainFrameOnly: false, in: .page))
     }
 
-    /// Runs one request in the page: `action` (find, step, stop, pages, goToPage) and what it takes.
+    /// Whether text is selected in the page or a frame in it; nil where a frame can't say (one loaded before the
+    /// script was put in every frame, which isn't loaded again for this, as that would lose what it has selected).
+    static func selection(in webView: WKWebView) async -> Bool? {
+        guard let answer = try? await call(webView, ["action": "selected"]) else { return nil }
+        return answer["selected"] as? Bool
+    }
+
+    /// Runs one request in the page: `action` (find, step, stop, pages, goToPage, selected) and what it takes.
     static func call(_ webView: WKWebView, _ arguments: [String: Any]) async throws -> [String: Any]? {
         install(in: webView)
         let result = try await webView.callAsyncJavaScript(
@@ -145,6 +152,8 @@ enum QuickLookPageScript {
               let count = 0;
               if (request.action === 'find') {
                 count = find(request.query, request.colors);
+              } else if (request.action === 'selected') {
+                count = selected() ? 1 : 0;
               } else if (request.action === 'show') {
                 show(request.index);
               } else {
@@ -197,14 +206,23 @@ enum QuickLookPageScript {
             window.scrollBy({ top: page.getBoundingClientRect().top, behavior: 'instant' });
             return true;
           };
-          window.__browsey = { find, show, stop, watchPages, goToPage, parts: [], index: -1, asked: 0 };
+          // Whether text of this frame is selected: in the page, or in a field of a form, whose selection the page's
+          // doesn't hold.
+          const selected = () => {
+            const field = document.activeElement;
+            if (field && (field.tagName === 'INPUT' || field.tagName === 'TEXTAREA')
+                && typeof field.selectionStart === 'number' && field.selectionStart !== field.selectionEnd) return true;
+            const selection = getSelection();
+            return !!selection && !selection.isCollapsed && selection.toString().length > 0;
+          };
+          window.__browsey = { find, show, stop, watchPages, goToPage, selected, parts: [], index: -1, asked: 0 };
         })();
         """
 
     /// One request in the page, the body of an async function with `action` and what it takes as its arguments.
     static let request = """
         const page = window.__browsey;
-        const frames = () => Array.from(document.querySelectorAll('iframe'))
+        const frames = () => Array.from(document.querySelectorAll('iframe, frame'))
           .filter((frame) => frame.contentWindow && frame.getClientRects().length > 0);
         const ask = (frame, message, wait) => new Promise((done) => {
           if (!frame.contentWindow) {
@@ -280,6 +298,17 @@ enum QuickLookPageScript {
             return page.watchPages();
           case 'goToPage':
             return { done: page.goToPage(number) };
+          case 'selected': {
+            // A frame that has no script can't say: what is selected there isn't known.
+            if (page.selected()) return { selected: true };
+            let known = true;
+            for (const frame of frames()) {
+              const answer = await ask(frame, { action: 'selected' }, 300);
+              if (answer && answer.count) return { selected: true };
+              if (!answer) known = false;
+            }
+            return known ? { selected: false } : {};
+          }
           default: {
             page.stop();
             for (const part of page.parts) {
