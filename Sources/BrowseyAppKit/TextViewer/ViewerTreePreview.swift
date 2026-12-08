@@ -5,8 +5,8 @@ import BrowseyFoundation
 /// beside it, in the theme's colors of the source. An object or an array says how many items it holds; a string is
 /// shown as JSON writes it, in quotes, its line breaks as `\n`. A file of up to a thousand values opens whole; a larger
 /// one with the items at its top open and what they hold closed. ⌥→ opens the items selected and ⌥← closes them (← and
-/// → are the viewer's, to the next and the previous file), as does a double-click. Copy copies the values selected as
-/// JSON, a string as its text.
+/// → are the viewer's, to the next and the previous file), as does a double-click. Copy copies one value selected as
+/// JSON, a string as its text, and several as JSON with their names.
 @MainActor
 final class ViewerTreePreview: NSView, NSOutlineViewDataSource, NSOutlineViewDelegate {
     var onEdit: () -> Void = {}
@@ -347,17 +347,15 @@ final class ViewerTreePreview: NSView, NSOutlineViewDataSource, NSOutlineViewDel
             columnIndexes: IndexSet(integersIn: 0..<outlineView.numberOfColumns))
     }
 
-    /// The values selected on the clipboard: an object or an array as JSON, a string as its text; false with none.
+    /// The rows selected on the clipboard, as `JSONOutline.text(ofSelected:in:)` writes them: one value as JSON, a
+    /// string as its text; several as JSON with their names; false with none.
     private func copySelection() -> Bool {
         let nodes = outlineView.selectedRowIndexes.compactMap { outlineView.item(atRow: $0) as? JSONTreeNode }
-        guard !nodes.isEmpty else { return false }
-        let texts = nodes.map { node in
-            if case .string(let string) = node.value { return string }
-            return JSONOutline.text(of: node)
-        }
+        guard let root, let text = JSONOutline.text(ofSelected: Set(nodes.map(ObjectIdentifier.init)), in: root)
+        else { return false }
         let board = NSPasteboard.general
         board.clearContents()
-        board.setString(texts.joined(separator: "\n"), forType: .string)
+        board.setString(text, forType: .string)
         return true
     }
 
@@ -368,8 +366,9 @@ final class ViewerTreePreview: NSView, NSOutlineViewDataSource, NSOutlineViewDel
             outlineView.selectedRowIndexes.isEmpty ? nil : SelectionMenu.copy(SelectionMenu.copyRows, for: outlineView))
     }
 
+    /// The app's page and half-page keys: the row selected moves, or with none the rows (`PreviewListKeys.movePage`).
     func page(_ pages: CGFloat) {
-        PreviewListKeys.page(outlineView, by: pages)
+        PreviewListKeys.movePage(outlineView, by: pages)
     }
 
     var hasRows: Bool { outlineView.numberOfRows > 0 }

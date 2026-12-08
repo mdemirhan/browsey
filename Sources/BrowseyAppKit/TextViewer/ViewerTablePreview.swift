@@ -361,16 +361,18 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
         onMenu(tableView.selectedRowIndexes.isEmpty ? nil : SelectionMenu.copy(SelectionMenu.copyRows, for: tableView))
     }
 
+    /// The app's page and half-page keys: the row selected moves, or with none the rows (`PreviewListKeys.movePage`).
     func page(_ pages: CGFloat) {
-        PreviewListKeys.page(tableView, by: pages)
+        PreviewListKeys.movePage(tableView, by: pages)
     }
 
     /// Whether there is anything to select.
     var hasRows: Bool { tableView.numberOfRows > 0 }
 }
 
-/// The table and the tree of a Preview: Return is Edit, Space and ⇧Space a page, Home and End the top and the bottom,
-/// as in text being read; Copy copies what is selected.
+/// The table and the tree of a Preview: Return is Edit, Space and ⇧Space a page, as in text being read; Home and End
+/// the first and the last row, and the app's page keys a page or half of one, moving a row selected as in the file
+/// list; Copy copies what is selected.
 @MainActor
 enum PreviewListKeys {
     static func handle(_ event: NSEvent, in table: NSTableView, onEdit: () -> Void) -> Bool {
@@ -380,8 +382,8 @@ enum PreviewListKeys {
         case (0x0D, []), (0x03, []): onEdit()
         case (0x20, []): page(table, by: 1)
         case (0x20, [.shift]): page(table, by: -1)
-        case (NSHomeFunctionKey, []): toEnd(table, top: true)
-        case (NSEndFunctionKey, []): toEnd(table, top: false)
+        case (NSHomeFunctionKey, []): moveToEnd(table, top: true)
+        case (NSEndFunctionKey, []): moveToEnd(table, top: false)
         default: return false
         }
         return true
@@ -392,6 +394,43 @@ enum PreviewListKeys {
         let visible = table.visibleRect
         let height = visible.height * 0.9 * pages
         table.scrollToVisible(visible.offsetBy(dx: 0, dy: height))
+    }
+
+    /// The app's page and half-page keys: a row selected moves as far, alone, as in the file list, the view still
+    /// where it lands in view, else scrolled as far as it moved, so it keeps its place on screen; at the first or the
+    /// last row it stays. With none selected only the rows move, as text being read.
+    static func movePage(_ table: NSTableView, by pages: CGFloat) {
+        let lead = table.selectedRow
+        guard lead >= 0, pages != 0 else {
+            page(table, by: pages)
+            return
+        }
+        let lines = SelectionNavigation.pageStepLineCount(
+            viewportSize: table.visibleRect.height, lineExtent: table.rowHeight + table.intercellSpacing.height,
+            size: abs(pages) < 1 ? .half : .full)
+        let step = lines * max(1, Int(abs(pages)))
+        select(max(0, min(table.numberOfRows - 1, lead + (pages > 0 ? step : -step))), in: table, from: lead)
+    }
+
+    /// Home and End: a row selected goes to the first or the last, alone, as in the file list; with none selected
+    /// only the rows move.
+    static func moveToEnd(_ table: NSTableView, top: Bool) {
+        let selects = table.selectedRow >= 0
+        toEnd(table, top: top)
+        guard selects, table.numberOfRows > 0 else { return }
+        table.selectRowIndexes(IndexSet(integer: top ? 0 : table.numberOfRows - 1), byExtendingSelection: false)
+    }
+
+    /// `row` alone selected; the view still where it is wholly in view, else scrolled as far as the selection moved
+    /// from `lead`, and as far again as it takes where `lead` was out of view.
+    private static func select(_ row: Int, in table: NSTableView, from lead: Int) {
+        let target = table.rect(ofRow: row)
+        let visible = table.visibleRect
+        if target.minY < visible.minY || target.maxY > visible.maxY {
+            table.scrollToVisible(visible.offsetBy(dx: 0, dy: target.minY - table.rect(ofRow: lead).minY))
+            table.scrollRowToVisible(row)
+        }
+        table.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
     }
 
     /// The first row at the top, or the last at the bottom, under the columns' titles.

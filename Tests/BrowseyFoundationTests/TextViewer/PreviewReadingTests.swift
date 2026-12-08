@@ -174,6 +174,64 @@ struct JSONOutlineTests {
         #expect(JSONOutline.quoted("tab\there\u{01}") == #""tab\there\u0001""#)
     }
 
+    // Rows selected in the tree: one value alone, a string as its text; several as JSON with their names, wrapped in
+    // what they are all in, a row within one selected left out, as its JSON holds it.
+    @Test func copiesTheRowsSelectedAsJSONWithTheirNames() throws {
+        let lines = try root(
+            """
+            {"ts": "t9", "client": {"ip": "1.2"}, "trace": "a"}
+            {"ts": "t10", "path": "/checkout", "status": 200, "client": {"ip": "3.4"}}
+            """, lines: true)
+        let nine = lines.children[0]
+        let ten = lines.children[1]
+        func copy(_ nodes: [JSONTreeNode]) -> String? {
+            JSONOutline.text(ofSelected: Set(nodes.map(ObjectIdentifier.init)), in: lines)
+        }
+        #expect(copy([]) == nil)
+        #expect(copy([ten.children[1]]) == "/checkout")
+        #expect(copy([ten.children[2]]) == "200")
+        // In the tree's order, whatever order they were given in.
+        #expect(
+            copy([ten.children[3], ten.children[1], ten.children[2]]) == """
+                {
+                  "path": "/checkout",
+                  "status": 200,
+                  "client": {
+                    "ip": "3.4"
+                  }
+                }
+                """)
+        // An item and rows within it: the item alone, as its JSON holds them.
+        #expect(copy([ten, ten.children[0], ten.children[1]]) == JSONOutline.text(of: ten))
+        // Items of the array of lines: the array's brackets.
+        #expect(
+            copy([nine.children[1].children[0], nine, ten]) == """
+                [
+                  {
+                    "ts": "t9",
+                    "client": {
+                      "ip": "1.2"
+                    },
+                    "trace": "a"
+                  },
+                  {
+                    "ts": "t10",
+                    "path": "/checkout",
+                    "status": 200,
+                    "client": {
+                      "ip": "3.4"
+                    }
+                  }
+                ]
+                """)
+        // Rows of different objects: one after another, each with its name, nothing around them.
+        #expect(
+            copy([nine.children[2], ten.children[0]]) == """
+                "trace": "a",
+                "ts": "t10"
+                """)
+    }
+
     @Test func stopsWhenCancelled() {
         let text = "[" + Array(repeating: "1", count: 10_000).joined(separator: ",") + "]"
         #expect(JSONOutline.parse(text, isCancelled: { true }) == nil)

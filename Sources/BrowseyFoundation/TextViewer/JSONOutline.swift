@@ -95,6 +95,39 @@ public enum JSONOutline {
         return out
     }
 
+    /// What Copy puts on the clipboard for the rows `selected` of the tree from `root`, in the tree's order; nil with
+    /// none. One value as `text(of:)` writes it, a string as its text. Several each as JSON, with its name where it is
+    /// in an object, a row within one also selected left out, as its JSON holds it already: wrapped in the braces or
+    /// the brackets of the object or the array they are all in, so they read as JSON again; from different ones, one
+    /// after another, a comma between them.
+    public static func text(ofSelected selected: Set<ObjectIdentifier>, in root: JSONTreeNode) -> String? {
+        // Down the tree by a list of its own, in its order, not into a row selected.
+        var rows: [(node: JSONTreeNode, parent: JSONTreeNode?)] = []
+        var waiting: [(node: JSONTreeNode, parent: JSONTreeNode?)] = [(root, nil)]
+        while let (node, parent) = waiting.popLast() {
+            if selected.contains(ObjectIdentifier(node)) {
+                rows.append((node, parent))
+                continue
+            }
+            for child in node.children.reversed() { waiting.append((child, node)) }
+        }
+        guard let first = rows.first else { return nil }
+        if rows.count == 1 {
+            if case .string(let string) = first.node.value { return string }
+            return text(of: first.node)
+        }
+        let parent = first.parent.flatMap { parent in rows.allSatisfy { $0.parent === parent } ? parent : nil }
+        let indent = parent == nil ? "" : "  "
+        let members = rows.map { row in
+            var out = indent
+            if row.parent?.value == .object { out += quoted(row.node.name ?? "") + ": " }
+            write(row.node, into: &out, indent: indent)
+            return out
+        }.joined(separator: ",\n")
+        guard let parent else { return members }
+        return parent.value == .object ? "{\n\(members)\n}" : "[\n\(members)\n]"
+    }
+
     private static func write(_ node: JSONTreeNode, into out: inout String, indent: String) {
         switch node.value {
         case .string(let string): out += quoted(string)

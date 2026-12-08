@@ -131,6 +131,73 @@ struct ViewerTablePreviewTests {
         #expect(nodes.items.first?.title == SelectionMenu.copyRows && nodes.items.first?.target === tree.outlineView)
     }
 
+    // The page and half-page keys move a row selected, as in the file list: where it lands in view the rows stay, else
+    // they move as far, so it keeps its place on screen; at the last row it stays. With none selected only the rows
+    // move, as text being read. Home and End select the first and the last row; Space still only moves the rows.
+    @Test func thePageKeysMoveTheRowSelected() throws {
+        let (view, window) = shown(table(columns: 3, rows: 400), size: NSSize(width: 800, height: 400))
+        defer { window.close() }
+        let tableView = view.tableView
+        let top = { view.scrollView.contentView.bounds.minY }
+        let fits = Int(tableView.visibleRect.height / (tableView.rowHeight + tableView.intercellSpacing.height))
+        let half = max(1, fits / 2)
+
+        view.page(0.5)
+        #expect(tableView.selectedRowIndexes.isEmpty)
+        #expect(top() > 0)
+        PreviewListKeys.toEnd(tableView, top: true)
+
+        tableView.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        view.page(0.5)
+        #expect(tableView.selectedRowIndexes == IndexSet(integer: half))
+        #expect(top() == 0)
+        view.page(1)
+        #expect(tableView.selectedRowIndexes == IndexSet(integer: half + fits - 1))
+        // The row selected where the one it moved from was on screen.
+        #expect(abs(tableView.rect(ofRow: half + fits - 1).minY - top() - tableView.rect(ofRow: half).minY) < 1)
+        view.page(-0.5)
+        #expect(tableView.selectedRowIndexes == IndexSet(integer: fits - 1))
+
+        // Several selected: one row moves, alone.
+        tableView.selectRowIndexes(IndexSet([3, 5]), byExtendingSelection: false)
+        view.page(-1)
+        #expect(tableView.selectedRowIndexes == IndexSet(integer: 0))
+
+        let last = tableView.numberOfRows - 1
+        PreviewListKeys.moveToEnd(tableView, top: false)
+        #expect(tableView.selectedRowIndexes == IndexSet(integer: last))
+        #expect(tableView.visibleRect.contains(tableView.rect(ofRow: last)))
+        view.page(0.5)
+        #expect(tableView.selectedRowIndexes == IndexSet(integer: last))
+        PreviewListKeys.moveToEnd(tableView, top: true)
+        #expect(tableView.selectedRowIndexes == IndexSet(integer: 0))
+        #expect(top() == 0)
+
+        let space = try #require(
+            NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window.windowNumber,
+                context: nil, characters: " ", charactersIgnoringModifiers: " ", isARepeat: false, keyCode: 49))
+        tableView.keyDown(with: space)
+        #expect(top() > 0)
+        #expect(tableView.selectedRowIndexes == IndexSet(integer: 0))
+
+        // The tree's rows the same.
+        let tree = ViewerTreePreview(frame: NSRect(x: 0, y: 0, width: 800, height: 400))
+        window.contentView = tree
+        let json = "[" + (0..<300).map(String.init).joined(separator: ",") + "]"
+        guard case .success(let root) = try #require(JSONOutline.parse(json)) else {
+            Issue.record("the JSON wasn't read")
+            return
+        }
+        tree.show(root, keepingPlace: false)
+        tree.layoutSubtreeIfNeeded()
+        let outline = tree.outlineView
+        outline.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        tree.page(1)
+        let treeFits = Int(outline.visibleRect.height / (outline.rowHeight + outline.intercellSpacing.height))
+        #expect(outline.selectedRowIndexes == IndexSet(integer: treeFits - 1))
+    }
+
     // ⌥→ brings the next column to the left edge, ⌥← the one before; at the first, ⌥← stays.
     @Test func optionArrowsScrollAColumnSideways() throws {
         let (view, window) = shown(table(columns: 40, rows: 20), size: NSSize(width: 600, height: 400))
