@@ -365,8 +365,12 @@
                 return newTab(window: window)
             case .selectTab(let index):
                 return selectTab(index, window: window)
-            case .scroll(let distance, let milliseconds):
-                return await scroll(by: distance, milliseconds: milliseconds, window: window)
+            case .scroll(let distance, let milliseconds, let filmstrip):
+                return await scroll(by: distance, milliseconds: milliseconds, filmstrip: filmstrip, window: window)
+            case .hold(let id, let count, let everyMilliseconds):
+                guard let controller = currentController else { return Outcome(.failed, "no explorer window") }
+                return await hold(
+                    id, count: count, everyMilliseconds: everyMilliseconds, controller: controller, window: window)
             case .selectWindow(let index, let title):
                 return await selectWindow(index: index, title: title)
             case .choose(let ref, let item):

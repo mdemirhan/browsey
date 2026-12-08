@@ -63,7 +63,10 @@
                     { "step": "selectTab", "index": 1 },
                     { "step": "selectWindow", "title": "Settings" },
                     { "step": "selectWindow", "index": 0 },
-                    { "step": "scroll", "distance": -4000, "ms": 1500 }
+                    { "step": "scroll", "distance": -4000, "ms": 1500 },
+                    { "step": "scroll", "view": "filmstrip", "distance": 2000, "ms": 1000 },
+                    { "step": "hold", "command": "nextViewerFile", "count": 40, "everyMs": 30 },
+                    { "step": "hold", "command": "previousViewerFile" }
                   ]
                 }
                 """)
@@ -81,7 +84,10 @@
                     .selectTab(index: 1),
                     .selectWindow(index: nil, title: "Settings"),
                     .selectWindow(index: 0, title: nil),
-                    .scroll(distance: -4000, milliseconds: 1500),
+                    .scroll(distance: -4000, milliseconds: 1500, filmstrip: false),
+                    .scroll(distance: 2000, milliseconds: 1000, filmstrip: true),
+                    .hold(id: "nextViewerFile", count: 40, everyMilliseconds: 30),
+                    .hold(id: "previousViewerFile", count: 60, everyMilliseconds: 33),
                 ])
             #expect(scenario.steps.map(\.kind).contains("selectWindow"))
         }
@@ -95,6 +101,12 @@
                 #"{"step": "menu", "path": []}"#,
                 #"{"step": "selectWindow"}"#,
                 #"{"step": "scroll", "distance": 100}"#,
+                #"{"step": "scroll", "view": "tree", "distance": 100, "ms": 500}"#,
+                #"{"step": "hold"}"#,
+                #"{"step": "hold", "command": "nextViewerFile", "count": 0}"#,
+                #"{"step": "hold", "command": "nextViewerFile", "everyMs": 0}"#,
+                #"{"step": "hold", "command": "nextViewerFile", "count": 1001}"#,
+                #"{"step": "scroll", "view": null, "distance": 100, "ms": 500}"#,
             ]
             for step in bad {
                 #expect(throws: Scenario.ParseError.self, "\(step)") {

@@ -600,17 +600,47 @@
     }
 
     extension AutomationRunner {
-        /// Scrolls the folder's view by `distance` points over `milliseconds` and says how long the main thread took over
-        /// each frame (`ScrollFrameTimes`).
-        func scroll(by distance: Double, milliseconds: Int, window: NSWindow) async -> Outcome {
-            guard let timed = await ScrollFrameTimes.measure(by: distance, milliseconds: milliseconds, window: window)
-            else { return Outcome(.failed, "no folder view to scroll") }
-            guard timed.count > 0 else { return Outcome(.failed, "the folder's view didn't move: it is at its end") }
+        /// Scrolls the folder's view, or the Viewer's filmstrip, by `distance` points over `milliseconds` and says how
+        /// long the main thread took over each frame (`ScrollFrameTimes`).
+        func scroll(by distance: Double, milliseconds: Int, filmstrip: Bool, window: NSWindow) async -> Outcome {
+            let what = filmstrip ? "filmstrip" : "folder's view"
+            guard
+                let timed = await ScrollFrameTimes.measure(
+                    by: distance, milliseconds: milliseconds, window: window, filmstrip: filmstrip)
+            else { return Outcome(.failed, "no \(what) to scroll") }
+            guard timed.count > 0 else { return Outcome(.failed, "the \(what) didn't move: it is at its end") }
             return Outcome(
                 .ok,
                 String(
                     format: "%d frames: median %.1f ms, slowest %.1f ms, %d over %.1f ms", timed.count, timed.medianMs,
                     timed.slowestMs, timed.lateCount, ScrollFrameTimes.frameMs))
+        }
+
+        /// Runs the command `id` `count` times, one every `everyMilliseconds`, as a key held down repeats it, and says
+        /// how many ran, how long the main thread took over each frame meanwhile and how late the frames came
+        /// (`ScrollFrameTimes.hold`), stopping with what it timed inside the step's time or once the command no longer
+        /// applies.
+        func hold(
+            _ id: String, count: Int, everyMilliseconds: Int, controller: MainWindowController, window: NSWindow
+        ) async -> Outcome {
+            guard AutomationCommands.runs(id) else { return Outcome(.failed, "unknown command \(id)") }
+            guard
+                let timed = await ScrollFrameTimes.hold(
+                    count: count, everyMilliseconds: everyMilliseconds, window: window,
+                    step: { AutomationCommands.run(id, controller: controller, window: window).status == .ok })
+            else { return Outcome(.failed, "\(id) doesn't apply now") }
+            let late = timed.gaps.times.filter { $0 > 2 * ScrollFrameTimes.frameMs }.count
+            let stopped =
+                !timed.stopped
+                ? "" : timed.stepped == count ? ", stopped before the last step's interval" : ", stopped early"
+            return Outcome(
+                .ok,
+                String(
+                    format:
+                        "%d of %d steps%@; %d frames: median %.1f ms, slowest %.1f ms, %d over %.1f ms; between frames median %.1f ms, slowest %.1f ms, %d over %.1f ms",
+                    timed.stepped, count, stopped, timed.frames.count, timed.frames.medianMs, timed.frames.slowestMs,
+                    timed.frames.lateCount, ScrollFrameTimes.frameMs, timed.gaps.medianMs, timed.gaps.slowestMs, late,
+                    2 * ScrollFrameTimes.frameMs))
         }
     }
 #endif

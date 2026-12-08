@@ -124,7 +124,8 @@ tracking loop would hold the run. The events are made in the app, so VisionKit s
 
 The `scroll` step (`{"step": "scroll", "distance": 4000, "ms": 1500}`) moves the folder's view a step each frame at
 120 Hz and reports, in `report.json`, how long the main thread took per frame, stopping at the end of the folder. A
-frame has about 8.3 ms. It moves the clip view itself, so it times the main thread's part even where a trackpad would
+frame has about 8.3 ms. With `"view": "filmstrip"` it scrolls the Viewer's filmstrip sideways instead, timed the same way.
+It moves the clip view itself, so it times the main thread's part even where a trackpad would
 scroll on AppKit's own thread. Nothing runs it by default: it's for checking a change by hand. `scripts/frame-times.sh`
 measures with the same code, in `FrameTimeGUITests`, in the debug build the tests run in. Automation is in debug builds only, so for numbers close to a
 release build, build optimized with `DEBUG` defined, into a folder of its own:
@@ -141,3 +142,11 @@ and run a scenario that opens a large folder, waits for its previews and scrolls
 ```bash
 "build/timing-app/Browsey.app/Contents/MacOS/Browsey" --automation scroll.json --out build/timing-out --user-data-dir build/timing-data
 ```
+
+The `hold` step (`{"step": "hold", "command": "nextViewerFile", "count": 60, "everyMs": 33}`) runs a command as a key
+held down repeats it, one every `everyMs` (33 ms at first, a fast key repeat; 1 to 1000) and at most one a frame, `count`
+times (60 at first; 1 to 1000), timing every frame meanwhile and the gaps between frames, which show the main thread
+held outside them, going on an interval past the last step so its work is timed too. Its steps must fit in 20 s
+(`count` × `everyMs`); it stops with what it timed after 20 s, inside a step's 30 with the 5 the runner then waits for
+the window, or once the command no longer applies, and says how many steps ran. It is timed as the scroll is, in the
+same builds.

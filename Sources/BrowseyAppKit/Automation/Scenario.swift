@@ -66,9 +66,13 @@
             case newTab
             case selectTab(index: Int)
             case selectWindow(index: Int?, title: String?)
-            /// Scrolls the folder's view by `distance` points (back when negative) over `milliseconds`, a step each frame;
-            /// the step's message says how long the main thread took over the frames.
-            case scroll(distance: Double, milliseconds: Int)
+            /// Scrolls the folder's view, or the Viewer's filmstrip where `view` is "filmstrip", by `distance` points
+            /// (back when negative) over `milliseconds`, a step each frame; the step's message says how long the main
+            /// thread took over the frames.
+            case scroll(distance: Double, milliseconds: Int, filmstrip: Bool)
+            /// Runs the command `id` `count` times, one every `everyMilliseconds`, as a key held down repeats it, and
+            /// says how long the main thread took over each frame meanwhile and how late the frames came.
+            case hold(id: String, count: Int, everyMilliseconds: Int)
             /// Chooses the item titled `item` of the pop-up button `element`, as a click on it in its menu does: the
             /// menu itself is not shown, as its tracking loop would hold the run.
             case choose(ElementRef, item: String)
@@ -127,6 +131,7 @@
                 case .selectTab: "selectTab"
                 case .selectWindow: "selectWindow"
                 case .scroll: "scroll"
+                case .hold: "hold"
                 case .choose: "choose"
                 case .scrollTree: "scrollTree"
                 case .wheelTree: "wheelTree"
@@ -332,7 +337,26 @@
                 guard position != nil || title != nil else { throw fail("needs \"index\" or \"title\"") }
                 return .selectWindow(index: position, title: title)
             case "scroll":
-                return .scroll(distance: try number("distance"), milliseconds: Int(try number("ms")))
+                let view =
+                    try step["view"].map { raw in
+                        guard let view = raw as? String, view == "folder" || view == "filmstrip" else {
+                            throw fail("its view is \"folder\" or \"filmstrip\", not \(raw)")
+                        }
+                        return view
+                    } ?? "folder"
+                return .scroll(
+                    distance: try number("distance"), milliseconds: Int(try number("ms")),
+                    filmstrip: view == "filmstrip")
+            case "hold":
+                let count = try optionalInt("count") ?? 60
+                let every = try optionalInt("everyMs") ?? 33
+                guard (1...1000).contains(count) else { throw fail("count must be 1 to 1000") }
+                guard (1...1000).contains(every) else { throw fail("everyMs must be 1 to 1000") }
+                // As long as it may take, inside its limit: longer could only end stopped.
+                guard Duration.milliseconds(count * every) < ScrollFrameTimes.holdLimit else {
+                    throw fail("count × everyMs must be under 20 s")
+                }
+                return .hold(id: try string("command"), count: count, everyMilliseconds: every)
             case "choose":
                 return .choose(try element(), item: try string("item"))
             case "scrollTree":
