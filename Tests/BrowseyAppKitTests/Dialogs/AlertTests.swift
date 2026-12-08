@@ -23,8 +23,8 @@ extension ExplorerWindowlessTests {
             return tab.frontAlert
         }
 
-        // In a browser window, whose content runs under its toolbar, an alert too tall for the middle starts under the
-        // toolbar and the tab bar, so its title shows.
+        // In a browser window, whose content runs under its toolbar, an alert too tall for the middle sits in the middle
+        // of the room under the toolbar and the tab bar, so its title shows, with as much space above it as below.
         @Test func aTallAlertStartsUnderTheToolbar() async throws {
             let (harness, tab, window) = try await open()
             window.setFrame(NSRect(x: 0, y: 0, width: 900, height: 300), display: false)
@@ -35,9 +35,10 @@ extension ExplorerWindowlessTests {
             let alert = try #require(await card(tab))
             let top = WindowChrome.panesTop(window)
             #expect(top > 0)
-            #expect(alert.frame.minY >= top)
+            #expect(alert.frame.minY > top)
             let content = try #require(window.contentView)
-            #expect(alert.frame.maxY <= content.bounds.height)
+            #expect(alert.frame.maxY < content.bounds.height)
+            #expect(abs((alert.frame.minY - top) - (content.bounds.height - alert.frame.maxY)) <= 1)
             alert.press("OK")
             await harness.close()
         }

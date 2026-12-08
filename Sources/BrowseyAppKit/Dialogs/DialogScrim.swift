@@ -187,10 +187,13 @@ final class DialogScrim: NSView {
         let room = placement == .sheet ? tabBarRoom : centeredTop
         let size = panel.panelSize(in: NSSize(width: bounds.width, height: bounds.height - room))
         let x = ((bounds.width - size.width) / 2).rounded()
+        let middle = ((bounds.height - size.height) / 2).rounded()
         let y: CGFloat =
             switch placement {
-            // In the middle of the window, and never over its toolbar and tab bar, where a tall one's title would hide.
-            case .centered: max(room, ((bounds.height - size.height) / 2).rounded())
+            // In the middle of the window; one too tall to clear the toolbar and tab bar there, where its title would
+            // hide, in the middle of the room under them, as much space above it as below.
+            case .centered:
+                middle >= room ? middle : room + max(0, ((bounds.height - room - size.height) / 2).rounded())
             case .sheet: CGFloat(DialogLayout.sheetTop) + room
             }
         panel.frame = NSRect(x: x, y: y, width: size.width, height: size.height)
