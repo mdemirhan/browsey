@@ -346,12 +346,18 @@ public final class ThumbnailStore {
         }
     }
 
-    /// How many files may have loads listed before the list of those finished is swept.
+    /// How many files may have loads listed, at the least, before the list of those finished is swept.
     private static let pendingSweep = 500
+    /// How many files may have loads listed before the next sweep: twice as many as the last sweep left. A screen of
+    /// the smallest icons, with a page above and below, has loads of hundreds of files under way at once, all alive:
+    /// each sweep then comes after as many loads asked for as it goes through, so a burst of them costs the main thread
+    /// in proportion to its size, not to its square.
+    private var nextSweep = ThumbnailStore.pendingSweep
 
     private func started(_ load: PendingLoad, path: DiskPath) {
-        if pending.count > Self.pendingSweep {
+        if pending.count > nextSweep {
             pending = pending.filter { $0.value.contains { $0.load != nil } }
+            nextSweep = max(Self.pendingSweep, pending.count * 2)
         }
         pending[path, default: []].append(WeakLoad(load: load))
     }

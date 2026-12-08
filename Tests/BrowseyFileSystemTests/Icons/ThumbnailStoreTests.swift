@@ -1233,6 +1233,48 @@ private func request(
         store.reset()
         #expect(paths.allSatisfy { store.loadedPicture(forPath: $0) == nil })
     }
+
+    // Thousands of previews asked for at once, as the pages above and below a screen of the Icons view at 32 points
+    // are in a large window, cost the main thread little each, however many are still loading: the list of loads under
+    // way isn't gone through again for each one asked (3,000 held the main thread for about a second). They are asked
+    // for ahead of need, which goes to the end of the queue at once, so that only the store's own cost is measured.
+    @Test func thousandsAskedAtOnceCostLittleEach() async {
+        let provider = ScriptedProvider()
+        let queue = ThumbnailLoadQueue(maxConcurrent: ThumbnailLoadQueue.iconLoads)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
+        let listing = Listing()
+        let paths = (0..<3000).map { "/many/\($0).png" }
+        let (handles, seconds) = CPUTime.measureThread {
+            paths.map { store.prefetch(path: $0, kind: .file, size: 64, listing: listing) }
+        }
+        #expect(seconds < 0.1, "3,000 previews asked for took \(seconds) s of the main thread")
+        #expect(paths.allSatisfy { store.wasAsked(path: $0) })
+        for handle in handles { handle.cancel() }
+        await pollUntil { provider.calls.count == ThumbnailLoadQueue.iconLoads - 1 }
+        provider.release(ThumbnailResponse(version: "1", unchanged: false, picture: nil))
+        await idle(queue)
+    }
+
+    // Loads taken back before they started are forgotten in time: once more than 500 files have loads listed, the
+    // files of those taken back are no longer said to have been asked for, and those of the loads under way still are.
+    @Test func loadsTakenBackBeforeStartingAreForgotten() async {
+        let provider = ScriptedProvider()
+        let queue = ThumbnailLoadQueue(maxConcurrent: 1)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
+        let listing = Listing()
+        let first = request(store, "/first.png", listing: listing, into: Receiver())
+        let dropped = (0..<600).map { request(store, "/dropped/\($0).png", listing: listing, into: Receiver()) }
+        for handle in dropped { handle.cancel() }
+        #expect(queue.queuedCount == 0)
+        for index in 0..<600 { _ = request(store, "/kept/\(index).png", listing: listing, into: Receiver()) }
+        #expect(!store.wasAsked(path: "/dropped/0.png"))
+        #expect(store.wasAsked(path: "/first.png") && store.wasAsked(path: "/kept/599.png"))
+        first.cancel()
+        store.reset()
+        await pollUntil { provider.calls.count == 1 }
+        provider.release(ThumbnailResponse(version: "1", unchanged: false, picture: nil))
+        await idle(queue)
+    }
 }
 
 private final class ResponseQueue: @unchecked Sendable {

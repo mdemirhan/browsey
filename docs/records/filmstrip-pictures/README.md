@@ -52,7 +52,10 @@ the app's log of its main thread's blocks.
 - **A first series was thrown away**: it asked for all 2,000 pictures at once, and past 500 files with loads under way
   `ThumbnailStore` sweeps its list of them at every ask, on the main thread (`started`), which held every picture's
   arrival up by about 450 ms with either pipeline and hid the difference within the range (found by the review). The
-  strip never asks for more than its range; the series above asked at most 400 at once.
+  strip never asks for more than its range; the series above asked at most 400 at once. The sweep has since been made
+  to come once in as many asks as it goes through (the Icons view at 32 pt and the Previews view at 64 pt have loads of
+  800 to 1,000 files under way at once in a maximized window: its time on the main thread over `scripts/stalls.sh`'s
+  scenario went from 100 to 150 ms down to 2 ms).
 
 ## Fill times, 2,000 RAWs
 
