@@ -150,3 +150,9 @@ held outside them, going on an interval past the last step so its work is timed 
 (`count` × `everyMs`); it stops with what it timed after 20 s, inside a step's 30 with the 5 the runner then waits for
 the window, or once the command no longer applies, and says how many steps ran. It is timed as the scroll is, in the
 same builds.
+
+macOS naps an app in the background whose windows are covered, 30 s after it starts (App Nap): its threads then run at
+the lowest priority on the efficiency cores, and the main thread's work takes about five times as long. A run with
+`BROWSEY_STALLS_LOG` set, which leaves the front to whoever is at the Mac, keeps the app from being napped
+(`StallLog.start`); one without it takes the front at its first snapshot, or should be run with the window uncovered.
+`log stream --predicate 'process == "runningboardd"'` says when an app is napped (`Set AppNap state: … active:Y`).

@@ -110,7 +110,18 @@ the same in both builds. The app's own log of the main thread's blocks, apart fr
 after the strip's scrolls and 60 steps of → did: blocks of 0.1 to 0.7 s, in both builds. Two shorter runs had none of
 them: ← held for 20 steps right after 60 of → with no scrolls (`scripts/after-forward-160.json`), and for 30 right
 after the scrolls with no → (`after-scrolls-160.json`). Older than this change and the same with either pipeline, so not
-the pipeline's; whose it is, the viewer's or the strip's, isn't known yet ([known-issues.md](../../state/known-issues.md)).
+the pipeline's.
+
+Found later the same day: neither the viewer's nor the strip's, but macOS's App Nap. A measured run never takes the
+front, and its window was covered: 30 s after the app started macOS napped it (`runningboardd`: `Set AppNap state: …
+active:Y … priority:Y cpu:Y`), and its main thread went from priority 46 on the performance cores to 4 on the efficiency
+cores. Each step of ← then did the same work as before (the same pictures drawn, the strip gliding as far) in 20 ms of
+the main thread's CPU against 3.5 ms. The scenario's two snapshots, each waiting 2 s for a front a measured run isn't
+given, brought its ← past the 30 s; neither shorter run's got there, and the scenario without its snapshots had no
+blocks. The holds of the table ran past it too. A measured run now keeps the app from being napped (`StallLog.start`):
+on fresh clones, ← held 30 s in took 2.1 s for its 60 steps, as → does, with frames of 8.4 to 9.0 ms at the median and
+none of the main thread's blocks over 54 ms, in three runs; the app as on `main` took 4.1 to 5.8 s, frames of 42 to
+68 ms, and 7 to 18 blocks of 0.1 s or more, the longest 0.2 to 0.56 s, in two quiet runs.
 
 ## Memory and disk
 

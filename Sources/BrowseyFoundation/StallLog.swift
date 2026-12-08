@@ -16,12 +16,13 @@ public enum StallLog {
         nonisolated(unsafe) private static var file: FileHandle?
         nonisolated(unsafe) private static var startedAt = 0.0
         nonisolated(unsafe) private static var on = false
+        nonisolated(unsafe) private static var awake: NSObjectProtocol?
 
         /// Whether this run is measured: it then leaves the keyboard with the app in front (`AppDelegate`).
         public static var isOn: Bool { on }
 
-        /// Starts watching the main run loop when `BROWSEY_STALLS_LOG` names a file. Called once, on the main thread,
-        /// as the app starts.
+        /// Starts watching the main run loop when `BROWSEY_STALLS_LOG` names a file, and keeps macOS from napping the
+        /// app meanwhile. Called once, on the main thread, as the app starts.
         public static func start(environment: [String: String] = ProcessInfo.processInfo.environment) {
             guard !on, let path = environment["BROWSEY_STALLS_LOG"], !path.isEmpty else { return }
             guard FileManager.default.createFile(atPath: path, contents: nil),
@@ -30,6 +31,12 @@ public enum StallLog {
             file = handle
             startedAt = processStart()
             on = true
+            // A measured run never takes the front, and macOS naps an app in the background whose windows are covered
+            // 30 s after it starts: its threads then run at the lowest priority, on the efficiency cores, and the main
+            // thread's work takes five times as long (holding ← in the Viewer 30 s in held it 0.1 to 0.7 s at a time,
+            // 2026-12-08). The person using the app has it in front, where it is never napped: the run is kept from it.
+            awake = ProcessInfo.processInfo.beginActivity(
+                options: .userInitiatedAllowingIdleSystemSleep, reason: "A measured run")
             mark("start")
             watchMainRunLoop()
         }
