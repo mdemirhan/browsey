@@ -11,7 +11,7 @@ final class MenuBarOpenWith: NSObject, NSMenuDelegate {
     static let shared = MenuBarOpenWith()
 
     /// The window whose selection is opened; tests give their own.
-    var focusedWindow: () -> NSWindow? = { NSApp.keyWindow }
+    var focusedWindow: () -> NSWindow? = { NSApp.windowWithKeyboard }
 
     private var paths: [String] = []
     private var lookup: OpenWithLookup?
@@ -25,7 +25,7 @@ final class MenuBarOpenWith: NSObject, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        tab = (focusedWindow() as? ExplorerTabWindow)?.explorerTab
+        tab = focusedWindow().flatMap(ExplorerWindows.tab(for:))
         guard let tab, !tab.selectedPaths.isEmpty else {
             menu.removeAllItems()
             let none = NSMenuItem(title: "No Items Selected", action: nil, keyEquivalent: "")

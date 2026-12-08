@@ -7,7 +7,7 @@ import BrowseyFoundation
 enum InWindowAlerts {
     /// The window an alert goes on when none is named: the one in front.
     static func host(_ window: NSWindow?) -> NSWindow? {
-        let window = window ?? NSApp.keyWindow ?? NSApp.mainWindow
+        let window = window ?? NSApp.windowWithKeyboard ?? NSApp.mainWindow
         return window?.contentView == nil ? nil : window
     }
 

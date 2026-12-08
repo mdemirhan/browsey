@@ -29,7 +29,7 @@ final class NotificationOverlay: NSView {
 
     /// The overlay of the window the notification is for (the window in front when none is given).
     static func overlay(for window: NSWindow?) -> NotificationOverlay? {
-        let window = window ?? NSApp.keyWindow ?? NSApp.mainWindow
+        let window = window ?? NSApp.windowWithKeyboard ?? NSApp.mainWindow
         return window?.contentView?.subviews.lazy.compactMap { $0 as? NotificationOverlay }.first
     }
 

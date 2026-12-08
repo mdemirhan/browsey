@@ -11,7 +11,7 @@ final class MenuBarTagColors {
     static let shared = MenuBarTagColors()
 
     /// The window whose selection is tagged; tests give their own.
-    var focusedWindow: () -> NSWindow? = { NSApp.keyWindow }
+    var focusedWindow: () -> NSWindow? = { NSApp.windowWithKeyboard }
 
     func makeItem() -> NSMenuItem {
         let item = NSMenuItem(title: "Tag Colors", action: nil, keyEquivalent: "")

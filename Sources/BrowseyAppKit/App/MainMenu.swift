@@ -40,7 +40,8 @@ public final class MainMenu {
     private var renameObserver: (any NSObjectProtocol)?
 
     /// `focusedWindow` is the window that has the keyboard; a test whose windows are never shown names its own.
-    init(windows: any ExplorerWindowListing, focusedWindow: @escaping () -> NSWindow? = { NSApp.keyWindow }) {
+    init(windows: any ExplorerWindowListing, focusedWindow: @escaping () -> NSWindow? = { NSApp.windowWithKeyboard }) {
+        KeyboardFocus.follow()
         sync = ApplicationMenuSync(
             .init(
                 windows: windows, focusedWindow: focusedWindow, menu: { [weak self] in self?.index },

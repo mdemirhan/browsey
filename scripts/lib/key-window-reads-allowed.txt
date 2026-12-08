@@ -1,0 +1,6 @@
+Sources/BrowseyAppKit/Menus/MenuWindowFocus.swift	(NSApp.keyWindow, NSApp.mainWindow)	The lookup itself: what AppKit reports, looked past a menu's window here.
+Sources/BrowseyAppKit/Content/ContentPaneController.swift	if Self.isAutomated, NSApp.keyWindow == nil { return true }	A scenario run with no window active at all, not a menu's.
+Sources/BrowseyAppKit/InfoPanel/InfoPopOut.swift	key: NSApp.keyWindow,	Read as the app becomes active, which no open menu of its own can be.
+Sources/BrowseyAppKit/Layout/FirstClickGate.swift	let own = NSApp.keyWindow.map { $0.parent === window } ?? false	Read for a click in a window, which closes any menu first.
+Sources/BrowseyAppKit/Windows/MainWindowController.swift	NSApp.keyWindow.map({ $0 === window }) ?? true,	Read for a key the window handles, which reaches no window while a menu is open.
+Sources/BrowseyAppKit/Automation/MouseEvents.swift	NSApp.keyWindow?.parent !== window,	A scenario's own click, made with no menu open.

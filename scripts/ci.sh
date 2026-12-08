@@ -12,6 +12,8 @@ source scripts/lib/test-runs.sh
 source scripts/lib/path-readbacks.sh
 # shellcheck source=lib/old-name.sh
 source scripts/lib/old-name.sh
+# shellcheck source=lib/key-window-reads.sh
+source scripts/lib/key-window-reads.sh
 # shellcheck source=lib/test-lock.sh
 source scripts/lib/test-lock.sh
 # shellcheck source=lib/affected-tests.sh
@@ -375,6 +377,8 @@ format_out="$logs/.ci-format-summary"
     step url-paths '.' path_readbacks Sources scripts/lib/url-path-readbacks.txt
     # The app's old name only in its history (scripts/lib/old-name.sh), over the whole repository in every run.
     step old-name '.' old_name_check scripts/lib/old-name-allowed.txt
+    # The window with the keyboard read in one place, past an open menu's own (scripts/lib/key-window-reads.sh).
+    step key-window '.' key_window_reads Sources scripts/lib/key-window-reads-allowed.txt
     if { [ -n "$scope" ] || [ "$affected" = 1 ]; } && ! changed_files | grep -qx '.swift-format'; then
         # A scoped or affected run lints only the Swift files the last commit changed and those changed since, new ones
         # included (`changed_files`); a full run, or a change to the lint's rules in .swift-format, lints everything.

@@ -714,7 +714,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The window whose text the edit commands act on: the key window when it is part of this tab (a popover of it,
     /// or the Info panel in a window of its own describing it), else this tab's own.
     var textEditingWindow: NSWindow? {
-        guard let key = NSApp.keyWindow, key !== window else { return window }
+        guard let key = NSApp.windowWithKeyboard, key !== window else { return window }
         if key is InfoPopOutWindow { return InfoPopOut.shared.owner === self ? key : window }
         var current: NSWindow? = key
         while let candidate = current {

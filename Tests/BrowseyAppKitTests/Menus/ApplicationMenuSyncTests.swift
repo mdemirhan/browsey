@@ -106,6 +106,28 @@ import Testing
         #expect(f.item("newWindow").isEnabled)
     }
 
+    // An open menu's own window is the key window while it is open: the menu goes on acting on the window it was
+    // opened from, rather than dimming the explorer's commands in itself.
+    @Test func keepsTheExplorerCommandsWhileAnOpenMenusWindowIsTheKeyWindow() {
+        let f = Fixture()
+        let a = f.open(1)
+        f.sync.setWindowState(windowID: 1, .initial)
+        let menuWindow = makeOffscreenWindow()
+        menuWindow.level = .popUpMenu
+
+        f.focused = KeyboardFocus.window(key: menuWindow, lastKey: nil, main: a.window)
+        f.sync.readWindowState()
+
+        #expect(f.item("trashSelection").isEnabled)
+        #expect(f.item("newTab").isEnabled)
+        #expect(f.router.validateMenuItem(f.item("duplicateSelection")))
+
+        // Settings with the keyboard is still another window, menu open or not.
+        let settings = makeOffscreenWindow()
+        #expect(KeyboardFocus.window(key: settings, lastKey: nil, main: settings) === settings)
+        #expect(KeyboardFocus.window(key: menuWindow, lastKey: nil, main: settings) === settings)
+    }
+
     @Test func doesntHearWindowsThatArentExplorerWindows() {
         let f = Fixture()
         let a = f.open(1)
