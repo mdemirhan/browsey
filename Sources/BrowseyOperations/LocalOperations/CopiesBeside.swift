@@ -152,14 +152,56 @@ extension LocalOperations {
         _ copy: MadeCopy, for pictures: [String], done: Set<NameKeys.Exact>, _ write: CopiedFor,
         _ fileSystem: any LocalWriteFileSystem
     ) -> MadeCopy {
-        guard copy.step != nil, !pictures.isEmpty, !pictures.contains(where: { done.contains(NameKeys.Exact($0)) }),
-            let destination = copy.item.destinationPath,
-            (try? fileSystem.rm(destination, recursive: false, force: false)) != nil
+        guard case .created(let destination, let id, _) = copy.step, !pictures.isEmpty,
+            !pictures.contains(where: { done.contains(NameKeys.Exact($0)) }),
+            (try? removeMadeCopy(fileSystem, destination, id: id)) != nil
         else { return copy }
         var item = copy.item
         item.status = .skipped
         item.error = write.notMade(pictures)
         return MadeCopy(item: item, step: nil)
+    }
+
+    /// Removes the copy this write made at `path`, the file with the id `id`: an item at its name that isn't that file
+    /// (put there since by someone else, or one whose id can't be read) is left alone. A copy of a locked file is
+    /// locked too, and has its source's rule against deleting it where it has one: refused, the lock and the rule
+    /// come off for the removal, and go back on if it is refused again. Blocks on the disk.
+    private static func removeMadeCopy(_ fileSystem: some LocalWriteFileSystem, _ path: String, id: ItemId?) throws {
+        guard let id, readItemId({ try fileSystem.lstat($0) }, path) == id else {
+            throw OperationError("\u{201C}\(NodePath.basename(path))\u{201D} isn\u{2019}t the copy made.")
+        }
+        let refusal: any Error
+        do {
+            try fileSystem.rm(path, recursive: false, force: false)
+            return
+        } catch {
+            let code = errorCode(error)
+            guard code == .errno(EACCES) || code == .errno(EPERM) else { throw error }
+            refusal = error
+        }
+        let flags = (try? fileSystem.getFlags(path)) ?? 0
+        let locked = flags & CopyPasteErrors.userLockFlags != 0
+        let rule = ((try? fileSystem.getAcl(path)) ?? nil).flatMap { $0.contains(":deny:") ? $0 : nil }
+        // Neither locked nor denied: what refused it is something else, which nothing here takes off.
+        guard locked || rule != nil else { throw refusal }
+        if locked {
+            try fileSystem.setFlags(path, flags & ~CopyPasteErrors.userLockFlags)
+        }
+        do {
+            if rule != nil {
+                try fileSystem.setAcl(path, nil)
+            }
+            try fileSystem.rm(path, recursive: false, force: false)
+        } catch {
+            // Kept, as it was made: with its step, Undo takes it away as it would any copy.
+            if rule != nil {
+                try? fileSystem.setAcl(path, rule)
+            }
+            if locked {
+                try? fileSystem.setFlags(path, flags)
+            }
+            throw error
+        }
     }
 
     /// Each of `copies` (a source and the path of its copy) made in turn, until `signal` stops them; those not begun

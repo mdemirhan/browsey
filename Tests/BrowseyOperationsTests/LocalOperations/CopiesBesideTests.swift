@@ -321,6 +321,126 @@ struct CopiesBesideTests {
         }
     }
 
+    /// How the sidecar a copy is made of is kept from being changed: not at all, locked, by a rule against deleting
+    /// it, or both. Its copy has the same.
+    enum Guarded: CaseIterable, Sendable {
+        case none, locked, rule, lockedAndRule
+
+        var locked: Bool { self == .locked || self == .lockedAndRule }
+        var rule: Bool { self == .rule || self == .lockedAndRule }
+    }
+
+    /// Unlocks every file in `folder` and takes their rules off, so it can be removed (a lock refuses that first).
+    private func unguard(_ folder: String) {
+        for name in (try? FileManager.default.contentsOfDirectory(atPath: folder)) ?? [] {
+            chflags(folder + "/" + name, 0)
+        }
+        try? runChmod("-R", "-N", folder)
+    }
+
+    private func guardFile(_ path: String, _ guarded: Guarded) throws {
+        // The rule first: a locked file's rules can't be changed.
+        if guarded.rule {
+            try runChmod("+a", "everyone deny delete", path)
+        }
+        if guarded.locked {
+            #expect(chflags(path, UInt32(UF_IMMUTABLE)) == 0)
+        }
+    }
+
+    // A copy whose pictures none of them was renamed is removed again and said not made, with no step of Undo: a
+    // locked one too, and one with a rule against deleting it, which come off for the removal.
+    @Test(arguments: Guarded.allCases)
+    func aCopyLeftOutIsRemovedAgain(guarded: Guarded) throws {
+        try withTemporaryDirectory(prefix: "copies-beside") { root in
+            let source = root.appending("shared.xmp").path
+            try Files.write(source, "sidecar")
+            try guardFile(source, guarded)
+            defer { unguard(root.path) }
+            let destination = root.path + "/Trip.xmp"
+            let disk = NativeWriteFileSystem()
+            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            #expect(made.step != nil)
+
+            let kept = LocalOperations.keptCopy(made, for: [root.path + "/IMG_1.JPG"], done: [], .rename, disk)
+
+            #expect(kept.step == nil)
+            #expect(kept.item.status == .skipped)
+            #expect(kept.item.error == "Not made: \u{201C}IMG_1.JPG\u{201D} wasn\u{2019}t renamed.")
+            #expect(!Files.exists(destination))
+            #expect(Files.read(source) == Array("sidecar".utf8))
+        }
+    }
+
+    // A copy one of whose pictures was renamed is kept as made, with its step.
+    @Test func aCopyWhosePictureWasRenamedIsKept() throws {
+        try withTemporaryDirectory(prefix: "copies-beside") { root in
+            let source = root.appending("shared.xmp").path
+            try Files.write(source, "sidecar")
+            let destination = root.path + "/Trip.xmp"
+            let picture = root.path + "/IMG_1.JPG"
+            let disk = NativeWriteFileSystem()
+            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+
+            let kept = LocalOperations.keptCopy(
+                made, for: [picture, root.path + "/IMG_2.JPG"], done: [NameKeys.Exact(picture)], .rename, disk)
+
+            #expect(kept.step != nil)
+            #expect(kept.item.status == .completed)
+            #expect(Files.read(destination) == Array("sidecar".utf8))
+        }
+    }
+
+    // An item put at the copy's name since it was made is someone else's: it is never removed, nor unlocked to be,
+    // and the copy is said kept, with its step (Undo asks about an item that changed).
+    @Test(arguments: [false, true])
+    func anItemPutAtTheCopysNameIsLeftAsItIs(locked: Bool) throws {
+        try withTemporaryDirectory(prefix: "copies-beside") { root in
+            let source = root.appending("shared.xmp").path
+            try Files.write(source, "sidecar")
+            let destination = root.path + "/Trip.xmp"
+            let disk = NativeWriteFileSystem()
+            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            try disk.rm(destination, recursive: false, force: false)
+            try Files.write(destination, "theirs")
+            if locked {
+                #expect(chflags(destination, UInt32(UF_IMMUTABLE)) == 0)
+            }
+
+            let kept = LocalOperations.keptCopy(made, for: [root.path + "/IMG_1.JPG"], done: [], .rename, disk)
+
+            #expect(kept.step != nil)
+            #expect(kept.item.status == .completed)
+            #expect(Files.read(destination) == Array("theirs".utf8))
+            #expect((try disk.getFlags(destination) & UInt32(UF_IMMUTABLE) != 0) == locked)
+        }
+    }
+
+    // A locked copy, or one with a rule against deleting it, that can't be removed even opened up is kept as it was
+    // made: locked again, with its rule, and its step.
+    @Test(arguments: [Guarded.locked, .rule, .lockedAndRule])
+    func aGuardedCopyThatCantBeRemovedIsGuardedAgain(guarded: Guarded) throws {
+        try withTemporaryDirectory(prefix: "copies-beside") { root in
+            let source = root.appending("shared.xmp").path
+            try Files.write(source, "sidecar")
+            try guardFile(source, guarded)
+            defer { unguard(root.path) }
+            let destination = root.path + "/Trip.xmp"
+            let disk = UndoTestFileSystem(trashDir: root.path)
+            let made = LocalOperations.copyFile(source, to: destination, disk, stop: StopSignal())
+            #expect(made.step != nil)
+            disk.rmImpl = { path, _, _ in throw NativeError.errno(EPERM, syscall: "unlink", path: path) }
+
+            let kept = LocalOperations.keptCopy(made, for: [root.path + "/IMG_1.JPG"], done: [], .rename, disk)
+
+            #expect(kept.step != nil)
+            #expect(kept.item.status == .completed)
+            #expect(Files.read(destination) == Array("sidecar".utf8))
+            #expect((try disk.getFlags(destination) & UInt32(UF_IMMUTABLE) != 0) == guarded.locked)
+            #expect((try NativeFS.getAcl(destination)?.contains("deny") == true) == guarded.rule)
+        }
+    }
+
     private func runChmod(_ arguments: String...) throws {
         let process = Process()
         process.executableURL = URL(fileURLWithPath: "/bin/chmod")
