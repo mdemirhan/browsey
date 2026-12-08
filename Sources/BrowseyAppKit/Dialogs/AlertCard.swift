@@ -249,8 +249,9 @@ final class AlertCard: DialogPanelView {
     private func measure(width: CGFloat) -> CGFloat {
         let layout = DialogLayout.Alert.self
         let inner = max(0, width - 2 * padding.horizontal)
-        var height = padding.top + titleLabel.height(forWidth: inner)
-        if let messageLabel { height += CGFloat(layout.messageGap) + messageLabel.height(forWidth: inner) }
+        // Each text at its height in whole points, as laid out (`layout`).
+        var height = padding.top + ceil(titleLabel.height(forWidth: inner))
+        if let messageLabel { height += CGFloat(layout.messageGap) + ceil(messageLabel.height(forWidth: inner)) }
         if let accessory = content.accessory {
             height +=
                 CGFloat(content.wide ? layout.wideAccessoryGap : layout.accessoryGap)
@@ -270,13 +271,16 @@ final class AlertCard: DialogPanelView {
         let inner = max(0, bounds.width - 2 * padding.horizontal)
         let x = padding.horizontal
         var y = padding.top
-        let titleHeight = titleLabel.height(forWidth: inner)
-        titleLabel.frame = NSRect(x: x, y: y, width: inner, height: ceil(titleHeight))
+        // Each text takes its height in whole points, so what comes under it starts on one: a list starting between
+        // two was moved by its clip view onto the screen's pixels, and showed scrolled a fraction from its top, with
+        // that fraction to scroll where it had nothing to.
+        let titleHeight = ceil(titleLabel.height(forWidth: inner))
+        titleLabel.frame = NSRect(x: x, y: y, width: inner, height: titleHeight)
         y += titleHeight
         if let messageLabel {
             y += CGFloat(layout.messageGap)
-            let height = messageLabel.height(forWidth: inner)
-            messageLabel.frame = NSRect(x: x, y: y, width: inner, height: ceil(height))
+            let height = ceil(messageLabel.height(forWidth: inner))
+            messageLabel.frame = NSRect(x: x, y: y, width: inner, height: height)
             y += height
         }
         if let accessory = content.accessory {

@@ -453,6 +453,10 @@ struct AlertCardTests {
             #expect(list.bounds.height >= (list.scrollingHeight(forWidth: list.bounds.width) ?? 0) - 1)
             // The keys scroll it, and only when it scrolls; the default button keeps the keyboard.
             let clip = list.scroll.contentView
+            // At its top, on whole points: a list between two was moved onto the screen's pixels, a fraction down.
+            #expect(clip.bounds.origin.y == 0, "window \(height)")
+            let place = list.convert(list.bounds, to: nil).origin
+            #expect(place.y == place.y.rounded() && place.x == place.x.rounded(), "window \(height)")
             DialogKeys.press(119, "\u{F72B}", in: window)
             let end = clip.bounds.origin.y
             #expect((end > 0) == list.scrolls, "window \(height)")
