@@ -131,8 +131,10 @@ final class ViewerRichPreview: NSView {
             let table = self.table
             if !sameFile { show(nil) }
             reading = Task { [weak self] in
-                let read = await BlockingWork.runUnlessCancelled { DelimitedText.parse(text, separator: separator) }
-                guard let self, !Task.isCancelled, let read = read ?? nil, self.shows == made else { return }
+                let read = await Self.read { isCancelled in
+                    DelimitedText.parse(text, separator: separator, isCancelled: isCancelled)
+                }
+                guard let self, !Task.isCancelled, let read, self.shows == made else { return }
                 self.show(table)
                 table.show(read, keepingPlace: sameFile)
                 self.onChange()
@@ -141,8 +143,10 @@ final class ViewerRichPreview: NSView {
             let tree = self.tree
             if !sameFile { show(nil) }
             reading = Task { [weak self] in
-                let read = await BlockingWork.runUnlessCancelled { JSONOutline.parse(text, lines: lines) }
-                guard let self, !Task.isCancelled, let read = read ?? nil, self.shows == made else { return }
+                let read = await Self.read { isCancelled in
+                    JSONOutline.parse(text, lines: lines, isCancelled: isCancelled)
+                }
+                guard let self, !Task.isCancelled, let read, self.shows == made else { return }
                 switch read {
                 case .success(let root):
                     self.show(tree)
@@ -158,6 +162,20 @@ final class ViewerRichPreview: NSView {
         case .markdown:
             break
         }
+    }
+
+    /// `parse` run off the main thread, told to stop as the task it runs for is cancelled (another file shown): a
+    /// large file's read stops within a few thousand rows rather than running to its end. Nil once cancelled.
+    nonisolated static func read<T: Sendable>(
+        _ parse: @escaping @Sendable (@escaping @Sendable () -> Bool) -> T?
+    ) async -> T? {
+        let cancel = ReadCancel()
+        let read = await withTaskCancellationHandler {
+            await BlockingWork.runUnlessCancelled { parse({ cancel.isCancelled }) }
+        } onCancel: {
+            cancel.cancel()
+        }
+        return read ?? nil
     }
 
     /// Only `view` shows, or nothing for nil (a table or a tree being read).
@@ -222,6 +240,10 @@ final class ViewerRichPreview: NSView {
 
     /// Whether what shows is a drawing, which zooms as a picture.
     var showsDrawing: Bool { kind == .svg && webIfMade?.isDrawing == true }
+
+    /// Whether what shows has nothing for the find bar to find: a drawing, or JSON that can't be read. A table or a tree
+    /// being read has, once it is.
+    var hasNothingToFind: Bool { showsDrawing || messageShown != nil }
 
     /// What the find bar finds in; nil for a drawing, and while nothing shows.
     var finder: ViewerFinding? {

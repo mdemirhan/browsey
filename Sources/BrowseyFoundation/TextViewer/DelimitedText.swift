@@ -14,6 +14,8 @@ public struct DelimitedText: Sendable, Equatable {
 
     /// The separators told from a text, in the order a tie goes by.
     static let candidates: [Character] = [",", "\t", ";", "|"]
+    /// How much of a text the separator is told from, at most: ten lines of a wide file, far more than enough.
+    static let scanned = 64 * 1024
 
     /// `text` read as rows of fields between `separator`, or the one its first lines use where nil (`separator(of:)`).
     /// Nil when `isCancelled` says so, which is asked every few thousand rows.
@@ -107,13 +109,14 @@ public struct DelimitedText: Sendable, Equatable {
 
     /// The separator `text` uses: of a comma, a tab, a semicolon (a spreadsheet's CSV where the comma is the decimal
     /// mark) and a bar, the one its first ten lines hold most of outside quotes, where the first line holds it; a comma
-    /// where none is there.
+    /// where none is there. Only the first `scanned` characters are looked at: a file of one long line, or whose quote
+    /// is never closed, would otherwise be looked through whole before it is read.
     public static func separator(of text: String) -> Character {
         var counts: [Character: Int] = [:]
         var firstLine: Set<Character> = []
         var lines = 0
         var quoted = false
-        for character in text {
+        for character in text.prefix(scanned) {
             if character == "\"" {
                 quoted.toggle()
             } else if !quoted, character == "\n" || character == "\r" || character == "\r\n" {

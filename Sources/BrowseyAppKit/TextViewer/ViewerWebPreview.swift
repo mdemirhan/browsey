@@ -41,6 +41,10 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
     private var placeToRestore: CGPoint?
     /// Waits for the rule list before the first page loads: no page is loaded without it.
     private var loading: Task<Void, Never>?
+    /// The page last made again after its process stopped, and when.
+    private(set) var reloadedAfterStop: (made: Made, at: ContinuousClock.Instant)?
+    /// How long after the page was made again its process stopping again leaves it blank.
+    static let reloadAgainAfter: Duration = .seconds(60)
 
     struct Made: Equatable {
         let file: Int
@@ -285,8 +289,13 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
     }
 
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        // The page's process stopped (memory, a crash): the page is made again.
-        guard let document = pages.document else { return }
+        // The page's process stopped (memory, a crash): the page is made again, but not again within a minute, as a
+        // browser stops trying a page that stops it each time it loads. Such a page stays blank until the text changes
+        // or another file is shown, rather than loading over and over for as long as it shows.
+        guard let document = pages.document, let shows else { return }
+        let now = ContinuousClock.now
+        if let last = reloadedAfterStop, last.made == shows, now - last.at < Self.reloadAgainAfter { return }
+        reloadedAfterStop = (shows, now)
         webView.load(URLRequest(url: PreviewPages.address(of: document.path, page: document.isDrawing)))
     }
 
@@ -308,6 +317,13 @@ final class ViewerWebPreview: NSView, WKNavigationDelegate, WKUIDelegate {
         }
         guard let scheme = url.scheme?.lowercased(), !["javascript", "data", "about", "blob"].contains(scheme) else {
             return nil
+        }
+        // `//host/path`, which a browser would ask the web for: the web page, by https.
+        if scheme == PreviewPages.scheme {
+            guard var parts = URLComponents(url: url, resolvingAgainstBaseURL: true), parts.host?.isEmpty == false
+            else { return nil }
+            parts.scheme = "https"
+            return parts.url.map { .other($0) }
         }
         return .other(url)
     }
@@ -368,9 +384,12 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
 
     /// The path an address of the app's names; nil for another address. Read as the file's address it stands for,
     /// by the one place a path is read from an address (`DiskPath(urlSpelling:)`): it holds the bytes it was made
-    /// with, as the page's own addresses beside it do.
+    /// with, as the page's own addresses beside it do. An address with a host isn't a file's: a page's `//host/path`
+    /// (a web address without its scheme, as saved pages hold) resolves beside the page to one.
     nonisolated static func path(of url: URL) -> String? {
-        guard url.scheme == scheme, var parts = URLComponents(url: url, resolvingAgainstBaseURL: true) else {
+        guard url.scheme == scheme, var parts = URLComponents(url: url, resolvingAgainstBaseURL: true),
+            (parts.host ?? "").isEmpty
+        else {
             return nil
         }
         parts.scheme = "file"
@@ -468,9 +487,12 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
     }
 
     /// The app's page around a drawing: the drawing as a picture, fitted to the room on `background`, and at
-    /// `--scale` of that once zoomed, centered while it is smaller than the room.
+    /// `--scale` of that once zoomed, centered while it is smaller than the room. The drawing's name is written into
+    /// the page with its `&` encoded too: HTML would read `a&amp;b.svg` or `a&copy;.svg` as another name.
     nonisolated static func drawingPage(for path: String, background: String) -> String {
-        let name = NodePath.basename(path).addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? ""
+        var allowed = CharacterSet.urlPathAllowed
+        allowed.remove("&")
+        let name = NodePath.basename(path).addingPercentEncoding(withAllowedCharacters: allowed) ?? ""
         return """
             <!DOCTYPE html><html style="background: \(background)"><head><meta charset="utf-8"><style>
             html, body { margin: 0; height: 100%; }

@@ -1651,8 +1651,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     self.previewSearchedAsShown = true
                 }
             case .richPreview:
-                // It looks once what shows has been read (`richPreviewChanged`).
-                prepareFindBar()
+                // It looks once what shows has been read (`richPreviewChanged`); a drawing has nothing to find.
+                if richPreview.hasNothingToFind { closeFind() } else { prepareFindBar() }
             default:
                 closeFind()
             }
@@ -1924,15 +1924,18 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// A page loaded, a drawing zoomed, a table or a tree read: the bar and the menus follow, the find bar, open, looks
-    /// in it, and the keyboard goes into it where the viewer kept it while it was read (a table or a tree shows only
-    /// once read, so the keyboard waited on the viewer itself).
+    /// in it, or closes where there is nothing to find (JSON that can't be read), and the keyboard goes into it where
+    /// the viewer kept it while it was read (a table or a tree shows only once read, so the keyboard waited on the
+    /// viewer itself).
     private func richPreviewChanged() {
         if shownBody == .richPreview, let window = view.window, window.firstResponder === view,
             let shown = richPreview.shownView
         {
             window.makeFirstResponder(shown)
         }
-        if findBarShows, shownBody == .richPreview, let finder, !findBar.field.stringValue.isEmpty {
+        if findBarShows, shownBody == .richPreview, richPreview.hasNothingToFind {
+            closeFind()
+        } else if findBarShows, shownBody == .richPreview, let finder, !findBar.field.stringValue.isEmpty {
             finder.find(findBar.field.stringValue)
         }
         refreshChrome()

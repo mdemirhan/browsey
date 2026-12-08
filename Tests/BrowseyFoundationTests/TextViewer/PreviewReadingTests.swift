@@ -1,3 +1,4 @@
+import BrowseyTestSupport
 import CoreGraphics
 import Testing
 
@@ -44,6 +45,22 @@ struct DelimitedTextTests {
         #expect(try! #require(DelimitedText.parse("a\tb\n1\t2", separator: nil)).rows == [["a", "b"], ["1", "2"]])
         // A separator asked for is used, whatever the text holds more of.
         #expect(try! #require(DelimitedText.parse("a,b|c", separator: "|")).rows == [["a,b", "c"]])
+    }
+
+    // Only the start of a text tells its separator: a file of one long line, or whose quote is never closed, isn't
+    // looked through whole first. Telling the separator of 21 MB on one line took 3 s.
+    @Test func theSeparatorIsToldFromTheStartOfALongLine() {
+        let line = String(repeating: "ab;", count: 7_000_000)
+        let unclosed = "\"open;" + line
+        let (separators, seconds) = CPUTime.measureThread {
+            (DelimitedText.separator(of: line), DelimitedText.separator(of: unclosed))
+        }
+        #expect(separators.0 == ";")
+        #expect(separators.1 == ",")
+        #expect(seconds < 0.1)
+        // What is past the start isn't looked at.
+        let late = String(repeating: "x", count: DelimitedText.scanned) + "\t\t\t"
+        #expect(DelimitedText.separator(of: late) == ",")
     }
 
     @Test func aByteOrderMarkIsNoPartOfTheFirstField() throws {

@@ -139,14 +139,36 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
             column.headerCell.font = ThemeFonts.sans(max(9, textSize - 1), .semibold)
             column.headerCell.alignment = numeric.contains(index) ? .right : .left
             var widest = Self.width(of: title, font: ThemeFonts.sans(max(9, textSize - 1), .semibold))
-            for row in sample.dropFirst() where index < row.count {
-                widest = max(widest, Self.width(of: Self.oneLine(row[index]), font: rowFont))
+            let fields = sample.dropFirst().lazy.compactMap { index < $0.count ? $0[index] : nil }
+            for field in Self.longest(fields, count: Self.fieldsMeasured) where widest + 16 < Self.widestColumn {
+                widest = max(widest, Self.width(of: Self.oneLine(field), font: rowFont))
             }
-            column.width = min(max(widest + 16, 44), 360)
+            column.width = min(max(widest + 16, 44), Self.widestColumn)
             column.minWidth = 24
             column.maxWidth = 4000
             tableView.addTableColumn(column)
         }
+    }
+
+    /// A column's width at first, at most.
+    private static let widestColumn: CGFloat = 360
+    /// How many of a column's first fields are measured: the longest. Measuring text is what costs, seconds for the
+    /// first rows of a thousand columns, and a longer field is the wider one unless its letters are much narrower
+    /// (`iiii` and `WW`), which the few next longest allow for.
+    static let fieldsMeasured = 4
+
+    /// The `count` longest of `fields` by their bytes, longest first: a count that costs nothing, and that an accent
+    /// or a wide letter of Chinese or Japanese counts more of.
+    static func longest(_ fields: some Sequence<String>, count: Int) -> [String] {
+        var kept: [(field: String, length: Int)] = []
+        for field in fields {
+            let length = field.utf8.count
+            guard kept.count < count || length > kept[kept.count - 1].length else { continue }
+            let at = kept.firstIndex { $0.length < length } ?? kept.count
+            kept.insert((field, length), at: at)
+            if kept.count > count { kept.removeLast() }
+        }
+        return kept.map(\.field)
     }
 
     private static func width(of text: String, font: NSFont) -> CGFloat {
@@ -167,18 +189,40 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
             var numbers = 0
             var values = 0
             for row in sample where index < row.count {
-                let field = row[index].trimmingCharacters(in: .whitespaces)
-                guard !field.isEmpty else { continue }
+                guard let isNumber = number(row[index]) else { continue }
                 values += 1
-                if isNumber(field) { numbers += 1 }
+                if isNumber { numbers += 1 }
+                // More than a tenth of the sample not numbers: the column can't be one of numbers, however the rest go.
+                if (values - numbers) * 10 > sample.count { break }
             }
             if values > 0, numbers * 10 >= values * 9 { numeric.insert(index) }
         }
         return numeric
     }
 
+    /// Whether `field` is a number (`isNumber`), past the spaces around it; nil where it holds nothing else. A field of
+    /// ASCII alone, as most of a table's are, is read by its bytes: trimmed and cleaned as text, a thousand columns'
+    /// first 200 rows took a third of a second.
+    static func number(_ field: String) -> Bool? {
+        let utf8 = field.utf8
+        guard utf8.allSatisfy({ $0 < 0x80 }) else {
+            let trimmed = field.trimmingCharacters(in: .whitespaces)
+            return trimmed.isEmpty ? nil : isNumber(trimmed)
+        }
+        func isSpace(_ byte: UInt8) -> Bool { byte == UInt8(ascii: " ") || byte == UInt8(ascii: "\t") }
+        var start = utf8.startIndex
+        var end = utf8.endIndex
+        while start < end, isSpace(utf8[start]) { start = utf8.index(after: start) }
+        while start < end, isSpace(utf8[utf8.index(before: end)]) { end = utf8.index(before: end) }
+        guard start < end else { return nil }
+        if utf8[start] == UInt8(ascii: "$") { start = utf8.index(after: start) }
+        if start < end, utf8[utf8.index(before: end)] == UInt8(ascii: "%") { end = utf8.index(before: end) }
+        let cleaned = utf8[start..<end].filter { $0 != UInt8(ascii: ",") && $0 != UInt8(ascii: "_") }
+        return !cleaned.isEmpty && Double(String(decoding: cleaned, as: UTF8.self)) != nil
+    }
+
     /// A number as a table writes one: a sign, digits with a point or a comma between groups, a percent, a currency.
-    private static func isNumber(_ field: String) -> Bool {
+    static func isNumber(_ field: String) -> Bool {
         var body = Substring(field)
         for mark in ["$", "€", "£", "¥"] where body.hasPrefix(mark) { body = body.dropFirst() }
         if body.hasSuffix("%") { body = body.dropLast() }

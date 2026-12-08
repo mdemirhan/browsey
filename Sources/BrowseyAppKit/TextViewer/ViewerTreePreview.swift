@@ -314,8 +314,15 @@ final class ViewerTreePreview: NSView, NSOutlineViewDataSource, NSOutlineViewDel
             node = each.children[place]
             if let node, node !== root { outlineView.expandItem(node) }
         }
-        guard let parent = node, let last = found.path.last, last < parent.children.count else { return }
-        let row = outlineView.row(forItem: parent.children[last])
+        // The whole, a single value shown as the one row: found at no place within.
+        let item: JSONTreeNode?
+        if let last = found.path.last {
+            guard let parent = node, last < parent.children.count else { return }
+            item = parent.children[last]
+        } else {
+            item = rootShownAsRow
+        }
+        let row = item.map { outlineView.row(forItem: $0) } ?? -1
         guard row >= 0 else { return }
         outlineView.selectRowIndexes(IndexSet(integer: row), byExtendingSelection: false)
         outlineView.scrollRowToVisible(row)

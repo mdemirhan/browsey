@@ -181,5 +181,66 @@ extension ExplorerWindowlessTests {
             // No find in a drawing: its text is a picture's.
             #expect(viewer.finder == nil)
         }
+
+        // The find bar open over a table closes as the viewer steps to what has nothing to find, a drawing or JSON that
+        // can't be read, rather than staying open and finding nothing.
+        @Test func theFindBarClosesWhereThereIsNothingToFind() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let svg = #"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"/>"#
+            let (tab, viewer) = try await self.viewer(
+                harness, ["data.csv": "name\nAda\n", "logo.svg": svg, "error.json": "{\"a\": }"])
+            let pane = tab.activePane
+            func findOverTheTable() async {
+                pane.content.select(paths: [real(harness, "data.csv")])
+                #expect(await waitUntil { viewer.richPreviewIfMade?.tableIfMade?.isHidden == false })
+                viewer.showFind()
+                viewer.findBar.field.stringValue = "Ada"
+                #expect(viewer.findBarIfMade?.isHidden == false)
+            }
+            await findOverTheTable()
+            pane.content.select(paths: [real(harness, "logo.svg")])
+            #expect(await waitUntil { viewer.richPreviewIfMade?.showsDrawing == true })
+            #expect(viewer.findBarIfMade?.isHidden == true)
+
+            await findOverTheTable()
+            pane.content.select(paths: [real(harness, "error.json")])
+            #expect(await waitUntil { viewer.richPreviewIfMade?.messageShown != nil })
+            #expect(viewer.findBarIfMade?.isHidden == true)
+        }
+
+        // JSON that is a single value is one row, which find selects as it would any other.
+        @Test func findSelectsASingleValue() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (_, viewer) = try await self.viewer(harness, ["value.json": #""hello""#])
+            func tree() -> ViewerTreePreview? {
+                viewer.richPreviewIfMade?.treeIfMade.flatMap { $0.isHidden ? nil : $0 }
+            }
+            #expect(await waitUntil { tree()?.root != nil })
+            let shown = try #require(tree())
+            #expect(shown.outlineView.numberOfRows == 1)
+            let finder = try #require(viewer.finder)
+            finder.find("hell")
+            #expect(await waitUntil { !finder.isFinding && finder.matchCount == 1 })
+            #expect(shown.outlineView.selectedRow == 0)
+        }
+
+        // A page whose process stops is made again, but not again within a minute: a page that stops it each time it
+        // loads isn't loaded over and over.
+        @Test func aPageWhoseProcessStopsIsMadeAgainNotOverAndOver() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (_, viewer) = try await self.viewer(harness, ["page.html": "<p>Hi</p>"])
+            #expect(await waitUntil { viewer.richPreviewIfMade?.webIfMade?.webView?.url != nil })
+            let preview = try #require(viewer.richPreviewIfMade?.webIfMade)
+            let web = try #require(preview.webView)
+            #expect(preview.reloadedAfterStop == nil)
+            preview.webViewWebContentProcessDidTerminate(web)
+            let first = try #require(preview.reloadedAfterStop)
+            #expect(first.made == preview.shows)
+            preview.webViewWebContentProcessDidTerminate(web)
+            #expect(preview.reloadedAfterStop?.at == first.at)
+        }
     }
 }
