@@ -105,7 +105,7 @@ Without that yes, what was built goes in `behavior/`, and the proposal is listed
   Category is the app's own broad groups**, so the two never say different things under one name.
 - **The accent is the system's unless one is chosen in Settings**, as ignoring the accent the person chose was wrong.
 - **Dates, times, sizes and counts follow the Mac's region;
-  the app's words stay English.**
+  the app's words are US English.**
 - **VoiceOver is not a target the app is tested with, but what AppKit gives for free is kept, and cheap fixes are taken** (2026-12-08).
   Replaced "Don't add accessibility work", which ruled out fixes that cost next to nothing in an app now public.
 - **Only what macOS ships**: no bundled libraries and no helper programs, so the app is what Apple's frameworks make it (archives through the system's libarchive, pictures through ImageIO and Quick Look).
