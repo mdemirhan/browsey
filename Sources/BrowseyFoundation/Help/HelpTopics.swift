@@ -1243,6 +1243,25 @@ extension HelpContent {
             group: .reading, .command(.viewerFollow),
             "Turn Follow on or off: the Viewer view shows what the other pane selects"),
         HelpShortcutItem(
+            group: .reading, .command(.viewerPreview),
+            "Switch Markdown, HTML, SVG, CSV or JSON between its source and its Preview"),
+        HelpShortcutItem(
+            group: .reading, .command(.viewerRevert), "Put back the text as the file has it, letting go of the edits"),
+        HelpShortcutItem(
+            group: .reading, .command(.viewerNextAfterTagKey),
+            "Turn on or off showing the next item after each tag key in the Viewer"),
+        HelpShortcutItem(
+            group: .reading, .command(.viewerWrapLines), "Wrap the viewer's long lines at its width, or let them run"),
+        HelpShortcutItem(
+            group: .reading, .command(.viewerLineNumbers), "Show or hide the line numbers beside the viewer's text"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerRawEmbeddedThenRaw),
+            "Show a RAW's embedded JPEG at once, then the RAW once it is read"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerRawEmbeddedOnly), "Show only the JPEG a RAW holds, never the RAW itself"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerRawOnly), "Show RAW files as the RAW itself, never their embedded JPEG"),
+        HelpShortcutItem(
             group: .photos, .command(.viewerZoom),
             "Zoom the picture to the zoom last chosen or the area drawn, or fit it again"),
         HelpShortcutItem(

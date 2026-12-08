@@ -2556,15 +2556,17 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     ]
 
     /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one
-    /// to begin with); and the filmstrip's side, which no menu bar item has, so a key given it is taken here while the
-    /// viewer has the keyboard, before the view with it keeps the key.
+    /// to begin with); the filmstrip's side, which no menu bar item has, so a key given it is taken here while the
+    /// viewer has the keyboard, before the view with it keeps the key; and what else the ⋯ and Picture menus do, for
+    /// the command palette (Source or Preview, Revert to Saved, the text's look, how RAW files show).
     static let barCommands: Set<ShortcutCommandID> = [
         .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow, .viewerZoom25, .viewerZoom50,
-        .viewerZoom200, .filmstripAtBottom, .filmstripOnRight,
+        .viewerZoom200, .filmstripAtBottom, .filmstripOnRight, .viewerPreview, .viewerRevert, .viewerNextAfterTagKey,
+        .viewerWrapLines, .viewerLineNumbers, .viewerRawEmbeddedThenRaw, .viewerRawEmbeddedOnly, .viewerRawOnly,
     ]
 
     /// Whether one of `barCommands` would act now: First Item and Last Item, Read or Edit for
-    /// text, Follow where the bar has it, the zooms where they change what shows.
+    /// text, Follow where the bar has it, the zooms where they change what shows, the menus' items where they show.
     func barCommandApplies(_ command: ShortcutCommandID) -> Bool {
         switch command {
         case .closeViewer: true
@@ -2573,6 +2575,12 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .viewerFollow: canFollow()
         case .viewerZoom25, .viewerZoom50, .viewerZoom200: canZoom(to: Self.presetScale(command))
         case .filmstripAtBottom, .filmstripOnRight: true
+        // As the ⋯ menu shows them: Source or Preview for a text with a Preview, in Read; Revert with edits; the
+        // text's look for text; how RAW files show and the tag keys' step whatever shows.
+        case .viewerPreview: previewBody != nil && !isEditing
+        case .viewerRevert: isDirty
+        case .viewerWrapLines, .viewerLineNumbers: isText
+        case .viewerNextAfterTagKey, .viewerRawEmbeddedThenRaw, .viewerRawEmbeddedOnly, .viewerRawOnly: true
         default: false
         }
     }
@@ -2596,6 +2604,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .viewerZoom25, .viewerZoom50, .viewerZoom200: zoom(to: Self.presetScale(command))
         case .filmstripAtBottom: onFilmstripSide(.bottom)
         case .filmstripOnRight: onFilmstripSide(.right)
+        case .viewerPreview: perform(.preview(!showsPreview))
+        case .viewerRevert: perform(.revert)
+        case .viewerNextAfterTagKey: perform(.nextAfterTagKey(!showsNextAfterTagKey))
+        case .viewerWrapLines: perform(.settings { $0.wrapLines.toggle() })
+        case .viewerLineNumbers: perform(.settings { $0.lineNumbers.toggle() })
+        case .viewerRawEmbeddedThenRaw: perform(.settings { $0.rawFiles.show = .embeddedThenRaw })
+        case .viewerRawEmbeddedOnly: perform(.settings { $0.rawFiles.show = .embeddedOnly })
+        case .viewerRawOnly: perform(.settings { $0.rawFiles.show = .rawOnly })
         default: return false
         }
         return true

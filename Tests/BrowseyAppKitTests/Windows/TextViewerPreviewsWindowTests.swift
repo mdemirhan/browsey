@@ -104,6 +104,18 @@ extension ExplorerWindowlessTests {
             // Small enough to open whole: three at the top, two in the array, one in the object.
             #expect(shown.outlineView.numberOfRows == 6)
 
+            // The ⋯ menu's Source or Preview, Revert to Saved and Wrap Lines, from the command palette.
+            #expect(tab.paletteKeyCommandCanRun(.viewerPreview) == true)
+            #expect(tab.paletteKeyCommandCanRun(.viewerRevert) == false)
+            #expect(tab.runPaletteKeyCommand(.viewerPreview))
+            #expect(!viewer.scrollView.isHidden && viewer.richPreviewIfMade?.isHidden == true)
+            #expect(tab.runPaletteKeyCommand(.viewerPreview))
+            #expect(await waitUntil { tree() != nil && viewer.scrollView.isHidden })
+            let wraps = viewer.settings.wrapLines
+            #expect(tab.runPaletteKeyCommand(.viewerWrapLines))
+            #expect(viewer.settings.wrapLines == !wraps)
+            #expect(tab.runPaletteKeyCommand(.viewerWrapLines))
+
             tab.activePane.content.select(paths: [real(harness, "error.json")])
             #expect(await waitUntil { viewer.richPreviewIfMade?.messageShown != nil })
             #expect(viewer.richPreviewIfMade?.messageShown?.contains("Line 4, column 1") == true)

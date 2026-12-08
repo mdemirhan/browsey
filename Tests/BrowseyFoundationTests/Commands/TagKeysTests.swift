@@ -183,8 +183,10 @@ struct TagKeysTests {
         #expect(model.groups.map(\.group) == [.tags])
         #expect(model.groups.map { $0.commands.map(\.id) } == [[.tagKey4]])
         model.query = "tag key"
-        #expect(model.groups.map(\.group) == [.tags])
-        #expect(model.groups.map(\.commands.count) == [5])
+        // The five, and the Viewer's Show Next File After a Tag Key, which names them.
+        #expect(model.groups.first { $0.group == .tags }?.commands.count == 5)
+        #expect(model.groups.first { $0.group == .viewer }?.commands.map(\.id) == [.viewerNextAfterTagKey])
+        #expect(model.groups.count == 2)
         model.query = "in viewer"
         #expect(
             model.groups.first { $0.group == .tags }?.commands.map(\.id) == [.removeAllTags] + TagKeys.slotCommands)

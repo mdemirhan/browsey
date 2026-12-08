@@ -233,6 +233,14 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case closeViewer
     case viewerEditing
     case viewerFollow
+    case viewerPreview
+    case viewerRevert
+    case viewerNextAfterTagKey
+    case viewerWrapLines
+    case viewerLineNumbers
+    case viewerRawEmbeddedThenRaw
+    case viewerRawEmbeddedOnly
+    case viewerRawOnly
     case viewerZoom
     case viewerZoomActual
     case viewerZoom25
@@ -872,6 +880,25 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .closeViewer, label: "Close Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerEditing, label: "Read or Edit", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerFollow, label: "Follow", group: .viewer, defaults: []),
+        // What the ⋯ menu and the Picture menu do besides, for the palette and a key of one's own (the owner,
+        // 2026-12-08): Source or Preview, Revert to Saved and Show Next File After a Tag Key take keys; the text's
+        // look and how RAW files show are set once and left, keyless.
+        ShortcutCommandDefinition(id: .viewerPreview, label: "Source or Preview", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerRevert, label: "Revert to Saved", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(
+            id: .viewerNextAfterTagKey, label: "Show Next File After a Tag Key", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(
+            id: .viewerWrapLines, label: "Wrap Lines", group: .viewer, defaults: [], keyless: true),
+        ShortcutCommandDefinition(
+            id: .viewerLineNumbers, label: "Line Numbers", group: .viewer, defaults: [], keyless: true),
+        ShortcutCommandDefinition(
+            id: .viewerRawEmbeddedThenRaw, label: "RAW Files: Embedded JPEG, Then RAW", group: .viewer, defaults: [],
+            keyless: true),
+        ShortcutCommandDefinition(
+            id: .viewerRawEmbeddedOnly, label: "RAW Files: Embedded JPEG Only", group: .viewer, defaults: [],
+            keyless: true),
+        ShortcutCommandDefinition(
+            id: .viewerRawOnly, label: "RAW Files: RAW Only", group: .viewer, defaults: [], keyless: true),
         // The picture's tools: Z and C are Lightroom's keys for Zoom and Compare, the rest a letter of the tool's name
         // (J for the JPEG the camera put in a RAW).
         // Z zooms to the zoom last chosen in the pane, 100% at first (the owner, 2026-12-04), as Lightroom's Z goes back

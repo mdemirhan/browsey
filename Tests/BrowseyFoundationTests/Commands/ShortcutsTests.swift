@@ -102,6 +102,7 @@ struct ShortcutsTests {
                 .showKindColumn, .showCategoryColumn, .showTagsColumn, .showPermissionsColumn, .updateFolderView,
                 .revertFolderView, .manageFolderViews, .toggleTreePinnedParents, .toggleTreeBackButton,
                 .toggleTreeSingleClickExpand, .toggleTreeFavoritesApart, .customizeToolbar, .openKeyboardShortcuts,
+                .viewerWrapLines, .viewerLineNumbers, .viewerRawEmbeddedThenRaw, .viewerRawEmbeddedOnly, .viewerRawOnly,
             ])
         #expect(keyless.allSatisfy { $0.defaults.isEmpty && !$0.fixed })
         let resolved = ShortcutCommands.resolve(["showSizeColumn": ["Cmd+Shift+J"], "customizeToolbar": ["Cmd+K"]])
@@ -571,6 +572,10 @@ struct ShortcutsTests {
             // What the viewer's bar does, and its zooms, start with no key.
             (.firstViewerFile, []), (.lastViewerFile, []), (.closeViewer, []), (.viewerEditing, []),
             (.viewerFollow, []),
+            // So do what else its menus do (Wrap Lines, Line Numbers and the RAW Files choices are keyless).
+            (.viewerPreview, []), (.viewerRevert, []), (.viewerNextAfterTagKey, []), (.viewerWrapLines, []),
+            (.viewerLineNumbers, []), (.viewerRawEmbeddedThenRaw, []), (.viewerRawEmbeddedOnly, []),
+            (.viewerRawOnly, []),
             (.viewerZoom25, []), (.viewerZoom50, []), (.viewerZoom200, []),
             (.viewerZoom, ["Z"]), (.viewerZoomActual, ["Ctrl+Z"]), (.viewerZoomToFace, ["Shift+Z"]),
             (.viewerZoomToPreviousFace, ["Option+Shift+Z"]), (.viewerZoomToFocusPoint, ["Shift+A"]),
