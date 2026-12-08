@@ -69,12 +69,14 @@ the recommendation says what to do about it now, so the owner can answer each wi
 
 A review by Gemini runs through `scripts/gemini-review.sh --brief <file> --out <file>`, which reviews the branch's changes since it left `main`, committed or not, and writes the report to `--out`.
 The brief says what to look at and asks for the report this page lays out; give it this page.
-It takes 10 to 30 minutes, so an agent runs it in the background.
-What it does shows as it goes, a line a step, in `<out>.progress` (each file read or searched, then how the run ended): an agent watches that file rather than waiting on the report, so a run that stalls or goes astray is seen early. Every event agy sent is in `<out>.events.jsonl`.
+It takes 5 to 15 minutes, so an agent runs it in the background.
+Gemini works in a copy of the checkout made for the run (a clone at the branch's commit with the uncommitted changes and new files copied in, deleted when it ends), with every tool agy gives it: it searches with `rg` and `git grep`, and reads git's view with `git diff`, `git log`, `git show` and `git blame`.
+Whatever it writes stays in the copy, and its commands can't write outside it; building and running tests are refused, as one test run at a time is allowed on this Mac and a review needs neither.
+Put what the brief needs in its text rather than naming a file elsewhere on the Mac (a list of findings in a scratch folder): the copy holds the repository only, and its commands can't reach outside it.
+What it does shows as it goes, a line a step, in `<out>.progress` (each file read, search or command, each one refused or failed marked so with why, then how the run ended): an agent watches that file rather than waiting on the report, so a run that stalls or goes astray is seen early. Every event agy sent is in `<out>.events.jsonl`.
 The run's conversation id is in both and in the script's last line: `agy --conversation <id> --mode plan -p "…"` asks about the report afterwards without reading the code again.
 `--model` picks another of `agy models` (Gemini 4 Neon High by default); `--base` another commit to review from.
-Don't call `agy` by hand: the script's header says why each of its flags is what it is (a headless run outside plan mode writes files and runs commands on its own; plan mode runs no command, so git's view is given as files).
-It reads the repository and the files the script gives it, nothing else: a file the brief names outside them (a list of findings in a scratch folder) is refused, and the run ends with no report, so put its text in the brief.
+Don't call `agy` by hand: the script's header says why each of its flags is what it is, and a headless run in the checkout itself would write files and run commands there on its own.
 What Gemini reports is checked against the code and this page's bar before anything is fixed: it is a reader, not a judge.
 
 A review by another Claude model (Fable, Opus) runs as an agent of the session, read only, with the same brief.
