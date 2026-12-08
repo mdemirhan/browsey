@@ -126,15 +126,15 @@ private final class HeldIcons: IconSource, @unchecked Sendable {
         #expect(provider.paths.count == 3)
     }
 
-    // An item drawn with an icon of its own (a link, a bundle) is asked for and kept by its path.
+    // An item drawn with an icon of its own (a bundle, a link) is asked for and kept by its path.
     @Test func eachItemHasItsOwnIcon() async throws {
         try await withTemporaryDirectory { samples in
             let source = HeldIcons()
             let store = FileIconStore(
                 source: source, samples: IconSamples(root: samples.appending("samples")), pressure: MemoryPressure())
-            let first = IconRequest(entry: IconEntry(path: "/x/caf\u{E9}", name: "caf\u{E9}", kind: .symlinkFile))
+            let first = IconRequest(entry: IconEntry(path: "/x/caf\u{E9}", name: "caf\u{E9}", kind: .bundle))
             let second = IconRequest(
-                entry: IconEntry(path: "/x/cafe\u{301}", name: "cafe\u{301}", kind: .symlinkFile))
+                entry: IconEntry(path: "/x/cafe\u{301}", name: "cafe\u{301}", kind: .bundle))
             #expect(first.cacheKey == second.cacheKey)
             #expect(DiskPath(first.cacheKey) != DiskPath(second.cacheKey))
 

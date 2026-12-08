@@ -513,6 +513,10 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     An alias of a folder is listed with the folders and opens as one, but nothing is pasted, made or rooted in it, and it isn't offered as a favorite: it is a file (a drop on it is the one exception, below).
     The Previews view shows the original, as Finder's gallery does;
     the Icons view and the lists keep its icon.
+  - **A symbolic link's icon has a chain where an alias's has the arrow** (the owner, 2026-12-08: the two looked the same, as in Finder).
+    It is its original's icon, as macOS draws it, with a light disc holding a chain at the bottom left, the arrow's place and size on an alias at each size (a little over a third of a list's icon, a little over a quarter of a larger one), so an alias still looks as Finder draws it and a symbolic link reads as a link of another kind (`LinkBadge`).
+    A link that leads nowhere is listed as a file, with the icon macOS gives it.
+    Considered: a chain beside the arrow (two marks on one icon, a blur at list sizes), and an orange arrow (unlike Finder, and read as a warning).
   - Where an alias leads is looked up away from the main thread, without mounting a disk or asking for a password, for the aliases of a listing and again for what is selected, so the menus offer what fits;
     opening one looks it up again.
     An original that can't be found says so in an alert.

@@ -296,6 +296,12 @@ public final class FileIconStore {
             {
                 return .drawn(source.icon(atPath: link))
             }
+            // A symbolic link is drawn as its original is, with a chain where an alias has the arrow, so the two are
+            // told apart (`LinkBadge`). One whose original went since it was listed keeps the system's icon under it.
+            if request.isSymlink {
+                let base = Links.original(of: request.path).flatMap { source.icon(atPath: $0) }
+                return .drawn((base ?? source.icon(atPath: request.path)).map(LinkBadge.badged))
+            }
             if let tint = request.tint {
                 let plain: GenericIconKind = request.isEmptyFolder ? .emptyFolder : .folder
                 guard

@@ -296,6 +296,36 @@ private func entry(
         }
     }
 
+    // A symbolic link is drawn as its original is, with the chain on it (`LinkBadge`) where an alias has the arrow:
+    // its original is asked for, not the link, which macOS would draw with the arrow.
+    @Test func aSymlinkIsDrawnAsItsOriginalWithTheChain() async throws {
+        try await withTemporaryDirectory { directory in
+            let source = RecordingSource { _ in NSImage(size: NSSize(width: 32, height: 32)) }
+            let store = makeStore(source: source, samples: directory)
+            try FileManager.default.createDirectory(
+                at: directory.appending("Folder"), withIntermediateDirectories: true)
+            let original = try #require(Links.original(of: directory.appending("Folder").path))
+            let link = directory.appending("Folder link").path
+            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: original)
+            let image = try #require(await fetch(store, IconRequest(entry: entry(link, kind: .symlinkDirectory))))
+            #expect(source.paths == [original])
+            #expect(image.size == NSSize(width: 32, height: 32))
+            #expect(IconRequest(entry: entry(link, kind: .symlinkDirectory)).isSymlink)
+            #expect(IconRequest(entry: entry(link, extension: "txt", kind: .symlinkFile)).isSymlink)
+            #expect(!IconRequest(entry: entry(link, kind: .aliasDirectory)).isSymlink)
+            #expect(!IconRequest(entry: entry(link, kind: .directory)).isSymlink)
+        }
+    }
+
+    // The chain's disc is where macOS puts an alias's arrow, as big: a little over a third of a list's icon, a little
+    // over a quarter of a larger one, at its bottom left.
+    @Test func theChainIsTheSizeOfTheAliasArrow() {
+        let icon = NSRect(x: 0, y: 0, width: 32, height: 32)
+        #expect(LinkBadge.discRect(in: icon, pixels: 32) == NSRect(x: 0, y: 0, width: 32 * 0.36, height: 32 * 0.36))
+        #expect(LinkBadge.discRect(in: icon, pixels: 64).width == 32 * 0.36)
+        #expect(LinkBadge.discRect(in: icon, pixels: 128) == NSRect(x: 0, y: 0, width: 32 * 0.27, height: 32 * 0.27))
+    }
+
     @Test func waitsBeforeAskingWhenDeferredSoItemsPassedQuicklyAreNeverAskedFor() async throws {
         try await withTemporaryDirectory { directory in
             let source = RecordingSource()

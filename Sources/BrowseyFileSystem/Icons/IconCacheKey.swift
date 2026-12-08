@@ -65,12 +65,15 @@ public struct IconRequest: Sendable, Equatable {
     public var isFolder: Bool
     /// A Finder alias: drawn as its original is, with the arrow on it, as Finder draws one.
     public var isAlias: Bool
+    /// A symbolic link: drawn as its original is, with a chain where an alias has the arrow (`LinkBadge`).
+    public var isSymlink: Bool
 
     public init(
         cacheKey: String, path: String, generic: GenericIconKind? = nil, tint: FinderTagColor? = nil,
-        isEmptyFolder: Bool = false, isFolder: Bool = false, isAlias: Bool = false
+        isEmptyFolder: Bool = false, isFolder: Bool = false, isAlias: Bool = false, isSymlink: Bool = false
     ) {
         self.isAlias = isAlias
+        self.isSymlink = isSymlink
         self.cacheKey = cacheKey
         self.path = path
         self.generic = generic
@@ -97,7 +100,8 @@ public struct IconRequest: Sendable, Equatable {
             isEmptyFolder: tint != nil && entry.isEmptyFolder,
             isFolder: entry.kind == .directory && generic == nil && tint == nil
                 && !IconCacheKey.isDrawnBySystem(entry),
-            isAlias: entry.kind == .alias || entry.kind == .aliasDirectory)
+            isAlias: entry.kind == .alias || entry.kind == .aliasDirectory,
+            isSymlink: entry.kind == .symlinkFile || entry.kind == .symlinkDirectory)
     }
 
     /// An application's own icon, for the app pop-ups and lists in Settings.
