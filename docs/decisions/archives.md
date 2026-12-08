@@ -52,3 +52,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   No time limit: a large image is checked for minutes on a slow disk, and one that ended it would refuse it there.
 - **Archives will be browsed as read-only folders** (not built yet).
   The plan, and what it decides, is [plans/archives.md](../plans/archives.md): opening an archive will browse it, Open With still hands it to an app, documents that are zips (docx, epub, jar) open in their apps with Browse Contents in their context menu, and nothing inside an archive is changed.
+  The plan was revised on 2026-12-08 and three of its points wait on the owner (its "Decisions open"): browsing instead of extracting on open, with a setting to keep Extract;
+  read-only, with "Add to Zip…" later or never;
+  and searching inside the archive on screen.
+  Until they are answered, "Opening an archive extracts it here" above stands.
