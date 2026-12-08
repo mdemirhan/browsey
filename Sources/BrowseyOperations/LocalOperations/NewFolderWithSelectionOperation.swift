@@ -200,6 +200,11 @@ extension WriteCoordinator {
                     completedItemCount += 1
                 }
             }
+            // A stop that kept a copy from being made ends the write as stopped, as one during the moves does. One
+            // that came after the last copy was made kept nothing from being done.
+            if made.contains(where: { $0.item.status == .cancelled }) {
+                cancelled = true
+            }
         }
         // Nothing went in: the empty folder goes too, so nothing has changed.
         if completedItemCount == 0 {

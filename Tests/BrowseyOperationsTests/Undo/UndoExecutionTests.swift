@@ -222,6 +222,41 @@ struct UndoExecutionTests {
         }
     }
 
+    // A Stop given while the copies are made ends the write as stopped, not as done: the copy it kept from being made
+    // is said not reached, and one Undo takes back what was done.
+    @Test func aStopDuringTheCopiesIsSaidStopped() async throws {
+        try await withUndoFolder { root, trashDir in
+            for name in ["IMG_1.JPG", "IMG_1.ARW", "IMG_1.xmp", "IMG_2.JPG", "IMG_2.ARW", "IMG_2.xmp"] {
+                try UndoDisk.write("\(root)/\(name)", name)
+            }
+            let t = UndoTest(root: root, trashDir: trashDir) { fileSystem in
+                // The first copy is made, and the Stop comes before the second begins.
+                fileSystem.copyFileImpl = { source, destination, stop in
+                    try fileSystem.base.copyFile(source, destination, stop: stop, onProgress: nil)
+                    stop?.stop()
+                }
+            }
+            let before = t.snapshot()
+            let made = try await t.finish(
+                t.coordinator.newFolderWithSelection(
+                    parentDirectoryPath: root, itemPaths: ["\(root)/IMG_1.JPG", "\(root)/IMG_2.JPG"],
+                    copies: [
+                        .init(path: "\(root)/IMG_1.xmp", pictures: ["\(root)/IMG_1.JPG"]),
+                        .init(path: "\(root)/IMG_2.xmp", pictures: ["\(root)/IMG_2.JPG"]),
+                    ],
+                    folderName: "untitled folder", window: t.window))
+            #expect(made.status == .partial)
+            #expect(made.result?.status == .partial)
+            #expect(made.result?.error == "Stopped after 3 items were moved into the new folder.")
+            #expect(made.result?.items.map(\.status) == [.completed, .completed, .completed, .cancelled])
+            #expect(made.result?.items.last?.mode == .copy)
+            #expect(UndoDisk.names("\(root)/untitled folder") == ["IMG_1.JPG", "IMG_1.xmp", "IMG_2.JPG"])
+            #expect(try await t.undo().status == .completed)
+            #expect(t.snapshot() == before)
+            await t.shutDown()
+        }
+    }
+
     // A copy goes in only with a picture of its: one whose picture couldn't be moved isn't made, while the rest go
     // in as asked, and one Undo takes back what was done.
     @Test func aCopyGoesInOnlyWithItsPicture() async throws {
