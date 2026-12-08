@@ -231,7 +231,8 @@ extension MainWindowController {
     /// other file; a viewer
     /// that makes its Preview from anything else after all (Edit chosen meanwhile) makes its own.
     private func previewAhead(of file: ViewerFile, in pane: BrowserPane) -> ViewerPreviewAhead? {
-        guard case .text(let text, _, let language, _) = file.content, language.hasPreview,
+        guard case .text(let text, _, let language, _) = file.content,
+            TextPreview.of(language: language, fileName: NodePath.basename(file.path)) == .markdown,
             !pane.viewerDefaults.editing, pane.viewerOpensPreview, let window
         else { return nil }
         let settings = pane.viewerSettings(preferences)

@@ -72,7 +72,33 @@ import Testing
         #expect(names == names.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending })
     }
 
-    @Test func onlyMarkdownHasAPreview() {
-        #expect(TextLanguage.all.filter(\.hasPreview).map(\.id) == ["markdown"])
+    @Test func aPreviewIsMarkdownsHTMLsSVGsCSVsAndJSONs() {
+        func kind(_ name: String) -> TextPreview? {
+            TextPreview.of(language: TextLanguage.detect(fileName: name), fileName: name)
+        }
+        #expect(kind("README.md") == .markdown)
+        #expect(kind("index.html") == .webPage)
+        #expect(kind("page.HTM") == .webPage)
+        #expect(kind("page.xhtml") == .webPage)
+        // A template is no page a browser shows.
+        #expect(kind("App.vue") == nil)
+        #expect(kind("base.jinja") == nil)
+        #expect(kind("logo.svg") == .svg)
+        #expect(kind("Info.plist") == nil)
+        #expect(kind("data.csv") == .table(separator: nil))
+        #expect(kind("data.tsv") == .table(separator: "\t"))
+        #expect(kind("data.psv") == .table(separator: "|"))
+        #expect(kind("package.json") == .tree(lines: false))
+        #expect(kind("events.jsonl") == .tree(lines: true))
+        #expect(kind("main.swift") == nil)
+        #expect(kind("notes.txt") == nil)
+        // The language chosen by hand goes by the same rule.
+        #expect(TextPreview.of(language: TextLanguage.with(id: "json")!, fileName: "dump.txt") == .tree(lines: false))
+        #expect(TextPreview.of(language: TextLanguage.with(id: "html")!, fileName: "dump.txt") == nil)
+        // By each language's first name, only these have one.
+        let previews = TextLanguage.all.filter {
+            TextPreview.of(language: $0, fileName: "x.\($0.extensions.first ?? "")") != nil
+        }
+        #expect(Set(previews.map(\.id)) == ["markdown", "html", "csv", "json"])
     }
 }

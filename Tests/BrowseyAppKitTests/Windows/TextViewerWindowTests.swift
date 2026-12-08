@@ -1747,6 +1747,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.isText })
+            // Its source: its Preview is a tree, not text.
+            viewer.setPreview(false)
             tab.focusPane(pane)
             #expect(viewer.textHasKeyboard)
             tab.stepFile(by: 1)

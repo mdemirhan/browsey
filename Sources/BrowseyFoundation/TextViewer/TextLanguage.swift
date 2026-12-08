@@ -12,12 +12,10 @@ public struct TextLanguage: Sendable, Identifiable, Hashable {
     public let fileNames: [String]
     /// The interpreter a `#!` line names: `python3` matches `python`.
     public let interpreters: [String]
-    /// Whether it has a rendered preview beside its source (Markdown).
-    public let hasPreview: Bool
 
     init(
         _ id: String, _ name: String, _ grammar: SyntaxGrammar, extensions: [String] = [], fileNames: [String] = [],
-        interpreters: [String] = [], hasPreview: Bool = false
+        interpreters: [String] = []
     ) {
         self.id = id
         self.name = name
@@ -25,7 +23,6 @@ public struct TextLanguage: Sendable, Identifiable, Hashable {
         self.extensions = extensions
         self.fileNames = fileNames
         self.interpreters = interpreters
-        self.hasPreview = hasPreview
     }
 
     public static func == (a: TextLanguage, b: TextLanguage) -> Bool { a.id == b.id }

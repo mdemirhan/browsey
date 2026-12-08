@@ -328,8 +328,14 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Local images render inline;
   remote web images are never fetched for privacy and display their alt description instead.
   Even a very large Markdown file is laid out in the background, so the window never waits for it.
+- **HTML, SVG, CSV and JSON previews**: these open as their Preview too, with Source a click away and the same Source or Preview choice as Markdown.
+  An HTML page shows as a browser draws it, with its own style sheets, pictures and fonts from beside it, but nothing is fetched from the web and none of its scripts run; links open local files in the app and web pages in your browser.
+  An SVG drawing is fitted to the pane on the background behind pictures and zooms like a picture (`⌘+`, `⌘−`, `⌘0` for its own size, `⌘9` to fit).
+  CSV and TSV files are tables, the first row as the columns' titles, numbers aligned right; semicolon-separated files from European spreadsheets are recognized, and Copy copies the selected rows as tab-separated text.
+  JSON (and JSONC, JSON5 and JSON Lines) is a tree that keeps the file's order, with `⌥→` and `⌥←` to open and close items; JSON that can't be read says the line and column where it goes wrong.
+  Return edits the source, and `Esc` shows the edits in the Preview before they are saved; `⌘F` finds in the page, the table's cells or the tree's names and values.
 - **PDFs, Office documents, presentations and media**: keyboard-ready immediately on open, with smooth scrolling, `↑`/`↓` for presentation slides, `⌥←`/`⌥→` for panning wide pages or seeking five seconds in audio/video, `Space` to play/pause media (muting one movie or sound keeps the next ones muted while the Viewer is open), Go to Page (`⌥⌘G`), zoom (`⌘+`, `⌘−`, `⌘0`), and Zoom to Fit (`⌘9`, carried across stepped files).
-  `⌘F` searches with highlighted matches in text, PDFs, Word, Excel, OpenDocument, RTF (rendered formatted), and Markdown previews, and text can be selected and copied from PDFs, Word files, and spreadsheets.
+  `⌘F` searches with highlighted matches in text, PDFs, Word, Excel, OpenDocument, RTF (rendered formatted), and the Markdown, HTML, CSV and JSON previews, and text can be selected and copied from PDFs, Word files, and spreadsheets.
 - **Action cards for non-previewable items**: apps, installers, disk images, archives, web links, and aliases show their icon, metadata, key detail (app version, URL, or alias target), and a primary action button (*Open*, *Mount*, *Extract*, *Show Original*).
   `⌘O` opens the selected file in its default app.
 - **Double-click behavior**: double-clicking a picture in Preview Grid or Rows opens it in the Viewer;

@@ -1,0 +1,185 @@
+import AppKit
+import BrowseyFileSystem
+import BrowseyFoundation
+import Foundation
+import Testing
+import WebKit
+
+@testable import BrowseyAppKit
+
+extension ExplorerWindowlessTests {
+    /// The Preview of HTML, SVG, CSV and JSON in a pane's Viewer view: each opens as its Preview, as Markdown does, takes
+    /// the keys of the text in Read, and shows the edits typed in its source.
+    @MainActor
+    @Suite struct TextViewerPreviewsWindowTests {
+        private func real(_ harness: ExplorerHarness, _ name: String) -> String {
+            let path = harness.folder.path + "/" + name
+            guard let resolved = realpath(path, nil) else { return path }
+            defer { free(resolved) }
+            return String(cString: resolved)
+        }
+
+        /// A tab on the harness's folder with `files` written in it, and the viewer on the first of them.
+        private func viewer(
+            _ harness: ExplorerHarness, _ files: KeyValuePairs<String, String>
+        ) async throws -> (MainWindowController, TextViewerController) {
+            for (name, text) in files {
+                try text.write(to: harness.folder.appending(name), atomically: true, encoding: .utf8)
+            }
+            let tab = try await harness.open()
+            tab.perform(.refreshOrApplySearchSort)
+            let pane = tab.activePane
+            let first = real(harness, files.first!.key)
+            #expect(await waitUntil { pane.content.listedEntry(at: first) != nil })
+            pane.content.select(paths: [first])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path == first && viewer.isText })
+            return (tab, viewer)
+        }
+
+        private func press(
+            _ characters: String, _ keyCode: UInt16, in window: NSWindow, _ flags: NSEvent.ModifierFlags = []
+        ) throws {
+            let event = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: characters,
+                    charactersIgnoringModifiers: characters, isARepeat: false, keyCode: keyCode))
+            (window.firstResponder as? NSView)?.keyDown(with: event)
+        }
+
+        // A CSV file opens as a table, the first row its columns' titles: it takes the keyboard, Return is Edit in the
+        // source, a row typed there is in the table once Esc is Read again, and find finds in its cells.
+        @Test func aCSVFileIsATableThatShowsItsEdits() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, viewer) = try await self.viewer(
+                harness, ["people.csv": "name,city\nAda,Oslo\n\"Bob, Jr.\",Kyoto\n"])
+            func table() -> ViewerTablePreview? {
+                viewer.richPreviewIfMade?.tableIfMade.flatMap { $0.isHidden ? nil : $0 }
+            }
+            #expect(await waitUntil { table()?.table?.rows.count == 3 })
+            let shown = try #require(table())
+            #expect(shown.tableView.numberOfRows == 2)
+            #expect(shown.tableView.tableColumns.map(\.title) == ["", "name", "city"])
+            #expect(viewer.scrollView.isHidden)
+            tab.focusPane(tab.activePane)
+            let window = try #require(tab.window)
+            #expect(await waitUntil { window.firstResponder === shown.tableView })
+
+            try press("\r", 36, in: window)
+            #expect(viewer.isEditing && !viewer.scrollView.isHidden)
+            let end = (viewer.textView.string as NSString).length
+            viewer.textView.setSelectedRange(NSRange(location: end, length: 0))
+            viewer.textView.insertText("Cy,Lima\n", replacementRange: NSRange(location: end, length: 0))
+            viewer.textView.cancelOperation(nil)
+            #expect(!viewer.isEditing)
+            #expect(await waitUntil { table()?.table?.rows.last == ["Cy", "Lima"] })
+            #expect(await waitUntil { window.firstResponder === shown.tableView })
+
+            let finder = try #require(viewer.finder)
+            finder.find("KYOTO")
+            #expect(await waitUntil { !finder.isFinding && finder.matchCount == 1 })
+            #expect(shown.tableView.selectedRow == 1)
+        }
+
+        // JSON opens as a tree in the order its text has, and JSON that isn't says where; Source or Preview chosen is
+        // one choice for every file that has a Preview, Markdown's too.
+        @Test func jsonIsATreeOrSaysWhereItIsntJSON() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, viewer) = try await self.viewer(
+                harness,
+                [
+                    "data.json": #"{"zeta": 1, "alpha": [true, null], "mid": {"x": "y"}}"#,
+                    "error.json": "{\n  \"a\": 1,\n  \"b\": \n}\n", "notes.md": "# Notes\n",
+                ])
+            func tree() -> ViewerTreePreview? {
+                viewer.richPreviewIfMade?.treeIfMade.flatMap { $0.isHidden ? nil : $0 }
+            }
+            #expect(await waitUntil { tree()?.root != nil })
+            let shown = try #require(tree())
+            #expect(shown.root?.children.map(\.name) == ["zeta", "alpha", "mid"])
+            // Small enough to open whole: three at the top, two in the array, one in the object.
+            #expect(shown.outlineView.numberOfRows == 6)
+
+            tab.activePane.content.select(paths: [real(harness, "error.json")])
+            #expect(await waitUntil { viewer.richPreviewIfMade?.messageShown != nil })
+            #expect(viewer.richPreviewIfMade?.messageShown?.contains("Line 4, column 1") == true)
+
+            viewer.setPreview(false, chosen: true)
+            #expect(!viewer.scrollView.isHidden)
+            tab.activePane.content.select(paths: [real(harness, "notes.md")])
+            #expect(await waitUntil { viewer.path == real(harness, "notes.md") && viewer.isText })
+            #expect(!viewer.scrollView.isHidden && viewer.previewView.enclosingScrollView?.isHidden == true)
+            viewer.setPreview(true, chosen: true)
+        }
+
+        // An HTML page shows as a browser draws it, with its style sheet beside it, but none of its scripts run, and
+        // edits not saved show once it is read again.
+        @Test func anHTMLPageShowsWithoutItsScriptsAndWithItsEdits() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let page = """
+                <html><head><title>Kept</title><link rel="stylesheet" href="site.css">
+                <script>document.title = "Ran";</script></head>
+                <body><p id="p">The keeper's log.</p></body></html>
+                """
+            let (_, viewer) = try await self.viewer(
+                harness, ["page.html": page, "site.css": "p { color: rgb(255, 0, 0); }"])
+            func web() -> WKWebView? { viewer.richPreviewIfMade?.webIfMade?.webView }
+            func ask(_ script: String) async -> String? {
+                guard let web = web() else { return nil }
+                return try? await web.callAsyncJavaScript(script, arguments: [:], contentWorld: .defaultClient)
+                    as? String
+            }
+            #expect(await waitUntil { web().map { !$0.isLoading && $0.url != nil } ?? false })
+            var color: String?
+            for _ in 0..<40 where color != "rgb(255, 0, 0)" {
+                color = await ask("return getComputedStyle(document.getElementById('p')).color")
+                if color != "rgb(255, 0, 0)" { try await Task.sleep(for: .milliseconds(50)) }
+            }
+            #expect(color == "rgb(255, 0, 0)")
+            #expect(await ask("return document.title") == "Kept")
+
+            viewer.setEditing(true)
+            let text = viewer.textView.string as NSString
+            let at = text.range(of: "</body>").location
+            viewer.textView.setSelectedRange(NSRange(location: at, length: 0))
+            viewer.textView.insertText("<p>Added.</p>", replacementRange: NSRange(location: at, length: 0))
+            viewer.setEditing(false)
+            var body: String?
+            for _ in 0..<80 where body?.contains("Added.") != true {
+                body = await ask("return document.body ? document.body.innerText : ''")
+                if body?.contains("Added.") != true { try await Task.sleep(for: .milliseconds(50)) }
+            }
+            #expect(body?.contains("Added.") == true)
+        }
+
+        // An SVG drawing opens fitted to the room, and zooms as a picture: in and out from there, to its own size, and
+        // back to fit.
+        @Test func anSVGDrawingZoomsAsAPicture() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let svg =
+                #"<svg xmlns="http://www.w3.org/2000/svg" width="20" height="10"><rect width="20" height="10"/></svg>"#
+            let (_, viewer) = try await self.viewer(harness, ["logo.svg": svg])
+            #expect(await waitUntil { viewer.richPreviewIfMade?.showsDrawing == true })
+            let web = try #require(viewer.richPreviewIfMade?.webIfMade)
+            #expect(web.drawingScale == 1)
+            #expect(web.drawingSize == CGSize(width: 20, height: 10))
+            let steps = try #require(viewer.zoomSteps)
+            #expect(steps.contains(.zoomIn) && steps.contains(.zoomOut) && steps.contains(.actualSize))
+            #expect(!steps.contains(.fit))
+            #expect(viewer.zoom(.zoomIn))
+            #expect(abs(web.drawingScale - ViewerWebPreview.drawingStep) < 0.001)
+            #expect(viewer.zoom(.actualSize))
+            #expect(abs(web.drawingScale - (web.drawingActualScale ?? 0)) < 0.001)
+            #expect(viewer.zoom(.fit))
+            #expect(web.drawingScale == 1)
+            // No find in a drawing: its text is a picture's.
+            #expect(viewer.finder == nil)
+        }
+    }
+}

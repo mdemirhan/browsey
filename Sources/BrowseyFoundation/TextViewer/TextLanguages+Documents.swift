@@ -17,8 +17,7 @@ extension TextLanguages {
                 "wsdl", "kml", "gpx", "dae", "opml",
             ]),
         TextLanguage(
-            "markdown", "Markdown", .markdown, extensions: ["md", "markdown", "mdown", "mkd", "mkdn", "mdx", "rmd"],
-            hasPreview: true),
+            "markdown", "Markdown", .markdown, extensions: ["md", "markdown", "mdown", "mkd", "mkdn", "mdx", "rmd"]),
         TextLanguage(
             "tex", "LaTeX",
             code {

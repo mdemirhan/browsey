@@ -216,7 +216,11 @@ a listing shouldn't, as that would be one small read per file on a slow USB stic
 - **Over 50 MB a file isn't shown**, and over 10 MB its text has no colors.
   Reading a large file a page at a time is for later.
 - **Line endings are made one kind on Save**: a file that mixes them is written with the kind most of its lines have.
-- **Markdown has Source and Preview, not both side by side**, and HTML, CSV and SVG have no preview of their own.
+- **Markdown, HTML, SVG, CSV and JSON have Source and Preview, not both side by side.**
+- **An SVG drawing's Preview loads nothing beside it**: shown as a picture, as a browser shows one in a page, a drawing's own links to other pictures or style sheets are left out.
+  An HTML page's pictures and style sheets beside it do load.
+- **A CSV file's first row is always the columns' titles**, as GitHub shows one: a file without titles has its first row of data there. The table doesn't sort by a column.
+- **A JSON file is read in full before its tree shows**: a 50 MB file takes a few seconds, off the main thread, with the source a click away meanwhile.
 - **Markdown's Preview shows pictures on the Mac only**: one on the web shows as its description, by choice (see views.md).
   Of HTML only `<img>` is drawn, at its `width` and `height` and centered by `align="center"`;
   other tags show as their text.

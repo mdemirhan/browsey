@@ -332,6 +332,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var imageView: ViewerImageView { pictures.main.imageView }
     /// A PDF's view and a movie's or a sound's, made the first time one shows: most files never need them.
     private(set) var pdfViewIfMade: ViewerPDFView?
+    /// The Preview of HTML, SVG, CSV and JSON (`ViewerRichPreview`), made the first time one shows.
+    private(set) var richPreviewIfMade: ViewerRichPreview?
     private(set) var mediaViewIfMade: ViewerMediaView?
     /// The find bar over a PDF, a document or the Preview, made the first time it opens; the text's own find bar finds
     /// in the text.
@@ -388,6 +390,20 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         made.onFindChange = { [weak self] in self?.findChanged() }
         made.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
         pdfViewIfMade = made
+        placeInBody(made)
+        return made
+    }
+
+    var richPreview: ViewerRichPreview {
+        if let made = richPreviewIfMade { return made }
+        let made = ViewerRichPreview()
+        made.onEdit = { [weak self] in self?.setEditing(true, chosen: self?.keysChooseEditing(true) ?? false) }
+        made.onMenu = { [weak self] own in self?.fileContextMenu(adding: own) ?? own }
+        made.onLink = { [weak self] link in self?.onLink(link) }
+        made.onChange = { [weak self] in self?.richPreviewChanged() }
+        made.onFindChange = { [weak self] in self?.findChanged() }
+        made.applyLook(theme: currentTheme, textSize: settings.fontSize, pictureBackground: drawingBackground)
+        richPreviewIfMade = made
         placeInBody(made)
         return made
     }
@@ -655,7 +671,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// from the viewer.
     var keyboardInPages: Bool {
         guard let responder = view.window?.firstResponder as? NSView else { return false }
-        let parts: [NSView?] = [pdfViewIfMade, quickLook, pictures.stage, mediaViewIfMade]
+        let parts: [NSView?] = [pdfViewIfMade, quickLook, pictures.stage, mediaViewIfMade, richPreviewIfMade]
         return parts.contains { $0.map(responder.isDescendant(of:)) == true }
     }
 
@@ -674,6 +690,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if let pdfView = pdfViewIfMade, responder.isDescendant(of: pdfView) {
             return pdfView.currentSelection?.string?.isEmpty == false
         }
+        if let rich = richPreviewIfMade, responder.isDescendant(of: rich) { return rich.hasSelection }
         return responder.isDescendant(of: quickLook)
     }
 
@@ -685,6 +702,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         switch shownBody {
         case .text: return .one(Self.hasText(textView) ? .text : .other)
         case .preview: return .one(Self.hasText(previewView) ? .text : .other)
+        case .richPreview: return .one(richPreviewIfMade?.hasSomethingToSelect == true ? .text : .other)
         case .pdf: return .one(pdfViewIfMade?.document != nil ? .text : .other)
         case .quickLook: return .one(quickLookHasText ? .text : .other)
         case .image: return .one(.picture(pictures.selectAllPicture))
@@ -731,6 +749,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         switch shownBody {
         case .text: textView.selectedRange().length > 0
         case .preview: previewView.selectedRange().length > 0
+        case .richPreview: richPreviewIfMade?.hasSelection == true
         case .pdf: pdfViewIfMade?.currentSelection?.string?.isEmpty == false
         case .quickLook: quickLook.webView != nil || (quickLook.textView?.selectedRange().length ?? 0) > 0
         case .image, .media, .message, .card: false
@@ -744,6 +763,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         switch shownBody {
         case .text: textView
         case .preview: previewView
+        case .richPreview: richPreviewIfMade?.shownView
         case .pdf: pdfViewIfMade
         case .quickLook: quickLook.keyboardView
         case .image: pictures.stage
@@ -780,6 +800,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     var keyboardView: NSView {
         if !scrollView.isHidden { return textView }
         if !previewScroll.isHidden { return previewView }
+        if let rich = richPreviewIfMade, !rich.isHidden { return rich.shownView ?? view }
         if let pdfView = pdfViewIfMade, !pdfView.isHidden { return pdfView }
         if !pictures.stage.isHidden {
             // With several shown, the lead's where it is a picture, else the viewer's own: the picture shown alone
@@ -840,6 +861,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             textView.page(pages)
         } else if !previewScroll.isHidden {
             previewView.page(pages)
+        } else if let rich = richPreviewIfMade, !rich.isHidden {
+            return rich.page(pages)
         } else if let pdfView = pdfViewIfMade, !pdfView.isHidden {
             pdfView.scroll(pages: pages)
         } else if !pictures.stage.isHidden {
@@ -879,8 +902,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             add(.zoomOut, picture.canZoomOut)
             add(.actualSize, !picture.isActualSize)
             add(.fit, !picture.fits)
-        case .text, .preview:
-            // The text's size, the viewer's for every file, which Settings keeps.
+        case .richPreview where richPreviewIfMade?.showsDrawing == true:
+            // A drawing zooms as a picture: from a tenth of its size fitted to the room, its own size where it gives one.
+            let web = richPreview.web
+            let scales = ViewerWebPreview.drawingScales
+            add(.zoomIn, web.drawingScale < scales.upperBound - 0.001)
+            add(.zoomOut, web.drawingScale > scales.lowerBound + 0.001)
+            add(.actualSize, web.drawingActualScale.map { abs(web.drawingScale - $0) > 0.001 } ?? false)
+            add(.fit, abs(web.drawingScale - 1) > 0.001)
+        case .text, .preview, .richPreview:
+            // The text's size, the viewer's for every file, which Settings keeps: a page, a table and a tree follow it.
             add(.zoomIn, settings.fontSize < TextViewerSettings.fontSizes.upperBound)
             add(.zoomOut, settings.fontSize > TextViewerSettings.fontSizes.lowerBound)
             add(.actualSize, settings.fontSize != TextViewerSettings().fontSize)
@@ -917,7 +948,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             case .actualSize: picture.actualSize()
             case .fit: picture.fitToPane()
             }
-        case .text, .preview:
+        case .richPreview where richPreviewIfMade?.showsDrawing == true:
+            let web = richPreview.web
+            switch zoom {
+            case .zoomIn: web.zoomDrawing(to: web.drawingScale * ViewerWebPreview.drawingStep)
+            case .zoomOut: web.zoomDrawing(to: web.drawingScale / ViewerWebPreview.drawingStep)
+            case .actualSize: web.zoomDrawing(to: web.drawingActualScale ?? 1)
+            case .fit: web.zoomDrawing(to: 1)
+            }
+        case .text, .preview, .richPreview:
             let size = settings.fontSize
             let next: Double =
                 switch zoom {
@@ -1343,6 +1382,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         compareWhenShown = nil
         // Nothing is known of the new file until it is read: the old one's kind isn't kept meanwhile.
         file = nil
+        richPreviewIfMade?.clear()
         previewImages = MarkdownImages()
         previewImagesAreStale = false
         // The Preview made for the file before, and what waited for it, aren't this file's.
@@ -1435,7 +1475,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 // The top, by its first character: the clip view's own origin is offset beside the line numbers.
                 textView.scrollRangeToVisible(NSRange(location: 0, length: 0))
             }
-            showBody(language.hasPreview && showsPreview && !isEditing ? .preview : .text)
+            showBody(previewBody.flatMap { showsPreview && !isEditing ? $0 : nil } ?? .text)
             if place == nil {
                 // Its Preview starts at its top too: drawn anew, it would stay where the last file's was scrolled to.
                 whenPreviewShown { [weak self] in
@@ -1517,7 +1557,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         coloring.recolorAll()
     }
 
-    private enum Body { case text, preview, quickLook, image, pdf, media, message, card }
+    /// `preview`: Markdown's; `richPreview`: the Preview of HTML, SVG, CSV and JSON.
+    private enum Body { case text, preview, richPreview, quickLook, image, pdf, media, message, card }
 
     /// The file shown is a picture, a PDF or another file that isn't text: by what it was read as, or, before it is
     /// read, by a picture begun from the list (`show`), whose size and zoom the bar says from the first frame.
@@ -1552,7 +1593,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // Several shown are pictures' where a picture is among them, drawn yet or not; otherwise of no kind of their own.
         if pictures.showsSeveral, !pictures.picturesAmongSeveral { return .other }
         return switch shownBody {
-        case .text, .preview: .text
+        case .text, .preview, .richPreview: .text
         case .image: .picture
         case .pdf: .pdf
         case .media: .media
@@ -1578,6 +1619,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.stage.isHidden = shown != .image
         if shown != .image, pictures.main.path != nil { pictures.clear() }
         if shown == .pdf { pdfView.isHidden = false } else { pdfViewIfMade?.isHidden = true }
+        if shown == .richPreview {
+            richPreview.isHidden = false
+            renderRichPreview()
+        } else {
+            richPreviewIfMade?.isHidden = true
+            // Its source keeps it, to switch back to at once; anything else lets it go.
+            if shown != .text { richPreviewIfMade?.clear() }
+        }
         if shown != before { stopFinding(in: before) }
         if shown != .pdf { pdfViewIfMade?.document = nil }
         if shown == .media {
@@ -1601,6 +1650,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                     self.previewFind.find(self.findBar.field.stringValue)
                     self.previewSearchedAsShown = true
                 }
+            case .richPreview:
+                // It looks once what shows has been read (`richPreviewChanged`).
+                prepareFindBar()
             default:
                 closeFind()
             }
@@ -1847,6 +1899,45 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
+    // MARK: The Preview of HTML, SVG, CSV and JSON
+
+    /// What the text's Preview shows it as, by its language and its name; nil for text with none, and for what isn't
+    /// text.
+    var previewKind: TextPreview? {
+        guard isText, let name = filePath.map(NodePath.basename) else { return nil }
+        return TextPreview.of(language: language, fileName: name)
+    }
+
+    /// What shows the text's Preview: Markdown's own text view, or the others'.
+    private var previewBody: Body? {
+        previewKind.map { $0 == .markdown ? .preview : .richPreview }
+    }
+
+    /// The background a drawing is shown on: the one behind pictures, or the theme's where that is the pane's own.
+    private var drawingBackground: NSColor { pictureBackground.color ?? NSColor(currentTheme.background) }
+
+    /// The Preview made from the text as it is now, if it doesn't show that already.
+    private func renderRichPreview() {
+        guard let kind = previewKind, kind != .markdown, let path = filePath else { return }
+        richPreview.show(
+            textView.string, path: path, made: ViewerRichPreview.Made(file: loadNumber, changes: changes, kind: kind))
+    }
+
+    /// A page loaded, a drawing zoomed, a table or a tree read: the bar and the menus follow, the find bar, open, looks
+    /// in it, and the keyboard goes into it where the viewer kept it while it was read (a table or a tree shows only
+    /// once read, so the keyboard waited on the viewer itself).
+    private func richPreviewChanged() {
+        if shownBody == .richPreview, let window = view.window, window.firstResponder === view,
+            let shown = richPreview.shownView
+        {
+            window.makeFirstResponder(shown)
+        }
+        if findBarShows, shownBody == .richPreview, let finder, !findBar.field.stringValue.isEmpty {
+            finder.find(findBar.field.stringValue)
+        }
+        refreshChrome()
+    }
+
     // MARK: Links
 
     /// A link clicked in the Preview: one to a heading of this file goes there, any other is the window's to open. One
@@ -1892,9 +1983,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         previewView.stopGliding()
         isEditing = editing
         textView.isEditable = editing
-        if language.hasPreview {
-            let fromPreview = !previewScroll.isHidden
-            showKeepingPlace(editing || !showsPreview ? .text : .preview)
+        if let previewBody {
+            let fromPreview = shownBody == .preview || shownBody == .richPreview
+            showKeepingPlace(editing || !showsPreview ? .text : previewBody)
             // Edit begins on what was being read.
             if editing && fromPreview { textView.caretOnScreen() }
         }
@@ -1910,7 +2001,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             onPreviewChosen(preview)
         }
         showsPreview = preview
-        if language.hasPreview && !isEditing { showKeepingPlace(preview ? .preview : .text) }
+        if let previewBody, !isEditing { showKeepingPlace(preview ? previewBody : .text) }
         refreshChrome()
     }
 
@@ -1975,7 +2066,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard let chosen = TextLanguage.with(id: id) else { return }
         language = chosen
         coloring.setLanguage(chosen)
-        if isText && !isEditing { showBody(chosen.hasPreview && showsPreview ? .preview : .text) }
+        if isText && !isEditing { showBody(previewBody.flatMap { showsPreview ? $0 : nil } ?? .text) }
         refreshChrome()
     }
 
@@ -2280,6 +2371,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if !previewScroll.isHidden {
             renderPreview()
         }
+        if shownBody == .richPreview { renderRichPreview() }
         textBase += 1
         isDirty = false
         refreshChrome()
@@ -2617,6 +2709,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         switch shownBody {
         case .pdf: pdfView.document != nil ? pdfView : nil
         case .preview: previewFind
+        case .richPreview: richPreviewIfMade?.finder
         case .quickLook: showsPictures ? nil : quickLookFinder
         default: nil
         }
@@ -2657,6 +2750,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         switch body {
         case .pdf: pdfViewIfMade?.stopFinding()
         case .preview: previewFind.stopFinding()
+        case .richPreview: richPreviewIfMade?.stopFinding()
         case .quickLook:
             quickLook.pageFind.stopFinding()
             quickLook.textFind.stopFinding()
@@ -2683,6 +2777,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             switch shownBody {
             case .pdf: "Find in PDF"
             case .preview: "Find in Preview"
+            case .richPreview: richPreviewIfMade?.findPlaceholder ?? "Find in Preview"
             default: isSpreadsheet == true ? "Find in Spreadsheet" : "Find in Document"
             }
     }
@@ -2693,9 +2788,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             findBarIfMade.map { (view.window?.firstResponder as? NSView)?.isDescendant(of: $0) == true }
             ?? false
         findBarIfMade?.isHidden = true
-        for body in [Body.pdf, .preview, .quickLook] { stopFinding(in: body) }
+        for body in [Body.pdf, .preview, .richPreview, .quickLook] { stopFinding(in: body) }
         layoutViews()
-        if hadKeyboard, [.pdf, .preview, .quickLook].contains(shownBody) {
+        if hadKeyboard, [.pdf, .preview, .richPreview, .quickLook].contains(shownBody) {
             view.window?.makeFirstResponder(keyboardView)
         }
     }
@@ -3000,6 +3095,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             self.replaceWholeText(with: text)
             self.isDirty = self.textDiffersFromFile
             if !self.previewScroll.isHidden { self.renderPreview() }
+            if self.shownBody == .richPreview { self.renderRichPreview() }
             self.refreshChrome()
         }
     }
@@ -3068,6 +3164,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if !previewScroll.isHidden {
             renderPreview()
         }
+        richPreviewIfMade?.applyLook(theme: theme, textSize: settings.fontSize, pictureBackground: drawingBackground)
         refreshChrome()
     }
 
@@ -3108,7 +3205,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 name: name, follows: follows, isText: isText, canEdit: canEdit,
                 isEditing: isEditing, isDirty: isDirty,
                 saving: saving?.shown == true ? ViewerHeaderView.Saving(canSaveMore: canSave) : nil,
-                hasPreview: isText && language.hasPreview,
+                hasPreview: previewBody != nil,
                 showsPreview: showsPreview, languageID: language.id,
                 position: position.map {
                     ViewerHeaderView.Position(index: $0.index, count: $0.count, ofSelection: positionIsOfSelection)
@@ -3353,6 +3450,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         let parts: [NSView?] = [
             scrollView, previewScroll, message, quickLook, pdfViewIfMade, pictures.stage, mediaViewIfMade, cardIfMade,
+            richPreviewIfMade,
         ]
         for child in parts.compactMap({ $0 }) {
             child.frame = body.bounds
