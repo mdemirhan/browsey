@@ -68,7 +68,7 @@ It looks behind &quot;N more&quot; too, but never inside folded rows; nothing op
 <ul>
 <li><strong>Go To (<code>⌘K</code> or <code>⇧⌘G</code>)</strong> lists the folders you visit most frequently alongside your Favorites, matching from a few letters, and finds the folders inside the one you're in by name too.
 Start with <code>/</code> or <code>~</code> to enter a path directly, with Tab completion.</li>
-<li><strong>The path bar</strong>: click any segment to jump there, click a <code>›</code> separator to list sibling folders at that level, or double-click the bar to type a path with live suggestions like Go To.</li>
+<li><strong>The path bar</strong>: click any segment to jump there, click a <code>›</code> separator to list sibling folders at that level, or double-click the bar to type a path with live suggestions like Go To, starting from the folders inside the one shown.</li>
 <li><strong>Back and Forward</strong> keep multi-step history: press and hold either button to pick from the folders it leads to.</li>
 <li><strong>The Go menu</strong> includes Home, Documents, Desktop, Downloads, Library, Macintosh HD, Applications, and the Trash, matching Finder, with Finder's keys (<code>⇧⌘H</code> Home, <code>⇧⌘O</code> Documents, <code>⇧⌘D</code> Desktop, <code>⌥⌘L</code> Downloads, <code>⇧⌘A</code> Applications), each customizable in Shortcuts.</li>
 <li><strong>Live folder updates</strong>: files added, renamed, or removed by other apps appear as they happen.</li>
@@ -173,8 +173,12 @@ Name collisions are resolved as you add the second item (keep both under a disti
 <li><strong>Clipboard hygiene</strong>: a paste that moves items clears everything it pasted (copies included), leaving only skipped or failed items so you can retry.
 Items renamed or moved inside Browsey stay tracked on the clipboard;
 items deleted or moved externally come off with a notice.</li>
-<li><strong>Dedicated file clipboard</strong>: Browsey's file clipboard stays inside Browsey so it can track cut state, renames, and gathered batches;
-drag and drop to move files between Browsey and other apps.</li>
+<li><strong>Works with the Mac's clipboard</strong>: files you copy or cut in Browsey paste in Finder, Mail and any other app, and files copied there paste in Browsey with <code>⌘V</code> (<code>⌥⌘V</code> moves them, as in Finder).
+Finder has no cut for files, so it pastes files cut in Browsey as copies, and its <code>⌥⌘V</code> moves them.
+Taking items off the list, renaming them, pasting or clearing updates what other apps paste too, but never over something copied since.
+Copying text or a picture never takes your files off Browsey's clipboard; its popover then says they paste in Browsey only and offers <em>Copy Again for Other Apps</em>.
+A gathered batch replaced by a copy, in Browsey or another app, can be put back, and a red dot on the Clipboard button and on the list's <em>Put Back</em> row shows while it can.
+Browsey looks at the Mac's clipboard when you switch to it, open a menu or paste, never in the background, and in a way that doesn't make macOS ask for permission.</li>
 </ul>
 <h3 id="paste-as-file-and-copy-contents">Paste as File and Copy Contents</h3>
 <ul>
@@ -329,7 +333,7 @@ Tab views and relaunches keep it.</li>
 </p>
 <ul>
 <li><strong>Syntax-highlighted code and in-place editing</strong>: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks.
-Switch between Read and Edit (<code>⌘S</code> saves), with smooth arrow-key scrolling in Read mode, <code>⌘↑</code> and <code>⌘↓</code> to the top and the end, and prompts before discarding unsaved edits.
+Switch between Read and Edit (<code>⌘S</code> saves, in the background, so a slow or stalled network share never freezes the app; the bar says <em>Saving…</em> while it takes long), with smooth arrow-key scrolling in Read mode, <code>⌘↑</code> and <code>⌘↓</code> to the top and the end, and prompts before discarding unsaved edits.
 Files are read as UTF-8, UTF-16 or UTF-32 by their byte-order mark, and older Western files as Windows Latin 1, saved back the same way.</li>
 <li><strong>Rendered Markdown</strong>: links jump directly to local files (selected in the Viewer) and heading anchors, folders, or web pages in your browser.
 Scroll with arrows, Space, or page keys;
