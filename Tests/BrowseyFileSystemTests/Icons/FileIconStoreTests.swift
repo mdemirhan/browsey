@@ -56,6 +56,26 @@ private final class HeldSource: IconSource, @unchecked Sendable {
     }
 }
 
+/// Tells a folder drawn as Quick Look draws it from an item drawn as the workspace does.
+private final class FolderRecordingSource: IconSource, @unchecked Sendable {
+    private let lock = NSLock()
+    private var recordedItems: [String] = []
+    private var recordedFolders: [String] = []
+
+    var items: [String] { lock.withLock { recordedItems } }
+    var folders: [String] { lock.withLock { recordedFolders } }
+
+    func icon(atPath path: String) -> NSImage? {
+        lock.withLock { recordedItems.append(path) }
+        return NSImage(size: NSSize(width: 32, height: 32))
+    }
+
+    func folderIcon(atPath path: String) async -> NSImage? {
+        lock.withLock { recordedFolders.append(path) }
+        return NSImage(size: NSSize(width: 32, height: 32))
+    }
+}
+
 /// Draws a type's icon at once, as the workspace does, and remembers which extensions it drew.
 private final class TypeIconSource: IconSource, @unchecked Sendable {
     private let lock = NSLock()
@@ -296,24 +316,67 @@ private func entry(
         }
     }
 
-    // A symbolic link is drawn as its original is, with the chain on it (`LinkBadge`) where an alias has the arrow:
-    // its original is asked for, not the link, which macOS would draw with the arrow.
+    // A symbolic link is drawn as its original is, with the chain on it (`LinkBadge`) where an alias has the arrow: a
+    // folder as Quick Look draws it, in its tag's color, and a file as macOS does; the original is asked for, not the
+    // link, which macOS would draw with the arrow and Quick Look as a document.
     @Test func aSymlinkIsDrawnAsItsOriginalWithTheChain() async throws {
         try await withTemporaryDirectory { directory in
-            let source = RecordingSource { _ in NSImage(size: NSSize(width: 32, height: 32)) }
-            let store = makeStore(source: source, samples: directory)
+            let source = FolderRecordingSource()
+            let store = FileIconStore(
+                source: source, samples: IconSamples(root: directory.appending("samples")), pressure: MemoryPressure())
             try FileManager.default.createDirectory(
                 at: directory.appending("Folder"), withIntermediateDirectories: true)
-            let original = try #require(Links.original(of: directory.appending("Folder").path))
-            let link = directory.appending("Folder link").path
-            try FileManager.default.createSymbolicLink(atPath: link, withDestinationPath: original)
-            let image = try #require(await fetch(store, IconRequest(entry: entry(link, kind: .symlinkDirectory))))
-            #expect(source.paths == [original])
-            #expect(image.size == NSSize(width: 32, height: 32))
-            #expect(IconRequest(entry: entry(link, kind: .symlinkDirectory)).isSymlink)
-            #expect(IconRequest(entry: entry(link, extension: "txt", kind: .symlinkFile)).isSymlink)
-            #expect(!IconRequest(entry: entry(link, kind: .aliasDirectory)).isSymlink)
-            #expect(!IconRequest(entry: entry(link, kind: .directory)).isSymlink)
+            try "x".write(to: directory.appending("note.txt"), atomically: true, encoding: .utf8)
+            let folder = try #require(Links.original(of: directory.appending("Folder").path))
+            let file = try #require(Links.original(of: directory.appending("note.txt").path))
+            let folderLink = directory.appending("Folder link").path
+            let fileLink = directory.appending("note link.txt").path
+            try FileManager.default.createSymbolicLink(atPath: folderLink, withDestinationPath: folder)
+            try FileManager.default.createSymbolicLink(atPath: fileLink, withDestinationPath: file)
+
+            let folderIcon = try #require(
+                await fetch(store, IconRequest(entry: entry(folderLink, kind: .symlinkDirectory))))
+            #expect(source.folders == [folder] && source.items.isEmpty)
+            #expect(folderIcon.size == NSSize(width: 32, height: 32))
+            #expect(
+                await fetch(store, IconRequest(entry: entry(fileLink, extension: "txt", kind: .symlinkFile))) != nil)
+            #expect(source.items == [file])
+
+            #expect(IconRequest(entry: entry(folderLink, kind: .symlinkDirectory)).isSymlink)
+            #expect(IconRequest(entry: entry(fileLink, extension: "txt", kind: .symlinkFile)).isSymlink)
+            #expect(!IconRequest(entry: entry(folderLink, kind: .aliasDirectory)).isSymlink)
+            #expect(!IconRequest(entry: entry(folderLink, kind: .directory)).isSymlink)
+        }
+    }
+
+    // A link whose original went since it was listed is drawn as macOS draws it, as a link that leads nowhere is
+    // listed: no chain over the arrow macOS draws on it.
+    @Test func aLinkThatLeadsNowhereKeepsMacOSsIcon() async throws {
+        try await withTemporaryDirectory { directory in
+            let drawn = NSImage(size: NSSize(width: 32, height: 32))
+            let source = RecordingSource { _ in drawn }
+            let store = makeStore(source: source, samples: directory)
+            let link = directory.appending("gone link").path
+            try FileManager.default.createSymbolicLink(
+                atPath: link, withDestinationPath: directory.appending("gone").path)
+            let image = await fetch(store, IconRequest(entry: entry(link, kind: .symlinkFile)))
+            #expect(image === drawn)
+            #expect(source.paths == [link])
+        }
+    }
+
+    // Quick Look draws a link's original folder only where it looks inside without macOS asking for permission or a
+    // disk being woken: on the startup disk, outside the home folder's Desktop, Documents, Downloads and Library.
+    @Test func quickLookDrawsOnlyAnOriginalItMayLookInside() {
+        let home = "/Users/someone"
+        #expect(LinkBadge.quickLooksAt("/Users/someone/Projects/App", homePath: home))
+        #expect(LinkBadge.quickLooksAt("/opt/work", homePath: home))
+        #expect(LinkBadge.quickLooksAt("/Users/someone/Documentary", homePath: home))
+        for path in [
+            "/Users/someone/Documents/Work", "/Users/someone/Desktop", "/Users/someone/Downloads/Inbox",
+            "/Users/someone/Library/Group Containers/x", "/Volumes/NAS/Projects", "/Volumes/USB", "/Applications",
+        ] {
+            #expect(!LinkBadge.quickLooksAt(path, homePath: home), "\(path)")
         }
     }
 

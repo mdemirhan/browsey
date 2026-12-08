@@ -987,6 +987,6 @@ enum ClipboardIcons {
             }
         return IconEntry(
             path: entry.path, name: entry.name, extension: entry.fileExtension, kind: kind,
-            isExecutable: entry.isExecutable)
+            isExecutable: entry.isExecutable, isSymlink: entry.isSymlink)
     }
 }

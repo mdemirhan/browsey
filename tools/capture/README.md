@@ -30,6 +30,10 @@ by a scratch scenario:
   waiting for no copy of that app to run, again until the out folder has `report.json`. The first launch after a
   rebuild can hand the scene to a copy Launch Services still counts as running: `open` says the app "was already
   running", the `--env` and output flags don't apply, and the scene never runs.
+- With an installed Browsey running (`/Applications`), `open -n` can hand the scene to it, as it shares the debug build's
+  id: nothing runs, the out folder stays empty and `open -W` waits for that copy to quit. Run the debug build's binary
+  itself instead (`CFFIXED_USER_HOME=… build/check-app/Browsey.app/Contents/MacOS/Browsey --automation …`), which runs
+  the scene and quits (2026-12-08).
 - A step that fails ends the scene: `report.json` lists the steps up to it.
 - `selectWindow` with `index` counts the explorer windows in the order AppKit lists them, which isn't promised to be the
   order they opened in: tell which one a picture shows by something only it has (a new window's Back is dimmed).

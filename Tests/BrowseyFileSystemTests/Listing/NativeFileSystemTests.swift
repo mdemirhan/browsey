@@ -388,6 +388,9 @@ struct NativeFileSystemTests {
                     "Other.d": .directory, "Plain": .directory, "Sample.app": .bundle, "Link.utm": .bundle,
                     "notes.txt": .file,
                 ])
+            // A link to a package is listed as one, and is a link all the same: it is drawn with the link's chain.
+            let links = Set(snapshot.entries.filter(\.isSymlink).map(\.name))
+            #expect(links == ["Link.utm"])
             // With Folders First, the packages sort with the files.
             #expect(
                 snapshot.entries.map(\.name) == [

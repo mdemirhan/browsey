@@ -31,7 +31,8 @@ extension DirectoryEntry {
         }
         return IconEntry(
             path: path, name: name, extension: fileExtension, kind: iconKind, isExecutable: isExecutable,
-            hasCustomIcon: hasCustomIcon == true, tagColor: tagColor, isEmptyFolder: isEmptyFolder == true)
+            hasCustomIcon: hasCustomIcon == true, tagColor: tagColor, isEmptyFolder: isEmptyFolder == true,
+            isSymlink: isSymlink)
     }
 
     var sizeSortKey: SizeSortKey {

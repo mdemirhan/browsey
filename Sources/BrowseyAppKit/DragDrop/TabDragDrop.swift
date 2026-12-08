@@ -139,8 +139,20 @@ final class TabDragDrop {
         let directories = Self.dragDirectories(session.sourceItems) + sidecars.map { _ in false }
         // The pictures the view on screen holds: the Icons view's or the Previews view's.
         let store = (tab.activePane.content.pane as? IconViewController)?.thumbnailStore ?? IconThumbnails.store
-        let thumbnails = Self.dragThumbnails(paths, images: images) {
+        var thumbnails = Self.dragThumbnails(paths, images: images) {
             store.loadedPicture(forPath: $0)?.image
+        }
+        // A symbolic link is drawn with the chain the lists show (`LinkBadge`), from the icon they already have; macOS
+        // would draw it with the arrow an alias has.
+        if let icons = tab.services.iconStore {
+            let links = Dictionary(
+                entries.filter(\.isSymlink).map { (DiskPath($0.path), $0) }, uniquingKeysWith: { first, _ in first })
+            for image in images where thumbnails[image.index] == nil && paths.indices.contains(image.index) {
+                guard let link = links[DiskPath(paths[image.index])],
+                    case .image(let icon) = icons.lookup(IconRequest(entry: link.iconEntry))
+                else { continue }
+                thumbnails[image.index] = icon
+            }
         }
         Self.ownDrag = OwnDrag(
             session: session, windowNumber: window.windowNumber, tab: tab, pane: tab.activePane,

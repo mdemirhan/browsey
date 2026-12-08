@@ -514,8 +514,12 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     The Previews view shows the original, as Finder's gallery does;
     the Icons view and the lists keep its icon.
   - **A symbolic link's icon has a chain where an alias's has the arrow** (the owner, 2026-12-08: the two looked the same, as in Finder).
-    It is its original's icon, as macOS draws it, with a light disc holding a chain at the bottom left, the arrow's place and size on an alias at each size (a little over a third of a list's icon, a little over a quarter of a larger one), so an alias still looks as Finder draws it and a symbolic link reads as a link of another kind (`LinkBadge`).
-    A link that leads nowhere is listed as a file, with the icon macOS gives it.
+    It is its original's icon, a folder's as Quick Look draws it (in its tag's color, with the sheet of paper of one holding something, as Finder draws a link to it; the owner, 2026-12-08), a special folder's, a disk's and anything else's as macOS does, with a light disc holding a chain at the bottom left, the arrow's place and size on an alias at each size (a little over a third of a list's icon, a little over a quarter of a larger one), so an alias still looks as Finder draws it and a symbolic link reads as a link of another kind (`LinkBadge`).
+    Quick Look draws the original only on the startup disk, outside the home folder's Desktop, Documents, Downloads and Library: it looks inside a folder, which there makes macOS ask for permission and on another disk or a server wakes it or waits on it, where a real folder is drawn from a sample of ours; elsewhere a link to a folder is a plain one with the chain.
+    A link to an app or another package, listed as a bundle (as "Safari.app symlink" is), has the chain too; the Viewer's card of a link and a dragged link have it as the lists do.
+    A Refresh draws a link's icon again, as its original's tag or contents may have changed elsewhere; nothing else tells the folder of the link.
+    A link that leads nowhere is listed as a file, with the icon macOS gives it, and so is one whose original went since it was listed.
+    Quick Look asked of the link itself draws a document, and macOS's own icon of a link a plain folder, which is why neither is used.
     Considered: a chain beside the arrow (two marks on one icon, a blur at list sizes), and an orange arrow (unlike Finder, and read as a warning).
   - Where an alias leads is looked up away from the main thread, without mounting a disk or asking for a password, for the aliases of a listing and again for what is selected, so the menus offer what fits;
     opening one looks it up again.

@@ -273,8 +273,17 @@ struct ViewerCardFacts: @unchecked Sendable {
         let values = try? shown.resourceValues(forKeys: [
             .contentModificationDateKey, .fileSizeKey, .isPackageKey,
         ])
+        // A symbolic link has the chain on its original's icon, as the lists draw it (`LinkBadge`); macOS would draw
+        // the arrow an alias has.
+        var linkInfo = stat()
+        let isSymlink =
+            lstat(shownPath, &linkInfo) == 0 && linkInfo.st_mode & S_IFMT == S_IFLNK && original != shownPath
+        let icon =
+            isSymlink
+            ? WorkspaceIconSource().icon(atPath: original).map(LinkBadge.badged)
+            : WorkspaceIconSource().icon(atPath: shownPath)
         var facts = ViewerCardFacts(
-            card: card, icon: WorkspaceIconSource().icon(atPath: shownPath),
+            card: card, icon: icon,
             // As the Kind column names it.
             kind: FileKind.kind(forPath: shownPath),
             size: values?.isPackage == true ? nil : Int64(values?.fileSize ?? size ?? 0),

@@ -325,7 +325,9 @@ enum ExplorerListing {
                     ? bestEffortStats(record, path: entryPath, fileSystem) : nil
                 var entry = DirectoryEntry(
                     path: entryPath, name: record.name, fileExtension: fileExtension, kind: kind, isHidden: hidden,
-                    isSymlink: kind == .symlinkDirectory || kind == .symlinkFile)
+                    // A link to an app or another package is listed as a bundle, and is a link all the same; one that
+                    // leads nowhere is listed as a file.
+                    isSymlink: record.type == .symlink && kind != .other)
                 entry.addedMs = record.addedMs
                 if needsExecutableFlag, let stats {
                     entry.isExecutable = stats.mode & 0o111 != 0

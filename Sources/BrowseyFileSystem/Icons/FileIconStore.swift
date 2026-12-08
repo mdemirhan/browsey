@@ -286,6 +286,8 @@ public final class FileIconStore {
         enum Drawing: Sendable {
             case drawn(NSImage?)
             case folder(String)
+            /// A symbolic link's original folder, drawn as a folder is, then given the chain.
+            case linkedFolder(String)
         }
         let drawing = await BlockingWork.run { () -> Drawing in
             // macOS draws an alias file as a plain document: Finder draws it by its original's kind, with the arrow a
@@ -297,10 +299,18 @@ public final class FileIconStore {
                 return .drawn(source.icon(atPath: link))
             }
             // A symbolic link is drawn as its original is, with a chain where an alias has the arrow, so the two are
-            // told apart (`LinkBadge`). One whose original went since it was listed keeps the system's icon under it.
+            // told apart (`LinkBadge`): a folder as Quick Look draws it, in its tag's color and with its sheet of
+            // paper, as Finder draws a link to it, where Quick Look may look inside (`LinkBadge.quickLooksAt`); anything
+            // else as macOS does. One whose original went since it was listed is drawn as macOS draws it, as a link
+            // that leads nowhere is listed.
             if request.isSymlink {
-                let base = Links.original(of: request.path).flatMap { source.icon(atPath: $0) }
-                return .drawn((base ?? source.icon(atPath: request.path)).map(LinkBadge.badged))
+                guard let original = Links.originalItem(of: request.path) else {
+                    return .drawn(source.icon(atPath: request.path))
+                }
+                if original.isFolder, LinkBadge.quickLooksAt(original.path) {
+                    return .linkedFolder(original.path)
+                }
+                return .drawn(source.icon(atPath: original.path).map(LinkBadge.badged))
             }
             if let tint = request.tint {
                 let plain: GenericIconKind = request.isEmptyFolder ? .emptyFolder : .folder
@@ -322,6 +332,7 @@ public final class FileIconStore {
         switch drawing {
         case .drawn(let image): return image
         case .folder(let path): return await source.folderIcon(atPath: path)
+        case .linkedFolder(let path): return await source.folderIcon(atPath: path).map(LinkBadge.badged)
         }
     }
 }

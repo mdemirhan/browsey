@@ -20,12 +20,15 @@ public struct IconEntry: Sendable, Equatable {
     public var tagColor: FinderTagColor?
     /// A folder known to hold nothing. One not known to is drawn as holding something.
     public var isEmptyFolder: Bool
+    /// A symbolic link, whatever it leads to: a link to an app or another package is listed as a bundle.
+    public var isSymlink: Bool
 
     public init(
         path: String, name: String = "", extension: String = "", kind: IconEntryKind = .file,
         isExecutable: Bool? = nil, hasCustomIcon: Bool = false, tagColor: FinderTagColor? = nil,
-        isEmptyFolder: Bool = false
+        isEmptyFolder: Bool = false, isSymlink: Bool = false
     ) {
+        self.isSymlink = isSymlink
         self.path = path
         self.name = name
         self.extension = `extension`
@@ -101,7 +104,7 @@ public struct IconRequest: Sendable, Equatable {
             isFolder: entry.kind == .directory && generic == nil && tint == nil
                 && !IconCacheKey.isDrawnBySystem(entry),
             isAlias: entry.kind == .alias || entry.kind == .aliasDirectory,
-            isSymlink: entry.kind == .symlinkFile || entry.kind == .symlinkDirectory)
+            isSymlink: entry.isSymlink || entry.kind == .symlinkFile || entry.kind == .symlinkDirectory)
     }
 
     /// An application's own icon, for the app pop-ups and lists in Settings.

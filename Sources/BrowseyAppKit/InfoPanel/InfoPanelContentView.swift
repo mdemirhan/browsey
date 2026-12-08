@@ -523,7 +523,9 @@ final class InfoPanelContentView: NSView {
         case .other: kind = .other
         }
         heroIcon.show(
-            IconEntry(path: item.path, name: item.name, extension: item.fileExtension, kind: kind), store: iconStore,
+            IconEntry(
+                path: item.path, name: item.name, extension: item.fileExtension, kind: kind,
+                isSymlink: item.isSymlink), store: iconStore,
             deferLoad: true)
         // The file's own picture where Quick Look has one, as the Icons view shows it: read for the one item shown, and
         // again for the turn a sidecar gives a RAW, which changes the picture and not the file.

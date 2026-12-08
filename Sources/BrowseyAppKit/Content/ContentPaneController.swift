@@ -748,11 +748,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             ? DirectoryListingDiff.keepUnchanged(shown: listed, next: newEntries, path: \.path) : nil
         let unchanged = kept?.isUnchanged == true
         let touched = kept.map { Self.filesTouched($0.changedPaths, before: listed, now: newEntries) } ?? []
-        // A folder's own icon can change with nothing else about it: it is drawn again, as the others' can't.
+        // A folder's own icon can change with nothing else about it: it is drawn again, as the others' can't. So can a
+        // symbolic link's, drawn from its original, whose tag or contents may have changed elsewhere: a Refresh draws
+        // it again too.
         let changedSet = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
         let customIconsChanged =
             sameFolder
-            ? newEntries.filter { $0.hasCustomIcon == true && changedSet?.contains(DiskPath($0.path)) != false } : []
+            ? newEntries.filter {
+                ($0.hasCustomIcon == true || $0.isSymlink) && changedSet?.contains(DiskPath($0.path)) != false
+            } : []
         for entry in customIconsChanged { iconStore?.forget(IconRequest(entry: entry.iconEntry)) }
         let customIconPaths = Set(customIconsChanged.lazy.map { DiskPath($0.path) })
         let previousPaths = entryPaths
