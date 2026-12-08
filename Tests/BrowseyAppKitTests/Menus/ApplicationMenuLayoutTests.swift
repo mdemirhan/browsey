@@ -30,7 +30,7 @@ import Testing
                 "Save as Template", "-",
                 "Open", "Open With", "Open in Viewer", "Open in New Tab", "Open in New Window", "Open in Other Pane",
                 "Edit in Text Editor", "Quick Look", "Calculate Size", "Reveal in Folder", "Show Original", "-",
-                "Rename", "Duplicate", "Make Alias", "Move to…", "-",
+                "Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move to…", "-",
                 "Compress", "Extract", "Extract To…", "Convert Images…", "-",
                 // The row of tag colors, a view of its own, and Tags… under it.
                 "Tag Colors", "Tags…", "Remove All Tags", "-",
@@ -226,6 +226,16 @@ import Testing
         #expect(accelerator(delete) == "Command+Alt+Backspace")
     }
 
+    // Make Symbolic Link, with no key, shows under Make Alias.
+    @Test func makeSymbolicLinkShowsUnderMakeAlias() {
+        let file = submenu(build().0.menu, "File")
+        let alias = item(file, "Make Alias")
+        let link = item(file, "Make Symbolic Link")
+        #expect(!alias.isAlternate && !link.isAlternate)
+        #expect(file.index(of: link) == file.index(of: alias) + 1)
+        #expect(accelerator(link) == nil)
+    }
+
     @Test func closeTabIsTheItemOptionShowsInClosePanesPlace() {
         let (built, _) = build()
         let file = submenu(built.menu, "File")
@@ -315,6 +325,7 @@ import Testing
             ("File", "Edit in Text Editor", "Command+E", .editSelection),
             ("File", "Duplicate", "Command+D", .duplicateSelection),
             ("File", "Make Alias", "Control+Command+A", .makeAlias),
+            ("File", "Make Symbolic Link", nil, .makeSymbolicLink),
             ("File", "Move to…", "Command+Shift+M", .moveSelection),
             ("File", "Add to Favorites", "Control+Command+T", .toggleFavorite),
             ("File", "Open in Terminal", "Command+Alt+T", .openInTerminal),

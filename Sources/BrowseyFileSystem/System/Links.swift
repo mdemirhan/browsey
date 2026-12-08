@@ -111,6 +111,12 @@ public enum Links {
         return String(cString: pointer)
     }
 
+    /// Writes a symbolic link at `linkPath` holding `original`'s whole path, as `ln -s` does with one: it leads there
+    /// from wherever it is moved, and breaks once the original moves. An item already at `linkPath` is never replaced.
+    public static func writeSymbolicLink(to original: String, at linkPath: String) throws {
+        guard symlink(original, linkPath) == 0 else { throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO) }
+    }
+
     /// Writes a Finder alias of `original` at `aliasPath`, as Finder's Make Alias does: a file holding where the
     /// original is, marked as an alias, that finds it again after it is moved or renamed. Like Finder's, it also holds
     /// where the original is from the alias, which the system looks at first: an alias copied with its original leads

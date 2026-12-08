@@ -7,7 +7,8 @@ import BrowseyOperations
 extension MainWindowController {
     /// The commands that write, the clipboard's among them: each goes to the file operations.
     static let writeCommands: Set<AppCommand> = [
-        .undo, .redo, .renameSelection, .duplicateSelection, .makeAlias, .newFolder, .newFolderWithSelection,
+        .undo, .redo, .renameSelection, .duplicateSelection, .makeAlias, .makeSymbolicLink, .newFolder,
+        .newFolderWithSelection,
         .newTextFile,
         .saveAsTemplate, .pasteAsFile,
         .trashSelection, .deleteImmediately, .emptyTrash, .cutSelection, .copySelection, .pasteSelection,
@@ -121,6 +122,11 @@ extension MainWindowController {
             let paths = selectedPaths
             guard !paths.isEmpty, canPerform(.makeAlias) else { return true }
             Task { _ = await actions.makeAliases(paths) }
+        case .makeSymbolicLink:
+            // As Make Alias.
+            let paths = selectedPaths
+            guard !paths.isEmpty, canPerform(.makeSymbolicLink) else { return true }
+            Task { _ = await actions.makeSymbolicLinks(paths) }
         case .moveSelection:
             // Move To says so as soon as pressed, not after a folder was chosen.
             let paths = selectedPaths
@@ -368,6 +374,9 @@ extension MainWindowController {
             // Beside each item, as Duplicate's copies; the menu offers it where Duplicate is offered.
             guard !paths.isEmpty else { return }
             Task { _ = await actions.makeAliases(paths) }
+        case .makeSymbolicLink:
+            guard !paths.isEmpty else { return }
+            Task { _ = await actions.makeSymbolicLinks(paths) }
         case .compress:
             guard !paths.isEmpty else { return }
             Task { _ = await actions.compress(paths) }

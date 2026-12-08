@@ -86,6 +86,7 @@
           "renameSelection": ["F2"],
           "duplicateSelection": ["Cmd+D"],
           "makeAlias": ["Ctrl+Cmd+A"],
+          "makeSymbolicLink": [],
           "showOriginal": [],
           "convertImages": [],
           "moveSelection": ["Cmd+Shift+M"],

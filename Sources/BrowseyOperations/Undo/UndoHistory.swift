@@ -340,6 +340,9 @@ public final class UndoHistory {
         case .makeAlias:
             let count = itemStepCount(units)
             return count == 1 ? "Make Alias" : "Make \(FormatLocale.count(count)) Aliases"
+        case .makeSymbolicLink:
+            let count = itemStepCount(units)
+            return count == 1 ? "Make Symbolic Link" : "Make \(FormatLocale.count(count)) Symbolic Links"
         case .changePermissions:
             let count = itemStepCount(units)
             guard count == 1, let path = units.first.flatMap({ mainPathOf($0.steps) }) else {

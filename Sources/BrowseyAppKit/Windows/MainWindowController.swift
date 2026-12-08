@@ -2747,6 +2747,7 @@ extension MainWindowController: ExplorerWindowHandle {
         case .removeAllTags:
             removeAllTagsByKey()
         case .undo, .redo, .editCut, .editCopy, .editPaste, .moveSelection, .duplicateSelection, .makeAlias,
+            .makeSymbolicLink,
             .newFolder,
             .newFolderWithSelection, .newTextFile, .saveAsTemplate, .pasteAsFile, .trashSelection, .deleteImmediately,
             .emptyTrash,

@@ -23,6 +23,7 @@ public enum AppCommand: String, CaseIterable, Sendable, Hashable, Codable {
     case renameSelection
     case duplicateSelection
     case makeAlias
+    case makeSymbolicLink
     case showOriginal
     case convertImages
     case newFolder

@@ -79,8 +79,8 @@ public enum ContextMenuRules {
     /// What a running file operation blocks, in every tab: anything that would start another. Copy, Cut and Copy Path
     /// only fill a clipboard, so they stay available.
     public static let writeLockedActions: [ContextMenuActionID] = [
-        .paste, .pasteAsFile, .pasteAsFileIntoFolder, .move, .rename, .duplicate, .makeAlias, .convertImages,
-        .newFolder,
+        .paste, .pasteAsFile, .pasteAsFileIntoFolder, .move, .rename, .duplicate, .makeAlias, .makeSymbolicLink,
+        .convertImages, .newFolder,
         .newFolderWithSelection, .newFile, .saveAsTemplate, .trash, .deleteImmediately, .emptyTrash, .compress,
         .extract, .extractTo, .tags,
     ]
@@ -90,6 +90,7 @@ public enum ContextMenuRules {
     /// archive's items elsewhere.
     public static let trashHiddenActions: [ContextMenuActionID] = [
         .paste, .newFolder, .newFolderWithSelection, .newFile, .saveAsTemplate, .duplicate, .makeAlias,
+        .makeSymbolicLink,
         .convertImages, .trash, .compress, .extract,
     ]
 
@@ -344,6 +345,7 @@ public enum ContextMenuRules {
             if duplicateFolder(of: subject.paths) == nil {
                 hidden.insert(.duplicate)
                 hidden.insert(.makeAlias)
+                hidden.insert(.makeSymbolicLink)
                 hidden.insert(.compress)
             }
         case .content:

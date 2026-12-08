@@ -9,4 +9,14 @@ public enum MakeAlias {
 
     /// "Stopped after 2 items were …".
     public static let stoppedDone = "given an alias"
+
+    /// Make Symbolic Link: what Make Alias makes, as a symbolic link.
+    public static let symbolicLinkCommandLabel = "Make Symbolic Link"
+
+    /// The name of a symbolic link of an item named `name`, as an alias's is named: "Report.pdf symlink", then
+    /// "Report.pdf symlink 2".
+    public static func symbolicLinkName(for name: String) -> String { "\(name) symlink" }
+
+    /// "Stopped after 2 items were …".
+    public static let symbolicLinkStoppedDone = "given a symbolic link"
 }

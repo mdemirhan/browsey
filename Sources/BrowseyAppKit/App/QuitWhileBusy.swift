@@ -13,6 +13,8 @@ public enum BusyOperationKind: String, Sendable, CaseIterable {
     case newFile = "new_file"
     case compress, extract
     case convertImages = "convert_images"
+    case makeAlias = "make_alias"
+    case makeSymbolicLink = "make_symbolic_link"
     case undo
     case redo
     case emptyTrash = "empty_trash"
@@ -97,6 +99,10 @@ public enum QuitWhileBusy {
                 "Images are still being converted.",
                 "\(stops) The images already converted stay; the rest aren\u{2019}t converted."
             )
+        case .makeAlias:
+            return ("Aliases are still being made.", "\(stops) The aliases already made stay.")
+        case .makeSymbolicLink:
+            return ("Symbolic links are still being made.", "\(stops) The symbolic links already made stay.")
         case .emptyTrash:
             // Finder empties the Trash and goes on after Browsey quits; closing a window has nothing to do with it.
             return trigger == .quit

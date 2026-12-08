@@ -106,6 +106,25 @@ import Testing
         #expect(copying.sections.map(\.label) == ["Couldn’t copy"])
     }
 
+    // Make Alias and Make Symbolic Link say what they couldn't make, in the items' folder, not that they copied.
+    @Test func callsWhatMakeAliasAndMakeSymbolicLinkCouldNotMakeByName() {
+        let items = [
+            ResultItem(sourcePath: "/src/a.txt", destinationPath: "/src/a.txt alias", status: .completed),
+            ResultItem(sourcePath: "/src/b.txt", destinationPath: nil, status: .failed, error: "It broke."),
+        ]
+        let alias = CopyPasteResultText(
+            action: .makeAlias, targetPath: "/src", error: nil, items: items, canRetry: true)
+        #expect(alias.title == "Finished 1 of 2 items in “src”")
+        #expect(alias.message == "1 item couldn’t be given an alias.")
+        #expect(alias.sections.map(\.label) == ["Couldn’t make an alias"])
+        let link = CopyPasteResultText(
+            action: .makeSymbolicLink, targetPath: "/src", error: nil, items: [items[1]], canRetry: true)
+        #expect(link.title == "Finished 0 of 1 item in “src”")
+        #expect(link.message == "1 item couldn’t be given a symbolic link.")
+        #expect(link.sections.map(\.label) == ["Couldn’t make a symbolic link"])
+        #expect(link.retryLabel == "Retry 1 Item")
+    }
+
     @Test func doesNotConfuseASiblingWithASharedNamePrefixForAParent() {
         #expect(
             CopyPasteResultText.retrySourcePaths([item("/src/photo"), item("/src/photos/a.jpg")]) == [

@@ -75,6 +75,54 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        /// Make Symbolic Link writes a symbolic link holding the item's whole path, beside it, named and numbered as
+        /// an alias is, selected once made; Undo moves the link to the Trash and leaves the folder it leads to.
+        @Test func makeSymbolicLinkMakesALinkBesideTheItemAndUndoTrashesIt() async throws {
+            let window = try await WritingWindow.open()
+            let tab = window.tab
+            try write(window, "Folder/a.txt")
+            #expect(await listed(window, "Folder") != nil)
+            window.select(["Folder"])
+            #expect(tab.canPerform(.makeSymbolicLink))
+
+            tab.perform(.makeSymbolicLink)
+            #expect(await waitUntil { window.exists("Folder symlink") && !tab.isWriteLocked })
+            let made = path(window, "Folder symlink")
+            #expect((try? FileManager.default.destinationOfSymbolicLink(atPath: made)) == path(window, "Folder"))
+            #expect(!Links.isFinderAlias(made))
+            #expect(await listed(window, "Folder symlink")?.kind == .symlinkDirectory)
+            #expect(await waitUntil { tab.content.selection.paths == [made] })
+
+            window.select(["Folder"])
+            tab.perform(.makeSymbolicLink)
+            #expect(await waitUntil { window.exists("Folder symlink 2") && !tab.isWriteLocked })
+            #expect(window.operations.undoHistory.menu().undo == "Make Symbolic Link")
+
+            tab.content.focusList()
+            tab.perform(.undo)
+            #expect(await waitUntil { !window.exists("Folder symlink 2") && !tab.isWriteLocked })
+            #expect(window.exists("Folder symlink"))
+            #expect(window.exists("Folder/a.txt"))
+            #expect(window.recorder.shown.isEmpty)
+            await window.close()
+        }
+
+        /// An item gone before its link is made has none: a symbolic link leading nowhere is never left.
+        @Test func makeSymbolicLinkOfAnItemGoneMakesNone() async throws {
+            let window = try await WritingWindow.open()
+            let tab = window.tab
+            try write(window, "gone.txt")
+            #expect(await listed(window, "gone.txt") != nil)
+            window.select(["gone.txt"])
+            try FileManager.default.removeItem(atPath: path(window, "gone.txt"))
+            tab.perform(.makeSymbolicLink)
+            #expect(await waitUntil { !tab.isWriteLocked })
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(
+                (try? FileManager.default.destinationOfSymbolicLink(atPath: path(window, "gone.txt symlink"))) == nil)
+            await window.close()
+        }
+
         /// Make Alias waits for a selection. (Where it isn't offered, the Trash and results from several folders, is in
         /// the rules' tests and the availability golden.)
         @Test func makeAliasWaitsForASelection() async throws {
@@ -83,6 +131,7 @@ extension ExplorerWindowlessTests {
             tab.content.select(paths: [])
             tab.content.focusList()
             #expect(!tab.canPerform(.makeAlias))
+            #expect(!tab.canPerform(.makeSymbolicLink))
             await window.close()
         }
 

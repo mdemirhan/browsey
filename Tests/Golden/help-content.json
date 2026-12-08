@@ -5944,6 +5944,7 @@
           "renameSelection": [],
           "duplicateSelection": [],
           "makeAlias": [],
+          "makeSymbolicLink": [],
           "moveSelection": [],
           "newFolder": [],
           "trashSelection": [],

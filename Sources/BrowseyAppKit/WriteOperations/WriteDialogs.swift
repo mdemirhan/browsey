@@ -25,6 +25,7 @@ enum WriteStartAction: Equatable, Sendable {
             case .extract: "Couldn\u{2019}t Extract"
             case .convertImages: "Couldn\u{2019}t Convert the Images"
             case .makeAlias: "Couldn\u{2019}t Make an Alias"
+            case .makeSymbolicLink: "Couldn\u{2019}t Make a Symbolic Link"
             case .changePermissions: "Couldn\u{2019}t Change the Permissions"
             case .changeTags: "Couldn\u{2019}t Change the Tag"
             case .undo: "Couldn\u{2019}t Undo"

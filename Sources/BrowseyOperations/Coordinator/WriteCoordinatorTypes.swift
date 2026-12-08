@@ -58,6 +58,8 @@ public enum WriteOperationKind: String, Sendable, CaseIterable {
     case newFile = "new_file"
     case compress, extract
     case convertImages = "convert_images"
+    case makeAlias = "make_alias"
+    case makeSymbolicLink = "make_symbolic_link"
     case undo
     case redo
     case emptyTrash = "empty_trash"
@@ -73,6 +75,8 @@ public enum WriteOperationKind: String, Sendable, CaseIterable {
         case .compress: self = .compress
         case .extract: self = .extract
         case .convertImages: self = .convertImages
+        case .makeAlias: self = .makeAlias
+        case .makeSymbolicLink: self = .makeSymbolicLink
         case .undo: self = .undo
         case .redo: self = .redo
         default: self = .copy

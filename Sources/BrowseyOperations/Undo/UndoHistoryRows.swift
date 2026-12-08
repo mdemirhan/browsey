@@ -368,7 +368,7 @@ public enum UndoHistoryRows {
         case .deleteImmediately: .deleteImmediately
         case .duplicate: .duplicate
         case .convertImages: .convertImages
-        case .makeAlias: .makeAlias
+        case .makeAlias, .makeSymbolicLink: .makeAlias
         case .changePermissions: .showInfo
         case .changeTags: .tags
         case .moveTo: .move
@@ -409,6 +409,7 @@ public enum UndoHistoryRows {
             case .extract: return "Extract"
             case .convertImages: return ConvertImagesText.actionName
             case .makeAlias: return MakeAlias.commandLabel
+            case .makeSymbolicLink: return MakeAlias.symbolicLinkCommandLabel
             case .changePermissions: return "Permissions"
             case .changeTags: return "Tags"
             case .undo: return "Undo"

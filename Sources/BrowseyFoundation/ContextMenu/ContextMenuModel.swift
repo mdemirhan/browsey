@@ -19,8 +19,9 @@ public enum ContextMenuActionID: String, Sendable, CaseIterable, Hashable, Codab
     /// Paste as File into the one folder a menu is for, as Paste into Folder pastes there; ⇧⌘V writes into the folder
     /// on screen, so this item shows no key.
     case pasteAsFileIntoFolder
-    /// An alias of each item beside it; and a symbolic link's or an alias's original, selected in its folder.
-    case makeAlias, showOriginal
+    /// An alias, or a symbolic link, of each item beside it; and a symbolic link's or an alias's original, selected in
+    /// its folder.
+    case makeAlias, makeSymbolicLink, showOriginal
     case newFolder, newFolderWithSelection, saveAsTemplate, compress, extract, extractTo
     /// File ▸ New File's submenu, on the folder's background: Text File, the templates, the Templates folder.
     case newFile
@@ -163,6 +164,7 @@ public enum ContextMenuItems {
                 line("separator-tree-clipboard"),
                 item(.rename, "Rename", .rename), item(.duplicate, "Duplicate", .duplicate),
                 item(.makeAlias, MakeAlias.commandLabel, .makeAlias),
+                item(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel, .makeAlias),
                 item(.move, "Move to…", .move), line("separator-tree-organize"),
                 item(.toggleFavorite, favoriteToggleLabel, .favorite),
                 item(.terminal, "Open in Terminal", .terminal), item(.showInFinder, "Show in Finder", .showInFinder),
@@ -246,6 +248,7 @@ public enum ContextMenuItems {
                 line("separator-clipboard"),
                 item(.rename, options.renameLabel ?? "Rename", .rename), item(.duplicate, "Duplicate", .duplicate),
                 item(.makeAlias, MakeAlias.commandLabel, .makeAlias),
+                item(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel, .makeAlias),
                 item(.move, "Move to…", .move), item(.newFolder, "New Folder", .newFolder),
                 item(.newFolderWithSelection, "New Folder with Selection", .newFolder),
                 line("separator-rename"),

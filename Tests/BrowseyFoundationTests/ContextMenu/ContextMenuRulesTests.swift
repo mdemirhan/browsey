@@ -146,7 +146,7 @@ struct ContextMenuRulesTests {
                 "Get Info",
                 "Cut", "Copy",
                 "Copy Path",
-                "Copy Text", "Rename", "Duplicate", "Make Alias", "Move to…",
+                "Copy Text", "Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move to…",
                 "Compress \u{201C}b.txt\u{201D}",
                 // Under the row of tag colors, which the menu adds.
                 "Tags…",
@@ -160,7 +160,7 @@ struct ContextMenuRulesTests {
                 "Open", "Open With", "Open in New Tab", "Open in New Window", "Open in Other Pane", "Quick Look",
                 "Get Info",
                 "Calculate Size", "Cut", "Copy", "Paste into Folder", "Copy Path", "Rename", "Duplicate",
-                "Make Alias", "Move to…",
+                "Make Alias", "Make Symbolic Link", "Move to…",
                 "New Folder", "Compress \u{201C}F\u{201D}", "Tags…", "Share…", "Remove from Favorites",
                 "Open in Terminal",
                 "Show in Finder",
@@ -180,6 +180,7 @@ struct ContextMenuRulesTests {
         let linkToFile = labels(subject(.content, [("/a/b link", .symlinkFile)]), world(), editor: "TextEdit")
         #expect(linkToFile.contains("Show Original"))
         #expect(linkToFile.contains("Make Alias"))
+        #expect(linkToFile.contains("Make Symbolic Link"))
         let found = subject(.search, [("/a/b alias", .alias)])
         #expect(!hidden(found, world(search: true)).contains(.showOriginal))
         #expect(hidden(subject(.content, [("/a/b.txt", .file)]), world()).contains(.showOriginal))
@@ -187,9 +188,12 @@ struct ContextMenuRulesTests {
         #expect(hidden(two, world()).contains(.showOriginal))
         let inTrash = subject(.trash, [("\(Self.trash)/b.txt", .file)])
         #expect(hidden(inTrash, world(current: Self.trash)).contains(.makeAlias))
+        #expect(hidden(inTrash, world(current: Self.trash)).contains(.makeSymbolicLink))
         let apart = subject(.search, [("/a/b.txt", .file), ("/c/d.txt", .file)])
         #expect(hidden(apart, world(search: true)).contains(.makeAlias))
+        #expect(hidden(apart, world(search: true)).contains(.makeSymbolicLink))
         #expect(hidden(subject(.content, [("/a/b.txt", .file)]), world(locked: true)).contains(.makeAlias))
+        #expect(hidden(subject(.content, [("/a/b.txt", .file)]), world(locked: true)).contains(.makeSymbolicLink))
     }
 
     /// An alias of a folder opens as a folder (Open in New Tab, New Window, Other Pane) but is a file: nothing is pasted
@@ -228,7 +232,7 @@ struct ContextMenuRulesTests {
             ).split { $0.actionID == nil }.map { $0.compactMap(\.label) }
         }
         let archive = groups(subject(.content, [("/a/Photos.zip", .file)]))
-        #expect(archive.contains(["Rename", "Duplicate", "Make Alias", "Move to…"]))
+        #expect(archive.contains(["Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move to…"]))
         #expect(archive.contains(["Share…", "Save as Template", "Open in Terminal", "Show in Finder"]))
         #expect(archive.contains(["Compress \u{201C}Photos.zip\u{201D}", "Extract", "Extract To…"]))
         let image = groups(subject(.content, [("/a/p.png", .file)]))

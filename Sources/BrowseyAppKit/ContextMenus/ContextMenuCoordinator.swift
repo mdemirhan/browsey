@@ -563,7 +563,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         case .eject:
             if let target = subject.targetPath ?? subject.paths.first { tab.sidebarController.eject(target) }
         case .cut, .copy, .paste, .pasteAsFile, .pasteAsFileIntoFolder, .move, .rename, .duplicate, .makeAlias,
-            .newFolder,
+            .makeSymbolicLink, .newFolder,
             .newFolderWithSelection, .trash, .deleteImmediately, .emptyTrash, .compress, .extract, .extractTo,
             .saveAsTemplate:
             fileOperation(action, subject)
@@ -584,6 +584,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         case .rename: return .operation(.rename)
         case .duplicate: return .operation(.duplicate)
         case .makeAlias: return .operation(.makeAlias)
+        case .makeSymbolicLink: return .operation(.makeSymbolicLink)
         case .convertImages: return .operation(.convertImages)
         case .newFolder: return .operation(.newFolder)
         case .newFolderWithSelection: return .operation(.newFolderWithSelection)

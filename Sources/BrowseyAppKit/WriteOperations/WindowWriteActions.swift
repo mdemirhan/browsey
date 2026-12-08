@@ -1008,17 +1008,33 @@ final class WindowWriteActions {
 
     /// Make Alias: an alias of each item beside it, selected once made.
     func makeAliases(_ paths: [String]) async -> CopyLikeOutcome {
+        await makeLinks(.makeAlias, paths) { [coordinator, session] in
+            try await coordinator.makeAliases(paths: paths, window: session)
+        }
+    }
+
+    /// Make Symbolic Link: a symbolic link to each item beside it, selected once made.
+    func makeSymbolicLinks(_ paths: [String]) async -> CopyLikeOutcome {
+        await makeLinks(.makeSymbolicLink, paths) { [coordinator, session] in
+            try await coordinator.makeSymbolicLinks(paths: paths, window: session)
+        }
+    }
+
+    private func makeLinks(
+        _ action: WriteOperationAction, _ paths: [String],
+        start: @escaping @MainActor () async throws -> WriteOperationHandle
+    ) async -> CopyLikeOutcome {
         guard let first = paths.first else { return .cancelled }
-        if refuseWhileBusy(.operation(.makeAlias)) { return .cancelled }
-        let folders = Set(paths.map(NodePath.dirname))
+        if refuseWhileBusy(.operation(action)) { return .cancelled }
+        let folders = Set(paths.map { DiskPath(NodePath.dirname($0)) })
         return await startLocal(
-            .makeAlias,
+            action,
             card: WriteOperationCardState(
-                action: .makeAlias, stage: .starting, targetPath: folders.count == 1 ? folders.first : nil,
+                action: action, stage: .starting, targetPath: folders.count == 1 ? folders.first?.string : nil,
                 totalItemCount: paths.count, currentSourcePath: first),
             showsRefusal: true,
             beforeAdopting: { [weak self] _ in self?.session.pendingTreeSelectionPath = nil },
-            start: { [coordinator, session] in try await coordinator.makeAliases(paths: paths, window: session) })
+            start: start)
     }
 
     // MARK: Sidecars

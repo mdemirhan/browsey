@@ -374,11 +374,11 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   Layout is the app's own menu, after View, as Finder has nothing like it (2026-11-21).
   The commands for the two panes stay in the five menus they are in (File, Edit, View, Go, Window), each with the commands of its kind, not in a menu or submenu of their own.
   Window keeps Finder's four tab items together, with Switch to Other Pane after them.
-- **An item's right-click menu starts with Open and Open With**, as Finder's does, and has Compress, Extract, Extract To and Convert Images in a group after Rename, Duplicate, Move to… and New Folder;
+- **An item's right-click menu starts with Open and Open With**, as Finder's does, and has Compress, Extract, Extract To and Convert Images in a group after Rename, Duplicate, Make Alias, Make Symbolic Link, Move to… and New Folder;
   the tag colors and Tags… come after both (Tags… under the colors, as in Finder: 2026-11-26).
   Share…, Save as Template, Add to Favorites, Open in Terminal and Show in Finder are one group after them, what hands the items to something else and leaves them as they are (the owner, 2026-11-21).
 - **The File menu is in the right-click menu's groups** (the owner, 2026-11-21): opening and looking (Open, Open With ▸, Open in Viewer, the Open in … items, Edit in, Quick Look, Calculate Size, Reveal in Folder, Show Original);
-  what changes the items (Rename, Duplicate, Make Alias, Move to…);
+  what changes the items (Rename, Duplicate, Make Alias, Make Symbolic Link, Move to…);
   what makes files of them (Compress, Extract, Extract To…, Convert Images…);
   the tag colors and Tags… (2026-11-26: Finder has them at the end of its File menu, where this one has closing);
   what hands them on (Share…, Add to Favorites, Open in Terminal, Show in Finder);

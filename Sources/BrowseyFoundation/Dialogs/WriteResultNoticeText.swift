@@ -31,7 +31,9 @@ public enum WriteResultNoticeText {
     /// than this alert.
     public static func hasResultSheet(_ action: WriteOperationAction) -> Bool {
         switch action {
-        case .paste, .copyTo, .moveTo, .duplicate, .batchRename, .convertImages, .makeAlias, .undo, .redo: true
+        case .paste, .copyTo, .moveTo, .duplicate, .batchRename, .convertImages, .makeAlias, .makeSymbolicLink, .undo,
+            .redo:
+            true
         // An archive that couldn't be taken apart isn't fixed by trying again: it is said in the alert.
         case .trash, .deleteImmediately, .rename, .newFolder, .newFolderWithSelection, .pasteAsFile, .newFile,
             .compress,

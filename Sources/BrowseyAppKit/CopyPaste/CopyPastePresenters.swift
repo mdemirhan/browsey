@@ -203,11 +203,22 @@ final class CopyPasteResultPresenter: WriteResultPresenting {
     /// The failed and never-started top-level items, analyzed again into the same folder
     /// with the retry policy (files that arrived are skipped, half-copied folders are merged), which the review opens
     /// with and a retry with nothing to review runs with. Each item is copied or moved again as it was the first
-    /// time, and what a retry moves leaves the clipboard it was on. A rename is tried again from its sheet.
+    /// time, and what a retry moves leaves the clipboard it was on. A rename is tried again from its sheet; Make Alias and
+    /// Make Symbolic Link run again on the items left.
     func retry(_ event: WriteOperationEvent, in tab: MainWindowController) {
         guard let result = event.result else { return }
         if event.action == .batchRename {
             tab.reopenBatchRename(after: event)
+            return
+        }
+        // Make Alias and Make Symbolic Link make theirs again for the items that have none.
+        if event.action == .makeAlias || event.action == .makeSymbolicLink {
+            let paths = CopyPasteResultText.retrySourcePaths(result.items.map(ResultItem.init))
+            guard let actions = tab.writeActions, !paths.isEmpty else { return }
+            let action = event.action
+            Task { @MainActor in
+                _ = action == .makeAlias ? await actions.makeAliases(paths) : await actions.makeSymbolicLinks(paths)
+            }
             return
         }
         guard let actions = tab.writeActions, CopyLikeAction(event.action) != nil else { return }

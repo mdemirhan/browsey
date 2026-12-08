@@ -517,7 +517,8 @@ extension HelpContent {
                         HelpRow(
                             label: "Aliases",
                             description:
-                                "{makeAlias} makes an alias beside each item; {showOriginal} selects its original."),
+                                "{makeAlias} makes an alias beside each item, {makeSymbolicLink} a symbolic link; {showOriginal} selects its original."
+                        ),
                         HelpRow(
                             label: "Tags",
                             description:
@@ -1355,6 +1356,8 @@ extension HelpContent {
             group: .files, .command(.pasteAsFile), "Save the image or text copied in another app as a file"),
         HelpShortcutItem(group: .files, .command(.duplicateSelection), "Make a copy of each selected item beside it"),
         HelpShortcutItem(group: .files, .command(.makeAlias), "Make an alias of each selected item beside it"),
+        HelpShortcutItem(
+            group: .files, .command(.makeSymbolicLink), "Make a symbolic link to each selected item beside it"),
         HelpShortcutItem(
             group: .files, .command(.showOriginal), "Select the original of the selected alias or symbolic link"),
         HelpShortcutItem(

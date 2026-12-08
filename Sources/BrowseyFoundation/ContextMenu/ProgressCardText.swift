@@ -16,6 +16,7 @@ public enum WriteOperationAction: String, Sendable, CaseIterable, Equatable {
     case batchRename = "batch_rename"
     case convertImages = "convert_images"
     case makeAlias = "make_alias"
+    case makeSymbolicLink = "make_symbolic_link"
     /// The permissions popover's changes to the mode and the Locked and Hidden flags, one Undo for each time it is
     /// open.
     case changePermissions = "change_permissions"
@@ -90,6 +91,7 @@ public struct ProgressCardText: Equatable, Sendable {
         case .extract: pair = ("Extracting…", "Extract")
         case .convertImages: pair = ("Converting…", "Convert Images")
         case .makeAlias: pair = ("Making Aliases…", "Make Alias")
+        case .makeSymbolicLink: pair = ("Making Symbolic Links…", "Make Symbolic Link")
         case .changePermissions: pair = ("Changing Permissions…", "Change Permissions")
         case .changeTags: pair = ("Changing Tags…", "Change Tags")
         case .undo: pair = ("Undoing…", "Undo")

@@ -195,7 +195,8 @@ public enum CommandAvailability {
     /// a clipboard, so they stay available. A held key runs them once per press (`WriteStartingShortcuts`).
     static let writeLockedCommands: Set<AppCommand> = [
         .undo, .redo, .pasteSelection, .pasteAsFile, .moveSelection, .renameSelection, .duplicateSelection,
-        .makeAlias, .newFolder, .newFolderWithSelection, .newTextFile, .saveAsTemplate, .trashSelection,
+        .makeAlias, .makeSymbolicLink, .newFolder, .newFolderWithSelection, .newTextFile, .saveAsTemplate,
+        .trashSelection,
         .deleteImmediately, .emptyTrash,
         .copyToOtherPane,
         .moveToOtherPane,
@@ -480,7 +481,7 @@ public enum CommandAvailability {
                 && (!context.isSearchMode
                     || Set(context.selectedPathsInViewOrder.map { parentDirectoryPath($0).map { Array($0.utf8) } })
                         .count == 1)
-        case .makeAlias:
+        case .makeAlias, .makeSymbolicLink:
             // Beside each item, where Duplicate puts its copies.
             return focusedPane != .tree && canRun(.duplicateSelection, context)
         case .showOriginal:

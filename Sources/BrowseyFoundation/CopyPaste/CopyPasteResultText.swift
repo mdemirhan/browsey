@@ -89,6 +89,8 @@ public struct CopyPasteResultText: Equatable, Sendable {
         moves: Bool = false
     ) {
         let renaming = action == .batchRename
+        // Make Alias and Make Symbolic Link make each item's beside it, in its own folder.
+        let linking = action == .makeAlias || action == .makeSymbolicLink
         // An Undo's items are each on their own, each with what was found about it.
         let undoing = action == .undo || action == .redo
         let destinationName = CopyPasteReview.leafName(targetPath ?? "")
@@ -97,12 +99,16 @@ public struct CopyPasteResultText: Equatable, Sendable {
         let presentVerb =
             undoing
             ? (action == .undo ? "undone" : "redone")
-            : renaming ? "renamed" : action == .moveTo ? "moved" : pasteMoves ? "pasted" : "copied"
+            : renaming
+                ? "renamed"
+                : linking
+                    ? Self.linkVerb(action).done
+                    : action == .moveTo ? "moved" : pasteMoves ? "pasted" : "copied"
         // What the person chose, as a stop or an end names it: "the paste was stopped", "The Undo has finished".
         let actionName = Self.actionName(action)
         let sentenceActionName = actionName.prefix(1).uppercased() + actionName.dropFirst()
         // Renamed items stay in their folder; copies and moves go into one.
-        let place = destinationName.isEmpty ? "" : " \(renaming ? "in" : "into") “\(destinationName)”"
+        let place = destinationName.isEmpty ? "" : " \(renaming || linking ? "in" : "into") “\(destinationName)”"
         let outcome = Outcome(items, eachOnItsOwn: renaming || undoing, namedByDestination: undoing)
         let retryCount = canRetry ? outcome.retryCount : 0
         // A folder copied without some of its items counts as copied here; the message says what is missing.
@@ -182,7 +188,13 @@ public struct CopyPasteResultText: Equatable, Sendable {
             sentences.isEmpty ? (error ?? "\(sentenceActionName) has finished.") : sentences.joined(separator: " ")
 
         let failedVerb =
-            undoing ? action.rawValue : renaming ? "rename" : action == .moveTo ? "move" : pasteMoves ? "paste" : "copy"
+            undoing
+            ? action.rawValue
+            : renaming
+                ? "rename"
+                : linking
+                    ? Self.linkVerb(action).make
+                    : action == .moveTo ? "move" : pasteMoves ? "paste" : "copy"
         func section(
             _ label: String, _ indexes: [Int], _ tone: ResultSectionText.Tone, _ describe: (ResultItem) -> String
         ) -> ResultSectionText? {
@@ -248,6 +260,7 @@ public struct CopyPasteResultText: Equatable, Sendable {
         case .duplicate: "Duplicate"
         case .convertImages: "the conversion"
         case .makeAlias: "Make Alias"
+        case .makeSymbolicLink: "Make Symbolic Link"
         default: "the paste"
         }
     }
@@ -274,8 +287,17 @@ public struct CopyPasteResultText: Equatable, Sendable {
         case .moveTo: "Move failed"
         case .duplicate: "Duplicate failed"
         case .batchRename: "Rename failed"
+        case .makeAlias: "Make Alias failed"
+        case .makeSymbolicLink: "Make Symbolic Link failed"
         default: "Failed"
         }
+    }
+
+    /// What Make Alias or Make Symbolic Link does to an item, as the sheet says it: "couldn’t be given an alias",
+    /// "Couldn’t make an alias".
+    private static func linkVerb(_ action: WriteOperationAction) -> (done: String, make: String) {
+        action == .makeSymbolicLink
+            ? (MakeAlias.symbolicLinkStoppedDone, "make a symbolic link") : (MakeAlias.stoppedDone, "make an alias")
     }
 
     /// Failures and items that never started, top-level only; an item inside a folder is

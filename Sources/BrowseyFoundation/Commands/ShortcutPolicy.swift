@@ -131,7 +131,7 @@ public enum ShortcutPolicy {
         "calculateSize": .calculateSize,
         "revealInFolder": .revealInFolder, "edit": .editSelection, "cut": .cut, "copy": .copy, "paste": .paste,
         "move": .moveSelection, "rename": .renameSelection, "duplicate": .duplicateSelection, "newFolder": .newFolder,
-        "makeAlias": .makeAlias, "showOriginal": .showOriginal,
+        "makeAlias": .makeAlias, "makeSymbolicLink": .makeSymbolicLink, "showOriginal": .showOriginal,
         "newFolderWithSelection": .newFolderWithSelection, "saveAsTemplate": .saveAsTemplate,
         "pasteAsFile": .pasteAsFile, "terminal": .openInTerminal, "copyPath": .copyPath,
         "copyContents": .copyContents, "share": .shareSelection, "tags": .editTags,
@@ -192,6 +192,8 @@ public enum ShortcutPolicy {
         case "makeAlias":
             // As with Paste: a tree menu acts on the right-clicked folder, the key on the selected items.
             return context.focusedPane != .tree && canHandle(.makeAlias, context)
+        case "makeSymbolicLink":
+            return context.focusedPane != .tree && canHandle(.makeSymbolicLink, context)
         case "showOriginal":
             return canHandle(.showOriginal, context)
         case "newFolder":

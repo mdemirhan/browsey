@@ -100,6 +100,7 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case renameSelection
     case duplicateSelection
     case makeAlias
+    case makeSymbolicLink
     case showOriginal
     case convertImages
     case moveSelection
@@ -488,6 +489,11 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .makeAlias, label: "Make Alias", group: .files, defaults: ["Ctrl+Cmd+A"],
             menuPath: "File > Make Alias"),
+        // Make Symbolic Link has no key (the owner, 2026-12-08). Given Make Alias's with ⌥ in Settings, it is the
+        // item ⌥ shows in Make Alias's place.
+        ShortcutCommandDefinition(
+            id: .makeSymbolicLink, label: "Make Symbolic Link", group: .files, defaults: [],
+            menuPath: "File > Make Symbolic Link"),
         ShortcutCommandDefinition(
             id: .showOriginal, label: "Show Original", group: .files, defaults: [], menuPath: "File > Show Original"),
         ShortcutCommandDefinition(
