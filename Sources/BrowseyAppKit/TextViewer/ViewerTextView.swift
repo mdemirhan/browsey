@@ -19,6 +19,20 @@ final class ViewerTextView: NSTextView {
     /// The text's own right-click menu with what the viewer adds below it, the file's items.
     var onMenu: ((NSMenu?) -> NSMenu?)?
 
+    /// Posted once text being composed by an input method (marked text) has changed in the text, or stopped being
+    /// composed: the view posts `NSText.didChangeNotification` only once it is confirmed.
+    static let markedTextDidChange = Notification.Name("ViewerTextView.markedTextDidChange")
+
+    override func setMarkedText(_ string: Any, selectedRange: NSRange, replacementRange: NSRange) {
+        super.setMarkedText(string, selectedRange: selectedRange, replacementRange: replacementRange)
+        NotificationCenter.default.post(name: Self.markedTextDidChange, object: self)
+    }
+
+    override func unmarkText() {
+        super.unmarkText()
+        NotificationCenter.default.post(name: Self.markedTextDidChange, object: self)
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
         let own = super.menu(for: event).map { isEditable ? $0 : Self.readOnly($0) }
         return onMenu.map { $0(own) } ?? own

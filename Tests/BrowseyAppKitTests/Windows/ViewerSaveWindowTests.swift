@@ -700,6 +700,7 @@ extension ExplorerWindowlessTests {
             held.releaseAll()
             defer { Task { await harness.close() } }
             let (_, _, viewer) = try await editing(harness, through: held)
+            #expect(try colorsAreThoseOfTheTextAnew(viewer), "colored as shown")
             type("X", in: viewer)
             viewer.setEditing(false)
             #expect(viewer.isDirty && !viewer.isEditing)
@@ -708,6 +709,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !viewer.isDirty })
             #expect(viewer.textView.string == "let a = 1\n")
             #expect(!viewer.isEditing && !viewer.textView.isEditable, "still in Read")
+            #expect(try colorsAreThoseOfTheTextAnew(viewer))
 
             try await undoRedoThenTypeAndSave(viewer, harness, edited: "Xlet a = 1\n", file: "let a = 1\n")
         }
@@ -730,6 +732,7 @@ extension ExplorerWindowlessTests {
             #expect(viewer.textView.string == "let a = 2\n")
             #expect(viewer.conflictShown == nil)
             #expect(!viewer.isEditing && !viewer.textView.isEditable, "still in Read")
+            #expect(try colorsAreThoseOfTheTextAnew(viewer))
 
             try await undoRedoThenTypeAndSave(viewer, harness, edited: "Xlet a = 1\n", file: "let a = 2\n")
         }
@@ -744,12 +747,23 @@ extension ExplorerWindowlessTests {
             #expect(undo.canUndo)
             undo.undo()
             #expect(viewer.textView.string == edited && viewer.isDirty)
+            #expect(try colorsAreThoseOfTheTextAnew(viewer))
             undo.redo()
             #expect(viewer.textView.string == file && !viewer.isDirty)
+            #expect(try colorsAreThoseOfTheTextAnew(viewer))
 
             type("k", in: viewer)
+            #expect(try colorsAreThoseOfTheTextAnew(viewer))
             #expect(await ended(Task { await viewer.saveAndWait() }) == true)
             #expect(try onDisk(harness, "a.swift") == "k" + file)
+        }
+
+        /// The text's colors, in and around the view, are those of the same text colored anew, as Swift.
+        private func colorsAreThoseOfTheTextAnew(_ viewer: TextViewerController) throws -> Bool {
+            let difference = try ColorsAnew.firstDifference(
+                in: viewer.textView, language: TextLanguage.detect(fileName: "a.swift"), theme: viewer.currentTheme)
+            if let difference { Issue.record(Comment(rawValue: difference)) }
+            return difference == nil
         }
 
         // In Markdown's Preview, Revert to Saved and Use Their Version show the text they put back, not the edits.

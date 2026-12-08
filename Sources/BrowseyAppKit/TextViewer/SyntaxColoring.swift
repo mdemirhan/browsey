@@ -4,6 +4,16 @@ import BrowseyFoundation
 /// Colors a text view's text as its language says, only the lines on screen, as layout-manager temporary attributes:
 /// the text storage keeps no colors, so a large file costs only what is shown. It keeps where each line starts and the
 /// lexer's state at each line's start, so an edit re-lexes from its line only until the states agree again.
+///
+/// An edit is taken in as the text storage tells its delegate of it (the lines and the states), and colored once the
+/// view says the text changed (`didChangeText`), as it does for every edit made through it, or, for text being
+/// composed by an input method, which it says nothing of until confirmed, once the viewer's text view says the
+/// composed text changed (`ViewerTextView.markedTextDidChange`). Colored as the storage tells of the edit, the colors
+/// would be moved by the edit a second time: the layout manager, whose temporary attributes they are, takes the edit in
+/// after the delegate, moving them with the characters (a key typed in a line leaving its later tokens a character
+/// late). Nor can they be put on as the layout manager takes it in: the text is still being edited then, and a
+/// temporary attribute makes the layout manager make glyphs, which it refuses. Whatever would lay the text out (the
+/// line numbers' gutter widening) waits for the edit's end too.
 @MainActor
 final class SyntaxColoring: NSObject, NSTextStorageDelegate {
     private weak var textView: NSTextView?
@@ -24,8 +34,23 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
     private var generation = 0
     /// While the whole text is set: `textReplaced()` follows.
     var ignoresEdits = false
-    /// Called when the lines or their count changed: the line numbers are drawn again.
+    /// Called when the lines or their count changed, once the edit that changed them has ended: the line numbers are
+    /// drawn again.
     var onLinesChanged: () -> Void = {}
+    /// What the edits the text storage told of wait to do until the view says the text changed.
+    private enum AfterEdit {
+        /// The lines in view that aren't colored are colored: those the edits lexed anew among them.
+        case color
+        /// Every line's colors taken away, and those in view colored: the text was worked out whole, as an edit
+        /// crossed the color limit or came while the states were still being worked out.
+        case recolor
+    }
+    private var afterEdit: AfterEdit?
+    /// The text storage is taking an edit in, from its first change to the layout manager's part in it: nothing is
+    /// colored meanwhile, as a temporary attribute set then has the layout manager make glyphs, which it refuses while
+    /// the text is being edited, and lands where the characters were before the edit. AppKit's own word for it, so
+    /// it holds for the whole of the edit, a scroll it makes along the way included.
+    private var takingEditIn: Bool { !(textView?.textStorage?.editedMask.isEmpty ?? true) }
 
     init(textView: NSTextView, language: TextLanguage, theme: TextViewerTheme) {
         self.textView = textView
@@ -34,6 +59,10 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         self.theme = theme
         super.init()
         textView.textStorage?.delegate = self
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(textChanged), name: NSText.didChangeNotification, object: textView)
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(textChanged), name: ViewerTextView.markedTextDidChange, object: textView)
         NotificationCenter.default.addObserver(
             self, selector: #selector(boundsChanged), name: NSView.boundsDidChangeNotification,
             object: textView.enclosingScrollView?.contentView)
@@ -55,10 +84,17 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
 
     /// The whole text was set: lines and states are worked out again, the states off the main thread. `known`: where
     /// its lines start, worked out off the main thread as it was read, so a large file without colors isn't copied
-    /// out of the text and gone through again here.
-    func textReplaced(lineStarts known: [Int]? = nil) {
+    /// out of the text and gone through again here. `coloringNow` false: in the middle of an edit, the colors and the
+    /// lines changed are left for the edit's end (`textChanged`), the colors only counted as gone.
+    func textReplaced(lineStarts known: [Int]? = nil, coloringNow: Bool = true) {
         generation += 1
-        clearColors()
+        if coloringNow {
+            // Colored whole from here: what an edit left to do is done.
+            afterEdit = nil
+            clearColors()
+        } else {
+            colored = []
+        }
         guard let storage = textView?.textStorage else { return }
         let text = storage.string as NSString
         let length = text.length
@@ -72,14 +108,14 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         }
         lineStarts = known ?? Self.lineStarts(of: units)
         states = []
-        onLinesChanged()
+        if coloringNow { onLinesChanged() }
         guard colors else { return }
         let lexer = self.lexer
         let starts = lineStarts
         let generation = self.generation
         if length < 256 * 1024 {
             states = Self.states(units, starts: starts, lexer: lexer)
-            colorVisible()
+            if coloringNow { colorVisible() }
             return
         }
         Task.detached(priority: .userInitiated) {
@@ -165,9 +201,13 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         let text = storage.string as NSString
         let length = text.length
         guard !ignoresEdits else { return }
-        if colorsOn != !states.isEmpty {
-            // Crossed the limit, or the states are still being worked out: worked out whole.
-            textReplaced()
+        // Crossed the limit, the states are still being worked out, or the whole text was replaced (Revert to Saved,
+        // Use Their Version, their Undo): worked out whole now, a large text's states off the main thread as a read
+        // text's are, colored once the view says the text changed. Lexed line by line here, a replaced text of
+        // megabytes would hold the main thread for seconds.
+        if colorsOn != !states.isEmpty || (range.location == 0 && range.length == length) {
+            textReplaced(coloringNow: false)
+            afterEdit = .recolor
             return
         }
         let first = line(at: range.location)
@@ -215,8 +255,21 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
                 with: repeatElement(LexState.normal, count: insertedLines))
             relex(from: first, through: first + insertedLines, text: text)
         }
+        if afterEdit == nil { afterEdit = .color }
+    }
+
+    /// The view says the text changed: its edits are taken in, the layout manager's colors moved with the characters,
+    /// and what the edits waited to do is done. The lines changed are told of here too, not as the storage tells of
+    /// the edit: the line numbers' gutter widened then lays the text view out again, which the layout manager refuses
+    /// while the text is being edited.
+    @objc private func textChanged() {
+        guard let after = afterEdit else { return }
+        afterEdit = nil
         onLinesChanged()
-        colorVisible()
+        switch after {
+        case .color: colorVisible()
+        case .recolor: recolorAll()
+        }
     }
 
     /// Lexes from `first`, past `last`, until a line starts in the state it had.
@@ -254,7 +307,13 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
 
     @objc private func boundsChanged() { colorVisible() }
 
+    /// Every line's colors taken away and those in view colored anew; asked while an edit is being taken in, at the
+    /// edit's end.
     func recolorAll() {
+        if takingEditIn {
+            afterEdit = .recolor
+            return
+        }
         clearColors()
         colorVisible()
     }
@@ -265,7 +324,13 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         manager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: NSRange(location: 0, length: length))
     }
 
+    /// Colors the lines in and around the view that aren't colored. Asked while an edit is being taken in, it waits
+    /// for the view to say the text changed.
     func colorVisible() {
+        if takingEditIn {
+            if afterEdit == nil { afterEdit = .color }
+            return
+        }
         guard let textView, let manager = textView.layoutManager, let container = textView.textContainer,
             !states.isEmpty, states.count == lineStarts.count
         else { return }

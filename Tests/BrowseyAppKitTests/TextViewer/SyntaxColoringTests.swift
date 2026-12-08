@@ -10,7 +10,7 @@ import Testing
 
 @MainActor
 struct SyntaxColoringTests {
-    /// A text view showing `text`, colored as Swift, laid out as the viewer's source is.
+    /// The viewer's text view showing `text`, colored as Swift, laid out as the viewer's source is.
     private func colored(_ text: String) -> (NSTextView, SyntaxColoring) {
         let scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: 600, height: 400))
         let storage = NSTextStorage()
@@ -20,7 +20,7 @@ struct SyntaxColoringTests {
         let container = NSTextContainer(size: NSSize(width: 600, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
         manager.addTextContainer(container)
-        let view = NSTextView(frame: scroll.bounds, textContainer: container)
+        let view = ViewerTextView(frame: scroll.bounds, textContainer: container)
         scroll.documentView = view
         let coloring = SyntaxColoring(
             textView: view, language: TextLanguage.detect(fileName: "a.swift"), theme: TextViewerTheme.light[0])
@@ -48,15 +48,18 @@ struct SyntaxColoringTests {
     }
 
     // Typing, deleting and pasting across lines, with line breaks, characters past U+FFFF and comments that open and
-    // close: after each edit the lines and their states are those worked out from the whole text anew.
+    // close: after each edit the lines and their states are those worked out from the whole text anew, and the lines
+    // in view are colored as the text colored anew is.
     @Test func editsKeepTheLinesAndStatesOfTheWholeText() throws {
         var random = SeededGenerator(seed: 0xC07B)
         let pieces = ["\n", "x", "let a = 1\n", "/* ", " */", "\"", "😀", "é\n\n", "// c\n", "\r\n", ""]
         var lines = (0..<200).map { "let value\($0) = \"text\" // line \($0)" }
-        lines.insert("/* a comment", at: 50)
-        lines.insert("that closes */", at: 60)
-        let (view, coloring) = colored(lines.joined(separator: "\n"))
+        lines.insert("/* a comment", at: 20)
+        lines.insert("that closes */", at: 30)
+        let (view, coloring) = try laidOut(lines.joined(separator: "\n"))
         let storage = try #require(view.textStorage)
+        let manager = try #require(view.layoutManager)
+        let container = try #require(view.textContainer)
         for step in 0..<400 {
             let length = storage.length
             let location = Int.random(in: 0...length, using: &random)
@@ -64,16 +67,20 @@ struct SyntaxColoringTests {
             // Within a character's two UTF-16 units no edit is made, as typing makes none.
             let string = storage.string as NSString
             let range = string.rangeOfComposedCharacterSequences(for: NSRange(location: location, length: removed))
-            // Its glyphs made first, as the text on screen has them when a key is typed: the coloring of the lines
-            // in view as the edit is processed asks for them.
-            view.layoutManager?.ensureGlyphs(forCharacterRange: NSRange(location: 0, length: length))
-            storage.replaceCharacters(in: range, with: pieces.randomElement(using: &random)!)
+            // Laid out first, as the text on screen is when a key is typed: the coloring of the lines in view once
+            // the edit is taken in asks for what is laid out.
+            manager.ensureLayout(for: container)
+            edit(view, range, pieces.randomElement(using: &random)!)
             let now = units(view)
             let starts = SyntaxColoring.lineStarts(of: now)
             #expect(coloring.lineStarts == starts, "step \(step)")
             let states = SyntaxColoring.states(now, starts: starts, lexer: SyntaxLexer(language: coloring.language))
             #expect(coloring.states == states, "step \(step)")
             if coloring.lineStarts != starts || coloring.states != states { return }
+            let difference = try ColorsAnew.firstDifference(
+                in: view, language: coloring.language, theme: coloring.theme)
+            #expect(difference == nil, "step \(step): \(difference ?? "")")
+            if difference != nil { return }
         }
     }
 
@@ -85,7 +92,19 @@ struct SyntaxColoringTests {
         try #require(view.layoutManager).ensureLayout(for: try #require(view.textContainer))
         view.sizeToFit()
         coloring.recolorAll()
+        view.isEditable = true
         return (view, coloring)
+    }
+
+    /// `string` in place of `range` of `view`'s text, through the view as every edit in the viewer is made: typing,
+    /// pasting, Undo, Replace and Revert to Saved.
+    private func edit(_ view: NSTextView, _ range: NSRange, _ string: String) {
+        guard view.shouldChangeText(in: range, replacementString: string) else {
+            Issue.record("the view refused the edit")
+            return
+        }
+        view.replaceCharacters(in: range, with: string)
+        view.didChangeText()
     }
 
     /// `view` scrolled to put `line` at its top, laid out whole first: the lines that come into view are colored, as
@@ -101,37 +120,15 @@ struct SyntaxColoringTests {
         try #require(view.visibleRect.minY == top, "scrolled")
     }
 
-    /// Scrolled to `line`, the lines in and around the view have the colors of the same text colored anew there, by
-    /// character.
+    /// Scrolled to `line`, the lines in and around the view have the colors of the same text colored anew, by
+    /// character. Without a line, nothing is scrolled or laid out first: what is checked is what the edits left.
     private func colorsAreThoseOfTheTextAnew(
-        _ view: NSTextView, _ coloring: SyntaxColoring, atLine line: Int
+        _ view: NSTextView, _ coloring: SyntaxColoring, atLine line: Int? = nil
     ) throws -> Bool {
-        try scroll(view, coloring, toLine: line)
-        let (fresh, freshColoring) = try laidOut(view.string)
-        try scroll(fresh, freshColoring, toLine: line)
-        let manager = try #require(fresh.layoutManager)
-        let around = fresh.visibleRect.insetBy(dx: 0, dy: -fresh.visibleRect.height / 2)
-        let glyphs = manager.glyphRange(forBoundingRect: around, in: try #require(fresh.textContainer))
-        let characters = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        let length = (fresh.string as NSString).length
-        let lines = freshColoring.line(at: characters.location)...freshColoring.line(at: NSMaxRange(characters))
-        for line in lines {
-            let range = freshColoring.lineRange(line, length: length)
-            for location in range.location..<NSMaxRange(range) {
-                let shown =
-                    view.layoutManager?.temporaryAttribute(
-                        .foregroundColor, atCharacterIndex: location, effectiveRange: nil) as? NSColor
-                let anew =
-                    manager.temporaryAttribute(
-                        .foregroundColor, atCharacterIndex: location, effectiveRange: nil) as? NSColor
-                if shown != anew {
-                    let at = "line \(line), character \(location - range.location)"
-                    Issue.record("\(at): \(String(describing: shown)), anew \(String(describing: anew))")
-                    return false
-                }
-            }
-        }
-        return true
+        if let line { try scroll(view, coloring, toLine: line) }
+        let difference = try ColorsAnew.firstDifference(in: view, language: coloring.language, theme: coloring.theme)
+        if let difference { Issue.record(Comment(rawValue: difference)) }
+        return difference == nil
     }
 
     /// 60 lines of code, a comment of four lines, 16 of code, a line that ends a comment, and 60 of code.
@@ -151,7 +148,7 @@ struct SyntaxColoringTests {
         try scroll(view, coloring, toLine: 0)
         let storage = try #require(view.textStorage)
         let start = (storage.string as NSString).range(of: "inside\ninside").location + 7
-        storage.replaceCharacters(in: NSRange(location: start, length: ("inside\n*/\n" as NSString).length), with: "")
+        edit(view, NSRange(location: start, length: ("inside\n*/\n" as NSString).length), "")
         #expect(coloring.lineStarts.count == 141 - 2)
         #expect(try colorsAreThoseOfTheTextAnew(view, coloring, atLine: 70))
     }
@@ -164,9 +161,197 @@ struct SyntaxColoringTests {
         try scroll(view, coloring, toLine: 0)
         let storage = try #require(view.textStorage)
         let start = (storage.string as NSString).range(of: "let b2 ").location
-        storage.replaceCharacters(in: NSRange(location: start, length: 0), with: "let x = 1\n/* opened\n")
+        edit(view, NSRange(location: start, length: 0), "let x = 1\n/* opened\n")
         #expect(coloring.lineStarts.count == 141 + 2)
         #expect(try colorsAreThoseOfTheTextAnew(view, coloring, atLine: 70))
+    }
+
+    /// Lines of code with tokens of every kind after their names, a key typed in them leaves to be colored where they
+    /// now are.
+    private let tokens = (0..<30).map { "let value\($0) = \"text\" + 1 // note" }.joined(separator: "\n")
+
+    // A key typed in the middle of a line in view, as typing puts it there: the line is colored as it now reads, its
+    // tokens after the key where they now are, and so is a key typed after that one.
+    @Test func typingAKeyInALineInViewColorsItsTokensWhereTheyAre() throws {
+        let (view, coloring) = try laidOut(tokens)
+        let start = (view.string as NSString).range(of: "value3 ").location
+        view.setSelectedRange(NSRange(location: start, length: 0))
+        view.insertText("x", replacementRange: view.selectedRange())
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+        view.insertText("y", replacementRange: view.selectedRange())
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+        view.deleteBackward(nil)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // Coloring asked for at any time while the storage takes an edit in (a scroll the edit makes as the layout manager
+    // takes it in, after the storage told of it) waits for the edit's end: nothing is colored where the characters
+    // were before it, and the layout manager isn't made to make glyphs while the text is being edited.
+    @Test func coloringAskedForDuringAnEditWaitsForItsEnd() throws {
+        let (view, coloring) = try laidOut(tokens)
+        let storage = try #require(view.textStorage)
+        let start = (view.string as NSString).range(of: "value3 ").location
+        let range = NSRange(location: start, length: 0)
+        #expect(view.shouldChangeText(in: range, replacementString: "xyz"))
+        storage.beginEditing()
+        storage.replaceCharacters(in: range, with: "xyz")
+        coloring.colorVisible()
+        coloring.recolorAll()
+        storage.endEditing()
+        view.didChangeText()
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // Coloring asked for during the layout managers' part of an edit (a scroll the edit makes as the view's layout
+    // manager takes it in) waits for the edit's end: the line typed in, lexed anew and not colored yet, isn't colored
+    // where its characters were before the key, and is colored as it now reads once the view says the text changed.
+    // The text storage still says it is taking the edit in then (`editedMask`), which the wait goes by.
+    @Test(arguments: [false, true])
+    func coloringAskedForAsTheLayoutManagerTakesTheEditInWaits(whole: Bool) throws {
+        let (view, coloring) = try laidOut(tokens)
+        let storage = try #require(view.textStorage)
+        let asking = AskingLayoutManager()
+        asking.ask = {
+            asking.masks.append(storage.editedMask)
+            if whole { coloring.recolorAll() } else { coloring.colorVisible() }
+        }
+        storage.addLayoutManager(asking)
+        defer { storage.removeLayoutManager(asking) }
+        let start = (view.string as NSString).range(of: "value3 ").location
+        view.setSelectedRange(NSRange(location: start, length: 0))
+        view.insertText("xy", replacementRange: view.selectedRange())
+        #expect(asking.masks == [[.editedCharacters, .editedAttributes]])
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // A line pasted into the text in view is colored, and the lines after it where they now are.
+    @Test func aLinePastedInViewIsColored() throws {
+        let (view, coloring) = try laidOut(tokens)
+        let start = (view.string as NSString).range(of: "let value4 ").location
+        view.setSelectedRange(NSRange(location: start, length: 0))
+        let pasteboard = NSPasteboard(name: NSPasteboard.Name("SyntaxColoringTests.\(UUID().uuidString)"))
+        defer { pasteboard.releaseGlobally() }
+        pasteboard.clearContents()
+        pasteboard.setString("let pasted = \"text\" + 2 /* note */\n", forType: .string)
+        #expect(view.readSelection(from: pasteboard, type: .string))
+        #expect(view.string.contains("let pasted"))
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // The whole text put in place of another, as Revert to Saved and Use Their Version put the file's: every line in
+    // view is colored as it now reads.
+    @Test func theWholeTextReplacedIsColoredAsItNowReads() throws {
+        let (view, coloring) = try laidOut(tokens)
+        let other = "/* the file's */\n" + (0..<30).map { "var other\($0) = 'c' - 2.5" }.joined(separator: "\n")
+        edit(view, NSRange(location: 0, length: (view.string as NSString).length), other)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // A large text replaced whole (Revert to Saved, Use Their Version) has its states worked out off the main thread,
+    // as a read text's are, not lexed line by line on it, which held a text of 10 MB there for seconds; once worked
+    // out, it is colored as it now reads.
+    @Test func aLargeTextReplacedWholeIsWorkedOutOffTheMainThread() async throws {
+        let line = "let value = \"text\" + 1 // a note\n"
+        let (view, coloring) = try laidOut(String(repeating: line, count: 400 * 1024 / line.utf8.count))
+        let deadline = ContinuousClock.now + .seconds(60)
+        while coloring.states.isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        try #require(!coloring.states.isEmpty)
+        let long = "var other = 'c' - 2.5 // a comment long enough that 3,200 of these lines pass 256 KB\n"
+        let other = "/* the file's */\n" + String(repeating: long, count: 3_200)
+        edit(view, NSRange(location: 0, length: (view.string as NSString).length), other)
+        #expect(coloring.states.isEmpty, "worked out off the main thread")
+        #expect(coloring.lineStarts.count == 3_202)
+        while coloring.states.isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(coloring.states.count == 3_202)
+        let difference = try await ColorsAnew.firstDifferenceOnceWorkedOut(
+            in: view, language: coloring.language, theme: coloring.theme)
+        #expect(difference == nil, "\(difference ?? "")")
+    }
+
+    // An edit that takes the text over the color limit leaves it without colors, and one that brings it back under
+    // colors it whole as it now reads.
+    @Test func anEditOverTheColorLimitAndBackColorsTheTextAnew() throws {
+        let (view, coloring) = try laidOut(tokens)
+        let storage = try #require(view.textStorage)
+        coloring.colorLimit = storage.length + 5
+        edit(view, NSRange(location: 0, length: 0), "/* over the limit */\n")
+        #expect(!coloring.colorsOn && coloring.states.isEmpty)
+        let manager = try #require(view.layoutManager)
+        var colored = NSRange()
+        let color = manager.temporaryAttribute(
+            .foregroundColor, atCharacterIndex: 0, longestEffectiveRange: &colored,
+            in: NSRange(location: 0, length: storage.length))
+        #expect(color == nil && colored.length == storage.length, "no colors")
+        edit(view, NSRange(location: 0, length: 21), "")
+        #expect(coloring.colorsOn && !coloring.states.isEmpty)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // Twenty lines pasted in the middle of the view, which doesn't scroll: every one of them is colored, and the lines
+    // after them where they now are.
+    @Test func manyLinesPastedInViewAreAllColored() throws {
+        let (view, coloring) = try laidOut(tokens)
+        let start = (view.string as NSString).range(of: "let value6 ").location
+        let pasted = (0..<20).map { "var pasted\($0) = 'c' /* note */ + 2.5\n" }.joined()
+        edit(view, NSRange(location: start, length: 0), pasted)
+        #expect(view.visibleRect.minY == 0, "not scrolled")
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // Lines pasted into a short text, past what was laid out before, and a short text put in place of the whole: every
+    // line that comes into view is colored.
+    @Test func linesPastedPastWhatWasLaidOutAreColored() throws {
+        let (view, coloring) = try laidOut("let a = 1\n")
+        let pasted = (0..<40).map { "var pasted\($0) = 'c' /* note */ + 2.5\n" }.joined()
+        edit(view, NSRange(location: (view.string as NSString).length, length: 0), pasted)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+        edit(view, NSRange(location: 0, length: (view.string as NSString).length), "")
+        edit(view, NSRange(location: 0, length: 0), tokens)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // Text typed through an input method (a dead key's accent, a quote), marked while composed, then confirmed or
+    // given up, mid-line, changing what the rest of the line is: the line is colored as it reads at each step.
+    @Test func textComposedMidLineIsColoredAsItReads() throws {
+        let (view, coloring) = try laidOut(tokens)
+        let start = (view.string as NSString).range(of: "value3 ").location
+        view.setSelectedRange(NSRange(location: start, length: 0))
+        view.setMarkedText("\"", selectedRange: NSRange(location: 1, length: 0), replacementRange: view.selectedRange())
+        #expect(view.hasMarkedText() && view.string.contains("let \"value3 "))
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+        view.insertText("\"", replacementRange: view.markedRange())
+        #expect(!view.hasMarkedText())
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+
+        // Composed, then given up: the text and its colors are as before.
+        view.setMarkedText("/*", selectedRange: NSRange(location: 2, length: 0), replacementRange: view.selectedRange())
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+        view.setMarkedText("", selectedRange: NSRange(location: 0, length: 0), replacementRange: view.markedRange())
+        view.unmarkText()
+        #expect(!view.hasMarkedText() && !view.string.contains("/*"))
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // Return typed so the text reaches a thousand lines widens the line numbers' gutter, which lays the text view out
+    // again while the edit is being taken in: the lines after the key are colored where they now are all the same.
+    @Test func anEditThatWidensTheLineNumbersColorsTheLinesWhereTheyAre() throws {
+        let lines = (0..<999).map { "let value\($0) = \"text\" + 1 // note" }.joined(separator: "\n")
+        let (view, coloring) = try laidOut(lines)
+        let scroll = try #require(view.enclosingScrollView)
+        let ruler = LineNumberRuler(textView: view)
+        scroll.verticalRulerView = ruler
+        scroll.hasVerticalRuler = true
+        scroll.rulersVisible = true
+        ruler.coloring = coloring
+        coloring.onLinesChanged = { ruler.linesChanged() }
+        ruler.linesChanged()
+        let width = ruler.ruleThickness
+        let start = (view.string as NSString).range(of: "value3 ").location
+        view.setSelectedRange(NSRange(location: start, length: 0))
+        view.insertText("x\n", replacementRange: view.selectedRange())
+        #expect(coloring.lineStarts.count == 1_000)
+        #expect(ruler.ruleThickness > width, "the gutter widened")
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
     }
 
     // The lines worked out with the read are taken as they are; ones that can't be the text's are worked out anew.
@@ -196,5 +381,100 @@ struct SyntaxColoringTests {
         }
         #expect(read.lineStarts == SyntaxColoring.lineStarts(of: Array(shown.utf16)))
         #expect(read.lineStarts?.count == 4)
+    }
+}
+
+/// What a text view's colors are checked against: the same text colored anew, every line of it.
+@MainActor
+enum ColorsAnew {
+    /// The first character of the lines in and around `view`'s view (those it colors) whose color differs from the
+    /// same text's colored anew as `language` in `theme`, said, or nil when none does.
+    static func firstDifference(in view: NSTextView, language: TextLanguage, theme: TextViewerTheme) throws -> String? {
+        try Anew(view, language: language, theme: theme).firstDifference(from: view)
+    }
+
+    /// `firstDifference` for a text of 256 KB or more, whose states the text colored anew works out off the main
+    /// thread: they are waited for first.
+    static func firstDifferenceOnceWorkedOut(
+        in view: NSTextView, language: TextLanguage, theme: TextViewerTheme
+    ) async throws -> String? {
+        let anew = Anew(view, language: language, theme: theme)
+        let deadline = ContinuousClock.now + .seconds(60)
+        while anew.coloring.colorsOn, anew.coloring.states.isEmpty, ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(10))
+        }
+        return try anew.firstDifference(from: view)
+    }
+
+    /// The text of a view colored anew, in a view tall enough for every line.
+    @MainActor private struct Anew {
+        let manager = NSLayoutManager()
+        let container: NSTextContainer
+        /// Kept while the states are waited for: the coloring watches its clip view.
+        let scroll: NSScrollView
+        let fresh: NSTextView
+        let coloring: SyntaxColoring
+
+        init(_ view: NSTextView, language: TextLanguage, theme: TextViewerTheme) {
+            let width = view.bounds.width
+            scroll = NSScrollView(frame: NSRect(x: 0, y: 0, width: width, height: 100_000))
+            let storage = NSTextStorage()
+            storage.addLayoutManager(manager)
+            container = NSTextContainer(size: NSSize(width: width, height: CGFloat.greatestFiniteMagnitude))
+            manager.addTextContainer(container)
+            fresh = NSTextView(frame: scroll.bounds, textContainer: container)
+            scroll.documentView = fresh
+            coloring = SyntaxColoring(textView: fresh, language: language, theme: theme)
+            coloring.ignoresEdits = true
+            fresh.string = view.string
+            coloring.ignoresEdits = false
+            coloring.textReplaced()
+        }
+
+        func firstDifference(from view: NSTextView) throws -> String? {
+            manager.ensureLayout(for: container)
+            coloring.recolorAll()
+            try #require(fresh.visibleRect.height >= manager.usedRect(for: container).height, "every line in view")
+
+            let text = view.string
+            let shownManager = try #require(view.layoutManager)
+            let visible = view.visibleRect.insetBy(dx: 0, dy: -view.visibleRect.height / 2)
+            let glyphs = shownManager.glyphRange(forBoundingRect: visible, in: try #require(view.textContainer))
+            let characters = shownManager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+            let length = (text as NSString).length
+            for line in coloring.line(at: characters.location)...coloring.line(at: NSMaxRange(characters)) {
+                let range = coloring.lineRange(line, length: length)
+                for location in range.location..<NSMaxRange(range) {
+                    let shown =
+                        shownManager.temporaryAttribute(
+                            .foregroundColor, atCharacterIndex: location, effectiveRange: nil)
+                        as? NSColor
+                    let anew =
+                        manager.temporaryAttribute(.foregroundColor, atCharacterIndex: location, effectiveRange: nil)
+                        as? NSColor
+                    if shown != anew {
+                        let at = "line \(line), character \(location - range.location)"
+                        return "\(at): \(String(describing: shown)), anew \(String(describing: anew))"
+                    }
+                }
+            }
+            return nil
+        }
+    }
+}
+
+/// A layout manager that asks for something as it takes an edit in, after the view's own.
+private final class AskingLayoutManager: NSLayoutManager {
+    var ask: (() -> Void)?
+    var masks: [NSTextStorageEditActions] = []
+
+    override func processEditing(
+        for textStorage: NSTextStorage, edited editMask: NSTextStorageEditActions, range newCharRange: NSRange,
+        changeInLength delta: Int, invalidatedRange invalidatedCharRange: NSRange
+    ) {
+        super.processEditing(
+            for: textStorage, edited: editMask, range: newCharRange, changeInLength: delta,
+            invalidatedRange: invalidatedCharRange)
+        ask?()
     }
 }
