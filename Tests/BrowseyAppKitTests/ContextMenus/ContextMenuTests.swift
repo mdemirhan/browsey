@@ -328,6 +328,12 @@ extension ExplorerWindowlessTests {
             #expect(
                 item(file, "Copy")?.keyEquivalent == "c" && item(file, "Copy")?.keyEquivalentModifierMask == .command)
             #expect(item(file, "Move to Trash")?.keyEquivalent.isEmpty == false)
+            // A folder of the list pastes into itself, ⌘V into the folder on screen: no badge beside Paste into Folder;
+            // the background's Paste is ⌘V's.
+            let folder = tab.contextMenus.contentMenu(for: [try entry(tab, "Alpha")])
+            #expect(item(folder, "Paste into Folder").map { $0.keyEquivalent.isEmpty } == true)
+            let background = tab.contextMenus.contentMenu(for: nil)
+            #expect(item(background, "Paste")?.keyEquivalent == "v")
             // From the tree, Paste and Open in New Tab name the right-clicked folder, not the selected one: no badge.
             let row = SidebarContextMenuRequest(
                 item: TreePresentationItem(

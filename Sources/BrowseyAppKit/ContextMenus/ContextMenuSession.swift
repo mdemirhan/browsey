@@ -329,8 +329,11 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
         responder?.contextMenu(otherPane: command, subject: request.subject)
     }
 
-    /// The shortcut beside an item, only where pressing the key would do the same now (`ShortcutPolicy`).
+    /// The shortcut beside an item, only where pressing the key would do the same now (`ShortcutPolicy`). ⌘V only
+    /// beside the background's Paste: a folder's Paste into Folder pastes into that folder, ⌘V into the folder on
+    /// screen.
     private func applyShortcut(_ id: ContextMenuActionID, to entry: NSMenuItem) {
+        if id == .paste, request.subject.surface != .background { return }
         guard let command = ShortcutPolicy.contextMenuShortcutCommands[id.rawValue],
             request.keyShown?(command)
                 ?? (ShortcutPolicy.contextMenuShortcutLabel(

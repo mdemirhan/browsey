@@ -287,6 +287,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
   - **A folder's right-click menu writes into that folder** (the owner, 2026-12-02): "Paste Image as File into Folder" (or Text) sits under its Paste into Folder, for one folder of the list, a tree row or a favorite, and is left out where Paste into Folder is (search results, the Trash, an alias or a package).
     ⇧⌘V still writes into the folder on screen whatever is selected, as ⌘V pastes there: a folder is often selected only because the arrow keys passed it, and the key would put the file where it can't be seen.
     So the folder's item shows no key.
+    Nor does its Paste into Folder show ⌘V, for the same reason, in the list as in the tree, a favorite and the Viewer (the owner, 2026-12-08: "the keyboard shortcut shown here in the right click menu is misleading"); only the background's Paste, which pastes where ⌘V does, shows it. Before, a folder of the list showed ⌘V beside it.
     In a folder no pane shows, the file has no row to be named in: the window stays where it is, and a toast says where the file went ("Saved “Pasted Image.png” in “Photos”"), with Show to open the folder with the file selected.
     Not chosen: going into the folder to name the file there, which leaves the folder you were in, as Paste into Folder never does;
     asking the name first, as New Folder does for a folder's menu, which adds a step to a quick drop.
