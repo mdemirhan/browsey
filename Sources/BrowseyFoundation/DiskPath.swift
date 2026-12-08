@@ -6,6 +6,25 @@ import Foundation
 /// out and no accent respelled. In JSON it is the bare string. A path comes from a listing or from `realpath`; one
 /// that came from a `URL`, was typed or was saved is respelled as its disk has it before it is compared with those
 /// (`asOnDisk()`, where the disk may be asked).
+///
+/// Paths are compared byte for byte everywhere (`DiskPath`, `sameText`, `NameKeys.Exact`): compared as `String`s, two
+/// names a disk keeps apart would count as one item. A path is never read back from a `URL`:
+/// `URL(fileURLWithPath:).path` decomposes an accent whatever the disk stores, so a folder stored with a composed accent
+/// would match none of its own rows. A path becomes a `URL`, and a `URL` a path, only at this type's boundary:
+/// `url(isDirectory:)`, which keeps the bytes; `DiskPath(urlSpelling:)`, the one place a URL's `path` is read
+/// (`DiskPath+URL.swift`); and `asOnDisk()`, `itemAsOnDisk()` and `DiskPath.home`, which ask the disk for its spelling
+/// (`BrowseyFileSystem/System/DiskPath+Disk.swift`). `scripts/ci.sh` fails on a new readback
+/// (`scripts/lib/path-readbacks.sh`; today's, each with its reason, in `scripts/lib/url-path-readbacks.txt`).
+///
+/// A path that didn't come from a listing (typed, picked, dropped, given at launch or by another app, saved by an
+/// earlier version) is respelled as its disk has it once, where it enters, and never matched loosely where it is looked
+/// up; the few loose comparisons on purpose (how a disk folds case, the Volumes folder) say why where they stand. On a
+/// disk that respells a name (HFS+), what a write made is found by the name the disk gave it. On FAT and exFAT, reading
+/// a folder gives every name decomposed while every call about one item takes the spelling it was made or first looked
+/// up by, the only one `rename` (FAT) and `unlink` (exFAT) accept, so whatever reads a folder there asks the disk for
+/// each accented name (`browsey_held_name`; `AccentSpellingSourcesTests` and `HeldNamesTests` hold the measured
+/// facts). The paths inside the models are still `String`; making every one a `DiskPath` is
+/// `docs/plans/one-path-type.md`.
 public struct DiskPath: Hashable, Comparable, Sendable {
     /// The path's text, held as contiguous UTF-8: what a C call and the screen are given.
     public let string: String

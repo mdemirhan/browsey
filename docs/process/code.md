@@ -1,9 +1,9 @@
-# Decisions: how the code is kept
+# How the code is kept
 
-How work lands, how it is tested and released, and how the docs are written.
-Part of the owner's decisions: [the index](../decisions.md) lists the other parts.
+How work lands, how it is tested and released, and how the docs are written, each rule with why.
 `CLAUDE.md` gives these as rules to follow;
 this file keeps why.
+They are about the work, not the app: what the app does is decided only in [decisions.md](../decisions.md).
 
 ## Landing
 
@@ -75,15 +75,6 @@ this file keeps why.
   Replaced the frame times gating every release against the last one on the same Mac model: 1.8.0 was stopped for scrolling 40 to 70% slower, and 1.7.0 measured just as slow on the same Mac that day, and a few hours later the same commit was 18 to 42% faster, so the gate measured how busy the Mac was, not the code.
   Widened on 2026-11-27 from the default and largest sizes, and from scrolling alone: those missed both the packed screens that stutter and the stalls of opening and filtering a folder.
 
-## Reading in the background
-
-- **Every read of the Info panel goes through one `LatestRead`** (the owner, 2026-11-26: one way, not one per read).
-  The item's properties, its tags, its details, an app's signing, its disk's space and the apps it opens with are each asked through one: asking again replaces what waits and tells a read already running that its answer is no longer wanted (`ReadCancel`, checked between its steps);
-  only the answer to the latest ask is shown, so at most one read of each kind waits or runs for the item on screen.
-  When it starts is the ask's: the quick reads of another item at once, as the panel waits for them ("It changes once, whole, and in place" in views.md);
-  a folder read again, the tags of several items and an app's signing after `InfoMetrics.fetchDelay`, so a change or a selection grown item by item reads only where it stops.
-  Replaced three timers of their own and a tags read that started at every selection on the way.
-
 ## Releases
 
 - **`scripts/release.sh` runs the tests that drive real windows.**
@@ -128,33 +119,9 @@ this file keeps why.
   one run by an agent is published only with the owner's explicit yes.
   Replaced on 2026-11-25 each release adding its frame times to `docs/frame-timings.json` in a commit of its own, which was the one tagged and pushed with `main`.
 
-## The state file and the log
+## Tools
 
-- **A newer version's settings survive a save by an older one** (the owner, 2026-11-22).
-  A preference or a top-level part of `app-state.json` this version doesn't know is written back as it was read, after the ones it writes, never in place of one (`AppState.unknown`, `unknownPreferences`).
-  An older build opened after a newer one had dropped the newer one's tab views.
-  A preference the app retired (`PreferenceKey.retired`: `workspaces`, `fileActivationAction`, `previewSizes`, and `previewCounts` and `searchPreviewCounts`, read once as the Previews view's sizes) still goes at the next write.
-  A name once retired is never used again for something new, as a version that retired it would drop the new setting: the Previews view's sizes are `previewPointSizes`, since 2.1.1 retired `previewSizes`.
-  Inside a setting this version knows, a field it doesn't know is not kept: that setting is read and written whole.
-  Builds from before this keep nothing they don't know.
-- **A state file that can't be read is set aside, never written over** (2026-12-07).
-  `app-state.json` that is there and can't be read (not JSON, or not readable) gives the defaults, and is renamed to `app-state.json.unreadable` just before the first write would put them over every setting, favorite and saved view in it, as `folder-views.json` is ("A view's parts are read one by one").
-  Nothing is said in the app: the file is there to be mended by hand.
-- **The log's lines are private in the unified log** (2026-12-07): they hold paths in the home folder, and the unified log can leave the Mac in a sysdiagnose.
-  `app.log`, in the app's own Library folder, keeps the same lines in full.
-- **The log's start line names the build** (2026-11-22): its full version (`BrowseyVersion`, "1.5.2+dev.12": macOS's own number shows only the release before), the commit it was built from and where the app ran from, beside the data folder.
-  A setting lost or changed can then be traced to the build that wrote the file.
-
-## Names and tools
-
-- **Names with the earlier app's vocabulary were renamed only where plainly left over** (`RendererCommand` is `AppCommand`, `CSSTextMetrics.swift` is `TextLineMetrics.swift`).
-  `JSString`, `JSText` and `NodePath` keep their names: they name rules the app keeps, and renaming them is large.
-  Other such names (`sortedJS`, `jsTrimmed`, `nodeText`, `libuvWords`, `PageWindow` and the like) are left.
-  Comments describe the app on its own terms, as `CLAUDE.md` says.
-- **The Finder Trash workaround stays as a diff** ([records/finder-trash-workaround.diff](../records/finder-trash-workaround.diff)), with the commit it applies to named in known-issues.md: the record at no cost.
 - **Tools nobody runs are deleted.**
-  `scripts/hands-on-setup.sh`, the `BROWSEY_TIMING` switch and `tools/acknowledgements` went.
-  The app ships no one else's code, so it has no Acknowledgements window (2026-11-24).
   `--snapshot` stays: it draws a window into a PNG without screen-recording permission.
 
 ## The docs

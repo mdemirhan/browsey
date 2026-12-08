@@ -1,7 +1,7 @@
 # The Viewer shows the selection: no Survey, one Sync toggle
 
 The Viewer view shows what is selected, all of it: one item large, several side by side, up to twelve places, with no mode to enter and none to leave. Survey goes, and so do Link Pictures Again and the ⌥-drag that moved one picture alone. In their place is **Sync Pictures**, one toggle per pane, shared with Compare, which says whether zooming and moving act on every picture shown or on one.
-It follows [photo-culling.md](photo-culling.md), which built Survey (item 8), and replaces much of what `docs/decisions/views.md` says of Survey and of linked pictures (below, "What it replaces").
+It follows [photo-culling.md](photo-culling.md), which built Survey (item 8), and replaces much of what `docs/behavior/views.md` says of Survey and of linked pictures (below, "What it replaces").
 Nothing here is built yet.
 
 ## Why
@@ -87,7 +87,7 @@ Pictures of one shape, a burst, come out as an even grid either way, so the diff
   - Capture One's way, a click on a selected item in the strip moving the lead, was weighed and left: the strip would differ from every list in the app, for selected items alone, and narrowing to one would take ⌘-clicks.
 - **A picture's ✕ takes it out of the selection, and ⌫ the lead**, and so off the screen, nothing done to its file, the others sliding to their places: culling takes out the rejects and then tags what is left with one key. These change the selection, as a ⌘-click does, and are no command on files, so they don't break "every selected item".
 
-## What it replaces in `docs/decisions/views.md`
+## What it replaces in `docs/behavior/views.md`
 
 - "One file, Compare and Survey are three layouts of the selection": Survey goes; Compare stays a layout with its select and candidate, and "Pictures alone take part: other kinds selected with them stay selected and ringed" goes with Survey.
 - "Commands act on the selection, as in a list; in Compare and Survey on the active picture": in the Viewer as in a list, every selected item.
@@ -102,7 +102,7 @@ Pictures of one shape, a burst, come out as an even grid either way, so the diff
 2. **Sync Pictures** in place of Link Pictures Again, for Compare and Survey as they are: the toggle, its menu item, key, button and Show in Toolbar row, ⌥ flipping a gesture, the click lining up and the drag keeping each picture's place.
 3. **The Viewer shows the selection**: two to twelve places, "and N more…" and its pages, the lead ring; Survey's state, keys, commands and title removed; ⇧→, ⇧←, ⌘- and ⇧-clicks as a list's.
 4. **Commands act on every selected item in the Viewer**: the tag keys, ⌘⌫, the menus.
-5. **The words**: `docs/decisions/views.md` ("What it replaces"), `docs/features.md`, the guide's Photos and Viewer pages and their pictures, Help and its goldens (`Tests/Golden/help-content.json`), Settings → Shortcuts, the README's shared sections where they name Survey.
+5. **The words**: `docs/behavior/views.md` ("What it replaces"), `docs/features.md`, the guide's Photos and Viewer pages and their pictures, Help and its goldens (`Tests/Golden/help-content.json`), Settings → Shortcuts, the README's shared sections where they name Survey.
 
 Each step ends with its own tests and a scoped `scripts/ci.sh`, and the last with a full run.
 

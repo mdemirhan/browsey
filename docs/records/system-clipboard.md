@@ -49,7 +49,7 @@ Four directions were weighed.
 What Browsey puts on the system's clipboard is what Finder puts there for a copy: the files' addresses, and their names as text.
 So Finder, Mail and Save dialogs get the files, and a text field gets the names, as after a copy in Finder.
 Every item on Browsey's list is written, the sidecars Copy and Cut carried with their pictures among them, so Finder's ⌘V pastes a picture with its edits.
-A sidecar shared by a cut picture and one that stays is on the list to be copied; Finder's ⌥⌘V would move it, as Finder can't copy one item and move another, where a drag out leaves such a sidecar off ("A drag out of the app (to Finder, the Dock's Trash, any app) carries them too" in [decisions/file-operations.md](../decisions/file-operations.md)). Leaving it off the system's clipboard too is left for the owner's choice: it would also leave it out of Finder's ⌘V.
+A sidecar shared by a cut picture and one that stays is on the list to be copied; Finder's ⌥⌘V would move it, as Finder can't copy one item and move another, where a drag out leaves such a sidecar off ("A drag out of the app (to Finder, the Dock's Trash, any app) carries them too" in [behavior/file-operations.md](../behavior/file-operations.md)). Leaving it off the system's clipboard too is left for the owner's choice: it would also leave it out of Finder's ⌘V.
 
 | You do in Browsey | What other apps then see |
 |---|---|
@@ -254,13 +254,13 @@ Two designs were drafted on 2026-12-07, one by Claude and one by Gemini, compare
   So writes run off the main thread, one after another on a queue of their own, the clipboard opened by its name there as Paste as File reads it, and so does reading another app's files: the main thread only works out what to write: 0.6 ms for 10,000 files, under 10 ms for 150,000, in a debug build.
   Addresses handed out only when asked (an item's data from a provider) took 51 ms for 10,000 and 1 s for 150,000 on the main thread, would each be asked for when another app pastes and again at quit, and would be lost if Browsey crashed: not taken.
   While a write waits its turn, the clipboard counts as holding the list (⌘V after ⌘C doesn't wait for it), and a write another app's copy came ahead of leaves that copy as it is, as what was copied last.
-- Reading reuses what drops already do (`DragPasteboard.read` and `draggedIn`): Finder's `file:///.file/id=` addresses, a link taken as the link, and each path respelled as its disk has it ("Byte-exact path comparison" in [decisions/must-stay.md](../decisions/must-stay.md)).
+- Reading reuses what drops already do (`DragPasteboard.read` and `draggedIn`): Finder's `file:///.file/id=` addresses, a link taken as the link, and each path respelled as its disk has it (the comment on `DiskPath`).
 - Tests use a clipboard of their own (`SystemClipboard.pasteboard`) and never this Mac's.
 - In the built app, by a scratch `--automation` scenario: copy and cut in Browsey and paste in Finder; copy in Finder and paste and Add in Browsey; gather, copy in Finder, Put Back, with the button's badge; copy text between, and Copy Again for Other Apps from the list.
 
 ## What changes in the docs when it is built
 
 - [decisions.md](../decisions.md): the standing decision on the app's own clipboard, replaced, saying what it replaced and why.
-- [decisions/file-operations.md](../decisions/file-operations.md): a section for the system's clipboard; Paste as File's "files copied in another app are refused" and "It is the only command that reads the system's clipboard".
+- [behavior/file-operations.md](../behavior/file-operations.md): a section for the system's clipboard; Paste as File's "files copied in another app are refused" and "It is the only command that reads the system's clipboard".
 - [state/known-issues.md](../state/known-issues.md): "Copy, Cut and Paste of files stay inside Browsey" taken away.
 - Help's Copying and moving topic, [features.md](../features.md), the guide's page for it, and the README where it says what differs from Finder.

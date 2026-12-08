@@ -1,7 +1,7 @@
 # UI text audit (2026-11-23)
 
 Every message, title, label, menu item, tooltip, placeholder, alert, toast, empty state, accessibility label and Help line, read against the code that shows it.
-Wordings a decision in `docs/decisions/` fixes are left alone unless they confuse;
+Wordings a decision in `docs/decisions.md` fixes are left alone unless they confuse;
 where a row touches one, it says so.
 Nothing here is changed yet.
 

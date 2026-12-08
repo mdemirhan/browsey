@@ -9,7 +9,7 @@ read that part against the code before starting, since the code is what is true.
 
 ## Why
 
-Browsey's rule is that a path is its exact bytes: the composed and decomposed spellings of an accent (NFC, NFD) are two names, because a disk can keep both (`docs/decisions/must-stay.md`, "Byte-exact path comparison").
+Browsey's rule is that a path is its exact bytes: the composed and decomposed spellings of an accent (NFC, NFD) are two names, because a disk can keep both (the comment on `DiskPath` in `Sources/BrowseyFoundation/DiskPath.swift`).
 Two things work against the rule.
 
 1. **Swift's `String` takes the two spellings as equal.**
@@ -136,7 +136,7 @@ The last step greps for the marker and finds none.
 Baseline.**
 Run `scripts/ci.sh` (everything), the release-only tests (`BROWSEY_RELEASE_TESTS=1`), the tests that drive real windows (`BROWSEY_GUI_TESTS=1 swift test --filter GUITests`) and note the frame times `FrameTimeGUITests` prints, for the comparison at the end.
 Record the counts above.
-Read `docs/decisions/must-stay.md`, `docs/decisions/code.md`, `docs/principles.md`, `CLAUDE.md`.
+Read the comment on `DiskPath` (`Sources/BrowseyFoundation/DiskPath.swift`), `docs/process/code.md`, `docs/principles.md`, `CLAUDE.md`.
 
 **Step 1.
 The type's own surface.**
@@ -357,7 +357,7 @@ add one test with a name beginning `\u{301}`.
 
 - No saved file's format changes and no golden's expected output changes.
   `git diff --stat Tests/Golden` must be empty at every commit. 33 of the 48 goldens hold paths.
-- The Undo types and the journal keep their hand-written `Codable` (`docs/decisions/must-stay.md`, "The journal");
+- The Undo types and the journal keep their hand-written `Codable` (a comment in the code says why);
   they only swap `String` for `.string` and `DiskPath(_:)`.
 - Strings from `JSONSerialization` are bridged;
   `DiskPath.init` makes them contiguous once.
@@ -462,7 +462,7 @@ So that a later change cannot quietly undo this.
 Step 8 writes them;
 nothing here is optional.
 
-1. **`docs/decisions/must-stay.md`**: rewrite "Byte-exact path comparison" as the rule the type now holds: a path is a `DiskPath`;
+1. **The comment on `DiskPath`**: rewrite it as the rule the type now holds: a path is a `DiskPath`;
    a name is a `String` or a `NameKeys.Exact`;
    where a `DiskPath` is born and where it gives up its string;
    the boundary files;

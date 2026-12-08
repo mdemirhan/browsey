@@ -1,12 +1,12 @@
 # Archives
 
 The plan for archives in Browsey.
-The owner's decisions behind it are in [decisions/archives.md](../decisions/archives.md) ("Archives are made and taken apart with the system's libarchive", "Archives will be browsed as read-only folders", and "Search doesn't look inside archives" in [decisions/names-and-search.md](../decisions/names-and-search.md)).
+The owner's decisions behind it are in [behavior/archives.md](../behavior/archives.md) ("Archives are made and taken apart with the system's libarchive", "Archives will be browsed as read-only folders", and "Search doesn't look inside archives" in [behavior/names-and-search.md](../behavior/names-and-search.md)).
 
 ## Phase 1: Compress and Extract (done)
 
 File ▸ Compress, Extract and Extract To…, also in the right-click menu, run as write operations with the progress card, Stop and Undo.
-What they do is in decisions/archives.md and in Help (Working with files › Archives).
+What they do is in behavior/archives.md and in Help (Working with files › Archives).
 
 How Extract writes what it reads (`Sources/CBrowsey/archive.c`):
 
@@ -48,7 +48,7 @@ the rest is the plan as recommended, and is checked against the code when it is 
 
 1. **Opening an archive browses it rather than extracting it.**
    Recommended: Browse by default, with "Open archives: Browse or Extract" in Settings › Files › Opening Files.
-   This replaces "Opening an archive extracts it here" in decisions/archives.md, so it needs the owner's yes, and the setting too ("every new setting is asked about first").
+   This replaces "Opening an archive extracts it here" in behavior/archives.md, so it needs the owner's yes, and the setting too ("every new setting is asked about first").
    Browsers of two panes (ForkLift, Commander One, Total Commander) browse;
    Finder extracts.
 2. **Read-only, with nothing written inside an archive.**
@@ -56,7 +56,7 @@ the rest is the plan as recommended, and is checked against the code when it is 
 3. **Search inside the archive on screen.**
    Recommended: the search field searches the archive's index while a pane is inside it, as the index is in memory and costs nothing to search.
    The current plan dims the field;
-   "Search doesn't look inside archives" in decisions/names-and-search.md is about searches from outside an archive and stays.
+   "Search doesn't look inside archives" in behavior/names-and-search.md is about searches from outside an archive and stays.
 
 ### Opening
 

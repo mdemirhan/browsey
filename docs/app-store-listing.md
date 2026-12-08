@@ -116,7 +116,7 @@ Browsey needs a Mac with Apple silicon and macOS 26 Tahoe or later.
 ## What's New
 
 Not shown for a first version.
-For each later one, the release notes, which are already written for the people who use the app (`docs/decisions/code.md`), shortened to what matters most.
+For each later one, the release notes, which are already written for the people who use the app (`docs/process/code.md`), shortened to what matters most.
 
 ## Screenshots
 

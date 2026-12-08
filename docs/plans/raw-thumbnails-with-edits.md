@@ -11,7 +11,7 @@ Nothing in the design or the building is started before it.
 
 ## The question
 
-The Viewer can render a RAW with the edits Lightroom or Capture One saved for it (Use Saved Edits), or with Core Image's automatic adjustment (Auto-Adjust) (`docs/decisions/views.md`).
+The Viewer can render a RAW with the edits Lightroom or Capture One saved for it (Use Saved Edits), or with Core Image's automatic adjustment (Auto-Adjust) (`docs/behavior/views.md`).
 Either can change how a picture looks a great deal, while its preview in the Previews view, the Icons view and the filmstrip stays the camera's own.
 Remaking every RAW's preview when a switch is turned on or off would be too much churn (the owner, 2026-12-08).
 What, if anything, should the previews show, and at what cost?
@@ -90,7 +90,7 @@ Behind the test lock, on a quiet Mac, as the filmstrip's record did; its harness
 - What the fingerprint costs: Lightroom's from the header and sidecar already read for the facts, Capture One's by one listing of `CaptureOne/Settings*` a folder.
 - How far a rendering at a preview's size differs from the Viewer's rendering made smaller (noise reduction and sharpening depend on the scale).
 
-Then each way below in the worst cases (`docs/decisions/code.md`, "Speed is measured on demand, in the worst cases"):
+Then each way below in the worst cases (`docs/process/code.md`, "Speed is measured on demand, in the worst cases"):
 
 - 2,000 RAWs of 50 MP, with 0%, 10% and 100% edited.
 - First visit, return, relaunch, the switch turned off and on, edits changed in Lightroom while the folder shows, a Capture One session.
@@ -134,4 +134,4 @@ Compared on: never stale or wrong, one look across the grid, the cost above, bat
 2. The measurements, written up as a record in `docs/records/`, with a recommendation; stop for the owner's answer.
 3. The design on paper: the cache, the lane, cancellation, the code's place.
 4. The smallest version first: the Previews view only, edited files only, following the pane's switch. The filmstrip and the Icons view only where the numbers make the case, as the filmstrip's pictures were decided.
-5. The decisions in `docs/decisions/views.md`, the feature in `docs/features.md` and the guide's page, and this plan moved to `docs/records/` once built.
+5. The decisions in `docs/behavior/views.md`, the feature in `docs/features.md` and the guide's page, and this plan moved to `docs/records/` once built.

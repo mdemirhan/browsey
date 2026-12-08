@@ -1,21 +1,21 @@
-# Decisions: Archives
+# Archives: how they work
 
 Compress, Extract and Extract To, opening disk images, and the plan to browse archives.
-Part of the owner's decisions: [the index](../decisions.md) lists the other parts, and [principles.md](../principles.md) says how a decision is weighed and when to ask about one.
 
-- **Archives are made and taken apart with the system's libarchive.** macOS ships it without its headers, so its two headers are kept in `Sources/CBrowsey/libarchive` and nothing is added to the app;
+> **Not a decision.** This file describes how the app works today. It binds nothing: update it whenever the app changes. The owner's decisions are only in [docs/decisions.md](../decisions.md).
+
+- **Archives are made and taken apart with the system's libarchive.**
+  macOS ships it without its headers, so its two headers are kept in `Sources/CBrowsey/libarchive` and nothing is added to the app;
   only the formats it reads by itself are turned on, so no other program is run.
   That is why `.tar.zst` and `.tar.lz4` are not offered: the system's libarchive reads them only with a `zstd` or `lz4` tool installed.
   - **libarchive only reads an archive and writes a zip.**
     The app itself puts what comes out on the disk and walks the folders it compresses, as libarchive's own way of doing either changes the whole app's umask or working folder for a moment, under every other thread.
   - **Compress makes a zip as Finder's does**, each item's extended attributes and resource fork kept in `__MACOSX` for `ditto` and Archive Utility to put back.
     On a disk without attributes it leaves out the `._` files that hold them, as they are the attributes of items already in the zip;
-    elsewhere a `._name` file is someone's own and goes in (2026-11-20).
+    elsewhere a `._name` file is someone's own and goes in.
   - **Extract reads** zip, tar (plain or with gzip, bzip2 or xz), 7z, RAR and xar, and a single file compressed with gzip, bzip2 or xz.
     An archive holding one item gives it, one holding several a folder named after the archive.
     A name taken gets the next number, counting on from one the name ends in ("Scan 3.zip" beside a "Scan 3" gives "Scan 4"), as Archive Utility does, for what comes out and for a zip's own name.
-    Kept on 2026-11-20;
-    dropped: numbering the name whole ("Scan 3 2"), as Convert Images names its copies.
     It is made out of sight and put in place whole.
   - **What comes out can't do more than the archive's own file could.**
     It gets the archive's quarantine and loses setuid bits;
@@ -23,18 +23,19 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     names reaching outside the folder are left out;
     a link that came out is a file, and what it points to isn't looked at.
     Access rules (ACLs) in an archive are not applied, as one could keep the quarantine off or the items from being deleted.
-    An archive whose items can't be given its quarantine fails and leaves nothing, except on a disk that keeps no extended attributes at all (they come out without it, as Finder copies them there) and, on exFAT and FAT, for a `._name` file of the archive's own, which is left out and counted (2026-11-20).
+    An archive whose items can't be given its quarantine fails and leaves nothing, except on a disk that keeps no extended attributes at all (they come out without it, as Finder copies them there) and, on exFAT and FAT, for a `._name` file of the archive's own, which is left out and counted.
   - **A bad item is left out and counted, not a reason to stop**: one that is no file, folder or link (a device, a pipe), a second item of a name already written, and one whose path runs through a link.
     A hard link is a second file on a disk that keeps none (exFAT, FAT), where the archive would otherwise fail whole.
   - **Names come out composed** ("é" as one character), as Archive Utility gives them and other systems read them.
-    A zip's names that aren't UTF-8 are read in the one encoding the zip fits (Shift JIS, GB18030, Big5, CP949 or Windows-1252, the user's languages first, else CP437, the format's own), as zips from Japanese, Chinese and Korean Windows are common and Archive Utility guesses too (2026-11-20).
+    A zip's names that aren't UTF-8 are read in the one encoding the zip fits (Shift JIS, GB18030, Big5, CP949 or Windows-1252, the user's languages first, else CP437, the format's own), as zips from Japanese, Chinese and Korean Windows are common and Archive Utility guesses too.
     Every name the zip doesn't mark as UTF-8 is read in it, also one whose bytes happen to be UTF-8, so a zip's folders don't split in two;
     a name it can't read is left out and counted.
     In other archives, or where no encoding fits, such bytes stay `%XX`.
   - **Data that isn't what the archive says it holds (a checksum that doesn't match) fails and leaves nothing**, but for gzip, whose checksum libarchive doesn't look at.
     A folder that takes nothing new refuses before anything is extracted or compressed.
-    There is no guard against an archive made to fill the disk (the owner, 2026-12-07): an extract that fills it fails and takes away everything it wrote, the archive kept as it was, and a release's tests extract onto a small disk image to hold it so.
-    A cap on the size or count an archive claims would refuse real archives to stop a case no one meets by chance; damaged and cut-short archives of every kind read are refused as unreadable, which the tests check.
+    There is no guard against an archive made to fill the disk: an extract that fills it fails and takes away everything it wrote, the archive kept as it was, and a release's tests extract onto a small disk image to hold it so.
+    A cap on the size or count an archive claims would refuse real archives to stop a case no one meets by chance;
+    damaged and cut-short archives of every kind read are refused as unreadable, which the tests check.
   - **A hole an archive names (a sparse file: a disk image) costs nothing** on a disk that keeps holes.
     On one that doesn't, it is refused when the disk hasn't room for it, and otherwise written a piece at a time, so Stop ends it.
   - **Protected archives are refused for now**, with Archive Utility named.
@@ -45,14 +46,16 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **A key held down extracts once**, as it mounts a disk image once.
     After that its repeats open nothing until the key is let go, as what came out is selected by then and would be opened.
   - **What came out is selected and scrolled to** when it went into a folder a pane of the tab shows, and otherwise opens in a new window or tab, as "Open disk images and archives in" says: one for each folder something went into, and a folder that came out alone opens on itself.
-- **A disk image being opened can be stopped** (the owner, 2026-12-07).
-  Opening one mounts it with hdiutil, so no Finder window opens on its disk; one on a share that stopped answering could hold it for good, and opening it again did nothing until the app quit.
-  While it is being opened it is a row of the Activity list, named after the image, from the moment it begins, as other background work is: its Stop tells hdiutil to stop as Control-C does, so it takes back what it began, and ends it five seconds later if it hasn't. The image can be opened again at once, and nothing is said, as Stop was asked for.
+- **A disk image being opened can be stopped.**
+  Opening one mounts it with hdiutil, so no Finder window opens on its disk;
+  one on a share that stopped answering could otherwise hold it for good, with opening it again doing nothing until the app quit.
+  While it is being opened it is a row of the Activity list, named after the image, from the moment it begins, as other background work is: its Stop tells hdiutil to stop as Control-C does, so it takes back what it began, and ends it five seconds later if it hasn't.
+  The image can be opened again at once, and nothing is said, as Stop was asked for.
   An attach that got to its end as Stop came leaves the disk mounted, in the sidebar, with no window on it.
   No time limit: a large image is checked for minutes on a slow disk, and one that ended it would refuse it there.
 - **Archives will be browsed as read-only folders** (not built yet).
-  The plan, and what it decides, is [plans/archives.md](../plans/archives.md): opening an archive will browse it, Open With still hands it to an app, documents that are zips (docx, epub, jar) open in their apps with Browse Contents in their context menu, and nothing inside an archive is changed.
-  The plan was revised on 2026-12-08 and three of its points wait on the owner (its "Decisions open"): browsing instead of extracting on open, with a setting to keep Extract;
+  The plan is [plans/archives.md](../plans/archives.md): opening an archive will browse it, Open With still hands it to an app, documents that are zips (docx, epub, jar) open in their apps with Browse Contents in their context menu, and nothing inside an archive is changed.
+  Three of its points are still open (its "Decisions open"): browsing instead of extracting on open, with a setting to keep Extract;
   read-only, with "Add to Zip…" later or never;
   and searching inside the archive on screen.
-  Until they are answered, "Opening an archive extracts it here" above stands.
+  Until it is built, opening an archive extracts it, as above.

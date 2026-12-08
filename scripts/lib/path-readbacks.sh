@@ -1,7 +1,7 @@
 # The check that no new path is read back from a file URL, for scripts/ci.sh.
 #
-# A path is kept as the disk spells it, and paths are compared byte for byte (docs/decisions/must-stay.md, "Byte-exact
-# path comparison"). `URL(fileURLWithPath:)`, `standardizedFileURL` and `resolvingSymlinksInPath()` give an accent
+# A path is kept as the disk spells it, and paths are compared byte for byte (the comment on `DiskPath` in
+# Sources/BrowseyFoundation/DiskPath.swift). `URL(fileURLWithPath:)`, `standardizedFileURL` and `resolvingSymlinksInPath()` give an accent
 # decomposed whatever the disk stores, so a path read from such a URL no longer matches the rows of a listing.
 #
 # This reads text, not types: it finds the readbacks that can be told from how a line is written, and nothing else. A
@@ -78,7 +78,7 @@ path_readbacks() {
                     stale++
                 }
                 if (fresh) {
-                    print "A path is kept as the disk spells it, a string from a listing or realpath, and never read back from a URL, which may give an accent decomposed whatever the disk stores (docs/decisions/must-stay.md, Byte-exact path comparison)."
+                    print "A path is kept as the disk spells it, a string from a listing or realpath, and never read back from a URL, which may give an accent decomposed whatever the disk stores (the comment on DiskPath, Sources/BrowseyFoundation/DiskPath.swift)."
                     print "Pass on the string the URL was made from, or a pane'"'"'s folderPath. Where a URL is all there is (a panel'"'"'s answer, a folder of the system'"'"'s), add the line to " allowed " with its reason."
                 }
                 if (stale) {

@@ -2,9 +2,9 @@
 # scripts/ci.sh). One `path/to/File.swift: the line` each, the line as it is written without the spaces around it; a
 # line is known by its file and its text, so it may move, and a new readback in its file is not covered by it.
 #
-# A path is kept as the disk spells it and never read back from a URL (docs/decisions/must-stay.md, "Byte-exact path
-# comparison"). These are the ones there were when the check was made. None is added without its reason; one that is
-# put right is taken out, and the check fails until it is.
+# A path is kept as the disk spells it and never read back from a URL (the comment on `DiskPath` in
+# Sources/BrowseyFoundation/DiskPath.swift). These are the ones there were when the check was made. None is added
+# without its reason; one that is put right is taken out, and the check fails until it is.
 #
 # By hand: bash -c 'source scripts/lib/path-readbacks.sh; path_readbacks Sources scripts/lib/url-path-readbacks.txt'
 

@@ -1,6 +1,6 @@
 # Plan: the folder tree's options
 
-Built (2026-12-01), and kept for the record: the decisions are in [decisions/windows-and-panes.md](../decisions/windows-and-panes.md), "The folder tree's options".
+Built (2026-12-01), and kept for the record: the decisions are in [behavior/windows-and-panes.md](../behavior/windows-and-panes.md), "The folder tree's options".
 The mocks it was decided with were removed once it was built.
 Where the building changed the design after the owner tried it, this plan says so where it does ("As built", "As first planned").
 
@@ -108,7 +108,7 @@ A **move** is opening a folder in the pane, however it's done (the tree, the lis
 - The top of the tree, the folder on screen and a folder never been in list all their subfolders.
 
 **Type to select, with folded rows and "N more"** (the owner's order, 2026-12-01, with the two additions agreed)
-- Today (`SidebarKeyboard.typeaheadMatch`): the first visible row, from the top, whose name starts with what was typed; the match is selected and its folder opened. The prefix rule and its reset timer stay ([decisions/left-out.md](../decisions/left-out.md): no "contains" fallback).
+- Today (`SidebarKeyboard.typeaheadMatch`): the first visible row, from the top, whose name starts with what was typed; the match is selected and its folder opened. The prefix rule and its reset timer stay ([decisions.md](../decisions.md): no "contains" fallback).
 - **First the rows on screen**, from the top, as today.
 - **Then, only if none matches, the folders the tree already knows but hides**: behind "N more", and inside folded rows (the open folders a folded row keeps, and their listed subfolders), in the tree's order from the top.
   Nothing is read from the disk for it: a closed folder's subfolders are not searched, as today.
@@ -129,7 +129,7 @@ Nothing in the tree changes; each is drawn over it.
 
 ### Clicking a Folder
 
-- **Expand Folders with a Single Click**: today's *Expand folders with a single click*, unchanged in what it does (`singleClickExpandTreeItems`; [decisions/windows-and-panes.md](../decisions/windows-and-panes.md), "A click on a sidebar row opens its folder at once"): off, a click opens the folder and a double-click opens or closes its branch; on, the click does both and the double-click's second click does nothing more.
+- **Expand Folders with a Single Click**: today's *Expand folders with a single click*, unchanged in what it does (`singleClickExpandTreeItems`; [behavior/windows-and-panes.md](../behavior/windows-and-panes.md), "A click on a sidebar row opens its folder at once"): off, a click opens the folder and a double-click opens or closes its branch; on, the click does both and the double-click's second click does nothing more.
 - Its saved value is kept; it only moves out of Settings → Browsing → Views.
 
 ### The folder clicked stays under the pointer (not an option)
@@ -172,7 +172,7 @@ As first planned; steps 6 and 8 were built otherwise, as the sections above say.
 
 1. **Open folders kept by path when the root moves.** Nothing shows yet.
    - `SidebarModel`: a root change keeps `nodes` (today `initializeTree` replaces them; `rerootTree`, the Locations path in `folderOpened`, and `syncTree` all call it). Nodes outside the new root stay as they are; an expanded one coming back into the tree is read again (`refreshBranches(from:)`), its old rows shown meanwhile.
-   - The request numbering stays the whole tree's ([decisions/must-stay.md](../decisions/must-stay.md)).
+   - The request numbering stays the whole tree's.
    - Tests in `SidebarModelTests`: Home → disk → Home keeps Home's open folders; a disk ejected still takes the tree Home.
 2. **The options in preferences, their commands, View ▸ Folder Tree; Expand Folders with a Single Click leaves Settings.**
    - `AppPreferences` (and the sanitizer, keys, areas), `AppCommand`, `ShortcutCommandTable`, `HelpContent.shortcutItems`, `CommandPalette` where needed, `ApplicationMenuBuilder` (the submenu after `toggleFolderTree`), `ApplicationMenu.itemStates`, `CommandAvailability`, `TreeFocusBuckets`; `SettingsPages.buildBrowsing` loses the toggle.
@@ -192,7 +192,7 @@ As first planned; steps 6 and 8 were built otherwise, as the sections above say.
    As built: `SidebarListView.apply(_:keepingRowsInPlace:pinned:)` keeps the row clicked at its place on every update, and says when the rows can't fill the room above or below it; the sidebar then adds that room to the list's spacers, and takes it away, animated, when the pointer leaves the tree, the tree is scrolled by hand or a key is pressed.
 7. **Show Where You Are**: the button back, the pinned parents (an overlay over `SidebarScrollView`), the scroll bar's marks (a scroller of the tree's own).
    Frame times while scrolling a long tree with all three on, by `scripts/frame-times.sh`, on demand.
-8. **The toolbar item** (`ToolbarItemTable`, `ToolbarItems`, `ExplorerToolbar`, `ToolbarMenus`' overflow item, `Tooltips`, a `CommandIcon`), **Help** (a topic, The Folder Tree, a paragraph per option; an image block in `HelpContent` and `HelpPage`, which are text only today; the pictures by `tools/capture` scenarios), and **the decisions**: what the owner settles goes into [decisions/windows-and-panes.md](../decisions/windows-and-panes.md), and "A click on a sidebar row opens its folder at once" names the setting's new name and place.
+8. **The toolbar item** (`ToolbarItemTable`, `ToolbarItems`, `ExplorerToolbar`, `ToolbarMenus`' overflow item, `Tooltips`, a `CommandIcon`), **Help** (a topic, The Folder Tree, a paragraph per option; an image block in `HelpContent` and `HelpPage`, which are text only today; the pictures by `tools/capture` scenarios), and **the decisions**: what the owner settles goes into [behavior/windows-and-panes.md](../behavior/windows-and-panes.md), and "A click on a sidebar row opens its folder at once" names the setting's new name and place.
 
 Each step that changes what someone sees was tried with a debug build and scratch `--automation` scenarios ([tools/capture/README.md](../../tools/capture/README.md)): `treeState` lists the tree's rows as drawn, `clickTreeRow` clicks a row and says how far it moved.
 

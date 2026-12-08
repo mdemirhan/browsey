@@ -2,7 +2,7 @@
 # Usage: scripts/stalls.sh [--views icons,list,compact,previews] [--runs <n>] [--cold] [--out <file>] [--against <file>] [<folder>[:<views>]...]
 #
 # Measures on demand how long the main thread is held while large folders are opened, gone back into and filtered: the
-# blocks scrolling's frame times never see (docs/decisions/code.md, "Speed is measured on demand, in the worst cases").
+# blocks scrolling's frame times never see (docs/process/code.md, "Speed is measured on demand, in the worst cases").
 # For each folder (the fixture large/files-3000 if none is named) and each view at its smallest size (Icons 32 pt, the
 # List with five columns, the Compact List 160 pt, the Previews view 64 pt in Rows, measured only when named; a folder
 # followed by :icons,compact is measured in those alone), in a

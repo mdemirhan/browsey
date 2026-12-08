@@ -1,5 +1,5 @@
 // The folder tree's behaviour as the owner confirmed it, one test for each line of the list in
-// docs/decisions/windows-and-panes.md ("How the folder tree behaves"), numbered as the list is
+// docs/behavior/windows-and-panes.md ("How the folder tree behaves"), numbered as the list is
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation

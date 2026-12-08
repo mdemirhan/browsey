@@ -48,7 +48,7 @@ import Testing
                 "Sources/BrowseyAppKit/Pane.swift:2: a path read back from a URL: let p = URL(fileURLWithPath: x).path")
         )
         #expect(result.output.contains("never read back from a URL"))
-        #expect(result.output.contains("docs/decisions/must-stay.md"))
+        #expect(result.output.contains("Sources/BrowseyFoundation/DiskPath.swift"))
         #expect(result.output.contains("add the line to allowed.txt with its reason"))
     }
 

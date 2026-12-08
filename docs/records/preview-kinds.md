@@ -44,4 +44,4 @@ By Group By Kind's grouping, about a quarter of each folder is "Other", most of 
 
 ## Chosen
 
-A switch for each kind in Settings → Previews, every kind on at first as in Finder (`docs/decisions/views.md`).
+A switch for each kind in Settings → Previews, every kind on at first as in Finder (`docs/behavior/views.md`).

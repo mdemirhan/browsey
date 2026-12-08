@@ -2,13 +2,18 @@
 
 The few rules that stand over everything else in Browsey: how its decisions are read, how safety is weighed, and how work is done with the owner.
 Read this first.
-The decisions themselves, each with its reason, are in [decisions.md](decisions.md);
+The decisions themselves, each with its reason, are in [decisions.md](decisions.md), and only there:
+nothing else in the repository is a decision, however it is worded ("Only this file holds decisions" in [decisions.md](decisions.md));
 how a review is reported is in [process/reviews.md](process/reviews.md).
 
 They hold for anyone, person or agent, who works here.
 
 ## Decisions and safety
 
+- **Only [decisions.md](decisions.md) holds decisions.**
+  What [behavior/](behavior/), [records/](records/), [plans/](plans/), code comments, commit messages and tests say describes or records;
+  it binds nothing, and a change that contradicts it updates it in the same commit, with no question to the owner.
+  Something is a decision only if the entry in decisions.md that covers it can be quoted.
 - **A decision is a default with its reason, not a wall.**
   Each entry says why it was made.
   When the reason doesn't hold in the case at hand, when two entries pull against each other, when following one makes the ordinary case worse, or when what the owner reports goes against it, ask before going on: make an exception here, relax the decision in general, or keep it.
@@ -34,13 +39,13 @@ They hold for anyone, person or agent, who works here.
 - **The system's look comes first.**
   Prefer what macOS gives: its controls, its symbols, Liquid Glass where a surface is brief.
   Where Finder has a command, a key or an order of things, the app follows it unless a decision says otherwise, and what Finder doesn't have sits beside what it is most like.
-  The keys that differ from Finder's are listed in one table ("The keys that differ from Finder's" in [decisions/windows-and-panes.md](decisions/windows-and-panes.md)), each with why;
+  The keys that differ from Finder's are listed in one table ("The keys that differ from Finder's" in [decisions.md](decisions.md)), each with why;
   a new one is added there.
   What the app keeps of its own (font sizes, row heights, its own clipboard for files) is in [decisions.md](decisions.md), each with why.
 - **Every new setting is asked about: the pane's, or the app's** (the owner, 2026-11-30).
   Before a setting is built, or an existing one moved, the owner is asked whether it belongs to each pane (kept with the pane, its tab, at quit, taken by a pane opened from it, and by tab views and folder views where they keep such things) or to the app (one value everywhere), with a recommendation and why.
   What a view shows and how (sizes, layouts, captions, hidden or folded files, the viewer's tools) is usually the pane's; how the app behaves and looks everywhere (themes, backgrounds, keys, what a step after a tag key does) usually the app's.
-  The answer is written in the decision that brings the setting.
+  The answer is written in [behavior/](behavior/) with the setting: it is that setting's scope, not a decision ("What is a decision" in [decisions.md](decisions.md)).
 - **The ordinary case is the one to build for.**
   What most people do most of the time is to be fast, plain and without questions.
   A rare case gets what it needs to be safe, and no more.

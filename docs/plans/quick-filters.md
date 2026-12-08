@@ -122,7 +122,7 @@ Settled on 2026-11-29: tag keys empty at first and set only in Settings; a key m
 
 ## Decisions to write
 
-When it is built, in `docs/decisions/`:
+When it is built, in `docs/decisions.md` and `docs/behavior/`:
 
 - names-and-search.md: the filter bar's place (replacing "The filter is a bar across the foot of the list"), the typed name's lifetime, Add to Filters (replacing "A filter can be pinned to its pane"), name chips, the menus and counts, the folder rule, shown and hidden.
 - windows-and-panes.md: ⇧⌘F for Show Filters and Show Last Search Results without a key; the funnel in the toolbar.

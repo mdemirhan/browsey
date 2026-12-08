@@ -127,7 +127,7 @@ public struct FilmstripLook: Codable, Equatable, Sendable, Hashable {
 extension AppPreferenceLimits {
     /// The filmstrip's place: from small enough to keep the picture its room to large enough to tell shots apart, and
     /// no larger than the Icons view's largest previews from Quick Look (256 pixels) stay sharp on a Retina screen. A
-    /// larger strip needs larger previews, which are another question (`docs/decisions/views.md`, "The filmstrip").
+    /// larger strip needs larger previews, which are another question (`docs/behavior/views.md`, "The filmstrip").
     public static let filmstripSizeRange = 48...128
     /// The strip's place before it could be sized.
     public static let filmstripSizeDefault = 64

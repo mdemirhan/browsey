@@ -1,7 +1,7 @@
 # Clipboard shelf
 
 The plan for gathering files from several folders on the app's clipboard and pasting them together, each item copied or moved as it was put on.
-The owner's decision behind it is in [decisions/file-operations.md](../decisions/file-operations.md) ("Each item on the clipboard keeps what it was put there for, and the clipboard can be added to").
+The owner's decision behind it is in [behavior/file-operations.md](../behavior/file-operations.md) ("Each item on the clipboard keeps what it was put there for, and the clipboard can be added to").
 The options weighed, with mockups, were in a design page made for the owner on 2026-11-20.
 
 ## What is decided

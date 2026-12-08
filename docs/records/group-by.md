@@ -3,7 +3,7 @@
 The plan for grouping a folder's items, in every view and in search results.
 Designed and agreed with the owner on 2026-11-20;
 changed the same day once the first build was seen (below, each change with what it replaced).
-It is built: what it does is in [decisions/views.md](../decisions/views.md) as decisions, each with its reason, and this file is kept for the record.
+It is built: what it does is in [behavior/views.md](../behavior/views.md) as decisions, each with its reason, and this file is kept for the record.
 
 ## What it is
 
@@ -103,7 +103,7 @@ There is no chevron, count or date beside it, and a title takes no clicks: a pre
 - **Icons**: each group starts a new row, under its title over a hairline across the pane, which stays at the top while its group scrolls under it.
 - **Compact List**: the groups side by side, each starting a new column under its title;
   the title stays at the left edge while its columns scroll sideways.
-  Changed on 2026-11-20: the groups follow one another down the columns, a column going on with a group starting with its title again (`docs/decisions/views.md`).
+  Changed on 2026-11-20: the groups follow one another down the columns, a column going on with a group starting with its title again (`docs/behavior/views.md`).
 - **Previews**: no title rows.
   Each group starts a new row, so a row still fills the pane exactly and every rule about the file on screen at 1 at a time holds as it is;
   at 2, 4 and 9 a group's last row can have empty places.
@@ -198,8 +198,8 @@ The home folder's Desktop, Documents and Downloads show no tags of their own, as
 4. **The views**: List, Icons, Compact List, Previews, each with its keys, selection and the place put back by Back and Forward.
 5. **The folder's view**: the setting, the row in Folder View Options, the tag in Folder Views.
 6. **The day changing** and the reads for Date Last Opened, Size and Tags while grouped by them.
-7. **The docs**: decisions/views.md, features.md, Help, state/battery.md;
+7. **The docs**: behavior/views.md, features.md, Help, state/battery.md;
    this file to `records/` (done).
 
-The goldens that change are named here so the owner's approval covers them, each edited by hand ([decisions/code.md](../decisions/code.md)): the shortcuts, command availability, preferences, the toolbar, the right-click menus and Help.
+The goldens that change are named here so the owner's approval covers them, each edited by hand ([process/code.md](../process/code.md)): the shortcuts, command availability, preferences, the toolbar, the right-click menus and Help.
 No new benchmark: the frame times of scrolling stay the release's only one.

@@ -130,7 +130,7 @@ The same keys for every file: a tool that doesn't apply is dimmed in the ⋯ men
 
 ## Later
 
-- Nothing: the customizable bar once planned here gave way to Show in Toolbar (`docs/decisions/views.md`, 2026-12-04).
+- Nothing: the customizable bar once planned here gave way to Show in Toolbar (`docs/behavior/views.md`, 2026-12-04).
 
 ## The Info panel
 
@@ -141,8 +141,8 @@ The same keys for every file: a tool that doesn't apply is dimmed in the ⋯ men
 
 ## Decisions to write
 
-When it is built, in `docs/decisions/views.md`: "Previews is the fourth view" rewritten (sizes, layouts, captions, what went, kept like other options), the background, Date Taken as a sort, group and column, the viewer's picture tools and keys, RAW embedded then rendered, Compare, rotation for viewing, the Info panel's order and Image rows; the "Dropped" line under Previews updated.
-In `docs/decisions/windows-and-panes.md`: the keys that differ from Finder's (← → in the viewer, the viewer's letters), Show Previews' items removed.
+When it is built, in `docs/behavior/views.md`: "Previews is the fourth view" rewritten (sizes, layouts, captions, what went, kept like other options), the background, Date Taken as a sort, group and column, the viewer's picture tools and keys, RAW embedded then rendered, Compare, rotation for viewing, the Info panel's order and Image rows; the "Dropped" line under Previews updated.
+In `docs/behavior/windows-and-panes.md`: the keys that differ from Finder's (← → in the viewer, the viewer's letters), Show Previews' items removed.
 
 ## Order of work
 

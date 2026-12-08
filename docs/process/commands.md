@@ -2,7 +2,7 @@
 
 What a new command needs, so that it can be found everywhere a command is looked for: the menus, the command palette (⇧⌘P), Help and Settings → Shortcuts.
 A command is anything someone can run: a menu item, or something done with a key that has no menu item (Move Half a Page Down, Open Selected Item).
-The decisions on where items go are in [decisions/windows-and-panes.md](../decisions/windows-and-panes.md) ("The menus keep Finder's order and groups", "The command palette lists every command").
+The decisions on where items go are in [behavior/windows-and-panes.md](../behavior/windows-and-panes.md) ("The menus keep Finder's order and groups", "The command palette lists every command").
 
 ## The one table
 
@@ -19,7 +19,7 @@ Every command is a row of `ShortcutCommands.all` (`Sources/BrowseyFoundation/Com
   A fixed command is listed in Settings but can't be changed there.
 - **`keyless`**: only for a choice made once and left (a column, the captions, an option of the folder tree), which no one would give a key.
   It is left out of Settings → Shortcuts and a key saved for it is dropped; the menus and the palette have it as any other row.
-  The list of them is the owner's (`docs/decisions/windows-and-panes.md`, "Keys too rarely used…"), and `ShortcutsTests` names them.
+  The list of them is the owner's (`docs/behavior/windows-and-panes.md`, "Keys too rarely used…"), and `ShortcutsTests` names them.
 
 That row is what puts the command in **Settings → Shortcuts** (every row but the `keyless` ones is listed, with a hint in `ShortcutSettingsText.hint` where the label needs one) and in **the command palette** (built from the table, see below).
 Its keys reach the menu and the window's key handler from here too.
@@ -75,7 +75,7 @@ These cases need a line in `CommandPalette` (`Sources/BrowseyFoundation/Commands
 - `Tests/Golden/context-menu.json` and `Tests/Golden/toolbar-sanitize.json` take a new right-click item and a new toolbar button in their bases.
 - The lists kept by hand in `ShortcutsTests` and `ApplicationMenuLayoutTests` name every command and every menu item in order: a new one is added there.
 
-They are edited by hand, never written from the code's output (`docs/decisions/code.md`, "Goldens are expected results kept by hand", which also says the one thing a script may add).
+They are edited by hand, never written from the code's output (`docs/process/code.md`, "Goldens are expected results kept by hand", which also says the one thing a script may add).
 
 ## Before it lands
 

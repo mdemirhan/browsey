@@ -11,7 +11,7 @@
 # draft on GitHub. The frame times of scrolling aren't part of a release: scripts/frame-times.sh measures them on demand.
 #
 # The notes are docs/releases/X.Y.Z.md, written for people and committed to main: the GitHub release's text and the
-# guide's What's New page are both made from that one file (docs/decisions/code.md, "Each release's notes are a file on
+# guide's What's New page are both made from that one file (docs/process/code.md, "Each release's notes are a file on
 # main"). They aren't needed to start: the run takes minutes, and the notes are written and read over meanwhile. The run
 # gives the draft the notes when the commit it checks has them already, and a line saying they are coming otherwise;
 # "notes" puts them on the release once they are on main on GitHub, and puts them on again after a correction to the

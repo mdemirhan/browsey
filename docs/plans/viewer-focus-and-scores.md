@@ -95,7 +95,7 @@ The cameras write it in their maker notes, which the app would read itself from 
 - **The bar**: Focus Point's button (`viewfinder`) and Scores' (`gauge.with.needle`) in the picture tools' group, in Show in Toolbar; Zoom to Focus Point in Show in Toolbar beside the faces' button. Left out for room with the picture tools, before them Focus Peaking. (Which are ticked at first is a question below.)
 - **Tab View Options and Folder View Options**: a line each for Focus Point and Scores with the other picture tools, and in the folder view's pull-down.
 - **Commands**: three rows in `ShortcutCommands.all`, and everything `docs/process/commands.md` asks: menus, palette, Help lines, the goldens (`shortcut-resolution.json`, `command-availability.json`, `help-content.json`), `ShortcutsTests` and `ApplicationMenuLayoutTests`; the two face rows renamed.
-- **The keys that differ from Finder's** (`docs/decisions/windows-and-panes.md`): A, ⇧A and Q join the Viewer's letters.
+- **The keys that differ from Finder's** (`docs/behavior/windows-and-panes.md`): A, ⇧A and Q join the Viewer's letters.
 
 ## Code
 
@@ -104,7 +104,7 @@ The cameras write it in their maker notes, which the app would read itself from 
 - `BrowseyAppKit/TextViewer/Pictures/PictureScorer.swift`: the Vision requests in one handler, with sharpness; `FaceFinder` becomes its faces' part, so ⇧Z and Q share one run when both are wanted.
 - `PictureTools.swift`: `.focusPoint` and `.scores` in `PictureTool` and `PictureToolsShown`, read back from settings saved before them as off.
 - Overlays in `PictureOverlays` and `PlaceOverlay` (brackets, face boxes, the panel, the line over several); Compare's captions; the zoom to a focus point beside the zoom to a face in `PictureSlot` and `ViewerPictures`.
-- The new-work program kept outside the app; no benchmark in CI (`docs/decisions/code.md`).
+- The new-work program kept outside the app; no benchmark in CI (`docs/process/code.md`).
 
 ## Tests
 
@@ -122,7 +122,7 @@ The cameras write it in their maker notes, which the app would read itself from 
 2. A and ⇧A, with Compare and several, the commands and their tables.
 3. Scores: the scorer, the panel, the line over several, the face boxes, Compare's captions; the eyes' share and the sharpness scale tuned.
 4. ⇧Z's subjects.
-5. Help, `docs/features.md`, the guide's Photos page, the decisions in `docs/decisions/views.md`.
+5. Help, `docs/features.md`, the guide's Photos page, the decisions in `docs/behavior/views.md`.
 
 Each step ends with its scoped `scripts/ci.sh` run and a hand check in the built app; the full run at the end.
 

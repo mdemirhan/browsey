@@ -1,7 +1,7 @@
 # A free-space check before a paste
 
 Not started.
-Today a paste starts with no look at the room on the destination: the first "no space" error ends it, the rest is "Not started", and a partly copied folder is not put in place ("A full disk ends a paste" in [decisions/file-operations.md](../decisions/file-operations.md)).
+Today a paste starts with no look at the room on the destination: the first "no space" error ends it, the rest is "Not started", and a partly copied folder is not put in place ("A full disk ends a paste" in [behavior/file-operations.md](../behavior/file-operations.md)).
 Nothing is lost, but someone copying 40 GB to a stick with 30 GB free waits for 30 GB to be written before learning it can't fit.
 Finder says so before it starts.
 

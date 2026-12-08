@@ -44,7 +44,7 @@ Ruled out as where that memory is kept: the alias's bytes (the copy had them), i
   Moved together, the original is found anyway; moved alone, the place from the alias can only find another item.
 - If the owner wants the original whenever it is still there, `Links.original` would resolve the alias's data with `relativeTo: nil` first and use the system's lookup only when that finds nothing.
   The cost: an alias copied with its original leads to the original, not the copy.
-  That changes the decision "An alias also holds where its original is from the alias" in [decisions/file-operations.md](../decisions/file-operations.md).
+  That changes the decision "An alias also holds where its original is from the alias" in [behavior/file-operations.md](../behavior/file-operations.md).
   Left for the owner to decide; not built.
 
 ## How it was looked into

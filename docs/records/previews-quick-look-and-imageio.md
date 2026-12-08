@@ -237,7 +237,7 @@ enough), Quick Look's thumbnail at 640 px, and a Core Image RAW render at 2560 p
 
 ## What was built, measured in the app, 2026-11-29
 
-Every picture by ImageIO with the disk cache (`docs/decisions/views.md`, "Previews"), measured by `scripts/stalls.sh
+Every picture by ImageIO with the disk cache (`docs/behavior/views.md`, "Previews"), measured by `scripts/stalls.sh
 --views previews --runs 1 --cold` on 2,000 clones of eight 24 MP JPEGs (11 MB each, each clone its own inode) at
 64 pt in Rows (256 pixels), one run each, behind the test lock. "Relaunch" is the scenario's first entry, a new process
 after the launch into the folder; "return" is going back into it in the same run. The launch itself never told of all

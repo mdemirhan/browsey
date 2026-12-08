@@ -52,7 +52,7 @@ On the branch `claude/perf-phase1`.
 
 - **1. Previews: 12 at once, at the size shown** (built).
   The Icons view's store loads 12 at a time (the Previews view keeps 4 for its large pictures), asks 64 pixels for 32 pt icons, keeps 2,000 under 96 MB and lets them go when macOS says memory is short.
-  Since replaced (2026-11-28): 16 at a time, and a share of the Mac's memory (`docs/decisions/views.md`, `docs/records/preview-loads-and-cache/`).
+  Since replaced (2026-11-28): 16 at a time, and a share of the Mac's memory (`docs/behavior/views.md`, `docs/records/preview-loads-and-cache/`).
   Measured, first entry into `1000-files` with Quick Look's cache empty, median of three: all previews in **1.10 s instead of 1.70 s (−36%)**, the main thread unchanged.
 - **2. Name layout remembered** (built).
   The lines a name wraps into and its width are kept as its shortened form was, and all three keep 60,000 names (4,000 emptied the cache in any larger folder).
@@ -125,9 +125,9 @@ Left out of phase 2, after measuring:
 - `scripts/frame-times.sh` at the smallest sizes too, in a window as large as the screen.
 - Built: `scripts/stalls.sh` launches into each folder named, then goes in, scrolls, flicks, goes back in, Back, Forward, types a filter a key at a time and five keys faster than the app draws, in each view at its smallest size in a maximized window, and lists the main thread's blocks of 8 ms or more (the median of three runs) against a run made before.
   Its app writes them only when `BROWSEY_STALLS_LOG` names a file (`Sources/BrowseyFoundation/StallLog.swift`), in debug builds, and never takes the front.
-  Both are in "Speed is measured on demand, in the worst cases" (`docs/decisions/code.md`).
+  Both are in "Speed is measured on demand, in the worst cases" (`docs/process/code.md`).
 
 ## Decisions changed for this
 
 - "Nothing is read before it is needed" became "What the folder on screen needs is read for it, ahead of the scroll; nothing is read for what isn't shown" (`docs/decisions.md`).
-- "The frame times of scrolling are measured on demand" became "Speed is measured on demand, in the worst cases" (`docs/decisions/code.md`).
+- "The frame times of scrolling are measured on demand" became "Speed is measured on demand, in the worst cases" (`docs/process/code.md`).

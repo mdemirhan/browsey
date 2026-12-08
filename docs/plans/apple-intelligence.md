@@ -19,7 +19,7 @@ It holds:
   the "Use Apple Intelligence" switch in Settings → General;
   Help, `features.md` and `privacy.md`.
 - **Tests**: `DescribedSearchTests`, `DescriptionParserTests`, `DescribedSearchArgsTests`, `DescribedSearchJudgeTests`, `DescribedSearchSessionTests` (with a stand-in for the model) and `DescribedSearchModelTests` (the real model, with `BROWSEY_MODEL_TESTS=1`).
-- **The Rename sheet's preview listing every item** was carried with it, and has since landed on its own (2026-12-08, "The Rename sheet's preview lists every item" in [decisions/names-and-search.md](../decisions/names-and-search.md)): only the rest is parked.
+- **The Rename sheet's preview listing every item** was carried with it, and has since landed on its own (2026-12-08, "The Rename sheet's preview lists every item" in [behavior/names-and-search.md](../behavior/names-and-search.md)): only the rest is parked.
 
 The search-conditions plan takes the condition model and the per-item reads from it;
 what is about descriptions and the model stays parked.

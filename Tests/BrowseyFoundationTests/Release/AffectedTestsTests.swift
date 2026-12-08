@@ -71,7 +71,7 @@ import Testing
     ]
 
     @Test func docsRunNothing() throws {
-        #expect(try Self.affected(["docs/decisions/code.md", "README.md", "Sources/Browsey/main.swift"]).isEmpty)
+        #expect(try Self.affected(["docs/process/code.md", "README.md", "Sources/Browsey/main.swift"]).isEmpty)
     }
 
     // What every test is built with or loads, a module this doesn't know, or a file no test names: everything.

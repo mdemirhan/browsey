@@ -176,7 +176,7 @@ first visit, the cache's own doing.
   drawn as before.
 
 **Decided (the owner, 2026-12-08)**: neither. The strip stops at 128 points, where the Icons view's 256 pixels are
-already the screen's, and its pictures stay as they are ([views.md](../../decisions/views.md), "Up to 128 points, for
+already the screen's, and its pictures stay as they are ([views.md](../../behavior/views.md), "Up to 128 points, for
 now"). A larger strip is to be looked into and measured with care first; this record is where to start: Quick Look at
 the screen's pixels costs a large shoot's returns, and the Previews pipeline (above) its late frame, its memory a
 picture at its own steps (512 pixels for a 320-pixel place) and a step of the strip's size it doesn't have.

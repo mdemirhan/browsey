@@ -5,7 +5,7 @@ Each work package below stands on its own: do them one at a time, in the order g
 
 ## Rules for whoever does this work
 
-- Read `CLAUDE.md`, `docs/principles.md` and `docs/decisions.md` (with the files under `docs/decisions/`) first.
+- Read `CLAUDE.md`, `docs/principles.md` and `docs/decisions.md` (and `docs/behavior/` for how the app works) first.
   Where this file and `decisions.md` disagree, `decisions.md` wins, and the item goes back to the owner.
 - Never change, regenerate or delete a file in `Tests/Golden/`.
   Removing a hand-written test that a golden already covers is allowed;

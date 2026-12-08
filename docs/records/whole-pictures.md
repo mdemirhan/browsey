@@ -1,6 +1,6 @@
 # Pictures made whole at their own pixels
 
-What was measured on 2026-12-04 to decide when the viewer makes a picture whole at its own pixels rather than the part shown, and with what memory: the decision is in [decisions/views.md](../decisions/views.md) ("Pictures are made off the main thread at the screen's size"), the rules in `PictureWholeRules`.
+What was measured on 2026-12-04 to decide when the viewer makes a picture whole at its own pixels rather than the part shown, and with what memory: the decision is in [behavior/views.md](../behavior/views.md) ("Pictures are made off the main thread at the screen's size"), the rules in `PictureWholeRules`.
 
 Measured on an M4 Max with 128 GB, the files already in memory (no disk reads in the times), each way of making a picture in a process of its own, three runs, the middle time and the highest peak memory footprint less the process's own 7 MB.
 The picture at the screen's size is for the built-in display, 3456 by 2234 pixels; the area at 100% is a pane of 3000 by 2000 pixels with a quarter more on each side, 4500 by 3000.

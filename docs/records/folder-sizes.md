@@ -4,7 +4,7 @@ The plan, now built, for how Browsey measures folders: what asks for a measureme
 Today's behavior grew one fix at a time;
 this puts it in one place, says where it falls short, and proposes one set of rules.
 The owner answered its questions on 2026-11-16 and 2026-11-17 ("Decisions" below);
-the standing rules are in [decisions/file-operations.md](../decisions/file-operations.md).
+the standing rules are in [behavior/file-operations.md](../behavior/file-operations.md).
 It is kept here for the record.
 
 What is said of today was read in the code and, where marked *(tried)*, seen in a debug build driven by a scratch scenario on the owner's home folder.

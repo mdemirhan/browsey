@@ -1,18 +1,18 @@
 # Search conditions
 
-Planned and built (2026-11-24), then built again as words typed in the search before it was released: what was decided is "A search's conditions are typed in its text" in [names-and-search.md](../decisions/names-and-search.md).
+Planned and built (2026-11-24), then built again as words typed in the search before it was released: what was decided is "A search's conditions are typed in its text" in [names-and-search.md](../behavior/names-and-search.md).
 The + in the results bar, the chips and their editors this plan describes were replaced by it;
 the walk and the condition model stand.
 Picture Size and Date Taken, which this plan lists, were taken out before release (2026-11-25, the same entry says why).
 A search can have **conditions** (kind, size, dates, tags, attributes, folders left out) beside the text typed.
 The mocks the owner agreed to are on the design canvas "Browsey search conditions" (https://claude.ai/artifact/8P6aB3jDuBnPG8ip4VunaS, private to the owner).
 
-It is built on the search's own walk of the disk (done, 2026-11-24: "Search walks the disk itself" in [names-and-search.md](../decisions/names-and-search.md)).
+It is built on the search's own walk of the disk (done, 2026-11-24: "Search walks the disk itself" in [names-and-search.md](../behavior/names-and-search.md)).
 The walk reads a folder's entries with `readdir`, and an item's flag only once it matched, so a condition on what the entries don't hold (size, dates, tags, attributes) is a read of each item the text and the other conditions kept.
 
 ## As built (2026-11-24)
 
-What shipped, where this plan and what follows it differ: the decisions are "A search's conditions are typed in its text", "How a search's words combine, and what they say" and "Plain Text search finds what the filters find, word by word" in [names-and-search.md](../decisions/names-and-search.md).
+What shipped, where this plan and what follows it differ: the decisions are "A search's conditions are typed in its text", "How a search's words combine, and what they say" and "Plain Text search finds what the filters find, word by word" in [names-and-search.md](../behavior/names-and-search.md).
 
 - **Words in the toolbar's field**, tinted as typed (`SearchQuery`, `SearchQueryTint`).
   The list under the toolbar (`SearchFieldDropdown`, `SearchSuggestionsView`) offers a condition's values, every word in an empty field or after a condition, and Syntax Help;

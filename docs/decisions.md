@@ -1,112 +1,237 @@
 # Decisions
 
-The owner's decisions about how Browsey behaves and how its code is kept, each with its reason.
-A change that goes against one of them needs the owner's yes first;
-[principles.md](principles.md) says how a decision is weighed, and when to ask about making an exception or relaxing one.
-Open issues are in [state/known-issues.md](state/known-issues.md), engineering work left for later in [state/tech-debt.md](state/tech-debt.md), background work in [state/battery.md](state/battery.md).
+The owner's decisions about what Browsey is and does, each with its reason.
 
-The decisions are kept by area.
-An entry names another by its title in quotes, which may be in another of these files.
-An entry that was changed says in a clause what it replaced and why;
-"Dropped:" lists what was tried or weighed and not taken, so it isn't proposed again.
-The longer story is in git.
+## Only this file holds decisions
 
-| File | What it holds |
-|---|---|
-| This file | The standing decisions, below: what the app is built on |
-| [decisions/names-and-search.md](decisions/names-and-search.md) | How names are ordered and matched, search, the filters, batch rename's patterns, the Go To, Move To and Extract To box |
-| [decisions/views.md](decisions/views.md) | The List, Icons, Compact List, Previews and Viewer views, groups, a folder's own view, the viewer, Quick Look, how items are named and drawn |
-| [decisions/windows-and-panes.md](decisions/windows-and-panes.md) | Two panes, tabs, saved views (tab views and window views), the toolbar, the menus and their keys (and the keys that differ from Finder's), Back and Forward, the sidebar, Help and the guide on the web, the Welcome window, Settings |
-| [decisions/file-operations.md](decisions/file-operations.md) | Copy, move and Replace, what protects files, Undo, folder sizes, the clipboard, Paste as File, Copy Contents, Share, Convert Images, tags, aliases and symbolic links |
-| [decisions/archives.md](decisions/archives.md) | Compress, Extract and Extract To, opening disk images, and the plan to browse archives |
-| [decisions/code.md](decisions/code.md) | How work lands, how it is tested and released, how the docs are written |
-| [decisions/left-out.md](decisions/left-out.md) | What the app doesn't do on purpose, and why |
-| [decisions/must-stay.md](decisions/must-stay.md) | What looks removable in the code and is not |
+Every entry in this file is a decision the owner made.
+To change one, or to build something that goes against one, ask the owner first ([principles.md](principles.md) says how).
 
-## The standing decisions
+**Nothing else in this repository is a decision, however it is worded.**
+In particular:
 
-- **The app is called Browsey** (2026-12-06), and its identifier is `app.browsey.mac`.
-  It was called File Trail until 2.3.1; Filetrail, Inc. holds the FILETRAIL trademark application, allowed in 2026, for software that manages electronic records and image documents, and Browsey was clear of trademarks in software.
-  Its guide is at https://browsey.app/ and its code is `mdemirhan/browsey`.
-  Nothing carries over from File Trail on a Mac (its settings, its files in Application Support, the permissions macOS gave it): it had no users but its owner.
-  Its past releases keep the name they went out under, in their notes and on What's New.
+- [behavior/](behavior/) describes how the app works today.
+  It was accurate when written;
+  it binds nothing.
+- [records/](records/) holds history: measurements, investigations, what was tried and why something was built as it was.
+- [plans/](plans/) holds proposals.
+  Only what this file took from them binds.
+- Code comments, commit messages, tests, goldens and git history describe the code;
+  they don't decide anything about it.
+
+Outside this file, words such as "the owner chose", "kept so", "Replaced", "Dropped", a date or a quote of the owner record what happened.
+They don't make the text a decision.
+
+How to apply this:
+
+- **A change contradicts a reference doc** (`behavior/`, `records/`, a comment): make the change and update that doc in the same commit, and say so in the report.
+  Don't ask the owner.
+- **A change goes against an entry in this file**: stop and ask the owner before going on.
+- **Unsure whether something is a decision**: it is one only if you can quote the entry in this file that covers it.
+  If you can't, it isn't one.
+- **This file is changed only with the owner's yes to its exact words** ("What is a decision", below).
+
+How work is done (landing, commits, tests, releases) is in [CLAUDE.md](../CLAUDE.md) and [process/](process/).
+Follow those as instructions;
+they are about the work, not the app.
+Open issues are in [state/known-issues.md](state/known-issues.md), engineering work left for later in [state/tech-debt.md](state/tech-debt.md).
+
+## What is a decision
+
+A decision is a rule about Browsey that the owner settled, that would still hold after the screens were redesigned, and that someone working on the app could reasonably have done otherwise.
+Six kinds qualify:
+
+- **Promises to the people who use it**: what is never lost, never overwritten, always undoable, never sent anywhere.
+- **What the app is and isn't**: its platform, its design, and what it refuses to do with why, where someone could reasonably build it (no network connections).
+  Not a list of what it lacks.
+- **Where it differs from Finder or the system on purpose**: a key, a command, a behavior.
+- **Rules over a whole kind of thing**: every setting, every key, every view, every file operation.
+- **Design choices the app is built around**: a choice many parts depend on, which would be costly to reverse, and which someone could reasonably have made otherwise (one write at a time; paths compared byte for byte; search walks the disk live, with no index).
+  Write the choice and what it buys, not its types or mechanics.
+- **Trade-offs accepted on purpose**: where the app takes "good enough" over complete, to save cost or keep the ordinary case fast, so no one "fixes" it unasked (folder sizes are best effort and not kept live).
+
+Write it so:
+
+- **The promise, not the mechanism.**
+  "A Replace never leaves the person with neither item", not how the code stages it.
+  If an entry names how something is done, write what it guarantees instead;
+  the how goes in a code comment or `behavior/`.
+- **Its reach, not its layer.**
+  A choice inside the code is a decision when reversing it would change much of the app;
+  one that changes a single place (a cache size, a thread count, which API is used) is implementation: a code comment, or `records/`.
+- **The general rule, not the instance.**
+  If it is true of one feature only, it is behavior.
+  Look for the rule behind it ("nothing moves rows under the pointer by itself", not "the tree's options are off at first").
+- **One to three lines: the rule and why.**
+  No sizes, timings, counts, measurements, type names or file names, unless the number is the rule itself (the minimum macOS).
+  A changed entry says in a clause what it replaced and why.
+
+None of these is a decision, even when the owner said it:
+
+- **Go-aheads**: approving a mock, a layout or a proposal ("two columns is fine", "yes, do it").
+- **One feature's specifics**: its look, wording, placement or default.
+- **Per-setting scope**: whether one setting is the pane's or the app's.
+  The owner is still asked each time ([principles.md](principles.md));
+  the answer goes in `behavior/`.
+- **Numbers**: a limit, a size, a timing.
+- **Results of work**: a fix confirmed, a measurement, an optimization left ([state/tech-debt.md](state/tech-debt.md)), a fault left ([state/known-issues.md](state/known-issues.md)).
+- **The state of the app**: a feature not built yet, or built and taken out.
+  "Not yet" is not a rule, and doing it later needs no decision reversed.
+- **One feature's rule widened by an agent**: until the owner says yes to the wider rule, the feature's behavior stays in `behavior/`.
+
+Three questions before proposing an entry: would it still be true after a redesign of the screens;
+would someone reasonably do otherwise;
+does it reach beyond one place, or is it a trade-off someone would otherwise "fix"?
+A no to any of them, or doubt, and it isn't a decision.
+
+**Nothing is added to, changed in or removed from this file without the owner's yes to its exact words.**
+Propose the entry, with which kind of decision it is and why it passes, at the end of the piece of work, with the other open questions.
+Without that yes, what was built goes in `behavior/`, and the proposal is listed in the report.
+
+## What the app is
+
+- **The app is called Browsey**, and its identifier is `app.browsey.mac`.
+  It was called File Trail until 2.3.1;
+  Filetrail, Inc. holds the FILETRAIL trademark for software of this kind, and Browsey was clear.
+  Nothing carries over from File Trail on a Mac, as it had no users but its owner.
 - **The minimum macOS is 26.**
   There are no fallbacks for macOS 14 or 15, and the Liquid Glass look is the only one built.
-- **The system's look, not the earlier app's.**
-  Matching the earlier app pixel for pixel is not a goal.
-  Tabs and toolbars use Liquid Glass.
-  Commands use SF Symbols, Finder's where Finder has the command.
-  Sheets, the Info panel and Settings use the system's checkboxes, pop-up buttons, switches, number fields and tables.
-- **Controls in the content are rounded rectangles;
-  capsules are the toolbar's** (2026-11-15).
-  On macOS 26 the system draws a control's shape by its size: small and regular are rounded rectangles, large and extra large capsules.
-  Segmented controls, buttons, pop-ups and fields in the panes' bars and in sheets are the regular size, 24 pt, so a row of them shares one shape and one height: the search scopes, the Rename sheet's modes and the paste review's "For all conflicts" are regular segmented controls, the results filter's Fuzzy/Contains chip has the small radius inside the field's corners, and the search bar's Done and Stop and the Trash bar's Empty are 24 pt. The selected segment keeps the accent.
-  The toolbar's groups and search field stay capsules, as Finder's are.
-  Replaced large segmented controls, capsules beside rounded fields.
-- **What the folder on screen needs is read for it, ahead of the scroll; nothing is read for what isn't shown** (the owner, 2026-11-27).
-  The aim is that the app doesn't work in the background for nothing, not that scrolling waits.
-  While a folder or search results are on screen, what their view shows as it is scrolled may be read and prepared ahead, off the main thread and at low priority: the details the view shows (dates, sizes, tags, Date Last Opened), previews, icons and the layout of names, for the whole folder or for the screens around the one shown.
-  Reading ahead stops when the folder is left, or its tab or window is hidden, and what was read is kept only while it may be shown again.
-  Nothing is read for a folder not shown, and nothing keeps running in the background with no window showing it.
-  A field the view doesn't show (a column hidden, an order or groups not chosen) is still read only once something asks for it: an order or groups by it read it for every item, only while chosen, and only the one field.
-  What the folder read gives with each item (a file's size, its dates and permissions) is kept, in every view, whatever the order (the owner, 2026-11-21).
-  Search results order and group by name, folder and category from what the search gives, and by any other field through a read of that field, the kind the system calls each result among them (2026-11-30; kind was told from the extension before, an order of extensions the Kind column didn't show).
-  Replaced "Nothing is read before it is needed" (the owner, 2026-11-20), which read details only for the rows on screen and nothing ahead "in case it is asked for".
-  It was there to keep the app from needless background work; the details and previews of a folder being looked at are needed as it is scrolled, and reading them only as rows came on screen left the rows waiting for them (`docs/plans/performance.md`).
-- **Font sizes and row heights are the app's own, not Finder's**: sidebar 14 pt, icon labels 13, list 14, path bar 12.
-  There is no choice of them (the owner, 2026-12-03): Settings → Browsing → Sizes, Default or Match Finder (Finder's View Options' text and icon sizes, and the folder tree at the sidebar size of System Settings → Appearance), is gone.
-  It changed a few points for what it cost: every size was kept twice, once for each choice, in the panes, folder views, tab views and the state file.
-  A size set while Match Finder was on is not kept.
-  From Finder the app takes the Favorites and Locations icons as system symbols, the Locations icon color, the unfocused selected fill and the toolbar's sizes.
-  Favorites icons use the accent.
-  The search field keeps its own 200 pt width rather than Finder's, and widens to 380 pt while it has the keyboard, so a long search shows as it is typed (the owner, 2026-11-24; replaced 200 pt always).
-  It widens and narrows in one step, not eased, so the items the system moves to and from the » menu go and come back at once (the owner, 2026-11-24).
-  In a full toolbar it grows as the system lays it out, taking the items after it first.
-  Dropped: growing to the left first, which needs a layout of the app's own: lowering the visibility priority of the items before the field didn't change the system's order.
-- **The accent is the system's unless one is chosen** (2026-11-21).
-  By default the app uses the accent chosen in System Settings, and follows it when it changes;
-  with Multicolor chosen there, that is blue.
-  Settings → General's swatches and a custom color set an accent of the app's own instead;
-  the first swatch, System, filled with the system's accent and marked with a gear, goes back to it.
-  Replaced a blue of the app's own, which ignored the accent the person had chosen.
-  A color saved before stays as it was, as a saved Blue can't be told from one picked.
-  Tests and scripted runs (`--automation`, `--snapshot`) paint System as the app's blue, so they look the same on every Mac.
-  - **Folder icons follow the system's accent too, whatever accent the app uses** (2026-11-21), as macOS draws them in it.
-    Half a second after System Settings' colors change, the icons drawn in it (plain folders, the home folder's special folders, anything drawn from its own path) are drawn again, the plain folders first so most rows go straight to the new color;
-    a folder with a tag, a document's and an app's icon are kept. Before, a plain folder drawn before the change kept the old color until the next launch, beside folders drawn after it in the new one.
-- **Dates, times, sizes and counts follow the Mac's region** (2026-11-21), as Finder's do: a UK or German Mac gets its own date order, 24-hour time, decimal mark and digit grouping, read once at launch (`FormatLocale.current`, which is `Locale.current`).
-  The app's words stay English, month names too.
-  What a machine reads (file names the app writes, JSON, logs, `AppClock`) stays fixed, and test processes and the README screenshots format as en_US so their text is the same on any Mac.
-  Replaced formats tied to the app's language, which gave an English-speaking UK user US dates.
-- **Dark mode uses Finder's colors.**
-  The content's background is the system's content material, so it takes the desktop's tint as Finder's does.
-  The path bar is 3.3% white lighter and the sidebar's gray selection is 13.5% white, both measured from Finder.
-  Light mode is unchanged.
-- **Glass goes on brief surfaces only.**
-  Toasts, the progress card and plain alerts (a title, a message and buttons) are glass, and keep their edge and shadow so they read over a white pane.
-  Go To and Move To, the paste review, the Rename sheet, the path bar's suggestion list, and alerts with a list or a field stay opaque, as the system's own sheet is: glass behind lists and fields lets colorful content smear behind the text.
-- **The Info panel is a plain split item**, not the system's inspector item.
-  The toolbar lays its material over plain items only;
-  as an inspector the panel's own color showed through the toolbar in dark mode.
-- **File Copy, Cut and Paste go through the system's clipboard, and the app keeps its own beside it** (the owner, 2026-12-08; [records/system-clipboard.md](records/system-clipboard.md)).
-  The app's own, the one the toolbar's clipboard button lists, keeps what the system's can't: each item's mark of copy or cut, gathering from several folders, its items followed as they are moved and renamed ("Each item on the clipboard keeps what it was put there for"), and Put Back.
-  What is done to put files on it is written on the system's clipboard as Finder writes a copy, so other apps paste it; files another app copied take its place as copies; text or a picture copied anywhere leaves it as it is.
-  The button always shows what ⌘V pastes. How the two are kept in step is "The system's clipboard keeps in step with the app's" in [decisions/file-operations.md](decisions/file-operations.md).
-  Replaced the app's own clipboard alone, "not the system's" (kept on 2026-11-21 with no bridge): files couldn't be copied or pasted between Browsey and other apps, the friction reviews of the app named most.
-  Copy Path puts text on the system's clipboard, and Copy Contents a file's image or text.
-- **What moves is followed by what is known, never by a guess** (the owner, 2026-11-22).
-  What Browsey itself renames or moves is followed everywhere, on every disk, by what the write says of where each item went: tabs and panes, their Back and Forward, the folders' views, the clipboard's list, the selection, search results, and the file a viewer shows.
-  What another app renames or moves is followed only where the disk itself tells which file is which: APFS and Mac OS Extended keep an id for each file, and the system finds the file by it.
-  A disk that keeps none (exFAT, FAT32) is not followed, and it is never worth building: nothing is paired up from names, sizes or dates, and the file numbers macOS makes up for such disks are not relied on.
-  There, what went is said to be no longer there, not deleted, as which it is isn't known.
-  Anything new that keeps to a file or a folder across a rename follows this.
-- **VoiceOver is not a supported target.**
-  Don't add accessibility work;
-  the VoiceOver-only code is gone.
-  Kept on 2026-11-21.
-  Accessibility identifiers stay, as the tests press things through them (see must-stay.md).
-- **There is no import or upgrade path from the earlier app.**
-  The earliest release of this app is v0.8.0, then called File Trail, and its bundle id was `com.filetrail.native`.
-  Nothing reads files only the earlier app wrote.
-- **A window holds at most 25 tabs.**
-  What happens at the limit is in "A tab dropped into a window that already has 25 goes back out".
+- **The system's look and Finder's ways come first.**
+  The app uses the system's controls and symbols, Liquid Glass where a surface is brief, and Finder's commands, keys and order of things;
+  where it differs on purpose, this file says so.
+  What Finder doesn't have sits beside what it is most like.
+- **The Viewer is a view of the folder like the others, and shows the selection**, so no list sits hidden under it and every command acts on what is selected.
+- **Kind is what the system calls an item;
+  Category is the app's own broad groups**, so the two never say different things under one name.
+- **The accent is the system's unless one is chosen in Settings**, as ignoring the accent the person chose was wrong.
+- **Dates, times, sizes and counts follow the Mac's region;
+  the app's words stay English.**
+- **VoiceOver is not a target the app is tested with, but what AppKit gives for free is kept, and cheap fixes are taken** (2026-12-08).
+  Replaced "Don't add accessibility work", which ruled out fixes that cost next to nothing in an app now public.
+- **Only what macOS ships**: no bundled libraries and no helper programs, so the app is what Apple's frameworks make it (archives through the system's libarchive, pictures through ImageIO and Quick Look).
+
+## The design the app is built around
+
+- **One file operation runs at a time, for the whole app**, so Undo's history is in the order things happened and no two operations act on the same items;
+  no paste review starts while a write runs, as a review describes the disk as its paste will find it.
+- **Every write is journalled before it starts**, so a crash part way is finished or undone at the next start and an item is never left under a hidden name with nothing to tell of it.
+- **Paths are compared byte for byte, as the disk spells them, and never read back from a URL**: a disk can keep two names that look the same, and a URL respells an accent ([the comment on `DiskPath`](../Sources/BrowseyFoundation/DiskPath.swift); `scripts/ci.sh` checks it).
+- **Work in the background is for what the person is doing or is about to do.**
+  Preparing ahead of them is welcome (the screens around the one shown, the next picture in the Viewer);
+  work that serves no window on screen, or prepares far more than is likely to be used, is not, so the Mac isn't kept busy for little gain.
+- **What moves is followed by what is known, never by a guess.**
+  What Browsey renames or moves is followed everywhere by what the write says;
+  what another app moves is followed only where the disk keeps an id for each file (APFS, Mac OS Extended).
+  On disks that keep none (exFAT, FAT32) nothing is paired up from names, sizes or dates, and that is never worth building.
+- **File Copy, Cut and Paste go through the system's clipboard, and the app keeps its own beside it** (2026-12-08).
+  Three promises: files copied in any app paste in any other;
+  the clipboard button shows what ⌘V pastes;
+  copying text or a picture never takes files off the clipboard.
+  Replaced the app's own clipboard alone, which couldn't copy or paste files between Browsey and other apps.
+- **The app never writes into people's folders for its own bookkeeping**: folder views and previews are kept in the app's own folders, so they work on disks and shares that can't be written, and leave nothing behind.
+- **Search walks the disk itself, live**: nothing is indexed, bundled or started for it, and nothing opens a file to read what is in it.
+- **A pane owns how it shows things** (its view, order, sizes, columns and search results' view);
+  the one set last in any pane is where a new pane with nothing to copy starts, and a pane opened from another takes that pane's.
+
+## Promises about files and privacy
+
+- **A move to another disk deletes the original only once the copy is written out to that disk**, so a crash or a power cut part way leaves files in both places and loses none.
+- **A Replace never leaves the person with neither item**, whatever fails, stops or crashes.
+- **Nothing is deleted for good where the Trash would have kept it**: only on a disk with no Trash, and only after asking;
+  never on the startup disk, nor for a Trash failure that isn't explained, as such a failure may pass.
+- **A folder moved to another disk goes whole or not at all;
+  a plain copy goes on and names its failures**, as a folder left half on each disk is harder to follow and to undo.
+- **Undo and Redo never lose or replace an item, and say why any item was left as it was** (2026-12-08).
+- **Whatever the app does to files, their tags and permissions included, goes into the Undo history;
+  what can't be undone stays there, marked, and what was done before it can still be undone.**
+  Emptying the history made an ordinary move to a USB stick cost every earlier Undo.
+- **Edits not saved are never discarded without asking.**
+- **What comes out of an archive can do no more than the archive's own file could**: it gets the archive's quarantine, loses setuid bits, and names reaching outside the folder are left out.
+- **A file operation carries a picture's sidecars from any view that folds them, and a sidecar two pictures share is never lost** (2026-12-08).
+  Only the preview views and the Viewer fold sidecars, each by its own choice;
+  the List, Icons and Compact List show them as files and carry none.
+  Where a RAW and its JPEG share one, each picture that goes takes a copy, and the one left keeps it.
+- **Stop means stop**: work that was stopped is never started again by itself.
+- **The app makes no network connections of its own.**
+  So the guide is on the web, opened in the browser, while the app keeps the reference of its commands and keys;
+  and there is no update mechanism: people learn of a new version only by installing it, and the first launch of a new minor or major version says once what is new in it.
+- **Nothing read from an encrypted disk is kept on another disk** (2026-12-08), as it would stay readable there after the encrypted disk is ejected.
+- **The log's lines are private in the unified log**, as they hold paths in the home folder and the unified log can leave the Mac in a sysdiagnose.
+- **A file written by a 3.x release is read by every later 3.x release;
+  only a new major version may stop reading an older format** (2026-12-08).
+  What 3.1.0 writes is read until 4.0;
+  formats from before 3.1.0 are not read, as they were only ever on the owner's Mac.
+- **The app's own files never lose what they hold**: what an older build doesn't know is written back as it was read, a file that can't be read is set aside rather than written over, and a name once retired is never used again.
+
+## Trade-offs accepted
+
+- **Folder sizes are best effort, measured when asked, and not kept live by watching for changes**: what can't be measured is left out and the rest shown, and a size changed outside the app stays as measured until measured again.
+  Watching every folder under a measured one would cost far more than a size now and then out of date.
+- **Search results change only where Browsey's own write touched them, and nothing watches the folders searched**: a search of Home or the disk would see every change on the Mac.
+- **There is no guard against an archive made to fill the disk**: an extract that fills it fails and takes back what it wrote, and a cap would refuse real archives to stop a case no one meets by chance.
+
+## Rules over every key, list and menu
+
+- **Names sort one way everywhere**: in the user's language, ignoring case and accents, with numbers in order, and names the language holds equal in a fixed order.
+- **Accents and case match one way everywhere a name is matched against what is typed**: a plain letter finds the letter with or without an accent, a letter typed with its accent finds only that letter, however the disk stores it.
+- **Letters typed in a list filter it;
+  no command outside the Viewer takes a key without ⌘, ⌃ or ⌥**, so typing a name never runs a command.
+- **A search's conditions are words typed in its text** (`kind:pdf`, `size:>10mb`, `tag:red`), and the text is the one place a condition is added and changed.
+- **The menus keep Finder's order and groups, and fit a laptop's screen with no scrolling;
+  the command palette lists every command.**
+
+## Where the app differs from Finder
+
+- **Each item on the clipboard keeps what it was put there for, copy or cut, and the clipboard can be added to** (Add to Copied Items, Add to Cut Items);
+  ⌘V copies the copied ones and moves the cut ones in one paste, and ⌥⌘V moves them all, as Finder's key does.
+- **An alias whose original is in the Trash leads to it there**, where Finder says its original can't be found, as it is still there to be put back.
+- The keys, below.
+
+## The keys that differ from Finder's
+
+Each for the reason beside it;
+every other key Finder has means here what it means there.
+
+| Key | In Finder | In Browsey | Why |
+|---|---|---|---|
+| ⌘K | Connect to Server | Go To | The app has no Connect to Server. |
+| ⌘E | Eject | Edit in Text Editor | The owner's choice. Eject has no default key. |
+| Space | Quick Look | Open in Viewer | The viewer shows a file with the keyboard, in the Viewer view. Quick Look keeps ⌘Y, and Settings can give it Space back. |
+| ⌘R | Show Original | Refresh | Show Original has no default key. |
+| ⌘3 | as Columns | as Compact List | There is no column view; ⌘4 is Preview Grid, as Finder's is Gallery, and the Viewer is ⌘6, the next key after the five views. |
+| ⇧⌘C | Go ▸ Computer | Copy Contents | It pairs with Paste as File's ⇧⌘V, and pressed out of habit only replaces the clipboard. |
+| ⇧⌘P | Show Preview | Command Palette | Sublime Text's and VS Code's key; the app has no preview column. |
+| ⇧⌘T | Show Tab Bar | Reopen Closed Tab | Safari's key; the tab bar shows whenever there are tabs. |
+| ⇧⌘F | Recents | Show Filters | The filter bar is shown and hidden far more often than the last results are brought back, and the key sits with ⌘F and ⌥⌘F; Show Last Search Results has no key until one is set. |
+| ⇧⌘R | AirDrop | Use as Tree Root | No reason recorded: the owner's to give. |
+| ⌥⌘T | Hide Toolbar | Open in Terminal | The app has no Hide Toolbar. |
+| ⌥⌘F | Go to the search field | Advanced Search… | ⌘F already goes to the field, results or none; the box is the field made larger. |
+| ⌥⌘W | Close All (Close Other Tabs in a window of tabs) | Close Tab | ⌘W closes the pane first. |
+| ⌥⌘⌫ | Delete Immediately, anywhere | Delete Immediately, in the Trash only, always asking Finder's question first | Outside the Trash the key does nothing, whichever way it arrives, so a slip can't delete for good. |
+| ⌃⌘0–⌃⌘7, ⌃⌥⌘1–⌃⌥⌘7 | Group By and Sort By, a field each | Nothing to begin with | The owner's choice: too many keys to remember; Settings → Shortcuts gives them to whoever wants them. |
+| ← → in the Viewer | In Quick Look, the previous and next item | Select the previous and next item, for every kind of file and folders too; ⇧← ⇧→ extend the selection; ⌥← ⌥→ move the file sideways (a movie's five seconds, a picture or a PDF page wider than the pane) | The Viewer's own design, not held to Quick Look's choices. |
+| ⌘A in the Viewer | In Gallery view, every item | What is in front: inside the one item shown (its text, the text Live Text found, or the whole picture as Select Area's area); every item with two or more shown, or none | The Viewer's own design, not held to Quick Look's choices. |
+| Z, J, H, E, I, C, L, R, ⇧R, A, ⇧A, Q in the Viewer | Type to select | The picture's tools: the last zoom or fit, embedded JPEG or RAW, histogram, exposure warnings, info, Compare, Sync Pictures, rotate right and left, the focus point and the zoom to it, Scores | The Viewer's own design, not held to Quick Look's choices. |
+
+A new key that differs from Finder's is added to this table, with why.
+
+## Open questions
+
+Not decided yet;
+until they are, the app stays as it is.
+
+- **Browsing archives as read-only folders** in place of extracting them on open: the three questions in [plans/archives.md](plans/archives.md) ("Decisions open").
+- **Sidecars on the system's clipboard**: Cut writes a shared sidecar (to be copied) on the system's clipboard with its pictures, so Finder's ⌘V copies it, but Finder's ⌥⌘V would then move it from its RAW.
+  Leaving such sidecars off the system's clipboard, as a drag out does, would keep Finder's ⌥⌘V from taking one from its RAW but leave it out of Finder's ⌘V.
+- **The two keys with no reason recorded**, ⇧⌘R and ⌥⌘T, in the table above.
+
+## How the work is done
+
+The owner's rules for the work, each in full, with why, in [process/code.md](process/code.md) and [process/releases.md](process/releases.md):
+
+- Nothing is committed to `main` until the owner says so;
+  work lands by fast-forward or rebase, with no merge commits and no pull requests, and nothing is pushed unless the owner asks.
+- A release goes one minor version up unless the owner asks otherwise, and is published only with the owner's explicit yes;
+  its notes are written for the people who use the app.
+- Goldens are expected results kept by hand, never regenerated from the code's output.
+- Speed is measured on demand, never by a release or CI.

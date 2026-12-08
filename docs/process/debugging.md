@@ -71,7 +71,7 @@ Eight causes found so far, worth a look first:
   Eight threads spawning `/bin/sleep` in a loop brought it back 11 times in 5,000 writes, and never without them;
   a `dup` held open shows it every time.
   Tests write a fork with `setxattr` (`NativeTestFiles.write`), which has put it in the file when it returns.
-  The copy that once reported success with no fork on a full disk (`docs/decisions/file-operations.md`) was probably this too: its source's fork was written the same way, beside tests that mount disk images, and measured only after the copy.
+  The copy that once reported success with no fork on a full disk (`docs/behavior/file-operations.md`) was probably this too: its source's fork was written the same way, beside tests that mount disk images, and measured only after the copy.
 - **A macOS update that changes when AppKit tells the app something.**
   From macOS 27.2.1 (installed here on 2026-11-23), a drag tells its source it has ended through the main dispatch queue, where before it told it within the turn of the run loop that took the button-up.
   The drag test, which ends a real drag with a button-up it posts and spins the main run loop of its own while it waits, did so from inside the main queue's work, which a nested run doesn't serve: the drag ended at once but was told only when the test gave up 5 s later, and a test beside it waiting on the main thread timed out with it (`FileDragTests`, `DirectoryServiceStallTests`, 2026-11-24).

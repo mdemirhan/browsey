@@ -20,7 +20,7 @@ That leaves some folders different from Finder:
 
 Files copied in Finder or another app are taken in only where macOS lets Browsey read the clipboard without asking, as macOS 27.2.1 does.
 On a macOS that asks first, or where Browsey isn't allowed, they are left as copied text is: Browsey's list stays and ⌘V pastes it, and Browsey's own copies still go out to other apps.
-Showing such files on the clipboard button before they are read, and reading them only on Paste, the Adds or the list, waits until such a macOS can be tried ("The system's clipboard keeps in step with the app's" in [decisions/file-operations.md](../decisions/file-operations.md)).
+Showing such files on the clipboard button before they are read, and reading them only on Paste, the Adds or the list, waits until such a macOS can be tried ("The system's clipboard keeps in step with the app's" in [behavior/file-operations.md](../behavior/file-operations.md)).
 
 On such a macOS, Paste as File's menus could bring its question with nothing done in Browsey that reads the clipboard.
 When a picture was copied with text beside it (a browser's Copy Image, a copy from a document), the text is read to tell which of the two ⇧⌘V would write, and so how the menus name it, the first time after the copy that each tab works out which commands can run: its toolbar, its menu bar and its keys do so whenever its window changes, not only when a menu opens.
@@ -231,3 +231,33 @@ a listing shouldn't, as that would be one small read per file on a slow USB stic
   only headings are.
 - **The colors come from the app's own lexer**, which knows keywords, strings, comments and numbers, not the grammar: a regular expression in JavaScript or a here-document in a shell script is colored as the code around it.
   It reads a line at a time, so a reST section's title isn't colored, only the line under it, and Typst's code in brackets over several lines is told only by the brackets, not by its statements.
+
+## Search
+
+- A search of the home folder without subfolders, by tag, date opened, alias or emptiness, reads Desktop, Documents and Downloads themselves, and macOS may ask for permission: not reading them would leave a tagged Documents folder unfound.
+- A search thread waiting on a server that stopped answering waits until it answers.
+- A click on a result within 0.15 s of a key lands on the row under the pointer once the results have narrowed, which is what leaving the field does.
+
+## Windows
+
+- A folder opened with the app at launch is added as a tab to a restored window even when the window already has 25 tabs.
+
+## Convert Images
+
+- A PNG cut short and made smaller comes out blank.
+  ImageIO says such a file is whole, so only a full decode before each resize would tell it (about 130 ms a 45 MP JPEG, a second a PNG), for a file no one meets but by a copy cut off;
+  the original stays, and one written at its own size from nothing is refused.
+
+## The Viewer
+
+- A face Vision missed in one picture puts ⇧Z one person off the others from there on, which another ⇧Z mends.
+- A legacy text file in a single-byte encoding other than the one guessed (Cyrillic, Greek, Central European) shows its letters wrong instead of in Quick Look.
+- Not built yet: cameras macOS's RAW decoder doesn't know (LibRaw waits);
+  selecting an area of a PDF or of a movie's frame;
+  QR codes and barcodes in Live Text, which VisionKit on macOS doesn't return.
+
+## Renaming items on several disks
+
+- A rename of several items (the Rename sheet) works on one disk at a time: items on more than one disk, which only search results across disks give, are refused with "Rename them one disk at a time."
+  The journal records one disk for a rename, which after a crash tells an item whose disk is away from one that is done with;
+  this goes once the journal keeps a disk for each item ([behavior/file-operations.md](../behavior/file-operations.md), "A rename of several items is of one disk").

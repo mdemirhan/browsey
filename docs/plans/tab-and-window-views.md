@@ -3,15 +3,15 @@
 The plan for saved views of a tab and of a window, beside the folder's view Browsey already has.
 Workspaces are removed and rebuilt as window views.
 The design was worked out with the owner on 2026-11-21, with a mock of the menus, the sheets and the Views window;
-the decisions below are written into [decisions/windows-and-panes.md](../decisions/windows-and-panes.md) and [decisions/views.md](../decisions/views.md) in phase 0.
+the decisions below are written into [behavior/windows-and-panes.md](../behavior/windows-and-panes.md) and [behavior/views.md](../behavior/views.md) in phase 0.
 
 ## Status (2026-11-21)
 
-Since: the Folder Views choice of each pane and the override it left were removed on 2026-11-23 ("A tab view leaves folder views alone" in [decisions/windows-and-panes.md](../decisions/windows-and-panes.md)).
+Since: the Folder Views choice of each pane and the override it left were removed on 2026-11-23 ("A tab view leaves folder views alone" in [behavior/windows-and-panes.md](../behavior/windows-and-panes.md)).
 What this plan says of them, and of their tests, is the record of what was built then.
 
 Built: the model and its rules (phase 1), tab views in the app with the override and the new-tab view (phase 2), window views with workspaces removed (phase 3), the Views window and the Layout menu (phase 4), Help, the palette, the goldens and the decisions (phase 5, but for what is left below).
-The decisions are in [decisions/windows-and-panes.md](../decisions/windows-and-panes.md) ("Saved views") and [decisions/views.md](../decisions/views.md).
+The decisions are in [behavior/windows-and-panes.md](../behavior/windows-and-panes.md) ("Saved views") and [behavior/views.md](../behavior/views.md).
 
 Where the build differs from this plan, each for the reason beside it:
 
@@ -49,7 +49,7 @@ The hand check of section F was done in a debug build driven by key presses and 
 
 ## What changes
 
-- **Folder View** stays as it is: a folder's own settings, laid over the pane while the folder is shown ([decisions/views.md](../decisions/views.md), "A folder can keep its own view" and after).
+- **Folder View** stays as it is: a folder's own settings, laid over the pane while the folder is shown ([behavior/views.md](../behavior/views.md), "A folder can keep its own view" and after).
 - **Tab View** is new: a named set of a tab's settings, each kept only if checked, applied once to the tab you're in.
   What it doesn't keep carries over from the tab, the folders included.
 - **Window View** replaces the workspace: a named window made of tab views.
@@ -232,7 +232,7 @@ the folder renamed or moved in Browsey (the pane follows it, and so does the ove
 the folder's view saved, changed or removed from another tab (the override keeps covering what it covers, and the rest follows the new view).
 
 What doesn't carry it: Duplicate Pane, Duplicate Tab, Reopen Closed Tab, Move Tab to New Window, and a session saved at quit.
-Each shows the folder's view as saved, as decisions/views.md already says for unsaved changes ("A pane or tab opened from another … shows the folder's view as saved").
+Each shows the folder's view as saved, as behavior/views.md already says for unsaved changes ("A pane or tab opened from another … shows the folder's view as saved").
 
 The status bar's folder-view symbol gets one more state: the tab view comes first, or the folder's view isn't used.
 It has its own tooltip ("This tab view comes first in “Lisbon” · Folder View Options").
@@ -412,7 +412,7 @@ the app-level tests use the windowless harness `FolderViewTests` and `Workspaces
 
 ### B. What a pane shows (the golden)
 
-`PaneViewResolution.shown` is checked against `Tests/Golden/view-resolution.json`, kept by hand as the goldens are ([decisions/code.md](../decisions/code.md), "Goldens are expected results kept by hand"), with bases and changes as in `Tests/BrowseyTestSupport/GoldenChanges.swift`.
+`PaneViewResolution.shown` is checked against `Tests/Golden/view-resolution.json`, kept by hand as the goldens are ([process/code.md](../process/code.md), "Goldens are expected results kept by hand"), with bases and changes as in `Tests/BrowseyTestSupport/GoldenChanges.swift`.
 Each case names, for each of the six settings, the value shown and where it came from (pane, folder view, change on screen, tab view).
 
 The folder's view, the bases:

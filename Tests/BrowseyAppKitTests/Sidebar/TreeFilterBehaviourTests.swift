@@ -1,5 +1,5 @@
 // The folder tree filtered by a text typed in it, driven through the sidebar's own key and click handlers, as the
-// owner set it out (docs/decisions/windows-and-panes.md, "Typing in the tree filters it"; the list's lines 7 and 24–27)
+// owner set it out (docs/behavior/windows-and-panes.md, "Typing in the tree filters it"; the list's lines 7 and 24–27)
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
