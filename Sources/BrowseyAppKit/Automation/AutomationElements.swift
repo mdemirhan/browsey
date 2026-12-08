@@ -45,7 +45,8 @@
         }
     }
 
-    /// Finds the views a scenario names, in a window, its sheet and its child windows.
+    /// Finds the views a scenario names, in a window, its sheet and its child windows. Many tests find views through
+    /// it too, not only the scenarios.
     @MainActor
     enum ElementFinder {
         struct Match {

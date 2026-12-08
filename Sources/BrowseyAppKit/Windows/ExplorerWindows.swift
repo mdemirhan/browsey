@@ -535,7 +535,8 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     // MARK: Tabs the system moved
 
     /// Tabs dragged between windows by the system's tab bar: once the move is over, each native tab group is one
-    /// explorer window again.
+    /// explorer window again. Without it, the saved sessions and each window's tab limit (`openTabsLimit`) would go by
+    /// windows the tabs are no longer in.
     func scheduleReconcile() {
         guard !reconcileScheduled else { return }
         reconcileScheduled = true

@@ -1,4 +1,5 @@
-// scripts/build-app.sh refusing an Intel Mac, and saying why vtool failed, with stand-ins for the tools it runs
+// scripts/build-app.sh refusing an Intel Mac, and saying why vtool failed, with stand-ins for the tools it runs. A
+// plain CI run doesn't run the script (a release and `ci.sh --full` do): these run its rules on every one.
 import BrowseyTestSupport
 import Foundation
 import Testing

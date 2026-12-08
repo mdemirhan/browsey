@@ -131,6 +131,8 @@ public struct ClipboardWrite: Sendable {
 }
 
 /// The clipboard's own rules: what Copy, Cut and the Adds put on it, and how it follows what happens to its items.
+/// The clipboard follows its items as they are moved, renamed or removed, so the clipboard button lists what Paste
+/// will really take, not paths that are gone.
 public enum ClipboardRules {
     /// Copy or Cut: the paths without repeats, empty ones or any inside another, and what is known of each, by its
     /// path.

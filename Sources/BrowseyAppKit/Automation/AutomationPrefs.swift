@@ -4,7 +4,8 @@
 
     /// What a scenario's `prefs` step does here. Each preference has a handler; the code that
     /// builds a preference registers one (`AutomationPrefs.register`). A key with no handler yet is
-    /// reported as unsupported, key by key, and the run goes on.
+    /// reported as unsupported, key by key, and the run goes on. Tests set preferences through it too, not only the
+    /// scenarios.
     @MainActor
     enum AutomationPrefs {
         enum Result: Equatable {

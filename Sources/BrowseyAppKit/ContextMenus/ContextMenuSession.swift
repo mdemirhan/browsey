@@ -100,7 +100,8 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
         openWith = OpenWithLookupModel(paths: request.subject.paths, pinned: request.pinnedApps)
         super.init()
         build()
-        // The menu is the only thing that holds the session: it ends with the menu.
+        // The menu is the only thing that holds the session: it ends with the menu. Without this it would be gone
+        // before an item is chosen.
         objc_setAssociatedObject(menu, &Self.sessionKey, self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
     }
 

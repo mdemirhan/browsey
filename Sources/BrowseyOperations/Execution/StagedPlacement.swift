@@ -28,8 +28,9 @@ struct StagedPlacement {
 /// it there (the next start finishes it or clears it away), then gives it its name with a rename that replaces
 /// nothing. Stopped, or failed, it leaves nothing half done: the hidden copy is cleared away and the count of what
 /// was done taken back, or, for an item that was moved there, the item is put back where it was. A move to
-/// another disk removes its originals only once the copy has its name. `source` is the item being pasted as the
-/// check just before saw it.
+/// another disk removes its originals only once the copy has its name. So a Replace that fails, is stopped or is cut
+/// short by a crash never leaves the person with neither the old item nor the new. `source` is the item being pasted
+/// as the check just before saw it.
 func stageThenPlace(
     _ context: ExecutionContext, _ currentNode: ResolvedCopyPasteNode, _ source: NodeFingerprint,
     _ placement: StagedPlacement

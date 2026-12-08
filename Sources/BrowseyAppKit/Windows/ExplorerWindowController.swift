@@ -28,7 +28,9 @@ public struct ExplorerWindowEvents {
     public init() {}
 }
 
-/// The parts of a window the controller uses (`ExplorerWindowLike`).
+/// The parts of a window the controller uses (`ExplorerWindowLike`). The controller is generic over it so that its
+/// tests run on stand-in windows (`FakeWindow`) whose events they fire themselves: real windows would make them slow
+/// and dependent on timing.
 @MainActor
 public protocol ExplorerWindowLike: AnyObject {
     /// Its number while the app runs.
@@ -458,7 +460,7 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
     }
 
     /// A window whose tabs the system moved into another (a tab dragged onto another window's tab bar) closes as a
-    /// merged one: not remembered as the window closed last.
+    /// merged one: without asking, and not remembered as the window closed last.
     public func absorb(_ window: W) {
         closingWithoutAsking.insert(ObjectIdentifier(window))
         merged.insert(ObjectIdentifier(window))

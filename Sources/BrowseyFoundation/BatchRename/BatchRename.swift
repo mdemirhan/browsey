@@ -164,7 +164,8 @@ public enum BatchRename {
     }
 
     /// A replacement with what was matched put in: $$ is a dollar sign, $& the match, $` and $' what is before and
-    /// after it, $1 to $99 the groups, $<name> a named group. Anything else is kept as typed.
+    /// after it, $1 to $99 the groups, $<name> a named group. Anything else is kept as typed. Its own, not
+    /// `NSRegularExpression`'s templates, which spell these differently: saved presets hold this syntax.
     static func expandReplacement(_ template: String, match: RenameMatch, subject: String) -> String {
         let units = Array(template.utf16)
         let subjectUnits = Array(subject.utf16)

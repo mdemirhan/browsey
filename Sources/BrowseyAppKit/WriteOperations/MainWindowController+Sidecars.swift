@@ -7,11 +7,12 @@ extension MainWindowController {
     /// The sidecars a write on `paths` takes with them (`ListingSidecars.carried`). For the items of each folder, the
     /// first pane that shows that folder decides: this tab's active pane, where the command came from, then its other
     /// pane, then the other windows' panes, each window's active one first (a drag whose pane is gone). A drag asks the
-    /// pane it came from instead (`TabDragDrop.sidecars`). Only a pane that shows the
-    /// folder in the Previews view with its sidecars folded carries them: the active pane showing it in another view or
-    /// as files carries none, whatever another pane on the same folder does. Search results in the active pane decide
-    /// alone, as their own choice says: folded, they carry their pictures' sidecars whatever folders they are in; as
-    /// files, none. A folder no pane shows carries none.
+    /// pane it came from instead (`TabDragDrop.sidecars`). Only a pane that shows the folder in the Previews view with
+    /// its sidecars folded, or in the Viewer view with the Viewer's own sidecar choice folded, carries them
+    /// (`foldsSidecars`): the active pane showing it in another view or as files carries none, whatever another pane on
+    /// the same folder does. Search results in the active pane decide alone, as their own choice says: folded, they
+    /// carry their pictures' sidecars whatever folders they are in; as files, none. A folder no pane shows carries
+    /// none.
     func sidecarsCarried(with paths: [String], onlyWhenAllGo: Bool) -> [DirectoryEntry] {
         byDecidingPane(paths) { $0.sidecarsCarried(with: $1, onlyWhenAllGo: onlyWhenAllGo) }
     }

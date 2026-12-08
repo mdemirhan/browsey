@@ -1,6 +1,8 @@
 import Foundation
 
-/// `basename`, `dirname`, `extname` and `join` for POSIX paths.
+/// `basename`, `dirname`, `extname` and `join` for POSIX paths, scalar for scalar, so a name keeps its spelling byte
+/// for byte: `URL`'s path methods decompose an accent whatever the disk stores, and the names would no longer match
+/// the rows' paths. (`NSString`'s keep the spelling, but `join` here also takes out "." and ".." parts.)
 public enum NodePath {
     public static func basename(_ path: String) -> String {
         var scalars = Array(path.unicodeScalars)

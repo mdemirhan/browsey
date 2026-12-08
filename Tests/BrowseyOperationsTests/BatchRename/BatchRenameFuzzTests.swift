@@ -5,8 +5,9 @@ import Testing
 @testable import BrowseyOperations
 
 // Random folders and random renames, with random failures and stops: whatever happens, no item is lost or replaced,
-// and every result says where its item really is. The cases come from seeds 1 to 400, or from those
-// BATCH_RENAME_FUZZ_SEED and BATCH_RENAME_FUZZ_CASES give (a release runs more of them, from a seed of its own).
+// and every result says where its item really is. They reach what hand-written cases don't. The cases come from seeds
+// 1 to 400, or from those BATCH_RENAME_FUZZ_SEED and BATCH_RENAME_FUZZ_CASES give (a release runs more of them, from a
+// seed of its own), so a failure names the seed that makes it again.
 private let firstSeed = Int(ProcessInfo.processInfo.environment["BATCH_RENAME_FUZZ_SEED"] ?? "") ?? 1
 private let cases = Int(ProcessInfo.processInfo.environment["BATCH_RENAME_FUZZ_CASES"] ?? "") ?? 400
 /// Seeds 1 to 400, which reach every outcome.

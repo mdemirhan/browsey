@@ -256,7 +256,8 @@ private func removePartialFile(
 }
 
 /// The hidden name this app builds an item under: "."+name+".browsey-" and 8 hex digits
-/// (`/^\..*\.browsey-[0-9a-f]{8}$/su`).
+/// (`/^\..*\.browsey-[0-9a-f]{8}$/su`). Recovery removes or moves nothing without it: a damaged or stale journal
+/// entry could otherwise point it at someone's own file.
 func isStagingName(_ name: String) -> Bool {
     let scalars = Array(name.unicodeScalars)
     let tag = Array(".browsey-".unicodeScalars)

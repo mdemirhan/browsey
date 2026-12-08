@@ -1,3 +1,5 @@
+// scripts/release.sh runs only at a release: these run its rules (versions, tags, notes) on every CI run, with
+// stand-ins for the tools it calls, so a slip in them is found before the release that would meet it.
 import BrowseyTestSupport
 import Foundation
 import Testing

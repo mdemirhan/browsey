@@ -16,7 +16,9 @@ struct RenameCalls {
 extension NativeFS {
     /// `renamex_np(RENAME_EXCL)`, failing with EEXIST instead of replacing an item at `to`. A volume that can't do that
     /// (some network and FAT volumes, ENOTSUP) is checked first with `lstat`, then `rename(2)`. Errors name the syscall
-    /// `rename`, `from` and `to`.
+    /// `rename`, `from` and `to`. Every rename of the write engine goes through it: a plain rename would replace
+    /// whatever took the name since it was checked, where this one fails, and the paste asks again
+    /// (`DestinationTakenError`).
     public static func renameExclusive(_ from: String, _ to: String) throws {
         try renameExclusive(from, to, calls: RenameCalls())
     }

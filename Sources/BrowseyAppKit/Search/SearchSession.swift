@@ -947,7 +947,7 @@ final class SearchSession {
     // MARK: The tab in the background
 
     /// The tab was left: typing waiting for its rest is held, and the search, still running,
-    /// is asked about once a second.
+    /// is asked about once a second, so it keeps going in the background at little cost.
     func enterBackground() {
         guard !isBackground else { return }
         isBackground = true

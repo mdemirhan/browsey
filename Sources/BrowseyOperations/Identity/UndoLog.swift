@@ -4,6 +4,10 @@ import Foundation
 
 // What an operation did to the disk, step by step, so it can be undone later. Kept in the engine only: it never
 // goes to the window.
+//
+// The history is kept in memory only, yet these types keep their hand-written `Codable`: it fixes their JSON key for
+// key, which is the form the write engine's goldens (`Tests/Golden/exec-*.json`) record each operation's Undo log in.
+// A synthesized one would follow every rename of a case or a field and move the goldens with it.
 
 /// Which item a step was about: the disk's device number and the item's file id. Steps keep nil when the disk
 /// doesn't give a usable id (FAT and exFAT, for empty files).

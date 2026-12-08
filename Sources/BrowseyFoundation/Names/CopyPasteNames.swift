@@ -229,7 +229,8 @@ public enum CopyPasteNames {
 
     /// Whether the volume holding `directory` tells names apart by letter case. Asks the volume when the
     /// file system can; otherwise looks up an existing name with its letter case swapped: finding the same
-    /// item means case is ignored. Without anything to try, assumes the macOS default (case-insensitive).
+    /// item means case is ignored. Without anything to try, assumes the macOS default (case-insensitive). Some disks
+    /// can't say whether they tell "A" from "a", and a wrong answer means a missed clash or a needless "copy" name.
     public static func detectCaseSensitivity(_ fileSystem: some CaseProbingFileSystem, in directory: String)
         -> Bool
     {

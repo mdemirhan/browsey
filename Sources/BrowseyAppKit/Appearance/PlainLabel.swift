@@ -2,7 +2,8 @@ import AppKit
 
 /// A label where a plain one has its text, with the text drawn once. An unbordered cell with no field editor draws text
 /// in a color with alpha twice, so black at 50% comes out at 75%. Any label in such a color wants this, or
-/// `TextBoxField` when its frame starts at the text.
+/// `TextBoxField` when its frame starts at the text. `TranslucentTextTests` fails if a later macOS stops drawing it
+/// twice, and this can go then.
 final class PlainLabel: TextBoxField {
     override class var cellClass: AnyClass? {
         get { PlainLabelCell.self }

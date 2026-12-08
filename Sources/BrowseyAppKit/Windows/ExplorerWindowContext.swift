@@ -82,7 +82,8 @@ struct ExplorerServices {
     /// Every folder's view (View ▸ Folder View); the app installs the one saved in the store.
     var folderViews = SharedFolderViews()
 
-    /// The services the app runs, which it installs before any window opens.
+    /// The services the app runs, which it installs before any window opens; the tests install theirs. No fallback
+    /// is made when none is installed: the tests got faster without them.
     static var current: ExplorerServices {
         guard let installed else {
             preconditionFailure("ExplorerServices.installed is set when the app starts, before any window opens")

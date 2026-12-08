@@ -2,7 +2,7 @@
     import AppKit
 
     /// Turns a scenario's `key` step (a key's name such as `Enter`, `ArrowDown` or `a`, and the modifiers `cmd`,
-    /// `shift`, `option`, `ctrl`) into AppKit key events.
+    /// `shift`, `option`, `ctrl`) into AppKit key events. Many tests press keys through it too, not only the scenarios.
     enum KeyEvents {
         struct Key: Equatable {
             var keyCode: UInt16

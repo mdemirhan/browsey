@@ -4,7 +4,9 @@ import Foundation
 /// Replace, without ever leaving the person with neither item: the new item is first written (or, for a move on
 /// the same volume, moved) to a hidden name next to the existing one, then the existing item goes to the Trash
 /// and the new one takes its name (`stageThenPlace`, after the checks made here). `destination` is what is there
-/// now, `source` the item being pasted as the check just before saw it.
+/// now, `source` the item being pasted as the check just before saw it. The review made most of these checks
+/// already (`findReplaceBlockedReason`); they are made again here as the disk can change between the review and the
+/// paste, and they guard a destination someone else could have made since.
 func executeReplace(
     _ context: ExecutionContext, _ currentNode: ResolvedCopyPasteNode, _ destination: NodeFingerprint,
     _ source: NodeFingerprint

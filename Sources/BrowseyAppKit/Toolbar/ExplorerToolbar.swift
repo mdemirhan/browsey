@@ -58,8 +58,10 @@ final class ExplorerToolbar: NSObject, NSToolbarDelegate, NSMenuItemValidation {
     /// Whether the toolbar's search item is the field, or folded to the magnifier button (`setSearchOpen`).
     private(set) var searchOpen = true
     private var searchWidthPending = false
-    /// The toolbar is being set from the preference, not changed by the user.
+    /// The toolbar is being set from the preference, not changed by the user: without it, the toolbar set from the
+    /// preference would be saved back as a change of the user's.
     private var applying = false
+    /// A change of the user's waits to be saved until the toolbar settles: one drag would otherwise save several times.
     private var commitPending = false
 
     // History buttons: a hold opens the menu, and the click that ends that hold does not step.

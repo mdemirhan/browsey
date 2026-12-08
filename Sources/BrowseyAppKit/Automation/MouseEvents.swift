@@ -2,7 +2,7 @@
     import AppKit
 
     /// Synthesized mouse events, delivered through `NSApp`: no Accessibility permission is needed, and the
-    /// app doesn't have to be frontmost.
+    /// app doesn't have to be frontmost. Many tests click through it too, not only the scenarios.
     @MainActor
     enum MouseEvents {
         /// The window a press lands on is key first, with the app in front: the first click on a window not in front

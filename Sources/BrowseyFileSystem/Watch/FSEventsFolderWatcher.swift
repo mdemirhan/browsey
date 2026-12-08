@@ -4,7 +4,8 @@ import Darwin
 import Foundation
 
 /// An FSEvents stream on one folder. FSEvents is recursive and the watch is not, so it keeps only the events of the
-/// folder itself (told of by its own name) and of its direct children.
+/// folder itself (told of by its own name) and of its direct children. It is the only thing that tells a folder on
+/// screen of a change made outside the app.
 public enum FSEventsFolderWatcher {
     /// How long FSEvents may collect events before handing them over: the watches settle on their own.
     static let latencySeconds = 0.25

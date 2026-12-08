@@ -8,8 +8,9 @@ import os
 
 /// One write at a time for the whole app: pastes, Copy To, Move To and Duplicate (through the write service), the
 /// local operations (rename, New Folder, Trash, delete, Undo and Redo, batch rename), Empty Trash, and crash-recovery
-/// retries. It tells every window how the running operation is doing, hands it to another window when its own closes,
-/// and stops it when the app quits.
+/// retries. One at a time so that Undo's history is in the order the operations ran, and no two operations work on the
+/// same items at once. It tells every window how the running operation is doing, hands it to another window when its
+/// own closes, and stops it when the app quits.
 ///
 /// It runs on the main actor; the write service's events come to it there. The slot itself can also be taken from
 /// any thread, by `runWriteAlone`.
@@ -379,7 +380,8 @@ public final class WriteCoordinator {
     // MARK: Reviewing a paste
 
     /// Reviews a paste for `window`: what it would copy, and what is already in its way. Refused while a write runs
-    /// or another review does, in any window; `started` runs once it is under way. Stopping `signal` (Cancel), the
+    /// (the review describes the disk as its paste will find it) or another review does, in any window; `started`
+    /// runs once it is under way. Stopping `signal` (Cancel), the
     /// window closing or the app quitting ends it at once with `StopError`.
     public func analyze(
         _ request: CopyPasteAnalysisRequest, window: any WriteOperationWindow, signal: StopSignal,

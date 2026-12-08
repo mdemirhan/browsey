@@ -5,7 +5,8 @@ import os
 
 // Runs an Undo (or a Redo): the reverse of each step, newest first, one at a time. Each is checked on disk just
 // before it runs and skipped, never forced, when it no longer fits. Nothing is overwritten (every move refuses a
-// taken name) and nothing is deleted: what an operation made goes to the Trash.
+// taken name) and nothing is deleted: what an operation made goes to the Trash. Every item left as it was is listed
+// with why (`skippedItem`, `failedItem`). `UndoFuzzTests` holds Undo and Redo to that.
 //
 // What the person was asked first (see findQuestions) was all or nothing: an Undo they agreed to puts an item whose
 // name is taken back with a number, and moves an item that changed since to the Trash, so it is never left half done

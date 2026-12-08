@@ -2,7 +2,8 @@
     import AppKit
 
     /// Debug seams for drags: a native `NSDraggingSession` is run by the window server, and synthesized mouse events
-    /// can't drive it.
+    /// can't drive it. Tests drag through them too (`AutomationDraggingInfo`, `AutomationDrag`), not only the
+    /// scenarios.
     ///
     /// A drag inside the app that isn't files: what its drag session would write, and what the source does at its end.
     struct AutomationPasteboardDrag {

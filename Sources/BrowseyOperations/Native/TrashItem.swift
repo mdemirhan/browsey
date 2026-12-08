@@ -11,8 +11,10 @@ import Foundation
 /// than the startup disk with the code `.noTrash`, so callers can offer to delete instead. Any other
 /// reason (no permission, a read-only or full disk, an item that is gone, a failure the Trash gives no errno for)
 /// is the Trash's own sentence, and nothing is offered for permanent deletion; nor is anything on the startup
-/// disk ever. A disk that can only be read answers as one without a Trash does (a disk image, a write-protected
-/// card): it is told apart first (`isReadOnly`), and says so, with nothing offered: a delete would fail there too.
+/// disk ever. Only a disk known to have no Trash is a reason to delete instead: any other failure may be passing,
+/// and the offer would lose what the Trash could have kept. A disk that can only be read answers as one without a
+/// Trash does (a disk image, a write-protected card): it is told apart first (`isReadOnly`), and says so, with
+/// nothing offered: a delete would fail there too.
 public struct TrashItem: Sendable {
     public typealias Trash = @Sendable (String) throws -> String?
 

@@ -319,7 +319,10 @@ final class SidebarModel {
 
     /// The tree is drawing folders read again: nothing was asked to come into view, so the rows on screen stay put.
     private(set) var isApplyingBranches = false
+    /// The folder reads under way, by folder: an answer counts only while its number is still the one kept here.
     private var treeRequests: [ExactKeyBox: Int] = [:]
+    /// Numbered across the whole tree, not per folder: once the requests under way are forgotten (a new root,
+    /// another tab), an old answer can never carry the number of a new one.
     private var nextRequestID = 0
     /// Counts the tab's navigations: an answer for an older one is dropped.
     private var viewVersion = 0

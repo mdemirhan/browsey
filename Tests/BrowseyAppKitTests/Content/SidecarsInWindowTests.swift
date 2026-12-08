@@ -614,6 +614,29 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // The Viewer view folds sidecars by its own choice and carries them as the preview views do; the List always
+        // shows them as files and carries none, whatever the Viewer's choice.
+        @Test func theViewerFoldedCarriesTheSidecarAndTheListCarriesNone() async throws {
+            let window = try await open()
+            let tab = window.tab
+            window.select(["IMG_0001.JPG"])
+            await show(tab, .viewAsViewer, .viewer)
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { !tab.content.entries.contains { Self.sidecars.contains($0.name) } })
+            window.select(["IMG_0001.JPG"])
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { !window.exists("IMG_0001.JPG") && !window.exists("IMG_0001.xmp") })
+            #expect(await waitUntil { !tab.isWriteLocked })
+            await show(tab, .viewAsDetails, .details)
+            #expect(await waitUntil { tab.content.entries.contains { $0.name == "IMG_0002.JPG.xmp" } })
+            window.select(["IMG_0002.JPG"])
+            tab.perform(.trashSelection)
+            #expect(await waitUntil { !window.exists("IMG_0002.JPG") })
+            #expect(await waitUntil { !tab.isWriteLocked })
+            #expect(window.exists("IMG_0002.JPG.xmp"))
+            await window.close()
+        }
+
         // A sidecar a RAW and its JPEG share goes to the Trash only with the last of them.
         @Test func aSharedSidecarGoesOnlyWithTheLastOfItsPictures() async throws {
             let window = try await open()

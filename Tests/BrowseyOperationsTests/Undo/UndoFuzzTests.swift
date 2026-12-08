@@ -12,7 +12,8 @@ import BrowseyTestSupport
 // - With operations that can't be undone among the others (moves to another disk, items deleted for good), Undo says
 //   so of each and goes on to the ones before: no item is lost or put where it never was, and every item left says
 //   why.
-// The cases come from seeds, so a failure names the seed that makes it again.
+// Random operations with failures, stops and changes made outside the app reach what hand-written cases don't. The
+// cases come from seeds, so a failure names the seed that makes it again.
 import Darwin
 import Foundation
 import Testing

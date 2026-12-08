@@ -119,7 +119,8 @@ final class SearchTextField: NSTextField {
 
 /// An unbordered cell draws text in a color with alpha twice when nothing is editing it, so black at 26% comes
 /// out as 0.45 (once a field editor has it, it is drawn once). The placeholder is the only such text here: this draws it
-/// once, where the cell would, inside the 2 pt the cell keeps on each side.
+/// once, where the cell would, inside the 2 pt the cell keeps on each side. `TranslucentTextTests` fails if a later
+/// macOS stops drawing it twice, and this can go then.
 final class SearchTextCell: NSTextFieldCell {
     static let inset = 2.0
 

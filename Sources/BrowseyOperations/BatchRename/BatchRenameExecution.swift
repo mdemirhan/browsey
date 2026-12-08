@@ -557,7 +557,8 @@ public enum BatchRenameExecution {
 
     // MARK: Recovery
 
-    /// The hidden names a rename of several gives items (`/^\.browsey-rename-[0-9a-f]{12}$/u`).
+    /// The hidden names a rename of several gives items (`/^\.browsey-rename-[0-9a-f]{12}$/u`). Recovery moves
+    /// nothing without one: a damaged or stale journal entry could otherwise point it at someone's own file.
     static func isTemporaryName(_ name: String) -> Bool {
         let prefix = ".browsey-rename-"
         guard startsWith(name, prefix) else { return false }
