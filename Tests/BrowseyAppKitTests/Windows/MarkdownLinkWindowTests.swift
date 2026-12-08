@@ -102,7 +102,7 @@ extension ExplorerWindowlessTests {
             let usage = try #require(MarkdownLink.headingLine("usage-now", in: guideText))
             #expect(await waitUntil { topLine(opened) == usage }, "\(String(describing: topLine(opened)))")
 
-            // Back is going to another folder: the Viewer is left there, as Leave the Viewer when going to another
+            // Back is going to another folder: the Viewer is left there, as Close the Viewer when opening another
             // folder is on at first.
             tab.perform(.goBack)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, ".")) })
@@ -202,8 +202,8 @@ extension ExplorerWindowlessTests {
             #expect(handed == [URL(string: "https://example.com/a")!])
             #expect(pane.viewer === viewer)
 
-            // A folder: the pane goes there, a step of Back, leaving the Viewer view, as Leave the Viewer when going
-            // to another folder is on at first.
+            // A folder: the pane goes there, a step of Back, leaving the Viewer view, as Close the Viewer when opening
+            // another folder is on at first.
             try click("Alpha", in: viewer)
             #expect(await waitUntil { samePath(pane.shownFolderPath, real(harness, "Alpha")) })
             #expect(tab.shownViewMode != .viewer)

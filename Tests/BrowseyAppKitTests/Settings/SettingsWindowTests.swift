@@ -123,7 +123,7 @@ import Testing
             titles == [
                 "Theme", "Accent color", "Reopen previous windows and tabs", "Show notifications",
                 "Mark copied and cut items", "Calculate folder sizes automatically",
-                "Show available space in every folder", "Leave the Viewer when going to another folder",
+                "Show available space in every folder", "Close the Viewer when opening another folder",
                 "Use more memory, disk and processor for speed",
             ])
         Kit.click(options[2])
@@ -265,7 +265,7 @@ import Testing
             switches.map { $0.accessibilityLabel() ?? "" } == [
                 "Reopen previous windows and tabs", "Show notifications", "Mark copied and cut items",
                 "Calculate folder sizes automatically", "Show available space in every folder",
-                "Leave the Viewer when going to another folder",
+                "Close the Viewer when opening another folder",
             ])
         // On at first but the room left on the disk in every folder, which Finder too shows only when asked.
         #expect(switches.map(\.isOn) == [true, true, true, true, false, true])

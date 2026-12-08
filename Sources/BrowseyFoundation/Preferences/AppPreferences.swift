@@ -50,9 +50,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// The Viewer view's filmstrip, its places' size and its captions, as set last in any pane: 64 points and no
     /// captions at first.
     public var viewerFilmstrip: FilmstripLook
-    /// Settings → General ▸ Leave the Viewer when going to another folder: on at first, every folder gone to showing
-    /// as if the Viewer was left there, a file shown in its folder (Follow, Open in Other Pane, a link) keeping it;
-    /// off, the Viewer going on into a folder with no view of its own.
+    /// Settings → General ▸ Close the Viewer when opening another folder: on at first, every folder gone to, and a new
+    /// tab or window opened on another folder, showing as if the Viewer was left there, a file shown in its folder
+    /// (Follow, Open in Other Pane, a link, a file opened from another app) keeping it; off, the Viewer going on into
+    /// a folder with no view of its own.
     public var leavesViewerInAnotherFolder: Bool
     public var notificationsEnabled: Bool
     /// Items that were copied or cut flash and keep a mark, in the folder tree and the file list.

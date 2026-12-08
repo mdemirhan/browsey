@@ -27,7 +27,7 @@ extension ExplorerWindowlessTests {
             pane.changeShownFolderView { $0.viewer = viewer.applied(to: $0.viewer ?? ViewerKeeps()) }
         }
 
-        /// A tab on three pictures and a text, read; Leave the Viewer when going to another folder off.
+        /// A tab on three pictures and a text, read; Close the Viewer when opening another folder off.
         private func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
             for (index, color) in [TestPictures.Color.blue, .green, .red].enumerated() {
                 try TestPictures.writeJPEG(

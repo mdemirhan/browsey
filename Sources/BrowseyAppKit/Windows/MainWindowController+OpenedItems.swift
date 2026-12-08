@@ -10,6 +10,11 @@ enum OpenedItem {
     /// What a write made, of the tab's folder: selected there even when another tab has been shown since, as several
     /// open at once, and the list gets the keyboard when the tab is the one shown.
     case made([String])
+
+    /// It shows items in their folder, rather than the folder alone: a tab or window opened for it keeps the Viewer.
+    var showsAnItem: Bool {
+        if case .folder = self { false } else { true }
+    }
 }
 
 extension MainWindowController {

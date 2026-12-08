@@ -18,7 +18,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// A tab on the harness's folder with two text files beside its folders, and a folder "Work" with one, read;
-        /// Leave the Viewer when going to another folder off, so the Viewer view goes on into the folders gone to.
+        /// Close the Viewer when opening another folder off, so the Viewer view goes on into the folders gone to.
         private func tabWithFiles(_ harness: ExplorerHarness) async throws -> MainWindowController {
             try "let a = 1\n".write(to: harness.folder.appending("a.swift"), atomically: true, encoding: .utf8)
             try "{\"b\": 2}\n".write(to: harness.folder.appending("b.json"), atomically: true, encoding: .utf8)

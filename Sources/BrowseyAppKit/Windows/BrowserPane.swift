@@ -1273,7 +1273,7 @@ final class BrowserPane {
         // own.
         if !followedHere, opensAnotherFolder { followedTo = nil }
         followingTo = nil
-        // Settings → General ▸ Leave the Viewer when going to another folder: every folder gone to shows as if the
+        // Settings → General ▸ Close the Viewer when opening another folder: every folder gone to shows as if the
         // Viewer was left there, but where a file is shown in its folder; only where something sent the pane there,
         // not following its folder renamed or moved, or the disk (a folder gone, a disk ejected).
         let leavesViewer =
@@ -1460,6 +1460,19 @@ final class BrowserPane {
     /// nothing, going back to the view this one goes back to; nil where it starts in another view.
     var viewerForNewPane: ViewerPreference? {
         viewForNewPane == .viewer ? ViewerPreference(path: nil, before: viewToGoBackTo) : nil
+    }
+
+    /// The view a tab or window opened from this one on `path` starts in (Open in New Tab or Window, an item opened
+    /// from another app): `viewForNewPane`, except that with Settings → General ▸ Close the Viewer when opening
+    /// another folder on, one on another folder starts in the view this pane goes back to, as going there in the pane
+    /// would show it. `showsAnItem`: it opens to show an item in its folder, which keeps the Viewer, as a file shown in
+    /// its folder keeps it in the pane.
+    func viewForNewPane(on path: String, showsAnItem: Bool) -> ExplorerViewMode {
+        let view = viewForNewPane
+        guard view == .viewer, !showsAnItem, tab.preferences.leavesViewerInAnotherFolder,
+            !samePath(path, shownFolderPath)
+        else { return view }
+        return PaneViewResolution.paneViewAfterViewer(viewToGoBackTo)
     }
 
     /// The Viewer view a pane opened from this one on its folder, where it is in it (`placeForNewPane`), starts with:

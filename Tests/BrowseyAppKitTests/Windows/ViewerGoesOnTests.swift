@@ -4,8 +4,8 @@
 // link). Esc goes back to the view the pane had before it, never to one a folder's view showed on the way; new panes,
 // tabs and windows go back to the same. Search results' Viewer view is theirs alone (the owner, 2026-12-07): a folder
 // gone to from them, or the folder they cover once they are cleared, shows the pane's own view, and leaving the
-// Viewer over them leaves their own view as it was. All this is with Settings → General ▸ Leave the Viewer when going
-// to another folder off; on, as at first, every folder shows as if the Viewer was left there, a file shown in its
+// Viewer over them leaves their own view as it was. All this is with Settings → General ▸ Close the Viewer when opening
+// another folder off; on, as at first, every folder shows as if the Viewer was left there, a file shown in its
 // folder still keeping it.
 import AppKit
 import BrowseyFileSystem
@@ -27,7 +27,7 @@ extension ExplorerWindowlessTests {
         }
 
         /// A tab on the harness's folder, in Icons, with two pictures in it and one in each of Alpha and Beta, and a
-        /// folder Inner inside Alpha with a picture of its own; Leave the Viewer when going to another folder off.
+        /// folder Inner inside Alpha with a picture of its own; Close the Viewer when opening another folder off.
         private func opened(_ harness: ExplorerHarness) async throws -> MainWindowController {
             try FileManager.default.createDirectory(
                 at: harness.folder.appending("Alpha/Inner"), withIntermediateDirectories: true)
@@ -202,7 +202,7 @@ extension ExplorerWindowlessTests {
             #expect(other.viewAfterViewer == .details)
         }
 
-        // With Leave the Viewer when going to another folder, a folder with no view of its own shows the view the pane
+        // With Close the Viewer when opening another folder, a folder with no view of its own shows the view the pane
         // had before the Viewer, and the next folder too; one whose own view is the Viewer still shows it.
         @Test func theSettingLeavesTheViewerInEveryFolder() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -626,9 +626,9 @@ extension ExplorerWindowlessTests {
 
         private func root(_ harness: ExplorerHarness) -> String { real(harness) }
 
-        // ⌘-click's Open in New Tab from the Viewer view starts the tab in it, going back to the same view; and from a
-        // folder whose own view brought the Viewer, a new tab on another folder starts in the Viewer too, as the pane
-        // would going there.
+        // With the setting off, ⌘-click's Open in New Tab from the Viewer view starts the tab in it, going back to the
+        // same view; and from a folder whose own view brought the Viewer, a new tab on another folder starts in the
+        // Viewer too, as the pane would going there.
         @Test func aTabOpenedOnAnotherFolderFromTheViewerStartsInIt() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -660,6 +660,60 @@ extension ExplorerWindowlessTests {
             third.servicesOverride = tab.servicesOverride
             #expect(await waitUntil { third.activePane.loaded && !third.activePane.isNavigating })
             #expect(third.activePane.viewMode == .viewer && third.activePane.viewBeforeViewer == .icons)
+        }
+
+        // With Close the Viewer when opening another folder on, a tab or window opened from the Viewer on another folder
+        // (Open in New Tab or Window, a folder from another app) starts in the view the pane had before the Viewer, and
+        // a folder whose own view is the Viewer still shows it; one on the pane's own folder, or opened to show an item
+        // in its folder (a file from another app), starts in the Viewer.
+        @Test func theSettingStartsATabOnAnotherFolderOutsideTheViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await opened(harness)
+            let group = try #require(tab.group)
+            let inner = real(harness, "Alpha/Inner")
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = true }
+            await giveView(.viewer, to: inner, in: tab)
+            tab.perform(.viewAsPreviewRows)
+            tab.activePane.content.select(paths: [real(harness, "p1.jpg")])
+            tab.perform(.viewAsViewer)
+            #expect(tab.activePane.viewMode == .viewer)
+            func openedTab(_ path: String, _ item: OpenedItem? = nil) async throws -> BrowserPane {
+                let before = group.tabs.count
+                group.openTab(path: path, from: tab, openedItem: item)
+                // Given this harness's services before its first folder is read, which reads the folder's view.
+                let opened = try #require(group.selected)
+                opened.servicesOverride = tab.servicesOverride
+                #expect(opened !== tab && group.tabs.count == before + 1)
+                opened.ensureLoaded()
+                #expect(await waitUntil { opened.activePane.firstReadFinished && !opened.activePane.isNavigating })
+                group.select(tab)
+                return opened.activePane
+            }
+            let beta = try await openedTab(real(harness, "Beta"))
+            #expect(beta.viewMode == .previewRows && beta.content.mode == .previewRows)
+            // A folder opened from another app.
+            let fromApp = try await openedTab(real(harness, "Beta"), .folder)
+            #expect(fromApp.viewMode == .previewRows && fromApp.content.mode == .previewRows)
+            let own = try await openedTab(inner)
+            #expect(own.viewMode == .previewRows, "the pane's own")
+            #expect(own.content.mode == .viewer, "the folder's own view")
+            let same = try await openedTab(real(harness))
+            #expect(same.viewMode == .viewer && same.viewBeforeViewer == .previewRows)
+            let file = try await openedTab(real(harness, "Beta"), .selecting([real(harness, "Beta/b.jpg")]))
+            #expect(file.viewMode == .viewer && file.viewBeforeViewer == .previewRows)
+            // A folder opened in a new window, the same.
+            group.openNewWindow(from: tab, path: real(harness, "Beta"))
+            let window = try #require(harness.windows.newestGroup?.selected)
+            window.servicesOverride = tab.servicesOverride
+            #expect(harness.windows.count == 2)
+            window.ensureLoaded()
+            #expect(await waitUntil { window.activePane.firstReadFinished && !window.activePane.isNavigating })
+            #expect(window.activePane.viewMode == .previewRows)
+            // Off, a tab on another folder starts in the Viewer.
+            tab.updatePreferences { $0.leavesViewerInAnotherFolder = false }
+            let off = try await openedTab(real(harness, "Beta"))
+            #expect(off.viewMode == .viewer && off.viewBeforeViewer == .previewRows)
         }
 
         // A session an earlier version saved as a passing look (the pane's view another, a Viewer kept with it) comes

@@ -162,9 +162,10 @@ final class SettingsPageView: NSView {
             "Otherwise, the status bar shows available space only at a disk’s top folder or when a disk is selected.",
             \.showAvailableSpace)
         toggle(
-            behavior, "Leave the Viewer when going to another folder",
-            "The folder shows in the view its pane had before the Viewer, or in its own saved view. Follow, Open in "
-                + "Other Pane and a link to a file keep the Viewer.",
+            behavior, "Close the Viewer when opening another folder",
+            "The folder opens in the view you saved for it, if any, otherwise in the view you used before the Viewer. "
+                + "This includes new tabs and windows. When you go to a file, as with Follow or Open in Other Pane, "
+                + "the Viewer stays.",
             \.leavesViewerInAnotherFolder)
         popup(
             behavior, "Use more memory, disk and processor for speed",
