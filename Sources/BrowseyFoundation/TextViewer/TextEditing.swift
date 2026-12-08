@@ -36,37 +36,21 @@ public struct TextEditRules: Sendable {
         }
     }
 
-    /// Prose and lists: a list goes on to the next line, and Tab on a list item nests it. Of the texts without
-    /// colors, Plain Text only: a CSV's `-` or `1.` starting a row is a field.
+    /// Prose and lists: a list goes on to the next line, and Tab on a list item nests it.
     public var continuesLists: Bool {
-        switch language.grammar {
-        case .plain: language == .plainText
-        case .markdown, .restructuredText, .asciiDoc, .org, .typst: true
-        default: false
-        }
+        if case .prose = language.editing { return true }
+        return false
     }
 
     /// Code: a line after an opening bracket is a level deeper, and a closing bracket typed alone on a line goes a
     /// level back.
-    public var indentsAfterOpeners: Bool {
-        switch language.grammar {
-        case .code, .css: true
-        case .yaml: true
-        default: false
-        }
-    }
+    public var indentsAfterOpeners: Bool { language.editing == .code }
 
     /// A line ending in `:` opens a block: Python's `if x:`, YAML's `key:`.
     var colonOpens: Bool { language.id == "python" || language.id == "yaml" }
 
     /// Whether `>` quotes go on to the next line, as in Markdown and in mail.
-    var continuesQuotes: Bool {
-        switch language.grammar {
-        case .plain: language == .plainText
-        case .markdown: true
-        default: false
-        }
-    }
+    var continuesQuotes: Bool { language.editing == .prose(quotes: true) }
 
     /// The columns a tab stands for, for spaces to line up with: the file's own width, else four.
     var width: Int {

@@ -22,6 +22,25 @@ import Testing
         #expect(TextLanguage.detect(fileName: "notes.unknownext").id == "plain")
     }
 
+    /// How a language is edited is its own, not its colors': a log is colored as code is and written in as Plain
+    /// Text is.
+    @Test func eachLanguageSaysHowItIsEdited() throws {
+        func style(_ id: String) throws -> EditingStyle { try #require(TextLanguage.with(id: id)).editing }
+        #expect(TextLanguage.plainText.editing == .prose(quotes: true))
+        #expect(try style("markdown") == .prose(quotes: true))
+        #expect(try style("log") == .prose(quotes: true))
+        #expect(try style("rst") == .prose(quotes: false))
+        #expect(try style("swift") == .code)
+        #expect(try style("css") == .code)
+        #expect(try style("yaml") == .code)
+        #expect(try style("toml") == .code)
+        #expect(try style("csv") == .indentOnly)
+        #expect(try style("ignore") == .indentOnly)
+        #expect(try style("html") == .indentOnly)
+        #expect(try style("ini") == .indentOnly)
+        #expect(try style("diff") == .indentOnly)
+    }
+
     @Test func xcodeAndPackageFilesHaveTheirLanguages() {
         #expect(TextLanguage.detect(fileName: "Base.xcconfig").id == "xcconfig")
         #expect(TextLanguage.detect(fileName: "project.pbxproj").id == "pbxproj")

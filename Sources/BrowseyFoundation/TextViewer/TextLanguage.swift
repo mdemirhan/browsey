@@ -12,10 +12,12 @@ public struct TextLanguage: Sendable, Identifiable, Hashable {
     public let fileNames: [String]
     /// The interpreter a `#!` line names: `python3` matches `python`.
     public let interpreters: [String]
+    /// How Return, Tab and the brackets edit it in the viewer's Edit: its own, where its colors would say otherwise.
+    public let editing: EditingStyle
 
     init(
         _ id: String, _ name: String, _ grammar: SyntaxGrammar, extensions: [String] = [], fileNames: [String] = [],
-        interpreters: [String] = []
+        interpreters: [String] = [], editing: EditingStyle? = nil
     ) {
         self.id = id
         self.name = name
@@ -23,10 +25,32 @@ public struct TextLanguage: Sendable, Identifiable, Hashable {
         self.extensions = extensions
         self.fileNames = fileNames
         self.interpreters = interpreters
+        self.editing = editing ?? EditingStyle(grammar)
     }
 
     public static func == (a: TextLanguage, b: TextLanguage) -> Bool { a.id == b.id }
     public func hash(into hasher: inout Hasher) { hasher.combine(id) }
+}
+
+/// How a language's text is edited, apart from how it is colored: the colors are chosen for reading (a log's levels
+/// are colored as code's keywords are), the editing for what is written in it.
+public enum EditingStyle: Sendable, Equatable {
+    /// Writing: a list goes on to the next line and Tab nests an item; with `quotes`, a `>` quote goes on too.
+    case prose(quotes: Bool)
+    /// A line after an opening bracket is a level deeper, and a closing bracket goes back to its line's indent.
+    case code
+    /// The indent kept, nothing more: rows of data, patterns, tags.
+    case indentOnly
+
+    /// What a language colored as `grammar` is edited as, unless it says otherwise.
+    init(_ grammar: SyntaxGrammar) {
+        switch grammar {
+        case .plain, .markdown: self = .prose(quotes: true)
+        case .restructuredText, .asciiDoc, .org, .typst: self = .prose(quotes: false)
+        case .code, .css, .yaml: self = .code
+        case .markup, .ini, .diff: self = .indentOnly
+        }
+    }
 }
 
 extension TextLanguage {

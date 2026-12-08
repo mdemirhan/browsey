@@ -683,13 +683,17 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   - **Typing in Edit keeps the line's indent and carries a list on, as a code or notes editor does** (the owner, 2026-12-08: the editor was "a bit too raw"; chosen from a list of what editors do, without a setting, as editors that do this rarely have one).
     Return keeps the indent before the caret;
     on a line of only its indent it leaves that line empty, as Xcode and VS Code do, rather than with spaces at its end (decided while building it, after a review).
-    In Markdown, Plain Text, reStructuredText, AsciiDoc, Org and Typst it carries a list on: `-`, `*`, `+`, `•`, `1.` and `1)` counting up (`01.` going on as `02.`), AsciiDoc's `**` and `.`, and a task's `[x]` going on as `[ ]`.
-    In Markdown and Plain Text a `>` quote goes on too, and a list inside it.
+    **Each language says how it is edited, apart from how it is colored** (the owner, 2026-12-08: a `.log` didn't carry lists on as a `.txt` did, as it was colored, and so edited, as code): as prose, as code or keeping only the indent, its colors choosing only where it says nothing.
+    Prose: Plain Text, Log, Markdown, reStructuredText, AsciiDoc, Org and Typst.
+    Code: the programming languages, CSS, YAML and TOML.
+    Only the indent: CSV, an ignore list (`.gitignore` and the like, whose `{` opens nothing), HTML, XML, INI and the other settings files, and diffs.
+    In prose it carries a list on: `-`, `*`, `+`, `•`, `1.` and `1)` counting up (`01.` going on as `02.`), AsciiDoc's `**` and `.`, and a task's `[x]` going on as `[ ]`.
+    In Markdown, Plain Text and Log a `>` quote goes on too, and a list inside it.
     Return on an item with nothing in it ends the list, the marker taken away, or takes a nested item a level out;
     on an empty quote it takes a level of the quote away.
     A `-`, `*` or a number with no space after it, a Markdown rule (`* * *`), an Org heading (a `*` at the line's start) and anything in a fenced code block or a comment are text.
-    A CSV's rows are text too, though it is shown without colors as Plain Text is: a row may start with `-` or `1.`, and its tab parts fields, so Tab always types one.
-    In code (and CSS and YAML), Return after `{`, `[` or `(`, or `:` in Python and YAML, ending the line before the caret (a comment after it passed over) goes a level deeper.
+    A CSV keeps only the indent, though it is shown without colors as Plain Text is: a row may start with `-` or `1.`, and its tab parts fields, so Tab always types one.
+    In code, Return after `{`, `[` or `(`, or `:` in Python and YAML, ending the line before the caret (a comment after it passed over) goes a level deeper.
     Between a bracket and its closer it puts the closer on a line of its own at the opener's indent.
     A closing bracket typed with only the indent before it on its line goes back to the indent of the line above where that line opened the block, else a level less than that line's, never further right than it was;
     so a closer typed after Backspace has taken the indent back already stays where it is.

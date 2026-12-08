@@ -165,6 +165,27 @@ import Testing
         #expect(try press(.newline, "```\n```\n- item|", "markdown") == "```\n```\n- item\n- |")
     }
 
+    @Test func aLogIsEditedAsPlainText() throws {
+        #expect(try press(.newline, "- checked the disk|", "log") == "- checked the disk\n- |")
+        #expect(try press(.newline, "> from the run|", "log") == "> from the run\n> |")
+        // Colored as code is, but a `{` at a line's end opens nothing.
+        #expect(try press(.newline, "  payload {|", "log") == "  payload {\n  |")
+    }
+
+    @Test func anIgnoreListOnlyKeepsTheIndent() throws {
+        #expect(try press(.newline, "build/{a,b}/{|", "ignore") == "build/{a,b}/{\n|")
+        #expect(try press(.newline, "- x|", "ignore") == "- x\n|")
+    }
+
+    @Test func tomlOpensAsCode() throws {
+        #expect(try press(.newline, "deps = [|", "toml", indentation: .spaces(2)) == "deps = [\n  |")
+        #expect(try press(.newline, "point = {|}", "toml", indentation: .spaces(2)) == "point = {\n  |\n}")
+        #expect(
+            try press(.type("]"), "deps = [\n  \"a\",\n  |", "toml", indentation: .spaces(2))
+                == "deps = [\n  \"a\",\n]|")
+        #expect(try press(.newline, "# a note [|", "toml") == "# a note [\n|")
+    }
+
     @Test func otherDocumentFormatsCarryTheirListsOn() throws {
         #expect(try press(.newline, "** nested|", "asciidoc") == "** nested\n** |")
         #expect(try press(.newline, ". step|", "asciidoc") == ". step\n. |")

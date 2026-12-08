@@ -163,7 +163,9 @@ extension TextLanguages {
                 $0.keywords = words("ERROR FATAL CRITICAL WARN WARNING error fatal warning Error Warning Fatal")
                 $0.literals = words("INFO DEBUG TRACE NOTICE info debug trace notice true false null")
                 $0.functionCalls = false
-            }, extensions: ["log"]),
+            }, extensions: ["log"],
+            // Colored for its levels, written in as Plain Text is: notes and lists, no code.
+            editing: .prose(quotes: true)),
         TextLanguage(
             "yaml", "YAML", .yaml, extensions: ["yaml", "yml"],
             fileNames: [".clang-format", ".clang-tidy", "podfile.lock", "pubspec.lock", "procfile"]),
@@ -175,7 +177,9 @@ extension TextLanguages {
                     rules.semicolonComments = false
                     rules.typedValues = true
                     return rules
-                }()), extensions: ["toml"], fileNames: ["cargo.lock", "pipfile", "poetry.lock", "uv.lock"]),
+                }()), extensions: ["toml"], fileNames: ["cargo.lock", "pipfile", "poetry.lock", "uv.lock"],
+            // Its arrays and inline tables open as code's do.
+            editing: .code),
         TextLanguage(
             "ini", "INI", .ini(INIRules()),
             extensions: ["ini", "cfg", "conf", "config", "inf", "reg", "desktop", "service", "editorconfig"],
@@ -209,9 +213,12 @@ extension TextLanguages {
             fileNames: [
                 ".gitignore", ".dockerignore", ".npmignore", ".gitattributes", ".hgignore", ".eslintignore",
                 ".prettierignore", "codeowners",
-            ]),
+            ],
+            // Patterns a line each: a `{` in one opens nothing.
+            editing: .indentOnly),
         TextLanguage("diff", "Diff", .diff, extensions: ["diff", "patch", "rej"]),
-        TextLanguage("csv", "CSV", .plain, extensions: ["csv", "tsv", "tab", "psv"]),
+        // Rows of fields: a `-` or `1.` starting one is a field, not a list.
+        TextLanguage("csv", "CSV", .plain, extensions: ["csv", "tsv", "tab", "psv"], editing: .indentOnly),
         TextLanguage(
             "apache", "Apache Config",
             code {
