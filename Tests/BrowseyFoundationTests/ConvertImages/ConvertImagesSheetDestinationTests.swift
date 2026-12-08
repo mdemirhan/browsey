@@ -43,10 +43,11 @@ struct ConvertImagesSheetDestinationTests {
         for (problem, text) in [
             (
                 ConvertImagesSheet.DestinationProblem.gone,
-                "The folder \u{201C}Out\u{201D} isn\u{2019}t there, or its disk isn\u{2019}t connected"
+                "The folder \u{201C}Out\u{201D} isn\u{2019}t there, or its disk isn\u{2019}t connected. "
+                    + "Choose another folder."
             ),
-            (.notWritable, "Files can\u{2019}t be saved in \u{201C}Out\u{201D}"),
-            (.inTrash, "Files can\u{2019}t be saved in the Trash"),
+            (.notWritable, "Files can\u{2019}t be saved in \u{201C}Out\u{201D}. Choose another folder."),
+            (.inTrash, "Files can\u{2019}t be saved in the Trash. Choose another folder."),
         ] {
             sheet.set(savesElsewhere: false)
             sheet.set(savesElsewhere: true)

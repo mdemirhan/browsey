@@ -127,7 +127,7 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
     let table = NSTableView()
     private let scroll = NSScrollView()
     let clear = LinkButton(title: "Clear", fontSize: DesignTokens.typeScale.callout)
-    private let hint = NSTextField(labelWithString: "↑↓ to move, ↩ to apply")
+    private let hint = NSTextField(labelWithString: "↑↓ Move  ↩ Apply")
     private let empty = NSTextField(labelWithString: "Nothing here has any")
     /// The rows, with "Not in This Folder" as a row of its own before those missing.
     private(set) var items: [Item] = []
@@ -153,6 +153,7 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         title.alignment = .center
         filter.placeholderString = "Filter \(text)"
+        empty.stringValue = "Nothing here has any \(text.lowercased())"
         filter.delegate = self
         filter.sendsSearchStringImmediately = true
         filter.setAccessibilityIdentifier("filterChoices.filter")
@@ -177,7 +178,7 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         scroll.borderType = .noBorder
         clear.target = self
         clear.action = #selector(clearPressed)
-        clear.toolTip = "Take every value of this menu off"
+        clear.toolTip = "Clear every value chosen in this menu"
         clear.setAccessibilityIdentifier("filterChoices.clear")
         hint.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         hint.textColor = .secondaryLabelColor
@@ -212,6 +213,8 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         let missing = rows.filter(\.isMissing)
         if !missing.isEmpty { made += [.heading("Not in This Folder")] + missing.map { .value($0) } }
         items = made
+        empty.stringValue =
+            filter.stringValue.isEmpty ? "Nothing here has any \(title.stringValue.lowercased())" : "Nothing matches"
         empty.isHidden = !rows.isEmpty
         clear.isEnabled = anyChosen
         table.reloadData()

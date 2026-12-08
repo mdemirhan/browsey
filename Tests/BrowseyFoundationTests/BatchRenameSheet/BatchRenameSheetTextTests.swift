@@ -40,11 +40,11 @@ import Testing
         let ready = plan([renamed("a 2.txt", number: 2), renamed("b.txt"), .unchanged])
         #expect(
             BatchRenameSheetText.summary(plan: ready, checking: false, checkError: nil).text
-                == "2 will be renamed \u{00B7} 1 get a number \u{00B7} 1 already has that name")
+                == "2 will be renamed \u{00B7} 1 gets a number \u{00B7} 1 already has that name")
         // The sidecars the pictures take along are said with them.
         #expect(
             BatchRenameSheetText.summary(plan: ready, checking: false, checkError: nil, sidecars: 3).text
-                == "2 will be renamed with 3 sidecars \u{00B7} 1 get a number \u{00B7} 1 already has that name")
+                == "2 will be renamed with 3 sidecars \u{00B7} 1 gets a number \u{00B7} 1 already has that name")
         #expect(
             BatchRenameSheetText.summary(plan: ready, checking: false, checkError: nil, sidecars: 1).text
                 .hasPrefix("2 will be renamed with 1 sidecar \u{00B7}"))
@@ -85,7 +85,7 @@ import Testing
         #expect(
             BatchRenameSheetText.describeRow(
                 .problem(proposedName: "x", segments: [], problem: .cannotRename(message: "It is locked.")))
-                == .init(text: "Left as it is: It is locked.", tone: .muted))
+                == .init(text: "Skipped: It is locked.", tone: .muted))
         #expect(BatchRenameSheetText.describeRow(.unchanged) == nil)
     }
 

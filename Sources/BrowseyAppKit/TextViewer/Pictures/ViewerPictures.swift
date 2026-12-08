@@ -709,7 +709,7 @@ final class ViewerPictures {
         guard let guide = shown.first, let spots = found.first, found.contains(where: { !$0.isEmpty }) else {
             return tellNothingToZoomTo(
                 kind == .faces
-                    ? "No faces found"
+                    ? "No faces or subjects found"
                     : PictureSlot.noFocusPoint(knowsCamera: shown.first?.focusKnowsCamera ?? true))
         }
         // A walk of the other kind until now starts over.

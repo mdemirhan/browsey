@@ -17,7 +17,7 @@ import Testing
         return view
     }
 
-    /// Types into Search help, as typing does.
+    /// Types into Search the reference, as typing does.
     private func type(_ text: String, in view: HelpView) {
         view.searchField.input.stringValue = text
         view.searchField.controlTextDidChange(
@@ -164,7 +164,7 @@ import Testing
         view.layoutSubtreeIfNeeded()
         #expect(
             texts("help.row.description", in: view).contains {
-                $0.hasPrefix("File > New Tab opens a tab on the folder you are in")
+                $0.hasPrefix("File ▸ New Tab opens a tab on the folder you are in")
             })
     }
 
@@ -202,8 +202,9 @@ import Testing
         #expect(shortcutTexts(view).contains("Search the folder you are in, and the folders inside it"))
 
         type("zzzz", in: view)
-        #expect(texts("help.intro", in: view).contains { $0.hasPrefix("Nothing in Help matches") })
-        #expect(texts("help.intro", in: view) == ["Nothing in Help matches. Try a shorter or different word."])
+        #expect(texts("help.intro", in: view).contains { $0.hasPrefix("Nothing in Quick Reference matches") })
+        #expect(
+            texts("help.intro", in: view) == ["Nothing in Quick Reference matches. Try a shorter or different word."])
 
         // Escape clears the search instead of leaving Help.
         #expect(pressEscape(in: view))

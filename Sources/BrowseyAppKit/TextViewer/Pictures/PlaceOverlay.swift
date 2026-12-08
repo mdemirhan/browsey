@@ -25,7 +25,7 @@ final class PlaceOverlay: NSView {
         /// Nothing of the file can be drawn (`PictureSlot.cannotDraw`).
         var cannotShow = false
         var accent = NSColor.controlAccentColor
-        /// The background behind the pictures asks for light text below them (Neutral Grey, Black).
+        /// The background behind the pictures asks for light text below them (Neutral Gray, Black).
         var lightText = false
     }
 

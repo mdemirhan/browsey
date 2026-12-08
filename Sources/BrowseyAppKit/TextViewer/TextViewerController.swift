@@ -2157,7 +2157,9 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let number = loadNumber
         Task { [weak self] in
             let answer = await InWindowAlerts.ask(
-                title: title, message: "Save puts it back where it was, with your changes.",
+                title: title,
+                message: "Save makes a new file where it was, with your changes."
+                    + (gone == .trashed ? " The one in the Trash stays there." : ""),
                 buttons: [
                     AlertButtonSpec("Cancel", .plain, answer: false),
                     AlertButtonSpec("Save", .default, answer: true),
@@ -2352,7 +2354,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private func tellSaveFailed(_ name: String, _ error: any Error) {
         guard let window = view.window else { return }
         InWindowAlerts.notice(
-            title: "“\(name)” couldn’t be saved.", message: error.localizedDescription, in: window)
+            title: "Couldn’t Save “\(name)”", message: error.localizedDescription, in: window)
     }
 
     private enum LeaveAnswer: Equatable, Sendable { case save, discard, cancel }
@@ -2402,7 +2404,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let title = gone.map { Self.goneTitle($0, fileName ?? "") + " Save your changes where it was?" }
         return await InWindowAlerts.ask(
             title: title ?? "Save changes to “\(fileName ?? "")”?",
-            message: "Your changes are lost if you don’t save them.",
+            message: "Your changes will be lost if you don’t save them.",
             buttons: [
                 AlertButtonSpec("Don’t Save", .plain, answer: LeaveAnswer.discard),
                 AlertButtonSpec("Cancel", .plain, answer: LeaveAnswer.cancel),
@@ -3453,7 +3455,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     }
 
     /// Whether the bars take the dark look (the owner, 2026-12-03): over a picture, or the card of a file without one,
-    /// on Neutral Grey or Black, and over a picture in full screen, so the picture isn't framed by light bars; the
+    /// on Neutral Gray or Black, and over a picture in full screen, so the picture isn't framed by light bars; the
     /// theme's over text, a PDF, a document and on Window.
     var chromeIsDark: Bool {
         guard isViewLoaded else { return false }

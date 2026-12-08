@@ -311,17 +311,17 @@ private struct Triple: Equatable {
 
     @Test func fallsBackToTheSafeChoiceWhereReplaceIsntPossibleAndSaysWhy() {
         var blockedFolder = photos
-        blockedFolder.replaceBlockedReason = "It contains the item being pasted."
+        blockedFolder.replaceBlockedReason = "It contains the item being copied or moved."
         var blockedFile = notes
         blockedFile.id = "item-5"
-        blockedFile.replaceBlockedReason = "It is the item being pasted."
+        blockedFile.replaceBlockedReason = "It is the item being copied or moved."
         let all = report([blockedFolder, blockedFile, config])
         let policy = CopyPasteReview.policy(for: .overwrite)
         let listed = rows(all, policy)
         #expect(listed.map(\.name) == ["photos", "a.jpg", "notes.txt", "config"])
         #expect(listed.map(\.choice) == [.merge, .overwrite, .keepBoth, .overwrite])
-        #expect(listed[0].detail.contains("Can’t replace: It contains the item being pasted."))
-        #expect(listed[2].detail.contains("Can’t replace: It is the item being pasted."))
+        #expect(listed[0].detail.contains("Can’t replace: It contains the item being copied or moved."))
+        #expect(listed[2].detail.contains("Can’t replace: It is the item being copied or moved."))
         let summary = CopyPasteReview.summarize(all, policy: policy, overrides: [:])
         #expect(summary.replaced == 2 && summary.merged == 1 && summary.keptBoth == 1)
         // The menu still reads Replace: that is what it does wherever it can.

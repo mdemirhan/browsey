@@ -5114,7 +5114,7 @@
             {
               "code": "duplicate_destination_name",
               "destinationPath": "$ROOT/destination/x.txt",
-              "message": "$ROOT/two/x.txt and $ROOT/one/x.txt would both be pasted as x.txt.",
+              "message": "$ROOT/two/x.txt and $ROOT/one/x.txt would both end up as x.txt.",
               "otherSourcePath": "$ROOT/one/x.txt",
               "sourcePath": "$ROOT/two/x.txt"
             }
@@ -5231,7 +5231,7 @@
             {
               "code": "duplicate_destination_name",
               "destinationPath": "$ROOT/destination/X.txt",
-              "message": "$ROOT/two/X.txt and $ROOT/one/x.txt would both be pasted as X.txt.",
+              "message": "$ROOT/two/X.txt and $ROOT/one/x.txt would both end up as X.txt.",
               "otherSourcePath": "$ROOT/one/x.txt",
               "sourcePath": "$ROOT/two/X.txt"
             }
@@ -5348,7 +5348,7 @@
             {
               "code": "duplicate_destination_name",
               "destinationPath": "$ROOT/destination/Café.txt",
-              "message": "$ROOT/two/Café.txt and $ROOT/one/Café.txt would both be pasted as Café.txt.",
+              "message": "$ROOT/two/Café.txt and $ROOT/one/Café.txt would both end up as Café.txt.",
               "otherSourcePath": "$ROOT/one/Café.txt",
               "sourcePath": "$ROOT/two/Café.txt"
             }
@@ -5778,7 +5778,7 @@
               "issueMessage": null,
               "keepBothDestinationPath": "$ROOT/a/f copy",
               "renameOnly": false,
-              "replaceBlockedReason": "It contains the item being pasted.",
+              "replaceBlockedReason": "It contains the item being copied or moved.",
               "sourceFingerprint": {
                 "dev": "dev-1",
                 "exists": true,
@@ -6065,7 +6065,7 @@
               "issueMessage": null,
               "keepBothDestinationPath": "$ROOT/destination/f copy",
               "renameOnly": false,
-              "replaceBlockedReason": "It contains another item being pasted.",
+              "replaceBlockedReason": "It contains another item being copied or moved.",
               "sourceFingerprint": {
                 "dev": "dev-1",
                 "exists": true,
@@ -6279,7 +6279,7 @@
               "issueMessage": null,
               "keepBothDestinationPath": "$ROOT/destination/f copy",
               "renameOnly": false,
-              "replaceBlockedReason": "It contains another item being pasted.",
+              "replaceBlockedReason": "It contains another item being copied or moved.",
               "sourceFingerprint": {
                 "dev": "dev-1",
                 "exists": true,
@@ -16051,7 +16051,7 @@
             {
               "code": "duplicate_destination_name",
               "destinationPath": "$ROOT/destination/x.txt",
-              "message": "$ROOT/two/x.txt and $ROOT/one/x.txt would both be pasted as x.txt.",
+              "message": "$ROOT/two/x.txt and $ROOT/one/x.txt would both end up as x.txt.",
               "otherSourcePath": "$ROOT/one/x.txt",
               "sourcePath": "$ROOT/two/x.txt"
             }
@@ -16576,7 +16576,7 @@
               "issueMessage": null,
               "keepBothDestinationPath": "$ROOT/a/f copy",
               "renameOnly": false,
-              "replaceBlockedReason": "It contains the item being pasted.",
+              "replaceBlockedReason": "It contains the item being copied or moved.",
               "sourceFingerprint": {
                 "dev": "dev-1",
                 "exists": true,

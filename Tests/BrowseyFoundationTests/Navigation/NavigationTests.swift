@@ -112,10 +112,12 @@ struct OpenItemsTests {
         #expect(OpenItems.limitTitle(action: .open) == "Too Many Items to Open")
         #expect(
             OpenItems.limitMessage(action: .open, selected: 6, limit: 5)
-                == "Browsey opens up to 5 items at a time, and 6 are selected. You can change this in Settings.")
+                == "Browsey opens up to 5 items at a time, and 6 are selected. Select fewer, or raise the limit in Settings → Files."
+        )
         #expect(
             OpenItems.limitMessage(action: .edit, selected: 3, limit: 1)
-                == "Browsey edits up to 1 item at a time, and 3 are selected. You can change this in Settings.")
+                == "Browsey edits up to 1 item at a time, and 3 are selected. Select fewer, or raise the limit in Settings → Files."
+        )
     }
 
     // Archives are taken apart by Browsey, several in one run, after the other items are handed on; a folder named

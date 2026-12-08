@@ -13,6 +13,8 @@ every Settings → Shortcuts note;
 one name each for ⌘I (Get Info), Edit in Text Editor, disk, results, Trash and the folder tree;
 and the patterns (curly apostrophes and quotes, "operation", Stop rather than cancelled, "can't").
 **Left:** raw system error text (rows 1–5 of the first table) and the rest of the rows below.
+**Done (2026-12-08), a second pass read against the code and measured in its controls:** most rows below that are plain replacements, among them the Quick Reference's words for itself and its lines, Reopen previous windows and tabs, Move To…, the failure titles as "Couldn’t …", the paste conflict's "after this started", Duplicate's own words, plurals in Convert Images, Batch Rename and the Views window, curly apostrophes, the menu-path separators, key hints, and the owner's renames (Neutral Gray, Zoom and Rotate, "unsaved changes", Save making a new file).
+**Still left, as each needs more than a replacement:** raw system error text (rows 1–5 of the first table: the folder error card, folder sizes, search, unmapped copy errors, and the raw reasons of Copy Contents, Convert Images and Open With), the search summary under Match: Full Path, and the tab-view summary's field names as the List's columns show them.
 
 ## The worst, across the app
 

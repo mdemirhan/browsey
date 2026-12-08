@@ -511,7 +511,7 @@ extension ShortcutCommands {
             id: .convertImages, label: "Convert Images\u{2026}", group: .files, defaults: [],
             menuPath: "File > Convert Images\u{2026}"),
         ShortcutCommandDefinition(
-            id: .moveSelection, label: "Move to…", group: .files, defaults: ["Cmd+Shift+M"], menuPath: "File > Move to…"
+            id: .moveSelection, label: "Move To…", group: .files, defaults: ["Cmd+Shift+M"], menuPath: "File > Move To…"
         ),
         // No keys of their own, as in Finder; one can be given in Settings.
         ShortcutCommandDefinition(
@@ -545,7 +545,7 @@ extension ShortcutCommands {
         // Finder's key and place: the item ⌥ shows in Move to Trash's, for what is in the Trash. It always asks first.
         ShortcutCommandDefinition(
             id: .deleteImmediately, label: "Delete Immediately…", group: .files, defaults: ["Cmd+Option+Backspace"],
-            menuPath: "File > Delete Immediately…"),
+            menuPath: "File > Delete Immediately…, with Option"),
         ShortcutCommandDefinition(
             id: .ejectVolume, label: "Eject", group: .files, defaults: [], menuPath: "File > Eject"),
         ShortcutCommandDefinition(
@@ -652,10 +652,10 @@ extension ShortcutCommands {
             id: .previewCaptionDetails, label: "Captions: Details", group: .view, defaults: [],
             menuPath: "View > Captions > Details", keyless: true),
         ShortcutCommandDefinition(
-            id: .previewCaptionsUnder, label: "Captions Below", group: .view, defaults: [],
+            id: .previewCaptionsUnder, label: "Captions: Below", group: .view, defaults: [],
             menuPath: "View > Captions > Below", keyless: true),
         ShortcutCommandDefinition(
-            id: .previewCaptionsOver, label: "Captions On Top", group: .view, defaults: [],
+            id: .previewCaptionsOver, label: "Captions: On Top", group: .view, defaults: [],
             menuPath: "View > Captions > On Top", keyless: true),
         // The Viewer's filmstrip's own captions, under the Filmstrip heading of the same menu.
         ShortcutCommandDefinition(
@@ -675,8 +675,8 @@ extension ShortcutCommands {
             id: .pictureBackgroundWindow, label: "Background Behind Pictures: Window", group: .view, defaults: [],
             menuPath: "View > Background Behind Pictures > Window", keyless: true),
         ShortcutCommandDefinition(
-            id: .pictureBackgroundNeutralGrey, label: "Background Behind Pictures: Neutral Grey", group: .view,
-            defaults: [], menuPath: "View > Background Behind Pictures > Neutral Grey", keyless: true),
+            id: .pictureBackgroundNeutralGrey, label: "Background Behind Pictures: Neutral Gray", group: .view,
+            defaults: [], menuPath: "View > Background Behind Pictures > Neutral Gray", keyless: true),
         ShortcutCommandDefinition(
             id: .pictureBackgroundBlack, label: "Background Behind Pictures: Black", group: .view, defaults: [],
             menuPath: "View > Background Behind Pictures > Black", keyless: true),

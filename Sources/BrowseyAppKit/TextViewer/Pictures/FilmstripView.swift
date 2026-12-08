@@ -902,7 +902,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     private static let oneLineParagraph = captionParagraph(.oneLine)
     private static let twoLinesParagraph = captionParagraph(.twoLines)
 
-    /// What the strip is drawn on, for the names' color: light over Neutral Grey and Black; nil for the window's own.
+    /// What the strip is drawn on, for the names' color: light over Neutral Gray and Black; nil for the window's own.
     var pictureBackground: PictureBackground? {
         didSet { if pictureBackground != oldValue, look.caption != .none { needsDisplay = true } }
     }

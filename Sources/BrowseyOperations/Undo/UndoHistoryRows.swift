@@ -424,12 +424,12 @@ public enum UndoHistoryRows {
         "\(cantUndoName(entry)) can\u{2019}t be undone"
     }
 
-    /// `cantUndoReason`: why it can't be undone, "Items were deleted for good".
+    /// `cantUndoReason`: why it can't be undone, "Deleted for good".
     public static func cantUndoReason(_ entry: CantUndoEntry) -> String {
         switch entry.reason {
-        case .deletedForGood, nil: "Items were deleted for good"
+        case .deletedForGood, nil: "Deleted for good"
         case .noTrash: "Its disk has no Trash"
-        case .otherDiskMove: "Items were moved to another disk"
+        case .otherDiskMove: "Moved to another disk"
         case .trashLocationUnknown: "The Trash didn\u{2019}t say where an item went"
         }
     }

@@ -597,13 +597,15 @@ public enum CopyPasteReview {
     }
 
     private static func describeMismatch(_ node: ReviewNode) -> String {
-        let yours = node.sourceKind == .directory ? "a folder" : "a file"
+        let yours =
+            node.sourceKind == .directory ? "a folder" : node.sourceKind == .symlink ? "a symbolic link" : "a file"
         let name = leafName(node.destinationPath)
         if node.destinationKind == .directory {
             let contents = node.destinationTotalNodeCount.map { " with \(ReviewCount.pluralize($0, "item"))" } ?? ""
             return "Yours is \(yours) \u{B7} the existing \u{201C}\(name)\u{201D} is a folder\(contents)"
         }
-        return "Yours is \(yours) \u{B7} the existing \u{201C}\(name)\u{201D} is a file"
+        let existing = node.destinationKind == .symlink ? "a symbolic link" : "a file"
+        return "Yours is \(yours) \u{B7} the existing \u{201C}\(name)\u{201D} is \(existing)"
     }
 
     /// Differences of up to a second are the same moment for people (and file systems).

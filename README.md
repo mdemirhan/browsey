@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://github.com/mdemirhan/browsey/releases/latest"><strong>Download for Mac</strong></a>
   &nbsp;·&nbsp; <a href="https://browsey.app/"><strong>User Guide</strong></a>
-  &nbsp;·&nbsp; macOS 26 Tahoe or later &nbsp;·&nbsp; Apple Silicon
+  &nbsp;·&nbsp; macOS 26 Tahoe or later &nbsp;·&nbsp; Apple silicon
 </p>
 
 <p align="center">Or with <a href="https://brew.sh">Homebrew</a>: <code>brew install --cask mdemirhan/tap/browsey</code></p>
@@ -124,14 +124,14 @@ Yes. Files you copy or cut in Browsey paste in Finder, Mail, Messages and any ot
 **Why is there no built-in SFTP or FTP, and no automatic update check?**
 Browsey makes no network connections of its own: no analytics, no update checks, and no pictures fetched from the web for a Markdown file. Installed with Homebrew, `brew upgrade` brings each new version. Servers you connect to in macOS (SMB, AFP, WebDAV and others) show in the sidebar under Locations and work like any disk, as do iCloud and other synced folders.
 
-**Why macOS 26 Tahoe and Apple Silicon only?**
+**Why macOS 26 Tahoe and Apple silicon only?**
 Supporting only current Macs keeps Browsey small, fast and easy to keep right: it uses today's macOS directly, with no older code paths to carry.
 
 ---
 
 <p align="center">
   <img src="Resources/AppIcon.svg" alt="" width="20" height="20">
-  Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple Silicon. Free and open source under the <a href="LICENSE">MIT License</a>.
+  Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple silicon. Free and open source under the <a href="LICENSE">MIT License</a>.
 </p>
 
 <p align="center">

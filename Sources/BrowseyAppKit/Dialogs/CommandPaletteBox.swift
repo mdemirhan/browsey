@@ -20,7 +20,7 @@ final class CommandPaletteBox: DialogPanelView, NSTextFieldDelegate {
     let scroll = NSScrollView()
     private let listContent = PaletteListView()
     let footer = DialogFooterLine(thickness: DialogLayout.GoTo.footerBorder)
-    let hintLabel = PlainLabel(labelWithString: "↑↓ to choose    ↩ to run    esc to close")
+    let hintLabel = PlainLabel(labelWithString: "↑↓ Choose     ↩ Run     Esc Close")
     let countLabel = PlainLabel(labelWithString: "")
     /// What the selected command does, in a line: Help's line for it.
     let helpLabel = PlainLabel(labelWithString: "")

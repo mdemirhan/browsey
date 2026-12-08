@@ -46,7 +46,7 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
     A drag from one pane onto the other's list goes into the folder it shows, search results included, and the pane that takes it becomes active.
   - **New Window and New Tab open with one pane**;
     Duplicate Tab, Reopen Closed Tab, Move Tab to New Window and Merge All Windows keep both.
-  - **Merge All Windows leaves a window with a file edited and not saved where it is, and says so** (the owner, 2026-12-07): a notification, "A window with a file not saved wasn't merged" ("2 windows with files not saved weren't merged"), in place of a beep that said only that something went wrong; a beep with notifications off.
+  - **Merge All Windows leaves a window with a file edited and not saved where it is, and says so** (the owner, 2026-12-07): a notification, "A window with unsaved changes wasn't merged" ("2 windows with unsaved changes weren't merged"; the owner, 2026-12-08, in place of "with a file not saved"), in place of a beep that said only that something went wrong; a beep with notifications off.
   - **A new tab is where you are** (the owner, 2026-12-06): New Tab and New Window open on the active pane's folder with its selection, the item leading it, and its scroll, in every view, and in the Viewer on the same file, Markdown as its Preview or its source as there; a second pane opened as a copy of the active one (⌘\ with none to bring back, Duplicate Pane) does the same.
     Why: the Viewer shows the selection, so a new tab from it on nothing selected came up empty; and switching views already keeps the selection and scroll, so a new tab in the same view keeps them too.
     Left behind, as before: Back and Forward (a history of its own, as in Finder and browsers; Duplicate Tab copies it), the filter bar ("a new tab or window starts without" in [names-and-search.md](names-and-search.md)), a name typed and a search (over search results, the folder opens with nothing selected and at the top), a file being edited (it opens read), Follow (one pane has nothing to follow) and the second pane.
@@ -188,14 +188,14 @@ Part of the owner's decisions: [the index](../decisions.md) lists the other part
   With Expand Folders with a Single Click on (View ▸ Folder Tree, the options bar's panel; no longer in Settings), the first click already does both, and the second does nothing more.
   A click on a path bar segment still waits 250 ms, as a double-click there edits the path.
 - **Opening files: what a double-click and Return do is the app's, set apart for the file views and for Previews** (the owner, 2026-11-30).
-  Settings → Files → Opening Files is a small grid, its columns Icons, List, Compact List and Previews, its rows Double-click a file (Open with its app, or Show in Viewer) and Return (Rename, or Show in Viewer), and under it "Apps, folders, installers, disk images and scripts always open."
+  Settings → Files → Opening Files is a small grid, its columns Icons, List, Compact List and Previews, its rows Double-click a file (Open with Its App, or Show in Viewer) and Return (Rename, or Show in Viewer), and under it "Apps, folders, installers, disk images and scripts always open."
   At first a double-click opens a file in its app in the file views and shows it in the viewer in Previews, as a view of pictures is for looking at them, and Return renames in both, as Finder's does.
   The setting is the app's, not each pane's (the owner, 2026-11-30): how the app answers a key or a click is the same everywhere, as the keys are.
   - **What isn't content always opens**: Show in Viewer sends a file to the viewer only where the viewer shows its content ("The viewer shows a file's content, or a card" in [views.md](views.md)); a folder or a browsable package goes in, an app launches, an installer, a disk image, an archive or a script opens, as Open does.
     Rename is as before.
   - **⌥-double-click makes the other choice once**, between the viewer and the file's app, for a file the viewer shows; what always opens opens.
-  - **The Viewer's filmstrip follows the preview views' column** for a double-click (the owner, 2026-12-07): a file the viewer shows stays shown under Show in Viewer, or opens in its app under Open with its app ("A double-click in the strip on a file the viewer shows" in [views.md](views.md)). Return in the Viewer is its own: a card's button.
-  - **A double-click on one of several selected items acts on them all**, as in Finder: Open with its app opens them all, Show in Viewer shows the selection in the Viewer view from the one double-clicked ("Several items selected are stepped through as the selection" in [views.md](views.md)).
+  - **The Viewer's filmstrip follows the preview views' column** for a double-click (the owner, 2026-12-07): a file the viewer shows stays shown under Show in Viewer, or opens in its app under Open with Its App ("A double-click in the strip on a file the viewer shows" in [views.md](views.md)). Return in the Viewer is its own: a card's button.
+  - **A double-click on one of several selected items acts on them all**, as in Finder: Open with Its App opens them all, Show in Viewer shows the selection in the Viewer view from the one double-clicked ("Several items selected are stepped through as the selection" in [views.md](views.md)).
     The first click of the double-click narrowed the selection to the item clicked, as a click does; the second gives the selection back, the item leading.
     Replaced: a double-click acting on the item double-clicked alone.
   - ⌘O, ⌘↓ and the right-click menu's Open always open, whatever the setting.
@@ -375,7 +375,7 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
   The commands for the two panes stay in the five menus they are in (File, Edit, View, Go, Window), each with the commands of its kind, not in a menu of their own;
   View's four after Two Panes are its Panes ▸ submenu (below).
   Window keeps Finder's four tab items together, with Switch to Other Pane after them.
-- **An item's right-click menu starts with Open and Open With**, as Finder's does, and has Compress, Extract, Extract To and Convert Images in a group after Rename, Duplicate, Make Alias, Make Symbolic Link, Move to… and New Folder;
+- **An item's right-click menu starts with Open and Open With**, as Finder's does, and has Compress, Extract, Extract To and Convert Images in a group after Rename, Duplicate, Make Alias, Make Symbolic Link, Move To… and New Folder;
   the tag colors and Tags… come after both (Tags… under the colors, as in Finder: 2026-11-26).
   Share…, Save as Template, Add to Favorites, Open in Terminal and Show in Finder are one group after them, what hands the items to something else and leaves them as they are (the owner, 2026-11-21).
 - **The File and View menus fit a laptop's screen, with no scrolling** (the owner, 2026-12-08): a group of items that share a name is a submenu, so the File menu's end (Move to Trash, Eject, the Close items) is never cut off below a scroll arrow.
@@ -387,7 +387,7 @@ The owner's list (2026-12-02; 7 and 24–27, the filter, 2026-12-03), each line 
     their keys work as before, and the palette, Help and Settings → Shortcuts name the submenu.
   Replaced: every item at the top level, about 39 items in File, which scrolled on a 13-inch screen.
 - **The File menu is in the right-click menu's groups** (the owner, 2026-11-21): opening and looking (Open, Open With ▸, Open In ▸, Edit in, Quick Look, Calculate Size, Reveal in Folder, Show Original);
-  what changes the items (Rename, Duplicate, Make Alias, Make Symbolic Link, Move to…);
+  what changes the items (Rename, Duplicate, Make Alias, Make Symbolic Link, Move To…);
   what makes files of them (Compress, Extract, Extract To…, Convert Images…);
   the tag colors and Tags… (2026-11-26: Finder has them at the end of its File menu, where this one has closing);
   what hands them on (Share…, Add to Favorites, Open in Terminal, Show in Finder);

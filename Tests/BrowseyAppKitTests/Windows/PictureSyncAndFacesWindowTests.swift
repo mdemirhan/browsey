@@ -265,7 +265,7 @@ extension ExplorerWindowlessTests {
             var told: [String] = []
             viewer.pictures.tellNothingToZoomTo = { told.append($0) }
             try press("Z", 6, .shift, in: tab)
-            #expect(await waitUntil { told == ["No faces found"] })
+            #expect(await waitUntil { told == ["No faces or subjects found"] })
             #expect(viewer.pictures.main.imageView.fit != .none && viewer.pictures.faceRank == nil)
         }
 
@@ -310,7 +310,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { gate.looks == 2 })
             slot.readAgain()
             gate.open()
-            #expect(await waitUntil { told == ["No faces found"] })
+            #expect(await waitUntil { told == ["No faces or subjects found"] })
             #expect(viewer.pictures.faceRank == nil && slot.imageView.fit != .none)
 
             // Read again with its file unchanged (a sidecar's stars changed): what was found stays, nothing looked at

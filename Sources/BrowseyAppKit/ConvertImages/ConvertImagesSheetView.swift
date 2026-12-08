@@ -264,6 +264,7 @@ final class ConvertImagesSheetView: DialogPanelView {
         removeLocationCheck.isEnabled = settings.keepMetadata
         let elsewhere = sheet.savesElsewhere
         besideRadio.state = elsewhere ? .off : .on
+        besideRadio.title = sheet.count == 1 ? "Beside the original" : "Beside the originals"
         elsewhereRadio.state = elsewhere ? .on : .off
         // The keyboard on a Location radio is on the one picked, the one in the focus order: an arrow onto "In
         // another folder" with no folder chosen yet leaves it on "Beside the originals" until a folder is, and a

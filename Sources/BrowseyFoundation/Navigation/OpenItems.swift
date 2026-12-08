@@ -39,7 +39,7 @@ public enum OpenItems {
     public static func limitMessage(action: Action, selected: Int, limit: Int) -> String {
         let verb = action == .open ? "opens" : "edits"
         return
-            "Browsey \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. You can change this in Settings."
+            "Browsey \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. Select fewer, or raise the limit in Settings → Files."
     }
 
     /// The notice's title.

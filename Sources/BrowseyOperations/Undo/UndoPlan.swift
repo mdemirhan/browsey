@@ -282,7 +282,7 @@ public enum UndoPlan {
             return "“\(name)” is on “\(disk)”, which isn’t connected."
         }
         if original != nil {
-            return "“\(name)” isn’t in the Trash any more."
+            return "“\(name)” isn’t in the Trash anymore."
         }
         return "“\(name)” is no longer in “\(NodePath.basename(NodePath.dirname(path)))”."
     }
@@ -859,7 +859,7 @@ extension UndoPlan {
     static func remakeTakenReason(_ path: String) -> String {
         let name = NodePath.basename(path)
         return
-            "\u{201C}\(name)\u{201D} wasn\u{2019}t made again for its items to go back to, because another item named \u{201C}\(name)\u{201D} is in \u{201C}\(NodePath.basename(NodePath.dirname(path)))\u{201D} now."
+            "\u{201C}\(name)\u{201D} couldn\u{2019}t be made again to take its items back, because another item named \u{201C}\(name)\u{201D} is in \u{201C}\(NodePath.basename(NodePath.dirname(path)))\u{201D} now."
     }
 
     /// `units` with every step that knew an item by an id in `ids` (an item itself, or the folder it is in) knowing it

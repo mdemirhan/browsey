@@ -275,7 +275,7 @@ private func rename(
             #expect(end.result?.items.map(\.status) == [.failed, .completed])
             #expect(
                 end.result?.items.first?.error
-                    == "“locked.txt” is locked. Unlock it in Finder’s Get Info and try again.")
+                    == "“locked.txt” is locked. Unlock it in Get Info and try again.")
             #expect(try visibleNames(root) == ["b.txt", "locked.txt"])
         }
     }
@@ -549,7 +549,7 @@ private func rename(
             let end = try await Coordinators.end(of: handle.operationId, in: window)
             #expect(end.status == .failed)
             #expect(end.result?.items.first?.status == .failed)
-            #expect(end.result?.items.first?.error == "The rename stopped unexpectedly: Disk gone.")
+            #expect(end.result?.items.first?.error == "Rename stopped before it finished. Disk gone.")
             await coordinator.shutDown(maxWaitMs: 0)
         }
     }

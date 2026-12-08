@@ -177,7 +177,7 @@ extension ExplorerWindowlessTests {
             bridged.window.harness.layout(tab)
             let button = try #require(tab.explorerToolbar.clipboardButton)
             #expect(tab.explorerToolbar.item(.clipboard)?.badge != nil)
-            #expect(button.tooltip == "f.txt copied\nPut back the 2 items before from the list")
+            #expect(button.tooltip == "f.txt copied\nPut back the 2 items you gathered")
 
             let entry = try #require(tab.notifications?.toasts.entries.first { $0.title == title })
             tab.notifications?.toasts.performAction(entry.id)

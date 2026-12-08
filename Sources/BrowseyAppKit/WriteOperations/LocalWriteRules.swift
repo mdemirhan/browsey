@@ -58,7 +58,7 @@ enum LocalWriteRules {
         if matches(detail, #"not authori[sz]ed|-1743"#) {
             return (
                 title,
-                "Browsey needs permission to control Finder. Turn it on in System Settings > Privacy & Security > Automation, then try again."
+                "Browsey needs permission to control Finder. Turn it on in System Settings → Privacy & Security → Automation, then try again."
             )
         }
         if matches(detail, #"-1712\b|timed out"#) {
@@ -107,9 +107,10 @@ enum LocalWriteRules {
         return paths.count <= 1 ? firstName : "\(firstName) and \(FormatLocale.count(paths.count - 1)) more"
     }
 
-    /// One item's name in quotes; "notes.md and 2 more" as it is.
+    /// The first item's name in quotes: "“notes.md”", or "“notes.md” and 2 more".
     private static func quoted(_ paths: [String]) -> String {
-        paths.count == 1 ? "“\(itemSummary(paths))”" : itemSummary(paths)
+        let first = "“\(NodePath.basename(paths.first ?? "item"))”"
+        return paths.count <= 1 ? first : "\(first) and \(FormatLocale.count(paths.count - 1)) more"
     }
 
     private static func count(_ paths: [String]) -> String {

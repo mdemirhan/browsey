@@ -223,7 +223,7 @@ struct UndoPlanTests {
         ]
         #expect(
             UndoPlan.checkMove(disk(stick), step)
-                == .refused(Refusal(reason: "“a.txt” isn’t in the Trash any more.", missing: true)))
+                == .refused(Refusal(reason: "“a.txt” isn’t in the Trash anymore.", missing: true)))
         #expect(
             UndoPlan.checkMove(disk(), step)
                 == .refused(Refusal(reason: "“a.txt” is on “Stick”, which isn’t connected.", missing: true)))

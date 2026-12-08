@@ -276,17 +276,26 @@ public struct ConvertImagesSheet: Equatable, Sendable {
             return target == single ? "\(single.text), kept at its size" : "\(single.text) \u{2192} \(target.text)"
         }
         let outcome = outcome
-        let read = FormatLocale.count(sizes.count)
+        let one = sizes.count == 1
+        let read = "\(FormatLocale.count(sizes.count)) \(one ? "image" : "images")"
         if settings.sizeMode == .actual || outcome.smaller == 0, outcome.tooSmall == 0 {
-            return settings.sizeMode == .actual
-                ? "\(read) images, each kept at its size" : "\(read) images, all already fit and keep their size"
+            if settings.sizeMode == .actual {
+                return one ? "\(read), kept at its size" : "\(read), each kept at its size"
+            }
+            return one ? "\(read), already fits and keeps its size" : "\(read), all already fit and keep their size"
         }
-        if outcome.unchanged == 0, outcome.tooSmall == 0 { return "\(read) images, each made smaller" }
-        var parts = ["\(FormatLocale.count(outcome.smaller)) made smaller"]
+        if outcome.unchanged == 0, outcome.tooSmall == 0 {
+            return one ? "\(read), made smaller" : "\(read), each made smaller"
+        }
+        var parts: [String] = []
+        if outcome.smaller > 0 { parts.append("\(FormatLocale.count(outcome.smaller)) made smaller") }
         if outcome.unchanged > 0 {
-            parts.append("\(FormatLocale.count(outcome.unchanged)) already fit and keep their size")
+            parts.append(
+                outcome.unchanged == 1
+                    ? "1 already fits and keeps its size"
+                    : "\(FormatLocale.count(outcome.unchanged)) already fit and keep their size")
         }
-        return "\(read) images: " + parts.joined(separator: ", ")
+        return parts.isEmpty ? read : "\(read): " + parts.joined(separator: ", ")
     }
 
     /// What keeps it from converting, or may surprise: each a line beside a warning sign.
@@ -331,10 +340,11 @@ public struct ConvertImagesSheet: Equatable, Sendable {
             lines.append("\(format.title) has no transparency: transparent parts become white.")
         }
         if !format.keepsHDR, infos.contains(where: \.hasGainMap) {
-            lines.append("\(format.title) keeps no HDR: HDR photos are saved in standard range.")
+            lines.append("\(format.title) doesn\u{2019}t support HDR: HDR photos are saved in standard range.")
         }
         if infos.contains(where: { $0.frameCount > 1 }) {
-            lines.append("Of an animation, or a file of several pages, only the first is converted.")
+            lines.append(
+                "Only the first frame of an animation, or the first page of a file with several, is converted.")
         }
         lines.append(Self.whereTheyGo)
         return lines
@@ -365,9 +375,11 @@ public struct ConvertImagesSheet: Equatable, Sendable {
         /// What the sheet says of it, for the folder named `name`.
         public func text(folder name: String) -> String {
             switch self {
-            case .gone: "The folder \u{201C}\(name)\u{201D} isn\u{2019}t there, or its disk isn\u{2019}t connected"
-            case .notWritable: "Files can\u{2019}t be saved in \u{201C}\(name)\u{201D}"
-            case .inTrash: "Files can\u{2019}t be saved in the Trash"
+            case .gone:
+                "The folder \u{201C}\(name)\u{201D} isn\u{2019}t there, or its disk isn\u{2019}t connected. "
+                    + "Choose another folder."
+            case .notWritable: "Files can\u{2019}t be saved in \u{201C}\(name)\u{201D}. Choose another folder."
+            case .inTrash: "Files can\u{2019}t be saved in the Trash. Choose another folder."
             }
         }
     }

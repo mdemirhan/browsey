@@ -502,7 +502,7 @@ extension ExplorerWindowlessTests {
             try SheetInput.click("tabViewOptions.show.previewRows", in: sheet)
             let rows = try #require(
                 SheetInput.control("tabViewOptions.previewBackground.rows", in: sheet, as: NSPopUpButton.self))
-            #expect(rows.itemTitles == ["Window", "Neutral Grey", "Black"] && !rows.isEnabled)
+            #expect(rows.itemTitles == ["Window", "Neutral Gray", "Black"] && !rows.isEnabled)
             try SheetInput.click("tabViewOptions.keep.previewRowsBackground", in: sheet)
             #expect(rows.isEnabled)
             let panel = try #require(SheetInput.all(ViewOptionsPanel.self, in: sheet).first)

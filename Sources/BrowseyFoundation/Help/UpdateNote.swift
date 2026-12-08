@@ -5,8 +5,8 @@ import Foundation
 /// only compares its own version with the one it noted at its last launch, and the notes open in the browser.
 public enum UpdateNote {
     public static func title(_ version: String) -> String { "Browsey was updated to \(version)" }
-    public static let message = "See what's new in this version in the Browsey Guide."
-    public static let seeWhatsNew = "See What's New"
+    public static let message = "See what’s new in this version in the Browsey Guide."
+    public static let seeWhatsNew = "See What’s New"
     public static let close = "Close"
 
     /// A version's numbers, "3.0.0" of "3.0.0+dev.7": a build made after a release has the release's numbers, so it is

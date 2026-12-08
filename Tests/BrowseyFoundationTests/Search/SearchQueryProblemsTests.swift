@@ -71,9 +71,9 @@ import Testing
         #expect(perm.detail == SearchQueryKey.perm.expects)
         #expect(perm.message == "“perm:www” can’t be read. " + SearchQueryKey.perm.expects)
         #expect(SearchQuery.problems("size:!5.6k").isEmpty)
-        #expect(try #require(SearchQuery.problems("skip:!x").first).detail.contains("already left out"))
+        #expect(try #require(SearchQuery.problems("skip:!x").first).detail.contains("already leaves a folder out"))
         #expect(try #require(SearchQuery.problems("!!kind:pdf").first).detail == "One ! is enough")
-        #expect(try #require(SearchQuery.problems("kind:").first).detail.hasPrefix("Give a kind"))
+        #expect(try #require(SearchQuery.problems("kind:").first).detail.hasPrefix("Type a kind"))
         // Every word that can't be read, in order.
         #expect(SearchQuery.problems("size:x report category:zz").map(\.word.text) == ["size:x", "category:zz"])
     }
@@ -111,8 +111,8 @@ import Testing
         func detail(_ text: String) -> String? { SearchQuery.problems(text).first?.detail }
         #expect(detail("tag:\"To Do\"x") == "Only a comma follows a closing quote: tag:\"a name\",another")
         #expect(detail("skip:\"My Builds\"x") == "Only a comma follows a closing quote: skip:\"a name\",another")
-        #expect(detail("tag:\"\"") == "Give a tag")
-        #expect(detail("skip:\"\"") == "Give a folder's name")
+        #expect(detail("tag:\"\"") == "Type a tag")
+        #expect(detail("skip:\"\"") == "Type a folder’s name")
         #expect(detail("tag:\"To Do") == "Close the quote: tag:\"a name\"")
         #expect(detail("kind:pdf,!doc") == "One ! before the first is for all of them: kind:!pdf,image is neither")
         #expect(

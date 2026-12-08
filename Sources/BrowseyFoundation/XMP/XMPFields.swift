@@ -176,7 +176,7 @@ extension XMPLabel.Color {
         case .blue: "Blue"
         case .purple: "Purple"
         case .pink: "Pink"
-        case .grey: "Grey"
+        case .grey: "Gray"
         }
     }
 }

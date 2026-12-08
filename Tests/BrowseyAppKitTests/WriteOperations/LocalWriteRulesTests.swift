@@ -72,7 +72,7 @@ import Testing
         #expect(denied.title == title)
         #expect(
             denied.message
-                == "Browsey needs permission to control Finder. Turn it on in System Settings > Privacy & Security > Automation, then try again."
+                == "Browsey needs permission to control Finder. Turn it on in System Settings → Privacy & Security → Automation, then try again."
         )
         let other = LocalWriteRules.describeEmptyTrashFailure("Finder got an error: The operation can't be completed.")
         #expect(other.title == title)

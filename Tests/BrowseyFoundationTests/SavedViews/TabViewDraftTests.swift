@@ -20,7 +20,7 @@ struct TabViewDraftTests {
         #expect(draft.paneGroups == [.left, .right])
         // Each folder row offers the folders shown now, by pane.
         #expect(draft.foldersNow.map(\.path) == ["/a", "/b"])
-        #expect(draft.foldersNow.map(\.pane) == ["the Left Pane Now", "the Right Pane Now"])
+        #expect(draft.foldersNow.map(\.pane) == ["in the left pane now", "in the right pane now"])
     }
 
     /// What a pane in the Viewer keeps of the Viewer's lines to begin with: its look, Read or Edit, Follow and the
@@ -224,7 +224,7 @@ struct TabViewDraftTests {
                 == ["Active pane: Preview Grid", "Folders from the tab"])
         #expect(
             SavedViewText.parts(TabViewKeeps(panes: 2, right: PaneKeeps(opensViewer: true, viewerEditing: true)))
-                == ["Two panes", "Right: Viewer", "Right: edit", "Folders from the tab"])
+                == ["Two panes", "Right: Viewer", "Right: viewer in Edit", "Folders from the tab"])
         #expect(
             SavedViewText.parts(
                 TabViewKeeps(
@@ -233,8 +233,8 @@ struct TabViewDraftTests {
                         view: FolderViewKeeps(view: .icons), opensViewer: true, viewerFollows: false,
                         viewerEditing: false)))
                 == [
-                    "Two panes", "Left: Viewer, closing to Icons", "Left: viewer shows its own selection", "Left: read",
-                    "Folders from the tab",
+                    "Two panes", "Left: Viewer, closing to Icons", "Left: viewer shows its own selection",
+                    "Left: viewer in Read", "Folders from the tab",
                 ])
         let sizes = ViewSizesKeeps(
             iconSize: AppPreferenceLimits.iconSizeDefault,
@@ -243,7 +243,7 @@ struct TabViewDraftTests {
         #expect(
             SavedViewText.parts(TabViewKeeps(pane: PaneKeeps(sizes: sizes)))
                 == [
-                    "Active pane: icon size", "Active pane: Preview Rows' size, captions, background and sidecars",
+                    "Active pane: icon size", "Active pane: Preview Rows’ size, captions, background and sidecars",
                     "Folders from the tab",
                 ])
     }
@@ -288,9 +288,9 @@ extension TabViewDraftTests {
         #expect(draft.keeps.pane?.sizes?.previewGrid == nil)
         draft[.onePane].set(.sidecars, of: .rows) { $0.sidecars = .fold }
         #expect(draft.keeps.pane?.sizes?.previewRows == PreviewViewKeeps(size: 288, sidecars: .fold))
-        #expect(SavedViewText.parts(draft.keeps).contains("Preview Rows' size and sidecars"))
+        #expect(SavedViewText.parts(draft.keeps).contains("Preview Rows’ size and sidecars"))
         draft[.onePane].keep(linesOf: .previewRows, true)
-        #expect(SavedViewText.parts(draft.keeps).contains("Preview Rows' size, captions, background and sidecars"))
+        #expect(SavedViewText.parts(draft.keeps).contains("Preview Rows’ size, captions, background and sidecars"))
         draft[.onePane].keep(linesOf: .previewRows, false)
         #expect(draft.keeps.pane?.sizes == nil)
     }

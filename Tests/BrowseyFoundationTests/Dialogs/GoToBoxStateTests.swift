@@ -36,7 +36,7 @@ struct GoToBoxStateTests {
         #expect(selected(state) == "browsey")
         #expect(state.rows.map(\.detail) == ["~/src", "~", "~/src", "~"])
         #expect(state.submitValue == "/Users/demo/src/browsey")
-        #expect(state.hint == "⌘⌫ Removes from List")
+        #expect(state.hint == "⌘⌫ Remove from List")
     }
 
     @Test func findsByLettersMarksThemAndMovesTheSelectionWithinTheEnds() {
@@ -63,7 +63,7 @@ struct GoToBoxStateTests {
         #expect(state.rows.isEmpty)
         #expect(
             state.emptyText
-                == "No folder you have opened, or in this folder, has that name. Start with / or ~ to type a path.")
+                == "Nothing recent, favorite or in this folder has that name. Start with /, ~ or ./ to type a path.")
         #expect(!state.canSubmit)
         #expect(state.pressReturn() == .none)
         _ = state.setText("downloads")
@@ -122,7 +122,7 @@ struct GoToBoxStateTests {
         ])
         #expect(names(state) == ["demo", "desktop"])
         #expect(state.label == "2 matches")
-        #expect(state.hint == "⇥ Completes")
+        #expect(state.hint == "⇥ Complete")
         #expect(state.selectedRow == nil)
         #expect(state.submitValue == "/Users/de")
         // Tab completes with the first folder and moves on to what is inside it.
@@ -230,13 +230,17 @@ struct GoToBoxStateTests {
 
     @Test func saysHowToTypeAPathWhenThereIsNothingToList() {
         var state = GoToBoxState(places: [])
-        #expect(state.emptyText == "Folders you open are listed here. Start with / or ~ to type a path.")
+        #expect(
+            state.emptyText
+                == "Folders you open and your favorites are listed here. Start with /, ~ or ./ to type a path.")
         #expect(!state.showsClear)
         _ = state.setText("/nowhere")
         #expect(state.showsClear)
         state.clear()
         #expect(state.text.isEmpty)
-        #expect(state.emptyText == "Folders you open are listed here. Start with / or ~ to type a path.")
+        #expect(
+            state.emptyText
+                == "Folders you open and your favorites are listed here. Start with /, ~ or ./ to type a path.")
     }
 
     // Choosing a folder selects nothing until something is typed or ↓ is pressed.

@@ -164,7 +164,7 @@ extension ExplorerWindowlessTests {
 
             tab.newFileFromTemplate(named: "Gone.txt")
             #expect(await waitUntil { !templates.window.recorder.shown.isEmpty })
-            #expect(templates.window.recorder.shown.map(\.title) == ["The file couldn\u{2019}t be made"])
+            #expect(templates.window.recorder.shown.map(\.title) == ["Couldn\u{2019}t Make a New File"])
             #expect(
                 templates.window.recorder.shown.map(\.message) == [
                     "The template \u{201C}Gone.txt\u{201D} can\u{2019}t be read. It may have been moved or removed."
@@ -243,7 +243,7 @@ extension ExplorerWindowlessTests {
             #expect(templates.template("note.txt") == "x")
             #expect(templates.text("budget.csv") == "a,b\n1,2\n" && templates.text("note.txt") == "x")
             #expect(templates.opened == 1)
-            #expect(await waitUntil { !templates.toasts("Copied to Templates").isEmpty })
+            #expect(await waitUntil { !templates.toasts("Copied to “Templates”").isEmpty })
             #expect(templates.window.recorder.shown.isEmpty)
 
             tab.perform(.undo)
@@ -287,7 +287,7 @@ extension ExplorerWindowlessTests {
             templates.window.select(["note.txt"])
 
             tab.perform(.saveAsTemplate)
-            #expect(templates.window.recorder.shown.map(\.title) == ["The Templates folder couldn\u{2019}t be made"])
+            #expect(templates.window.recorder.shown.map(\.title) == ["Couldn\u{2019}t Make the Templates Folder"])
             for _ in 0..<20 { await Task.yield() }
             #expect(try String(contentsOfFile: templates.folder, encoding: .utf8) == "in the way")
             #expect(!tab.isWriteLocked)
@@ -326,7 +326,7 @@ extension ExplorerWindowlessTests {
             #expect(templates.names == ["note.txt"] && templates.template("note.txt") == "the template there")
             #expect(!tab.isWriteLocked && tab.writeActions?.session.card == nil)
             #expect(undoLabel(templates) == nil)
-            #expect(templates.toasts("Copied to Templates").isEmpty && templates.window.recorder.shown.isEmpty)
+            #expect(templates.toasts("Copied to “Templates”").isEmpty && templates.window.recorder.shown.isEmpty)
 
             alert = try await askedAboutNote(templates, after: alert)
             try #require(alert.buttons.first { $0.title == "Replace" }).perform()
@@ -467,7 +467,7 @@ extension ExplorerWindowlessTests {
 
         // New File lists no template whose name starts with a dot, so Save as Template is dimmed for such a file,
         // alone or among others, and left out of its right-click menu: its key copies nothing, and no toast says
-        // "Copied to Templates" of a template that would never be listed. The file beside it, alone, is still copied.
+        // "Copied to “Templates”" of a template that would never be listed. The file beside it, alone, is still copied.
         @Test func aFileWhoseNameStartsWithADotIsNoTemplate() async throws {
             let templates = try await Templates()
             let tab = templates.tab
@@ -498,7 +498,7 @@ extension ExplorerWindowlessTests {
                 #expect(!tab.isWriteLocked)
             }
             #expect(templates.opened == 0)
-            #expect(templates.toasts("Copied to Templates").isEmpty)
+            #expect(templates.toasts("Copied to “Templates”").isEmpty)
             #expect(templates.window.recorder.shown.isEmpty)
 
             templates.window.select(["note.txt"])

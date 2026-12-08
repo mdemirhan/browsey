@@ -381,7 +381,7 @@ public enum UndoExecution {
         case .noTrash:
             return "\(name) couldn\u{2019}t be moved to the Trash because its disk has no Trash."
         case .errno(EROFS):
-            return "\(name) is on a disk that can only be read."
+            return "\(name) is on a read-only disk."
         default:
             return "\(name) is on another disk now."
         }
@@ -535,7 +535,7 @@ public enum UndoExecution {
     /// An item an Undo moved that had its lock or permissions taken off, which couldn't be put back: said, though the
     /// move is done and nothing is left to do.
     private static func lostLockNote(_ path: String) -> String {
-        "\u{201C}\(NodePath.basename(path))\u{201D} was moved, but its lock or permissions couldn\u{2019}t be put back. Set them in Finder\u{2019}s Get Info."
+        "\u{201C}\(NodePath.basename(path))\u{201D} was moved, but its lock or permissions couldn\u{2019}t be put back. Set them in Get Info."
     }
 
     /// What to know about an item an Undo or Redo moved to the Trash: its lock or permissions that couldn't be put back,
@@ -570,7 +570,7 @@ public enum UndoExecution {
             guard let sourcePath = item.sourcePath else { return item }
             var said = item
             said.error =
-                "\(item.error ?? "") \u{201C}\(NodePath.basename(sourcePath))\u{201D} couldn\u{2019}t be locked again. Lock it in Finder\u{2019}s Get Info."
+                "\(item.error ?? "") \u{201C}\(NodePath.basename(sourcePath))\u{201D} couldn\u{2019}t be locked again. Lock it in Get Info."
                 .trimmingCharacters(in: .whitespacesAndNewlines)
             return said
         }
@@ -1048,7 +1048,7 @@ public enum UndoExecution {
 
     /// A folder made again that didn't get all it had.
     private static func lostAttributesNote(_ path: String) -> String {
-        "\u{201C}\(NodePath.basename(path))\u{201D} was made again, but its tags, permissions or date couldn\u{2019}t all be put back. Set them in Finder\u{2019}s Get Info."
+        "\u{201C}\(NodePath.basename(path))\u{201D} was made again, but its tags, permissions or date couldn\u{2019}t all be put back. Set its tags and permissions in Get Info."
     }
 
     /// `removeMadeFolder`: the folder an Undo made again for a merge's items, removed once they are out again, as the

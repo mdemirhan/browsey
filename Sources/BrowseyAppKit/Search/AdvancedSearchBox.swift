@@ -410,7 +410,7 @@ final class AdvancedSearchBox: DialogPanelView, NSTextViewDelegate {
         say(" finds only that run, spaces and all. A comma gives a choice: ")
         example("tag:red,blue")
         say(" finds items with either tag, and ")
-        example("kind:pdf,picture")
+        example("category:pdf,picture")
         say(" PDFs and pictures.")
         return result
     }

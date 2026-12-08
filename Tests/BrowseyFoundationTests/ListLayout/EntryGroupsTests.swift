@@ -148,7 +148,7 @@ struct EntryGroupsTests {
 
     @Test func sizesFallInBandsOfAThousand() {
         func title(_ bytes: Int64?) -> String { SizeGroups.key(bytes: bytes).group.title }
-        #expect(title(0) == "Zero bytes")
+        #expect(title(0) == "Zero Bytes")
         #expect(title(1) == "Under 100 KB")
         #expect(title(99_999) == "Under 100 KB")
         #expect(title(100_000) == "100 KB to 1 MB")
@@ -162,7 +162,7 @@ struct EntryGroupsTests {
         let spans = EntryGroups.make(
             keys: [1, 2_000_000, nil, 0, 5_000_000_000].map { SizeGroups.key(bytes: $0) }, groupBy: .size,
             foldersFirst: true)
-        #expect(Self.titles(spans) == ["Zero bytes", "Under 100 KB", "1 to 10 MB", "1 to 10 GB", "Not Measured"])
+        #expect(Self.titles(spans) == ["Zero Bytes", "Under 100 KB", "1 to 10 MB", "1 to 10 GB", "Not Measured"])
     }
 
     @Test func namesGroupByTheirFirstLetterWithoutCaseOrAccents() {
@@ -320,7 +320,7 @@ struct EntryGroupsTests {
         let sizes = [1, 2_000_000_000, nil, 0].map { SizeGroups.key(bytes: $0) }
         #expect(
             Self.titles(EntryGroups.make(keys: sizes, groupBy: .size, foldersFirst: true, reversed: true)) == [
-                "1 to 10 GB", "Under 100 KB", "Zero bytes", "Not Measured",
+                "1 to 10 GB", "Under 100 KB", "Zero Bytes", "Not Measured",
             ])
     }
 }

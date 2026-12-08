@@ -288,7 +288,8 @@ private func recoverReplaces(
         details["path"] = outcome.outcome.path
         logger.info("[browsey] recovered an interrupted replace", details)
         if retry && entry.moved, let path = outcome.outcome.path {
-            report.finished.append("\u{201C}\(name)\u{201D} is in place now, in \u{201C}\(dirnameOf(path))\u{201D}.")
+            report.finished.append(
+                "\u{201C}\(name)\u{201D} is in place now, in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D}.")
         }
         // A folder being moved to another disk, put in place whole: its original wasn't removed yet, and is still
         // where it was.
@@ -300,7 +301,7 @@ private func recoverReplaces(
         // Found already in place while its originals were being removed: what is left of them may not be whole.
         if case .foundInPlace(let path) = outcome.outcome {
             report.notices.append(
-                "\u{201C}\(name)\u{201D} was being moved when Browsey stopped. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} now, and what was left of the original is still in \u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D}, perhaps not all of it."
+                "\u{201C}\(name)\u{201D} was being moved when Browsey stopped. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} now, and some of the original may still be in \u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D}."
             )
         }
         do {

@@ -139,7 +139,7 @@ struct CopyPasteReviewDataTests {
 
             let report = try analyze([places.target + "/foo/foo"], into: places.target)
 
-            #expect(report.nodes.first?.replaceBlockedReason == "It contains the item being pasted.")
+            #expect(report.nodes.first?.replaceBlockedReason == "It contains the item being copied or moved.")
         }
     }
 

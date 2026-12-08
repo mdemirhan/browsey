@@ -693,7 +693,7 @@ extension ExplorerWindowlessTests {
             #expect(!outside.contains("Make Select") && !outside.contains("Swap Select and Candidate"))
         }
 
-        // Over Neutral Grey and Black the viewer's bar, its filmstrip and find bar, and the pane's status bar take the
+        // Over Neutral Gray and Black the viewer's bar, its filmstrip and find bar, and the pane's status bar take the
         // dark look, so a picture isn't framed by light bars; over Window, and for text, the theme's. In full screen a
         // picture has them dark whatever the background.
         @Test func theBarsAreDarkOverGreyAndBlack() async throws {

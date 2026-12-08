@@ -15,12 +15,12 @@ public enum CopyPasteErrors {
         ENOENT: "The item no longer exists.",
         EEXIST: "An item with this name already exists.",
         ENOTEMPTY: "The folder isn’t empty.",
-        EBUSY: "The item is in use.",
+        EBUSY: "The item is in use. Close any apps using it and try again.",
         EIO: "A disk error occurred.",
         EXDEV: "The item can’t be moved directly to a different disk.",
         // Also the write service's own error for removing a folder as if it were a file.
         EISDIR: "A folder is in the way where a file was expected.",
-        ENOTDIR: "Part of the path isn’t a folder any more.",
+        ENOTDIR: "Part of the path isn’t a folder anymore.",
         ENOTSUP: "This disk can’t do this.",
         EOPNOTSUPP: "This disk can’t do this.",
         EINVAL: "This disk doesn’t accept this name.",
@@ -75,5 +75,5 @@ public func findLockedRefusal(_ getFlags: ((String) throws -> UInt32)?, _ error:
 public func lockedMessage(_ path: String) -> String {
     let scalars = Array(path.unicodeScalars)
     let name = scalars.lastIndex(of: "/").map { String(String.UnicodeScalarView(scalars[($0 + 1)...])) } ?? path
-    return "“\(name.isEmpty ? path : name)” is locked. Unlock it in Finder’s Get Info and try again."
+    return "“\(name.isEmpty ? path : name)” is locked. Unlock it in Get Info and try again."
 }

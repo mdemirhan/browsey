@@ -341,7 +341,7 @@ extension ExplorerWindowlessTests {
                 Task { await harness.close() }
             }
             let (tab, pane, viewer) = try await editing(harness, through: held)
-            let failed = "“a.swift” couldn’t be saved."
+            let failed = "Couldn’t Save “a.swift”"
 
             type("1", in: viewer)
             viewer.save()
@@ -452,7 +452,7 @@ extension ExplorerWindowlessTests {
             try FileManager.default.moveItem(atPath: a, toPath: c)
             tab.viewersFollow([PathMove(from: a, to: c)])
             held.releaseNext()
-            #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == "“c.swift” couldn’t be saved." })
+            #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == "Couldn’t Save “c.swift”" })
             #expect(!viewer.isSaving && viewer.isDirty && viewer.path == c)
             #expect(!FileManager.default.fileExists(atPath: a), "no second file under the old name")
             #expect(try String(contentsOfFile: c, encoding: .utf8) == "let a = 1\n")

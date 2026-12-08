@@ -115,7 +115,7 @@ private func volume(_ name: String, isLocal: Bool = true, canEject: Bool = true,
         }
         #expect(message(EPERM) == "macOS didn\u{2019}t allow Browsey to eject it.")
         #expect(message(EACCES) == "macOS didn\u{2019}t allow Browsey to eject it.")
-        #expect(message(EIO) == "An unexpected error occurred (EIO).")
+        #expect(message(EIO) == "macOS couldn\u{2019}t eject it. Input/output error.")
         #expect(message(nil) == "An unexpected error occurred.")
     }
 }

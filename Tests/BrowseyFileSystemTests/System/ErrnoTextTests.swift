@@ -99,7 +99,10 @@ import Testing
         for number in Self.numbers where ![ETIMEDOUT, EPERM, EACCES].contains(number) {
             let notice = EjectPlanning.describeEjectFailure(
                 [volume], path: "/Volumes/USB", failedPath: nil, errnum: number, reason: nil)
-            #expect(notice.message == "An unexpected error occurred (\(Self.names[number] ?? "UNKNOWN")).")
+            // In the system's words, with no error name; `strerror_r`, as `strerror`'s one buffer is shared by the
+            // tests running beside this one.
+            let words = Errno.description(of: number)
+            #expect(notice.message == "macOS couldn’t eject it. \(words).", "\(number)")
         }
     }
 

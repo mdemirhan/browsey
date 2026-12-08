@@ -438,7 +438,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         }
     }
 
-    static let tagsFailureTitle = "Couldn\u{2019}t Change the Tag"
+    static let tagsFailureTitle = "Couldn\u{2019}t Change Tags"
 
     /// A change of the permissions popover: written through the app's file operations, as one Undo with the popover's
     /// other changes; the panes and the Info panel read the items again, and what couldn't be changed is said. The
@@ -787,9 +787,9 @@ final class ContextMenuCoordinator: ContextMenuResponder {
             let result = await setDefaultApplication(selection.path, kind.contentType)
             guard result.ok else {
                 notices.show(
-                    title: "Couldn’t Change the App",
+                    title: "Couldn’t Change the Default App",
                     message:
-                        "\(kind.name.map { "\($0) files" } ?? "These files") still open in the app they opened in before. \(result.error ?? "macOS refused the change.")",
+                        "\(kind.name.map { "\($0) files" } ?? "These files") still open in the same app as before. \(result.error ?? "macOS refused the change.")",
                     in: tab.window)
                 return
             }
@@ -849,7 +849,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         guard pasteboard.setString(text, forType: .string) else {
             notices.show(
                 title: paths.count == 1 ? "Couldn’t Copy the Path" : "Couldn’t Copy the Paths",
-                message: "Browsey couldn’t put them on the clipboard.", in: tab.window)
+                message: "Browsey couldn’t put \(paths.count == 1 ? "it" : "them") on the clipboard.", in: tab.window)
             return
         }
         tab.notifications?.toasts.push(

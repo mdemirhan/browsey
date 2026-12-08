@@ -143,27 +143,27 @@ public struct RuntimeConflictText: Equatable, Sendable {
         case .destinationCreated:
             return (
                 "\u{201C}\(name)\u{201D} appeared in \u{201C}\(folder)\u{201D} while \(verbing)",
-                "Another app created it after you reviewed this. Choose what to do with your item."
+                "Another app created it after this started. Choose what to do with your item."
             )
         case .destinationChanged:
             return (
                 "\u{201C}\(name)\u{201D} in \u{201C}\(folder)\u{201D} changed while \(verbing)",
-                "It\u{2019}s different from when you reviewed this, so it\u{2019}s not replaced without asking."
+                "It changed after this started, so it\u{2019}s not replaced without asking."
             )
         case .destinationDeleted:
             return (
                 "\u{201C}\(name)\u{201D} is no longer in \u{201C}\(folder)\u{201D}",
-                "It was removed after you reviewed this, so there\u{2019}s nothing to replace or merge with. Choose whether to go on with your item."
+                "It was removed after this started, so there\u{2019}s nothing to replace or merge with. Choose whether to go on with your item."
             )
         case .sourceChanged:
             return (
                 "\u{201C}\(sourceName)\u{201D} changed while \(verbing)",
-                "It\u{2019}s different from when you reviewed this. Choose whether to use it now."
+                "It changed after this started. Choose whether to use it now."
             )
         case .sourceDeleted:
             return (
                 "\u{201C}\(sourceName)\u{201D} is no longer available",
-                "It was moved or deleted after you reviewed this, so it can only be skipped."
+                "It was moved or deleted after this started, so it can only be skipped."
             )
         case .trashUnavailable:
             let what = isFolder ? "folder" : "item"

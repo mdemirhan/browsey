@@ -348,8 +348,9 @@ final class SidebarItemCell: NSTableCellView {
             ? onSelection
             : ChromeColors.color(state.selection == .inactive ? palette.textPrimary : palette.textSecondary)
         if isMore {
-            box.toolTip = "Show the \(item.moreCount) other folders here"
-            box.setAccessibilityLabel("\(item.moreCount) more folders")
+            let others = FormatLocale.count(item.moreCount)
+            box.toolTip = "Show the \(others) other \(item.moreCount == 1 ? "folder" : "folders") here"
+            box.setAccessibilityLabel("\(others) more \(item.moreCount == 1 ? "folder" : "folders")")
             chevron.isVisibleGlyph = false
         }
         trail.isHidden = !item.folded || item.trail == nil

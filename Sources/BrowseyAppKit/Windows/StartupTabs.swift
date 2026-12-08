@@ -156,7 +156,7 @@ public enum StartupTabs {
         return plain
     }
 
-    /// "Reopen the last folder and tabs" brings back the tabs that were open; without it the
+    /// "Reopen previous windows and tabs" brings back the tabs that were open; without it the
     /// window opens one tab at home. A window opened while the app runs (`restoreTabs`) always opens the tabs it was
     /// given. A folder the app was launched with is shown in a tab of its own, unless a restored tab already has it.
     public static func resolve(

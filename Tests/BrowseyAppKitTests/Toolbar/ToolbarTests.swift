@@ -455,7 +455,7 @@ extension ExplorerWindowlessTests {
             #expect(toolbar.item(.hidden)?.menuFormRepresentation?.state == .on)
             #expect(toolbar.item(.up)?.menuFormRepresentation?.title == "Enclosing Folder")
             #expect(toolbar.item(.viewMenu)?.menuFormRepresentation?.submenu?.items.map(\.title).first == "as Icons")
-            #expect(toolbar.item(.sort)?.menuFormRepresentation?.submenu?.items.first?.title == "Sort by Name")
+            #expect(toolbar.item(.sort)?.menuFormRepresentation?.submenu?.items.first?.title == "Name")
             #expect(
                 toolbar.item(.theme)?.menuFormRepresentation?.submenu?.items.map(\.title) == ["Auto", "Light", "Dark"])
             // A command that can't run now says so in the menu too.
@@ -613,7 +613,7 @@ extension ExplorerWindowlessTests {
             #expect(menu?.items.prefix(6).filter { $0.checked == true }.map(\.title) == ["Preview Rows"])
             let titles = menu?.items.map(\.title) ?? []
             #expect(
-                ["Captions", "Name", "Below", "Background", "Neutral Grey", "Sidecar Files", "Fold into Pictures"]
+                ["Captions", "Name", "Below", "Background", "Neutral Gray", "Sidecar Files", "Fold into Pictures"]
                     .allSatisfy(titles.contains),
                 "\(titles)")
             #expect(!titles.contains("Layout"))

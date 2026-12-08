@@ -3,7 +3,7 @@ import BrowseyFoundation
 
 /// Help is a list of topics beside one readable column. Each topic explains an area and ends with its shortcuts;
 /// "Keyboard shortcuts" lists them all, with the keys they have now, and leads to Settings → Shortcuts to change them.
-/// Typing in "Search help" replaces the page with matches from every topic.
+/// Typing in "Search the reference" replaces the page with matches from every topic.
 @MainActor
 public final class HelpView: ThemedView {
     public private(set) var activeTopic: HelpTopicID
@@ -45,7 +45,7 @@ public final class HelpView: ThemedView {
         automaticLayout = layoutMode == nil
         self.topInset = topInset
         activeTopic = initialTopic
-        searchField = ThemedSearchField(placeholder: "Search help", theme: theme)
+        searchField = ThemedSearchField(placeholder: "Search the reference", theme: theme)
         sidebar = ThemedView(theme: theme)
         document = FlippedView()
         super.init(frame: NSRect(x: 0, y: 0, width: 900, height: 680), theme: theme)

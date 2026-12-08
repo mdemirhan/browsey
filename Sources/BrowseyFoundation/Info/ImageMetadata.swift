@@ -195,7 +195,7 @@ public struct ImageMetadata: Equatable, Sendable {
             if let code, let words = [1: "sRGB", 65535: "Uncalibrated"][code] { return words }
         case "Orientation": if let code, let words = orientations[code] { return words }
         case "ResolutionUnit":
-            if let code, let words = [1: "None", 2: "Inches", 3: "Centimetres"][code] { return words }
+            if let code, let words = [1: "None", 2: "Inches", 3: "Centimeters"][code] { return words }
         case "Latitude" where group == "{GPS}", "Longitude" where group == "{GPS}",
             "DestLatitude" where group == "{GPS}",
             "DestLongitude" where group == "{GPS}":

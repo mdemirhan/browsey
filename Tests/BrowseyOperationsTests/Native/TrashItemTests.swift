@@ -69,7 +69,7 @@ struct TrashItemTests {
 
         #expect(
             failure { try trashItem("/Users/demo/a.txt") }?.message
-                == "“a.txt” is locked. Unlock it in Finder’s Get Info and try again.")
+                == "“a.txt” is locked. Unlock it in Get Info and try again.")
     }
 
     // A network share or some USB drives have no Trash: only there may deleting be offered. The Trash says so with
@@ -89,7 +89,7 @@ struct TrashItemTests {
         let error = failure { try trashItem("/Volumes/Image/a.txt") }
 
         #expect(error?.code == nil)
-        #expect(error?.message == "“a.txt” couldn’t be moved to the Trash because its disk can only be read.")
+        #expect(error?.message == "“a.txt” couldn’t be moved to the Trash because its disk is read-only.")
     }
 
     @Test func tellsADiskThatCanBeWrittenTo() {

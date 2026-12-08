@@ -108,7 +108,7 @@ final class FavoriteIconPickerView: NSView, NSSearchFieldDelegate {
     let grid = FavoriteIconGridView()
     private let scroll = NSScrollView()
     let name = NSTextField(labelWithString: "")
-    private let hint = NSTextField(labelWithString: "Arrows to move, ↩ to choose")
+    private let hint = NSTextField(labelWithString: "↑↓←→ Move  ↩ Choose")
 
     static let inset: CGFloat = 10
     /// The grid's own margin inside the inset, on each side: the overlay scroller shows over it while it scrolls.

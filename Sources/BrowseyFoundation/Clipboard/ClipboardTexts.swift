@@ -53,7 +53,8 @@ public enum ClipboardTexts {
         case .rename, .batchRename: return "\(refused) \(subject) being renamed"
         case .newFolder: return "\(refused) a folder is being made"
         case .newFolderWithSelection: return "\(refused) \(subject) being moved into a new folder"
-        case .pasteAsFile, .newFile: return "\(refused) a file is being saved"
+        case .pasteAsFile: return "\(refused) a file is being saved"
+        case .newFile: return "\(refused) a file is being made"
         case .compress: return "\(refused) a zip is being made"
         case .extract: return "\(refused) \(subject) being extracted"
         case .convertImages: return "\(refused) \(subject) being converted"
@@ -64,7 +65,9 @@ public enum ClipboardTexts {
         // An Undo or Redo may move, rename or put back items: it is named, not what it does to them.
         case .undo: return "\(refused) an Undo is running"
         case .redo: return "\(refused) a Redo is running"
-        case .paste, .copyTo, .duplicate: return "\(refused) \(subject) being copied"
+        case .paste: return "\(refused) \(subject) being pasted"
+        case .copyTo: return "\(refused) \(subject) being copied"
+        case .duplicate: return "\(refused) \(subject) being duplicated"
         }
     }
 
@@ -108,7 +111,8 @@ public enum ClipboardTexts {
             return "\(folderName) isn\u{2019}t a folder."
         case "source_missing":
             return names.isEmpty
-                ? "An item to copy no longer exists." : "\(names) no longer \(several ? "exist" : "exists")."
+                ? "An item to \(cut ? "move" : "copy") no longer exists."
+                : "\(names) no longer \(several ? "exist" : "exists")."
         case "same_path":
             return names.isEmpty
                 ? "Source and destination can\u{2019}t be the same."
@@ -124,7 +128,7 @@ public enum ClipboardTexts {
                 let (name, otherName) = (PathText.leafName(source), PathText.leafName(other))
                 if name != otherName {
                     return
-                        "\u{201C}\(otherName)\u{201D} and \u{201C}\(name)\u{201D} would be pasted as one item, as \(folderName) doesn\u{2019}t tell upper and lower case apart."
+                        "\u{201C}\(otherName)\u{201D} and \u{201C}\(name)\u{201D} would end up as one item, as \(folderName) doesn\u{2019}t tell upper and lower case apart."
                 }
             }
             return "Two of the items are named \(destinationName), so one would replace the other."
@@ -254,9 +258,10 @@ extension ClipboardTexts {
         mode == .cut ? "Copy Instead of Moving" : "Move Instead of Copying"
     }
 
-    /// Put Back's row: "Put Back the 7 Items Before".
+    /// Put Back's row: "Put Back the 7 Items You Gathered".
     public static func putBackTitle(_ count: Int) -> String {
-        count == 1 ? "Put Back the Item Before" : "Put Back the \(FormatLocale.count(count)) Items Before"
+        count == 1
+            ? "Put Back the Item You Gathered" : "Put Back the \(FormatLocale.count(count)) Items You Gathered"
     }
 
     /// A row as VoiceOver and the tests read it.
@@ -304,7 +309,8 @@ extension ClipboardTexts {
         }
         if !report.absorbed.isEmpty {
             parts.append(
-                "\(named(report.absorbed)) \(report.absorbed.count == 1 ? "goes" : "go") with the folder added")
+                "\(named(report.absorbed)) \(report.absorbed.count == 1 ? "is" : "are") inside \(report.added.count == 1 ? "it" : "them")"
+            )
         }
         if parts.isEmpty {
             if let inside = report.insideListed.first {
@@ -378,8 +384,8 @@ extension ClipboardTexts {
     /// The clipboard button's tooltip while a clipboard can be put back, under what it holds.
     public static func putBackTooltip(_ count: Int) -> String {
         count == 1
-            ? "Put back the item before from the list"
-            : "Put back the \(FormatLocale.count(count)) items before from the list"
+            ? "Put back the item you gathered"
+            : "Put back the \(FormatLocale.count(count)) items you gathered"
     }
 
     /// The note under the list's header once something other than files was copied after the list was last on the

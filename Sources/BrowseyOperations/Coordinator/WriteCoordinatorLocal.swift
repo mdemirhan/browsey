@@ -35,8 +35,8 @@ public struct LocalWriteOperation {
 extension WriteCoordinator {
     /// `queueLocalWriteOperation`: takes the slot for a local operation of `window` and starts `execute`: from
     /// `reservation` when it was checked with the slot held (`prepareWithReservedSlot`). Refused while another
-    /// operation runs, or once the app is quitting. A throw from `execute` ends the operation as failed ("The
-    /// operation stopped unexpectedly: …"); the slot is freed whatever happens.
+    /// operation runs, or once the app is quitting. A throw from `execute` ends the operation as failed ("New Folder
+    /// stopped before it finished. …", with the reason); the slot is freed whatever happens.
     @discardableResult
     public func queueLocalWriteOperation(
         action: WriteOperationAction, window: any WriteOperationWindow, reservation: SlotReservation? = nil,
@@ -78,7 +78,8 @@ extension WriteCoordinator {
 
     private func emitUnexpectedEnd(_ operationId: String, action: WriteOperationAction, error: any Error) {
         let now = Date()
-        let message = "\(ProgressCardText.title(action, result: true)) stopped unexpectedly: \(errorMessage(error))"
+        let message =
+            "\(ProgressCardText.title(action, result: true)) stopped before it finished. \(describeCopyPasteError(error))"
         emitLocalWriteOperationEvent(
             WriteOperationEvent(
                 operationId: operationId, action: action, status: .failed,

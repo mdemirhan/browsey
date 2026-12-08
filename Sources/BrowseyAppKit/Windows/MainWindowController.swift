@@ -1521,7 +1521,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 // that folder): with no field to show it under, the refusal gets a dialog of its own.
                 if case .refused(let message) = outcome, !content.listed.contains(where: { $0.path == path }) {
                     let name = NodePath.basename(path)
-                    self.renameNotice(title: "\u{201C}\(name)\u{201D} couldn\u{2019}t be renamed", message: message)
+                    self.renameNotice(title: "Couldn\u{2019}t Rename \u{201C}\(name)\u{201D}", message: message)
                 }
                 return
             }

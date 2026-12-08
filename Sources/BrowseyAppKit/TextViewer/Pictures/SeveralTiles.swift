@@ -179,7 +179,7 @@ final class MoreTileView: NSView {
     var count = 0 {
         didSet { label.stringValue = "and \(FormatLocale.count(count)) more\u{2026}" }
     }
-    /// The background behind the items asks for light text (Neutral Grey, Black).
+    /// The background behind the items asks for light text (Neutral Gray, Black).
     var lightText = false {
         didSet { label.textColor = lightText ? NSColor.white.withAlphaComponent(0.9) : .labelColor }
     }

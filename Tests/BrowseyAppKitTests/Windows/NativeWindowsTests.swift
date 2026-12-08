@@ -60,10 +60,10 @@ extension ExplorerWindowlessTests {
             #expect(app.groupCount == 2 && group.tabs.count == 1)
             #expect(
                 WindowNotice.notMergedForUnsavedFiles(windows: 1).title
-                    == "A window with a file not saved wasn\u{2019}t merged")
+                    == "A window with unsaved changes wasn\u{2019}t merged")
             #expect(
                 WindowNotice.notMergedForUnsavedFiles(windows: 2).title
-                    == "2 windows with files not saved weren\u{2019}t merged")
+                    == "2 windows with unsaved changes weren\u{2019}t merged")
 
             // Saved, so the windows close without asking.
             viewer.save()

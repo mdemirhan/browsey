@@ -118,7 +118,7 @@ public struct ProgressCardText: Equatable, Sendable {
         }
         switch state.stage {
         case .starting, .analyzing: return "Preparing…"
-        case .queued: return "Waiting to start"
+        case .queued: return "Waiting to start…"
         case .awaitingResolution: return "Waiting for your answer"
         case .running: return "Working…"
         case .finishing: return "Finishing…"

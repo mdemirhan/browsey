@@ -298,7 +298,7 @@ extension ExplorerWindowlessTests {
                     == "\u{201C}report.txt\u{201D} appeared in \u{201C}Folder\u{201D} while pasting")
             #expect(
                 alert.messageLabel?.stringValue
-                    == "Another app created it after you reviewed this. Choose what to do with your item.")
+                    == "Another app created it after this started. Choose what to do with your item.")
             #expect(alert.buttons.map(\.title) == ["Replace", "Skip", "Keep Both"])
             #expect(alert.buttons[0].isDestructive)
             #expect(alert.defaultButton?.title == "Keep Both")

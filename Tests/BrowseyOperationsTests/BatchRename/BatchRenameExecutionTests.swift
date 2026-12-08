@@ -203,7 +203,7 @@ private func completed(_ from: String, _ to: String) -> WriteOperationItem {
         #expect(
             result.items.map(\.error) == [
                 "“gone.txt” no longer exists.",
-                "“locked.txt” is locked. Unlock it in Finder’s Get Info and try again.",
+                "“locked.txt” is locked. Unlock it in Get Info and try again.",
             ])
         #expect(result.completedItemCount == 0)
     }

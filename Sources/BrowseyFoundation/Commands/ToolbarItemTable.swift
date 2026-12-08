@@ -86,7 +86,7 @@ extension ToolbarItems {
             shortcutCommand: .toggleFilterBar),
         ToolbarItemDefinition(
             id: .goToFolder, label: "Go To", icon: .goTo, commandType: .openLocationSheet,
-            shortcutCommand: .openLocationSheet),
+            shortcutCommand: .openLocationSheet, tooltipLabel: "Go to Folder"),
         ToolbarItemDefinition(
             id: .foldersFirst, label: "Folders First", icon: .foldersFirst,
             shortcutCommand: .toggleFoldersFirst),
@@ -94,7 +94,7 @@ extension ToolbarItems {
             id: .hidden, label: "Hidden Files", icon: .hidden, shortcutCommand: .toggleHiddenFiles),
         ToolbarItemDefinition(
             id: .folderView, label: "Folder View", icon: .folderView, commandType: .folderViewOptions,
-            shortcutCommand: .folderViewOptions),
+            shortcutCommand: .folderViewOptions, tooltipLabel: "Folder View Options"),
         ToolbarItemDefinition(
             id: .folderTree, label: "Folder Tree", icon: .folderTree, commandType: .toggleFolderTree,
             shortcutCommand: .toggleFolderTree),

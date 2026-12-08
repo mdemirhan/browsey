@@ -577,7 +577,7 @@ public enum InfoDetailsReader {
         let architectures = Set(executableArchitectures(of: url, info: info))
         let arm = architectures.contains(NSBundleExecutableArchitectureARM64)
         let intel = architectures.contains(NSBundleExecutableArchitectureX86_64)
-        app.runsOn = arm && intel ? "Apple Silicon and Intel" : arm ? "Apple Silicon" : intel ? "Intel" : nil
+        app.runsOn = arm && intel ? "Apple silicon and Intel" : arm ? "Apple silicon" : intel ? "Intel" : nil
         return app
     }
 

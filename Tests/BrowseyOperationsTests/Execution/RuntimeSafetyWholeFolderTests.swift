@@ -367,7 +367,7 @@ struct WholeFolderTests {
 
             #expect(
                 report.notices == [
-                    "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and what was left of the original is still in \u{201C}src\u{201D}, perhaps not all of it."
+                    "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and some of the original may still be in \u{201C}src\u{201D}."
                 ])
             #expect(file.entries().isEmpty)
         }
@@ -409,7 +409,7 @@ extension WholeFolderTests {
 
             #expect(
                 report.notices == [
-                    "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and what was left of the original is still in \u{201C}src\u{201D}, perhaps not all of it."
+                    "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and some of the original may still be in \u{201C}src\u{201D}."
                 ])
             #expect(file.entries().isEmpty)
             // Once the move ends, its record goes.
@@ -620,7 +620,7 @@ struct SmallerCasesTests {
             let run = try await runPaste(mode: .copy, sources: [f.src + "/x/a.txt", f.dst + "/a.txt"], into: f.dst)
 
             let node = run.report.nodes.first { $0.sourcePath == f.src + "/x/a.txt" }
-            #expect(node?.replaceBlockedReason == "It is another item being pasted.")
+            #expect(node?.replaceBlockedReason == "It is another item being copied or moved.")
         }
     }
 
@@ -632,7 +632,7 @@ struct SmallerCasesTests {
             let run = try await runPaste(mode: .cut, sources: [f.src + "/F", f.dst + "/F/inner/keep.txt"], into: f.dst)
 
             let inner = run.report.nodes.first?.children.first { $0.sourcePath.hasSuffix("inner") }
-            #expect(inner?.replaceBlockedReason == "It contains another item being pasted.")
+            #expect(inner?.replaceBlockedReason == "It contains another item being copied or moved.")
         }
     }
 

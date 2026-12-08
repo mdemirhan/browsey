@@ -202,7 +202,7 @@ struct CopyPasteChoicesTests {
         let replaceAll = CopyPastePolicy(file: .overwrite, directory: .overwrite, mismatch: .overwrite)
         func blocked(_ conflictClass: ConflictClass, _ override: CopyPasteChoice? = nil) -> CopyPasteChoice {
             CopyPasteChoices.choiceForConflict(
-                conflictClass: conflictClass, replaceBlockedReason: "It is another item being pasted.",
+                conflictClass: conflictClass, replaceBlockedReason: "It is another item being copied or moved.",
                 policy: replaceAll, override: override)
         }
         #expect(blocked(.fileConflict) == .keepBoth)

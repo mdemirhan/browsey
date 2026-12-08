@@ -364,7 +364,7 @@ struct UndoFailuresTests {
 
     nonisolated static let renameFailures: [(Int32, CopyPasteItemResult.Status, String, String?)] = [
         (EACCES, .failed, "You don’t have permission to access this item.", "Rename"),
-        (EROFS, .skipped, "“b.txt” is on a disk that can only be read.", nil),
+        (EROFS, .skipped, "“b.txt” is on a read-only disk.", nil),
         (EXDEV, .skipped, "“b.txt” is on another disk now.", nil),
         (ENOENT, .skipped, "“b.txt” is no longer in", nil),
         (EEXIST, .skipped, "An item named “a", nil),
@@ -781,7 +781,7 @@ struct UndoFailuresTests {
             broken.set(true)
             let undone = try await t.undo()
             #expect(undone.status == .failed)
-            #expect(undone.result?.error == "The Undo stopped unexpectedly: Disk gone.")
+            #expect(undone.result?.error == "Undo stopped before it finished. Disk gone.")
             #expect(t.history.menu() == UndoMenuLabels(undo: "New Folder", redo: nil, cantUndo: false))
             broken.set(false)
             #expect(try await t.undo().status == .completed)

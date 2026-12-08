@@ -630,7 +630,7 @@ struct ViewerHeaderLayoutTests {
                     "Live Text", "Compare, Sync and Selection", "Compare",
                     "Make Select",
                     "Swap Select and Candidate",
-                    "Sync Pictures", "Extend Selection", "Zoom and Turn", "Zoom to Faces and Subjects",
+                    "Sync Pictures", "Extend Selection", "Zoom and Rotate", "Zoom to Faces and Subjects",
                     "Zoom to Focus Point",
                     "Zoom", "Rotate",
                     "Every File", "Filmstrip", "Show Next File After a Tag Key", "", "Restore Default Toolbar",

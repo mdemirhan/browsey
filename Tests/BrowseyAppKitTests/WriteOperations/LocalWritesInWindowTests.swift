@@ -123,7 +123,7 @@ extension ExplorerWindowlessTests {
             held.open()
 
             #expect(await waitUntil { !notices.titles.isEmpty })
-            #expect(notices.titles == ["\u{201C}note.txt\u{201D} couldn\u{2019}t be renamed"])
+            #expect(notices.titles == ["Couldn\u{2019}t Rename \u{201C}note.txt\u{201D}"])
             #expect(notices.messages == ["An item named \u{201C}Alpha\u{201D} already exists."])
             #expect(tab.content.inlineRename == nil)
             withExtendedLifetime(operations) {}

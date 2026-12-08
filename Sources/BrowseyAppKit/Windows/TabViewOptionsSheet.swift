@@ -808,7 +808,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
             Self.set(line, "The folder \(pane) goes to, and its filter bar.")
         }
         var paths = draft.foldersNow.map(\.path)
-        var titles = draft.foldersNow.map { "\(NodePath.basename($0.path)) \u{2014} \($0.pane)" }
+        var titles = draft.foldersNow.map { "\(NodePath.basename($0.path)) (\($0.pane))" }
         if let folder = pane.folder, !paths.contains(folder) {
             paths.append(folder)
             titles.append(NodePath.basename(folder))
@@ -973,7 +973,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
 
     private func refreshSearchResults(_ pane: TabViewDraft.Pane) {
         if let line = searchPage.arrangedSubviews.first as? NSTextField {
-            Self.set(line, "How \(Self.paneWords(shownGroup)) shows search results, kept whole.")
+            Self.set(line, "How \(Self.paneWords(shownGroup)) shows search results, kept all together or not at all.")
         }
         let state: NSControl.StateValue = pane.keepsSearchResults ? .on : .off
         if searchResultsBox.state != state { searchResultsBox.state = state }

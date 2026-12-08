@@ -360,7 +360,7 @@ final class WindowWriteActions {
             // The folder won't be made, so nothing is waiting to be renamed in its row.
             if session.pendingInlineRenamePath == pendingPath { session.pendingInlineRenamePath = nil }
             if case .error(let message) = outcome {
-                dialogs.show("The folder couldn\u{2019}t be made", message, window)
+                dialogs.show("Couldn\u{2019}t Make a New Folder", message, window)
             }
             return outcome
         }
@@ -432,7 +432,7 @@ final class WindowWriteActions {
         if case .queued = outcome { return outcome }
         if session.pendingInlineRenamePath == pendingPath { session.pendingInlineRenamePath = nil }
         if case .error(let message) = outcome {
-            dialogs.show("The folder couldn\u{2019}t be made", message, window)
+            dialogs.show("Couldn\u{2019}t Make a New Folder", message, window)
         }
         return outcome
     }
@@ -549,7 +549,7 @@ final class WindowWriteActions {
         if case .queued = outcome { return outcome }
         if session.pendingInlineRenamePath == pendingPath { session.pendingInlineRenamePath = nil }
         if case .error(let message) = outcome {
-            dialogs.show("The file couldn\u{2019}t be made", message, window)
+            dialogs.show("Couldn\u{2019}t Make a New File", message, window)
         }
         return outcome
     }
@@ -576,7 +576,7 @@ final class WindowWriteActions {
         if case .image(let format) = contents.choice, format.isConverted {
             guard let png = await SystemClipboard.png(fromTIFF: data) else {
                 dialogs.show(
-                    "The image couldn\u{2019}t be saved", "The clipboard\u{2019}s image can\u{2019}t be read.", window)
+                    "Couldn\u{2019}t Paste as File", "The clipboard\u{2019}s image can\u{2019}t be read.", window)
                 return .cancelled
             }
             data = png
@@ -605,7 +605,7 @@ final class WindowWriteActions {
         // The file won't be made, so nothing is waiting to be renamed in its row.
         if session.pendingInlineRenamePath == pendingPath { session.pendingInlineRenamePath = nil }
         if case .error(let message) = outcome {
-            dialogs.show("The file couldn\u{2019}t be saved", message, window)
+            dialogs.show("Couldn\u{2019}t Paste as File", message, window)
         }
         return outcome
     }

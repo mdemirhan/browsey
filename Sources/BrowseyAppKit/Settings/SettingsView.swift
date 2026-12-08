@@ -265,7 +265,7 @@ final class SettingsView: ThemedView {
 
     // MARK: Notice
 
-    /// "Couldn’t load the settings." and the like, with Dismiss.
+    /// "Couldn’t load settings. Close Settings and try again." and the like, with Dismiss.
     func showNotice(_ text: String) {
         dismissNotice()
         let view = ThemedView(theme: theme)

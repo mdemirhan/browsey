@@ -121,7 +121,7 @@ struct EjectCoordinatorTests {
         await settleTasks()
         #expect(harness.presenter.notices.count == 1)
         #expect(harness.presenter.notices.first?.title == "The disk \u{201C}USB\u{201D} couldn\u{2019}t be ejected.")
-        #expect(harness.presenter.notices.first?.message == "An unexpected error occurred (EIO).")
+        #expect(harness.presenter.notices.first?.message == "macOS couldn\u{2019}t eject it. Input/output error.")
     }
 
     @Test @MainActor func ignoresARequestForADiskAlreadyBeingEjectedAndReleasesIt() async {

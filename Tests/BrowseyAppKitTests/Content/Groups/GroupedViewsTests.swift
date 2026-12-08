@@ -443,8 +443,8 @@ extension ExplorerWindowlessTests {
             choose("Kind")
             #expect(await waitUntil { tab.activePane.groupBy == .kind })
             let overflow = try #require(tab.explorerToolbar.overflowEntry(.groupBy)?.submenu)
-            #expect(overflow.items.first { $0.title == "Group by Kind" }?.state == .on)
-            #expect(overflow.items.first { $0.title == "Group by Folder" } == nil)
+            #expect(overflow.items.first { $0.title == "Kind" }?.state == .on)
+            #expect(overflow.items.first { $0.title == "Folder" } == nil)
         }
     }
 }

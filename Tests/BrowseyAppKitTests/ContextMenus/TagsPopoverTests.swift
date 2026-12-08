@@ -222,7 +222,7 @@ extension ExplorerWindowlessTests {
             let read = await coordinator?.changeTags(
                 .toggle(FinderTag(name: "Work", color: nil)), paths: [path], visit: TagsVisit())
             #expect(read != nil)
-            #expect(notices.shown.map(\.title) == ["Couldn\u{2019}t Change the Tag"])
+            #expect(notices.shown.map(\.title) == ["Couldn\u{2019}t Change Tags"])
         }
 
         func tags(_ name: String) -> FinderTagsOnItems {

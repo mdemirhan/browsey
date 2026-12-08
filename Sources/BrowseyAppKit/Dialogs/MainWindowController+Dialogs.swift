@@ -303,8 +303,8 @@ extension MainWindowController {
         else { return .blocked(message: refused) }
         guard creates else {
             offer(
-                "There\u{2019}s no folder \u{201C}\(NodePath.basename(folder))\u{201D} there yet: Create and \(verb) "
-                    + "makes it first.")
+                "There\u{2019}s no folder \u{201C}\(NodePath.basename(folder))\u{201D} yet. "
+                    + "Create and \(verb) makes it, then \(verb == "Move" ? "moves" : "extracts") the items.")
             return .cancelled
         }
         guard await mayStart() else { return .cancelled }

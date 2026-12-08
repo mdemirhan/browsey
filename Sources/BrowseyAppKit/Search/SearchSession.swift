@@ -855,7 +855,7 @@ final class SearchSession {
             jobID = nil
             clearPolling()
             status = .error
-            self.error = String(describing: error)
+            self.error = "The search couldn’t start."
             emit(.status)
         }
     }
@@ -883,7 +883,7 @@ final class SearchSession {
             self.jobID = nil
             clearPolling()
             status = .error
-            self.error = String(describing: error)
+            self.error = "The search stopped before it finished."
             emit(.status)
             return
         }

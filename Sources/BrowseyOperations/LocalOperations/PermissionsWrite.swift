@@ -127,7 +127,7 @@ public enum PermissionsWrite {
         if error is LockedError { return "It is locked. Turn off Locked to change its permissions." }
         if error is NotKeptError { return "Its disk doesn\u{2019}t keep these permissions." }
         if errorCode(error) == .errno(ENOENT) { return "It no longer exists." }
-        if errorCode(error) == .errno(EROFS) { return "Its disk can only be read." }
+        if errorCode(error) == .errno(EROFS) { return "Its disk is read-only." }
         return describeCopyPasteError(error)
     }
 

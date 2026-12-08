@@ -81,12 +81,12 @@ enum WindowNotice: Equatable {
         case .tabLimit: "A window can have up to \(AppPreferenceLimits.openTabsLimit) tabs"
         case .tabViewFoldersGone(let panes):
             panes == 1
-                ? "The tab view\u{2019}s folder is gone: the pane shows the folder above it"
-                : "The tab view\u{2019}s folders are gone: the panes show the folders above them"
+                ? "The tab view\u{2019}s folder is gone: the pane shows the nearest folder above it"
+                : "The tab view\u{2019}s folders are gone: the panes show the nearest folders above them"
         case .notMergedForUnsavedFiles(let windows):
             windows == 1
-                ? "A window with a file not saved wasn\u{2019}t merged"
-                : "\(FormatLocale.count(windows)) windows with files not saved weren\u{2019}t merged"
+                ? "A window with unsaved changes wasn\u{2019}t merged"
+                : "\(FormatLocale.count(windows)) windows with unsaved changes weren\u{2019}t merged"
         }
     }
 }

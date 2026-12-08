@@ -27,7 +27,7 @@ enum PictureBadge: Equatable {
     var tooltip: String? {
         switch self {
         case .raw(.edits(let app)): "Rendered with the edits saved in \(app.name)"
-        case .raw(.auto): "Rendered with Core Image’s automatic adjustment"
+        case .raw(.auto): "Rendered with Auto-Adjust"
         default: nil
         }
     }

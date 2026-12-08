@@ -100,13 +100,23 @@ import Testing
         let small = ImageInfo(size: PixelSize(width: 800, height: 600))
         var several = sheet([photo, photo, small]) { $0.sizeMode = .fitWithin }
         several.choose(size: .fitWithin(1280))
-        #expect(several.summary == "3 images: 2 made smaller, 1 already fit and keep their size")
+        #expect(several.summary == "3 images: 2 made smaller, 1 already fits and keeps its size")
         several.choose(size: .fitWithin(640))
         #expect(several.summary == "3 images, each made smaller")
         several.choose(size: .actual)
         #expect(several.summary == "3 images, each kept at its size")
         several.choose(size: .fitWithin(3840))
         #expect(several.summary == "3 images, all already fit and keep their size")
+        // One that fits is said as one, and none made smaller isn't said.
+        let tiny = ImageInfo(size: PixelSize(width: 400, height: 300))
+        var one = sheet([photo, small, tiny]) { $0.sizeMode = .fitWithin }
+        one.choose(size: .fitWithin(1280))
+        #expect(one.summary == "3 images: 1 made smaller, 2 already fit and keep their size")
+        one.choose(size: .fitWithin(4000))
+        #expect(one.summary == "3 images, all already fit and keep their size")
+        var pair = sheet([photo, small]) { $0.sizeMode = .fitWithin }
+        pair.choose(size: .fitWithin(1280))
+        #expect(pair.summary == "2 images: 1 made smaller, 1 already fits and keeps its size")
     }
 
     @Test func anExactSizeAnyImageIsSmallerThanGraysConvert() {
@@ -209,14 +219,14 @@ import Testing
         #expect(
             notes.notes == [
                 "JPEG has no transparency: transparent parts become white.",
-                "Of an animation, or a file of several pages, only the first is converted.",
+                "Only the first frame of an animation, or the first page of a file with several, is converted.",
                 ConvertImagesSheet.whereTheyGo,
             ])
         notes.choose(format: .png)
         #expect(
             notes.notes == [
-                "PNG keeps no HDR: HDR photos are saved in standard range.",
-                "Of an animation, or a file of several pages, only the first is converted.",
+                "PNG doesn\u{2019}t support HDR: HDR photos are saved in standard range.",
+                "Only the first frame of an animation, or the first page of a file with several, is converted.",
                 ConvertImagesSheet.whereTheyGo,
             ])
     }

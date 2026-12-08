@@ -259,7 +259,7 @@ The plan, built, is [records/folder-sizes.md](../records/folder-sizes.md).
     What Browsey copied before a quit is taken in after a relaunch as copies, never as a cut. Files that aren't there are not taken in.
   - **Text, a picture or nothing copied leaves the list**: ⌘V still pastes it, and its list then says "Pastes in Browsey only" (its tooltip "You copied something after these."), with Copy Again for Other Apps above Clear Clipboard (its tooltip "Finder and other apps will paste these items."), which writes the list again.
     Its words are the owner's ("Copy Again for Other Apps"); not "Copy to System Pasteboard", a developer's word that says there are two clipboards.
-  - **While Put Back is there, the clipboard button has the system's badge** (`NSToolbarItem.badge`, its dot), and its tooltip says how ("Put back the 7 items before from the list").
+  - **While Put Back is there, the clipboard button has the system's badge** (`NSToolbarItem.badge`, its dot), and its tooltip says how ("Put back the 7 items you gathered"; the button "Put Back the 7 Items You Gathered", the owner, 2026-12-08, in place of "… Items Before").
     macOS draws it outside the toolbar's glass, in its own red, right beside other buttons in a toolbar of any order.
     Put Back's row in the list has the same red dot at its end (the owner), so the dot on the button is found there.
     Put Back clears both (the owner): the batch came back, though the list it replaced can still be put back in turn from the footer, without a dot.

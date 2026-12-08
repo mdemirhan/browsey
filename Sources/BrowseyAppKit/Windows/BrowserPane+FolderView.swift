@@ -787,7 +787,7 @@ enum FolderViewText {
     }
 
     /// A setting's value, as the tooltips of changed settings say what is saved: "Viewer, closes to Icons", "Date
-    /// Modified, descending", "160 pt", "Name Below", "Neutral Grey". Empty where it isn't kept.
+    /// Modified, descending", "160 pt", "Name Below", "Neutral Gray". Empty where it isn't kept.
     static func value(_ setting: FolderViewSetting, of keeps: FolderViewKeeps) -> String {
         if let preview = setting.previewPart {
             guard let kept = keeps.sizes[preview.layout] else { return "" }

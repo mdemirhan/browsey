@@ -93,8 +93,8 @@ final class SavedViewsPane: NSView, NSTableViewDataSource, NSTableViewDelegate, 
 
         empty.stringValue =
             kind == .tab
-            ? "No tab views yet. Save one from Layout \u{203A} Save Tab View\u{2026}"
-            : "No window views yet. Save one from Layout \u{203A} Save Window View\u{2026}"
+            ? "No tab views yet. Save one from Layout \u{25B8} Save Tab View\u{2026}"
+            : "No window views yet. Save one from Layout \u{25B8} Save Window View\u{2026}"
         empty.alignment = .center
         empty.textColor = .secondaryLabelColor
         empty.preferredMaxLayoutWidth = 320
@@ -112,7 +112,7 @@ final class SavedViewsPane: NSView, NSTableViewDataSource, NSTableViewDelegate, 
             button.setAccessibilityIdentifier("\(prefix).\(name)")
         }
         let keysNote = NSTextField(
-            labelWithString: "Drag to reorder. The first five can be given keys in Settings \u{203A} Shortcuts.")
+            labelWithString: "Drag to reorder. The first five can be given keys in Settings \u{2192} Shortcuts.")
         keysNote.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
         keysNote.textColor = .secondaryLabelColor
         let bar = NSStackView()
@@ -437,12 +437,14 @@ final class SavedViewsPane: NSView, NSTableViewDataSource, NSTableViewDelegate, 
         let alert = NSAlert()
         if selected.count == 1 {
             alert.messageText = "Remove \u{201C}\(selected[0].name)\u{201D}?"
-            alert.informativeText = "It is used by \(quoted(users.map(\.name))). Their tabs will open as new tabs."
+            alert.informativeText =
+                "It is used by \(quoted(users.map(\.name))). "
+                + "\(users.count == 1 ? "Its" : "Their") tabs will open as new tabs."
         } else {
             alert.messageText = "Remove \(FormatLocale.count(selected.count)) \(kind.words)?"
             alert.informativeText =
                 "\(quoted(used.map(\.name))) \(used.count == 1 ? "is" : "are") used by \(quoted(users.map(\.name))). "
-                + "Their tabs will open as new tabs."
+                + "\(users.count == 1 ? "Its" : "Their") tabs will open as new tabs."
         }
         alert.addButton(withTitle: "Remove")
         alert.addButton(withTitle: "Cancel")
@@ -462,9 +464,10 @@ final class SavedViewsPane: NSView, NSTableViewDataSource, NSTableViewDelegate, 
             rows.count == 1 ? "Remove the \(kind.word)?" : "Remove all \(FormatLocale.count(rows.count)) \(kind.words)?"
         alert.informativeText =
             kind == .tab
-            ? "Window views that use them will open their tabs as new tabs. This can\u{2019}t be undone."
+            ? "Window views that use \(rows.count == 1 ? "it" : "them") will open their tabs as new tabs. "
+                + "This can\u{2019}t be undone."
             : "This can\u{2019}t be undone."
-        alert.addButton(withTitle: "Remove All")
+        alert.addButton(withTitle: rows.count == 1 ? "Remove" : "Remove All")
         alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.hasDestructiveAction = true
         let all = ids

@@ -256,7 +256,7 @@ public enum PictureBackground: String, Codable, CaseIterable, Sendable {
     public var title: String {
         switch self {
         case .window: "Window"
-        case .neutralGrey: "Neutral Grey"
+        case .neutralGrey: "Neutral Gray"
         case .black: "Black"
         }
     }

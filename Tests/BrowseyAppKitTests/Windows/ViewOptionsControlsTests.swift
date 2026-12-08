@@ -46,7 +46,7 @@ extension ExplorerWindowlessTests {
                         setting: .preview(layout, .size)),
                     Control(id: "previewCaptions", row: row, value: "Details", setting: .preview(layout, .captions)),
                     Control(
-                        id: "previewBackground", row: row, value: "Neutral Grey", setting: .preview(layout, .background)
+                        id: "previewBackground", row: row, value: "Neutral Gray", setting: .preview(layout, .background)
                     ),
                     Control(
                         id: "previewSidecars", row: row, value: "Fold into Pictures",
@@ -149,7 +149,7 @@ extension ExplorerWindowlessTests {
                 let (row, key) = (layout.view, layout.rawValue)
                 let lines: [(String, String, PreviewViewKeeps.Part)] = [
                     ("previewSize", "320 pt", .size), ("previewCaptions", "Details", .captions),
-                    ("previewBackground", "Neutral Grey", .background),
+                    ("previewBackground", "Neutral Gray", .background),
                     ("previewSidecars", "Fold into Pictures", .sidecars),
                 ]
                 controls += lines.map { id, value, part in

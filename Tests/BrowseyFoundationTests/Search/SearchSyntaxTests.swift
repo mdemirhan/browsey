@@ -964,6 +964,7 @@ import Testing
         #expect(SearchQuery.words("color:re").first?.canStillBeRead == true)
         #expect(SearchQuery.words("color:x").first?.canStillBeRead == false)
         #expect(SearchConditionText.chip(.tagColors([.red, .blue])) == "Has a red or blue tag")
+        #expect(SearchConditionText.chip(.tagColors([.orange, .red])) == "Has an orange or red tag")
         #expect(SearchConditionText.chip(.not(.tagColors([.red]))) == "Has no red tag")
     }
 

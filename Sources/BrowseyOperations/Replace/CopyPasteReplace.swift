@@ -14,13 +14,13 @@ func executeReplace(
     try assertDestinationDoesNotContainSource(currentNode, destination, fileSystem)
     if destination.kind == .directory && holdsAnyOf(fileSystem, finalPath, pastedItems(context)) {
         throw OperationError(
-            "Can’t replace “\(basenameOf(finalPath))” because it contains another item being pasted.")
+            "Can’t replace “\(basenameOf(finalPath))” because it contains another item being copied or moved.")
     }
     // Pasting "/x/a.txt" over "/d/a.txt" while "/d/a.txt" is pasted too (search results): replacing it would take
     // away an item this paste still has to paste, or just pasted.
     if isAnyOf(fileSystem, finalPath, pastedItems(context)) {
         throw OperationError(
-            "Can’t replace “\(basenameOf(finalPath))” because it is another item being pasted.")
+            "Can’t replace “\(basenameOf(finalPath))” because it is another item being copied or moved.")
     }
     // A folder a disk is mounted on, perhaps only since the review: what would go to the Trash, or be deleted for
     // good where there is no Trash, is everything on that disk. Refused before the pasted item is moved aside. The
@@ -102,9 +102,9 @@ private func assertDestinationDoesNotContainSource(
         destination: destination)
     {
     case .same:
-        throw OperationError("“\(name)” is the item being pasted, so it can’t replace itself.")
+        throw OperationError("“\(name)” is the item being copied or moved, so it can’t replace itself.")
     case .contains:
-        throw OperationError("Can’t replace “\(name)” because it contains the item being pasted.")
+        throw OperationError("Can’t replace “\(name)” because it contains the item being copied or moved.")
     case nil:
         return
     }

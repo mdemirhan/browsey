@@ -58,7 +58,7 @@ public enum SearchAttribute: String, CaseIterable, Codable, Sendable, Hashable {
         case (.hidden, true): "Hidden"
         case (.hidden, false): "Not hidden"
         case (.executable, true): "Can be run"
-        case (.executable, false): "Can't be run"
+        case (.executable, false): "Can’t be run"
         case (.readOnly, true): "Read-only"
         case (.readOnly, false): "Not read-only"
         case (.locked, true): "Locked"
@@ -503,7 +503,8 @@ public enum SearchConditionText {
         case .owners(let names):
             return "Owned by " + names.joined(separator: " or ")
         case .tagColors(let colors):
-            return "Has a " + colors.map(\.rawValue).joined(separator: " or ") + " tag"
+            return (colors.first == .orange ? "Has an " : "Has a ") + colors.map(\.rawValue).joined(separator: " or ")
+                + " tag"
         case .downloadedFrom(let places):
             return "Downloaded from " + places.joined(separator: " or ")
         case .permissions(let modes):

@@ -113,7 +113,7 @@ enum ApplicationMenuBuilder {
             // Make Symbolic Link is under Make Alias, an item of its own whatever their keys: never the one ⌥ shows.
             menu.addItem(context.command(.makeAlias, MakeAlias.commandLabel))
             menu.addItem(context.command(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel))
-            menu.addItem(context.command(.moveSelection, "Move to…"))
+            menu.addItem(context.command(.moveSelection, "Move To…"))
             menu.addItem(.separator())
             // Names what it makes a zip of once the menu is synced: Compress “Photos”, Compress 3 Items.
             menu.addItem(context.command(.compressSelection, "Compress"))

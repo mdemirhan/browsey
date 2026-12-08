@@ -123,7 +123,8 @@
                     await waitUntil {
                         toastShown =
                             toastShown
-                            || other.notifications?.toasts.entries.contains { $0.title == "Pasted into Gamma" } == true
+                            || other.notifications?.toasts.entries.contains { $0.title == "Pasted into “Gamma”" }
+                                == true
                         return toastShown
                     })
                 #expect(await waitUntil { window.exists("Gamma/note.txt") })

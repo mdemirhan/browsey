@@ -26,7 +26,7 @@ struct LockedPasteTests {
             #expect(run.result?.items.first?.status == .failed)
             #expect(
                 run.result?.items.first?.error
-                    == "\u{201C}f.txt\u{201D} is locked. Unlock it in Finder’s Get Info and try again.")
+                    == "\u{201C}f.txt\u{201D} is locked. Unlock it in Get Info and try again.")
             #expect(Disk.list(src) == ["f.txt"])
             #expect(Disk.list(dst) == [])
         }
@@ -44,7 +44,7 @@ struct LockedPasteTests {
             #expect(run.result?.items.first?.status == .failed)
             #expect(
                 run.result?.items.first?.error
-                    == "\u{201C}Vault\u{201D} is locked. Unlock it in Finder’s Get Info and try again.")
+                    == "\u{201C}Vault\u{201D} is locked. Unlock it in Get Info and try again.")
             #expect(Disk.list(src + "/Vault") == ["a.txt"])
             #expect(made(disk) == [])
         }

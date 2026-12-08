@@ -146,7 +146,7 @@ struct ContextMenuRulesTests {
                 "Get Info",
                 "Cut", "Copy",
                 "Copy Path",
-                "Copy Text", "Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move to…",
+                "Copy Text", "Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move To…",
                 "Compress \u{201C}b.txt\u{201D}",
                 // Under the row of tag colors, which the menu adds.
                 "Tags…",
@@ -160,7 +160,7 @@ struct ContextMenuRulesTests {
                 "Open", "Open With", "Open in New Tab", "Open in New Window", "Open in Other Pane", "Quick Look",
                 "Get Info",
                 "Calculate Size", "Cut", "Copy", "Paste into Folder", "Copy Path", "Rename", "Duplicate",
-                "Make Alias", "Make Symbolic Link", "Move to…",
+                "Make Alias", "Make Symbolic Link", "Move To…",
                 "New Folder", "Compress \u{201C}F\u{201D}", "Tags…", "Share…", "Remove from Favorites",
                 "Open in Terminal",
                 "Show in Finder",
@@ -232,7 +232,7 @@ struct ContextMenuRulesTests {
             ).split { $0.actionID == nil }.map { $0.compactMap(\.label) }
         }
         let archive = groups(subject(.content, [("/a/Photos.zip", .file)]))
-        #expect(archive.contains(["Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move to…"]))
+        #expect(archive.contains(["Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move To…"]))
         #expect(archive.contains(["Share…", "Save as Template", "Open in Terminal", "Show in Finder"]))
         #expect(archive.contains(["Compress \u{201C}Photos.zip\u{201D}", "Extract", "Extract To…"]))
         let image = groups(subject(.content, [("/a/p.png", .file)]))

@@ -356,7 +356,7 @@ extension ExplorerToolbar {
             return submenu(
                 ToolbarItems.definition(id).label,
                 Self.sortRows.map { row in
-                    overflowItem("Sort by \(row.title)", checked: row.command == current, enabled: can(row.command)) {
+                    overflowItem(row.title, checked: row.command == current, enabled: can(row.command)) {
                         [weak self] in
                         if row.command != current { self?.context?.perform(row.command) }
                     }
@@ -376,7 +376,7 @@ extension ExplorerToolbar {
                 ToolbarItems.definition(id).label,
                 fields.map { field in
                     overflowItem(
-                        "Group by \(field.title)", checked: grouped == field, enabled: can(field.command),
+                        field.title, checked: grouped == field, enabled: can(field.command),
                         run: run(field.command))
                 } + [
                     .separator(),

@@ -33,7 +33,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Favorites",
                             description:
-                                "Right-click a folder and choose Add to Favorites, or use {toggleFavorite}. Drag favorites to reorder them; right-click one for Change Icon…."
+                                "Right-click a folder and choose Add to Favorites, or use {toggleFavorite}. Drag favorites to reorder them; right-click one and choose Change Icon… to give it another icon."
                         ),
                         HelpRow(
                             label: "Disks",
@@ -108,7 +108,7 @@ extension HelpContent {
                 "Search the folder you are in and every folder inside it as you type, or narrow what is on screen. Return or ↓ moves into the results, and Esc shows the folder again.",
             sections: [
                 HelpSection(
-                    title: "Plain Text", guide: "finding-files.html#search",
+                    title: "Plain text", guide: "finding-files.html#search",
                     rows: [
                         HelpRow(
                             label: "draft", code: true,
@@ -213,7 +213,7 @@ extension HelpContent {
                         HelpRow(
                             label: "ext:docx", code: true,
                             description:
-                                "The name’s extension, typed without its dot; `ext:none` for names without one, `ext:.none` for the extension “none”"
+                                "The name’s extension, typed without its dot; `ext:none` for names without one, `ext:.none` for the extension “none”."
                         ),
                         HelpRow(
                             label: "size:>10mb", code: true,
@@ -223,7 +223,7 @@ extension HelpContent {
                         HelpRow(
                             label: "size:1.5mb", code: true,
                             description:
-                                "A size alone is that size to its last digit: 1.5 MB up to 1.6 MB; `size:1mb` is 1 MB up to 2 MB, and `size:1000b` exactly 1,000 bytes"
+                                "A size alone is that size to its last digit: 1.5 MB up to 1.6 MB; `size:1mb` is 1 MB up to 2 MB, and `size:1000b` exactly 1,000 bytes."
                         ),
                         HelpRow(
                             label: "Dates",
@@ -232,11 +232,12 @@ extension HelpContent {
                         ),
                         HelpRow(
                             label: "tag:red", code: true,
-                            description: "Finder’s tags, by name, in quotes when the name has a space: `tag:\"To Do\"`"),
+                            description:
+                                "Finder’s tags, by name, in quotes when the name has a space: `tag:\"To Do\"`."),
                         HelpRow(
                             label: "color:red", code: true,
                             description:
-                                "A tag of that color, whatever its name: red, orange, yellow, green, blue, purple or gray (`grey` too)"
+                                "A tag of that color, whatever its name: red, orange, yellow, green, blue, purple or gray (`grey` too)."
                         ),
                         HelpRow(
                             label: "is:locked", code: true,
@@ -245,7 +246,7 @@ extension HelpContent {
                         ),
                         HelpRow(
                             label: "owner:me", code: true,
-                            description: "Who owns an item: `me`, a user’s name such as `root`, or a user’s number"),
+                            description: "Who owns an item: `me`, a user’s name such as `root`, or a user’s number."),
                         HelpRow(
                             label: "perm:755", code: true,
                             description:
@@ -258,7 +259,7 @@ extension HelpContent {
                         HelpRow(
                             label: "skip:node_modules", code: true,
                             description:
-                                "Leaves out every folder of that name, and what is in it, whatever its capitals; quotes for a name with a space: `skip:\"My Builds\"`"
+                                "Leaves out every folder of that name, and what is in it, whatever its capitals; quotes for a name with a space: `skip:\"My Builds\"`."
                         ),
                         HelpRow(
                             label: "All or either",
@@ -453,10 +454,10 @@ extension HelpContent {
                     ]
                 ),
                 HelpSection(
-                    title: "Same name", guide: "copy-and-move.html#when-names-collide",
+                    title: "When names collide", guide: "copy-and-move.html#when-names-collide",
                     rows: [
                         HelpRow(
-                            label: "Same name",
+                            label: "Each item or all",
                             description:
                                 "For each item already there choose Skip, Keep Both or Replace, and Merge for a folder; or for all of them, Skip, Keep All, Replace or Add Missing."
                         ),
@@ -592,7 +593,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Next launch",
                             description:
-                                "Browsey reopens your windows, tabs and panes; Settings → General → Reopen the last folder and tabs turns that off."
+                                "Browsey reopens your windows, tabs and panes; Settings → General → Reopen previous windows and tabs turns that off."
                         ),
                     ],
                     note:
@@ -604,7 +605,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tab views",
                             description:
-                                "Layout ▸ Save Tab View… keeps what you tick of this tab by name. Apply it from Layout, or with {applyTabView1} to {applyTabView5}."
+                                "Layout ▸ Save Tab View… keeps what you check of this tab by name. Apply it from Layout, or with {applyTabView1} to {applyTabView5}."
                         ),
                         HelpRow(
                             label: "Window views",
@@ -614,7 +615,7 @@ extension HelpContent {
                         HelpRow(
                             label: "The Views window",
                             description:
-                                "Layout ▸ Manage Tab Views… lists folder, tab and window views, to reorder, rename, edit or remove them."
+                                "Layout ▸ Manage Folder Views…, Manage Tab Views… and Manage Window Views… open the Views window, to edit or remove views, and to reorder or rename tab and window views."
                         ),
                     ]
                 ),
@@ -629,7 +630,7 @@ extension HelpContent {
                         HelpRow(
                             label: "The views",
                             description:
-                                "{viewAsIcons} Icons, {viewAsDetails} List, {viewAsList} Compact List, {viewAsPreviewGrid} Preview Grid, {viewAsPreviewRows} Preview Rows and {viewAsViewer} Viewer, the selected file large over a strip of the folder. Each keeps its own size and captions."
+                                "{viewAsIcons} Icons, {viewAsDetails} List, {viewAsList} Compact List, {viewAsPreviewGrid} Preview Grid, {viewAsPreviewRows} Preview Rows and {viewAsViewer} Viewer, the selected file large over a strip of the folder. Icons, Compact List and the preview views each keep their own size; the preview views and the Viewer, their own captions."
                         ),
                         HelpRow(
                             label: "Size",
@@ -667,7 +668,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Background",
                             description:
-                                "View ▸ Background Behind Pictures: the window’s, a neutral grey, or black. The Viewer has its "
+                                "View ▸ Background Behind Pictures: the window’s, a neutral gray, or black. The Viewer has its "
                                 + "own."
                         ),
                         HelpRow(
@@ -704,10 +705,11 @@ extension HelpContent {
                 HelpSection(
                     title: "Look", guide: "keys.html#look-and-feel",
                     rows: [
-                        HelpRow(label: "Full screen", description: "⌃⌘F, or the window’s green button."),
+                        HelpRow(label: "Full screen", description: "{fullScreen}, or the window’s green button."),
                         HelpRow(
                             label: "Light, Dark, accent",
-                            description: "Settings → General → Appearance. Auto follows macOS, and Help follows it too."
+                            description:
+                                "Settings → General → Appearance. Auto follows macOS, and Quick Reference follows it too."
                         ),
                         HelpRow(
                             label: "Toolbar",
@@ -797,7 +799,7 @@ extension HelpContent {
                                 "{viewerLiveText} finds the text in the picture, to select, all of it with {selectAll}, and copy, and its dates, addresses, numbers and links to click."
                         ),
                         HelpRow(
-                            label: "Turn",
+                            label: "Rotate",
                             description: "{viewerRotateRight} and {viewerRotateLeft} turn it on screen only."),
                         HelpRow(
                             label: "Navigator",
@@ -842,7 +844,7 @@ extension HelpContent {
                         HelpRow(
                             label: "On to the next",
                             description:
-                                "Turn on Show Next File After a Tag Key in the viewer’s ⋯ menu to go through a shoot one key a photo."
+                                "Turn on Show Next File After a Tag Key in the viewer’s ⋯ menu to go through a shoot with one key a photo."
                         ),
                         HelpRow(
                             label: "Ratings",
@@ -866,7 +868,7 @@ extension HelpContent {
             intro: "Read code, Markdown, PDFs, documents and media right in the pane.",
             sections: [
                 HelpSection(
-                    title: "The viewer", guide: "reading.html#open-a-file-in-the-pane",
+                    title: "The Viewer", guide: "reading.html#open-a-file-in-the-pane",
                     rows: [
                         HelpRow(
                             label: "Open in Viewer",
@@ -927,7 +929,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Pages",
                             description:
-                                "The page keys and ↑ and ↓ go through the pages or slides; {goToPage} goes to one by its number."
+                                "{pageUp}, {pageDown}, ↑ and ↓ go through the pages or slides; {goToPage} goes to one by its number."
                         ),
                         HelpRow(
                             label: "Zoom a document",
@@ -1005,11 +1007,11 @@ extension HelpContent {
                         HelpRow(
                             label: "Extract",
                             description:
-                                "Double-click an archive, or {extractSelection}: zip, tar, 7z, RAR, xar and more come apart beside it, and nothing is replaced."
+                                "Double-click an archive, or {extractSelection}: zip, tar, 7z, RAR, xar and more are extracted beside it, and nothing is replaced."
                         ),
                         HelpRow(
                             label: "Extract To",
-                            description: "{extractSelectionTo} takes it apart in a folder you choose."),
+                            description: "{extractSelectionTo} extracts it into a folder you choose."),
                         HelpRow(
                             label: "Passwords",
                             description: "An archive with a password opens in Archive Utility instead."),
@@ -1050,7 +1052,7 @@ extension HelpContent {
                         HelpRow(
                             label: "By themselves",
                             description:
-                                "With the Info panel open, folders in your home folder are measured when you select them; Settings → General turns that off."
+                                "With the Info panel open, folders in your home folder are measured when you select them; Settings → General → Calculate folder sizes automatically turns that off."
                         ),
                         HelpRow(
                             label: "Measure again",
@@ -1060,7 +1062,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Free space",
                             description:
-                                "The status bar says the room left at a disk’s top folder, or everywhere with Show available space in every folder."
+                                "The status bar says the room left at a disk’s top folder, or everywhere with Settings → General → Show available space in every folder."
                         ),
                         HelpRow(
                             label: "What takes the space",
@@ -1104,7 +1106,7 @@ extension HelpContent {
         HelpTopic(
             id: .shortcuts, title: "Keyboard shortcuts",
             intro:
-                "Every shortcut, grouped by what it is for, with the keys you gave. View ▸ Command Palette… runs any command by name. Settings → Shortcuts changes the keys, and its keyboard button finds the command that has the keys you press.",
+                "Every shortcut, grouped by what it is for, with the keys each has now. View ▸ Command Palette… runs any command by name. Settings → Shortcuts changes the keys, and its Search by Keys button finds the command that has the keys you press.",
             sections: []),
     ]
 
@@ -1121,7 +1123,7 @@ extension HelpContent {
             group: .navigation, .command(.openLocationSheet),
             "Go to a folder by name or path, or pick one of those you use most"),
         HelpShortcutItem(
-            group: .reading, .command(.goToPage), "Go to a page of the PDF, or a slide, a pane shows, by its number"),
+            group: .reading, .command(.goToPage), "Go to a page or slide by number in the Viewer"),
         HelpShortcutItem(
             group: .navigation, .command(.goHomeRootTree),
             "Open your home folder and make it the top of the folder tree"),
@@ -1151,7 +1153,8 @@ extension HelpContent {
         HelpShortcutItem(group: .tabs, .command(.applyTabView4), "Apply the fourth tab view to this tab"),
         HelpShortcutItem(group: .tabs, .command(.applyTabView5), "Apply the fifth tab view to this tab"),
         HelpShortcutItem(
-            group: .tabs, .command(.saveWindowView), "Save this window’s tabs, by their tab views, by name"),
+            group: .tabs, .command(.saveWindowView),
+            "Save this window’s tabs, each with its tab view, as a named window view"),
         HelpShortcutItem(group: .tabs, .command(.openWindowView1), "Open the first window view in a new window"),
         HelpShortcutItem(group: .tabs, .command(.openWindowView2), "Open the second window view in a new window"),
         HelpShortcutItem(group: .tabs, .command(.openWindowView3), "Open the third window view in a new window"),
@@ -1183,7 +1186,7 @@ extension HelpContent {
             group: .files, .command(.moveToOtherPane), "Move the selected items into the other pane’s folder"),
         HelpShortcutItem(group: .tabs, .command(.swapPanes), "Swap the two panes, left for right"),
         HelpShortcutItem(
-            group: .tabs, .command(.closeOtherPane), "Close the pane you aren't in, keeping the one you are in"),
+            group: .tabs, .command(.closeOtherPane), "Close the pane you aren’t in, keeping the one you are in"),
         HelpShortcutItem(
             group: .tabs, .command(.showFolderInOtherPane), "Show this pane’s folder in the other pane"),
         HelpShortcutItem(
@@ -1206,15 +1209,15 @@ extension HelpContent {
         HelpShortcutItem(
             group: .navigation, .fixed("Tab"),
             "Move between the tree and the list, or with two panes, the tree, the left pane and the right pane"),
-        HelpShortcutItem(group: .navigation, .fixed("Shift+Down"), "Extend the selection (Shift+Up, the other way)"),
-        HelpShortcutItem(group: .navigation, .fixed("Home"), "Select the first item (End, the last)"),
+        HelpShortcutItem(group: .navigation, .fixed("Shift+Down"), "Extend the selection (⇧↑, the other way)"),
+        HelpShortcutItem(group: .navigation, .fixed("Home"), "Select the first item (↘, the last)"),
         HelpShortcutItem(group: .navigation, .command(.halfPageDown), "Move the selection half a page down the list"),
         HelpShortcutItem(group: .navigation, .command(.halfPageUp), "Move the selection half a page up the list"),
         HelpShortcutItem(group: .navigation, .command(.pageDown), "Move the selection one page down the list"),
         HelpShortcutItem(group: .navigation, .command(.pageUp), "Move the selection one page up the list"),
         HelpShortcutItem(
             group: .navigation, .fixed("Shift+PageDown"),
-            "Extend the selection by a page (Shift with any of the page keys above)"),
+            "Extend the selection by a page (⇧ with any of the page keys above)"),
         HelpShortcutItem(group: .navigation, .command(.refreshOrApplySearchSort), "Refresh the current folder"),
         HelpShortcutItem(
             group: .reading, .command(.openSelection), "Open the selected items: a folder here, a file in its app"),
@@ -1251,12 +1254,12 @@ extension HelpContent {
             group: .reading, .command(.viewerNextAfterTagKey),
             "Turn on or off showing the next item after each tag key in the Viewer"),
         HelpShortcutItem(
-            group: .reading, .command(.viewerWrapLines), "Wrap the viewer's long lines at its width, or let them run"),
+            group: .reading, .command(.viewerWrapLines), "Wrap the viewer’s long lines at its width, or let them run"),
         HelpShortcutItem(
-            group: .reading, .command(.viewerLineNumbers), "Show or hide the line numbers beside the viewer's text"),
+            group: .reading, .command(.viewerLineNumbers), "Show or hide the line numbers beside the viewer’s text"),
         HelpShortcutItem(
             group: .photos, .command(.viewerRawEmbeddedThenRaw),
-            "Show a RAW's embedded JPEG at once, then the RAW once it is read"),
+            "Show a RAW’s embedded JPEG at once, then the RAW once it is read"),
         HelpShortcutItem(
             group: .photos, .command(.viewerRawEmbeddedOnly), "Show only the JPEG a RAW holds, never the RAW itself"),
         HelpShortcutItem(
@@ -1280,7 +1283,7 @@ extension HelpContent {
             "Zoom the picture to its previous face’s eyes, or its previous subject"),
         HelpShortcutItem(
             group: .photos, .command(.viewerZoomToFocusPoint),
-            "Zoom the picture in a file shown to where its camera focused, at the zoom Z uses"),
+            "Zoom the picture to where its camera focused, at the last zoom chosen"),
         HelpShortcutItem(
             group: .photos, .command(.viewerRawPreview),
             "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"),
@@ -1307,7 +1310,7 @@ extension HelpContent {
             "Show or hide the camera, lens, exposure and time over the picture in the viewer"),
         HelpShortcutItem(
             group: .photos, .command(.viewerZoomTool),
-            "Zoom the picture with a single click, as Z does, until turned off"),
+            "Zoom the picture where you click, to the last zoom chosen, until turned off"),
         HelpShortcutItem(
             group: .photos, .command(.viewerSelectArea),
             "Draw an area on the picture to copy it at the picture’s own pixels"),
@@ -1453,15 +1456,15 @@ extension HelpContent {
             group: .files, .command(.tagKey4), "Add the fourth tag key’s tag to the selected items"),
         HelpShortcutItem(
             group: .files, .command(.tagKey5), "Add the fifth tag key’s tag to the selected items"),
-        HelpShortcutItem(group: .files, .fixed("Esc"), "Cancel a dialog (Cmd+. also works)"),
+        HelpShortcutItem(group: .files, .fixed("Esc"), "Cancel a dialog (⌘. also works)"),
         HelpShortcutItem(
             group: .search, .command(.focusFileSearch), "Search the folder you are in, and the folders inside it"),
         HelpShortcutItem(
-            group: .search, .fixed("Down"), "Move from the search field into the results (Return also works)"),
+            group: .search, .fixed("Down"), "Move from the search field into the results (↩ also works)"),
         HelpShortcutItem(group: .search, .command(.showLastSearchResults), "Show the last results again"),
         HelpShortcutItem(
-            group: .search, .command(.advancedSearch), "Open the search in a larger editor, with every condition's word"
-        ),
+            group: .search, .command(.advancedSearch),
+            "Open the search in a larger box that lists every condition to click"),
         HelpShortcutItem(group: .search, .command(.clearSearchConditions), "Take every condition out of the search"),
         HelpShortcutItem(group: .search, .command(.revealInFolder), "Show the selected result in its folder"),
         HelpShortcutItem(group: .search, .command(.refreshOrApplySearchSort), "Run the search again"),
@@ -1494,7 +1497,7 @@ extension HelpContent {
             group: .views, .command(.sidecarsAsFiles), "Show a picture’s sidecar files, such as its XMP, as items"),
         HelpShortcutItem(
             group: .views, .command(.sidecarsFolded),
-            "In previews and the Viewer, fold sidecars into pictures, which go with them"),
+            "Fold sidecars into their pictures in previews and the Viewer"),
         HelpShortcutItem(
             group: .search, .command(.toggleFilterBar),
             "Show or hide the filter bar: names, tags, rating, category, date, extension"),
@@ -1521,7 +1524,7 @@ extension HelpContent {
         HelpShortcutItem(group: .views, .command(.previewCaptionsUnder), "Put the previews’ captions below them"),
         HelpShortcutItem(
             group: .views, .command(.previewCaptionsOver),
-            "Put the pictures’ captions on top of their foot, on a dark fade"),
+            "Put captions over the foot of each picture, on a dark fade"),
         HelpShortcutItem(
             group: .views, .command(.filmstripCaptionNone), "Show the Viewer’s filmstrip without names"),
         HelpShortcutItem(
@@ -1536,7 +1539,7 @@ extension HelpContent {
         HelpShortcutItem(
             group: .views, .command(.pictureBackgroundWindow), "Show pictures on the window’s own background"),
         HelpShortcutItem(
-            group: .views, .command(.pictureBackgroundNeutralGrey), "Show pictures on 18% grey, to judge them by"),
+            group: .views, .command(.pictureBackgroundNeutralGrey), "Show pictures on 18% gray, to judge them by"),
         HelpShortcutItem(group: .views, .command(.pictureBackgroundBlack), "Show pictures on black"),
         HelpShortcutItem(
             group: .views, .command(.increaseSize),
@@ -1565,7 +1568,7 @@ extension HelpContent {
             group: .views, .command(.groupByDateTaken), "Group the list by the day each photo was taken, with its count"
         ),
         HelpShortcutItem(
-            group: .views, .command(.groupBySize), "Group the list by size, from Zero bytes to Over 10 GB"),
+            group: .views, .command(.groupBySize), "Group the list by size, from Zero Bytes to Over 10 GB"),
         HelpShortcutItem(
             group: .views, .command(.groupByKind), "Group the list by kind, as the Kind column names it: JPEG image…"),
         HelpShortcutItem(
@@ -1638,8 +1641,8 @@ extension HelpContent {
         HelpShortcutItem(group: .navigation, .command(.openHelp), "Open Browsey’s guide on the web, with pictures"),
         HelpShortcutItem(
             group: .navigation, .command(.openKeyboardShortcuts),
-            "Open the Quick Reference, with every key you have, in the app"),
+            "Open the Quick Reference in the app, with the keys each command has now"),
         HelpShortcutItem(group: .navigation, .command(.quit), "Close every window and quit Browsey"),
-        HelpShortcutItem(group: .navigation, .fixed("Esc"), "Clear the search in Help"),
+        HelpShortcutItem(group: .navigation, .fixed("Esc"), "Clear the search in Quick Reference"),
     ]
 }

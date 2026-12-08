@@ -7,7 +7,7 @@ extension SearchQueryKey {
     /// What its values are, said where a word can't be read: "Not a size: a number and a unit, like …".
     public var expects: String {
         switch self {
-        case .kind: "Not a kind: words of the kind the system gives, like pdf, image or \"plain text\""
+        case .kind: "Not a kind, as macOS names them, like pdf, image or “plain text”"
         case .category:
             "Not a category: picture, movie, music, presentation, pdf, document, font, spreadsheet, text, code, archive, diskimage, application, folder or other"
         case .ext: "Not an extension: letters and digits, like docx or mp4, or none for a name without one"
@@ -21,7 +21,7 @@ extension SearchQueryKey {
         case .is, .not:
             "Not an attribute: file, folder, alias, link, hidden, locked, readonly, executable, empty, tagged, cloud, downloaded or broken"
         case .perm: "Not permissions: three digits like 755, or letters like rwxr-xr-x; ? for any"
-        case .skip: "Not a folder's name"
+        case .skip: "Not a folder’s name"
         }
     }
 }
@@ -60,7 +60,7 @@ extension SearchQuery {
             return "One ! is enough"
         }
         if (word.text.hasPrefix("!") || word.value.hasPrefix("!")) && !key.takesNot {
-            return "A folder skipped is already left out: no ! before it"
+            return "skip: already leaves a folder out, so it takes no !"
         }
         let value = word.value.hasPrefix("!") ? String(word.value.dropFirst()) : word.value
         if key.takesNames {
@@ -70,10 +70,10 @@ extension SearchQuery {
                 case .tag: return "One ! before the first tag is for all of them: tag:!red,blue is neither"
                 case .from: return "One ! before the first is for all of them: from:!github.com,gitlab.com is neither"
                 case .kind: return "One ! before the first is for all of them: kind:!\(example(key)) is neither"
-                default: return "A folder skipped is already left out: no ! before it"
+                default: return "skip: already leaves a folder out, so it takes no !"
                 }
             case .afterQuote: return "Only a comma follows a closing quote: \(key.word)\"a name\",another"
-            case .emptyQuotes: return key.expects.replacingOccurrences(of: "Not ", with: "Give ")
+            case .emptyQuotes: return key.expects.replacingOccurrences(of: "Not ", with: "Type ")
             case .openQuote: return "Close the quote: \(key.word)\"a name\""
             case nil: break
             }
@@ -84,7 +84,7 @@ extension SearchQuery {
             let reads = key == .not ? "either" : "neither"
             return "One ! before the first is for all of them: \(key.word)!\(example(key)) is \(reads)"
         }
-        if word.value.isEmpty { return key.expects.replacingOccurrences(of: "Not ", with: "Give ") }
+        if word.value.isEmpty { return key.expects.replacingOccurrences(of: "Not ", with: "Type ") }
         return key.expects
     }
 

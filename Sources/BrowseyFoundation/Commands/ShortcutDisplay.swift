@@ -77,9 +77,9 @@ public struct ShortcutDisplay: Sendable, Equatable {
         return keys.count > 1 ? keys[1] : nil
     }
 
-    /// For a sentence: the key as symbols, or where the command is in the menus when it has no key ("File > New Tab").
+    /// For a sentence: the key as symbols, or where the command is in the menus when it has no key ("File ▸ New Tab").
     public func mention(_ id: ShortcutCommandID) -> String {
         let command = ShortcutCommands.definition(id)
-        return label(id) ?? command.menuPath ?? command.label
+        return label(id) ?? command.menuPath?.replacingOccurrences(of: " > ", with: " ▸ ") ?? command.label
     }
 }

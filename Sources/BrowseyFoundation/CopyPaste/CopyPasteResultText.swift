@@ -103,7 +103,8 @@ public struct CopyPasteResultText: Equatable, Sendable {
                 ? "renamed"
                 : linking
                     ? Self.linkVerb(action).done
-                    : action == .moveTo ? "moved" : pasteMoves ? "pasted" : "copied"
+                    : action == .moveTo
+                        ? "moved" : action == .duplicate ? "duplicated" : pasteMoves ? "pasted" : "copied"
         // What the person chose, as a stop or an end names it: "the paste was stopped", "The Undo has finished".
         let actionName = Self.actionName(action)
         let sentenceActionName = actionName.prefix(1).uppercased() + actionName.dropFirst()
@@ -137,14 +138,14 @@ public struct CopyPasteResultText: Equatable, Sendable {
                 "\(ReviewCount.pluralize(outcome.failedInside, "item")) inside \(inside) couldn’t be \(presentVerb)."
             )
         }
-        // A folder stopped part way isn't "not started": some of it is at the destination.
+        // A folder stopped partway isn't "not started": some of it is at the destination.
         if stoppedCount > 0 {
             let subject =
                 onlyStopped?.sourcePath.map { "“\(CopyPasteReview.leafName($0))” was" }
                 ?? "\(ReviewCount.pluralize(stoppedCount, "folder")) were"
             let into = destinationName.isEmpty ? "" : " into “\(destinationName)”"
             sentences.append(
-                "\(subject) stopped part way: some of what is inside was \(presentVerb)\(into), the rest wasn’t.")
+                "\(subject) stopped partway: some of what is inside was \(presentVerb)\(into), the rest wasn’t.")
         }
         // What a full disk left is told apart from what a Stop left: a paste the disk ended wasn't stopped by anyone.
         let diskFullCount = outcome.notStarted.filter { outcome.items[$0].error == Self.notStartedDiskFull }.count
@@ -158,7 +159,7 @@ public struct CopyPasteResultText: Equatable, Sendable {
             sentences.append(
                 "\(ReviewCount.pluralize(skippedCount, "item")) \(skippedCount == 1 ? "was" : "were") skipped.")
         }
-        if action == .moveTo, failedCount + notStartedCount + stoppedCount > 0 {
+        if action == .moveTo || pasteMoves, failedCount + notStartedCount + stoppedCount > 0 {
             sentences.append("Items that weren’t moved are still in their original folder.")
         }
         // An Undo says what it left, and that the part it did can be taken back. What failed is still on the list,
@@ -194,7 +195,8 @@ public struct CopyPasteResultText: Equatable, Sendable {
                 ? "rename"
                 : linking
                     ? Self.linkVerb(action).make
-                    : action == .moveTo ? "move" : pasteMoves ? "paste" : "copy"
+                    : action == .moveTo
+                        ? "move" : action == .duplicate ? "duplicate" : pasteMoves ? "paste" : "copy"
         func section(
             _ label: String, _ indexes: [Int], _ tone: ResultSectionText.Tone, _ describe: (ResultItem) -> String
         ) -> ResultSectionText? {
@@ -214,7 +216,7 @@ public struct CopyPasteResultText: Equatable, Sendable {
                     ? "\(ReviewCount.pluralize(item.childFailureCount ?? 0, "item")) inside couldn’t be \(presentVerb)"
                     : (item.error ?? "Unknown error.")
             },
-            section("Stopped part way", outcome.stoppedPartWay, .muted) { _ in
+            section("Stopped partway", outcome.stoppedPartWay, .muted) { _ in
                 "Some of what is inside was \(presentVerb) before the stop."
             },
             // A rename's item put back under another name says which, and an item a full disk left says so.
@@ -282,13 +284,13 @@ public struct CopyPasteResultText: Equatable, Sendable {
         switch action {
         case .undo: "Couldn’t Undo"
         case .redo: "Couldn’t Redo"
-        case .paste: "Paste failed"
-        case .copyTo: "Copy failed"
-        case .moveTo: "Move failed"
-        case .duplicate: "Duplicate failed"
-        case .batchRename: "Rename failed"
-        case .makeAlias: "Make Alias failed"
-        case .makeSymbolicLink: "Make Symbolic Link failed"
+        case .paste: "Couldn’t Paste"
+        case .copyTo: "Couldn’t Copy"
+        case .moveTo: "Couldn’t Move"
+        case .duplicate: "Couldn’t Duplicate"
+        case .batchRename: "Couldn’t Rename"
+        case .makeAlias: "Couldn’t Make an Alias"
+        case .makeSymbolicLink: "Couldn’t Make a Symbolic Link"
         default: "Failed"
         }
     }

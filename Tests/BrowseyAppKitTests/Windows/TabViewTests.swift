@@ -180,7 +180,7 @@ extension ExplorerWindowlessTests {
             #expect(kept.keeps.view.viewer == shown, "its look alone: Read or Edit and the tools are rows of their own")
             #expect(
                 SavedViewText.parts(TabViewKeeps(pane: kept.keeps)).contains {
-                    $0.hasSuffix("Viewer's captions, filmstrip, background and sidecars")
+                    $0.hasSuffix("Viewer’s captions, filmstrip, background and sidecars")
                 })
         }
 

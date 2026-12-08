@@ -111,7 +111,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { box.submitButton.title == "Create and Move" })
             #expect(
                 box.errorLabel.stringValue
-                    == "There\u{2019}s no folder \u{201C}Nowhere\u{201D} there yet: Create and Move makes it first.")
+                    == "There\u{2019}s no folder \u{201C}Nowhere\u{201D} yet. "
+                    + "Create and Move makes it, then moves the items.")
             #expect(!window.exists("Nowhere"))
             DialogKeys.type(nowhere + "2", into: box)
             #expect(box.submitButton.title == "Move")
@@ -135,7 +136,7 @@ extension ExplorerWindowlessTests {
             let viewer = try #require(window.tab.viewerInView)
             viewer.setEditing(true)
             viewer.textView.insertText("more ", replacementRange: NSRange(location: 0, length: 0))
-            // As the strip's right-click Move to… does: the keyboard in the text keeps the list's keys from it.
+            // As the strip's right-click Move To… does: the keyboard in the text keeps the list's keys from it.
             window.tab.openMoveDialog([try #require(viewer.path)], try #require(window.tab.writeActions))
             let box = try #require(window.tab.goToBox)
             let nowhere = window.folder.appendingPathComponent("Nowhere").path

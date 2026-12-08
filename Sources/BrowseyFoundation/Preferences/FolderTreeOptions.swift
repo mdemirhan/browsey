@@ -85,10 +85,9 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
                 + "were. Click to bring them back."
         case .shortensLongFolders:
             "In a folder with many subfolders that you’re passing through, only the ones near your path show. "
-                + "The rest are behind “N more”."
+                + "The rest are behind a row such as “12 more”; click it to show them."
         case .pinsParents:
-            "The folders that hold the rows at the top stay at the top as you scroll, so you know which branch "
-                + "you’re in."
+            "As you scroll, the folders above the top rows stay in view, so you know which branch you’re in."
         case .showsBackButton:
             "When the folder you’re in is scrolled out of sight, a button points to it. Click it to scroll back."
         case .singleClickExpands:

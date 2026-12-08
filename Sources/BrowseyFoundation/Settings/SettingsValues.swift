@@ -49,7 +49,7 @@ public enum SettingsValues {
 
 /// The texts of the Settings window that are not labels of a control.
 public enum SettingsText {
-    public static let loadFailed = "Couldn’t load the settings."
+    public static let loadFailed = "Couldn’t load settings. Close Settings and try again."
     public static let chooseAppFailed = "Couldn’t choose an app."
     public static let chooseTerminalFailed = "Couldn’t choose the terminal app."
     public static let chooseTextEditorFailed = "Couldn’t choose the text editor."

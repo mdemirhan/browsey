@@ -192,7 +192,8 @@ struct WriteRecoveryTests {
                 journal, NativeWriteFileSystem(), logger: RecordingLogger().logger, entryIds: [waiting.id],
                 retry: true)
 
-            #expect(report.finished == ["\u{201C}waiting.txt\u{201D} is in place now, in \u{201C}\(root)\u{201D}."])
+            let folder = (root as NSString).lastPathComponent
+            #expect(report.finished == ["\u{201C}waiting.txt\u{201D} is in place now, in \u{201C}\(folder)\u{201D}."])
             #expect(Disk.read(waiting.finalPath) == "moved contents")
             #expect(journal.entries().isEmpty)
         }
@@ -276,7 +277,8 @@ struct WriteRecoveryTests {
                     return true
                 })
 
-            #expect(retried.finished == ["\u{201C}waiting.txt\u{201D} is in place now, in \u{201C}\(root)\u{201D}."])
+            let folder = (root as NSString).lastPathComponent
+            #expect(retried.finished == ["\u{201C}waiting.txt\u{201D} is in place now, in \u{201C}\(folder)\u{201D}."])
             #expect(Disk.read(waiting.finalPath) == "moved contents")
             #expect(journal.entries().isEmpty)
             #expect(seenWhileWriting.value.first == false)
@@ -545,7 +547,7 @@ struct WriteRecoveryTests {
             #expect(
                 reports.map(\.notices) == [
                     [
-                        "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and what was left of the original is still in \u{201C}src\u{201D}, perhaps not all of it."
+                        "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and some of the original may still be in \u{201C}src\u{201D}."
                     ]
                 ])
             #expect(journal.entries().isEmpty)

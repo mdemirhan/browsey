@@ -77,7 +77,7 @@ import Testing
         #expect(view.page == nil)
         #expect(texts("settings.section", in: view).count == 4)
         let notice = try #require(view.noticeText)
-        #expect(notice.stringValue == "Couldn’t load the settings.")
+        #expect(notice.stringValue == "Couldn’t load settings. Close Settings and try again.")
         Kit.click(view.noticeButton)
         #expect(view.notice == nil)
     }
@@ -121,7 +121,7 @@ import Testing
         let titles = views("settings.row.title", in: view).compactMap { ($0 as? NSTextField)?.stringValue }
         #expect(
             titles == [
-                "Theme", "Accent color", "Reopen the last folder and tabs", "Show notifications",
+                "Theme", "Accent color", "Reopen previous windows and tabs", "Show notifications",
                 "Mark copied and cut items", "Calculate folder sizes automatically",
                 "Show available space in every folder", "Leave the Viewer when going to another folder",
                 "Use more memory, disk and processor for speed",
@@ -263,7 +263,7 @@ import Testing
         let switches = views("settings.switch", in: controller.settingsView).compactMap { $0 as? SettingsSwitch }
         #expect(
             switches.map { $0.accessibilityLabel() ?? "" } == [
-                "Reopen the last folder and tabs", "Show notifications", "Mark copied and cut items",
+                "Reopen previous windows and tabs", "Show notifications", "Mark copied and cut items",
                 "Calculate folder sizes automatically", "Show available space in every folder",
                 "Leave the Viewer when going to another folder",
             ])
@@ -281,7 +281,7 @@ import Testing
         let notifications = try Kit.row("Show notifications", in: controller)
         #expect(
             notifications.descriptionText?.stringValue
-                == "Short messages in the window, such as when a copy, a move or the Trash finishes.")
+                == "Short messages in the window, such as when a copy, a move or a move to the Trash finishes.")
     }
 
     // MARK: Saving
@@ -354,7 +354,7 @@ import Testing
         Kit.layout(controller)
         let page = try Kit.page(controller)
         let sections = page.blocks.compactMap { $0 as? SettingsSectionView }
-        #expect(sections.map { $0.titleText?.stringValue } == ["Preview Grid and Preview Rows", "Icon previews"])
+        #expect(sections.map { $0.titleText?.stringValue } == ["Preview Grid and Preview Rows", "Icon Previews"])
         #expect(sections[0].frame.minY == 0)
         #expect(sections[1].frame.minY == sections[0].frame.maxY + SettingsMetrics.sectionGap)
         let format = try Kit.control("Show the format on pictures", SettingsSwitch.self, in: controller)
@@ -436,7 +436,7 @@ import Testing
         #expect(grid.note.stringValue == "Apps, folders, installers, disk images and scripts always open.")
         #expect(grid.doubleClick[.files]?.value == "open" && grid.doubleClick[.previews]?.value == "viewer")
         #expect(grid.returnKey[.files]?.value == "rename" && grid.returnKey[.previews]?.value == "rename")
-        #expect(grid.doubleClick[.files]?.itemTitles == ["Open with its app", "Show in Viewer"])
+        #expect(grid.doubleClick[.files]?.itemTitles == ["Open with Its App", "Show in Viewer"])
         #expect(grid.returnKey[.previews]?.itemTitles == ["Rename", "Show in Viewer"])
         grid.doubleClick[.files]?.choose("viewer")
         grid.returnKey[.previews]?.choose("viewer")

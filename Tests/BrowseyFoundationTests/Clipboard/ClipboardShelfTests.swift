@@ -478,7 +478,7 @@ struct ClipboardShelfTests {
         #expect(ClipboardTexts.moveItemsHereTitle(count: 7) == "Move 7 Items Here")
         #expect(ClipboardTexts.switchModeTitle(from: .cut) == "Copy Instead of Moving")
         #expect(ClipboardTexts.switchModeTitle(from: .copy) == "Move Instead of Copying")
-        #expect(ClipboardTexts.putBackTitle(7) == "Put Back the 7 Items Before")
+        #expect(ClipboardTexts.putBackTitle(7) == "Put Back the 7 Items You Gathered")
         #expect(ClipboardTexts.sectionTitle(.cut, count: 4) == "Cut \u{B7} 4")
     }
 

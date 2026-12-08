@@ -55,7 +55,7 @@ struct HelpContentTests {
         #expect(!shown.map(\.description).contains("Show the selected items in a Finder window"))
         #expect(
             shown.first { $0.shortcut == "Cmd+[" }?.description
-                == "Go back to the folder you were in before (Cmd+Left also works)")
+                == "Go back to the folder you were in before (⌘← also works)")
         #expect(
             shown.first { $0.description.hasPrefix("Rename") }
                 == HelpShownShortcut(
@@ -78,11 +78,11 @@ struct HelpContentTests {
             shown.first { $0.description.hasPrefix("Show the selected items in a Finder") }?.shortcut == "Cmd+Shift+J")
         #expect(
             shown.first { $0.shortcut == "Cmd+=" }?.description
-                == "Copy the selected items’ paths as text (Cmd++ also works)")
+                == "Copy the selected items’ paths as text (⌘+ also works)")
         // A sentence names the key, or the menu item when the command has no key.
         #expect(
             HelpContent.fillShortcutMentions("{goBack} goes back; {newTab} opens a tab.", display)
-                == "⌥⌘← goes back; File > New Tab opens a tab.")
+                == "⌥⌘← goes back; File ▸ New Tab opens a tab.")
         // Braces that name no command are left as they are (search patterns use them).
         #expect(
             HelpContent.fillShortcutMentions("*.{jpg,png} and \\d{2} and {nothing}")
@@ -137,7 +137,7 @@ struct HelpContentTests {
             trash.first?.shortcuts.map(\.shortcut) == ["Cmd+Backspace", "Cmd+Option+Backspace", "Cmd+Shift+Backspace"])
         #expect(
             HelpContent.search("cmd+k").first?.shortcuts.first?.description
-                == "Go to a folder by name or path, or pick one of those you use most (Cmd+Shift+G also works)")
+                == "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)")
         // A section title brings its rows along ("glob" is in "Glob patterns").
         #expect((HelpContent.search("glob patterns").first?.rows.count ?? 0) >= 6)
     }

@@ -166,7 +166,7 @@ struct UndoHistoryRowsTests {
         let entry = CantUndoEntry(
             id: 2, action: .write(.deleteImmediately), reason: .deletedForGood, date: Date(timeIntervalSince1970: 5))
         #expect(UndoHistoryRows.cantUndoTitle(entry) == "Delete Immediately can\u{2019}t be undone")
-        #expect(UndoHistoryRows.cantUndoReason(entry) == "Items were deleted for good")
+        #expect(UndoHistoryRows.cantUndoReason(entry) == "Deleted for good")
         // Newest, it is the first row, as not yet passed.
         #expect(UndoHistoryRows.content(history, homePath: Self.home).undo.map(\.cantUndo) == [entry, nil])
         // Between the operation before it and the one after, newest first; the rows of the others as they were.
@@ -379,7 +379,7 @@ struct UndoHistoryRowsTests {
             UndoHistoryRows.cantUndoReason(
                 CantUndoEntry(id: 1, action: .emptyTrash, reason: why, date: .distantPast))
         }
-        #expect(reason(.otherDiskMove) == "Items were moved to another disk")
+        #expect(reason(.otherDiskMove) == "Moved to another disk")
         #expect(reason(.noTrash) == "Its disk has no Trash")
     }
 

@@ -59,11 +59,11 @@ extension ExplorerWindowlessTests {
             fixture.pick(fixture.sheet.onConflictPopUp, "Add a Number")
             #expect(fixture.rows[0].contains("Lisbon 1 2.jpg"))
             #expect(fixture.rows[0].contains("That name is taken: a number is added"))
-            #expect(fixture.summary == "1 will be renamed \u{00B7} 1 get a number")
+            #expect(fixture.summary == "1 will be renamed \u{00B7} 1 gets a number")
             #expect(fixture.sheet.renameButton.isEnabled)
             // Or leaving the item as it is: its new name is struck through.
             fixture.pick(fixture.sheet.onConflictPopUp, "Skip Those Items")
-            #expect(fixture.rows[0].contains("Left as it is: the name is taken"))
+            #expect(fixture.rows[0].contains("Skipped: the name is taken"))
             #expect(fixture.sheet.preview.rows[0].tone == .skipped)
             #expect(fixture.summary == "Nothing to rename yet")
             fixture.close()
@@ -89,7 +89,7 @@ extension ExplorerWindowlessTests {
                 fixture.rows == ["a1.txtx1.txt", "b1.txtx1 2.txtSame new name as another item: a number is added"])
             fixture.pick(fixture.sheet.onConflictPopUp, "Rename None")
             #expect(fixture.sheet.preview.rows[1].tone == .danger)
-            #expect(fixture.rows[1].contains("Another item here would get this name"))
+            #expect(fixture.rows[1].contains("Another item being renamed would get this name"))
             fixture.close()
         }
 
@@ -135,7 +135,7 @@ extension ExplorerWindowlessTests {
                 $0.mode = .add
                 $0.addText = "-old"
             }
-            #expect(fixture.rows[0].contains("Left as it is: \u{201C}locked.txt\u{201D} is locked."))
+            #expect(fixture.rows[0].contains("Skipped: \u{201C}locked.txt\u{201D} is locked."))
             #expect(fixture.summary == "1 will be renamed \u{00B7} 1 skipped")
             #expect(fixture.sheet.renameButton.title == "Rename 1 Item")
             fixture.close()
@@ -273,8 +273,8 @@ extension ExplorerWindowlessTests {
                 $0.customDatePattern = "YYYY-DD"
             }
             let names = [
-                "Year (2026)", "Year (26)", "Month (05)", "Day (14)", "Hour, 24-hour (18)", "Minutes (02)",
-                "Seconds (11)",
+                "Year (2026)", "Year (26)", "Month (05)", "Day (14)", "Hour, 24-hour (18)", "Minute (02)",
+                "Second (11)",
             ]
             #expect(fixture.sheet.tokenButtons.map { $0.toolTip ?? "" } == names)
             let pattern = fixture.sheet.patternField

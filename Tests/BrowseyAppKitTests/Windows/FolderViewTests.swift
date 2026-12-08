@@ -1397,7 +1397,7 @@ extension ExplorerWindowlessTests {
             // A background and sidecars folded are said.
             view.shown.sizes[.grid]?.background = .neutralGrey
             view.shown.sizes[.grid]?.sidecars = .fold
-            #expect(FolderViewText.value(.previewGridBackground, of: view.shown) == "Neutral Grey")
+            #expect(FolderViewText.value(.previewGridBackground, of: view.shown) == "Neutral Gray")
             #expect(FolderViewText.value(.previewGridSidecars, of: view.shown) == "Fold into Pictures")
             #expect(view.unsaved == [.previewGridBackground, .previewGridSidecars, .previewRowsSize])
             // One not kept on screen: the dot says it was kept, and what with.

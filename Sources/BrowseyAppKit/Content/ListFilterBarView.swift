@@ -149,13 +149,13 @@ final class ListFilterBarView: NSView, TextStyleSource {
         spaceHint.stringValue = Self.spaceHintText
         spaceHint.setAccessibilityIdentifier("listFilter.spaceHint")
         spaceHint.isHidden = true
-        modes.toolTip = "How a name typed matches"
+        modes.toolTip = "How the name typed matches"
         modes.setAccessibilityLabel("Match names by")
         modes.target = self
         modes.action = #selector(openedModes(_:))
         iconButton(add, "plus.circle", "Add to Filters: keep this name as a filter in every folder", "listFilter.add")
         add.action = #selector(addedName(_:))
-        iconButton(clearName, "xmark.circle.fill", "Clear the name typed", "listFilter.clearName")
+        iconButton(clearName, "xmark.circle.fill", "Clear Name", "listFilter.clearName")
         clearName.action = #selector(clearedName(_:))
         iconButton(close, "xmark", "Hide Filters", "listFilter.close")
         close.action = #selector(hid(_:))
@@ -166,7 +166,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
         overflow.image = Self.symbol("chevron.right.2", "More filters")
         overflow.imagePosition = .imageOnly
         overflow.setButtonType(.momentaryPushIn)
-        overflow.toolTip = "More filters"
+        overflow.toolTip = "More Filters"
         overflow.target = self
         overflow.action = #selector(openedOverflow(_:))
         names.image = Self.symbol("character.textbox", "Names")

@@ -8480,11 +8480,11 @@
         "recovery": null,
         "result": {
           "destinationDirectoryPath": "$ROOT/destination",
-          "error": "“a.txt” is locked. Unlock it in Finder’s Get Info and try again.",
+          "error": "“a.txt” is locked. Unlock it in Get Info and try again.",
           "items": [
             {
               "destinationPath": "$ROOT/destination/a.txt",
-              "error": "“a.txt” is locked. Unlock it in Finder’s Get Info and try again.",
+              "error": "“a.txt” is locked. Unlock it in Get Info and try again.",
               "skipReason": null,
               "sourceKind": "file",
               "sourcePath": "$ROOT/source/a.txt",

@@ -211,8 +211,8 @@ struct SystemClipboardTextsTests {
     }
 
     @Test func putBackTooltip() {
-        #expect(ClipboardTexts.putBackTooltip(7) == "Put back the 7 items before from the list")
-        #expect(ClipboardTexts.putBackTooltip(1) == "Put back the item before from the list")
+        #expect(ClipboardTexts.putBackTooltip(7) == "Put back the 7 items you gathered")
+        #expect(ClipboardTexts.putBackTooltip(1) == "Put back the item you gathered")
     }
 
     @Test func listWords() {

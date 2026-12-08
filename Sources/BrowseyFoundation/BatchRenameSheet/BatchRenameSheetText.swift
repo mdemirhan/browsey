@@ -90,8 +90,8 @@ public enum BatchRenameSheetText {
         case .month: "Month (05)"
         case .day: "Day (14)"
         case .hour: "Hour, 24-hour (18)"
-        case .minute: "Minutes (02)"
-        case .second: "Seconds (11)"
+        case .minute: "Minute (02)"
+        case .second: "Second (11)"
         }
     }
 
@@ -154,12 +154,13 @@ public enum BatchRenameSheetText {
             case .taken(let byItemInBatch):
                 return RowNote(
                     text: byItemInBatch
-                        ? "Another item here would get this name" : "An item in this folder already has this name",
+                        ? "Another item being renamed would get this name"
+                        : "An item in this folder already has this name",
                     tone: .danger)
             case .skippedTaken:
-                return RowNote(text: "Left as it is: the name is taken", tone: .muted)
+                return RowNote(text: "Skipped: the name is taken", tone: .muted)
             case .cannotRename(let message):
-                return RowNote(text: "Left as it is: \(message)", tone: .muted)
+                return RowNote(text: "Skipped: \(message)", tone: .muted)
             }
         }
     }
@@ -173,7 +174,7 @@ public enum BatchRenameSheetText {
         case .problem(_, _, .taken):
             return RowNote(text: "A sidecar\u{2019}s new name is taken", tone: .danger)
         case .problem(_, _, .skippedTaken):
-            return RowNote(text: "Left as it is: a sidecar\u{2019}s new name is taken", tone: .muted)
+            return RowNote(text: "Skipped: a sidecar\u{2019}s new name is taken", tone: .muted)
         default:
             return describeRow(item)
         }
@@ -185,7 +186,7 @@ public enum BatchRenameSheetText {
         guard held, case .problem(_, _, let problem) = item else { return nil }
         switch problem {
         case .taken: return RowNote(text: "An item in this folder already has this name", tone: .danger)
-        case .skippedTaken: return RowNote(text: "Left as it is: the name is taken", tone: .muted)
+        case .skippedTaken: return RowNote(text: "Skipped: the name is taken", tone: .muted)
         default: return nil
         }
     }
@@ -269,7 +270,7 @@ public enum BatchRenameSheetText {
             if case .rename(_, _, let added, _, _, _) = $0 { return added != nil }
             return false
         }.count
-        if numbered > 0 { parts.append("\(FormatLocale.count(numbered)) get a number") }
+        if numbered > 0 { parts.append("\(FormatLocale.count(numbered)) \(numbered == 1 ? "gets" : "get") a number") }
         if plan.skippedCount > 0 { parts.append("\(FormatLocale.count(plan.skippedCount)) skipped") }
         // An item whose new name is the name it has: not skipped, there is nothing to do.
         if plan.unchangedCount > 0 {

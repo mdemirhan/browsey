@@ -190,8 +190,8 @@ public enum ShortcutSettingsText {
     public static func takenBack(_ commands: [ShortcutCommandID]) -> String {
         let names = commands.map(label).joined(separator: " and ")
         return commands.count == 1
-            ? "\(names) had its default key, and no longer has it."
-            : "\(names) had its default keys, and no longer have them."
+            ? "\(names) had this command’s default key, and no longer has it."
+            : "\(names) had this command’s default keys, and no longer have them."
     }
 
     public static func noMatch(_ query: String) -> String {

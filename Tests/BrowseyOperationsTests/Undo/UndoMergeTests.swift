@@ -279,7 +279,7 @@ struct UndoMergeTests {
             #expect(undone.status == .failed)
             #expect(
                 items(undone).map(\.error) == [
-                    "\u{201C}F\u{201D} wasn\u{2019}t made again for its items to go back to, because another item named \u{201C}F\u{201D} is in \u{201C}src\u{201D} now."
+                    "\u{201C}F\u{201D} couldn\u{2019}t be made again to take its items back, because another item named \u{201C}F\u{201D} is in \u{201C}src\u{201D} now."
                 ])
             #expect(UndoDisk.names("\(src)/F") == ["theirs.txt"])
             #expect(UndoDisk.names("\(dst)/F") == ["a.txt"])

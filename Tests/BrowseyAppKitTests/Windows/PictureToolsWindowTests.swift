@@ -1218,7 +1218,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.activePane.content.columnState.previewLooks.grid.background == .window)
             tab.perform(.pictureBackgroundNeutralGrey)
             #expect(await waitUntil { (stage.layer?.backgroundColor?.components?.first ?? 0) > 0.45 })
-            #expect(menuItem("Pictures", in: viewer) == nil && menuItem("Neutral Grey", in: viewer) == nil)
+            #expect(menuItem("Pictures", in: viewer) == nil && menuItem("Neutral Gray", in: viewer) == nil)
             for shown in RawFilesShow.allCases {
                 #expect(menuItem(shown.label, in: viewer)?.state == (shown == .embeddedThenRaw ? .on : .off))
             }

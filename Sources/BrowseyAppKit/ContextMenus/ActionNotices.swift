@@ -18,7 +18,7 @@ enum ActionNoticeText {
     static func openItemLimit(_ action: String, selected: Int, limit: Int) -> String {
         let verb = action == "Open" ? "opens" : "edits"
         return
-            "Browsey \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. You can change this in Settings."
+            "Browsey \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. Select fewer, or raise the limit in Settings → Files."
     }
 
     static func alwaysOpenWithTitle(appName: String) -> String {
@@ -40,7 +40,8 @@ enum ActionNoticeText {
     }
 
     static let terminalFailureTitle = "Couldn’t Open Terminal"
-    static let terminalFailureMessage = "Browsey couldn’t open the terminal app in this folder."
+    static let terminalFailureMessage =
+        "Browsey couldn’t open the terminal app in this folder. Choose another in Settings → Files."
     static let finderFailureTitle = "Couldn’t Show in Finder"
 
     static func finderFailureMessage(count: Int, detail: String?) -> String {

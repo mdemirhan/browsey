@@ -110,12 +110,12 @@ public struct ViewerToolbarSection: Sendable, Equatable {
         ViewerToolbarSection(
             title: "Compare, Sync and Selection", items: [.compare, .makeSelect, .swapCompare, .sync, .extendSelection]),
         ViewerToolbarSection(title: "Text", items: [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor]),
-        ViewerToolbarSection(title: "Zoom and Turn", items: [.faces, .focusZoom, .zoom, .rotate]),
+        ViewerToolbarSection(title: "Zoom and Rotate", items: [.faces, .focusZoom, .zoom, .rotate]),
         ViewerToolbarSection(title: "Every File", items: [.filmstrip, .nextAfterTagKey]),
     ]
 
     /// The sections Show in Toolbar lists for a kind of file, each with only the items that kind can show; a PDF's
-    /// Find comes under Text, its zoom under Zoom and Turn. A section left with no items isn't listed.
+    /// Find comes under Text, its zoom under Zoom and Rotate. A section left with no items isn't listed.
     public static func sections(for kind: ViewerFileKind) -> [ViewerToolbarSection] {
         all.compactMap { section in
             let items = section.items.filter { $0.kinds.contains(kind) }

@@ -294,7 +294,7 @@ extension Date {
 
 // MARK: - Sizes
 
-/// The groups of a size, in steps of 1,000 as sizes are shown: Zero bytes, Under 100 KB, 100 KB to 1 MB, 1 to 10 MB,
+/// The groups of a size, in steps of 1,000 as sizes are shown: Zero Bytes, Under 100 KB, 100 KB to 1 MB, 1 to 10 MB,
 /// 10 to 100 MB, 100 MB to 1 GB, 1 to 10 GB, Over 10 GB; Not Measured for a folder whose size isn't known yet.
 public enum SizeGroups {
     static let bands: [(below: Int64, id: String, title: String)] = [
@@ -311,7 +311,7 @@ public enum SizeGroups {
             return EntryGroupKey(
                 group: EntryGroup(id: "size-none", title: "Not Measured"), rank: .number(0), isLast: true)
         }
-        if bytes <= 0 { return EntryGroupKey(group: EntryGroup(id: "size-0", title: "Zero bytes"), rank: .number(0)) }
+        if bytes <= 0 { return EntryGroupKey(group: EntryGroup(id: "size-0", title: "Zero Bytes"), rank: .number(0)) }
         for (rank, band) in bands.enumerated() where bytes < band.below {
             return EntryGroupKey(group: EntryGroup(id: band.id, title: band.title), rank: .number(Int64(rank + 1)))
         }

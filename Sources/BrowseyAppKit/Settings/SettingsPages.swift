@@ -143,11 +143,12 @@ final class SettingsPageView: NSView {
 
         let behavior = section("Behavior")
         toggle(
-            behavior, "Reopen the last folder and tabs", "Otherwise Browsey opens one tab in your home folder.",
+            behavior, "Reopen previous windows and tabs", "Otherwise Browsey opens one tab in your home folder.",
             \.restoreSessionOnStartup)
         toggle(
             behavior, "Show notifications",
-            "Short messages in the window, such as when a copy, a move or the Trash finishes.", \.notificationsEnabled)
+            "Short messages in the window, such as when a copy, a move or a move to the Trash finishes.",
+            \.notificationsEnabled)
         toggle(
             behavior, "Mark copied and cut items",
             "They keep a mark in the tree and the list while they are on the clipboard.",
@@ -158,7 +159,7 @@ final class SettingsPageView: NSView {
             \.autoCalculateFolderSizes)
         toggle(
             behavior, "Show available space in every folder",
-            "Otherwise the status bar shows how much room is left on a disk at its top folder and when it is selected.",
+            "Otherwise, the status bar shows available space only at a disk’s top folder or when a disk is selected.",
             \.showAvailableSpace)
         toggle(
             behavior, "Leave the Viewer when going to another folder",
@@ -167,9 +168,9 @@ final class SettingsPageView: NSView {
             \.leavesViewerInAnotherFolder)
         popup(
             behavior, "Use more memory, disk and processor for speed",
-            "More makes pictures further ahead in the viewer, renders camera RAWs ahead and the picture shown at full "
-                + "size for zooming in, keeps more previews in memory and the folders you just left, and keeps up to 2 GB "
-                + "of previews on disk instead of 1 GB.",
+            "More: more pictures made ahead in the viewer, camera RAWs rendered ahead, the picture shown made at full "
+                + "size for zooming in, more previews and recent folders kept in memory, and up to 2 GB of previews on "
+                + "disk instead of 1 GB.",
             label: "Use more memory, disk and processor for speed",
             options: MemoryForSpeed.allCases.map { ($0, $0.label) }, \.memoryForSpeed)
     }
@@ -195,15 +196,15 @@ final class SettingsPageView: NSView {
         let pictures = section("Preview Grid and Preview Rows")
         toggle(
             pictures, "Show the format on pictures",
-            "RAW, JPG or HEIC at a picture’s top left, in folders with pictures of more than one format. A caption’s "
-                + "name shows it already.",
+            "RAW, JPG or HEIC at a picture’s top left, in folders with pictures of more than one format. The name in "
+                + "a caption shows it already.",
             \.previewFormatBadges)
         let restore = SystemButton(title: "Restore Defaults", theme: theme)
         restore.setAccessibilityLabel("Show the previews of every kind")
         restore.target = self
         restore.action = #selector(restorePreviewKinds(_:))
         let kinds = section(
-            "Icon previews",
+            "Icon Previews",
             note: "In the Icons view, each file shows a preview of what’s in it, or the icon of its kind. Turn off "
                 + "the kinds whose previews you don’t need, and their icons show at once. Preview Grid and Preview "
                 + "Rows always show previews.",
@@ -256,7 +257,8 @@ final class SettingsPageView: NSView {
         let limit = SettingsNumberField(
             value: preferences.openItemLimit, unit: "items", label: "Open and Edit item limit", theme: theme)
         limit.onChange = { [weak self] value in self?.update { $0.openItemLimit = value } }
-        opening.card.add(row("Open or edit at most", "More at once opens nothing, and a notice says why.", limit))
+        opening.card.add(
+            row("Open or edit at most", "Opening more at once opens none of them, and a notice says why.", limit))
         onRefresh { limit.update(value: $0.openItemLimit) }
 
         let editor = appPopup(

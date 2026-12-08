@@ -639,7 +639,8 @@ struct EdgeCasesTests {
         #expect(itemFor(result, "/source/Docs/Inner/b.txt")?.status == .failed)
         #expect(
             itemFor(result, "/source/Docs/Inner/b.txt")?.error
-                == "It was copied, but the original couldn’t be removed. The item is in use.")
+                == "It was copied, but the original couldn’t be removed. The item is in use. Close any apps using it and try again."
+        )
         #expect(fileSystem.exists("/target/Docs/Inner/b.txt"))
         #expect(fileSystem.exists("/source/Docs/Inner/b.txt"))
         #expect(!fileSystem.exists("/source/Docs/a.txt"))
@@ -684,7 +685,7 @@ struct EdgeCasesTests {
         #expect(itemFor(result, "/source/a.txt")?.status == .failed)
         #expect(
             itemFor(result, "/source/a.txt")?.error
-                == "“a.txt” is the item being pasted, so it can’t replace itself.")
+                == "“a.txt” is the item being copied or moved, so it can’t replace itself.")
         #expect(fileSystem.trashed == [])
     }
 
@@ -725,6 +726,6 @@ struct EdgeCasesTests {
     @Test func treatsAnItemWhoseFlagsCantBeReadAsUnlocked() {
         #expect(!isLocked({ throw codedError(.errno(ENOENT), "ENOENT: \($0)") }, "/missing"))
         #expect(!isLocked(nil, "/a.txt"))
-        #expect(lockedMessage("/") == "“/” is locked. Unlock it in Finder’s Get Info and try again.")
+        #expect(lockedMessage("/") == "“/” is locked. Unlock it in Get Info and try again.")
     }
 }

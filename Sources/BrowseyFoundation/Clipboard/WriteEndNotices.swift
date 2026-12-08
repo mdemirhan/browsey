@@ -169,18 +169,20 @@ public enum WriteEndNotices {
             return WriteEndToast(
                 kind: .success,
                 title: write.action == .makeAlias
-                    ? "Aliases made" : write.action == .makeSymbolicLink ? "Symbolic links made" : "Converted",
+                    ? (write.completedItemCount == 1 ? "Alias made" : "Aliases made")
+                    : write.action == .makeSymbolicLink
+                        ? (write.completedItemCount == 1 ? "Symbolic link made" : "Symbolic links made") : "Converted",
                 message: itemSummary(write))
         }
         let summary = itemSummary(write)
         let target = write.targetPath.map(PathText.leafName)
         let completedTitle: String =
             switch write.action {
-            case .moveTo: target.map { "Moved to \($0)" } ?? "Moved"
-            case .copyTo: target.map { "Copied to \($0)" } ?? "Copied"
+            case .moveTo: target.map { "Moved to “\($0)”" } ?? "Moved"
+            case .copyTo: target.map { "Copied to “\($0)”" } ?? "Copied"
             case .trash: "Moved to Trash"
             case .deleteImmediately: "Deleted"
-            default: target.map { "Pasted into \($0)" } ?? "Pasted"
+            default: target.map { "Pasted into “\($0)”" } ?? "Pasted"
             }
         if write.status == .completed {
             return WriteEndToast(kind: .success, title: completedTitle, message: summary)
@@ -248,7 +250,10 @@ public enum WriteEndNotices {
             let copied = write.completedItemCount - moved
             sentences.append("Moved \(ReviewCount.format(moved)), copied \(ReviewCount.format(copied)).")
         } else if write.completedItemCount > 0 {
-            let verb = write.action == .moveTo || write.movedItemCount == write.completedItemCount ? "Moved" : "Copied"
+            let verb =
+                write.action == .duplicate
+                ? "Duplicated"
+                : write.action == .moveTo || write.movedItemCount == write.completedItemCount ? "Moved" : "Copied"
             sentences.append("\(verb) \(ReviewCount.pluralize(write.completedItemCount, "item")).")
         }
         if write.skippedItemCount > 0 {

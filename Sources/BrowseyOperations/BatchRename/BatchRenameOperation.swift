@@ -143,7 +143,7 @@ extension WriteCoordinator {
                 items: request.items.map {
                     WriteOperationItem(
                         sourcePath: NodePath.resolve($0.sourcePath), destinationPath: nil, status: .failed,
-                        error: "The rename stopped unexpectedly: \(errorMessage(error))")
+                        error: "Rename stopped before it finished. \(describeCopyPasteError(error))")
                 },
                 completedItemCount: 0, cancelled: false)
         }

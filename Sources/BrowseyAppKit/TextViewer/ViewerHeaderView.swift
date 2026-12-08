@@ -323,7 +323,6 @@ final class ViewerHeaderView: NSView {
         saveButton.controlSize = .regular
         saveButton.target = self
         saveButton.action = #selector(save)
-        saveButton.toolTip = "Save (⌘S)"
         saveButton.setAccessibilityIdentifier("textViewer.save")
         addSubview(saveButton)
 
@@ -341,7 +340,7 @@ final class ViewerHeaderView: NSView {
         editSwitch.setToolTip("Change the text; Save writes it", forSegment: 1)
 
         for (button, id, label) in [
-            (pictureMenuButton, "textViewer.pictureMenu", "Picture"), (menuButton, "textViewer.menu", "Viewer"),
+            (pictureMenuButton, "textViewer.pictureMenu", "Picture"), (menuButton, "textViewer.menu", "Viewer Options"),
         ] {
             button.controlSize = .regular
             button.bezelStyle = .push
@@ -350,8 +349,8 @@ final class ViewerHeaderView: NSView {
             ViewerMenuButton.prepare(button)
             addSubview(button)
         }
-        menuButton.toolTip = "Save, other files, find, zoom, the filmstrip, language and the viewer’s look"
-        pictureMenuButton.toolTip = "The picture’s tools, Compare and Sync Pictures, rotating, and what RAW files show"
+        menuButton.toolTip = "Save, find, zoom, the filmstrip, language and the viewer’s look"
+        pictureMenuButton.toolTip = "Picture tools, Compare, Sync Pictures, rotation and RAW options"
         pictureMenuButton.isHidden = true
 
         for tool in PictureTool.allCases {
@@ -643,6 +642,7 @@ final class ViewerHeaderView: NSView {
         // The keys the buttons have now, chosen in Settings.
         previousButton.toolTip = Tooltips.format("Previous Item", shortcutLabel: next.keys.previous)
         nextButton.toolTip = Tooltips.format("Next Item", shortcutLabel: next.keys.next)
+        saveButton.toolTip = Tooltips.format("Save", shortcutLabel: next.keys.save)
         if let position = next.position {
             positionLabel.stringValue =
                 "\(FormatLocale.count(position.index + 1)) of \(FormatLocale.count(position.count))"
@@ -790,7 +790,9 @@ final class ViewerHeaderView: NSView {
     }
 
     private func viewerMenu(_ state: State) -> NSMenu {
-        let bar = BarMenu(face: ViewerMenuButton.face("ellipsis", "Viewer")) { [weak self] in self?.onAction($0) }
+        let bar = BarMenu(face: ViewerMenuButton.face("ellipsis", "Viewer Options")) { [weak self] in
+            self?.onAction($0)
+        }
         let menu = bar.menu
         // Only what applies to the file shown: text's items for text, a picture's zooms for a picture.
         if state.isText {
@@ -1407,7 +1409,7 @@ final class ViewerMessageView: NSView {
             title.stringValue = text
             detail.stringValue =
                 how == .trashed
-                ? "It isn’t where it was any more." : "It was deleted, or moved where it can’t be followed."
+                ? "It isn’t where it was anymore." : "It was deleted, or moved where it can’t be followed."
         }
         needsLayout = true
     }

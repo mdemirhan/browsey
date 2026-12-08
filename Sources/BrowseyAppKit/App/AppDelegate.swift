@@ -259,7 +259,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             return LaunchPathProblem(
                 title: "Browsey can\u{2019}t use \u{201C}\(given)\u{201D} for \(flag)",
                 detail:
-                    "A relative path is taken from the folder Browsey was started in, and open starts it in /. "
+                    "A relative path is taken from the folder Browsey was started in, and the open command starts it in /. "
                     + "Give a full path, such as \"$PWD/\(given)\".")
         }
         if isDebugBuild, value(after: "--automation", in: arguments) != nil,

@@ -403,7 +403,7 @@ private final class UndoFixture {
         // The first Undo undoes nothing and says so, with why.
         #expect(await fixture.actions.undo() == .cancelled)
         #expect(fixture.toasts.map(\.title) == ["Move can’t be undone"])
-        #expect(fixture.toasts.map(\.message) == ["Items were moved to another disk"])
+        #expect(fixture.toasts.map(\.message) == ["Moved to another disk"])
         #expect(fixture.shown.isEmpty)
         #expect(fixture.asked.isEmpty)
         #expect(fixture.exists("b.txt"))
@@ -430,7 +430,7 @@ private final class UndoFixture {
         #expect(fixture.history.menu().cantUndo)
         #expect(await fixture.actions.undo() == .cancelled)
         #expect(fixture.toasts.map(\.title) == ["Empty Trash can’t be undone"])
-        #expect(fixture.toasts.map(\.message) == ["Items were deleted for good"])
+        #expect(fixture.toasts.map(\.message) == ["Deleted for good"])
         #expect(fixture.history.menu() == UndoMenuLabels(undo: nil, redo: nil, cantUndo: false))
         #expect(await fixture.actions.redo() == .cancelled)
         #expect(fixture.toasts.count == 1)

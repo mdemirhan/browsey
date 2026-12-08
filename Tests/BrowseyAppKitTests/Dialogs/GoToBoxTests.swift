@@ -306,7 +306,7 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.favorites = [FavoritePreference(path: gamma, icon: .folder)] }
             let box = try openBox(tab)
             #expect(names(box) == ["Alpha", "Gamma"])
-            #expect(box.hintLabel.stringValue == "⌘⌫ Removes from List")
+            #expect(box.hintLabel.stringValue == "⌘⌫ Remove from List")
             DialogKeys.press(51, "\u{7f}", modifiers: .command, in: tab.window)
             #expect(harness.store.folders().isEmpty)
             #expect(names(box) == ["Gamma"])
@@ -368,7 +368,7 @@ extension ExplorerWindowlessTests {
             #expect(box.emptyLabel.stringValue == "No folders match this path")
             timers.advance(0.35)
             #expect(await waitUntil { names(box) == ["Alpha"] })
-            #expect(box.hintLabel.stringValue == "⇥ Completes")
+            #expect(box.hintLabel.stringValue == "⇥ Complete")
             // All of the hint fits inside the cell's insets, and the row's label stops short of it.
             box.layoutSubtreeIfNeeded()
             let hintRoom = box.hintLabel.frame.width - 2 * GoToRowView.cellInset
@@ -405,7 +405,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, _) = try await open()
             let before = tab.folderPath
             let box = try openBox(tab)
-            #expect(box.emptyLabel.stringValue.hasPrefix("Folders you open are listed here."))
+            #expect(box.emptyLabel.stringValue.hasPrefix("Folders you open and your favorites are listed here."))
             DialogKeys.type(path(harness, "Nowhere"), into: box)
             #expect(!box.shell.clearButton.isHidden)
             DialogKeys.press(36, "\r", in: tab.window)

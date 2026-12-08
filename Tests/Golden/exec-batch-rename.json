@@ -3481,7 +3481,7 @@
           "items": [
             {
               "destinationPath": null,
-              "error": "“locked.txt” is locked. Unlock it in Finder’s Get Info and try again.",
+              "error": "“locked.txt” is locked. Unlock it in Get Info and try again.",
               "skipReason": null,
               "sourcePath": "$ROOT/trip/locked.txt",
               "status": "failed"
@@ -3616,7 +3616,7 @@
           "items": [
             {
               "destinationPath": null,
-              "error": "“a” is locked. Unlock it in Finder’s Get Info and try again.",
+              "error": "“a” is locked. Unlock it in Get Info and try again.",
               "skipReason": null,
               "sourcePath": "$ROOT/trip/a",
               "status": "failed"
@@ -3769,7 +3769,7 @@
           "items": [
             {
               "destinationPath": null,
-              "error": "“box” is locked. Unlock it in Finder’s Get Info and try again.",
+              "error": "“box” is locked. Unlock it in Get Info and try again.",
               "skipReason": null,
               "sourcePath": "$ROOT/trip/box/a.txt",
               "status": "failed"
@@ -5046,7 +5046,7 @@
               "takenAt": null
             },
             {
-              "cannotRename": "“locked.txt” is locked. Unlock it in Finder’s Get Info and try again.",
+              "cannotRename": "“locked.txt” is locked. Unlock it in Get Info and try again.",
               "createdAt": "set",
               "modifiedAt": "set",
               "path": "$ROOT/trip/locked.txt",

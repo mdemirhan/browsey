@@ -99,7 +99,8 @@ import Testing
         ]
         let moving = CopyPasteResultText(
             action: .paste, targetPath: "/dest", error: nil, items: items, canRetry: true, moves: true)
-        #expect(moving.message == "1 item couldn’t be pasted.")
+        #expect(
+            moving.message == "1 item couldn’t be pasted. Items that weren’t moved are still in their original folder.")
         #expect(moving.sections.map(\.label) == ["Couldn’t paste"])
         let copying = CopyPasteResultText(action: .paste, targetPath: "/dest", error: nil, items: items, canRetry: true)
         #expect(copying.message == "1 item couldn’t be copied.")

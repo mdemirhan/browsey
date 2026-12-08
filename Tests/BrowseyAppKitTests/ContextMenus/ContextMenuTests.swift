@@ -487,7 +487,7 @@ extension ExplorerWindowlessTests {
             await harness.close()
             answer?.resume(returning: .failure("macOS refused."))
             #expect(await waitUntil { !notices.shown.isEmpty })
-            #expect(notices.shown.first?.title == "Couldn’t Change the App")
+            #expect(notices.shown.first?.title == "Couldn’t Change the Default App")
             #expect(await waitUntil { closedTab == nil })
         }
 
@@ -509,7 +509,8 @@ extension ExplorerWindowlessTests {
             #expect(notices.shown[0].title == "Too Many Items to Open")
             #expect(
                 notices.shown[0].message
-                    == "Browsey opens up to 1 item at a time, and 2 are selected. You can change this in Settings.")
+                    == "Browsey opens up to 1 item at a time, and 2 are selected. Select fewer, or raise the limit in Settings → Files."
+            )
             #expect(notices.shown[1].title == "Too Many Items to Edit")
             #expect(spy.all.isEmpty)
             await harness.close()

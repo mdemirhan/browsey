@@ -64,7 +64,7 @@ struct ReplaceNeverDestroysAnotherItemTests {
                 mode: .cut, sources: [f.src + "/a", f.dst + "/a/keep.txt"], into: f.dst, policy: NativePaste.replaceAll,
                 fileSystem: f.withTrash())
 
-            #expect(run.report.nodes.first?.replaceBlockedReason == "It contains another item being pasted.")
+            #expect(run.report.nodes.first?.replaceBlockedReason == "It contains another item being copied or moved.")
         }
     }
 

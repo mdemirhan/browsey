@@ -159,7 +159,7 @@ extension ExplorerWindowlessTests {
             }
             #expect(rows().map(\.first.stringValue) == ["Move can’t be undone", "Rename"])
             let cant = try #require(rows().first as? UndoHistoryView.UndoHistoryCantUndoView)
-            #expect(cant.second.stringValue.hasPrefix("Items were moved to another disk · "))
+            #expect(cant.second.stringValue.hasPrefix("Moved to another disk · "))
             #expect(cant.accessibilityIdentifier() == "undoHistoryPopover.cantUndoRow")
             #expect(cant.icon.symbolName == "lock")
             // Dimmed beside the operation that can be undone.
@@ -185,7 +185,7 @@ extension ExplorerWindowlessTests {
             #expect(listed() == ["Can’t Be Undone", "Move can’t be undone", "Undo", "Rename"])
             let passed = try #require(rows().first as? UndoHistoryView.UndoHistoryCantUndoView)
             #expect(passed.icon.symbolName == "lock" && passed.first.textColor == passed.second.textColor)
-            #expect(passed.second.stringValue.hasPrefix("Items were moved to another disk · "))
+            #expect(passed.second.stringValue.hasPrefix("Moved to another disk · "))
 
             // One done after it that can't be undone either is under the heading until it is passed too; an
             // operation done after both puts them back among the operations, where they happened.

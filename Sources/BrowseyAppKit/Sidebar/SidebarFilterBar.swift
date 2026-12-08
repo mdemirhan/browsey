@@ -59,7 +59,7 @@ final class SidebarFilterBar: NSView {
         value.setAccessibilityIdentifier("treeFilter.value")
         count.font = NSFont.monospacedDigitSystemFont(ofSize: CGFloat(DesignTokens.typeScale.callout), weight: .regular)
         count.setAccessibilityIdentifier("treeFilter.count")
-        modes.toolTip = "How a name typed matches"
+        modes.toolTip = "How the name typed matches"
         modes.setAccessibilityLabel("Match names by")
         modes.target = self
         modes.action = #selector(openedModes(_:))
@@ -68,7 +68,7 @@ final class SidebarFilterBar: NSView {
         close.isBordered = false
         close.title = ""
         close.refusesFirstResponder = true
-        close.toolTip = "End the filter (Esc)"
+        close.toolTip = "Hide Filter (Esc)"
         close.setAccessibilityIdentifier("treeFilter.close")
         close.target = self
         close.action = #selector(closed(_:))

@@ -122,7 +122,7 @@ public enum HelpContent {
     }
 
     /// The shortcut list as it is shown: every row with the key it has now. A command's other key is mentioned after
-    /// what it does ("Go back (Cmd+Left also works)").
+    /// what it does ("Go back (⌘← also works)").
     public static func listShortcuts(_ display: ShortcutDisplay = .defaults) -> [HelpShownShortcut] {
         namedShortcuts(display).map(\.shown)
     }
@@ -137,7 +137,7 @@ public enum HelpContent {
             case .command(let id):
                 guard let shortcut = display.written(id), !shortcut.isEmpty else { return [] }
                 let description =
-                    display.alternate(id).map { "\(item.description) (\(writeForReading($0)) also works)" }
+                    display.alternate(id).map { "\(item.description) (\(ShortcutLabels.format($0)) also works)" }
                     ?? item.description
                 return [
                     (
@@ -201,9 +201,9 @@ public enum HelpContent {
             }
     }
 
-    /// What the "Search help" field looks through: every row and every shortcut, by the words on screen, the shortcut
-    /// as written ("cmd+f" finds the search field's key) and the command's name ("quick look" finds its key, though
-    /// its line says what it does in other words).
+    /// What the "Search the reference" field looks through: every row and every shortcut, by the words on screen, the
+    /// shortcut as written ("cmd+f" finds the search field's key) and the command's name ("quick look" finds its key,
+    /// though its line says what it does in other words).
     public static func search(_ query: String, _ display: ShortcutDisplay = .defaults) -> [HelpSearchResult] {
         let needle = Array(JSString.lowercased(JSString.trimmed(query)).utf16)
         if needle.isEmpty { return [] }
@@ -218,8 +218,8 @@ public enum HelpContent {
         }
     }
 
-    /// What "Search help" looks through for one display, every text lowercased once: lowercasing them all again for
-    /// each letter typed was most of a search's time.
+    /// What "Search the reference" looks through for one display, every text lowercased once: lowercasing them all
+    /// again for each letter typed was most of a search's time.
     private struct SearchIndex: Sendable {
         struct Row: Sendable {
             let section: String

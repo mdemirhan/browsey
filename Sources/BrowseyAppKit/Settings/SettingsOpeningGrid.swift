@@ -18,7 +18,7 @@ final class SettingsOpeningGrid: ThemedView, SettingsBlock {
     static let noteText = "Apps, folders, installers, disk images and scripts always open."
 
     static let doubleClickOptions: [SettingsPopup.Option] = [
-        .init(value: DoubleClickAction.open.rawValue, title: "Open with its app"),
+        .init(value: DoubleClickAction.open.rawValue, title: "Open with Its App"),
         .init(value: DoubleClickAction.viewer.rawValue, title: "Show in Viewer"),
     ]
     static let returnOptions: [SettingsPopup.Option] = [

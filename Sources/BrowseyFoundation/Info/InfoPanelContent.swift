@@ -229,7 +229,7 @@ extension InfoPanelModel {
             }
             return InfoRow(label: "Size", value: .folderSize, muted: muted, copyText: copy)
         }
-        if folderEligible { return InfoRow(label: "Size", value: .text("--"), muted: true) }
+        if folderEligible { return InfoRow(label: "Size", value: .text(InfoPanelModel.pending), muted: true) }
         if isPending, item.sizeBytes == nil { return row("Size", nil) }
         guard item.sizeStatus == .ready, let bytes = item.sizeBytes else {
             return InfoRow(
@@ -318,7 +318,7 @@ extension InfoPanelModel {
         }
         add("Camera", image.camera)
         add("Lens", image.lens)
-        add("Focal Length", InfoText.focalLengthTexts(image.focalLength, equivalent: image.focalLength35mm))
+        add("Focal length", InfoText.focalLengthTexts(image.focalLength, equivalent: image.focalLength35mm))
         let exposure = InfoText.exposureSettings(seconds: image.exposureSeconds, fNumber: image.fNumber, iso: image.iso)
         add("Exposure", exposure)
         // Most cameras write 0 EV on every picture: the row is there only where some was dialled in.
@@ -330,7 +330,7 @@ extension InfoPanelModel {
             })
         add("Mode", image.exposureProgram.flatMap(InfoText.exposureProgram))
         add("Metering", image.meteringMode.flatMap(InfoText.meteringMode))
-        add("White Balance", InfoText.whiteBalance(image.whiteBalance, lightSource: image.lightSource))
+        add("White balance", InfoText.whiteBalance(image.whiteBalance, lightSource: image.lightSource))
         add("Flash", image.flash.map(InfoText.flash))
         add(
             "Taken",
@@ -360,6 +360,7 @@ extension InfoPanelModel {
                 ? nil
                 : xmp.labels.map { label in
                     label.name.caseInsensitiveCompare(label.color.title) == .orderedSame
+                        || (label.color == .grey && label.name.caseInsensitiveCompare("Grey") == .orderedSame)
                         ? label.name : "\(label.name) (\(label.color.title))"
                 }.joined(separator: ", "))
         // Lightroom's keywords in their hierarchy where the file has no plain ones: "Places › Lisbon".
@@ -589,7 +590,8 @@ extension InfoPanelModel {
             let size = selection.totalBytes
             general.append(
                 InfoRow(
-                    label: "Size", value: .text(size.map { InfoText.sizeWithBytes($0) } ?? "--"), muted: size == nil))
+                    label: "Size", value: .text(size.map { InfoText.sizeWithBytes($0) } ?? InfoPanelModel.pending),
+                    muted: size == nil))
         }
         if let row = tags.row { general.append(row) }
         if let parent = selection.parentPath {

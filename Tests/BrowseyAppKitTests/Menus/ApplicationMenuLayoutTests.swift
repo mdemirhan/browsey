@@ -29,7 +29,7 @@ import Testing
                 "New Window", "New Tab", "Duplicate Tab", "New Folder", "New Folder with Selection", "New File", "-",
                 "Open", "Open With", "Open In",
                 "Edit in Text Editor", "Quick Look", "Calculate Size", "Reveal in Folder", "Show Original", "-",
-                "Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move to…", "-",
+                "Rename", "Duplicate", "Make Alias", "Make Symbolic Link", "Move To…", "-",
                 "Compress", "Extract", "Extract To…", "Convert Images…", "-",
                 // The row of tag colors, a view of its own, and Tags… under it.
                 "Tag Colors", "Tags…", "Remove All Tags", "-",
@@ -350,7 +350,7 @@ import Testing
             ("File", "Duplicate", "Command+D", .duplicateSelection),
             ("File", "Make Alias", "Control+Command+A", .makeAlias),
             ("File", "Make Symbolic Link", nil, .makeSymbolicLink),
-            ("File", "Move to…", "Command+Shift+M", .moveSelection),
+            ("File", "Move To…", "Command+Shift+M", .moveSelection),
             ("File", "Add to Favorites", "Control+Command+T", .toggleFavorite),
             ("File", "Open in Terminal", "Command+Alt+T", .openInTerminal),
             ("File", "Show in Finder", nil, .showInFinder),
@@ -467,7 +467,7 @@ import Testing
             (
                 "Background Behind Pictures",
                 [
-                    ("Window", .pictureBackgroundWindow), ("Neutral Grey", .pictureBackgroundNeutralGrey),
+                    ("Window", .pictureBackgroundWindow), ("Neutral Gray", .pictureBackgroundNeutralGrey),
                     ("Black", .pictureBackgroundBlack),
                 ]
             ),

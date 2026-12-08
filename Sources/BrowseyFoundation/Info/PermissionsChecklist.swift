@@ -189,7 +189,7 @@ public enum PermissionsRefusal: Equatable, Sendable {
         case .inTrash:
             return "Items in the Trash can\u{2019}t be changed. Put them back first."
         case .readOnlyDisk:
-            return "This disk can only be read."
+            return "This disk is read-only."
         case .onlyLinks:
             return "A link\u{2019}s permissions are its original\u{2019}s. Change them there."
         }

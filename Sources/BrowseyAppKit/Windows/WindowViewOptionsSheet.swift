@@ -64,7 +64,7 @@ final class WindowViewOptionsSheet: SavedViewSheet {
     }
     /// A row for every tab the window can have, made once: the ones past the number of tabs are hidden.
     private lazy var tabRows: [(row: NSView, popup: ClosurePopUp)] = {
-        let titles = ["None: a New Tab"] + tabViews.map { MenuName.shortened($0.name) }
+        let titles = ["None (a plain new tab)"] + tabViews.map { MenuName.shortened($0.name) }
         return (0..<AppPreferenceLimits.openTabsLimit).map { index in
             let popup = popUp(titles, label: "Tab \(index + 1)", width: 220, id: "tab\(index + 1)") {
                 [weak self] picked in
@@ -285,7 +285,7 @@ final class WindowViewOptionsSheet: SavedViewSheet {
     /// What the Size choice does, under it.
     private var rangeText: String {
         switch draft.sizeChoice {
-        case .maximized: return "Fills the screen beside the menu bar and the Dock."
+        case .maximized: return "Fills the screen without covering the menu bar or the Dock."
         case .fullScreen: return "Opens in full screen, in a space of its own."
         case .now, .saved, .custom:
             let low = WindowViewDraft.smallestSize

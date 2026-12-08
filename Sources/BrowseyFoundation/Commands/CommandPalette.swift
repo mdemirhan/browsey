@@ -289,7 +289,7 @@ public enum CommandPalette {
                     id: itemID, title: "Tab View “\(view.name)”", place: "Layout > Tab Views",
                     keys: slots.indices.contains(index) ? keys(bindings, slots[index]) : [],
                     enabled: states[itemID]?.enabled ?? true, group: .tabs, run: .menuItem(itemID),
-                    help: "Give this tab what the tab view keeps"))
+                    help: "Apply this tab view to this tab"))
         }
         for (index, view) in windowViews.enumerated() {
             for inThisWindow in [false, true] {

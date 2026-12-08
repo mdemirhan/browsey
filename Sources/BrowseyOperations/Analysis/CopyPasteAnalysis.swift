@@ -69,7 +69,7 @@ public func analyzeItemAgain(
     let node = try walker.analyzeNode(id: id, sourcePath: sourcePath, destinationPath: destinationPath)
     if let collision = walker.cache.nameCollisions.first {
         throw OperationError(
-            "\u{201C}\(NodePath.basename(collision.sourcePath))\u{201D} and \u{201C}\(NodePath.basename(collision.otherSourcePath))\u{201D} would both be pasted as one item, because the destination doesn\u{2019}t tell upper and lower case apart."
+            "\u{201C}\(NodePath.basename(collision.sourcePath))\u{201D} and \u{201C}\(NodePath.basename(collision.otherSourcePath))\u{201D} would both end up as one item, because the destination doesn\u{2019}t tell upper and lower case apart."
         )
     }
     return node
@@ -264,7 +264,7 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
                     CopyPasteAnalysisIssue(
                         code: .duplicateDestinationName,
                         message:
-                            "\(sourcePath) and \(claimingSourcePath) would both be pasted as \(NodePath.basename(destinationPath)).",
+                            "\(sourcePath) and \(claimingSourcePath) would both end up as \(NodePath.basename(destinationPath)).",
                         sourcePath: sourcePath, destinationPath: destinationPath, otherSourcePath: claimingSourcePath))
                 continue
             }
@@ -308,7 +308,7 @@ private struct ReportBuilder<FileSystem: AnalysisFileSystem> {
                 CopyPasteAnalysisIssue(
                     code: .duplicateDestinationName,
                     message:
-                        "\(collision.sourcePath) and \(collision.otherSourcePath) would both be pasted as \(NodePath.basename(collision.destinationPath)), because the destination doesn't tell upper and lower case apart.",
+                        "\(collision.sourcePath) and \(collision.otherSourcePath) would both end up as \(NodePath.basename(collision.destinationPath)), because the destination doesn\u{2019}t tell upper and lower case apart.",
                     sourcePath: collision.sourcePath, destinationPath: collision.destinationPath,
                     otherSourcePath: collision.otherSourcePath))
         }
@@ -650,18 +650,18 @@ private func findReplaceBlockedReason(
         fileSystem, sourcePath: node.sourcePath, destinationPath: node.destinationPath,
         destination: node.destinationFingerprint)
     if relation == .same {
-        return "It is the item being pasted."
+        return "It is the item being copied or moved."
     }
     if relation == .contains {
-        return "It contains the item being pasted."
+        return "It contains the item being copied or moved."
     }
     if node.destinationKind == .directory && holdsAnyOf(fileSystem, node.destinationPath, pasted) {
-        return "It contains another item being pasted."
+        return "It contains another item being copied or moved."
     }
     // Pasting "/x/a.txt" over "/d/a.txt" while "/d/a.txt" is pasted too (search results), told by identity as
     // the paste itself tells it, so another spelling of its path counts.
     if isAnyOf(fileSystem, node.destinationPath, pasted) {
-        return "It is another item being pasted."
+        return "It is another item being copied or moved."
     }
     if isMountPoint(node.destinationFingerprint, holderDev: holderDev) {
         return "It is a disk mounted here."

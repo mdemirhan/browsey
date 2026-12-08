@@ -52,7 +52,7 @@ extension ExplorerWindowlessTests {
             let tab = try await opened(harness)
             await tab.group(
                 by: .groupBySize,
-                expecting: ["Zero bytes", "Under 100 KB", "100 KB to 1 MB", "1 to 10 MB", "Not Measured"])
+                expecting: ["Zero Bytes", "Under 100 KB", "100 KB to 1 MB", "1 to 10 MB", "Not Measured"])
             #expect(tab.groupedNames.last == ["Folder"])
             // By kind, each kind the Kind column shows is a group, A to Z, the folder's first.
             await tab.group(by: .groupByKind, expecting: tab.kindGroupTitles(Self.files, folder: true))
@@ -169,10 +169,10 @@ extension ExplorerWindowlessTests {
             await tab.group(
                 by: .groupBySize,
                 expecting: [
-                    "1 to 10 MB", "100 KB to 1 MB", "Under 100 KB", "Zero bytes", "Not Measured",
+                    "1 to 10 MB", "100 KB to 1 MB", "Under 100 KB", "Zero Bytes", "Not Measured",
                 ])
             tab.perform(.reverseGroupOrder)
-            #expect(tab.groupTitles.first == "Zero bytes" && !tab.menuState.groupReversed)
+            #expect(tab.groupTitles.first == "Zero Bytes" && !tab.menuState.groupReversed)
         }
 
         // A folder's view that keeps the grouping keeps its direction with it; the pane's own stays as it was.

@@ -153,7 +153,7 @@ final class UndoHistoryView: NSView {
             }
         }
         if content.undoMore > 0 {
-            add(UndoHistoryNote("and \(content.undoMore) earlier"), height: Self.noteHeight)
+            add(UndoHistoryNote("and \(FormatLocale.count(content.undoMore)) earlier"), height: Self.noteHeight)
         }
         list.frame = NSRect(x: 0, y: 0, width: width, height: y)
     }

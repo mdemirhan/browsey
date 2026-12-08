@@ -244,7 +244,7 @@ extension ExplorerWindowlessTests {
             let box = try openBox(tab)
             DialogKeys.type("qqqq", into: box)
             #expect(
-                box.emptyLabel.stringValue.hasPrefix("No folder you have opened, or in this folder, has that name."))
+                box.emptyLabel.stringValue.hasPrefix("Nothing recent, favorite or in this folder has that name."))
             let palette = AppearanceModel.shared.theme.palette
             #expect(box.emptyLabel.textColor == NSColor(palette.textSecondary))
             let drawn = box.emptyLabel.attributedStringValue.attribute(.foregroundColor, at: 0, effectiveRange: nil)

@@ -11,7 +11,7 @@ public enum ContentStateText {
 
     public static let fullDiskAccessTitle = "Browsey needs Full Disk Access to show the Trash"
     public static let fullDiskAccessMessage =
-        "macOS lets only apps with Full Disk Access see what is in the Trash. Turn on Browsey in Privacy & Security › Full Disk Access (add it with + if it is not in the list), then quit and reopen Browsey."
+        "macOS lets only apps with Full Disk Access see what is in the Trash. Turn on Browsey in Privacy & Security → Full Disk Access (add it with + if it is not in the list), then quit and reopen Browsey."
     public static let openPrivacySettings = "Open Privacy Settings"
 
     /// "Empty folder", with the hidden items a folder that lists nothing has when hidden files are off.

@@ -145,7 +145,7 @@ struct ClipboardTextsTests {
     @Test func namesWhatIsRunningAndTheItemItIsOn() {
         #expect(
             ClipboardTexts.dragRefusedWhileBusy(action: .paste, currentSourcePath: "/Users/demo/Photos")
-                == "Can\u{2019}t drag while \u{201C}Photos\u{201D} is being copied")
+                == "Can\u{2019}t drag while \u{201C}Photos\u{201D} is being pasted")
         #expect(
             ClipboardTexts.dragRefusedWhileBusy(action: .moveTo, currentSourcePath: nil)
                 == "Can\u{2019}t drag while items are being moved")
@@ -176,7 +176,7 @@ struct ClipboardTextsTests {
     @Test func saysADropCantBeMadeForADragFromAnotherApp() {
         #expect(
             ClipboardTexts.dragRefusedWhileBusy(action: .paste, currentSourcePath: "/Users/demo/Photos", drop: true)
-                == "Can\u{2019}t drop while \u{201C}Photos\u{201D} is being copied")
+                == "Can\u{2019}t drop while \u{201C}Photos\u{201D} is being pasted")
         #expect(
             ClipboardTexts.dragRefusedWhileBusy(action: .newFolder, currentSourcePath: nil, drop: true)
                 == "Can\u{2019}t drop while a folder is being made")
@@ -218,7 +218,7 @@ struct ClipboardTextsTests {
         #expect(
             ClipboardTexts.issueMessage(
                 [clash("/b/photo.jpg", "/a/Photo.jpg")], destinationDirectoryPath: dest, cut: false)
-                == "\u{201C}Photo.jpg\u{201D} and \u{201C}photo.jpg\u{201D} would be pasted as one item, as "
+                == "\u{201C}Photo.jpg\u{201D} and \u{201C}photo.jpg\u{201D} would end up as one item, as "
                 + "\u{201C}Target\u{201D} doesn\u{2019}t tell upper and lower case apart.")
         // One name written in either Unicode form is the same name.
         #expect(
@@ -325,9 +325,10 @@ struct ClipboardTextsTests {
         #expect(
             WriteEndNotices.toast(pasted)
                 == WriteEndToast(
-                    kind: .success, title: "Pasted into Target", message: "\u{201C}notes.md\u{201D} and 2 more"))
-        #expect(WriteEndNotices.toast(write(.moveTo, .completed))?.title == "Moved to Target")
-        #expect(WriteEndNotices.toast(write(.copyTo, .completed))?.title == "Copied to Target")
+                    kind: .success, title: "Pasted into \u{201C}Target\u{201D}",
+                    message: "\u{201C}notes.md\u{201D} and 2 more"))
+        #expect(WriteEndNotices.toast(write(.moveTo, .completed))?.title == "Moved to \u{201C}Target\u{201D}")
+        #expect(WriteEndNotices.toast(write(.copyTo, .completed))?.title == "Copied to \u{201C}Target\u{201D}")
         #expect(WriteEndNotices.toast(write(.trash, .completed))?.title == "Moved to Trash")
         #expect(WriteEndNotices.toast(write(.deleteImmediately, .completed))?.title == "Deleted")
         #expect(WriteEndNotices.toast(write(.duplicate, .completed)) == nil)
@@ -348,6 +349,6 @@ struct ClipboardTextsTests {
                 write(.moveTo, .completed), quietOnScreen: true, currentPath: "/Users/demo/Target") == nil)
         #expect(
             WriteEndNotices.toast(write(.moveTo, .completed), quietOnScreen: true, currentPath: "/elsewhere")?.title
-                == "Moved to Target")
+                == "Moved to \u{201C}Target\u{201D}")
     }
 }

@@ -144,12 +144,12 @@ import Testing
         #expect(AppDelegate.runningRelease(info: nil) == nil)
     }
 
-    // The note says the version it was updated to; See What's New (Return) opens that release's notes on the guide's
+    // The note says the version it was updated to; See What’s New (Return) opens that release's notes on the guide's
     // What's New, and Close (Esc) opens nothing
     @Test func theUpdateNoteOpensTheReleasesNotes() {
         let alert = PageWindows.updateNoteAlert("3.1.0")
         #expect(alert.messageText == "Browsey was updated to 3.1.0")
-        #expect(alert.buttons.map(\.title) == ["See What's New", "Close"])
+        #expect(alert.buttons.map(\.title) == ["See What’s New", "Close"])
         #expect(alert.buttons[0].keyEquivalent == "\r")
         #expect(alert.buttons[1].keyEquivalent == "\u{1b}")
 

@@ -1,4 +1,5 @@
 import AppKit
+import BrowseyFoundation
 
 /// The bar over a PDF or a document that finds text in it, as the text's own find bar does: what is typed is looked
 /// for as it is typed, every match is marked, Return goes to the next and Shift-Return to the one before, and Esc or
@@ -38,8 +39,8 @@ final class ViewerFindBar: NSView, NSSearchFieldDelegate {
         steps.segmentStyle = .rounded
         steps.setImage(NSImage(systemSymbolName: "chevron.left", accessibilityDescription: "Previous"), forSegment: 0)
         steps.setImage(NSImage(systemSymbolName: "chevron.right", accessibilityDescription: "Next"), forSegment: 1)
-        steps.setToolTip("Previous match (⇧↩)", forSegment: 0)
-        steps.setToolTip("Next match (↩)", forSegment: 1)
+        steps.setToolTip("Previous Match (⇧↩)", forSegment: 0)
+        steps.setToolTip("Next Match (↩)", forSegment: 1)
         steps.target = self
         steps.action = #selector(stepped)
         done.bezelStyle = .push
@@ -65,7 +66,7 @@ final class ViewerFindBar: NSView, NSSearchFieldDelegate {
         } else if total == 0 {
             count.stringValue = searching ? "" : "Not found"
         } else {
-            count.stringValue = "\(index.map { "\($0 + 1)" } ?? "–") of \(total)"
+            count.stringValue = "\(index.map { FormatLocale.count($0 + 1) } ?? "–") of \(FormatLocale.count(total))"
         }
         steps.isEnabled = total > 0
     }
@@ -81,7 +82,7 @@ final class ViewerFindBar: NSView, NSSearchFieldDelegate {
         steps.frame = NSRect(
             x: done.frame.minX - 8 - stepsSize.width, y: (height - stepsSize.height) / 2, width: stepsSize.width,
             height: stepsSize.height)
-        count.frame = NSRect(x: steps.frame.minX - 8 - 90, y: (height - 16) / 2, width: 90, height: 16)
+        count.frame = NSRect(x: steps.frame.minX - 8 - 110, y: (height - 16) / 2, width: 110, height: 16)
         let fieldHeight = field.fittingSize.height
         field.frame = NSRect(
             x: 10, y: (height - fieldHeight) / 2, width: max(80, min(320, count.frame.minX - 18)), height: fieldHeight)

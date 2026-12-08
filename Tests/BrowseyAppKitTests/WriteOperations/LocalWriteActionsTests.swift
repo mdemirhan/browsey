@@ -409,7 +409,7 @@ private final class Fixture {
         #expect(
             await fixture.actions.newFolder(in: fixture.path("Gone"))
                 == .error(message: "“Gone” no longer exists."))
-        #expect(fixture.shown.map(\.title) == ["The folder couldn’t be made"])
+        #expect(fixture.shown.map(\.title) == ["Couldn’t Make a New Folder"])
         #expect(fixture.session.pendingInlineRenamePath == nil)
         #expect(!fixture.session.isWriteLocked)
         await fixture.close()

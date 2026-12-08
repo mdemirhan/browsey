@@ -162,7 +162,7 @@ final class InfoPanelHeader: NSView {
         glyph: .popOut, iconSize: InfoMetrics.closeIcon, cornerRadius: DesignTokens.radii.xs,
         identifier: "infoPanel.popOut", label: InfoPanelHeader.popOutLabel)
     static let popOutLabel = "Show Info Panel in Its Own Window"
-    static let popInLabel = "Show Info Panel in the Window"
+    static let popInLabel = "Put Info Panel Back in the Window"
     /// In a window of its own: the window's buttons are at the left and its own close button closes it.
     var isPoppedOut = false {
         didSet {

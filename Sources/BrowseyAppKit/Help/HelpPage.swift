@@ -436,7 +436,8 @@ final class HelpPageView: NSView, ThemeApplying {
     private func buildResults(_ query: String, display: ShortcutDisplay, theme: Theme) {
         let results = HelpContent.search(query, display)
         if results.isEmpty {
-            addIntro("Nothing in Help matches. Try a shorter or different word.", display: display, filled: false)
+            addIntro(
+                "Nothing in Quick Reference matches. Try a shorter or different word.", display: display, filled: false)
         }
         for result in results {
             let view = HelpSectionView(title: result.topic.title)

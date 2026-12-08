@@ -222,7 +222,7 @@ extension MainWindowController {
                 _ = await actions.newFile(in: target, named: name, contents: contents)
             case .failure:
                 actions.dialogs.show(
-                    "The file couldn\u{2019}t be made",
+                    "Couldn\u{2019}t Make a New File",
                     "The template \u{201C}\(name)\u{201D} can\u{2019}t be read. It may have been moved or removed.",
                     window)
             }
@@ -237,7 +237,7 @@ extension MainWindowController {
         do {
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         } catch {
-            actions.dialogs.show("The Templates folder couldn\u{2019}t be made", error.localizedDescription, window)
+            actions.dialogs.show("Couldn\u{2019}t Make the Templates Folder", error.localizedDescription, window)
             return
         }
         Self.templatesFolderOpened?()
@@ -255,7 +255,7 @@ extension MainWindowController {
             try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
         } catch {
             writeActions?.dialogs.show(
-                "The Templates folder couldn\u{2019}t be made", error.localizedDescription, window)
+                "Couldn\u{2019}t Make the Templates Folder", error.localizedDescription, window)
             return
         }
         Self.templatesFolderOpened?()

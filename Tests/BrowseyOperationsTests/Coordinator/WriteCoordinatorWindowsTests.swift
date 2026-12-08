@@ -432,7 +432,7 @@ private struct StuckFileSystem: ReadOnlyWriteFileSystem {
         let end = try await Coordinators.end(of: handle.operationId, in: window)
 
         #expect(end.status == .failed)
-        #expect(end.result?.error == "New Folder stopped unexpectedly: The disk went away.")
+        #expect(end.result?.error == "New Folder stopped before it finished. The disk went away.")
         #expect(
             broadcasts.contains {
                 $0.0.operationId == handle.operationId && $0.0.status == .failed && $0.1 == ObjectIdentifier(window)

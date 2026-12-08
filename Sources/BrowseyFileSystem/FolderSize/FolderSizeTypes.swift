@@ -213,5 +213,5 @@ public struct FolderSizeError: Error, Equatable, Sendable, CustomStringConvertib
 
     public var description: String { message }
 
-    public static let cancelled = FolderSizeError(errnum: ECANCELED, message: "Folder size calculation cancelled")
+    public static let cancelled = FolderSizeError(errnum: ECANCELED, message: "Folder size calculation stopped")
 }

@@ -50,7 +50,7 @@ final class InfoActions {
         let board = pasteboard
         board.clearContents()
         guard board.setString(text, forType: .string) else {
-            notice("Couldn’t Copy the \(what)", "Browsey couldn’t put it on the clipboard.")
+            notice("Couldn’t Copy", "Browsey couldn’t put “\(what)” on the clipboard.")
             return false
         }
         return true
@@ -119,8 +119,8 @@ final class InfoActions {
         let result = await setDefaultApplication(app.path, kind.contentType)
         guard result.ok else {
             notice(
-                "Couldn’t Change the App",
-                "\(kind.name.map { "\($0) files" } ?? "These files") still open in the app they opened in before. \(result.error ?? "macOS refused the change.")"
+                "Couldn’t Change the Default App",
+                "\(kind.name.map { "\($0) files" } ?? "These files") still open in the same app as before. \(result.error ?? "macOS refused the change.")"
             )
             return
         }

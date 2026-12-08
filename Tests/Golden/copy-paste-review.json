@@ -2873,7 +2873,7 @@
               "choice": "keep_both",
               "choices": ["keep_both", "overwrite", "skip"],
               "keepBothName": "x copy",
-              "detail": "Yours is a file · the existing “x” is a file",
+              "detail": "Yours is a symbolic link · the existing “x” is a file",
               "tone": "normal"
             }
           ],
@@ -3419,7 +3419,7 @@
               "choice": "keep_both",
               "choices": ["keep_both", "overwrite", "skip"],
               "keepBothName": "x copy",
-              "detail": "Yours is a file · the existing “x” is a folder with 0 items",
+              "detail": "Yours is a symbolic link · the existing “x” is a folder with 0 items",
               "tone": "normal"
             }
           ],
@@ -3510,7 +3510,7 @@
               "choice": "keep_both",
               "choices": ["keep_both", "overwrite", "skip"],
               "keepBothName": "x copy",
-              "detail": "Yours is a file · the existing “x” is a folder with 0 items",
+              "detail": "Yours is a symbolic link · the existing “x” is a folder with 0 items",
               "tone": "normal"
             }
           ],
@@ -9225,7 +9225,7 @@
               "destinationTotalNodeCount": 3,
               "keepBothDestinationPath": "$ROOT/a/f copy",
               "destinationOnly": {"count": 3, "samplePaths": ["f", "other.txt"]},
-              "replaceBlockedReason": "It contains the item being pasted.",
+              "replaceBlockedReason": "It contains the item being copied or moved.",
               "renameOnly": false
             }
           ],
@@ -9273,9 +9273,9 @@
               "relativePath": "f",
               "choice": "skip",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Left as is · Can’t replace: It contains the item being pasted.",
+              "detail": "Left as is · Can’t replace: It contains the item being copied or moved.",
               "tone": "muted",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -9304,9 +9304,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being pasted.",
+              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -9335,9 +9335,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being pasted.",
+              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -9366,9 +9366,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being pasted.",
+              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -9397,9 +9397,9 @@
               "relativePath": "f",
               "choice": "skip",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Left as is · Can’t replace: It contains the item being pasted.",
+              "detail": "Left as is · Can’t replace: It contains the item being copied or moved.",
               "tone": "muted",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -9428,9 +9428,9 @@
               "relativePath": "f",
               "choice": "skip",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Left as is · Can’t replace: It contains the item being pasted.",
+              "detail": "Left as is · Can’t replace: It contains the item being copied or moved.",
               "tone": "muted",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -9459,9 +9459,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being pasted.",
+              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -9790,7 +9790,7 @@
               "destinationTotalNodeCount": 1,
               "keepBothDestinationPath": "$ROOT/destination/f copy",
               "destinationOnly": {"count": 1, "samplePaths": ["g.txt"]},
-              "replaceBlockedReason": "It contains another item being pasted.",
+              "replaceBlockedReason": "It contains another item being copied or moved.",
               "renameOnly": false
             },
             {
@@ -9851,9 +9851,9 @@
               "relativePath": "f",
               "choice": "skip",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Left as is · Can’t replace: It contains another item being pasted.",
+              "detail": "Left as is · Can’t replace: It contains another item being copied or moved.",
               "tone": "muted",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -9882,9 +9882,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -9913,9 +9913,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -9944,9 +9944,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -9975,9 +9975,9 @@
               "relativePath": "f",
               "choice": "skip",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Left as is · Can’t replace: It contains another item being pasted.",
+              "detail": "Left as is · Can’t replace: It contains another item being copied or moved.",
               "tone": "muted",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             },
             {
               "id": "item-2",
@@ -10016,9 +10016,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             },
             {
               "id": "item-2",
@@ -10057,9 +10057,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -10117,7 +10117,7 @@
               "destinationTotalNodeCount": 1,
               "keepBothDestinationPath": "$ROOT/destination/f copy",
               "destinationOnly": {"count": 1, "samplePaths": ["g.txt"]},
-              "replaceBlockedReason": "It contains another item being pasted.",
+              "replaceBlockedReason": "It contains another item being copied or moved.",
               "renameOnly": false
             },
             {
@@ -10178,9 +10178,9 @@
               "relativePath": "f",
               "choice": "skip",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Left as is · Can’t replace: It contains another item being pasted.",
+              "detail": "Left as is · Can’t replace: It contains another item being copied or moved.",
               "tone": "muted",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -10209,9 +10209,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -10240,9 +10240,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -10271,9 +10271,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -10302,9 +10302,9 @@
               "relativePath": "f",
               "choice": "skip",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Left as is · Can’t replace: It contains another item being pasted.",
+              "detail": "Left as is · Can’t replace: It contains another item being copied or moved.",
               "tone": "muted",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             },
             {
               "id": "item-2",
@@ -10343,9 +10343,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             },
             {
               "id": "item-2",
@@ -10384,9 +10384,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being pasted.",
+              "detail": "Folder · 1 item added · keeps “g.txt” · Can’t replace: It contains another item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains another item being pasted."
+              "replaceBlockedReason": "It contains another item being copied or moved."
             }
           ],
           "summary": {
@@ -17224,7 +17224,7 @@
               "destinationTotalNodeCount": 3,
               "keepBothDestinationPath": "$ROOT/a/f copy",
               "destinationOnly": {"count": 3, "samplePaths": ["f", "other.txt"]},
-              "replaceBlockedReason": "It contains the item being pasted.",
+              "replaceBlockedReason": "It contains the item being copied or moved.",
               "renameOnly": false
             }
           ],
@@ -17272,9 +17272,9 @@
               "relativePath": "f",
               "choice": "skip",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Left as is · Can’t replace: It contains the item being pasted.",
+              "detail": "Left as is · Can’t replace: It contains the item being copied or moved.",
               "tone": "muted",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -17303,9 +17303,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being pasted.",
+              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -17334,9 +17334,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being pasted.",
+              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -17365,9 +17365,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being pasted.",
+              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -17396,9 +17396,9 @@
               "relativePath": "f",
               "choice": "skip",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Left as is · Can’t replace: It contains the item being pasted.",
+              "detail": "Left as is · Can’t replace: It contains the item being copied or moved.",
               "tone": "muted",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -17427,9 +17427,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being pasted.",
+              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {
@@ -17458,9 +17458,9 @@
               "relativePath": "f",
               "choice": "merge",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being pasted.",
+              "detail": "Folder · 1 item added · keeps “f” and 2 more · Can’t replace: It contains the item being copied or moved.",
               "tone": "normal",
-              "replaceBlockedReason": "It contains the item being pasted."
+              "replaceBlockedReason": "It contains the item being copied or moved."
             }
           ],
           "summary": {

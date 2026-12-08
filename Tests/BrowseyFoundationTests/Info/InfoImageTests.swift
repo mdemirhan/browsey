@@ -163,18 +163,18 @@ struct InfoImageTests {
         let content = Self.content(Self.item("DSCF0001.RAF"), details)
         #expect(
             InfoPanelModelTests.labels(content, .image) == [
-                "Dimensions", "Color", "Camera", "Lens", "Focal Length", "Exposure", "Compensation", "Mode", "Metering",
-                "White Balance", "Flash", "Taken", "Location", "Previews",
+                "Dimensions", "Color", "Camera", "Lens", "Focal length", "Exposure", "Compensation", "Mode", "Metering",
+                "White balance", "Flash", "Taken", "Location", "Previews",
             ])
         func value(_ label: String) -> InfoValue? { InfoPanelModelTests.row(content, .image, label)?.value }
         #expect(value("Camera") == .text("FUJIFILM X-T5"))
         #expect(value("Lens") == .text("XF35mmF1.4 R"))
-        #expect(value("Focal Length") == .fitting(full: "35 mm (53 mm equivalent)", shorter: ["35 mm"]))
+        #expect(value("Focal length") == .fitting(full: "35 mm (53 mm equivalent)", shorter: ["35 mm"]))
         #expect(value("Exposure") == .text("1/250 s · f/8 · ISO 200"))
         #expect(value("Compensation") == .text("\u{2212}2/3 EV"))
         #expect(value("Mode") == .text("Aperture priority"))
         #expect(value("Metering") == .text("Pattern"))
-        #expect(value("White Balance") == .fitting(full: "Manual (Daylight)", shorter: ["Manual"]))
+        #expect(value("White balance") == .fitting(full: "Manual (Daylight)", shorter: ["Manual"]))
         #expect(value("Flash") == .text("Off"))
         #expect(value("Taken") == .text("Nov 24, 2026, 9:12 AM"))
         // The offset the camera wrote, beside its clock, where there is room.

@@ -78,7 +78,7 @@ struct ProgressCardTextTests {
     @Test func theMetaLineSaysWhatIsHappeningWhenThereAreNoBytes() {
         #expect(ProgressCardText.byteLabel(state(stage: .starting)) == "Preparing…")
         #expect(ProgressCardText.byteLabel(state(stage: .analyzing)) == "Preparing…")
-        #expect(ProgressCardText.byteLabel(state(stage: .queued)) == "Waiting to start")
+        #expect(ProgressCardText.byteLabel(state(stage: .queued)) == "Waiting to start…")
         #expect(ProgressCardText.byteLabel(state(stage: .awaitingResolution)) == "Waiting for your answer")
         #expect(ProgressCardText.byteLabel(state(stage: .running)) == "Working…")
         #expect(

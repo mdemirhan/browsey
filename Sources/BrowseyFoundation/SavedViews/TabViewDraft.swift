@@ -276,10 +276,10 @@ public struct TabViewDraft: Equatable, Sendable {
         if case .share(let share)? = keeps?.divider { customShare = share }
         var now: [(path: String, pane: String)] = []
         if tab.panes.count == 2 {
-            if let path = tab.panes[0].folder { now.append((path, "the Left Pane Now")) }
-            if let path = tab.panes[1].folder { now.append((path, "the Right Pane Now")) }
+            if let path = tab.panes[0].folder { now.append((path, "in the left pane now")) }
+            if let path = tab.panes[1].folder { now.append((path, "in the right pane now")) }
         } else if let path = tab.panes[0].folder {
-            now.append((path, "the Pane Now"))
+            now.append((path, "in the pane now"))
         }
         foldersNow = now
     }
@@ -375,7 +375,7 @@ public enum SavedViewText {
                 .size: "size", .captions: "captions", .background: "background", .sidecars: "sidecars",
             ]
             let parts = PreviewViewKeeps.Part.allCases.filter(kept.keeps).compactMap { names[$0] }
-            return (layout == .grid ? "Preview Grid's " : "Preview Rows' ") + listed(parts)
+            return (layout == .grid ? "Preview Grid’s " : "Preview Rows’ ") + listed(parts)
         }
     }
 
@@ -388,7 +388,7 @@ public enum SavedViewText {
             look.sidecars != nil ? "sidecars" : nil,
         ]
         .compactMap { $0 }
-        return parts.isEmpty ? nil : "Viewer's " + listed(parts)
+        return parts.isEmpty ? nil : "Viewer’s " + listed(parts)
     }
 
     /// "a", "a and b", "a, b and c".
@@ -420,11 +420,11 @@ public enum SavedViewText {
         if let follows = pane.viewerFollows {
             parts.append(prefix + (follows ? "viewer follows the other pane" : "viewer shows its own selection"))
         }
-        if let editing = pane.viewerEditing { parts.append(prefix + (editing ? "edit" : "read")) }
+        if let editing = pane.viewerEditing { parts.append(prefix + (editing ? "viewer in Edit" : "viewer in Read")) }
+        if let sort = view.sort { parts.append(prefix + "sorted by \(sort.by.title)") }
         if let groupBy = view.groupBy {
-            parts.append(prefix + (groupBy == .none ? "no groups" : "grouped by \(groupBy.title.lowercased())"))
+            parts.append(prefix + (groupBy == .none ? "not grouped" : "grouped by \(groupBy.title)"))
         }
-        if let sort = view.sort { parts.append(prefix + "by \(sort.by.title.lowercased())") }
         if let first = view.foldersFirst { parts.append(prefix + (first ? "folders first" : "folders mixed in")) }
         if view.columns != nil { parts.append(prefix + "columns") }
         if let sizes = pane.sizes {

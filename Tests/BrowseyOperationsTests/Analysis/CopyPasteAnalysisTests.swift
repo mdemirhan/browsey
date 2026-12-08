@@ -122,7 +122,7 @@ struct CopyPasteAnalysisTests {
 
         let node = try #require(report.nodes.first { $0.sourcePath == "/x/a.txt" })
         #expect(node.conflictClass == .fileConflict)
-        #expect(node.replaceBlockedReason == "It is another item being pasted.")
+        #expect(node.replaceBlockedReason == "It is another item being copied or moved.")
     }
 
     @Test func blocksSourcesFromDifferentFoldersThatWouldLandOnTheSameDestinationName() throws {

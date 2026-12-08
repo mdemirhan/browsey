@@ -113,7 +113,7 @@ public enum EjectPlanning {
             return EjectNotice(title: title, message: "macOS didn\u{2019}t allow Browsey to eject it.")
         case let errnum?:
             return EjectNotice(
-                title: title, message: "An unexpected error occurred (\(Errno.nameOrUnknown(of: errnum))).")
+                title: title, message: "macOS couldn\u{2019}t eject it. \(Errno.description(of: errnum)).")
         case nil:
             return EjectNotice(title: title, message: "An unexpected error occurred.")
         }

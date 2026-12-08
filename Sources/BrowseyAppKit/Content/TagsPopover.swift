@@ -201,7 +201,7 @@ final class TagsPopoverView: NSView, NSTableViewDataSource, NSTableViewDelegate,
     let table = NSTableView()
     private let scroll = NSScrollView()
     let removeAllButton = NSButton(title: "Remove All Tags", target: nil, action: nil)
-    private let hint = NSTextField(labelWithString: "↑↓ to move, ↩ to apply")
+    private let hint = NSTextField(labelWithString: "↑↓ Move  ↩ Apply")
     private var rows: [FinderTagChecklistRow] = []
     private var itemCount = 1
 

@@ -165,7 +165,7 @@ public enum ContextMenuItems {
                 item(.rename, "Rename", .rename), item(.duplicate, "Duplicate", .duplicate),
                 item(.makeAlias, MakeAlias.commandLabel, .makeAlias),
                 item(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel, .makeAlias),
-                item(.move, "Move to…", .move), line("separator-tree-organize"),
+                item(.move, "Move To…", .move), line("separator-tree-organize"),
                 item(.toggleFavorite, favoriteToggleLabel, .favorite),
                 item(.terminal, "Open in Terminal", .terminal), item(.showInFinder, "Show in Finder", .showInFinder),
                 line("separator-tree-apps"),
@@ -249,7 +249,7 @@ public enum ContextMenuItems {
                 item(.rename, options.renameLabel ?? "Rename", .rename), item(.duplicate, "Duplicate", .duplicate),
                 item(.makeAlias, MakeAlias.commandLabel, .makeAlias),
                 item(.makeSymbolicLink, MakeAlias.symbolicLinkCommandLabel, .makeAlias),
-                item(.move, "Move to…", .move), item(.newFolder, "New Folder", .newFolder),
+                item(.move, "Move To…", .move), item(.newFolder, "New Folder", .newFolder),
                 item(.newFolderWithSelection, "New Folder with Selection", .newFolder),
                 line("separator-rename"),
                 // What makes new files from the items. Compress for any items of one folder; Extract and Extract To

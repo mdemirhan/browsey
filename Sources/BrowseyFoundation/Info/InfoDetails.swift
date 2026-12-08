@@ -210,7 +210,7 @@ public struct InfoDetails: Equatable, Sendable {
         public var version: String?
         public var build: String?
         public var identifier: String?
-        /// "Apple Silicon and Intel", "Apple Silicon", "Intel".
+        /// "Apple silicon and Intel", "Apple silicon", "Intel".
         public var runsOn: String?
         public var minimumSystem: String?
         public var copyright: String?

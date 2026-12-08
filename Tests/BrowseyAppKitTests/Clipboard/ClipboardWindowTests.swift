@@ -195,7 +195,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.services.clipboard.contents.hasItems)
             #expect(
                 await waitUntil {
-                    tab.notifications?.toasts.entries.contains { $0.title == "Pasted into Alpha" } == true
+                    tab.notifications?.toasts.entries.contains { $0.title == "Pasted into “Alpha”" } == true
                 })
             #expect(window.recorder.shown.isEmpty)
             await window.close()

@@ -166,14 +166,14 @@ private final class CompanionsEngine: SearchEngine {
         #expect(Set(names) == [Array(composed.utf8), Array(decomposed.utf8)])
     }
 
-    // A search that can't start ends in an error with its message.
+    // A search that can't start ends in an error that says so.
     @Test func aSearchThatCantStartEndsInAnError() {
         let failing = FailingSearchEngine()
         failing.startFails = true
         let search = session(failing)
         search.submit("so")
         #expect(search.status == .error)
-        #expect(search.error == "the search is gone")
+        #expect(search.error == "The search couldn’t start.")
         #expect(search.jobID == nil)
         timers.advance(1)
         #expect(failing.updates == 0)
@@ -192,7 +192,7 @@ private final class CompanionsEngine: SearchEngine {
         timers.advance(0.12)
         #expect(failing.updates == asked + 1)
         #expect(search.status == .error)
-        #expect(search.error == "the search is gone")
+        #expect(search.error == "The search stopped before it finished.")
         #expect(search.jobID == nil)
         timers.advance(1)
         #expect(failing.updates == asked + 1)

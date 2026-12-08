@@ -71,7 +71,7 @@ public struct TrashItem: Sendable {
             let name = NodePath.basename(path)
             if item != nil, isReadOnly?(path) == true {
                 throw OperationError(
-                    "“\(name)” couldn’t be moved to the Trash because its disk can only be read.", cause: error)
+                    "“\(name)” couldn’t be moved to the Trash because its disk is read-only.", cause: error)
             }
             if onStartupDisk || item == nil || !mayHaveNoTrash {
                 throw OperationError(reason ?? "“\(name)” couldn’t be moved to the Trash.")

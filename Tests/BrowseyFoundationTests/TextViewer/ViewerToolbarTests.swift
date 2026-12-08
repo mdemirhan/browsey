@@ -35,10 +35,10 @@ import Testing
         }
         #expect(
             ViewerToolbarSection.sections(for: .picture).map(\.title) == [
-                "Picture Tools", "Pointer Tools", "Compare, Sync and Selection", "Zoom and Turn", "Every File",
+                "Picture Tools", "Pointer Tools", "Compare, Sync and Selection", "Zoom and Rotate", "Every File",
             ])
         #expect(listed(.picture)["Pointer Tools"] == [.zoomTool, .selectArea, .liveText])
-        #expect(listed(.picture)["Zoom and Turn"] == [.faces, .focusZoom, .zoom, .rotate])
+        #expect(listed(.picture)["Zoom and Rotate"] == [.faces, .focusZoom, .zoom, .rotate])
         #expect(
             listed(.picture)["Picture Tools"] == [
                 .histogram, .exposureWarnings, .focusPeaking, .focusPoint, .scores, .info, .navigator, .rawPreview,
@@ -46,9 +46,9 @@ import Testing
             ] && listed(.picture)["Text"] == nil)
         #expect(ViewerToolbarSection.sections(for: .text).map(\.title) == ["Text", "Every File"])
         #expect(listed(.text)["Text"] == [.find, .wrapLines, .lineNumbers, .textSize, .openInEditor])
-        #expect(listed(.pdf)["Text"] == [.find] && listed(.pdf)["Zoom and Turn"] == [.zoom])
+        #expect(listed(.pdf)["Text"] == [.find] && listed(.pdf)["Zoom and Rotate"] == [.zoom])
         #expect(ViewerToolbarSection.sections(for: .media).map(\.title) == ["Every File"])
-        #expect(listed(.other)["Text"] == [.find, .openInEditor] && listed(.other)["Zoom and Turn"] == [.zoom])
+        #expect(listed(.other)["Text"] == [.find, .openInEditor] && listed(.other)["Zoom and Rotate"] == [.zoom])
         let sectioned = ViewerToolbarSection.all.flatMap(\.items)
         #expect(sectioned.count == Set(sectioned).count && Set(sectioned) == Set(ViewerToolbarItem.allCases))
         // Show in Toolbar lists the items in the bar's order from top to bottom, for every kind of file: what every

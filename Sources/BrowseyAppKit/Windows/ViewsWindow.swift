@@ -197,7 +197,7 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
         emptyTitle.textColor = .secondaryLabelColor
         let emptyText = NSTextField(
             wrappingLabelWithString:
-                "To give the folder you\u{2019}re in a view of its own, choose Layout \u{203A} Remember View for This Folder."
+                "To give the folder you\u{2019}re in a view of its own, choose Layout \u{25B8} Remember View for This Folder."
         )
         emptyText.alignment = .center
         emptyText.textColor = .secondaryLabelColor
@@ -384,8 +384,11 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
         let alert = NSAlert()
         alert.messageText =
             count == 1 ? "Remove the folder view?" : "Remove all \(FormatLocale.count(count)) folder views?"
-        alert.informativeText = "These folders will look as the window shows any folder. This can\u{2019}t be undone."
-        alert.addButton(withTitle: "Remove All")
+        alert.informativeText =
+            (count == 1
+                ? "This folder will use the window\u{2019}s view again."
+                : "These folders will look as the window shows any folder.") + " This can\u{2019}t be undone."
+        alert.addButton(withTitle: count == 1 ? "Remove" : "Remove All")
         alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.hasDestructiveAction = true
         alert.beginSheetModal(for: window) { [weak self] response in

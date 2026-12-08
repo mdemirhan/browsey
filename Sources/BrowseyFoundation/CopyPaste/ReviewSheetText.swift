@@ -90,9 +90,13 @@ public struct ReviewSheetText: Equatable, Sendable {
         node.replaceBlockedReason == nil ? "Replace moves the item there to the Trash." : nil
     }
 
-    /// A row's popup items: "Replace (reason)" where Replace can't be done, which is then disabled.
+    /// A row's popup items: "Replace (it is a disk mounted here)" where Replace can't be done, which is then
+    /// disabled: the row's reason, its first letter lowercase and its period dropped.
     public static func choiceTitle(_ choice: CopyPasteChoice, blockedReason: String?) -> String {
-        if choice == .overwrite, let blockedReason { return "\(CopyPasteReview.label(choice)) (\(blockedReason))" }
+        if choice == .overwrite, let blockedReason {
+            let reason = blockedReason.prefix(1).lowercased() + blockedReason.dropFirst()
+            return "\(CopyPasteReview.label(choice)) (\(reason.hasSuffix(".") ? String(reason.dropLast()) : reason))"
+        }
         return CopyPasteReview.label(choice)
     }
 

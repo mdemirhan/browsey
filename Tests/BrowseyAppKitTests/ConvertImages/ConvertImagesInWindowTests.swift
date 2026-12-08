@@ -200,7 +200,8 @@ extension ExplorerWindowlessTests {
             await gate.release(.notWritable)
             #expect(
                 await waitUntil {
-                    again.warningTexts.contains("Files can\u{2019}t be saved in \u{201C}Converted\u{201D}")
+                    again.warningTexts.contains(
+                        "Files can\u{2019}t be saved in \u{201C}Converted\u{201D}. Choose another folder.")
                 })
             #expect(!again.convertButton.isEnabled)
             // Beside the originals: Convert back.

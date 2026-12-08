@@ -98,7 +98,7 @@ struct ConflictSafetyTests {
             #expect(run.result?.items.first?.status == .failed)
             #expect(
                 run.result?.items.first?.error
-                    == "Can’t replace “foo” because it contains the item being pasted.")
+                    == "Can’t replace “foo” because it contains the item being copied or moved.")
             #expect(Disk.read(outer + "/outer.txt") == "outer")
             #expect(Disk.read(outer + "/foo/a.txt") == "important")
             #expect(Disk.list(trashDir) == [])
@@ -117,11 +117,11 @@ struct ConflictSafetyTests {
             let run = try await SafetyPaste(mode: mode, sources: [root + "/L/X"], destination: root, replaceEach: true)
                 .run(withTrash(trashDir))
 
-            #expect(run.report.nodes.first?.replaceBlockedReason == "It contains the item being pasted.")
+            #expect(run.report.nodes.first?.replaceBlockedReason == "It contains the item being copied or moved.")
             #expect(run.result?.items.first?.status == .failed)
             #expect(
                 run.result?.items.first?.error
-                    == "Can’t replace “X” because it contains the item being pasted.")
+                    == "Can’t replace “X” because it contains the item being copied or moved.")
             #expect(Disk.read(outer + "/X/a.txt") == "inner")
             #expect(Disk.read(outer + "/other.txt") == "other")
             #expect(Disk.list(trashDir) == [])

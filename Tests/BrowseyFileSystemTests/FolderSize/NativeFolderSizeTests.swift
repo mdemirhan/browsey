@@ -156,7 +156,7 @@ extension RealWalks {
                 native.cancelFolderSize()
 
                 let error = await #expect(throws: FolderSizeError.self) { try await walk.value }
-                #expect(error?.message.lowercased().contains("cancelled") == true)
+                #expect(error?.message.lowercased().contains("stopped") == true)
             }
         }
 

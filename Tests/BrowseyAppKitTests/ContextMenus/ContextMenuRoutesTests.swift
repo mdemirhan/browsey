@@ -197,11 +197,11 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // The tree's Move to… moves the folder right-clicked, not the list's selection.
+        // The tree's Move To… moves the folder right-clicked, not the list's selection.
         @Test func aTreeFoldersMoveMovesThatFolder() async throws {
             let window = try await open()
             window.select(["note.txt"])
-            try choose("Move to…", in: try treeMenu(window, "Beta"))
+            try choose("Move To…", in: try treeMenu(window, "Beta"))
             let box = try #require(window.tab.goToBox)
             window.tab.window?.contentView?.layoutSubtreeIfNeeded()
             DialogKeys.type(path(window, "Alpha"), into: box)
@@ -222,7 +222,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { window.exists("note copy.txt") })
             #expect(await waitUntil { !window.tab.isWriteLocked })
             window.tab.window?.makeFirstResponder(outline)
-            try choose("Move to…", in: try contentMenu(window, ["note.txt"]))
+            try choose("Move To…", in: try contentMenu(window, ["note.txt"]))
             #expect(window.tab.goToBox != nil)
             await window.close()
         }

@@ -244,7 +244,7 @@ extension WriteCoordinator {
             run.items = [
                 WriteOperationItem(
                     sourcePath: nil, destinationPath: nil, status: .failed,
-                    error: "The \(direction.command) stopped unexpectedly: \(errorMessage(error))")
+                    error: "\(direction.command) stopped before it finished. \(describeCopyPasteError(error))")
             ]
         }
         // Before the write slot is freed, so the next operation is recorded after this one. A mistake in keeping the

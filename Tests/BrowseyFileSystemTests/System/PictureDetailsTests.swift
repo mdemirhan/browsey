@@ -29,7 +29,7 @@ struct PictureDetailsTests {
 
     /// The rows of the camera's EXIF that every one of the three files gives alike.
     static let cameraRows = [
-        "Camera: FUJIFILM X-T5", "Lens: XF35mmF1.4 R", "Focal Length: 50 mm (75 mm equivalent)",
+        "Camera: FUJIFILM X-T5", "Lens: XF35mmF1.4 R", "Focal length: 50 mm (75 mm equivalent)",
         "Exposure: 1/250 s · f/8 · ISO 200", "Compensation: \u{2212}2/3 EV", "Mode: Aperture priority",
         "Metering: Pattern",
     ]
@@ -46,7 +46,7 @@ struct PictureDetailsTests {
             #expect(
                 rows
                     == ["Dimensions: 640 × 480 (0.3 MP)", "Color: sRGB IEC61966-2.1 · 8-bit"] + Self.cameraRows + [
-                        "White Balance: Manual (Daylight)", "Flash: Off", "Taken: Nov 24, 2026, 9:12 AM",
+                        "White balance: Manual (Daylight)", "Flash: Off", "Taken: Nov 24, 2026, 9:12 AM",
                         "Location: 38.7223° N, 9.1393° W", "Previews: Thumbnail 160 × 120",
                     ])
             let image = try #require(InfoDetailsReader.read(path)?.image)
@@ -97,7 +97,7 @@ struct PictureDetailsTests {
             #expect(Array(rows.dropFirst(2).prefix(Self.cameraRows.count)) == Self.cameraRows)
             #expect(
                 Array(rows.suffix(4)) == [
-                    "White Balance: Auto", "Flash: Off", "Taken: Nov 24, 2026, 9:12 AM",
+                    "White balance: Auto", "Flash: Off", "Taken: Nov 24, 2026, 9:12 AM",
                     "Previews: Embedded JPEG 480 × 320 · RAW",
                 ])
         }

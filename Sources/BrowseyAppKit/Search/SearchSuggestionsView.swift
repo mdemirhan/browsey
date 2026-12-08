@@ -142,7 +142,7 @@ final class SearchSuggestionsView: NSView, ThemeApplying {
         NSColor(palette.border).setFill()
         NSRect(x: inset, y: top + 1, width: max(0, bounds.width - 2 * inset), height: 1).fill()
         let foot = NSAttributedString(
-            string: "↩ Choose     ⇥ Complete     ↑↓ Move     esc Close",
+            string: "↩ Choose     ⇥ Complete     ↑↓ Move     Esc Close",
             attributes: [.font: Self.footFont, .foregroundColor: NSColor(palette.textSecondary)])
         foot.draw(at: NSPoint(x: inset, y: top + 1 + (Self.footHeight - foot.size().height) / 2))
     }

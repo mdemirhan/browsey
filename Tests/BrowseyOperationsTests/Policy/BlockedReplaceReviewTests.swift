@@ -26,7 +26,7 @@ struct BlockedReplaceReviewTests {
         ])
         let report = try analyze(fileSystem, .copy, ["/x/a.txt", "/d/a.txt"], into: "/d")
         let blocked = try #require(report.nodes.first { $0.sourcePath == "/x/a.txt" })
-        #expect(blocked.replaceBlockedReason == "It is another item being pasted.")
+        #expect(blocked.replaceBlockedReason == "It is another item being copied or moved.")
 
         let resolved = try resolveAnalysisWithPolicy(report: report, policy: replaceAll, fileSystem: fileSystem)
 
@@ -47,7 +47,7 @@ struct BlockedReplaceReviewTests {
         let report = try analyze(fileSystem, .cut, ["/x/a", "/data/d/a/keep.txt"], into: "/d")
         let folder = try #require(report.nodes.first { $0.sourcePath == "/x/a" })
         #expect(folder.conflictClass == .directoryConflict)
-        #expect(folder.replaceBlockedReason == "It contains another item being pasted.")
+        #expect(folder.replaceBlockedReason == "It contains another item being copied or moved.")
 
         let resolved = try resolveAnalysisWithPolicy(report: report, policy: replaceAll, fileSystem: fileSystem)
 

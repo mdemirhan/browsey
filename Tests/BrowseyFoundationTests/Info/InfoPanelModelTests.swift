@@ -401,7 +401,7 @@ struct InfoPanelModelTests {
         let error = Self.content(folder, folderSize: .error(message: "x"))
         #expect(Self.row(error, .general, "Size")?.muted == true)
         let without = Self.content(folder)
-        #expect(Self.row(without, .general, "Size")?.value == .text("--"))
+        #expect(Self.row(without, .general, "Size")?.value == .text("—"))
         let ready = Self.content(
             folder, folderSize: .ready(sizeBytes: 1_200_000_000, diskBytes: 1_300_000_000, fileCount: 4, folderCount: 1)
         )
@@ -435,7 +435,7 @@ struct InfoPanelModelTests {
         let one = InfoSelection(count: 3, folderCount: 1, fileCount: 2, totalBytes: nil, parentPath: nil)
         #expect(InfoPanelModel.selectionSubtitle(one) == "1 folder and 2 files")
         let rows = InfoPanelModel.selectionContent(files, facts: .init(), hasFolderSize: false, folderSize: nil)[0].rows
-        #expect(rows[0] == InfoRow(label: "Size", value: .text("--"), muted: true))
+        #expect(rows[0] == InfoRow(label: "Size", value: .text("—"), muted: true))
         #expect(
             rows[1]
                 == InfoRow(

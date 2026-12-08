@@ -460,7 +460,7 @@ import Testing
         let duplicate = try #require(view.row(.duplicateSelection))
         #expect(duplicate.restoreButton.accessibilityLabel() == "Restore Default for Duplicate")
         Kit.click(duplicate.restoreButton)
-        #expect(notes(view) == ["New Folder had its default key, and no longer has it."])
+        #expect(notes(view) == ["New Folder had this command’s default key, and no longer has it."])
         #expect(view.row(.duplicateSelection)?.slots.first?.stringValue == "⌘D")
         // Back where they started: nothing differs.
         #expect(recorder.current.shortcutOverrides.isEmpty)

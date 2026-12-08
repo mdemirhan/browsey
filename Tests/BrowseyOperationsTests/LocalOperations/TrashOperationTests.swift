@@ -439,7 +439,7 @@ import Testing
         #expect(end.result?.items.map(\.status) == [.completed, .failed, .failed, .failed, .failed, .failed])
         #expect(end.result?.items.map(\.noTrash) == [false, false, false, true, false, true])
         #expect(
-            end.result?.items[1].error == "“locked.txt” is locked. Unlock it in Finder’s Get Info and try again.")
+            end.result?.items[1].error == "“locked.txt” is locked. Unlock it in Get Info and try again.")
         #expect(end.result?.items[2].error == "“busy.txt” couldn’t be moved to the trash.")
         #expect(end.result?.items[3].error == "“a.txt” couldn’t be moved to the Trash because its disk has no Trash.")
         #expect(end.result?.items[5].error == "“b.txt” couldn’t be moved to the Trash because its disk has no Trash.")

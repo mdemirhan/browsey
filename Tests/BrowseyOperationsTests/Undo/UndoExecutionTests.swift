@@ -607,7 +607,7 @@ struct UndoExecutionTests {
             try UndoDisk.remove("\(trashDir)/1-a.txt")
             let undone = try await t.undo()
             #expect(items(undone).map(\.status) == [.skipped])
-            #expect(items(undone).first?.error == "“a.txt” isn’t in the Trash any more.")
+            #expect(items(undone).first?.error == "“a.txt” isn’t in the Trash anymore.")
             await t.shutDown()
         }
     }
@@ -989,7 +989,7 @@ struct UndoExecutionTests {
             let undone = try await t.undo()
             let items = undone.result?.items ?? []
             #expect(items.map(\.status) == [.skipped])
-            #expect(items.first?.error == "“a.txt” isn’t in the Trash any more.")
+            #expect(items.first?.error == "“a.txt” isn’t in the Trash anymore.")
             #expect(!UndoDisk.exists("\(root)/a.txt"))
             // The operation before that one is untouched by it, and undone as ever.
             #expect(t.history.menu().undo == "Rename")
@@ -1090,7 +1090,7 @@ struct UndoExecutionTests {
             try await t.trash("\(root)/a.txt")
             let undone = try await t.undo()
             #expect(items(undone).map(\.status) == [.skipped])
-            #expect(items(undone).first?.error == "“a.txt” isn’t in the Trash any more.")
+            #expect(items(undone).first?.error == "“a.txt” isn’t in the Trash anymore.")
             await t.shutDown()
         }
     }

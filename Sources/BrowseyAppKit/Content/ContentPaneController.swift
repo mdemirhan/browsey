@@ -2054,7 +2054,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if let focus = pane?.focusView { view.window?.makeFirstResponder(focus) }
     }
 
-    /// The status bar under a viewer whose bars take the dark look (a picture over Neutral Grey or Black) takes it too,
+    /// The status bar under a viewer whose bars take the dark look (a picture over Neutral Gray or Black) takes it too,
     /// so the picture isn't framed by a light bar; the theme's again otherwise.
     func viewerChromeIsDark(_ dark: Bool) {
         let look = dark ? NSAppearance(named: .darkAqua) : nil

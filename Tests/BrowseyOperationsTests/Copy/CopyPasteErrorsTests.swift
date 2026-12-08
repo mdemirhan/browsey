@@ -24,11 +24,11 @@ struct CopyPasteErrorsTests {
         let flags: (String) throws -> UInt32 = { $0 == "/d/locked.txt" ? 0x2 : 0 }
         #expect(
             findLockedRefusal(flags, refusal, ["/d/free.txt", "/d/locked.txt"])?.message
-                == "“locked.txt” is locked. Unlock it in Finder’s Get Info and try again.")
+                == "“locked.txt” is locked. Unlock it in Get Info and try again.")
         #expect(findLockedRefusal(flags, refusal, ["/d/free.txt"]) == nil)
         #expect(findLockedRefusal(flags, OperationError("full", code: .errno(ENOSPC)), ["/d/locked.txt"]) == nil)
-        #expect(lockedMessage("plain") == "“plain” is locked. Unlock it in Finder’s Get Info and try again.")
-        #expect(lockedMessage("/d/") == "“/d/” is locked. Unlock it in Finder’s Get Info and try again.")
+        #expect(lockedMessage("plain") == "“plain” is locked. Unlock it in Get Info and try again.")
+        #expect(lockedMessage("/d/") == "“/d/” is locked. Unlock it in Get Info and try again.")
     }
 }
 

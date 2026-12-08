@@ -19,7 +19,7 @@ public struct ArchiveError: CodedError, Equatable, Sendable {
         message =
             switch reason {
             case .unreadable:
-                "\u{201C}\(name)\u{201D} can\u{2019}t be read. It may be damaged, or of a kind Browsey doesn\u{2019}t take apart."
+                "\u{201C}\(name)\u{201D} can\u{2019}t be read. It may be damaged, or of a kind Browsey can\u{2019}t extract."
             case .needsPassword:
                 "\u{201C}\(name)\u{201D} is protected with a password. Browsey can\u{2019}t open protected archives yet; Archive Utility can."
             case .empty:

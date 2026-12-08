@@ -141,8 +141,8 @@ public struct GoToBoxState: Equatable, Sendable {
 
     /// The keys easy to miss: Tab completes, ⌘⌫ forgets a folder.
     public var hint: String? {
-        if isPathMode { return "⇥ Completes" }
-        return canForgetPlaces && selectedRow?.canForget == true ? "⌘⌫ Removes from List" : nil
+        if isPathMode { return "⇥ Complete" }
+        return canForgetPlaces && selectedRow?.canForget == true ? "⌘⌫ Remove from List" : nil
     }
 
     /// What shows instead of the list when it is empty.
@@ -152,8 +152,8 @@ public struct GoToBoxState: Equatable, Sendable {
                 ? "No folders in this folder" : "No folders match this path"
         }
         return hasQuery
-            ? "No folder you have opened, or in this folder, has that name. Start with / or ~ to type a path."
-            : "Folders you open are listed here. Start with / or ~ to type a path."
+            ? "Nothing recent, favorite or in this folder has that name. Start with /, ~ or ./ to type a path."
+            : "Folders you open and your favorites are listed here. Start with /, ~ or ./ to type a path."
     }
 
     /// Whether the field shows its ✕.

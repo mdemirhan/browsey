@@ -186,7 +186,7 @@
       "output": {
         "code": "EBUSY",
         "message": "EBUSY: Resource busy, lstat '/Users/me/café 😀.txt'",
-        "described": "The item is in use."
+        "described": "The item is in use. Close any apps using it and try again."
       }
     },
     {
@@ -228,7 +228,7 @@
       "output": {
         "code": "ENOTDIR",
         "message": "ENOTDIR: Not a directory, rename '/tmp/x 'quoted'' -> '/tmp/y\nz'",
-        "described": "Part of the path isn’t a folder any more."
+        "described": "Part of the path isn’t a folder anymore."
       }
     },
     {
@@ -1276,7 +1276,7 @@
     {
       "name": "node error EBUSY",
       "input": {"kind": "error", "message": "EBUSY: something, open '/x/y'", "code": "EBUSY"},
-      "output": {"described": "The item is in use."}
+      "output": {"described": "The item is in use. Close any apps using it and try again."}
     },
     {
       "name": "node error EEXIST",
@@ -1296,7 +1296,7 @@
     {
       "name": "node error ENOTDIR",
       "input": {"kind": "error", "message": "ENOTDIR: something, open '/x/y'", "code": "ENOTDIR"},
-      "output": {"described": "Part of the path isn’t a folder any more."}
+      "output": {"described": "Part of the path isn’t a folder anymore."}
     },
     {
       "name": "node error EISDIR",
