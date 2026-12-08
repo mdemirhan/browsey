@@ -293,7 +293,122 @@ import Testing
 
         #expect(coordinator.runWriteAlone { ran = true } == nil)
         #expect(!ran)
-        #expect(!coordinator.runWriteAloneForRecovery { ran = true })
+        #expect(!coordinator.runWriteAloneForRecovery(nil) { ran = true })
+    }
+
+    // MARK: a write alone that gives way (a copy a crash left being removed)
+
+    /// A write alone that gives way, started on a thread of its own and held inside until `held` is let go; `ended`
+    /// once `runWriteAlone` returned.
+    private static func givingWayWrite(
+        _ coordinator: WriteCoordinator
+    ) async -> (held: HeldCall, givingWay: StopSignal, ended: Locked<Bool>) {
+        let held = HeldCall()
+        let givingWay = StopSignal()
+        let ended = Locked(false)
+        Thread.detachNewThread {
+            _ = coordinator.runWriteAlone(givingWay: givingWay) { held.hold() }
+            ended.mutate { $0 = true }
+        }
+        await held.begun()
+        return (held, givingWay, ended)
+    }
+
+    // One of the person's writes that finds the slot held by a write alone that gives way stops it and goes ahead at
+    // once, with no "busy" refusal: the write alone ending later doesn't free the slot from it, and nothing else
+    // starts until it ends.
+    @Test func thePersonsWriteStopsAWriteAloneThatGivesWayAndGoesAhead() async throws {
+        let coordinator = WriteCoordinator(writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub())
+        let window = TestWindow()
+        let alone = await Self.givingWayWrite(coordinator)
+        defer { alone.held.release() }
+        // No operation runs that a window or quitting would name.
+        #expect(coordinator.activeOperation == nil)
+        #expect(!coordinator.isBusy)
+
+        let gate = TestGate()
+        let handle = try Coordinators.heldLocalOperation(coordinator, window, gate: gate, action: .rename)
+
+        #expect(alone.givingWay.isStopped)
+        #expect(coordinator.activeOperation?.operationId == handle.operationId)
+        alone.held.release()
+        _ = try await Coordinators.waitFor { alone.ended.value ? true : nil }
+        #expect(coordinator.activeOperation?.operationId == handle.operationId)
+        #expect(coordinator.runWriteAlone {} == nil)
+        #expect(throws: WriteCoordinatorError.busy) {
+            try Coordinators.heldLocalOperation(coordinator, window, gate: TestGate(), action: .trash)
+        }
+
+        gate.open()
+        #expect(try await Coordinators.end(of: handle.operationId, in: window).status == .completed)
+        #expect(coordinator.runWriteAlone { 1 } == 1)
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // A paste does the same: its review isn't refused, and stops the write as it starts, as it reads the disk as the
+    // paste will find it; its start takes the slot.
+    @Test func aPasteStopsAWriteAloneThatGivesWayAndGoesAhead() async throws {
+        let coordinator = WriteCoordinator(writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub())
+        let window = TestWindow()
+        let alone = await Self.givingWayWrite(coordinator)
+        defer { alone.held.release() }
+
+        let report = try await Coordinators.analyze(coordinator, window)
+        #expect(alone.givingWay.isStopped)
+        let handle = try coordinator.startCopyPaste(
+            CopyPasteStart(report: report, policy: Coordinators.skipMerge), window: window)
+
+        #expect(coordinator.activeOperation?.operationId == handle.operationId)
+        alone.held.release()
+        _ = try await Coordinators.waitFor { alone.ended.value ? true : nil }
+        #expect(coordinator.activeOperation?.operationId == handle.operationId)
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // Undo isn't refused as busy by a write alone that gives way (here there is nothing to undo), but is by one that
+    // doesn't.
+    @Test func undoIsRefusedAsBusyOnlyByAWriteAloneThatDoesntGiveWay() async throws {
+        let coordinator = WriteCoordinator(writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub())
+        let alone = await Self.givingWayWrite(coordinator)
+        #expect(try await coordinator.prepareUndo(.undo).refusal == .nothing)
+        #expect(!alone.givingWay.isStopped)
+        alone.held.release()
+        _ = try await Coordinators.waitFor { alone.ended.value ? true : nil }
+
+        let held = HeldCall()
+        let ended = Locked(false)
+        Thread.detachNewThread {
+            _ = coordinator.runWriteAlone { held.hold() }
+            ended.mutate { $0 = true }
+        }
+        await held.begun()
+        #expect(try await coordinator.prepareUndo(.undo).refusal == .busy)
+        #expect(throws: WriteCoordinatorError.busy) {
+            try Coordinators.heldLocalOperation(coordinator, TestWindow(), gate: TestGate())
+        }
+        held.release()
+        _ = try await Coordinators.waitFor { ended.value ? true : nil }
+        await coordinator.shutDown(maxWaitMs: 0)
+    }
+
+    // Quitting stops a write alone that gives way and doesn't wait for it, though the item it is on doesn't end
+    // (a disk that stopped answering): what it leaves is for a later try. Nothing starts after.
+    @Test(.timeLimit(.minutes(1))) func quittingStopsAWriteAloneThatGivesWayWithoutWaitingForIt() async throws {
+        let coordinator = WriteCoordinator(writeService: StubWriteService(), fileSystem: TestLocalFileSystem.stub())
+        let alone = await Self.givingWayWrite(coordinator)
+        defer { alone.held.release() }
+
+        // With its usual 15 s: a quit that waited for the write would take them all.
+        let started = ContinuousClock.now
+        await coordinator.shutDown()
+
+        #expect(ContinuousClock.now - started < .seconds(10))
+        #expect(alone.givingWay.isStopped)
+        #expect(!alone.ended.value)
+        #expect(coordinator.runWriteAlone {} == nil)
+        alone.held.release()
+        _ = try await Coordinators.waitFor { alone.ended.value ? true : nil }
+        #expect(coordinator.runWriteAlone {} == nil)
     }
 
     // MARK: questions during a paste

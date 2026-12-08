@@ -47,7 +47,7 @@ struct RecoveringInterruptedReplacesTests {
             try Disk.write(interrupted.stagingPath, "moved")
 
             let outcomes = recoverInterruptedReplaces(
-                [interrupted], NativeWriteFileSystem(), RecoveryOptions(runWriteAlone: { _ in false }))
+                [interrupted], NativeWriteFileSystem(), RecoveryOptions(runWriteAlone: { _, _ in false }))
 
             #expect(outcomes == [ReplaceRecovery(entry: interrupted, outcome: .deferred)])
             #expect(Disk.read(interrupted.stagingPath) == "moved")
@@ -64,7 +64,7 @@ struct RecoveringInterruptedReplacesTests {
 
             let outcomes = recoverInterruptedReplaces(
                 [interrupted], NativeWriteFileSystem(),
-                RecoveryOptions(runWriteAlone: { write in
+                RecoveryOptions(runWriteAlone: { _, write in
                     inside.mutate { $0 = true }
                     write()
                     let gone = !Disk.exists(interrupted.stagingPath)

@@ -143,7 +143,7 @@ struct PartialFileRemovalTests {
         let fileSystem = MockWriteServiceFileSystem([(Self.part, .file(size: 9))])
 
         #expect(
-            recoverPartialFiles([Self.entry], fileSystem, RecoveryOptions(runWriteAlone: { _ in false }))
+            recoverPartialFiles([Self.entry], fileSystem, RecoveryOptions(runWriteAlone: { _, _ in false }))
                 == [PartialFileRecovery(entry: Self.entry, outcome: .deferred)])
         let hang = Hang()
         defer { hang.release() }
@@ -162,7 +162,7 @@ struct PartialFileRemovalTests {
 
         let outcomes = recoverPartialFiles(
             [Self.entry], fileSystem,
-            RecoveryOptions(runWriteAlone: { write in
+            RecoveryOptions(runWriteAlone: { _, write in
                 write()
                 return true
             }))

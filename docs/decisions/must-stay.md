@@ -10,7 +10,8 @@ Each has beside it what would break or be lost without it;
 ## Write engine
 
 - **The coordinator's write slot**: one write at a time for the whole app, so Undo's history is in the order the operations ran, and no two operations work on the same items at once (inferred).
-  No paste review starts while a write runs: a review describes the disk as it will be when its paste runs (inferred).
+  The one write that gives the slot up is the removal of a copy a crash left, stopped by a write the person asks for, its last item in the copy's own hidden folder ([file-operations.md](file-operations.md), 2026-12-08).
+  No paste review starts while a write runs: a review describes the disk as it will be when its paste runs (inferred); the removal of a copy a crash left is stopped as the review starts.
 - **Hidden-name staging**: a Replace builds the new item under a hidden name beside the old one and swaps only once it is whole, so a failure, a Stop or a crash never leaves the person with neither item.
   A staged folder and a Replace share one routine (`stageThenPlace`);
   a Stop as the last item is written clears a staged folder away and lets a Replace finish, on purpose.

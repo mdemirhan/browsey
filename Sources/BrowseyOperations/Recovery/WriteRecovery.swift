@@ -68,11 +68,12 @@ public let recoveryAnswerWithinMs = 3_000
 /// entries (a retry of what was left at start, never a Replace running now). A retry passes `runWriteAlone`, so
 /// its changes never happen alongside an operation the person started. Every try shares one `lookups`, so a folder
 /// whose disk stopped answering keeps one lookup hanging on it, not one more at each try. At start the app passes
-/// `leaveCopiesForLater` (see `RecoveryOptions`).
+/// `leaveCopiesForLater` (see `RecoveryOptions`); a retry passes the `stop` quitting stops it with.
 public func recoverWrites(
     _ journal: some RecoverableWriteJournal, _ fileSystem: some WriteServiceFileSystem, logger: RecoveryLogger,
     caches: RecoveryCaches = .none, entryIds: Set<String>? = nil, answerWithinMs: Int? = nil, retry: Bool = false,
-    runWriteAlone: RunWriteAlone? = nil, lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false
+    runWriteAlone: RunWriteAlone? = nil, lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false,
+    stop: StopSignal? = nil
 ) -> RecoveryReport {
     var report = RecoveryReport()
     let entries = journal.entries().filter { entryIds == nil || entryIds?.contains($0.id) == true }
@@ -86,9 +87,15 @@ public func recoverWrites(
         case .batchRename(let batchRename): batchRenames.append(batchRename)
         }
     }
+    // This try's own signal: quitting stops it, and so does a removal that gives way to one of the person's writes,
+    // which ends this try alone (the next one takes up what is left).
+    let thisTry = StopSignal()
+    let quitting = stop?.onStop { thisTry.stop() }
+    if stop != nil && quitting == nil { thisTry.stop() }
+    defer { stop?.removeHandler(quitting) }
     let options = RecoveryOptions(
         answerWithinMs: answerWithinMs, runWriteAlone: runWriteAlone, lookups: lookups,
-        leaveCopiesForLater: leaveCopiesForLater)
+        leaveCopiesForLater: leaveCopiesForLater, stop: thisTry)
     if !partialFiles.isEmpty {
         removePartialFiles(journal, partialFiles, fileSystem, logger, caches, options)
     }
@@ -108,6 +115,9 @@ private func putBackRenamedItems(
     _ fileSystem: some WriteServiceFileSystem, _ logger: RecoveryLogger, _ caches: RecoveryCaches,
     _ options: RecoveryOptions, _ report: inout RecoveryReport
 ) {
+    if options.stop?.isStopped == true {
+        return
+    }
     // Items renamed from search results can be in several folders, on several disks: each must answer, or the whole
     // entry waits, so nothing is put back while a look at a later folder still hangs (and the start with it).
     if let ms = options.answerWithinMs {
@@ -207,7 +217,7 @@ private func recoverReplaces(
     _ fileSystem: some WriteServiceFileSystem, _ logger: RecoveryLogger, _ caches: RecoveryCaches,
     _ options: RecoveryOptions, retry: Bool, _ report: inout RecoveryReport
 ) {
-    let outcomes = recoverInterruptedReplaces(entries, fileSystem, options)
+    let outcomes = recoverInterruptedReplaces(entries, fileSystem, options, journal: journal)
     // Where items were put in place, back, or taken away: folder listings and sizes read before (a retry runs
     // while the app is in use) are out of date there.
     var changedPaths: [String] = []
@@ -235,7 +245,8 @@ private func recoverReplaces(
             }
             continue
         case .deferred:
-            // An operation was running; the entry stays for the next try.
+            // An operation was running, or took the slot from a copy being removed, or the app is quitting: the entry
+            // stays for the next try, and what is left of such a copy with it.
             continue
         case .copyLeftForLater:
             // Only a copy, its original in place: a retry removes it, off the main thread. A complete copy whose place
@@ -373,11 +384,14 @@ public final class RecoveryRetry: Sendable {
     private let onReport: @Sendable (RecoveryReport) -> Void
     private let intervalMs: Int
     private let timer: RecoveryTimer
+    /// What the tries are stopped with (see `stop`).
+    private let stopSignal: StopSignal?
 
     private init(
         _ waiting: Set<String>, told: Set<String>, recover: @escaping @Sendable (Set<String>) -> RecoveryReport,
         remainingIds: @escaping @Sendable () -> Set<String>, isBusy: @escaping @Sendable () -> Bool,
-        onReport: @escaping @Sendable (RecoveryReport) -> Void, intervalMs: Int, timer: @escaping RecoveryTimer
+        onReport: @escaping @Sendable (RecoveryReport) -> Void, intervalMs: Int, timer: @escaping RecoveryTimer,
+        stop: StopSignal?
     ) {
         state = OSAllocatedUnfairLock(initialState: State(waiting: waiting, told: told))
         self.recover = recover
@@ -386,20 +400,23 @@ public final class RecoveryRetry: Sendable {
         self.onReport = onReport
         self.intervalMs = intervalMs
         self.timer = timer
+        stopSignal = stop
     }
 
-    /// `told` is what recovery at start already said, so a try that finds the same is quiet about it.
+    /// `told` is what recovery at start already said, so a try that finds the same is quiet about it. `stop` is what
+    /// `recover` passes on to the recovery (`recoverWrites(stop:)`): `stop()` stops it, so a try running then ends
+    /// too, a copy being removed left for a later try.
     @discardableResult
     public static func start(
         leftoverIds: Set<String>, told: [String] = [],
         recover: @escaping @Sendable (_ entryIds: Set<String>) -> RecoveryReport,
         remainingIds: @escaping @Sendable () -> Set<String>, isBusy: @escaping @Sendable () -> Bool,
         onReport: @escaping @Sendable (_ report: RecoveryReport) -> Void, intervalMs: Int = recoveryRetryIntervalMs,
-        timer: @escaping RecoveryTimer = dispatchRecoveryTimer
+        timer: @escaping RecoveryTimer = dispatchRecoveryTimer, stop: StopSignal? = nil
     ) -> RecoveryRetry {
         let retry = RecoveryRetry(
             leftoverIds, told: Set(told), recover: recover, remainingIds: remainingIds, isBusy: isBusy,
-            onReport: onReport, intervalMs: intervalMs, timer: timer)
+            onReport: onReport, intervalMs: intervalMs, timer: timer, stop: stop)
         retry.startTimerIfNeeded()
         return retry
     }
@@ -433,6 +450,7 @@ public final class RecoveryRetry: Sendable {
         }
     }
 
+    /// No try starts after it, and the one running, if any, is stopped (`stop` given to `start`).
     public func stop() {
         let cancel = state.withLock { state -> (@Sendable () -> Void)? in
             state.stopped = true
@@ -440,6 +458,7 @@ public final class RecoveryRetry: Sendable {
             return state.cancel
         }
         cancel?()
+        stopSignal?.stop()
     }
 
     private func tick() {

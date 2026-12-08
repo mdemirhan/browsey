@@ -66,8 +66,9 @@ public struct PartialFileRecovery: Equatable, Sendable {
 }
 
 /// Runs `write` only if nothing else is writing to the disk, holding everything else off until it is done, and
-/// returns whether it ran at all.
-public typealias RunWriteAlone = @Sendable (_ write: () -> Void) -> Bool
+/// returns whether it ran at all. With `givingWay`, the write gives way instead: one of the person's writes, or
+/// quitting, stops `givingWay` and goes ahead at once (`WriteCoordinator.runWriteAlone(givingWay:)`).
+public typealias RunWriteAlone = @Sendable (_ givingWay: StopSignal?, _ write: () -> Void) -> Bool
 
 /// How recovery works through its entries: a disk that doesn't answer within `answerWithinMs` is left for later,
 /// and, once the app is running, each entry's changes go through `runWriteAlone`.
@@ -89,43 +90,101 @@ public struct RecoveryOptions: Sendable {
     /// retry removes it, off the main thread and while nothing else is written. What must come before any other
     /// write (a moved item put in place or back, a complete copy put in place, part of a file removed) is still done.
     public var leaveCopiesForLater: Bool
+    /// Stops the recovery between entries, and a copy being removed between its items (quitting while a retry runs):
+    /// what isn't done keeps its entry for a later try (`.deferred`). A removal that gives way to one of the person's
+    /// writes stops it too, so the rest of the try waits for the next one rather than taking the disk from that write
+    /// (`recoverWrites` gives each try a signal of its own for this).
+    public var stop: StopSignal?
 
     public init(
         answerWithinMs: Int? = nil, runWriteAlone: RunWriteAlone? = nil,
         diskId: @escaping @Sendable (String) -> String? = { NativeFS.diskId(of: $0) },
-        lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false
+        lookups: DiskLookups = DiskLookups(), leaveCopiesForLater: Bool = false, stop: StopSignal? = nil
     ) {
         self.answerWithinMs = answerWithinMs
         self.runWriteAlone = runWriteAlone
         self.diskId = diskId
         self.lookups = lookups
         self.leaveCopiesForLater = leaveCopiesForLater
+        self.stop = stop
     }
 }
 
 private let didntAnswer = "The disk didn\u{2019}t answer."
 
 /// Finishes or undoes Replaces that were cut short (a crash, a power cut), so no item stays under the hidden name
-/// it was built under. Run once at start, before any paste.
+/// it was built under. Run once at start, before any paste. `journal`, where the entries are kept, is told before a
+/// complete copy is removed that it isn't whole (see `removeLeftCopy`).
 public func recoverInterruptedReplaces(
-    _ entries: [ReplaceJournalEntry], _ fileSystem: some WriteServiceFileSystem, _ options: RecoveryOptions = .init()
+    _ entries: [ReplaceJournalEntry], _ fileSystem: some WriteServiceFileSystem, _ options: RecoveryOptions = .init(),
+    journal: (any WriteJournal)? = nil
 ) -> [ReplaceRecovery] {
     var outcomes: [ReplaceRecovery] = []
     for entry in entries {
+        if options.stop?.isStopped == true {
+            outcomes.append(ReplaceRecovery(entry: entry, outcome: .deferred))
+            continue
+        }
         if let ms = options.answerWithinMs, !allAnswerWithin(fileSystem, foldersReadFor(entry), ms, options.lookups) {
             outcomes.append(ReplaceRecovery(entry: entry, outcome: .unreachable(error: didntAnswer)))
             continue
         }
-        let outcome = runAlone(options.runWriteAlone) { () -> ReplaceRecoveryOutcome in
-            do {
-                return try recoverEntry(entry, fileSystem, options)
-            } catch {
-                return .failed(error: describeCopyPasteError(error))
-            }
+        var outcome =
+            runAlone(options.runWriteAlone) { () -> ReplaceRecoveryOutcome in
+                do {
+                    return try recoverEntry(entry, fileSystem, options)
+                } catch {
+                    return .failed(error: describeCopyPasteError(error))
+                }
+            } ?? .deferred
+        if outcome == .copyLeftForLater && !options.leaveCopiesForLater {
+            outcome = removeLeftCopy(entry, fileSystem, options, journal)
         }
-        outcomes.append(ReplaceRecovery(entry: entry, outcome: outcome ?? .deferred))
+        outcomes.append(ReplaceRecovery(entry: entry, outcome: outcome))
     }
     return outcomes
+}
+
+/// Removes a copy that only needs taking away, its original in place: a write alone of its own that gives way to the
+/// person's writes and to quitting (`options.stop`), as a folder of thousands of files on a slow disk takes minutes.
+/// Stopped, what is left of the copy stays under its hidden name with its entry, for a later try to finish
+/// (`.deferred`). A copy written down as complete is first written down as not whole, so what is left of it is never
+/// put in place. When that can't be written (most often a full disk, which the copy may be what fills), it is removed
+/// without giving way, as it may then never be left part done.
+private func removeLeftCopy(
+    _ entry: ReplaceJournalEntry, _ fileSystem: some WriteServiceFileSystem, _ options: RecoveryOptions,
+    _ journal: (any WriteJournal)?
+) -> ReplaceRecoveryOutcome {
+    if options.stop?.isStopped == true {
+        return .deferred
+    }
+    let givingWay = recordIncomplete(journal, entry, entry.staged) ? StopSignal() : nil
+    let quitting = givingWay.flatMap { givingWay in options.stop?.onStop { givingWay.stop() } }
+    // Stopped meanwhile: a removal that gives way would stop at once, and one that doesn't mustn't start.
+    if options.stop != nil && (givingWay == nil ? options.stop?.isStopped == true : quitting == nil) {
+        return .deferred
+    }
+    defer { options.stop?.removeHandler(quitting) }
+    let removed = runAlone(options.runWriteAlone, givingWay: givingWay) { () -> ReplaceRecoveryOutcome in
+        // Read for certain first, as the removal takes an item that isn't there for one removed: its disk may have
+        // gone away since it was decided, or the item been taken away. The next try tells which.
+        guard (try? fileSystem.lstat(entry.stagingPath)) != nil else { return .deferred }
+        do {
+            try removeStagedItem(fileSystem, entry.stagingPath, stop: givingWay)
+            return .removedCopy
+        } catch is StopError {
+            return .deferred
+        } catch {
+            return .failed(error: describeCopyPasteError(error))
+        }
+    }
+    // Given way to one of the person's writes (stopped by it, or refused the disk it holds): the rest of the try waits
+    // for the next one, as each of its steps would take the disk from that write, or ask for it while a paste is
+    // being reviewed, which would refuse the paste as busy.
+    if removed == nil || givingWay?.isStopped == true {
+        options.stop?.stop()
+    }
+    return removed ?? .deferred
 }
 
 /// Removes the parts of large files a crash cut short (see PartialFileJournalEntry). Each is a hidden file of
@@ -136,6 +195,10 @@ public func recoverPartialFiles(
 ) -> [PartialFileRecovery] {
     var outcomes: [PartialFileRecovery] = []
     for entry in entries {
+        if options.stop?.isStopped == true {
+            outcomes.append(PartialFileRecovery(entry: entry, outcome: .deferred))
+            continue
+        }
         if let ms = options.answerWithinMs,
             !answersWithin(fileSystem, dirnameOf(entry.partialPath), ms, options.lookups)
         {
@@ -154,11 +217,12 @@ public func recoverPartialFiles(
     return outcomes
 }
 
-/// `write`'s value, run through `runWriteAlone` when there is one; nil when it didn't run.
-func runAlone<T>(_ runWriteAlone: RunWriteAlone?, _ write: () -> T) -> T? {
+/// `write`'s value, run through `runWriteAlone` when there is one (giving way with `givingWay`); nil when it didn't
+/// run.
+func runAlone<T>(_ runWriteAlone: RunWriteAlone?, givingWay: StopSignal? = nil, _ write: () -> T) -> T? {
     guard let runWriteAlone else { return write() }
     var value: T?
-    let ran = runWriteAlone { value = write() }
+    let ran = runWriteAlone(givingWay) { value = write() }
     return ran ? value : nil
 }
 
@@ -347,11 +411,8 @@ private func recoverEntry(
         try moveUnlocked(fileSystem, entry.stagingPath, entry.finalPath)
         return .finished(path: entry.finalPath)
     }
-    if options.leaveCopiesForLater {
-        return .copyLeftForLater
-    }
-    try removeStagedItem(fileSystem, entry.stagingPath)
-    return .removedCopy
+    // Only a copy to take away: left at start, removed otherwise by `removeLeftCopy`, in a write alone of its own.
+    return .copyLeftForLater
 }
 
 private func folderIsThere(_ fileSystem: some IdentityFileSystem, _ path: String) -> Bool {

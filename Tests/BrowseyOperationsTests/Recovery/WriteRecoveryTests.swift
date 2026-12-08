@@ -208,7 +208,7 @@ struct WriteRecoveryTests {
             _ = recoverWrites(
                 journal, NativeWriteFileSystem(), logger: RecordingLogger().logger, caches: caches.caches,
                 entryIds: [waiting.id], retry: true,
-                runWriteAlone: { write in
+                runWriteAlone: { _, write in
                     write()
                     return true
                 })
@@ -228,7 +228,7 @@ struct WriteRecoveryTests {
 
             _ = recoverWrites(
                 journal, NativeWriteFileSystem(), logger: RecordingLogger().logger, caches: caches.caches,
-                entryIds: [waiting.id], retry: true, runWriteAlone: { _ in false })
+                entryIds: [waiting.id], retry: true, runWriteAlone: { _, _ in false })
 
             #expect(caches.listingClears == 0)
             #expect(caches.sizesForgotten.isEmpty)
@@ -247,7 +247,7 @@ struct WriteRecoveryTests {
 
             let report = recoverWrites(
                 journal, NativeWriteFileSystem(), logger: log.logger, entryIds: [waiting.id], retry: true,
-                runWriteAlone: { _ in
+                runWriteAlone: { _, _ in
                     busyCalls.mutate { $0 += 1 }
                     return false
                 })
@@ -269,7 +269,7 @@ struct WriteRecoveryTests {
             }
             let retried = recoverWrites(
                 journal, watching, logger: log.logger, entryIds: [waiting.id], answerWithinMs: 1_000, retry: true,
-                runWriteAlone: { write in
+                runWriteAlone: { _, write in
                     writing.mutate { $0 = true }
                     write()
                     writing.mutate { $0 = false }
@@ -323,7 +323,7 @@ struct WriteRecoveryTests {
                     return recoverWrites(
                         journal, fileSystem, logger: log.logger, caches: caches.caches, entryIds: entryIds,
                         answerWithinMs: recoveryAnswerWithinMs, retry: true,
-                        runWriteAlone: { write in
+                        runWriteAlone: { _, write in
                             holding.mutate { $0 = true }
                             write()
                             holding.mutate { $0 = false }
@@ -623,6 +623,170 @@ struct WriteRecoveryTests {
             #expect(report == RecoveryReport())
             #expect(Disk.read(finished.finalPath) == "new contents")
             #expect(log.errors.map(\.message) == ["[browsey] couldn't update the write journal"])
+        }
+    }
+
+    /// A `runWriteAlone` that runs every write, noting for each whether it gives way; the one numbered `refuseFrom`
+    /// (from 0) and those after are refused.
+    private func notingWritesAlone(
+        _ gaveWay: Locked<[Bool]>, refuseFrom: Int = .max
+    ) -> RunWriteAlone {
+        { givingWay, write in
+            var count = 0
+            gaveWay.mutate {
+                $0.append(givingWay != nil)
+                count = $0.count
+            }
+            guard count <= refuseFrom else { return false }
+            write()
+            return true
+        }
+    }
+
+    // A complete copy whose place is taken is written down as not whole before a retry removes any of it, as a
+    // removal that gives way (stopped by quitting or a write the person asks for) must leave nothing a later try would
+    // put in place. When that can't be written (a full disk, which the copy may be what fills), the copy is removed
+    // all the same, in a write alone that doesn't give way, so it is never left part done; the log says the journal
+    // couldn't be written, and a later try lets go of the entry.
+    @Test func aRetryRemovesACopyWithoutGivingWayWhenItCantWriteDownThatItIsntWhole() throws {
+        try withJournal { root, journal in
+            let copy = createEntry(root, "copy", staged: true)
+            try Disk.write(copy.stagingPath, "new contents")
+            try Disk.write(copy.finalPath, "old contents")
+            try journal.add(.replace(copy))
+            let log = RecordingLogger()
+            let gaveWay = Locked<[Bool]>([])
+
+            let report = recoverWrites(
+                FailingWritesJournal(base: journal), NativeWriteFileSystem(), logger: log.logger, retry: true,
+                runWriteAlone: notingWritesAlone(gaveWay))
+
+            #expect(report == RecoveryReport())
+            // The decision, then the removal; neither gives way.
+            #expect(gaveWay.value == [false, false])
+            #expect(!Disk.exists(copy.stagingPath))
+            #expect(Disk.read(copy.finalPath) == "old contents")
+            #expect(journal.entries() == [.replace(copy)])
+            #expect(log.errors.map(\.message) == ["[browsey] couldn't update the write journal"])
+
+            let retried = recoverWrites(journal, NativeWriteFileSystem(), logger: log.logger, retry: true)
+
+            #expect(retried == RecoveryReport())
+            #expect(Disk.read(copy.finalPath) == "old contents")
+            #expect(journal.entries().isEmpty)
+        }
+    }
+
+    // The removal is a write alone of its own, after the one that decided it: refused (one of the person's writes
+    // started in between), nothing is removed, and the entry stays, already marked as not whole.
+    @Test func aRemovalRefusedTheSlotLeavesTheCopyAndItsMarkedEntry() throws {
+        try withJournal { root, journal in
+            let copy = createEntry(root, "copy", staged: true)
+            try Disk.write(copy.stagingPath + "/inner/a.txt", "new contents")
+            try Disk.write(copy.finalPath, "old contents")
+            try journal.add(.replace(copy))
+            let log = RecordingLogger()
+            let gaveWay = Locked<[Bool]>([])
+
+            let report = recoverWrites(
+                journal, NativeWriteFileSystem(), logger: log.logger, retry: true,
+                runWriteAlone: notingWritesAlone(gaveWay, refuseFrom: 1))
+
+            #expect(report == RecoveryReport())
+            #expect(gaveWay.value == [false, true])
+            #expect(Disk.read(copy.stagingPath + "/inner/a.txt") == "new contents")
+            var notWhole = copy
+            notWhole.staged = false
+            #expect(journal.entries() == [.replace(notWhole)])
+            #expect(log.errors.isEmpty)
+        }
+    }
+
+    // Stopped (quitting) while the removal was being decided: nothing is removed or written down, the entry left as
+    // it was for a later try.
+    @Test func aRetryStoppedWhileItDecidesRemovesNothing() throws {
+        try withJournal { root, journal in
+            let copy = createEntry(root, "copy", staged: true)
+            try Disk.write(copy.stagingPath + "/inner/a.txt", "new contents")
+            try Disk.write(copy.finalPath, "old contents")
+            try journal.add(.replace(copy))
+            let stop = StopSignal()
+            let writes = Locked(0)
+
+            let report = recoverWrites(
+                journal, NativeWriteFileSystem(), logger: RecordingLogger().logger, retry: true,
+                runWriteAlone: { _, write in
+                    writes.mutate { $0 += 1 }
+                    write()
+                    stop.stop()
+                    return true
+                }, stop: stop)
+
+            #expect(report == RecoveryReport())
+            #expect(writes.value == 1)
+            #expect(Disk.read(copy.stagingPath + "/inner/a.txt") == "new contents")
+            #expect(journal.entries() == [.replace(copy)])
+        }
+    }
+
+    // A copy gone between the look that decided its removal and the removal (taken away, or its disk gone) isn't
+    // taken for one removed: the entry stays, and the next try tells which it was.
+    @Test func aCopyGoneBeforeItsRemovalLeavesTheEntryForTheNextTry() throws {
+        try withJournal { root, journal in
+            let copy = createEntry(root, "copy", staged: false)
+            try Disk.write(copy.stagingPath + "/inner/a.txt", "part")
+            try journal.add(.replace(copy))
+            let log = RecordingLogger()
+            let writes = Locked(0)
+
+            let report = recoverWrites(
+                journal, NativeWriteFileSystem(), logger: log.logger, retry: true,
+                runWriteAlone: { _, write in
+                    writes.mutate { $0 += 1 }
+                    if writes.value == 2 { try? FileManager.default.removeItem(atPath: copy.stagingPath) }
+                    write()
+                    return true
+                })
+
+            #expect(report == RecoveryReport())
+            #expect(journal.entries() == [.replace(copy)])
+            let next = recoverWrites(journal, NativeWriteFileSystem(), logger: log.logger, retry: true)
+            #expect(next == RecoveryReport())
+            #expect(journal.entries().isEmpty)
+            #expect(log.errors.isEmpty)
+        }
+    }
+
+    // A removal that fails part way for another reason (a disk error) leaves what it didn't reach, and the entry
+    // marked as not whole: what is left is never put in place, though the copy's place is emptied since.
+    @Test func aRemovalThatFailsPartWayLeavesItsEntryMarkedAsNotWhole() throws {
+        try withJournal { root, journal in
+            let copy = createEntry(root, "copy", staged: true)
+            try Disk.write(copy.stagingPath + "/inner/a.txt", "new contents")
+            try Disk.write(copy.finalPath, "old contents")
+            try journal.add(.replace(copy))
+            let log = RecordingLogger()
+            let fileSystem = TestFileSystem()
+            fileSystem.rmStoppingImpl = { _, _ in
+                try FileManager.default.removeItem(atPath: copy.stagingPath + "/inner/a.txt")
+                throw codedError(.errno(EIO), "EIO: i/o error")
+            }
+
+            let report = recoverWrites(journal, fileSystem, logger: log.logger, retry: true)
+
+            #expect(report == RecoveryReport())
+            var notWhole = copy
+            notWhole.staged = false
+            #expect(journal.entries() == [.replace(notWhole)])
+            #expect(log.errors.map(\.message) == ["[browsey] couldn't recover an interrupted replace"])
+            try FileManager.default.removeItem(atPath: copy.finalPath)
+
+            let retried = recoverWrites(journal, NativeWriteFileSystem(), logger: log.logger, retry: true)
+
+            #expect(retried == RecoveryReport())
+            #expect(!Disk.exists(copy.stagingPath))
+            #expect(!Disk.exists(copy.finalPath))
+            #expect(journal.entries().isEmpty)
         }
     }
 

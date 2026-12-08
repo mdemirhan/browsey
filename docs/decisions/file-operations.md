@@ -49,6 +49,11 @@ What in the write engine must not be taken out is in [must-stay.md](must-stay.md
   what must come first (a moved item put in place or back, a complete copy put in place, part of a large file removed) is still done before any window can write.
   Removing a folder of thousands of files on a slow or network disk held the start, with no window, for minutes.
   The copy's hidden name is its own, so nothing written meanwhile meets it; it takes its room on the disk a minute longer.
+  **The removal gives way** (the owner, 2026-12-08, chosen over only a clearer "busy" message): a write the person asks for meanwhile stops it and starts at once, with no "busy" alert (a paste stops it as its review starts), and quitting stops it without waiting for it;
+  what is left of the copy stays under its hidden name with its journal entry, and a later retry, or the one after the next start, finishes it.
+  So nothing else is written while it removes, but for the one item it is on when stopped, inside the copy's own hidden folder, which nothing the person asks for writes into unless they act on the hidden copy or the folder holding it.
+  Before any of a complete copy goes, the journal marks it as not whole, so what a stop leaves is never put in place; a retry that can't write that mark (most often a full disk, which the copy may be what fills) removes the copy without giving way, as before.
+  Replaced a removal that couldn't be stopped: a large one on a slow disk refused every write with a "busy" alert naming work no window showed, and held Quit up to 15 s.
   What was decided at start holds on the retry and at the next start, the copy marked as not whole in the journal: a copy whose place was taken then is removed, though its place was emptied since (made on the owner's behalf while they were away, 2026-12-08: an item taken away from there meanwhile isn't the Replace's own going to the Trash).
 - **A rename of several items is of one disk** (the owner, 2026-11-20).
   The journal entry that guards a rename records one disk, which after a crash tells an item whose disk is away from one that is done with;

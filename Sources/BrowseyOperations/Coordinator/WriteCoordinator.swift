@@ -22,9 +22,12 @@ public final class WriteCoordinator {
     public static let shutdownWaitLimitMs: Double = 15_000
     /// Who holds the write slot.
     public enum SlotHolder: Equatable, Sendable {
-        /// Held before any operation runs: one of the person's operations being checked, a copy-paste being started,
-        /// or a write alone (`runWriteAlone`).
+        /// Held before any operation runs: one of the person's operations being checked, or a copy-paste being
+        /// started.
         case reserved
+        /// A write that isn't one of the person's operations (`runWriteAlone`), by a number of its own: one that gave
+        /// the slot away and ends later can't free it from whoever holds it then.
+        case alone(Int)
         /// An operation running.
         case operation(String)
 
@@ -38,9 +41,31 @@ public final class WriteCoordinator {
         var holder: SlotHolder?
         /// Set once the app starts quitting; no new operation may begin after that.
         var closing = false
+        /// What stops the write alone holding the slot, when it gives way to the person's writes
+        /// (`runWriteAlone(givingWay:)`); nil otherwise.
+        var givingWay: StopSignal?
+        /// The number of the last write alone.
+        var writesAlone = 0
+
+        /// Held by a write that doesn't give way.
+        var isTaken: Bool { holder != nil && givingWay == nil }
+
+        /// Refuses when the app is quitting, or a write that doesn't give way holds the slot.
+        func refuseIfTaken() throws {
+            if closing { throw WriteCoordinatorError.quitting }
+            if isTaken { throw WriteCoordinatorError.busy }
+        }
+
+        /// Frees the slot if `holder` holds it; whether it did.
+        mutating func free(_ holder: SlotHolder) -> Bool {
+            guard self.holder == holder else { return false }
+            self.holder = nil
+            givingWay = nil
+            return true
+        }
     }
 
-    /// `active` and `closing`, which `runWriteAlone` reads from any thread.
+    /// Who holds the slot and whether the app is quitting, which `runWriteAlone` reads and changes from any thread.
     nonisolated let slot = OSAllocatedUnfairLock(initialState: Slot())
 
     let writeService: any CoordinatorWriteService
@@ -134,40 +159,36 @@ public final class WriteCoordinator {
 
     var closing: Bool { slot.withLock { $0.closing } }
 
-    /// Refuses when a write holds the slot, or when the app is quitting.
+    /// Whether a write that doesn't give way holds the slot: one that gives way (`runWriteAlone(givingWay:)`) is
+    /// stopped by the first of the person's writes to claim it.
+    nonisolated var slotIsTaken: Bool { slot.withLock { $0.isTaken } }
+
+    /// Refuses when a write holds the slot, or when the app is quitting. A write alone that gives way doesn't count:
+    /// claiming the slot stops it.
     func ensureNoWriteOperationInFlight() throws {
-        try slot.withLock { slot in
-            if slot.closing { throw WriteCoordinatorError.quitting }
-            if slot.holder != nil { throw WriteCoordinatorError.busy }
-        }
+        try slot.withLock { try $0.refuseIfTaken() }
     }
 
-    /// Takes the slot for `holder`, refused as `ensureNoWriteOperationInFlight` refuses.
+    /// Takes the slot for `holder`, refused as `ensureNoWriteOperationInFlight` refuses. From a write alone that gives
+    /// way, it is taken at once: that write is stopped, and changes nothing after the item it is on.
     func claimSlot(_ holder: SlotHolder) throws {
-        try slot.withLock { slot in
-            if slot.closing { throw WriteCoordinatorError.quitting }
-            if slot.holder != nil { throw WriteCoordinatorError.busy }
+        let gaveWay = try slot.withLock { slot -> StopSignal? in
+            try slot.refuseIfTaken()
+            let gaveWay = slot.givingWay
             slot.holder = holder
+            slot.givingWay = nil
+            return gaveWay
         }
+        gaveWay?.stop()
     }
 
     /// Frees the slot if `holder` holds it, and tells those waiting for it to be free.
     func freeWriteSlot(_ holder: SlotHolder) {
-        let freed = slot.withLock { slot -> Bool in
-            guard slot.holder == holder else { return false }
-            slot.holder = nil
-            return true
-        }
-        if freed { resumeIdleWaiters() }
+        if slot.withLock({ $0.free(holder) }) { resumeIdleWaiters() }
     }
 
     nonisolated private func freeSlotFromAnyThread(_ holder: SlotHolder) {
-        let freed = slot.withLock { slot -> Bool in
-            guard slot.holder == holder else { return false }
-            slot.holder = nil
-            return true
-        }
-        guard freed else { return }
+        guard slot.withLock({ $0.free(holder) }) else { return }
         if Thread.isMainThread {
             MainActor.assumeIsolated { resumeIdleWaiters() }
         } else {
@@ -175,8 +196,9 @@ public final class WriteCoordinator {
         }
     }
 
+    /// Those waiting for the slot are told once nothing holds it but a write alone that gives way (see `shutDown`).
     private func resumeIdleWaiters() {
-        guard slotHolder == nil else { return }
+        guard !slotIsTaken else { return }
         let waiters = idleWaiters
         idleWaiters = []
         for waiter in waiters { waiter() }
@@ -235,20 +257,29 @@ public final class WriteCoordinator {
     /// short) only when the slot is free, holding it meanwhile, so the two never write at the same time. When the
     /// slot is taken, or the app is quitting, it doesn't run at all (nil). `write` runs on the calling thread, which
     /// may be any.
-    nonisolated public func runWriteAlone<T>(_ write: () throws -> T) rethrows -> T? {
-        let claimed = slot.withLock { slot -> Bool in
-            if slot.closing || slot.holder != nil { return false }
-            slot.holder = .reserved
-            return true
+    ///
+    /// `givingWay`: the write gives way to the person's writes, and to quitting. The first of the person's writes to
+    /// claim the slot stops it and takes the slot at once, with no "busy" refusal; quitting stops it and doesn't wait
+    /// for it. Such a write looks at `givingWay` before each change, and once it is stopped changes nothing more: at
+    /// most the item it is on is finished alongside the write that took the slot. Only for a write whose items nothing
+    /// else writes to (a copy under a hidden name of its own being removed), and that may be left part done for a
+    /// later try.
+    nonisolated public func runWriteAlone<T>(givingWay: StopSignal? = nil, _ write: () throws -> T) rethrows -> T? {
+        let holder = slot.withLock { slot -> SlotHolder? in
+            if slot.closing || slot.holder != nil { return nil }
+            slot.writesAlone += 1
+            slot.holder = .alone(slot.writesAlone)
+            slot.givingWay = givingWay
+            return slot.holder
         }
-        guard claimed else { return nil }
-        defer { freeSlotFromAnyThread(.reserved) }
+        guard let holder else { return nil }
+        defer { freeSlotFromAnyThread(holder) }
         return try write()
     }
 
     /// `runWriteAlone` as the journal recovery takes it.
     nonisolated public var runWriteAloneForRecovery: RunWriteAlone {
-        { [weak self] write in self?.runWriteAlone(write) != nil }
+        { [weak self] givingWay, write in self?.runWriteAlone(givingWay: givingWay, write) != nil }
     }
 
     // MARK: Caches and Undo
@@ -366,6 +397,9 @@ public final class WriteCoordinator {
         if let review = runningReview, !review.signal.isStopped {
             throw WriteCoordinatorError.reviewing
         }
+        // A write alone that gives way (a copy a crash left being removed) is stopped, not waited for: the review
+        // reads the disk as the paste will find it, and the person asked for a write.
+        slot.withLock { $0.givingWay }?.stop()
         runningReview = RunningReview(window: window, signal: signal)
         defer {
             if runningReview?.signal === signal { runningReview = nil }
@@ -384,9 +418,10 @@ public final class WriteCoordinator {
         try ensureNoWriteOperationInFlight()
         // The write service can finish an operation before startCopyPaste returns. Its end is caught here, so the write
         // slot isn't claimed for an operation that is already over. The slot is held meanwhile, so a write alone can't
-        // start in between.
-        options.caches.writeStarting()
+        // start in between. Noted as starting once it holds the slot: a claim refused (a write alone took the slot
+        // since the look above) has no end to note.
         try claimSlot(.reserved)
+        options.caches.writeStarting()
         eventsBeforeStart = [:]
         let handle: CopyPasteOperationHandle
         let early: CopyPasteProgressEvent?
@@ -519,9 +554,15 @@ public final class WriteCoordinator {
 
     /// On quitting: stops the running operation, if any, and waits until it has finished (up to `maxWaitMs`): an
     /// operation stops after the item it is on and removes any partly copied file. No new operation can start
-    /// afterwards. Finder empties the Trash and goes on after Browsey quits: there is nothing to stop or wait for.
+    /// afterwards. Finder empties the Trash and goes on after Browsey quits: there is nothing to stop or wait for. A
+    /// write alone that gives way (`runWriteAlone(givingWay:)`) is stopped and not waited for: what it leaves is for a
+    /// later try.
     public func shutDown(maxWaitMs: Double = WriteCoordinator.shutdownWaitLimitMs) async {
-        slot.withLock { $0.closing = true }
+        let givingWay = slot.withLock { slot -> StopSignal? in
+            slot.closing = true
+            return slot.givingWay
+        }
+        givingWay?.stop()
         // The operation is being stopped anyway; a window closing now has nothing to add. Its final event is still
         // sent to the window if it is open.
         watchedOperations.removeAll()
@@ -551,9 +592,9 @@ public final class WriteCoordinator {
         itemsWithoutTrash.removeAll()
     }
 
-    /// Waits for the slot to be free; true when `milliseconds` went by first.
+    /// Waits for the slot to be free, but for a write alone that gives way; true when `milliseconds` went by first.
     private func idleOrTimedOut(_ milliseconds: Double) async -> Bool {
-        if slotHolder == nil { return false }
+        if !slotIsTaken { return false }
         final class Once {
             var done = false
             var cancelTimer: (() -> Void)?

@@ -77,7 +77,8 @@ extension WriteCoordinator {
     /// as when there is nothing to undo.
     public func prepareUndo(_ direction: UndoDirection, stop: StopSignal? = nil) async throws -> UndoPrepared {
         let history = options.undoHistory
-        if closing || slotHolder != nil {
+        // A write alone that gives way doesn't count: the Undo's start stops it.
+        if closing || slotIsTaken {
             return .refused(.busy)
         }
         if undo.preparing {

@@ -32,6 +32,44 @@ struct NativeRemovalTests {
         }
     }
 
+    // A removal stopped part way stops between items: what it hadn't reached stays, whole, and it says it was stopped.
+    // Here it is stopped as it goes into the second of five folders, the first one removed.
+    @Test func aStoppedRemovalLeavesWhatItHadntReached() throws {
+        try withTemporaryDirectory(prefix: "native-removal") { root in
+            let folder = root.path + "/folder"
+            for index in 1...5 {
+                try Disk.write(folder + "/sub-\(index)/a.txt", "a")
+                try Disk.write(folder + "/sub-\(index)/b.txt", "b")
+            }
+            let stop = StopSignal()
+            var goneInto = 0
+            var calls = RemovalCalls()
+            let openFolder = calls.openFolder
+            calls.openFolder = { parent, name in
+                if name.hasPrefix("sub-") {
+                    goneInto += 1
+                    if goneInto == 2 { stop.stop() }
+                }
+                return openFolder(parent, name)
+            }
+
+            #expect(throws: StopError()) {
+                try NativeRemoval.rm(folder, recursive: true, force: true, stop: stop, calls: calls)
+            }
+
+            let left = Disk.list(folder)
+            #expect(left.count == 4)
+            for sub in left {
+                #expect(Disk.list(folder + "/" + sub) == ["a.txt", "b.txt"])
+            }
+            // Stopped before it starts, nothing is removed.
+            #expect(throws: StopError()) {
+                try NativeWriteFileSystem().rm(folder, recursive: true, force: true, stop: stop)
+            }
+            #expect(Disk.list(folder) == left)
+        }
+    }
+
     // A link deleted for good is the link alone: what it points to, a file or a folder with what is in it, stays.
     @Test func deletingALinkForGoodRemovesTheLinkAndNotWhatItPointsTo() throws {
         try withTemporaryDirectory(prefix: "native-removal") { root in

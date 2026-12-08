@@ -130,7 +130,7 @@ struct BatchRenameRecoveryTests {
 
             let report = recoverWrites(
                 journal, NativeWriteFileSystem(), logger: RecordingLogger().logger, retry: true,
-                runWriteAlone: { _ in false })
+                runWriteAlone: { _, _ in false })
 
             #expect(report.notices.isEmpty)
             #expect(journal.entries() == [.batchRename(entry)])

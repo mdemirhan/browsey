@@ -96,23 +96,26 @@ final class AppWriteOperations {
             if let menu = undoHistory?.menu() { UndoHistoryMenu.post(menu) }
         }
         // What couldn't be reached at start (its disk wasn't connected, or didn't answer), and the copies it left to
-        // remove, are tried again now and then, while nothing else is being written, until done.
+        // remove, are tried again now and then, while nothing else is being written, until done. Removing a copy gives
+        // way: a write the person asks for stops it and goes ahead, and quitting stops it (`retryStop`) without
+        // waiting; a later try finishes it.
         let coordinator = coordinator
         let runWriteAlone = coordinator.runWriteAloneForRecovery
+        let retryStop = StopSignal()
         retry = RecoveryRetry.start(
             leftoverIds: Set(journal.entries().map(\.id)), told: recovery.notices,
             recover: { entryIds in
                 recoverWrites(
                     journal, fileSystem, logger: recoveryLog, caches: recoveryCaches, entryIds: entryIds,
                     answerWithinMs: recoveryAnswerWithinMs, retry: true, runWriteAlone: runWriteAlone,
-                    lookups: lookups)
+                    lookups: lookups, stop: retryStop)
             },
             remainingIds: { Set(journal.entries().map(\.id)) }, isBusy: { coordinator.isBusy },
             onReport: { report in
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated { AppWriteOperations.current?.showRetryReport(report) }
                 }
-            })
+            }, stop: retryStop)
         Self.current = self
         // The Activity list's Stop for a file operation is its window's Stop.
         ActivityCenter.shared.stopOperation = { [coordinator] operationId, owner in
@@ -268,8 +271,9 @@ final class AppWriteOperations {
         await Self.stopBackgroundWork(coordinator, retry: retry, folderSizes: FolderSizeService.shared.jobs)
     }
 
-    /// What quitting stops, so that nothing keeps the process alive with no window: the recovery retries, the
-    /// running operation (waited for up to 15 s), and the folder measurements.
+    /// What quitting stops, so that nothing keeps the process alive with no window: the recovery retries (a copy
+    /// being removed, not waited for, is left for the next start), the running operation (waited for up to 15 s), and
+    /// the folder measurements.
     static func stopBackgroundWork(
         _ coordinator: WriteCoordinator, retry: RecoveryRetry?, folderSizes: FolderSizeJobs
     ) async {

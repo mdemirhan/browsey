@@ -11,6 +11,9 @@ public protocol WriteServiceFileSystem: AnalysisFileSystem {
     func mkdir(_ path: String) throws
     /// Removes the item at `path`: `force` ignores an item that isn't there; a folder needs `recursive`.
     func rm(_ path: String, recursive: Bool, force: Bool) throws
+    /// `rm`, stopped by `stop` between items: once it is stopped, nothing more is removed, what is left stays, and
+    /// `StopError` is thrown. A file system that can't stop part way looks at `stop` only before it starts.
+    func rm(_ path: String, recursive: Bool, force: Bool, stop: StopSignal?) throws
     /// Removes an empty folder; fails (ENOTEMPTY or EEXIST) when anything is inside, "._name" files included
     /// (see `removeEmptyFolder`).
     func rmdir(_ path: String) throws
@@ -65,6 +68,10 @@ public protocol WriteServiceFileSystem: AnalysisFileSystem {
 
 extension WriteServiceFileSystem {
     public func assertItemsCanLeave(_ folder: String) throws {}
+    public func rm(_ path: String, recursive: Bool, force: Bool, stop: StopSignal?) throws {
+        try stop?.throwIfStopped()
+        try rm(path, recursive: recursive, force: force)
+    }
     public func getAcl(_ path: String) throws -> String? { try NativeFS.getAcl(path) }
     public func extendedAttributes(_ path: String) throws -> [String: Data] {
         try NativeFS.extendedAttributes(path)
@@ -132,6 +139,10 @@ public struct NativeWriteFileSystem: WriteServiceFileSystem {
 
     public func rm(_ path: String, recursive: Bool, force: Bool) throws {
         try NativeRemoval.rm(path, recursive: recursive, force: force)
+    }
+
+    public func rm(_ path: String, recursive: Bool, force: Bool, stop: StopSignal?) throws {
+        try NativeRemoval.rm(path, recursive: recursive, force: force, stop: stop)
     }
 
     public func rmdir(_ path: String) throws {
@@ -246,11 +257,13 @@ struct FlushCalls: Sendable {
 enum NativeRemoval {
     /// `unlockingFolders`, for a folder of the app's own making that is being cleared away: a folder its owner
     /// can't list or change (an archive's read-only folder, extracted) is first made so, as otherwise nothing in
-    /// it could be removed. Never for a delete someone asked for, which stops at such a folder.
+    /// it could be removed. Never for a delete someone asked for, which stops at such a folder. `stop` is looked at
+    /// before each item: once it is stopped, what is left stays and `StopError` is thrown.
     static func rm(
-        _ path: String, recursive: Bool, force: Bool, unlockingFolders: Bool = false,
+        _ path: String, recursive: Bool, force: Bool, unlockingFolders: Bool = false, stop: StopSignal? = nil,
         calls: RemovalCalls = RemovalCalls()
     ) throws {
+        try stop?.throwIfStopped()
         var info = Darwin.stat()
         if lstat(path, &info) != 0 {
             let errnum = errno
@@ -274,7 +287,7 @@ enum NativeRemoval {
                 message: "Path is a directory: rm returned EISDIR (is a directory) \(path)", code: .errno(EISDIR),
                 path: path)
         }
-        try emptyTree(path, mode: unlockingFolders ? info.st_mode : nil, calls)
+        try emptyTree(path, mode: unlockingFolders ? info.st_mode : nil, stop, calls)
         try rmdir(path)
     }
 
@@ -308,14 +321,16 @@ enum NativeRemoval {
     /// One folder is open at a time, however deep the tree (a folder for each level would run out of descriptors
     /// some hundreds of levels down): going into a folder closes the one around it, which is opened again through
     /// ".." once the inner one is empty, and checked to be the folder the removal came from.
-    /// `mode`: the folder's permissions when folders are to be unlocked, nil when not.
-    private static func emptyTree(_ path: String, mode: mode_t?, _ calls: RemovalCalls) throws {
+    /// `mode`: the folder's permissions when folders are to be unlocked, nil when not. `stop` is looked at before
+    /// each item.
+    private static func emptyTree(_ path: String, mode: mode_t?, _ stop: StopSignal?, _ calls: RemovalCalls) throws {
         let top = try openFolder(path, in: AT_FDCWD, path: path, dev: nil, mode: mode, calls)
         var folder = top.descriptor
         defer { close(folder) }
         let dev = top.info.st_dev
         var levels = [Level(path: path, name: path, dev: dev, ino: top.info.st_ino, names: top.names.reversed())]
         while true {
+            try stop?.throwIfStopped()
             let innermost = levels.count - 1
             guard let name = levels[innermost].names.popLast() else {
                 // Nothing is left in it: back to the folder it is in, which it is removed from.

@@ -17,6 +17,8 @@ final class TestFileSystem: WriteServiceFileSystem, @unchecked Sendable {
     var mkdirImpl: ((String) throws -> Void)?
     var rmdirImpl: ((String) throws -> Void)?
     var rmImpl: ((String, Bool, Bool) throws -> Void)?
+    /// `rm(_:recursive:force:stop:)`, the removal that can be stopped part way.
+    var rmStoppingImpl: ((String, StopSignal?) throws -> Void)?
     var copyFileImpl: ((String, String, StopSignal?, (@Sendable (Int64) -> Void)?) throws -> Void)?
     var getFlagsImpl: ((String) throws -> UInt32)?
     var isPackageImpl: ((String) throws -> Bool?)?
@@ -71,6 +73,14 @@ final class TestFileSystem: WriteServiceFileSystem, @unchecked Sendable {
     func rm(_ path: String, recursive: Bool, force: Bool) throws {
         if let rmImpl { return try rmImpl(path, recursive, force) }
         try base.rm(path, recursive: recursive, force: force)
+    }
+    func rm(_ path: String, recursive: Bool, force: Bool, stop: StopSignal?) throws {
+        if let rmStoppingImpl { return try rmStoppingImpl(path, stop) }
+        if let rmImpl {
+            try stop?.throwIfStopped()
+            return try rmImpl(path, recursive, force)
+        }
+        try base.rm(path, recursive: recursive, force: force, stop: stop)
     }
     func rmdir(_ path: String) throws {
         if let rmdirImpl { return try rmdirImpl(path) }

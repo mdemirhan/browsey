@@ -227,10 +227,13 @@ func removeOwnStaging(_ fileSystem: some WriteServiceFileSystem, _ path: String)
 }
 
 /// Removes a hidden copy. A read-only folder inside it can't have its items removed, so folders are opened up
-/// first when that is what stopped it.
-public func removeStagedItem(_ fileSystem: some WriteServiceFileSystem, _ path: String) throws {
+/// first when that is what stopped it. `stop` stops it between items (`StopError`), what is left of the copy staying
+/// where it is.
+public func removeStagedItem(
+    _ fileSystem: some WriteServiceFileSystem, _ path: String, stop: StopSignal? = nil
+) throws {
     do {
-        try fileSystem.rm(path, recursive: true, force: true)
+        try fileSystem.rm(path, recursive: true, force: true, stop: stop)
         return
     } catch {
         let code = errorCode(error)
@@ -238,13 +241,17 @@ public func removeStagedItem(_ fileSystem: some WriteServiceFileSystem, _ path: 
             throw error
         }
     }
-    makeFoldersWritable(fileSystem, path)
-    try fileSystem.rm(path, recursive: true, force: true)
+    try makeFoldersWritable(fileSystem, path, stop)
+    try fileSystem.rm(path, recursive: true, force: true, stop: stop)
 }
 
 /// Opens up a hidden copy so it can be removed: locked items (a copy of a locked item is locked too) are unlocked,
 /// rules against deleting them (a copy of ~/Documents has one) taken off, and read-only folders made writable.
-private func makeFoldersWritable(_ fileSystem: some WriteServiceFileSystem, _ path: String) {
+/// `stop` is looked at before each item.
+private func makeFoldersWritable(
+    _ fileSystem: some WriteServiceFileSystem, _ path: String, _ stop: StopSignal?
+) throws {
+    try stop?.throwIfStopped()
     let flags = (try? fileSystem.getFlags(path)) ?? 0
     if flags & CopyPasteErrors.userLockFlags != 0 {
         try? fileSystem.setFlags(path, flags & ~CopyPasteErrors.userLockFlags)
@@ -253,7 +260,7 @@ private func makeFoldersWritable(_ fileSystem: some WriteServiceFileSystem, _ pa
     guard captureFingerprint(fileSystem, path).kind == .directory else { return }
     try? fileSystem.chmod(path, 0o700)
     for entry in (try? fileSystem.readdir(path)) ?? [] {
-        makeFoldersWritable(fileSystem, NodePath.join(path, entry))
+        try makeFoldersWritable(fileSystem, NodePath.join(path, entry), stop)
     }
 }
 
