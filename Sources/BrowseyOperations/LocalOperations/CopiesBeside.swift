@@ -91,34 +91,15 @@ extension LocalOperations {
         }
         do {
             // A locked file can't be renamed: the lock comes off for the rename and goes back on under the new name.
+            // So does a rule against deleting it (`moveCopyExclusive`).
             let flags = try unlockForMove(fileSystem, hidden)
-            try renameCarryingRule(fileSystem, hidden, destination)
+            try moveCopyExclusive(fileSystem, hidden, destination)
             if let flags {
                 try? fileSystem.setFlags(destination, flags)
             }
         } catch {
             try? removeStagedItem(fileSystem, hidden)
             throw explainMissingFolder(fileSystem, destination, error)
-        }
-    }
-
-    /// `renameExclusive` of a copy that may carry a rule against deleting it (a copy has its source's access rules,
-    /// as a copy of ~/Documents has "deny delete"), which refuses a rename too: refused, the rule comes off for the
-    /// rename and goes back on under the new name. Only a refused rename reads the rules.
-    private static func renameCarryingRule(_ fileSystem: some LocalWriteFileSystem, _ from: String, _ to: String)
-        throws
-    {
-        do {
-            try fileSystem.renameExclusive(from, to)
-            return
-        } catch {
-            let code = errorCode(error)
-            guard code == .errno(EACCES) || code == .errno(EPERM), let rule = try? fileSystem.getAcl(from) else {
-                throw error
-            }
-            try fileSystem.setAcl(from, nil)
-            try fileSystem.renameExclusive(from, to)
-            try? fileSystem.setAcl(to, rule)
         }
     }
 

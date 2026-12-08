@@ -210,8 +210,16 @@ func stageThenPlace(
             }
             oldItemRemoved = true
         }
+        // A copy may carry its source's rule against deleting it, which refuses the rename (`moveCopyExclusive`).
+        func place(_ path: String) throws {
+            if movedByRename {
+                try moveExclusive(fileSystem, temporaryPath, path)
+            } else {
+                try moveCopyExclusive(fileSystem, temporaryPath, path)
+            }
+        }
         do {
-            try moveExclusive(fileSystem, temporaryPath, finalPath)
+            try place(finalPath)
         } catch {
             if !oldItemRemoved || errorCode(error) == .errno(EEXIST) {
                 throw error
@@ -224,7 +232,7 @@ func stageThenPlace(
                     isDirectory: isDirectory,
                     isPackage: isDirectory && isPackageFolder(fileSystem, currentNode.node.sourcePath),
                     caseSensitive: context.caseSensitive))
-            try moveExclusive(fileSystem, temporaryPath, visiblePath)
+            try place(visiblePath)
             restoreAfterMove(fileSystem, visiblePath, stagedMode, stagedFlags)
             applyStagedFolderMetadata(context, currentNode, visiblePath, movedByRename)
             recordPlaced(context, currentNode, visiblePath, movedByRename, source, movedFrom)

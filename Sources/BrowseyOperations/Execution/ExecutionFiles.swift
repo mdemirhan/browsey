@@ -61,9 +61,10 @@ func copyFileContents(
     }
     try writeFileContents(context, sourcePath, partialPath, onProgress)
     do {
-        // A copy of a locked file is locked too, and a locked file can't be renamed.
+        // A copy of a locked file is locked too, and a locked file can't be renamed; nor can one with a rule against
+        // deleting it, which a copy has from its source too (`moveCopyExclusive`).
         let flags = try unlockForMove(fileSystem, partialPath)
-        try moveExclusive(fileSystem, partialPath, targetPath)
+        try moveCopyExclusive(fileSystem, partialPath, targetPath)
         if let flags {
             try? fileSystem.setFlags(targetPath, flags)
         }

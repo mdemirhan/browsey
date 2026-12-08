@@ -25,6 +25,7 @@ final class TestFileSystem: WriteServiceFileSystem, @unchecked Sendable {
     var chmodImpl: ((String, UInt32) throws -> Void)?
     var utimesImpl: ((String, Double, Double) throws -> Void)?
     var trashImpl: ((String) throws -> String?)?
+    var setAclImpl: ((String, String?) throws -> Void)?
 
     init(_ base: any WriteServiceFileSystem = NativeWriteFileSystem()) {
         self.base = base
@@ -55,7 +56,10 @@ final class TestFileSystem: WriteServiceFileSystem, @unchecked Sendable {
     func copyMetadataToRunInPlace(_ source: String, _ destination: String) throws {
         try base.copyMetadataToRunInPlace(source, destination)
     }
-    func setAcl(_ path: String, _ acl: String?) throws { try base.setAcl(path, acl) }
+    func setAcl(_ path: String, _ acl: String?) throws {
+        if let setAclImpl { return try setAclImpl(path, acl) }
+        try base.setAcl(path, acl)
+    }
     func trash(_ path: String) throws -> String? {
         if let trashImpl { return try trashImpl(path) }
         return try base.trash(path)

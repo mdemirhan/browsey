@@ -536,3 +536,28 @@ func explainMissingFolder(_ fileSystem: some IdentityFileSystem, _ targetPath: S
 func moveExclusive(_ fileSystem: some WriteServiceFileSystem, _ from: String, _ to: String) throws {
     try fileSystem.renameExclusive(from, to)
 }
+
+/// `moveExclusive` of a copy put in place: a copy has its source's access rules, and a rule against deleting it
+/// ("everyone deny delete", which anyone can put on a file) refuses a rename too. Refused, a rule that denies comes
+/// off for the rename and goes back on under the new name, or back on the copy if the rename is refused again; the
+/// rename's refusal is what is said. Only a refused rename reads the rules. Never for an item moved by a rename: its
+/// rule is its owner's, and refuses the move, as in Finder.
+func moveCopyExclusive(_ fileSystem: some WriteServiceFileSystem, _ from: String, _ to: String) throws {
+    do {
+        try fileSystem.renameExclusive(from, to)
+        return
+    } catch {
+        let code = errorCode(error)
+        guard code == .errno(EACCES) || code == .errno(EPERM),
+            let rule = (try? fileSystem.getAcl(from)) ?? nil, rule.contains(":deny:"),
+            (try? fileSystem.setAcl(from, nil)) != nil
+        else { throw error }
+        do {
+            try fileSystem.renameExclusive(from, to)
+        } catch {
+            try? fileSystem.setAcl(from, rule)
+            throw error
+        }
+        try? fileSystem.setAcl(to, rule)
+    }
+}

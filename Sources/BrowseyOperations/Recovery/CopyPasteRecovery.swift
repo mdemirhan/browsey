@@ -408,7 +408,7 @@ private func recoverEntry(
     // worth keeping. A folder put in place here goes without its own tags and dates, which it would have had once
     // named (see metadataLaterFor).
     if entry.staged && !finalTaken {
-        try moveUnlocked(fileSystem, entry.stagingPath, entry.finalPath)
+        try moveUnlocked(fileSystem, entry.stagingPath, entry.finalPath, aCopy: true)
         return .finished(path: entry.finalPath)
     }
     // Only a copy to take away: left at start, removed otherwise by `removeLeftCopy`, in a write alone of its own.
@@ -458,8 +458,11 @@ func folderIsGoneForGood(
 }
 
 /// A copy of a locked item is locked, and a locked item can't be renamed: unlocked for the move and locked again
-/// after.
-private func moveUnlocked(_ fileSystem: some WriteServiceFileSystem, _ from: String, _ to: String) throws {
+/// after. `aCopy`: the item is a copy, whose rule against deleting it, from its source, comes off for the move too
+/// (`moveCopyExclusive`); a moved item's rule is its owner's.
+private func moveUnlocked(
+    _ fileSystem: some WriteServiceFileSystem, _ from: String, _ to: String, aCopy: Bool = false
+) throws {
     let flags = try unlockForMove(fileSystem, from)
     // A read-only folder is opened for the move, as the paste opens it (a disk may refuse to rename it otherwise).
     let mode: UInt32?
@@ -470,7 +473,11 @@ private func moveUnlocked(_ fileSystem: some WriteServiceFileSystem, _ from: Str
         throw error
     }
     do {
-        try moveExclusive(fileSystem, from, to)
+        if aCopy {
+            try moveCopyExclusive(fileSystem, from, to)
+        } else {
+            try moveExclusive(fileSystem, from, to)
+        }
     } catch {
         restoreAfterMove(fileSystem, from, mode, flags)
         throw error
