@@ -43,8 +43,46 @@
     <div class="page-body">
       <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li class="current"><a href="whats-new.html" aria-current="page">What's New</a><ul class="toc"><li><a href="#browsey-3">Browsey 3</a></li><li><a href="#file-trail-2">File Trail 2</a></li><li><a href="#file-trail-1">File Trail 1</a></li><li><a href="#before-1-0">Before 1.0</a></li></ul></li></ul></nav>
       <article class="prose">
-        <section class="series"><h2 id="browsey-3">Browsey 3</h2><div class="series-overview"><p>Browsey 3 is File Trail under a new name, and the start of its next chapter. 3.0 brought a guide to every part of the app on the web, the Viewer as a view of its own, and the tools for choosing the best of a shoot: ratings from other apps, Compare, focus checks and RAWs shown with their saved edits.</p>
-</div><section class="release"><h3 id="v3.0.0">Browsey 3.0.0 <span class="release-day">December 7, 2026</span></h3><p><strong>Browsey: File &amp; Photo Browser for Mac. See everything. Find anything.</strong> Fast and native, free and open source, with no account and no tracking.</p>
+        <section class="series"><h2 id="browsey-3">Browsey 3</h2><div class="series-overview"><p>Browsey 3 is File Trail under a new name, and the start of its next chapter. 3.0 brought a guide to every part of the app on the web, the Viewer as a view of its own, and the tools for choosing the best of a shoot: ratings from other apps, Compare, focus checks and RAWs shown with their saved edits. 3.1 lets files go back and forth between Browsey and Finder by copy and paste, and shows HTML, SVG, CSV and JSON files in a Preview, as it does Markdown.</p>
+</div><section class="release"><h3 id="v3.1.0">Browsey 3.1.0 <span class="release-day">December 9, 2026</span></h3><p><em>New to Browsey? <a href="whats-new.html#v3.0.0">3.0's notes</a> show everything it does.</em></p>
+<p>This release lets files go back and forth between Browsey and Finder, shows HTML, SVG, CSV and JSON files as pages, pictures, tables and trees, lets the Viewer's filmstrip run down the side, and brings many fixes and small improvements.</p>
+<h4 id="v3.1.0-files-and-folders">Files and folders</h4>
+<ul>
+<li><strong>Copy and paste files between Browsey and other apps.</strong> Files you copy or cut in Browsey now paste in Finder, Mail, Messages and Save dialogs, and files you copy in Finder paste in Browsey, where ⌥⌘V moves them, as in Finder. Finder can't cut files, so files cut in Browsey paste there as copies. Copying text or a picture in between leaves your files on Browsey's clipboard. <a href="copy-and-move.html#with-other-apps">More on Finder and other apps →</a></li>
+<li><strong>Drop onto an alias or a link of a folder.</strong> Files dropped on an alias or a symbolic link of a folder go into the folder it leads to, so you can drag an app onto the Applications link beside it on a disk image, as in Finder.</li>
+<li><strong>Make symbolic links.</strong> File ▸ Make Symbolic Link, under Make Alias, makes a symbolic link beside each selected item, for the Terminal, scripts and git, which don't follow aliases. A symbolic link's icon now has a small chain where an alias has its arrow, so you can tell the two apart.</li>
+<li><strong>Type a path from where you are.</strong> Double-click the path bar and the folders inside the one shown are listed straight away. One Backspace lists the folders beside it.</li>
+<li><strong>Convert Images is much faster</strong> with many pictures, as it now converts several at once. A RAW turned in Lightroom or Bridge comes out turned, and Remove location now takes the location out wherever the file keeps it. <a href="renaming.html#convert-images">Convert images →</a></li>
+<li><strong>Stop a disk image that won't open.</strong> A disk image being opened shows in the Activity list, and Stop ends it, so an image on a share that stopped answering no longer stays stuck until you quit.</li>
+</ul>
+<h4 id="v3.1.0-the-viewer">The Viewer</h4>
+<ul>
+<li>
+<p><strong>Preview HTML, SVG, CSV and JSON.</strong> These files now open as their Preview, as Markdown does, with Source a click away. An HTML page shows as a browser draws it, without running its scripts or fetching anything from the web. An SVG drawing fits the pane and zooms like a picture. A CSV file is a table whose rows copy straight into a spreadsheet, and JSON is a tree in the file's own order that points to the line of any mistake. The next file opens in Source or Preview, whichever you chose last. <a href="reading.html#html-svg-csv-and-json">HTML, SVG, CSV and JSON →</a></p>
+</li>
+<li>
+<p><strong>Run the filmstrip down the right side.</strong> The filmstrip can now run down the Viewer's right side instead of along the bottom, so the photo keeps the window's whole height. Choose On Right under Filmstrip in the status bar's view options, or Filmstrip on Right in the Viewer's ⋯ menu, and drag its edge to make its pictures bigger. Each pane keeps its own. <a href="views.html#filmstrip">The filmstrip →</a></p>
+<p><img src="img/filmstrip-right.webp" alt="A tall photo in the Viewer, the filmstrip down its right side" /></p>
+</li>
+<li>
+<p><strong>The Viewer stays with its folder.</strong> Going to another folder, or opening one in a new tab or window, now shows it in the view you had before the Viewer, or in the folder's own saved view. To keep the Viewer open from folder to folder, as 3.0 did, turn off Settings → General ▸ Close the Viewer when opening another folder.</p>
+</li>
+<li>
+<p><strong>Editing text keeps your place.</strong> In Edit, Return keeps the line's indent and carries a list on, bullets, numbers and checkboxes alike, and Return on an empty item ends the list. Tab and ⇧Tab indent and outdent the selected lines. <a href="reading.html#code-and-text">Code and text →</a></p>
+</li>
+<li>
+<p><strong>A quieter Viewer.</strong> The arrow keys stop at the first and last picture without a beep. When Zoom to Next Face or Subject or Zoom to Focus Point has nothing to zoom to, a notification says why, such as &quot;No faces or subjects found&quot;. Mute a movie and the next ones play muted too.</p>
+</li>
+</ul>
+<h4 id="v3.1.0-also">Also</h4>
+<ul>
+<li><strong>⌘E ejects, as in Finder.</strong> Edit in Text Editor is now ⇧⌘E. Keys you set yourself in Settings → Shortcuts stay as you set them.</li>
+<li><strong>File and View menus that fit a laptop's screen.</strong> A few items moved into submenus: File ▸ Open In has the ways to open an item in the Viewer, a new tab, a new window or the other pane, Save as Template is now under File ▸ New File, and View ▸ Panes has Duplicate Pane, Swap Panes, Close Other Pane and Make Panes Equal Width. Their keys are unchanged.</li>
+<li><strong>Hear about new versions once.</strong> The first launch of a new version, like this one, says what's new in it, with a link to its notes. Browsey still makes no network connections: it only compares its version with the one you ran before.</li>
+<li><strong>Many fixes and small improvements</strong> throughout the app, in copying and moving, the Viewer, previews, and Markdown and text files. Error messages now say plainly what went wrong, and the app's wording is clearer throughout.</li>
+</ul>
+</section>
+<section class="release"><h3 id="v3.0.0">Browsey 3.0.0 <span class="release-day">December 7, 2026</span></h3><p><strong>Browsey: File &amp; Photo Browser for Mac. See everything. Find anything.</strong> Fast and native, free and open source, with no account and no tracking.</p>
 <p><strong>File Trail is now Browsey, and 3.0 is its biggest release yet:</strong> a new Viewer, ratings from Lightroom and Capture One, focus checks, RAWs shown with your edits, Live Text, and a guide to every part of the app.</p>
 <p><img src="img/picture-viewer.webp" alt="Browsey's Viewer showing a photo large over a filmstrip of its folder" /></p>
 <p><em>Coming from File Trail? macOS will ask again for access to your folders, and your settings start fresh. Once you're set up, File Trail can go to the Trash.</em></p>
@@ -134,14 +172,14 @@
 </ul>
 </section></section>
 <section class="series"><h2 id="file-trail-2">File Trail 2</h2><div class="series-overview"><p>File Trail 2 is about speed and photos. Undo reaches folder merges and tags (2.0). Big folders scroll smoothly and open again in a blink (2.1). Preview Grid and Preview Rows show your pictures large, and the viewer gained the tools for choosing among them: zoom, the histogram, side-by-side compare and RAW files (2.2). The folder tree stays short and quick however deep your folders go (2.3).</p>
-</div><section class="release"><h3 id="v2.3.1">File Trail 2.3.1 <span class="release-day">December 3, 2026</span></h3><p>This release lets you find a folder in the folder tree by typing, and makes large folder trees quicker to move around in.</p>
+</div><details class="release"><summary><h3 id="v2.3.1">File Trail 2.3.1 <span class="release-day">December 3, 2026</span></h3></summary><p>This release lets you find a folder in the folder tree by typing, and makes large folder trees quicker to move around in.</p>
 <ul>
 <li><strong>Type to find a folder in the tree.</strong> With the folder tree selected, start typing a name and the tree shows only the folders that match, as the file list does. Use the arrow keys to move through them, Return to go to one, and → to go there and open it. Esc puts the tree back as it was.</li>
 <li><strong>Large folder trees are quicker.</strong> In a folder with thousands of subfolders, moving through the tree with the arrow keys is several times faster, and it no longer slows down the further you go.</li>
 <li><strong>Rows stay put while you use the keyboard.</strong> The tree now waits until you're done before it closes up or shortens anything when you move with the keys, just as it already did when you click.</li>
 <li><strong>The viewer keeps up with a file renamed by another app.</strong> If another app renamed a file you were viewing just as it changed, the viewer could say the file was no longer there; it now follows it to its new name. Anything you typed at that moment is kept too.</li>
 </ul>
-</section>
+</details>
 <details class="release"><summary><h3 id="v2.3.0">File Trail 2.3.0 <span class="release-day">December 2, 2026</span></h3></summary><p>This release adds new ways to keep the folder tree short and easy to read, makes sure sidecar files never get left behind, and fixes a number of small problems in the photo views and the viewer.</p>
 <h4 id="v2.3.0-the-folder-tree">The folder tree</h4>
 <ul>
@@ -941,7 +979,7 @@
 
   <footer class="site-footer">
     <div class="footer-inner">
-      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple Silicon. Free and open source under the MIT License.</p>
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple silicon. Free and open source under the MIT License.</p>
       <ul>
         <li><a href="https://github.com/mdemirhan/browsey/releases/latest">Download</a></li>
         <li><a href="https://github.com/mdemirhan/browsey">Source on GitHub</a></li>
