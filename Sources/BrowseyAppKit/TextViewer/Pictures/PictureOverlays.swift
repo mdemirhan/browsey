@@ -115,6 +115,7 @@ final class PictureInfoView: NSView {
         addSubview(facts)
         addSubview(tagsPanel)
         tagsPanel.addSubview(dots)
+        tagsPanel.isHidden = true
         for line in lines.dropFirst() { line.textColor = .secondaryLabelColor }
     }
 
@@ -125,6 +126,20 @@ final class PictureInfoView: NSView {
 
     /// The lines shown at the left, for a test.
     var shownLines: [String] { lines.filter { !$0.isHidden }.map(\.stringValue) }
+
+    /// Where the tags panel is drawn in this view while both this view and the tags show; nil otherwise.
+    var tagsFrame: NSRect? {
+        guard !isHidden, !tagsPanel.isHidden else { return nil }
+        layoutSubtreeIfNeeded()
+        return tagsPanel.frame.isEmpty ? nil : tagsPanel.frame
+    }
+
+    /// Where the facts panel is drawn in this view while it shows; nil otherwise.
+    var factsFrame: NSRect? {
+        guard !isHidden, !facts.isHidden else { return nil }
+        layoutSubtreeIfNeeded()
+        return facts.frame.isEmpty ? nil : facts.frame
+    }
 
     /// Shows `name` with its stars and what `facts` says, and the tags.
     func show(
@@ -153,6 +168,7 @@ final class PictureInfoView: NSView {
         tagNames.stringValue = names.joined(separator: ", ")
         tagsPanel.isHidden = tags.isEmpty && names.isEmpty
         needsLayout = true
+        superview?.needsLayout = true
     }
 
     override func layout() {
@@ -349,5 +365,121 @@ private final class ScoreBar: NSView {
         let color: NSColor = score >= 60 ? .systemGreen : score >= 35 ? .systemYellow : .systemOrange
         color.setFill()
         NSBezierPath(roundedRect: filled, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
+    }
+}
+
+/// A brief floating notice over a picture's bottom right — e.g. "Subject 1 of 2 · no faces" when ⇧Z lands on a
+/// subject for want of a face: the same dark HUD material as the other overlays, shown for a short while and then
+/// faded out, the pointer going through to the picture.
+final class PictureNoticeView: PictureHUD {
+    static let defaultHold: TimeInterval = 2.5
+    static let height: CGFloat = 29
+    private static let horizontalPadding: CGFloat = 12
+    private static let fadeInDuration: CFTimeInterval = 0.15
+    private static let fadeOutDuration: TimeInterval = 0.25
+
+    private lazy var text = label(12, .medium)
+    /// How long the notice stays before fading out, and how its timer is scheduled (tests give their own).
+    var hold: TimeInterval = defaultHold
+    var schedule: (_ delay: TimeInterval, _ work: @escaping @MainActor () -> Void) -> ToastCenter.Cancel = {
+        delay, work in
+        let item = DispatchWorkItem { MainActor.assumeIsolated { work() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: item)
+        return ToastCenter.Cancel { item.cancel() }
+    }
+
+    private var timer: ToastCenter.Cancel?
+    private var generation = 0
+
+    /// The words shown while visible; empty while hidden.
+    var stringValue: String { isHidden ? "" : text.stringValue }
+
+    override init(frame: NSRect) {
+        super.init(frame: frame)
+        setAccessibilityIdentifier("textViewer.pictureNotice")
+        setAccessibilityElement(true)
+        setAccessibilityRole(.staticText)
+        isHidden = true
+    }
+
+    required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    isolated deinit { timer?.cancel() }
+
+    /// The size it wants for its words now.
+    var wantedSize: NSSize {
+        NSSize(width: ceil(text.intrinsicContentSize.width) + 2 * Self.horizontalPadding, height: Self.height)
+    }
+
+    /// Shows `message` and restarts its hold timer; fades in when arriving from hidden (unless motion is reduced).
+    func show(_ message: String) {
+        let wasHidden = isHidden
+        generation += 1
+        let gen = generation
+        timer?.cancel()
+        timer = nil
+        layer?.removeAllAnimations()
+        alphaValue = 1
+        text.stringValue = message
+        setAccessibilityLabel(message)
+        isHidden = false
+        needsLayout = true
+        if wasHidden, window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion, let layer {
+            let fade = CABasicAnimation(keyPath: "opacity")
+            fade.fromValue = 0
+            fade.toValue = 1
+            fade.duration = Self.fadeInDuration
+            fade.timingFunction = CAMediaTimingFunction(name: .easeOut)
+            layer.add(fade, forKey: "picture-notice-fade-in")
+        }
+        timer = schedule(hold) { [weak self] in
+            guard let self, self.generation == gen else { return }
+            self.timer = nil
+            self.fadeOut(generation: gen)
+        }
+    }
+
+    /// Hides the notice at once and cancels any pending fade.
+    func hide() {
+        generation += 1
+        timer?.cancel()
+        timer = nil
+        layer?.removeAllAnimations()
+        alphaValue = 1
+        isHidden = true
+    }
+
+    private func fadeOut(generation gen: Int) {
+        guard !isHidden, generation == gen else { return }
+        guard window?.isVisible == true, !NSWorkspace.shared.accessibilityDisplayShouldReduceMotion else {
+            alphaValue = 1
+            isHidden = true
+            return
+        }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = Self.fadeOutDuration
+            context.timingFunction = CAMediaTimingFunction(name: .easeIn)
+            animator().alphaValue = 0
+        } completionHandler: { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, self.generation == gen else { return }
+                self.isHidden = true
+                self.alphaValue = 1
+            }
+        }
+    }
+
+    override func viewWillMove(toWindow newWindow: NSWindow?) {
+        super.viewWillMove(toWindow: newWindow)
+        if window != nil, newWindow == nil {
+            timer?.cancel()
+            timer = nil
+        }
+    }
+
+    override func layout() {
+        super.layout()
+        text.frame = NSRect(
+            x: Self.horizontalPadding, y: 6, width: max(0, bounds.width - 2 * Self.horizontalPadding), height: 17)
     }
 }

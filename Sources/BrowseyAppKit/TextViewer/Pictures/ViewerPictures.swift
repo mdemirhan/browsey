@@ -735,7 +735,7 @@ final class ViewerPictures {
         syncing = true
         if showsSeveral { guide.rendersRaw() }
         view.show(place: (scale, spot.map { view.rotation.shown($0.target) } ?? view.place.middle))
-        guide.subjectShown = spot?.subject
+        guide.showSubject(spot?.subject)
         for (slot, spots) in zip(shown.dropFirst(), found.dropFirst()) {
             let imageView = slot.imageView
             if imageView.rotation != view.rotation { imageView.rotation = view.rotation }
@@ -744,7 +744,7 @@ final class ViewerPictures {
             let middle = own.map { imageView.rotation.shown($0.target) } ?? view.place.middle
             if showsSeveral { slot.rendersRaw() }
             imageView.show(place: (scale, middle))
-            slot.subjectShown = own?.subject
+            slot.showSubject(own?.subject)
         }
         syncing = false
         // A picture drawn while the spots were looked for, which opened fitted as the guide was: to its spot too.
@@ -775,7 +775,7 @@ final class ViewerPictures {
             self.syncing = true
             if self.showsSeveral { slot.rendersRaw() }
             view.show(place: (guide.imageView.scale, view.rotation.shown(own.target)))
-            slot.subjectShown = own.subject
+            slot.showSubject(own.subject)
             self.syncing = false
             self.onChange()
         }

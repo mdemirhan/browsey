@@ -136,6 +136,122 @@ struct PicturePanelTests {
             PictureScoresView.spoken(PictureScores(sharpness: 20, quality: nil, faces: []), isSharper: false)
                 == "Scores, Sharpness 20, Blurry, No faces")
     }
+
+    // The brief bottom-right notice sits clear of Info over Picture's tags and facts (and of the top-right histogram in
+    // a short panel), returning to the corner once the tags or info go.
+    @Test func theNoticeKeepsClearOfTagsFactsAndHistogram() throws {
+        let panel = PicturePanel(frame: NSRect(x: 0, y: 0, width: 900, height: 600))
+        panel.notice.schedule = { _, _ in ToastCenter.Cancel {} }
+        panel.showNotice("Subject 1 of 2 · no faces")
+        panel.layoutSubtreeIfNeeded()
+        #expect(panel.notice.frame.maxX == panel.bounds.maxX - PicturePanel.margin)
+        #expect(panel.notice.frame.maxY == panel.bounds.maxY - PicturePanel.margin)
+
+        // Info over Picture with tags at the bottom right: the notice stacks above the tags panel.
+        let cameraFacts = PictureFacts(
+            make: "Sony", model: "ILCE-1", lens: "FE 70-200mm", exposureTime: 0.001, fNumber: 2.8, iso: 400)
+        panel.info.show(
+            name: "2021_09_05_155347_1.ARW", facts: cameraFacts, tags: [.green], tagNames: ["Green"])
+        panel.info.isHidden = false
+        panel.layoutSubtreeIfNeeded()
+        let tags = try #require(panel.info.tagsFrame)
+        let facts = try #require(panel.info.factsFrame)
+        #expect(!panel.notice.frame.intersects(tags))
+        #expect(!panel.notice.frame.intersects(facts))
+        #expect(panel.notice.frame.maxY == tags.minY - 8)
+        #expect(panel.notice.frame.maxX == panel.bounds.maxX - PicturePanel.margin)
+
+        // Narrow Compare half with no tags: the notice sits above facts where they would collide horizontally.
+        panel.frame.size.width = 340
+        panel.info.show(name: "2021_09_05_155347_1.ARW", facts: cameraFacts, tags: [], tagNames: [])
+        panel.layoutSubtreeIfNeeded()
+        let narrowFacts = try #require(panel.info.factsFrame)
+        #expect(!panel.notice.frame.intersects(narrowFacts))
+        #expect(panel.notice.frame.maxY == narrowFacts.minY - 8)
+
+        // Short wide panel with both histogram and tags: stacking above tags would hit the histogram, so the notice
+        // sits beside the tags on the bottom row, clear of both the histogram and facts.
+        panel.frame.size = NSSize(width: 900, height: 196)
+        panel.histogram.isHidden = false
+        panel.info.show(
+            name: "1.ARW", facts: PictureFacts(make: "Sony", model: "ILCE-1"), tags: [.green], tagNames: ["Green"])
+        panel.layoutSubtreeIfNeeded()
+        let shortTags = try #require(panel.info.tagsFrame)
+        let shortFacts = try #require(panel.info.factsFrame)
+        #expect(!panel.notice.frame.intersects(panel.histogram.frame))
+        #expect(!panel.notice.frame.intersects(shortTags))
+        #expect(!panel.notice.frame.intersects(shortFacts))
+        #expect(panel.notice.frame.maxX == shortTags.minX - 8)
+
+        // With Info hidden again, the notice returns to the bottom-right corner.
+        panel.frame.size = NSSize(width: 900, height: 600)
+        panel.info.isHidden = true
+        panel.needsLayout = true
+        panel.layoutSubtreeIfNeeded()
+        #expect(panel.notice.frame.maxX == panel.bounds.maxX - PicturePanel.margin)
+        #expect(panel.notice.frame.maxY == panel.bounds.maxY - PicturePanel.margin)
+    }
+
+    // Among several shown, the notice sits at the picture's foot, above any caption band and Scores line, and clear of
+    // bottom-left stars when Scores is off.
+    @Test func theNoticeAmongSeveralKeepsClearOfCaptionScoresAndStars() throws {
+        let panel = PicturePanel(frame: NSRect(x: 0, y: 0, width: 420, height: 320))
+        panel.notice.schedule = { _, _ in ToastCenter.Cancel {} }
+        panel.overlay.isHidden = false
+        try draw(in: panel)
+        panel.showNotice("Subject 1 of 2 · no faces")
+        func laidOut() {
+            panel.layoutSubtreeIfNeeded()
+            panel.pictureMoved()
+        }
+        panel.overlay.look = PlaceOverlay.Look(
+            captions: .details, captionPlace: .over, name: "a.jpg", details: "1/250 s")
+        laidOut()
+        let drawn = panel.convert(panel.imageView.pictureFrame, from: panel.imageView)
+        #expect(panel.notice.frame.maxY <= drawn.maxY - panel.overlay.footBand - 8)
+
+        panel.scores.show(scores, isLine: true, isSharper: false)
+        panel.scores.isHidden = false
+        laidOut()
+        #expect(!panel.notice.frame.intersects(panel.scores.frame))
+        #expect(panel.notice.frame.maxY == panel.scores.frame.minY - 8)
+
+        panel.scores.isHidden = true
+        panel.overlay.look = PlaceOverlay.Look(
+            captions: .name, captionPlace: .under, name: "a.jpg", rating: .stars(4))
+        laidOut()
+        #expect(panel.notice.frame.minX >= drawn.minX + panel.overlay.footStarsWidth)
+    }
+
+    // Showing the notice again cancels the earlier timer and restarts its hold; firing the latest hides it.
+    @Test func theNoticeTimerResetsOnReshowAndCancelsOnHide() {
+        let notice = PictureNoticeView()
+        var pending: [(cancelled: Bool, work: @MainActor () -> Void)] = []
+        notice.schedule = { _, work in
+            let index = pending.count
+            pending.append((false, work))
+            return ToastCenter.Cancel { pending[index].cancelled = true }
+        }
+        notice.show("Subject 1 of 2 · no faces")
+        #expect(!notice.isHidden && notice.stringValue == "Subject 1 of 2 · no faces")
+        #expect(pending.count == 1)
+
+        notice.show("Subject 2 of 2 · no faces")
+        #expect(pending[0].cancelled && pending.count == 2)
+        // Stale timer firing does nothing.
+        pending[0].work()
+        #expect(!notice.isHidden && notice.stringValue == "Subject 2 of 2 · no faces")
+
+        // Latest timer hides it.
+        pending[1].work()
+        #expect(notice.isHidden && notice.stringValue.isEmpty)
+
+        // Explicit hide cancels its pending timer.
+        notice.show("Subject 1 of 1 · no faces")
+        #expect(pending.count == 3 && !pending[2].cancelled)
+        notice.hide()
+        #expect(notice.isHidden && pending[2].cancelled)
+    }
 }
 
 /// Scores worked out by Vision and Core Image on the Mac, on pictures made here with no face.

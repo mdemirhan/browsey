@@ -828,7 +828,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Core Image looks for closed eyes only where Vision found a face.
     What was found of a picture stays with it through a read again that changes nothing of it (its sidecar's stars), and goes with its file from one side of Compare to the other at Make Select and Swap, so neither works it out again.
     How many are scored at once and what it costs are in [the previews' pipeline](../records/previews-pipeline.md).
-  - **⇧Z on a picture with no face** goes round its subjects as Vision's attention saliency finds them, the largest first, each outlined with a dashed line while the picture stays zoomed in, the status bar saying "Subject 1 of 2 · no faces";
+  - **⇧Z on a picture with no face** goes round its subjects as Vision's attention saliency finds them, the largest first, briefly showing a floating HUD at the picture's bottom right (clear of Info over Picture's tags and facts, the top-right overlays, and Scores' line among several shown) and saying "Subject 1 of 2 · no faces" in the status bar while the picture stays zoomed in, with no box drawn over the picture;
     the commands are Zoom to Next Face or Subject and Zoom to Previous Face or Subject.
     Subjects are looked for only when ⇧Z finds no face, and kept with the file.
 - **Live Text is T: the text in the picture shown is found on the Mac, to select and copy, its dates, addresses, numbers and links to click** ([plans/live-text.md](../plans/live-text.md)): VisionKit's own overlay, the one Preview and Photos use, over the picture shown alone in the Viewer view, however it came.

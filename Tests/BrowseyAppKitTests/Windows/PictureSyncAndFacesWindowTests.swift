@@ -352,8 +352,9 @@ extension ExplorerWindowlessTests {
             #expect(slot.imageView.fit != .none && viewer.pictures.faceRank == nil)
         }
 
-        // ⇧Z on a picture with no face goes to its subjects, the largest first, round, as it goes round faces, each
-        // outlined while the picture stays zoomed in, the status bar saying which; fitted again, the outline goes.
+        // ⇧Z on a picture with no face goes to its subjects, the largest first, round, as it goes round faces, with no
+        // outline drawn over the picture: a brief bottom-right notice and the status bar say which; fitted again, both
+        // clear.
         @Test func withNoFaceZoomToNextFaceGoesToTheSubjects() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -363,6 +364,11 @@ extension ExplorerWindowlessTests {
             }
             let viewer = try open(real(harness, "1.jpg"), in: tab)
             let slot = viewer.pictures.main
+            var fireNoticeTimer: (@MainActor () -> Void)?
+            slot.panel.notice.schedule = { _, work in
+                fireNoticeTimer = work
+                return ToastCenter.Cancel {}
+            }
             #expect(await waitUntil { slot.drawn != nil })
             slot.takeFaces([])
             let large = CGRect(x: 0.5, y: 0.4, width: 0.3, height: 0.3)
@@ -370,7 +376,8 @@ extension ExplorerWindowlessTests {
             slot.takeSubjects([large, small])
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { viewer.pictures.faceRank == 0 && slot.imageView.fit == .none })
-            #expect(slot.subjectShown == large && slot.panel.marks.subject == large)
+            #expect(slot.subjectShown == large && !slot.panel.marks.hasMarks)
+            #expect(!slot.panel.notice.isHidden && slot.panel.notice.stringValue == "Subject 1 of 2 · no faces")
             #expect(viewer.pictures.walkNote == "Subject 1 of 2 · no faces")
             // ⇧A on a picture with no focus point says so and leaves the walk through the subjects as it was.
             slot.takeFocusAreas([])
@@ -382,16 +389,27 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.lastStatus?.contains("Subject 1 of 2 · no faces") == true })
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { viewer.pictures.faceRank == 1 && slot.subjectShown == small })
+            #expect(slot.panel.notice.stringValue == "Subject 2 of 2 · no faces")
             try press("Z", 6, [.shift, .option], in: tab)
             #expect(await waitUntil { viewer.pictures.faceRank == 0 && slot.subjectShown == large })
+            #expect(slot.panel.notice.stringValue == "Subject 1 of 2 · no faces")
+            // After its hold ends, the floating notice hides while the status bar note stays until fitted.
+            fireNoticeTimer?()
+            #expect(slot.panel.notice.isHidden)
+            #expect(viewer.pictures.walkNote == "Subject 1 of 2 · no faces")
+            // Pressing ⇧Z again on a single-subject picture brings the floating notice back.
+            slot.takeSubjects([large])
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { !slot.panel.notice.isHidden })
+            #expect(slot.panel.notice.stringValue == "Subject 1 of 1 · no faces")
             try press("z", 6, in: tab)
-            #expect(slot.imageView.fit != .none && slot.subjectShown == nil && slot.panel.marks.subject == nil)
+            #expect(slot.imageView.fit != .none && slot.subjectShown == nil && slot.panel.notice.isHidden)
             #expect(viewer.pictures.walkNote == nil)
             // A picture with faces walks them, never its subjects.
             slot.takeFaces([PictureFace(box: CGRect(x: 0.2, y: 0.2, width: 0.1, height: 0.1))])
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { viewer.pictures.faceRank == 0 && slot.imageView.fit == .none })
-            #expect(slot.subjectShown == nil && viewer.pictures.walkNote == nil)
+            #expect(slot.subjectShown == nil && slot.panel.notice.isHidden && viewer.pictures.walkNote == nil)
         }
 
         // ⇧Z goes round the faces at the zoom the picture has, ⌥⇧Z the other way; a picture fitted takes the zoom last

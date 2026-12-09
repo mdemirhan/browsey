@@ -19,6 +19,8 @@ final class PicturePanel: NSView {
     let caption = PictureCaption()
     /// The caption, stars, ring and ✕ of a picture shown with other items, shown only then.
     let overlay = PlaceOverlay()
+    /// A brief floating notice at the bottom right (e.g. "Subject 1 of 2 · no faces" on ⇧Z).
+    let notice = PictureNoticeView()
     /// Shown with other items, the room a caption below takes under the picture.
     var captionBelow: CGFloat = 0 {
         didSet { if captionBelow != oldValue { needsLayout = true } }
@@ -36,7 +38,9 @@ final class PicturePanel: NSView {
 
     override init(frame: NSRect) {
         super.init(frame: frame)
-        for view in [imageView, marks, text, area, info, histogram, scores, navigator, caption, overlay] as [NSView] {
+        for view in [imageView, marks, text, area, info, histogram, scores, navigator, caption, overlay, notice]
+            as [NSView]
+        {
             addSubview(view)
         }
         marks.picture = imageView
@@ -85,18 +89,23 @@ final class PicturePanel: NSView {
         placeHistogram()
     }
 
-    /// The picture moved, zoomed, turned or was laid out: its marks follow it, and the line of scores at its foot.
+    /// The picture moved, zoomed, turned or was laid out: its marks follow it, and the foot overlays among several.
     func pictureMoved() {
         marks.pictureMoved()
         text.pictureMoved()
         area.pictureMoved()
-        if scores.isLine { placeScores() }
+        if scores.isLine {
+            placeScores()
+        } else if !overlay.isHidden {
+            placeNotice()
+        }
     }
 
     /// The scores: as a panel at the top right, under the histogram where it shows, under Compare's caption and the
     /// navigator where the panel is too narrow beside them; as one line at the right of the picture's foot as it is
     /// drawn, among several shown.
     func placeScores() {
+        defer { placeNotice() }
         guard !scores.isHidden else { return }
         let size = scores.wantedSize
         let margin = Self.margin
@@ -123,6 +132,69 @@ final class PicturePanel: NSView {
             frame = NSRect(x: left, y: top, width: size.width, height: size.height)
         }
         if scores.frame != frame { scores.frame = frame }
+    }
+
+    /// Shows a brief floating notice at the panel's bottom right, clear of the other overlays.
+    func showNotice(_ message: String) {
+        notice.show(message)
+        placeNotice()
+    }
+
+    /// Hides the brief floating notice at once.
+    func hideNotice() {
+        notice.hide()
+    }
+
+    /// Places the brief floating notice at the bottom right: clear of Info over Picture's tags and facts (and of the
+    /// top-right histogram/scores in a short panel) when alone or in Compare; over the picture's foot, above any
+    /// caption band and Scores line, and clear of bottom-left stars among several shown.
+    func placeNotice() {
+        guard !notice.isHidden else { return }
+        let size = notice.wantedSize
+        let margin = Self.margin
+        let frame: NSRect
+        if !overlay.isHidden {
+            let drawn = convert(imageView.pictureFrame, from: imageView)
+            guard !drawn.isEmpty else {
+                notice.frame = .zero
+                return
+            }
+            overlay.layoutSubtreeIfNeeded()
+            let aboveScores = !scores.isHidden && scores.isLine && !scores.frame.isEmpty
+            let footBottom = drawn.maxY - overlay.footBand - 8
+            let bottom = aboveScores ? min(footBottom, scores.frame.minY - 8) : footBottom
+            let starsRoom = aboveScores ? 0 : overlay.footStarsWidth
+            let width = min(size.width, max(0, drawn.width - 16 - starsRoom))
+            frame = NSRect(
+                x: drawn.maxX - width - 8, y: max(drawn.minY + 8, bottom - size.height), width: width,
+                height: size.height)
+        } else {
+            let width = min(size.width, max(0, bounds.width - 2 * margin))
+            var left = bounds.width - width - margin
+            var bottom = bounds.height - margin
+            let tags = info.tagsFrame.map { convert($0, from: info) }
+            let facts = info.factsFrame.map { convert($0, from: info) }
+            if let tags { bottom = min(bottom, tags.minY - 8) }
+            if let facts, facts.maxX + margin > left { bottom = min(bottom, facts.minY - 8) }
+            var top = bottom - size.height
+            let topRight: [NSView] = [histogram, scores].filter {
+                !$0.isHidden && !($0 === scores && scores.isLine) && !$0.frame.isEmpty
+            }
+            let proposed = NSRect(x: left, y: top, width: width, height: size.height)
+            let hitsTopRight = topRight.contains { proposed.intersects($0.frame.insetBy(dx: -8, dy: -8)) }
+            if hitsTopRight, let tags {
+                let besideLeft = tags.minX - 8 - width
+                let minLeft = facts.map { $0.maxX + 8 } ?? margin
+                let beside = NSRect(
+                    x: besideLeft, y: bounds.height - margin - size.height, width: width, height: size.height)
+                if besideLeft >= minLeft, !topRight.contains(where: { beside.intersects($0.frame) }) {
+                    left = besideLeft
+                    top = beside.minY
+                }
+            }
+            frame = NSRect(x: left, y: max(margin, top), width: width, height: size.height)
+        }
+        if notice.frame != frame { notice.frame = frame }
     }
 
     /// Shown with other items, where the picture is drawn, for its ring, stars, ✕ and caption: as the image view draws it, fitted

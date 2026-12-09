@@ -1,5 +1,4 @@
-// What the viewer marks on a picture where it is drawn: the areas the camera focused on, the faces Scores found, and
-// the subject ⇧Z zoomed to
+// What the viewer marks on a picture where it is drawn: the areas the camera focused on, and the faces Scores found
 import AppKit
 import BrowseyFoundation
 
@@ -22,13 +21,8 @@ final class PictureMarksView: NSView {
         didSet { if faces != oldValue { marksChanged() } }
     }
 
-    /// The subject ⇧Z zoomed to on a picture with no face, as a share of the picture upright: a dashed outline.
-    var subject: CGRect? {
-        didSet { if subject != oldValue { marksChanged() } }
-    }
-
     /// Whether anything is marked, so a move of the picture redraws only a view that has marks.
-    var hasMarks: Bool { !focus.isEmpty || !faces.isEmpty || subject != nil }
+    var hasMarks: Bool { !focus.isEmpty || !faces.isEmpty }
 
     /// The orange of a face with an eye closed, as the Scores panel says it.
     static let closedColor = NSColor.systemOrange
@@ -79,7 +73,6 @@ final class PictureMarksView: NSView {
         NSGraphicsContext.saveGraphicsState()
         defer { NSGraphicsContext.restoreGraphicsState() }
         NSBezierPath(rect: shown).addClip()
-        if let subject, let rect = rect(ofShare: subject) { Self.outline(rect) }
         for face in faces {
             guard let rect = rect(ofShare: face.box) else { continue }
             Self.face(rect, face)
@@ -118,18 +111,6 @@ final class PictureMarksView: NSView {
         (face.eyesClosed ? closedColor : NSColor.black.withAlphaComponent(0.65)).setFill()
         NSBezierPath(roundedRect: label, xRadius: 4, yRadius: 4).fill()
         text.draw(at: NSPoint(x: label.minX + 5, y: label.minY + 2))
-    }
-
-    /// The subject's dashed outline at `rect`, white over a dark edge, its corners rounded.
-    static func outline(_ rect: NSRect) {
-        let path = NSBezierPath(roundedRect: rect.insetBy(dx: 1, dy: 1), xRadius: 10, yRadius: 10)
-        NSColor.black.withAlphaComponent(0.35).setStroke()
-        path.lineWidth = 3.5
-        path.stroke()
-        path.setLineDash([8, 6], count: 2, phase: 0)
-        NSColor.white.withAlphaComponent(0.9).setStroke()
-        path.lineWidth = 2
-        path.stroke()
     }
 
     /// Corner brackets around `rect`: each arm a third of the shorter side, between 6 and 14 points, 2 points thick,

@@ -254,7 +254,7 @@ final class PictureSlot {
                 self.areaTurn = self.imageView.rotation.quarters
                 self.panel.area.clear()
             }
-            // Fitted again: the subject zoomed to is outlined no more.
+            // Fitted again: the subject zoomed to is cleared and any notice goes.
             if let self, self.imageView.fit != .none { self.subjectShown = nil }
             self?.onViewChange()
         }
@@ -448,6 +448,7 @@ final class PictureSlot {
             textShown = nil
             panel.text.analysis = nil
             subjectShown = nil
+            panel.hideNotice()
             panel.marks.focus = []
             isSharper = false
             panel.marks.faces = []
@@ -1397,6 +1398,7 @@ final class PictureSlot {
         guard same else {
             showText(nil)
             subjectShown = nil
+            panel.hideNotice()
             panel.marks.focus = []
             isSharper = false
             panel.marks.faces = []
@@ -1539,9 +1541,20 @@ final class PictureSlot {
         return subjects ?? found
     }
 
-    /// The subject ⇧Z zoomed to, outlined while the picture stays zoomed in; nil fitted again, or with none.
+    /// The subject ⇧Z zoomed to while the picture stays zoomed in; nil fitted again, or with none.
     var subjectShown: CGRect? {
-        didSet { if subjectShown != oldValue { panel.marks.subject = subjectShown } }
+        didSet { if subjectShown == nil { panel.hideNotice() } }
+    }
+
+    /// Records `subject` as the subject ⇧Z zoomed to (nil for a face, focus point or none) and briefly shows the
+    /// bottom-right notice naming it, or hides any notice showing.
+    func showSubject(_ subject: CGRect?) {
+        subjectShown = subject
+        if let note = subjectNote {
+            panel.showNotice(note)
+        } else {
+            panel.hideNotice()
+        }
     }
 
     /// What the status bar says of the subject zoomed to: "Subject 1 of 2 · no faces"; nil with none.
@@ -1693,6 +1706,7 @@ final class PictureSlot {
         guard tools.scores, drawn != nil else {
             panel.scores.isHidden = true
             panel.marks.faces = []
+            panel.placeNotice()
             return
         }
         panel.scores.show(scores, isLine: scoresAsLine, isSharper: isSharper)
@@ -1932,6 +1946,7 @@ final class PictureSlot {
         updateLiveText()
         updateNavigator()
         showInfo()
+        panel.placeNotice()
         updatePeaking()
         guard tools.histogram || tools.exposureWarnings, let drawn else {
             imageView.marks = nil
@@ -2047,5 +2062,6 @@ final class PictureSlot {
         panel.info.show(
             name: label.name, rating: header?.rating, facts: header?.facts ?? PictureFacts(),
             tags: label.tags, tagNames: label.tagNames)
+        panel.placeNotice()
     }
 }
