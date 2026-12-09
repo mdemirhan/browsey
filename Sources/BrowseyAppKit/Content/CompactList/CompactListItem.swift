@@ -6,10 +6,10 @@ import BrowseyFoundation
 final class CompactNameLabel: PictureLabel {
     /// What a search matched, in the whole name.
     var marks: [HighlightRange] = [] {
-        didSet { needsDisplay = true }
+        didSet { if marks != oldValue { needsDisplay = true } }
     }
     var marksUnderlined = false {
-        didSet { needsDisplay = true }
+        didSet { if marksUnderlined != oldValue { needsDisplay = true } }
     }
 
     override var textWidth: CGFloat {

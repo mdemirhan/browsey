@@ -126,6 +126,7 @@ final class ListRootView: NSView, RowsBelowCard {
     override var isFlipped: Bool { true }
 
     override func setFrameSize(_ newSize: NSSize) {
+        guard newSize != frame.size else { return }
         super.setFrameSize(newSize)
         needsLayout = true
     }
@@ -205,12 +206,22 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     private(set) var groups: [ShownGroup] = []
     /// Rows by path, made when a selection or a lookup needs it.
     private var rowsCache: [DiskPath: Int]?
+    private var linearRowLookupCount = 0
     var rowByPath: [DiskPath: Int] {
         if let rowsCache { return rowsCache }
         let made = Dictionary(
             keys.enumerated().map { ($1, tableRow(ofEntry: $0)) }, uniquingKeysWith: { first, _ in first })
         rowsCache = made
         return made
+    }
+
+    /// Finds one item's table row without building a full dictionary on the first couple of lookups for a listing,
+    /// promoting to `rowByPath` once repeated lookups occur on the same stable listing.
+    func row(of path: DiskPath) -> Int? {
+        if let rowsCache { return rowsCache[path] }
+        linearRowLookupCount += 1
+        if linearRowLookupCount > 2 { return rowByPath[path] }
+        return keys.firstIndex(of: path).map(tableRow(ofEntry:))
     }
     private(set) var columnSet = DetailsColumnSet(columns: [.name], widths: [:])
     let layoutMetrics = DesignTokens.details
@@ -307,9 +318,12 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         keys = host?.entryKeys ?? []
         // One for each entry, whatever the host is.
         if keys.count != entries.count { keys = entries.map { DiskPath($0.path) } }
+        rowsCache = nil
+        linearRowLookupCount = 0
     }
 
     private func reload(scrollToTop: Bool, change: RevealKeeper.Change) {
+        let resized = syncFrames()
         readEntries()
         makeRows()
         rowsCache = nil
@@ -325,7 +339,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
             scrollPosition = (top: 0, left: 0)
             revealKeeper.forget()
         }
-        keepInView(change)
+        keepInView(resized && change == .list ? .listAndLayout : change)
         updateMinuteHold()
         requestMetadata()
         syncRename()
@@ -423,7 +437,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     func keepInView(_ change: RevealKeeper.Change) {
         guard let host else { return }
         let ask = host.revealAsk(followingRename: true)
-        revealKeeper.keepInView(change, ask: ask, index: ask.path.flatMap { rowByPath[$0] }, scroller: self)
+        revealKeeper.keepInView(change, ask: ask, index: ask.path.flatMap { row(of: $0) }, scroller: self)
     }
 
     var scrollOrigin: NSPoint { scroll.contentView.bounds.origin }
@@ -473,14 +487,25 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
 
     // MARK: Layout
 
-    func layoutPane() {
+    @discardableResult
+    private func syncFrames() -> Bool {
         let width = root.bounds.width
         let height = root.bounds.height
         let headerHeight = CGFloat(layoutMetrics.headerHeight)
-        headerShell.frame = NSRect(x: 0, y: 0, width: width, height: headerHeight)
+        let headerFrame = NSRect(x: 0, y: 0, width: width, height: headerHeight)
+        if headerShell.frame != headerFrame { headerShell.frame = headerFrame }
         headerShell.lineWidth = CGFloat(layoutMetrics.headerBorderWidth)
         let rowsTop = headerHeight + root.roomAboveRows
-        scroll.frame = NSRect(x: 0, y: rowsTop, width: width, height: max(0, height - rowsTop))
+        let scrollFrame = NSRect(x: 0, y: rowsTop, width: width, height: max(0, height - rowsTop))
+        if scroll.frame != scrollFrame { scroll.frame = scrollFrame }
+        let viewport = scroll.contentView.bounds.size
+        let resized = viewport != lastViewport
+        lastViewport = viewport
+        return resized
+    }
+
+    func layoutPane() {
+        let resized = syncFrames()
         let before = columnSet
         sizeColumns()
         if columnSet != before {
@@ -488,11 +513,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
             reconfigureVisibleBars()
         }
         positionHeader()
-        let viewport = scroll.contentView.bounds.size
-        if viewport != lastViewport {
-            lastViewport = viewport
-            keepInView(.layout)
-        }
+        if resized { keepInView(.layout) }
         requestMetadata()
         positionRenameField()
     }
@@ -745,9 +766,14 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     private func applySelection() {
         guard let host else { return }
         var rows = IndexSet()
-        if host.selection.paths.isEmpty, table.selectedRowIndexes.isEmpty { return }
-        for path in host.selection.paths {
-            if let row = rowByPath[DiskPath(path)] { rows.insert(row) }
+        let selected = host.selection.paths
+        if selected.isEmpty, table.selectedRowIndexes.isEmpty { return }
+        if selected.count == 1 {
+            if let row = row(of: DiskPath(selected[0])) { rows.insert(row) }
+        } else {
+            for path in selected {
+                if let row = rowByPath[DiskPath(path)] { rows.insert(row) }
+            }
         }
         guard rows != table.selectedRowIndexes else { return }
         isSyncing = true

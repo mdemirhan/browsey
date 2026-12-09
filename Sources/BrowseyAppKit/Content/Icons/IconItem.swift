@@ -20,23 +20,38 @@ enum IconThumbnails {
 /// took twice as long.
 final class IconNameLabel: PictureLabel {
     var pillColor: NSColor? {
-        didSet { needsDisplay = true }
+        didSet { if pillColor != oldValue { needsDisplay = true } }
     }
     /// The lines the text wraps into.
     var lines: [String] = [] {
-        didSet { needsDisplay = true }
+        didSet {
+            guard
+                lines.count != oldValue.count
+                    || zip(lines, oldValue).contains(where: { !$0.utf8.elementsEqual($1.utf8) })
+            else { return }
+            needsDisplay = true
+        }
     }
     /// What a search matched, in the label's text: no padding of its own under an icon.
     var marks: [HighlightRange] = [] {
-        didSet { needsDisplay = true }
+        didSet { if marks != oldValue { needsDisplay = true } }
     }
     var marksUnderlined = false {
-        didSet { needsDisplay = true }
+        didSet { if marksUnderlined != oldValue { needsDisplay = true } }
     }
     /// The tag dots at the start of the first line, centered with it.
     let tagDots = TagDotsView()
     var firstLineIndent: CGFloat {
         tagDots.colors.isEmpty ? 0 : tagDots.dotsWidth + TagDotsView.gap
+    }
+
+    /// Updates the tag dots shown ahead of line 1 and invalidates the label whenever its effective indent changes, even
+    /// if the wrapped lines stayed identical.
+    func setTagDots(colors: [FinderTagColor], tooltip: String?) {
+        let beforeIndent = firstLineIndent
+        tagDots.colors = colors
+        tagDots.toolTip = tooltip
+        if firstLineIndent != beforeIndent { needsDisplay = true }
     }
 
     /// Puts the dots before the first line, as centered with them.
@@ -329,19 +344,23 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         root.setAccessibilityLabel(entry.name)
         // `title={entry.name}`: the whole name, for one shortened in the middle.
         root.toolTip = pane.toolTip(for: entry)
-        label.tagDots.colors = host.tagColors(for: entry)
-        label.tagDots.toolTip = ListCellText.tags(host.tags(for: entry)).tooltip
+        label.setTagDots(colors: host.tagColors(for: entry), tooltip: ListCellText.tags(host.tags(for: entry)).tooltip)
         fitName(entry, host: host, layout: layout)
         tile.radius = CGFloat(style.tileRadius)
+        if changed {
+            iconRequest?.cancel()
+            iconRequest = nil
+            iconView.image = nil
+        }
+        loadThumbnail(entry, key: key, pane: pane)
+        applyLook(pane: pane, entry: entry, key: key)
+        layoutParts()
         if changed || iconView.image == nil {
             iconRequest?.cancel()
             iconRequest = GridIcons.show(entry, in: iconView, host: host) { [weak self] in
                 self?.key == key
             }
         }
-        loadThumbnail(entry, key: key, pane: pane)
-        applyLook(pane: pane, entry: entry, key: key)
-        layoutParts()
     }
 
     /// The name's lines, which go around the tag dots.
@@ -500,11 +519,13 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
             badge.removeFromSuperview()
         }
         let tagColors = host.tagColors(for: entry)
-        label.tagDots.toolTip = ListCellText.tags(host.tags(for: entry)).tooltip
+        let tagTooltip = ListCellText.tags(host.tags(for: entry)).tooltip
         if label.tagDots.colors != tagColors {
-            label.tagDots.colors = tagColors
+            label.setTagDots(colors: tagColors, tooltip: tagTooltip)
             fitName(entry, host: host, layout: pane.layout)
             layoutParts()
+        } else {
+            label.tagDots.toolTip = tagTooltip
         }
         // Cut items look taken out already: the name and the picture (not its badge) dimmed.
         let cut = host.clipboardMark(for: entry.path) == .cut

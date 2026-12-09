@@ -295,6 +295,20 @@ extension ExplorerWindowlessTests {
             #expect(tab.openTab.filters == nil)
             tab.content.applyFilterKey(.clear)
 
+            // Temporarily opening and closing the bar by typing does not change persisted `keptFilters`, so it fires
+            // no redundant `onFiltersChanged` notifications.
+            let originalHandler = tab.content.onFiltersChanged
+            var notifications = 0
+            tab.content.onFiltersChanged = {
+                notifications += 1
+                originalHandler?()
+            }
+            type("s", tab.content)
+            #expect(notifications == 0)
+            tab.content.applyFilterKey(.clear)
+            #expect(notifications == 0)
+            tab.content.onFiltersChanged = originalHandler
+
             tab.perform(.toggleFilterBar)
             #expect(await waitUntil { kept() == PaneFilters(isShown: true) }, "\(String(describing: kept()))")
             tab.content.toggleFilterValue(FilterValue.category(.pictures).id, in: .category)

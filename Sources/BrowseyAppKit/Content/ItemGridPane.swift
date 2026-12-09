@@ -57,11 +57,21 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// The headers on screen, one for each group whose header shows, made again as the view scrolls.
     private var headerViews: [GroupHeaderView] = []
     private var indexCache: [DiskPath: Int]?
+    private var linearLookupCount = 0
     var indexByPath: [DiskPath: Int] {
         if let indexCache { return indexCache }
         let made = Dictionary(keys.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
         indexCache = made
         return made
+    }
+
+    /// Finds one item's index without building a full dictionary on the first couple of lookups for a listing,
+    /// promoting to `indexByPath` once repeated lookups occur on the same stable listing.
+    func index(of path: DiskPath) -> Int? {
+        if let indexCache { return indexCache[path] }
+        linearLookupCount += 1
+        if linearLookupCount > 2 { return indexByPath[path] }
+        return keys.firstIndex(of: path)
     }
     private var pathsCache: [String]?
     /// The entries' paths, in order, kept until the entries change: a drag-to-select reads them per mouse move.
@@ -207,8 +217,12 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
 
     private var lastViewport = NSSize.zero
+    private var itemsPlaced = false
+    private var deferPlaceItemsInReveal = false
+    private var suppressScrollNotifications = false
 
-    func layoutPane() {
+    @discardableResult
+    private func syncScrollFrame() -> Bool {
         let room = root.roomAboveRows
         let frame = NSRect(x: 0, y: room, width: root.bounds.width, height: max(0, root.bounds.height - room))
         if scroll.frame != frame { scroll.frame = frame }
@@ -216,8 +230,15 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         fitGrid(to: viewport)
         if placesChange(from: lastViewport, to: viewport) { gridLayout.invalidateLayout() }
         lastViewport = viewport
-        placeItems()
-        if resized { keepInView(.layout) }
+        return resized
+    }
+
+    func layoutPane() {
+        let resized = syncScrollFrame()
+        if resized || !itemsPlaced {
+            placeItems()
+            if resized { keepInView(.layout) }
+        }
         didPlaceItems()
         positionRenameField()
     }
@@ -232,6 +253,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         collection.layoutSubtreeIfNeeded()
         placeGroupHeaders()
         reportVisiblePaths()
+        itemsPlaced = true
     }
 
     /// The headers that show, each at its place or held at the edge.
@@ -287,6 +309,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         if keys.count != entries.count { keys = entries.map { DiskPath($0.path) } }
         groups = host?.groups ?? []
         indexCache = nil
+        linearLookupCount = 0
         pathsCache = nil
         listing = NSObject()
     }
@@ -294,19 +317,35 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     func reload(scrollToTop: Bool) {
         readEntries()
         _ = metricsChanged()
+        let resized = syncScrollFrame()
         readSelection()
         collection.reloadData()
+        let size = gridLayout.collectionViewContentSize
+        if collection.frame.size != size { collection.setFrameSize(size) }
+        suppressScrollNotifications = true
         if scrollToTop {
             scroll.contentView.scroll(to: .zero)
             scroll.reflectScrolledClipView(scroll.contentView)
             revealKeeper.forget()
+        } else {
+            let clip = scroll.contentView.bounds
+            let maxX = max(0, size.width - clip.width)
+            let maxY = max(0, size.height - clip.height)
+            if clip.origin.x > maxX || clip.origin.y > maxY {
+                scroll.contentView.scroll(
+                    to: NSPoint(x: min(maxX, max(0, clip.origin.x)), y: min(maxY, max(0, clip.origin.y))))
+                scroll.reflectScrolledClipView(scroll.contentView)
+            }
+            deferPlaceItemsInReveal = true
+            keepInView(resized ? .listAndLayout : .list)
+            deferPlaceItemsInReveal = false
         }
+        suppressScrollNotifications = false
         // Only what is on screen is made now: AppKit kept the larger area a scroll had prepared, and going back into a
-        // folder after scrolling made 600 items where the screen showed 230. The viewport is the area, as the
-        // collection may not be the new folder's size yet; AppKit grows it again itself as the view scrolls.
+        // folder after scrolling made 600 items where the screen showed 230. The clip view is already at its final
+        // scroll offset so only one viewport of items is created.
         collection.prepareContent(in: scroll.contentView.bounds)
         placeItems()
-        keepInView(.list)
         syncRename()
     }
 
@@ -413,7 +452,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
 
     func reveal(index: Int) {
-        placeItems()
+        if !deferPlaceItemsInReveal { placeItems() }
         guard let offset = revealOffset(for: index) else { return }
         let clip = scroll.contentView
         guard abs(offset.x - clip.bounds.origin.x) > 1 || abs(offset.y - clip.bounds.origin.y) > 1 else { return }
@@ -430,13 +469,13 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     func keepInView(_ change: RevealKeeper.Change) {
         guard let host else { return }
         let ask = host.revealAsk(followingRename: keepsRenameInView)
-        revealKeeper.keepInView(change, ask: ask, index: ask.path.flatMap { indexByPath[$0] }, scroller: self)
+        revealKeeper.keepInView(change, ask: ask, index: ask.path.flatMap { index(of: $0) }, scroller: self)
     }
 
     /// Whether the item `keepInView` follows is in view now.
     var leadIsInView: Bool {
         guard let host, let path = host.revealAsk(followingRename: keepsRenameInView).path,
-            let index = indexByPath[path]
+            let index = index(of: path)
         else { return false }
         return isInView(index: index)
     }
@@ -446,7 +485,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         guard let host else { return }
         let ask = host.revealAsk(followingRename: keepsRenameInView)
         revealKeeper.keepInViewAfterStep(
-            wasInView: wasInView, ask: ask, index: ask.path.flatMap { indexByPath[$0] }, scroller: self)
+            wasInView: wasInView, ask: ask, index: ask.path.flatMap { index(of: $0) }, scroller: self)
     }
 
     /// Brings the item `keepInView` follows on screen, wherever the pane is scrolled to.
@@ -557,6 +596,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     // reach the status line and the Info panel. Finder tags
     // are read in every view, which all draw them.
     private func scrolled() {
+        guard !suppressScrollNotifications else { return }
         // Scrolling moves the item away from the reason a name was refused, so it is dropped until the next try.
         renameField?.hideError()
         placeGroupHeaders()

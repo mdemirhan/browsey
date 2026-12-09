@@ -11,7 +11,28 @@ final class IconPictureView: PassThroughView {
     var image: NSImage? {
         didSet {
             guard image !== oldValue else { return }
+            if isHidden {
+                clearShown()
+                return
+            }
             refresh()
+        }
+    }
+
+    /// When true, renders the cached icon at the next standard macOS icon pixel size (`32`, `64`, `128`, `256`, `512`,
+    /// `1024`) and scales it cleanly in Core Animation. Views with varying row heights (Previews Rows) share one cached
+    /// drawing per icon across rows instead of re-rasterizing per distinct pixel size.
+    var quantizeRenderSize = false {
+        didSet {
+            guard quantizeRenderSize != oldValue else { return }
+            layer?.contentsGravity = quantizeRenderSize ? .resizeAspect : .resize
+            refresh()
+        }
+    }
+
+    override var isHidden: Bool {
+        didSet {
+            if !isHidden, oldValue { refresh() }
         }
     }
 
@@ -60,26 +81,50 @@ final class IconPictureView: PassThroughView {
     var picture: CGImage? { shown?.picture }
     private var shown: IconPictures.Drawn?
 
+    private func clearShown() {
+        guard shown != nil || layer?.contents != nil else { return }
+        shown = nil
+        Self.withoutAnimation { layer?.contents = nil }
+    }
+
     private func refresh() {
-        guard let layer else { return }
+        guard let layer, !isHidden else { return }
         let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
         guard let image, bounds.width >= 1, bounds.height >= 1 else {
-            if shown != nil || layer.contents != nil {
-                shown = nil
-                Self.withoutAnimation { layer.contents = nil }
-            }
+            clearShown()
             return
         }
+        let rawWidth = Int((bounds.width * scale).rounded())
+        let rawHeight = Int((bounds.height * scale).rounded())
+        let width: Int
+        let height: Int
+        if quantizeRenderSize {
+            let side = Self.quantizedPixelSide(max(rawWidth, rawHeight))
+            width = side
+            height = side
+        } else {
+            width = rawWidth
+            height = rawHeight
+        }
         let wanted = IconPictures.Key(
-            image: ObjectIdentifier(image), width: Int((bounds.width * scale).rounded()),
-            height: Int((bounds.height * scale).rounded()), appearance: effectiveAppearance.name.rawValue)
-        guard shown?.key != wanted else { return }
+            image: ObjectIdentifier(image), width: width, height: height,
+            appearance: effectiveAppearance.name.rawValue)
+        if let shown, shown.key == wanted, shown.image === image { return }
         let drawn = IconPictures.picture(of: image, key: wanted, scale: scale, appearance: effectiveAppearance)
         shown = drawn
         Self.withoutAnimation {
             layer.contents = drawn?.picture
             layer.contentsScale = scale
         }
+    }
+
+    private static func quantizedPixelSide(_ pixels: Int) -> Int {
+        if pixels <= 32 { return 32 }
+        if pixels <= 64 { return 64 }
+        if pixels <= 128 { return 128 }
+        if pixels <= 256 { return 256 }
+        if pixels <= 512 { return 512 }
+        return 1024
     }
 
     private static func withoutAnimation(_ change: () -> Void) {

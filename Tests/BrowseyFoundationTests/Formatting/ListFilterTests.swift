@@ -330,6 +330,23 @@ struct ListFilterTests {
         // About 0.15 s of an unoptimized build now.
         #expect(seconds < 0.4, "\(seconds)")
     }
+
+    // Cold first-keystroke folding over thousands of precomposed non-ASCII names stays quick via the per-scalar cache.
+    @Test func coldFoldingSixThousandNonAsciiNamesIsQuickEvenUnoptimized() {
+        struct Entry: ListFilterEntry {
+            var name: String
+        }
+        let entries = (0..<6_000).map {
+            Entry(name: "R\u{E9}sum\u{E9}_\u{DC}bung_\u{15E}i\u{15F}li_\($0).pdf")
+        }
+        let cache = FoldedNameCache(limit: entries.count * 2)
+        let (matches, seconds) = CPUTime.measureThread {
+            ListFilter.filterByName(entries, query: "z", mode: .fuzzy, cache: cache)
+        }
+        #expect(matches.isEmpty)
+        #expect(cache.count == entries.count)
+        #expect(seconds < 0.4, "\(seconds)")
+    }
 }
 
 /// A filter that only grew looks only through what the shorter text kept: that must be what filtering every name

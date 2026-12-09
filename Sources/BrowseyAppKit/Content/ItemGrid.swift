@@ -238,6 +238,7 @@ final class ItemGridRootView: NSView, RowsBelowCard {
     override var isFlipped: Bool { true }
 
     override func setFrameSize(_ newSize: NSSize) {
+        guard newSize != frame.size else { return }
         let old = frame.size
         if old.width != newSize.width { pane?.paneWidthWillChange() }
         super.setFrameSize(newSize)

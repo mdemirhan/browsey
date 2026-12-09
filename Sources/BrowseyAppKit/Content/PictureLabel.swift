@@ -14,7 +14,7 @@ import AppKit
 class PictureLabel: NSView {
     var stringValue = "" {
         didSet {
-            guard stringValue != oldValue else { return }
+            guard !stringValue.utf8.elementsEqual(oldValue.utf8) else { return }
             setAccessibilityValue(stringValue)
             needsDisplay = true
         }

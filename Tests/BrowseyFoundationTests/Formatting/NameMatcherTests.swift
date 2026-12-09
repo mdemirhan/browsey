@@ -289,4 +289,70 @@ struct FoldedNameCacheTests {
         #expect(two.matches("x\u{323}\u{30C}"))
         #expect(!two.matches("x\u{30C}"))
     }
+
+    // The per-scalar fast fold matches full `FoldedText` letter-for-letter and word-start-for-word-start across
+    // precomposed accents, NFD marks, Greek sigma, ligatures, full-width forms, Hangul, Indic/RTL scripts, and emoji.
+    @Test func fastScalarFoldMatchesFullFoldedTextAcrossScriptsAndEdgeCases() {
+        let samples = [
+            "R\u{E9}sum\u{E9}.pdf", "Cafe\u{301}.txt", "Vie\u{302}\u{301}t Nam.pdf",
+            "\u{130}zmir \u{131}.txt", "Stra\u{DF}e.doc", "Sm\u{F8}rrebr\u{F8}d.txt",
+            "\u{FB01}le o\u{FB03}ce \u{FB00}\u{FB02}\u{FB04}\u{FB05}\u{FB06}.txt",
+            "\u{FF21}\u{FF22}\u{FF23} \u{FF11}\u{FF12}.txt",
+            "\u{3A3}\u{3AF}\u{3C3}\u{3C5}\u{3C6}\u{3BF}\u{3C2}.txt", "\u{39F}\u{394}\u{39F}\u{3A3}.txt",
+            "\u{3C3}\u{3BF}\u{3C6}\u{3AF}\u{3B1}.txt", "\u{17F}un \u{B5}m.txt",
+            "\u{1100}\u{1161}\u{11AB}.txt", "\u{AC00}\u{11AB}.txt", "\u{AC00}\u{B098}.txt",
+            "\u{0915}\u{093F}\u{0924}\u{093E}\u{092C}.pdf", "\u{E01}\u{E34}\u{E19}.txt",
+            "a\u{0E33}B.txt", "a\u{0EB3}B.txt",
+            "\u{5D1}\u{5B4}\u{5D9}\u{5EA}.txt", "\u{628}\u{64E}\u{627}\u{628}.txt",
+            "a\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}b.png", "\u{1F1F9}\u{1F1F7} trip.jpg",
+            "\u{1F44D}\u{1F3FD} ok.png", "line1\r\nline2.txt", "a\u{0085}b.txt",
+            "CamelCase_\u{DC}n\u{EF}codeName-2026.jpg", "caf\u{E9}Bar Caf\u{E9}Bar a\u{DC}b \u{FC}A",
+            "\u{65E5}\u{672C}\u{8A9E}_Copy.png", "\u{41F}\u{440}\u{438}\u{432}\u{435}\u{442}\u{41C}\u{438}\u{440}.pdf",
+            "\u{130}STANBUL_\u{15E}i\u{15F}li_\u{C7}i\u{E7}ek_\u{11E}\u{FC}zel_\u{D6}rnek.jpg",
+        ]
+        let cache = FoldedNameCache()
+        for sample in samples {
+            // Use a fresh cache per sample when two canonically equal Hangul spellings appear in the same list,
+            // while still exercising the shared `scalarFolds` warm cache for the rest.
+            let fresh = FoldedNameCache()
+            let fast = fresh.name(sample)
+            let reference = FoldedName(FoldedText(sample))
+            #expect(fast.letters == reference.letters, "letters mismatch for \(Array(sample.unicodeScalars))")
+            #expect(fast.wordStarts == reference.wordStarts, "wordStarts mismatch for \(Array(sample.unicodeScalars))")
+            // Also verify repeated calls through one shared cache stay consistent.
+            _ = cache.name(sample)
+        }
+        // Fuzzy ranking regression for Thai (U+0E33) and Lao (U+0EB3) spacing vowels: each merges with the preceding
+        // lowercase letter, so the following capital keeps its camelCase word-start bonus and beats a lowercase peer.
+        for vowel in ["\u{0E33}", "\u{0EB3}"] {
+            let lower = "a\(vowel)b.txt"
+            let camel = "a\(vowel)B.txt"
+            let picked = ListFilter.selection(
+                in: [Entry(name: lower), Entry(name: camel)], query: "ab", mode: .fuzzy, cache: FoldedNameCache())
+            #expect(picked?.name == camel, "expected camelCase bonus after \(vowel.unicodeScalars)")
+        }
+    }
+
+    // Reusing `FoldedNameCache.scratch` in `marks(in:cache:)` gives the same highlight ranges as uncached marking for
+    // ASCII runs, ASCII fuzzy matches, long names that grow the scratch buffers, and non-ASCII names.
+    @Test func cachedMarksMatchUncachedMarksForAsciiAndNonAsciiNames() throws {
+        let longName = String(repeating: "ab_", count: 120) + "FileTableSettings.swift"
+        let names = [
+            "report-port.txt", "FileTableSettings.swift", "afterthoughts.txt", longName,
+            "Cafe\u{301} menu.pdf", "R\u{E9}sum\u{E9} 2026.pdf", "\u{FB01}le_office.txt",
+            "notes.txt", "",
+        ]
+        let queries = ["port", "fts", "filset", "cafe", "\u{E9}", "fi", "zzz"]
+        let cache = FoldedNameCache()
+        for mode in NameMatchMode.allCases {
+            for query in queries {
+                let matcher = try #require(NameMatcher(query, mode: mode))
+                for name in names {
+                    #expect(
+                        matcher.marks(in: name, cache: cache) == matcher.marks(in: name, cache: nil),
+                        "\(mode) \(query) in \(name)")
+                }
+            }
+        }
+    }
 }

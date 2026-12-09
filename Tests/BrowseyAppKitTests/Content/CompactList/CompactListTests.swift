@@ -54,11 +54,18 @@ extension ExplorerWindowlessTests {
             }
             #expect(widths.width("name 39", folderCount: 40) { -1 } == 39)
             #expect(measured == 40 && widths.count == 40)
+            let mark = [HighlightRange(start: 0, end: 4)]
+            for index in 0..<40 {
+                _ = widths.width("name \(index)", marks: mark, folderCount: 40) { Double(index + 100) }
+            }
+            #expect(widths.width("name 39", marks: mark, folderCount: 40) { -1 } == 139)
+            #expect(widths.markedCount == 40)
             pressure.tell(.warning)
-            #expect(widths.count == 20)
+            #expect(widths.count == 20 && widths.markedCount == 20)
             #expect(widths.width("name 0", folderCount: 40) { -1 } == -1, "the oldest let go")
+            #expect(widths.width("name 0", marks: mark, folderCount: 40) { -1 } == -1, "the oldest marked let go")
             pressure.tell(.critical)
-            #expect(widths.count == 10)
+            #expect(widths.count == 10 && widths.markedCount == 10)
         }
 
         // A tagged item grows by its dots, so its name keeps all its room, and shrinks back when they go.
@@ -372,6 +379,54 @@ extension ExplorerWindowlessTests {
             // The width shows over the status text while the slider moves, as the icon size does in the Icons view.
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.sizeLabel.stringValue == "600 pt" && !bar.sizeLabel.isHidden && bar.status.alphaValue == 0)
+            await harness.close()
+        }
+
+        // Marked name widths update when typing, changing, and clearing a filter without returning stale cached widths.
+        @Test func itemWidthFollowsChangingFilterMarks() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe) = try await harness.openGrid(.viewAsList, files: 12)
+            let compact = try #require(probe.compact)
+            let entry = tab.content.entries[0]
+            let plainWidth = MarkedName.nameWidth(entry.name, marks: [], font: compact.nameFont) + 50
+            let before = try #require(probe.compactItems[entry.name]?.view.frame.width)
+            #expect(abs(before - min(292, plainWidth)) < 0.01)
+
+            // Typing two non-adjacent letters in fuzzy mode creates two disjoint marked runs, strictly wider than one.
+            tab.content.setViewFilterMode(.fuzzy)
+            let chars = Array(entry.name)
+            try #require(chars.count >= 4)
+            let firstChar = String(chars[0])
+            let disjointChar = String(chars[chars.count - 1])
+            // Pick a second character that is not immediately adjacent to `firstChar`.
+            let secondChar =
+                chars.dropFirst(2).first { String($0).lowercased() != firstChar.lowercased() }.map(String.init)
+                ?? disjointChar
+            tab.content.applyFilterKey(.type(firstChar))
+            tab.content.applyFilterKey(.type(secondChar))
+            probe.layout()
+            let marksTwo = tab.content.nameMarks(entry.name)
+            #expect(marksTwo.count == 2)
+            let expectedTwo = MarkedName.nameWidth(entry.name, marks: marksTwo, font: compact.nameFont) + 50
+            let widthTwo = try #require(probe.compactItems[entry.name]?.view.frame.width)
+            #expect(abs(widthTwo - min(292, expectedTwo)) < 0.01)
+
+            // Changing to a single-letter filter leaves one marked run and strictly narrows the cached width.
+            tab.content.applyFilterKey(.clear)
+            tab.content.applyFilterKey(.type(firstChar))
+            probe.layout()
+            let marksOne = tab.content.nameMarks(entry.name)
+            #expect(marksOne.count == 1)
+            let expectedOne = MarkedName.nameWidth(entry.name, marks: marksOne, font: compact.nameFont) + 50
+            let widthOne = try #require(probe.compactItems[entry.name]?.view.frame.width)
+            #expect(abs(widthOne - min(292, expectedOne)) < 0.01)
+            #expect(widthTwo > widthOne)
+
+            // Clearing returns to the plain unmarked width.
+            tab.content.applyFilterKey(.clear)
+            probe.layout()
+            let afterClear = try #require(probe.compactItems[entry.name]?.view.frame.width)
+            #expect(abs(afterClear - min(292, plainWidth)) < 0.01)
             await harness.close()
         }
     }

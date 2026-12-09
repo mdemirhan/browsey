@@ -81,10 +81,10 @@ class RowTextLabel: PictureLabel {
 final class NameLabel: RowTextLabel {
     /// What a search matched, in the whole name; underlined instead of boxed on a selected row.
     var marks: [HighlightRange] = [] {
-        didSet { needsDisplay = true }
+        didSet { if marks != oldValue { needsDisplay = true } }
     }
     var marksUnderlined = false {
-        didSet { needsDisplay = true }
+        didSet { if marksUnderlined != oldValue { needsDisplay = true } }
     }
 
     override var textWidth: CGFloat {

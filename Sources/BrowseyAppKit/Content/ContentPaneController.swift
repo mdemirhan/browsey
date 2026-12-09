@@ -77,10 +77,13 @@ final class ContentContainerView: NSView {
     /// once when the bar comes or goes, so the selection is brought into view in the list's new height.
     func layoutFilterBar() {
         let bar = filterBar.isShowingFilter ? min(bounds.height, CGFloat(ListFilterBarView.height)) : 0
-        filterBar.frame = NSRect(x: 0, y: 0, width: bounds.width, height: bar)
-        paneView?.frame = NSRect(x: 0, y: bar, width: bounds.width, height: max(0, bounds.height - bar))
-        stateView.frame = NSRect(
+        let barFrame = NSRect(x: 0, y: 0, width: bounds.width, height: bar)
+        if filterBar.frame != barFrame { filterBar.frame = barFrame }
+        let paneFrame = NSRect(x: 0, y: bar, width: bounds.width, height: max(0, bounds.height - bar))
+        if let paneView, paneView.frame != paneFrame { paneView.frame = paneFrame }
+        let stateFrame = NSRect(
             x: 0, y: bar + topInset, width: bounds.width, height: max(0, bounds.height - bar - topInset))
+        if stateView.frame != stateFrame { stateView.frame = stateFrame }
     }
 
     override func menu(for event: NSEvent) -> NSMenu? { backgroundMenu() }
@@ -168,10 +171,22 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         didSet {
             sourceVersion &+= 1
             listedHasPictures = nil
+            listedTagColors.removeAll(keepingCapacity: true)
+            for entry in listed {
+                if let colors = entry.tagColors {
+                    listedTagColors[DiskPath(entry.path)] = colors
+                }
+            }
             // Names and, over search results, the folders they are in: no more than the list holds.
             foldedNames.limit = max(Self.foldedNamesFloor, listed.count * 2)
         }
     }
+    /// Listed tag colors for the sparse subset of items whose listing carried a Finder label, so tag completion can
+    /// diff visible tag colors without constructing the full `rowsByPath` dictionary for an entire large folder.
+    private var listedTagColors: [DiskPath: [FinderTagColor]] = [:]
+    /// How many times `requestTags` triggered a pane refresh, and the paths of the last one, for a test.
+    /// Called when a tag read discovers changed tags or colors and asks the pane to refresh those paths.
+    var onTagRefresh: ((Set<DiskPath>) -> Void)?
     private(set) var entries: [DirectoryEntry] = []
     /// Whether the listing holds a picture, which offers the bar's Rating menu: worked out once a listing, when the bar
     /// asks.
@@ -999,22 +1014,37 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// unless something is chosen in it.
     private func typedNameEnded() {
         guard barOpenedByTyping else { return }
-        barOpenedByTyping = false
-        guard !paneFilters.hasChoices else { return }
-        paneFilters.isShown = false
+        updatePaneFilters {
+            barOpenedByTyping = false
+            guard !paneFilters.hasChoices else { return }
+            paneFilters.isShown = false
+        }
     }
 
     // MARK: The filter bar's filters
 
+    /// Suppresses intermediate `onFiltersChanged` notifications while `paneFilters` and `barOpenedByTyping` are updated
+    /// together, notifying once only when the persisted `keptFilters` actually changed.
+    private var suppressingFilterNotification = false
+
+    private func updatePaneFilters(_ change: () -> Void) {
+        let before = keptFilters
+        let wasSuppressing = suppressingFilterNotification
+        suppressingFilterNotification = true
+        change()
+        suppressingFilterNotification = wasSuppressing
+        if !wasSuppressing, keptFilters != before { onFiltersChanged?() }
+    }
+
     /// The pane's filter bar: whether it shows, the names added to it and the values chosen in its menus. Shown, they
     /// narrow every folder the pane goes to; hidden, they are kept and nothing filters.
     private(set) var paneFilters = PaneFilters() {
-        didSet { if paneFilters != oldValue { onFiltersChanged?() } }
+        didSet { if !suppressingFilterNotification, paneFilters != oldValue { onFiltersChanged?() } }
     }
     /// The bar shows only because a name was typed while it was hidden: it goes again when the name ends, unless
     /// something was chosen in it meanwhile.
     private var barOpenedByTyping = false {
-        didSet { if barOpenedByTyping != oldValue { onFiltersChanged?() } }
+        didSet { if !suppressingFilterNotification, barOpenedByTyping != oldValue { onFiltersChanged?() } }
     }
     /// The bar was shown or hidden, or a filter in it changed: the tab keeps it (`keptFilters`), at once, as quit
     /// writes only what the tab last kept.
@@ -1281,24 +1311,39 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if deferred { redrawFilteredSoon() }
         onFilterChanged?(filter)
         reorder()
-        if case .kept(let previousPaths) = after { resanitizeSelection(previousPaths: previousPaths) }
-        // What the filter comes to hide leaves the selection: nothing unseen is left for Return, ⌘⌫ or a drag to
-        // act on.
-        if case .keptWhereShown(let previousPaths) = after {
-            resanitizeSelection(previousPaths: previousPaths, keepingHidden: false)
+        var selectionChanged = false
+        switch after {
+        case .kept(let previousPaths):
+            if let next = sanitizedSelection(previousPaths: previousPaths, keepingHidden: true) {
+                selectionChanged = updateSelectionModel(next)
+            }
+        case .keptWhereShown(let previousPaths):
+            // What the filter comes to hide leaves the selection: nothing unseen is left for Return, ⌘⌫ or a drag to
+            // act on.
+            if let next = sanitizedSelection(previousPaths: previousPaths, keepingHidden: false) {
+                selectionChanged = updateSelectionModel(next)
+            }
+        case .bestMatch:
+            if !filter.isEmpty {
+                let match = ListFilter.selection(in: entries, query: filter, mode: filterMode, cache: foldedNames)
+                selectionChanged = updateSelectionModel(match.map { ContentSelection.single($0.path) } ?? .empty)
+            }
+        case .untouched:
+            break
         }
-        if !deferred {
+        if deferred {
+            if selectionChanged { selectionAnnouncementOwed = true }
+        } else {
             pendingFilterRedraw = nil
             pane?.reload(scrollToTop: false)
-        }
-        if case .bestMatch = after, !filter.isEmpty {
-            let match = ListFilter.selection(in: entries, query: filter, mode: filterMode, cache: foldedNames)
-            setSelection(match.map { ContentSelection.single($0.path) } ?? .empty, notify: !deferred)
-        }
-        if !deferred {
-            pane?.syncSelection()
-            // A list left undrawn for keys that were waiting owes its selection's news to whoever follows it.
-            announceOwedSelection()
+            if selectionChanged {
+                selectionAnnouncementOwed = false
+                // The selection as it is now: the Viewer view may have changed it again as it took this one.
+                onSelectionChanged?(selection)
+            } else {
+                // A list left undrawn for keys that were waiting owes its selection's news to whoever follows it.
+                announceOwedSelection()
+            }
         }
         refreshState()
         updateStatus()
@@ -1393,8 +1438,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             startFilter()
             // A name typed with the bar hidden opens it, the choices it kept back on and in sight.
             if filter.isEmpty, !paneFilters.isShown, searchDisplay == nil {
-                paneFilters.isShown = true
-                barOpenedByTyping = true
+                updatePaneFilters {
+                    paneFilters.isShown = true
+                    barOpenedByTyping = true
+                }
             }
             listFilter.type(text)
         case .erase:
@@ -1433,7 +1480,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func nameMarks(_ name: String) -> [HighlightRange] {
         if let filterMatcher {
             let key = StoredName(name)
-            let found = filterMarks[key] ?? filterMatcher.marks(in: name)
+            let found = filterMarks[key] ?? filterMatcher.marks(in: name, cache: foldedNames)
             if filterMarks.count >= 10_000 { filterMarks.removeAll(keepingCapacity: true) }
             filterMarks[key] = found
             if !found.isEmpty { return found }
@@ -1937,10 +1984,23 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return made[asked]
     }
 
-    private func setSelection(_ next: ContentSelection, notify: Bool) {
-        guard next != selection else { return }
+    private func updateSelectionModel(_ next: ContentSelection) -> Bool {
+        guard next != selection else { return false }
         orderBeforeRemoval = nil
         selection = next
+        return true
+    }
+
+    private func sanitizedSelection(previousPaths: [String], keepingHidden: Bool) -> ContentSelection? {
+        guard !selection.isEmpty || selection.gapIndex != nil else { return nil }
+        if keepingHidden, let lead = selection.leadPath, position(of: lead) == nil, rowsByPath[DiskPath(lead)] != nil {
+            return nil
+        }
+        return selection.sanitized(entryPaths: entryPaths, previousPaths: previousPaths)
+    }
+
+    private func setSelection(_ next: ContentSelection, notify: Bool) {
+        guard updateSelectionModel(next) else { return }
         // A list left undrawn for the keys waiting takes the selection as it's drawn, and tells it then.
         if pendingFilterRedraw == nil { pane?.syncSelection() }
         updateStatus()
@@ -1958,11 +2018,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// new item outside the filter is selected on purpose, and is kept (`keepingHidden`); one the filter itself came
     /// to hide, by another mode or by the bar's filters shown, is not.
     private func resanitizeSelection(previousPaths: [String], keepingHidden: Bool = true) {
-        guard !selection.isEmpty || selection.gapIndex != nil else { return }
-        if keepingHidden, let lead = selection.leadPath, position(of: lead) == nil, rowsByPath[DiskPath(lead)] != nil {
-            return
-        }
-        setSelection(selection.sanitized(entryPaths: entryPaths, previousPaths: previousPaths), notify: true)
+        guard let next = sanitizedSelection(previousPaths: previousPaths, keepingHidden: keepingHidden) else { return }
+        setSelection(next, notify: true)
     }
 
     /// Items a write took away leave the selection before the read that follows it comes in, keeping their place for the
@@ -2895,10 +2952,34 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             guard let self else { return }
             let colors = await self.loaders.tags(wanted)
             let belongs = NameKeys.Exact(listKey) == NameKeys.Exact(self.listKey)
+            var changed = Set<DiskPath>()
+            if belongs {
+                for path in wanted {
+                    let key = DiskPath(path)
+                    let current = self.tags.current(path)
+                    let beforeTags = current ?? self.tags[path] ?? []
+                    let beforeColors: [FinderTagColor]
+                    if let current {
+                        beforeColors = FinderTags.colors(of: current)
+                    } else if let listed = self.listedTagColors[key] {
+                        beforeColors = listed
+                    } else {
+                        beforeColors = FinderTags.colors(of: beforeTags)
+                    }
+                    let afterTags = colors[key] ?? []
+                    let afterColors = FinderTags.colors(of: afterTags)
+                    if beforeTags != afterTags || beforeColors != afterColors {
+                        changed.insert(key)
+                    }
+                }
+            }
             guard let readAgain = self.tags.finish(wanted, from: generation, answers: belongs ? colors : nil), belongs
             else { return }
             self.tagsRead(colors)
-            self.pane?.refresh(paths: Set(wanted.lazy.map(DiskPath.init)))
+            if !changed.isEmpty {
+                self.onTagRefresh?(changed)
+                self.pane?.refresh(paths: changed)
+            }
             self.onTagsRead?()
             if !readAgain.isEmpty { self.requestTags(for: readAgain) }
         }

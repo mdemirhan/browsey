@@ -51,6 +51,10 @@ struct FoldedText: Sendable {
 
     init(_ text: String) {
         if text.utf8.allSatisfy({ $0 < 0x80 }) {
+            let count = text.utf8.count
+            letters.reserveCapacity(count)
+            spans.reserveCapacity(count)
+            wordStarts.reserveCapacity(count)
             var previous: UInt8 = 0x20
             var index = 0
             for byte in text.utf8 {
@@ -66,18 +70,19 @@ struct FoldedText: Sendable {
         // Folded whole, as a letter's case can depend on its neighbours (a final sigma); each character of the folded
         // text is the fold of the stored one at the same place. Should the count differ, each is folded on its own.
         let whole = NameFolding.folded(text)
-        let pieces = whole.count == text.count ? whole.map { String($0) } : text.map { NameFolding.folded(String($0)) }
+        let sameCount = whole.count == text.count
         var offset = 0
         var previous: UInt32 = 0x20
-        for (character, piece) in zip(text, pieces) {
-            let stored = String(character).utf16.count
+        var wholeIndex = whole.startIndex
+        for character in text {
+            let stored = character.utf16.count
             let span = offset..<(offset + stored)
             let first = character.unicodeScalars.first.map(\.value) ?? 0
             var opened = false
-            for scalar in piece.unicodeScalars {
+            func emit(_ scalar: Unicode.Scalar) {
                 if opened, Self.isMark(scalar) {
                     letters[letters.count - 1].exact = FoldedLetter.marked(letters[letters.count - 1].exact, scalar)
-                    continue
+                    return
                 }
                 // A ligature is its letters, each spanning the one character the name stores.
                 if let spelled = Self.ligatures[scalar.value] {
@@ -87,13 +92,20 @@ struct FoldedText: Sendable {
                         wordStarts.append(!opened && Self.startsWord(previous: previous, current: first))
                         opened = true
                     }
-                    continue
+                    return
                 }
                 let folded = Self.caseFolded(Self.narrowed(scalar))
                 letters.append(FoldedLetter(exact: folded.value, base: Self.base(of: folded)))
                 spans.append(span)
                 wordStarts.append(!opened && Self.startsWord(previous: previous, current: first))
                 opened = true
+            }
+            if sameCount {
+                let piece = whole[wholeIndex]
+                wholeIndex = whole.index(after: wholeIndex)
+                for scalar in piece.unicodeScalars { emit(scalar) }
+            } else {
+                for scalar in NameFolding.folded(String(character)).unicodeScalars { emit(scalar) }
             }
             previous = first
             offset += stored
@@ -117,7 +129,7 @@ struct FoldedText: Sendable {
         return Unicode.Scalar((0x41...0x5A).contains(ascii) ? ascii + 0x20 : ascii) ?? scalar
     }
 
-    private static func isMark(_ scalar: Unicode.Scalar) -> Bool {
+    static func isMark(_ scalar: Unicode.Scalar) -> Bool {
         switch scalar.properties.generalCategory {
         case .nonspacingMark, .spacingMark, .enclosingMark: true
         default: false
@@ -186,6 +198,11 @@ struct FoldedName: Sendable {
     var letters: [FoldedLetter]
     var wordStarts: [Bool]
 
+    init(letters: [FoldedLetter], wordStarts: [Bool]) {
+        self.letters = letters
+        self.wordStarts = wordStarts
+    }
+
     init(_ text: FoldedText) {
         letters = text.letters
         wordStarts = text.wordStarts
@@ -226,6 +243,20 @@ public final class FoldedNameCache {
     /// The names folded and kept.
     public var count: Int { folded.count }
 
+    /// Cached single-scalar fold for standalone non-ASCII starters on this cache's thread, avoiding locks, Foundation
+    /// normalization, and temporary string allocations for the common precomposed non-ASCII names.
+    private struct ScalarFold {
+        let eligible: Bool
+        let letter: FoldedLetter
+        let isLetterOrDigit: Bool
+        let isUppercase: Bool
+        let isLowercase: Bool
+    }
+    private var scalarFolds: [UInt32: ScalarFold] = [:]
+
+    /// Reusable buffers for weighing and marking names on this cache's thread without per-name allocations.
+    let scratch = FitScratch()
+
     /// Lets go of every name kept, and of the room they took.
     public func removeAll() {
         folded = [:]
@@ -234,9 +265,92 @@ public final class FoldedNameCache {
     func name(_ name: String) -> FoldedName {
         if let known = folded[name] { return known }
         if folded.count >= limit { folded.removeAll(keepingCapacity: true) }
-        let made = FoldedName(FoldedText(name))
+        let made = fastFold(name) ?? FoldedName(FoldedText(name))
         folded[name] = made
         return made
+    }
+
+    /// Folds `name` scalar by scalar when every scalar is a standalone starter that cannot combine or cluster with its
+    /// neighbours; returns nil to fall back to full `FoldedText` on any combining mark, Hangul jamo, Greek capital
+    /// sigma, joiner/modifier, ligature, or CR.
+    private func fastFold(_ name: String) -> FoldedName? {
+        var letters: [FoldedLetter] = []
+        var wordStarts: [Bool] = []
+        let guess = min(name.utf8.count, 128)
+        letters.reserveCapacity(guess)
+        wordStarts.reserveCapacity(guess)
+        var afterLower = false
+        var afterLetterOrDigit = false
+        for scalar in name.unicodeScalars {
+            let value = scalar.value
+            if value < 0x80 {
+                if value == 0x0D { return nil }
+                let upper = value >= 0x41 && value <= 0x5A
+                let lower = value >= 0x61 && value <= 0x7A
+                let folded = upper ? value + 0x20 : value
+                letters.append(FoldedLetter(exact: folded, base: folded))
+                wordStarts.append(!afterLetterOrDigit || (afterLower && upper))
+                afterLower = lower
+                afterLetterOrDigit = upper || lower || (value >= 0x30 && value <= 0x39)
+            } else {
+                let info = scalarFold(scalar)
+                guard info.eligible else { return nil }
+                letters.append(info.letter)
+                wordStarts.append(!afterLetterOrDigit || (afterLower && info.isUppercase))
+                afterLower = info.isLowercase
+                afterLetterOrDigit = info.isLetterOrDigit
+            }
+        }
+        return FoldedName(letters: letters, wordStarts: wordStarts)
+    }
+
+    private func scalarFold(_ scalar: Unicode.Scalar) -> ScalarFold {
+        let value = scalar.value
+        if let known = scalarFolds[value] { return known }
+        if scalarFolds.count >= 4096 { scalarFolds.removeAll(keepingCapacity: true) }
+        let ineligible =
+            FoldedText.isMark(scalar)
+            || scalar.properties.isGraphemeExtend
+            || scalar.properties.canonicalCombiningClass != .notReordered
+            || value == 0x03A3
+            || value == 0x0E33 || value == 0x0EB3
+            || (0x1100...0x11FF).contains(value)
+            || (0xA960...0xA97F).contains(value)
+            || (0xD7B0...0xD7FF).contains(value)
+            || (0x1F1E6...0x1F1FF).contains(value)
+            || (0x1F3FB...0x1F3FF).contains(value)
+            || (0xE0020...0xE007F).contains(value)
+            || FoldedText.ligatures[value] != nil
+            || scalar.properties.generalCategory == .format
+            || scalar.properties.generalCategory == .control
+        if !ineligible {
+            let single = String(scalar)
+            // Verify against Swift's grapheme segmentation that this scalar stays standalone beside a neighbor
+            // (catches any SpacingMark / Prepend / Extend rule such as Thai/Lao spacing vowels without relying on a
+            // hand-maintained code-point list).
+            if ("a" + single).count == 2, (single + "a").count == 2 {
+                let foldedString = NameFolding.folded(single)
+                let foldedText = FoldedText(single)
+                if foldedString.count == 1, foldedText.letters.count == 1 {
+                    let entry = ScalarFold(
+                        eligible: true,
+                        letter: foldedText.letters[0],
+                        isLetterOrDigit: scalar.properties.isAlphabetic || scalar.properties.numericType != nil,
+                        isUppercase: scalar.properties.isUppercase,
+                        isLowercase: scalar.properties.isLowercase)
+                    scalarFolds[value] = entry
+                    return entry
+                }
+            }
+        }
+        let fallback = ScalarFold(
+            eligible: false,
+            letter: FoldedLetter(exact: 0, base: 0),
+            isLetterOrDigit: false,
+            isUppercase: false,
+            isLowercase: false)
+        scalarFolds[value] = fallback
+        return fallback
     }
 
     func letters(of name: String) -> [FoldedLetter] {
@@ -515,8 +629,13 @@ public struct NameMatcher: Sendable {
     }
 
     private static func asciiRun(_ needle: [UInt8], in bytes: UnsafeBufferPointer<UInt8>, prefixOnly: Bool) -> Bool {
+        asciiRunStart(needle, in: bytes, prefixOnly: prefixOnly) != nil
+    }
+
+    private static func asciiRunStart(_ needle: [UInt8], in bytes: UnsafeBufferPointer<UInt8>, prefixOnly: Bool) -> Int?
+    {
         let count = needle.count
-        guard count <= bytes.count else { return false }
+        guard count <= bytes.count else { return nil }
         let last = prefixOnly ? 0 : bytes.count - count
         var start = 0
         while start <= last {
@@ -527,10 +646,10 @@ public struct NameMatcher: Sendable {
                 if byte != needle[offset] { break }
                 offset += 1
             }
-            if offset == count { return true }
+            if offset == count { return start }
             start += 1
         }
-        return false
+        return nil
     }
 
     private static func asciiInOrder(_ needle: [UInt8], in bytes: UnsafeBufferPointer<UInt8>) -> Bool {
@@ -579,9 +698,50 @@ public struct NameMatcher: Sendable {
     /// The letters of `name` to mark, in its UTF-16 units as stored; empty when it doesn't match. A run of the text is
     /// marked where it first is; a fuzzy match marks the letters of its best fit (`score`). A letter the name stores as
     /// one character with others (a ligature, a letter and its accent) marks the whole character.
-    public func marks(in name: String) -> [HighlightRange] {
+    public func marks(in name: String, cache: FoldedNameCache? = nil) -> [HighlightRange] {
+        var copy = name
+        let asciiResult: [HighlightRange]? = copy.withUTF8 { bytes in
+            guard let stored = bytes.baseAddress else { return [] }
+            for i in 0..<bytes.count where stored[i] >= 0x80 { return nil }
+            guard let needle = ascii else { return [] }
+            if let start = Self.asciiRunStart(needle, in: bytes, prefixOnly: false) {
+                return [HighlightRange(start: start, end: start + needle.count)]
+            }
+            guard mode == .fuzzy else { return [] }
+            let scratch = cache?.scratch ?? FitScratch()
+            scratch.reserveName(bytes.count)
+            let letters = scratch.letters
+            let wordStarts = scratch.wordStarts
+            var afterLower = false
+            var afterLetterOrDigit = false
+            for index in 0..<bytes.count {
+                let byte = stored[index]
+                let upper = byte >= 0x41 && byte <= 0x5A
+                let lower = byte >= 0x61 && byte <= 0x7A
+                let folded = UInt32(upper ? byte + 0x20 : byte)
+                letters[index] = FoldedLetter(exact: folded, base: folded)
+                wordStarts[index] = !afterLetterOrDigit || (afterLower && upper)
+                afterLower = lower
+                afterLetterOrDigit = upper || lower || (byte >= 0x30 && byte <= 0x39)
+            }
+            guard
+                let fit = bestFit(
+                    UnsafePointer(letters), UnsafePointer(wordStarts), count: bytes.count, scratch: scratch,
+                    positions: true)
+            else { return [] }
+            var ranges: [HighlightRange] = []
+            for position in fit.positions {
+                if let last = ranges.last, last.end >= position {
+                    ranges[ranges.count - 1].end = max(last.end, position + 1)
+                } else {
+                    ranges.append(HighlightRange(start: position, end: position + 1))
+                }
+            }
+            return ranges
+        }
+        if let asciiResult { return asciiResult }
         let folded = FoldedText(name)
-        return marks(in: folded, FoldedName(folded), scratch: FitScratch())
+        return marks(in: folded, FoldedName(folded), scratch: cache?.scratch ?? FitScratch())
     }
 
     /// The same of a name folded already, weighed in `scratch`.

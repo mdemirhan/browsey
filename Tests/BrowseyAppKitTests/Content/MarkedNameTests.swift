@@ -344,6 +344,61 @@ struct MarkedNameTests {
             full, marks: [try range(of: "meeting", in: full)], attributes: attrs, padding: padding, room: 0)
         #expect(tinyFit.text.string == "…")
         #expect(markedSubstrings(tinyFit) == ["…"])
+
+        // 8. Edge marks (start at 0, end at string end, ligatures at cut points, zero padding, RTL truncation) never
+        // overflow `room`, and fitting into `nameWidth` never truncates.
+        let edgeSamples: [(String, [String])] = [
+            ("fi_fl_ffi_office_report_2026_final.pdf", ["fi", "office", "pdf"]),
+            ("2021_09_05_meeting_notes_154928.ARW", ["2021", "ARW"]),
+            ("a_very_long_filename_ending_with_match.swift", ["swift"]),
+            ("ab\tc.txt", ["b"]),
+            ("ملف طويل جدا باللغة العربية لا يتسع في سطر واحد.pdf", ["العربية", ".pdf"]),
+        ]
+        let defaultPadding = CGFloat(SearchLayout.standard.markPaddingHorizontal)
+        for (sample, needles) in edgeSamples {
+            let sampleMarks = try needles.map { try range(of: $0, in: sample) }
+            let exact = MarkedName.nameWidth(sample, marks: sampleMarks, font: font)
+            let lineWidth = MarkedName.Line(sample, marks: sampleMarks, attributes: attrs, padding: defaultPadding)
+                .width
+            #expect(exact == lineWidth, "nameWidth mismatch for \(sample)")
+            let unclipped = MarkedName.fitName(
+                sample, marks: sampleMarks, attributes: attrs, padding: defaultPadding, room: exact)
+            #expect(unclipped.text.string == sample, "unexpected truncation at exact width for \(sample)")
+            for target: CGFloat in [40, 80, 120, 155, 200] {
+                for pad: CGFloat in [0, defaultPadding, padding] {
+                    let fitted = MarkedName.fitName(
+                        sample, marks: sampleMarks, attributes: attrs, padding: pad, room: target)
+                    if fitted.text.string != ShortenedName.ellipsis {
+                        #expect(fitted.width <= target, "\(sample) pad=\(pad) room=\(target) width=\(fitted.width)")
+                    }
+                }
+            }
+        }
+
+        // 9. Mixed-direction filename whose shortened form removes all RTL text retains LTR mark padding and fits room.
+        let mixedRTL = "prefix_latin_ملف طويل جدا باللغة العربية لا يتسع في سطر واحد_suffix_end.pdf"
+        let mixedMarks = [try range(of: "prefix", in: mixedRTL), try range(of: "pdf", in: mixedRTL)]
+        let mixedFit = MarkedName.fitName(mixedRTL, marks: mixedMarks, attributes: attrs, padding: padding, room: 110)
+        #expect(mixedFit.text.string.contains(ShortenedName.ellipsis))
+        #expect(!mixedFit.text.string.unicodeScalars.contains { (0x0600...0x06FF).contains($0.value) })
+        #expect(!mixedFit.usesGlyphSpans)
+        #expect(mixedFit.padding == padding)
+        #expect(mixedFit.width <= 110)
+
+        // 10. Half-point room with an RTL filename never returns a non-ellipsis line wider than room.
+        let shortRTL = "ملف.pdf"
+        let shortRTLMarks = [try range(of: "pdf", in: shortRTL)]
+        let halfPointFit = MarkedName.fitName(
+            shortRTL, marks: shortRTLMarks, attributes: attrs, padding: defaultPadding, room: 47.5)
+        #expect(halfPointFit.width <= 47.5)
+
+        // 11. Shortened LTR filename containing a tab keeps letters that fit beside the tab after exact shaping.
+        let tabbed = "ab\tc.txt"
+        let tabbedMarks = [try range(of: "txt", in: tabbed)]
+        let tabbedFit = MarkedName.fitName(
+            tabbed, marks: tabbedMarks, attributes: attrs, padding: defaultPadding, room: 54)
+        #expect(tabbedFit.text.string == "ab\(ShortenedName.ellipsis)c.txt")
+        #expect(tabbedFit.width <= 54)
     }
 
     // Two-line wrapping (Icons view and two-line Filmstrip captions): line 1 stays fixed (ellipsis never pulled onto

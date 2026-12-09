@@ -186,8 +186,8 @@ final class PreviewsViewController: IconViewController {
     }
 
     /// What an item draws where: its picture's room and its caption, from its own top left corner.
-    func itemLook(for entry: DirectoryEntry, key: DiskPath) -> PreviewItemLook? {
-        guard let index = indexByPath[key] else { return nil }
+    func itemLook(for entry: DirectoryEntry, key: DiskPath, at knownIndex: Int? = nil) -> PreviewItemLook? {
+        guard let index = knownIndex ?? indexByPath[key] else { return nil }
         let places = self.places
         guard let place = places.place(ofItem: index), let room = places.picture(ofItem: index) else { return nil }
         func inItem(_ rect: GridRect) -> NSRect {
@@ -1022,11 +1022,11 @@ final class PreviewsViewController: IconViewController {
     // MARK: Items
 
     override func configure(_ item: NSCollectionViewItem, entry: DirectoryEntry, index: Int) {
-        (item as? PreviewItem)?.configure(entry: entry, key: keys[index], pane: self)
+        (item as? PreviewItem)?.configure(entry: entry, key: keys[index], index: index, pane: self)
     }
 
     override func refreshLook(of item: NSCollectionViewItem, at index: Int) {
-        (item as? PreviewItem)?.relook(pane: self, entry: entries[index], key: keys[index])
+        (item as? PreviewItem)?.relook(pane: self, entry: entries[index], key: keys[index], index: index)
     }
 
     /// Most previews come within this; a file that isn't a picture shows its icon if its preview hasn't come by then.

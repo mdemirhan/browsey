@@ -604,4 +604,75 @@ struct LeadStaysOnThePaneTests {
         #expect(content.entries.count == 400)
         #expect(try leadIsInView(content, scroller))
     }
+
+    // Typing a filter whose best match is far down the list reveals it on the first reload, and narrowing to nothing
+    // clamps the scroll position cleanly back inside the shrunk content.
+    @Test(arguments: views)
+    func typingAFilterRevealsAFarMatchAndClampsWhenShrunk(_ view: ExplorerViewMode) throws {
+        let (content, scroller) = try pane(view)
+        content.applyFilterKey(.type("3"))
+        content.applyFilterKey(.type("5"))
+        content.applyFilterKey(.type("0"))
+        #expect(content.selection.leadPath == "/f/item-350.txt")
+        #expect(try leadIsInView(content, scroller))
+
+        // Scroll far down in the full list, then filter to a single match and to no matches: scroll clamps cleanly.
+        content.applyFilterKey(.clear)
+        content.view.layoutSubtreeIfNeeded()
+        scrollAway(view, content, by: 2_000)
+        #expect(scroller.scrollOrigin.x > 0 || scroller.scrollOrigin.y > 0)
+        content.applyFilterKey(.type("z"))
+        content.applyFilterKey(.type("z"))
+        content.applyFilterKey(.type("z"))
+        #expect(content.entries.isEmpty)
+        #expect(scroller.scrollOrigin == .zero)
+    }
+
+    // Opening an empty filter bar shrinks the viewport without changing the list or selection: a lead sitting at the
+    // bottom edge stays in view, while a lead the user scrolled away from stays untouched.
+    @Test(arguments: views)
+    func openingAnEmptyFilterBarKeepsAnEdgeLeadInViewAndLeavesAScrolledAwayLeadAlone(_ view: ExplorerViewMode) throws {
+        let (content, scroller) = try pane(view)
+        content.view.layoutSubtreeIfNeeded()
+        // Pick an item near the bottom (or right) edge of the initial viewport by selecting near the end and checking
+        // that it lands flush with the trailing edge, then opening an empty filter bar without choosing a filter.
+        let edgeLead = content.entries[300].path
+        content.select(paths: [edgeLead])
+        content.view.layoutSubtreeIfNeeded()
+        #expect(try leadIsInView(content, scroller))
+        content.setFilterBarShown(true)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(try leadIsInView(content, scroller))
+
+        // Now hide the bar, scroll far away from the lead, and toggle the bar repeatedly: scroll stays where the user
+        // left it on open, close, reopen, and even after an intervening quiet row update.
+        content.setFilterBarShown(false)
+        content.view.layoutSubtreeIfNeeded()
+        content.select(paths: [content.entries[2].path])
+        scrollAway(view, content, by: 1_500)
+        let away = scroller.scrollOrigin
+        #expect(try !leadIsInView(content, scroller))
+        content.setFilterBarShown(true)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(scroller.scrollOrigin == away)
+        content.setFilterBarShown(false)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(scroller.scrollOrigin == away)
+        content.setFilterBarShown(true)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(scroller.scrollOrigin == away)
+
+        // Quiet row update while scrolled away, followed by closing and reopening the bar: still stays at `away`.
+        content.setFilterBarShown(false)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(scroller.scrollOrigin == away)
+        readAgain(content, adding: ["zz-after.txt"])
+        #expect(scroller.scrollOrigin == away)
+        content.setFilterBarShown(true)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(scroller.scrollOrigin == away)
+        content.setFilterBarShown(false)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(scroller.scrollOrigin == away)
+    }
 }

@@ -29,7 +29,7 @@ final class RevealKeeper {
 
     /// What happened since it last ran. The hook's effect runs on a change of the ask, the list or the layout.
     enum Change {
-        case ask, list, layout
+        case ask, list, layout, listAndLayout
     }
 
     private struct Seen {
@@ -52,14 +52,18 @@ final class RevealKeeper {
         let sameAsk = seen?.ask == ask
         var held = sameAsk && seen?.heldOutOfView == true
         if let index {
+            let origin = scroller.scrollOrigin
+            let moved = seen.map { abs(origin.x - $0.scroll.x) > 1 || abs(origin.y - $0.scroll.y) > 1 } ?? false
             let reveal: Bool
             if let seen, sameAsk, let seenIndex = seen.index {
-                if change == .list {
+                switch change {
+                case .list:
                     reveal = seenIndex != index && scroller.isInView(index: seenIndex)
-                } else {
-                    let origin = scroller.scrollOrigin
-                    reveal =
-                        !seen.heldOutOfView && abs(origin.x - seen.scroll.x) <= 1 && abs(origin.y - seen.scroll.y) <= 1
+                case .listAndLayout:
+                    let unmoved = !seen.heldOutOfView && !moved
+                    reveal = unmoved || (seenIndex != index && scroller.isInView(index: seenIndex))
+                case .ask, .layout:
+                    reveal = !seen.heldOutOfView && !moved
                 }
             } else {
                 reveal = true
@@ -67,6 +71,10 @@ final class RevealKeeper {
             if reveal {
                 scroller.bringIntoView(index: index)
                 held = false
+            } else if moved {
+                // The user scrolled away from the lead (or back to it): remember whether it sits out of view so a
+                // second filter-bar toggle or layout after a quiet row update does not snap back.
+                held = !scroller.isInView(index: index)
             }
         }
         seen = Seen(

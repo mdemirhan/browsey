@@ -36,19 +36,37 @@ enum MarkedName {
 
         init(_ string: String, marks: [HighlightRange], attributes: [NSAttributedString.Key: Any], padding: CGFloat) {
             let base = NSAttributedString(string: string, attributes: attributes)
-            let baseLine = string.isEmpty ? nil : CTLineCreateWithAttributedString(base as CFAttributedString)
-            let complexOrder = baseLine.map { TextShortening.hasComplexGlyphOrder($0) } ?? false
-            usesGlyphSpans = complexOrder
-
-            if complexOrder {
-                text = base
-                self.marks = marks
-                leading = 0
-                self.padding = 0
-                shapedLine = baseLine
+            if string.isEmpty {
+                self.init(base: base, marks: marks, padding: padding, usesGlyphSpans: false, shapedLine: nil)
                 return
             }
 
+            let isASCII = string.utf8.allSatisfy { $0 < 0x80 }
+            if !isASCII {
+                let baseLine = CTLineCreateWithAttributedString(base as CFAttributedString)
+                if TextShortening.hasComplexGlyphOrder(baseLine) {
+                    self.init(base: base, marks: marks, padding: 0, usesGlyphSpans: true, shapedLine: baseLine)
+                    return
+                }
+                if padding <= 0 || marks.isEmpty {
+                    self.init(base: base, marks: marks, padding: padding, usesGlyphSpans: false, shapedLine: baseLine)
+                    return
+                }
+                self.init(ltrString: string, base: base, marks: marks, padding: padding)
+                return
+            }
+
+            if padding <= 0 || marks.isEmpty {
+                let baseLine = CTLineCreateWithAttributedString(base as CFAttributedString)
+                self.init(base: base, marks: marks, padding: padding, usesGlyphSpans: false, shapedLine: baseLine)
+                return
+            }
+            self.init(ltrString: string, base: base, marks: marks, padding: padding)
+        }
+
+        /// Builds a left-to-right line with horizontal mark padding already kerned into a single shaped `CTLine`.
+        fileprivate init(ltrString string: String, base: NSAttributedString, marks: [HighlightRange], padding: CGFloat)
+        {
             let made = NSMutableAttributedString(attributedString: base)
             let units = string as NSString
             func addKern(at index: Int) {
@@ -57,24 +75,39 @@ enum MarkedName {
                 let current = (made.attribute(.kern, at: range.location, effectiveRange: nil) as? CGFloat) ?? 0
                 made.addAttribute(.kern, value: current + padding, range: range)
             }
-            if padding > 0 {
-                for mark in marks {
-                    addKern(at: mark.start - 1)
-                    addKern(at: mark.end - 1)
-                }
+            for mark in marks {
+                addKern(at: mark.start - 1)
+                addKern(at: mark.end - 1)
             }
             text = made
             self.marks = marks
-            leading = padding > 0 && marks.first?.start == 0 ? padding : 0
+            leading = marks.first?.start == 0 ? padding : 0
             self.padding = padding
-            shapedLine = nil
+            usesGlyphSpans = false
+            shapedLine = CTLineCreateWithAttributedString(made as CFAttributedString)
+        }
+
+        /// Builds a line from an already-shaped `CTLine` with no mark padding.
+        fileprivate init(
+            base: NSAttributedString, marks: [HighlightRange], padding: CGFloat, usesGlyphSpans: Bool,
+            shapedLine: CTLine?
+        ) {
+            text = base
+            self.marks = marks
+            leading = 0
+            self.padding = usesGlyphSpans ? 0 : padding
+            self.usesGlyphSpans = usesGlyphSpans
+            self.shapedLine = shapedLine
         }
 
         /// How far into a left-to-right line a unit offset is.
         func offset(_ index: Int) -> CGFloat {
-            guard index > 0 else { return leading }
+            guard index > 0, let shapedLine else { return leading }
             let length = min(index, text.length)
-            return leading + ceil(text.attributedSubstring(from: NSRange(location: 0, length: length)).size().width)
+            if length == text.length {
+                return leading + ceil(CGFloat(CTLineGetTypographicBounds(shapedLine, nil, nil, nil)))
+            }
+            return leading + ceil(CGFloat(CTLineGetOffsetForStringIndex(shapedLine, length, nil)))
         }
 
         /// Visual horizontal spans `(left, right)` for `mark` relative to the line's left edge. On left-to-right lines
@@ -89,10 +122,8 @@ enum MarkedName {
         }
 
         var width: CGFloat {
-            if usesGlyphSpans, let shapedLine {
-                return ceil(CGFloat(CTLineGetTypographicBounds(shapedLine, nil, nil, nil)))
-            }
-            return offset(text.length)
+            guard let shapedLine else { return leading }
+            return leading + ceil(CGFloat(CTLineGetTypographicBounds(shapedLine, nil, nil, nil)))
         }
 
         private static func glyphSpans(of mark: HighlightRange, in line: CTLine) -> [(left: CGFloat, right: CGFloat)] {
@@ -227,6 +258,17 @@ enum MarkedName {
         return ceil(CGFloat(TextShortening.width(single, font: font)))
     }
 
+    /// Horizontal space that mark padding adds to a left-to-right line of `utf16Length` UTF-16 units.
+    private static func markPaddingWidth(marks: [HighlightRange], padding: CGFloat, utf16Length: Int) -> CGFloat {
+        guard padding > 0, utf16Length > 0, !marks.isEmpty else { return 0 }
+        var total: CGFloat = marks.first?.start == 0 ? padding : 0
+        for mark in marks {
+            if mark.start > 0, mark.start - 1 < utf16Length { total += padding }
+            if mark.end > 0, mark.end - 1 < utf16Length { total += padding }
+        }
+        return total
+    }
+
     /// Fits `name` and its search `marks` into `room`, shortening in the middle like Finder when it overflows and
     /// mapping the marks onto the exact split offsets (marking `"…"` when a match fell in the hidden middle).
     static func fitName(
@@ -239,12 +281,83 @@ enum MarkedName {
             let shown = TextShortening.shorten(single, maxWidth: Double(room), font: font)
             return Line(shown, marks: [], attributes: attributes, padding: 0)
         }
-        let full = Line(single, marks: marks, attributes: attributes, padding: padding)
-        if full.width <= room { return full }
+        guard !single.isEmpty else {
+            return Line(single, marks: marks, attributes: attributes, padding: padding)
+        }
+        let base = NSAttributedString(string: single, attributes: attributes)
+        let baseLine = CTLineCreateWithAttributedString(base as CFAttributedString)
+        let fullBaseWidth = CTLineGetTypographicBounds(baseLine, nil, nil, nil)
+        let singleUTF16 = single.utf16.count
+        let isASCII = single.utf8.allSatisfy { $0 < 0x80 }
+        let complexOrder = !isASCII && TextShortening.hasComplexGlyphOrder(baseLine)
+        if complexOrder {
+            if ceil(CGFloat(fullBaseWidth)) <= room {
+                return Line(base: base, marks: marks, padding: 0, usesGlyphSpans: true, shapedLine: baseLine)
+            }
+            let result = TextShortening.shortenSplit(single, maxWidth: Double(room), font: font)
+            let mapped =
+                result.wasShortened
+                ? NameHighlight.mapToSplit(
+                    headLength: result.headUTF16, tailStart: result.tailUTF16, marks: marks)
+                : marks
+            let candidateLine = Line(result.text, marks: mapped, attributes: attributes, padding: padding)
+            if result.text == ShortenedName.ellipsis || candidateLine.width <= room {
+                return candidateLine
+            }
+        } else {
+            if padding <= 0 {
+                if ceil(CGFloat(fullBaseWidth)) <= room {
+                    return Line(base: base, marks: marks, padding: 0, usesGlyphSpans: false, shapedLine: baseLine)
+                }
+            } else if ceil(CGFloat(fullBaseWidth)) <= room {
+                let full = Line(ltrString: single, base: base, marks: marks, padding: padding)
+                if full.width <= room { return full }
+            }
+            if room <= 0 {
+                return Line(
+                    ShortenedName.ellipsis,
+                    marks: NameHighlight.mapToSplit(headLength: 0, tailStart: singleUTF16, marks: marks),
+                    attributes: attributes, padding: padding)
+            }
+            // Tabs jump to fixed stops whose advance changes when characters before them are cut or padded:
+            // measure shortened candidates exactly in the fallback below instead of reusing baseLine offsets.
+            if !single.utf8.contains(UInt8(ascii: "\t")) {
+                let ellipsisW = TextShortening.ellipsisWidth(for: font)
+                let candidate = ShortenedName.shortenSplit(
+                    single,
+                    maxWidth: Double(room),
+                    ellipsisWidth: ellipsisW,
+                    prefixWidth: { _, utf16End in
+                        utf16End == 0 ? 0 : Double(CTLineGetOffsetForStringIndex(baseLine, utf16End, nil))
+                    },
+                    fitsCandidate: { _, _, headUTF16, tailUTF16 in
+                        let headW =
+                            headUTF16 == 0 ? 0 : Double(CTLineGetOffsetForStringIndex(baseLine, headUTF16, nil))
+                        let tailW =
+                            tailUTF16 == singleUTF16
+                            ? 0 : fullBaseWidth - Double(CTLineGetOffsetForStringIndex(baseLine, tailUTF16, nil))
+                        let mapped = NameHighlight.mapToSplit(
+                            headLength: headUTF16, tailStart: tailUTF16, marks: marks)
+                        let shortenedLen = headUTF16 + 1 + (singleUTF16 - tailUTF16)
+                        let pad = Double(markPaddingWidth(marks: mapped, padding: padding, utf16Length: shortenedLen))
+                        return ceil(headW + ellipsisW + tailW + pad) <= Double(room)
+                    })
+                let mappedCandidate =
+                    candidate.wasShortened
+                    ? NameHighlight.mapToSplit(
+                        headLength: candidate.headUTF16, tailStart: candidate.tailUTF16, marks: marks)
+                    : marks
+                let fastLine = Line(candidate.text, marks: mappedCandidate, attributes: attributes, padding: padding)
+                if candidate.text == ShortenedName.ellipsis || fastLine.width <= room {
+                    return fastLine
+                }
+            }
+        }
+        // Fallback when a ligature or kerning pair at the cut point pushed the shortened string slightly past room.
         var bestResult: ShortenedName.Result?
         var best = Line(
             ShortenedName.ellipsis,
-            marks: NameHighlight.mapToSplit(headLength: 0, tailStart: single.utf16.count, marks: marks),
+            marks: NameHighlight.mapToSplit(headLength: 0, tailStart: singleUTF16, marks: marks),
             attributes: attributes, padding: padding)
         let result = ShortenedName.shortenSplit(
             single,

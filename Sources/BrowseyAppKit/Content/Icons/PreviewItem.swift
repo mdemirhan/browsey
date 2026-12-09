@@ -452,6 +452,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
 
     private(set) var key: DiskPath?
     var path: String? { key?.string }
+    private var itemIndex: Int?
     private weak var pane: PreviewsViewController?
     private var look: PreviewItemLook?
     private var iconRequest: LoadHandle?
@@ -501,6 +502,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         sidecarMark.isHidden = true
         ratingMark.isHidden = true
         tagBackdrop.isHidden = true
+        iconView.quantizeRenderSize = true
         iconView.isHidden = true
         ring.isHidden = true
         clipboardBadge.isHidden = true
@@ -517,33 +519,41 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         iconWait?.cancel()
         iconWait = nil
         key = nil
+        itemIndex = nil
     }
 
     // MARK: Showing an entry
 
-    func configure(entry: DirectoryEntry, key: DiskPath, pane: PreviewsViewController) {
+    func configure(entry: DirectoryEntry, key: DiskPath, index: Int? = nil, pane: PreviewsViewController) {
         guard let host = pane.host else { return }
         let changed = self.key != key
         self.key = key
+        self.itemIndex = index
         self.pane = pane
         nameField.stringValue = entry.name
         root.setAccessibilityLabel(entry.name)
         root.toolTip = pane.toolTip(for: entry)
         caption.stringValue = entry.name
         showsPictureKind = !entry.isDirectoryLike && Self.isPictureOrMovie(extension: entry.fileExtension)
+        if changed {
+            iconRequest?.cancel()
+            iconRequest = nil
+            iconView.image = nil
+        }
+        look = pane.itemLook(for: entry, key: key, at: index)
+        loadThumbnail(entry, key: key, pane: pane)
+        applyLook(pane: pane, entry: entry, key: key)
         if changed || iconView.image == nil {
             iconRequest?.cancel()
             iconRequest = GridIcons.show(entry, in: iconView, host: host) { [weak self] in self?.key == key }
         }
-        look = pane.itemLook(for: entry, key: key)
-        loadThumbnail(entry, key: key, pane: pane)
-        applyLook(pane: pane, entry: entry, key: key)
     }
 
     /// The pane's layout, captions or background changed: the parts are placed and drawn again, the picture kept as
     /// it is but for whether it fills its room.
-    func relook(pane: PreviewsViewController, entry: DirectoryEntry, key: DiskPath) {
-        look = pane.itemLook(for: entry, key: key)
+    func relook(pane: PreviewsViewController, entry: DirectoryEntry, key: DiskPath, index: Int? = nil) {
+        if let index { itemIndex = index }
+        look = pane.itemLook(for: entry, key: key, at: index ?? itemIndex)
         if picturePath == key { picture.setFills(look?.fills ?? true) }
         applyLook(pane: pane, entry: entry, key: key)
     }
@@ -995,10 +1005,19 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
 
     override func viewDidLayout() {
         super.viewDidLayout()
-        if let pane, let key, let index = pane.indexByPath[key] {
-            let entry = pane.entries[index]
-            let next = pane.itemLook(for: entry, key: key)
-            if next != look { look = next }
+        if let pane, let key {
+            let resolved: Int?
+            if let itemIndex, pane.keys.indices.contains(itemIndex), pane.keys[itemIndex] == key {
+                resolved = itemIndex
+            } else {
+                resolved = pane.index(of: key)
+                itemIndex = resolved
+            }
+            if let index = resolved {
+                let entry = pane.entries[index]
+                let next = pane.itemLook(for: entry, key: key, at: index)
+                if next != look { look = next }
+            }
         }
         layoutParts()
     }

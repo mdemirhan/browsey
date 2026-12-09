@@ -4,6 +4,7 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import Testing
+import os
 
 @testable import BrowseyAppKit
 
@@ -35,6 +36,146 @@ struct LighterItemsTests {
         // Taken away, the layer shows nothing.
         one.image = nil
         #expect(one.picture == nil && one.layer?.contents == nil)
+        IconPictures.forget()
+    }
+
+    // A hidden icon view skips rasterizing until it becomes visible, and clears stale content if its image went away
+    // while hidden.
+    @Test func hiddenIconViewSkipsRenderingUntilShown() throws {
+        IconPictures.forget()
+        let view = IconPictureView(frame: NSRect(x: 0, y: 0, width: 32, height: 32))
+        view.isHidden = true
+        view.image = Self.icon
+        #expect(view.picture == nil)
+        #expect(IconPictures.count == 0)
+
+        view.isHidden = false
+        let shown = try #require(view.picture)
+        #expect(IconPictures.count == 1)
+        #expect(view.layer?.contents as AnyObject? === shown)
+
+        // Clearing the image while hidden immediately drops the stale drawing and stays cleared on unhide.
+        view.isHidden = true
+        view.image = nil
+        #expect(view.picture == nil && view.layer?.contents == nil)
+        view.isHidden = false
+        #expect(view.picture == nil && view.layer?.contents == nil)
+
+        // Replacing the image while hidden drops the previous drawing immediately and draws the new one on unhide.
+        view.image = Self.icon
+        let first = try #require(view.picture)
+        let other = NSImage(size: NSSize(width: 64, height: 64))
+        other.lockFocus()
+        NSColor.systemRed.setFill()
+        NSRect(x: 0, y: 0, width: 64, height: 64).fill()
+        other.unlockFocus()
+        view.isHidden = true
+        view.image = other
+        #expect(view.picture == nil && view.layer?.contents == nil)
+        view.isHidden = false
+        let replaced = try #require(view.picture)
+        #expect(replaced !== first)
+        IconPictures.forget()
+    }
+
+    // Changing tag dots on an icon label redraws its text layer when the first-line indent changes, even if the
+    // wrapped lines and frame stay identical, and skips redrawing when the indent stays the same.
+    @Test func iconLabelInvalidatesWhenTagDotIndentChanges() throws {
+        let label = IconNameLabel()
+        label.frame = NSRect(x: 0, y: 0, width: 92, height: 36)
+        label.font = NSFont.systemFont(ofSize: 12)
+        label.lines = ["Short", "second_line.txt"]
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 120, height: 60), styleMask: [.borderless], backing: .buffered,
+            defer: true)
+        window.contentView?.wantsLayer = true
+        window.contentView?.addSubview(label)
+        label.displayIfNeeded()
+        let initial = try #require(label.layer?.contents) as AnyObject
+
+        label.setTagDots(colors: [.red], tooltip: "Red")
+        label.displayIfNeeded()
+        let oneDot = try #require(label.layer?.contents) as AnyObject
+        #expect(oneDot !== initial)
+
+        // Setting the exact same dot count keeps the same indent and does not trigger a redundant text redraw.
+        label.setTagDots(colors: [.blue], tooltip: "Blue")
+        label.displayIfNeeded()
+        let sameIndent = try #require(label.layer?.contents) as AnyObject
+        #expect(sameIndent === oneDot)
+
+        // Adding a second dot grows the indent and redraws the text layer again.
+        label.setTagDots(colors: [.blue, .green], tooltip: "Blue, Green")
+        label.displayIfNeeded()
+        let twoDots = try #require(label.layer?.contents) as AnyObject
+        #expect(twoDots !== oneDot)
+    }
+
+    // Rebinding a same-size label to a canonically equal filename with different bytes (e.g. U+F904 vs U+6ED1, which
+    // draw distinct glyphs at the same advance) redraws the layer rather than keeping the previous spelling.
+    @Test func reusedLabelsRedrawForCanonicallyEqualDistinctSpellings() throws {
+        let first = "\u{F904}.txt"
+        let second = "\u{6ED1}.txt"
+        #expect(first == second)
+        #expect(!first.utf8.elementsEqual(second.utf8))
+
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 160, height: 80), styleMask: [.borderless], backing: .buffered,
+            defer: true)
+        window.contentView?.wantsLayer = true
+
+        let compact = CompactNameLabel()
+        compact.frame = NSRect(x: 0, y: 0, width: 120, height: 18)
+        compact.font = NSFont.systemFont(ofSize: 13)
+        compact.stringValue = first
+        window.contentView?.addSubview(compact)
+        compact.displayIfNeeded()
+        let compactFirst = try #require(compact.layer?.contents) as AnyObject
+        compact.stringValue = second
+        compact.displayIfNeeded()
+        let compactSecond = try #require(compact.layer?.contents) as AnyObject
+        #expect(compactSecond !== compactFirst)
+        // Reassigning the identical bytes still skips redrawing.
+        compact.stringValue = second
+        compact.displayIfNeeded()
+        let compactSame = try #require(compact.layer?.contents) as AnyObject
+        #expect(compactSame === compactSecond)
+
+        let icon = IconNameLabel()
+        icon.frame = NSRect(x: 0, y: 24, width: 92, height: 36)
+        icon.font = NSFont.systemFont(ofSize: 12)
+        icon.lines = [first]
+        window.contentView?.addSubview(icon)
+        icon.displayIfNeeded()
+        let iconFirst = try #require(icon.layer?.contents) as AnyObject
+        icon.lines = [second]
+        icon.displayIfNeeded()
+        let iconSecond = try #require(icon.layer?.contents) as AnyObject
+        #expect(iconSecond !== iconFirst)
+        icon.lines = [second]
+        icon.displayIfNeeded()
+        let iconSame = try #require(icon.layer?.contents) as AnyObject
+        #expect(iconSame === iconSecond)
+    }
+
+    // Quantized icon rendering shares one cached drawing across slightly different row heights in the same pixel bucket
+    // and steps cleanly to the next bucket when larger.
+    @Test func quantizedIconViewSharesCachedDrawingAcrossRowHeights() throws {
+        IconPictures.forget()
+        let first = IconPictureView(frame: NSRect(x: 0, y: 0, width: 95, height: 95))
+        let second = IconPictureView(frame: NSRect(x: 0, y: 0, width: 112, height: 112))
+        let larger = IconPictureView(frame: NSRect(x: 0, y: 0, width: 160, height: 160))
+        for view in [first, second, larger] {
+            view.quantizeRenderSize = true
+            view.image = Self.icon
+        }
+        let p1 = try #require(first.picture)
+        let p2 = try #require(second.picture)
+        let p3 = try #require(larger.picture)
+        #expect(p1 === p2)
+        #expect(p1 !== p3)
+        #expect(p3.width > p1.width)
+        #expect(IconPictures.count == 2)
         IconPictures.forget()
     }
 
@@ -269,6 +410,65 @@ struct LighterItemsTests {
             #expect(shown(content) == names.count, "\(mode)")
             #expect(content.wholeRedraws == before, "\(mode)")
         }
+    }
+
+    // A tag read that returns empty for untagged items triggers zero pane refreshes, while a cleared listed tag or a
+    // newly added tag refreshes only the changed path.
+    @Test func tagReadRefreshesClearedListedTagsAndSkipsUnchangedItems() async throws {
+        _ = NSApplication.shared
+        let answer = OSAllocatedUnfairLock(initialState: [DiskPath: [FinderTag]]())
+        let reads = OSAllocatedUnfairLock(initialState: 0)
+        var loaders = ContentLoaders.placeholder
+        loaders.tags = { paths in
+            reads.withLock { $0 += 1 }
+            let current = answer.withLock { $0 }
+            var result: [DiskPath: [FinderTag]] = [:]
+            for path in paths {
+                let key = DiskPath(path)
+                result[key] = current[key] ?? []
+            }
+            return result
+        }
+        let content = ContentPaneController(
+            mode: .list, folderSizes: FolderSizeService.shared.sizes(for: 9_011), loaders: loaders)
+        content.view.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        var completedReads = 0
+        var refreshedBatches: [Set<DiskPath>] = []
+        content.onTagsRead = { completedReads += 1 }
+        content.onTagRefresh = { refreshedBatches.append($0) }
+
+        // 1. All-untagged folder: tag read runs to completion, finds nothing changed, and triggers zero pane refreshes.
+        let untaggedA = ContentModelTests.entry("a.txt")
+        let untaggedB = ContentModelTests.entry("b.txt")
+        content.show(folder: "/empty-tags", entries: [untaggedA, untaggedB], selecting: nil, keepingScroll: false)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(await waitUntil { completedReads >= 1 })
+        #expect(reads.withLock { $0 } >= 1)
+        #expect(refreshedBatches.isEmpty)
+
+        // 2. Folder with one listed red tag (now cleared on disk) and one plain file: only the cleared item refreshes.
+        var tagged = ContentModelTests.entry("tagged.txt")
+        tagged.tagColors = [.red]
+        let plain = ContentModelTests.entry("plain.txt")
+        content.show(folder: "/f", entries: [tagged, plain], selecting: nil, keepingScroll: false)
+        let compact = try #require(content.pane as? CompactListViewController)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(
+            await waitUntil {
+                guard let item = compact.visibleItem(at: 0) as? CompactListItem else { return false }
+                return item.tagDots.isHidden && item.tagDots.colors.isEmpty
+            })
+        #expect(refreshedBatches == [[DiskPath(tagged.path)]])
+
+        // 3. Now a tag appears on `plain.txt` and `tagsChanged` re-reads it: only `plain.txt` refreshes.
+        answer.withLock { $0[DiskPath(plain.path)] = [FinderTag(name: "Blue", color: .blue)] }
+        content.tagsChanged([plain.path])
+        #expect(
+            await waitUntil {
+                guard let item = compact.visibleItem(at: 1) as? CompactListItem else { return false }
+                return !item.tagDots.isHidden && item.tagDots.colors == [.blue]
+            })
+        #expect(refreshedBatches == [[DiskPath(tagged.path)], [DiskPath(plain.path)]])
     }
 }
 

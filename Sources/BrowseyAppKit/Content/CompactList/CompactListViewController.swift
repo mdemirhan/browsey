@@ -101,11 +101,13 @@ final class CompactListViewController: ItemGridPane {
         frame.minX < clip.maxX && frame.maxX > clip.minX
     }
 
-    /// The width the name takes as its label draws it (`MarkedName.nameWidth`). A search's marks pad the name, so a
-    /// marked one is measured each time.
+    /// The width the name takes as its label draws it (`MarkedName.nameWidth`). Marked names are cached with their
+    /// highlight ranges so repeated layout queries for visible items do not re-measure them.
     private func nameWidth(_ entry: DirectoryEntry) -> Double {
         if let marks = host?.nameMarks(entry.name), !marks.isEmpty {
-            return Double(MarkedName.nameWidth(entry.name, marks: marks, font: nameFont))
+            return nameWidths.width(entry.name, marks: marks, folderCount: entries.count) {
+                Double(MarkedName.nameWidth(entry.name, marks: marks, font: nameFont))
+            }
         }
         return nameWidths.width(entry.name, folderCount: entries.count) {
             Double(MarkedName.nameWidth(entry.name, marks: [], font: nameFont))
@@ -155,7 +157,9 @@ final class CompactListViewController: ItemGridPane {
     /// Tags or clipboard marks may have changed: an item is wider by its dots and its glyph.
     override func refresh(paths: Set<DiskPath>?) {
         let resized = collection.indexPathsForVisibleItems().contains { path in
-            guard let item = collection.item(at: path) else { return false }
+            guard keys.indices.contains(path.item), paths?.contains(keys[path.item]) != false,
+                let item = collection.item(at: path)
+            else { return false }
             return abs(item.view.frame.width - itemFrame(at: path.item, viewport: viewport).width) >= 1
         }
         if resized {
@@ -311,12 +315,14 @@ final class CompactListViewController: ItemGridPane {
 @MainActor
 final class NameWidths {
     private var widths = LRUCache<String, Double>(capacity: 10_000)
+    private var marked = LRUCache<StoredName, (marks: [HighlightRange], width: Double)>(capacity: 10_000)
 
     init(pressure: MemoryPressure = .shared) {
         pressure.subscribe(self) { [weak self] _ in self?.keepNewestHalf() }
     }
 
     var count: Int { widths.count }
+    var markedCount: Int { marked.count }
 
     /// The width for `key`, measured by `measure` the first time, with room kept for `folderCount` names twice over.
     func width(_ key: String, folderCount: Int, measure: () -> Double) -> Double {
@@ -327,11 +333,23 @@ final class NameWidths {
         return width
     }
 
+    /// The width for `name` with active search `marks`, reusing the cached width while the highlight ranges match.
+    func width(_ name: String, marks: [HighlightRange], folderCount: Int, measure: () -> Double) -> Double {
+        let key = StoredName(name)
+        if let known = marked.read(key), known.marks == marks { return known.width }
+        marked.capacity = max(2 * folderCount, 10_000)
+        let width = measure()
+        marked.write((marks, width), for: key)
+        return width
+    }
+
     func removeAll() {
         widths.removeAll()
+        marked.removeAll()
     }
 
     private func keepNewestHalf() {
         widths.keepNewest(widths.count / 2)
+        marked.keepNewest(marked.count / 2)
     }
 }
