@@ -260,16 +260,19 @@ extension ExplorerWindowlessTests {
             let noteEntry = try #require(tab.activePane.content.listedEntry(at: note))
             let noteMenu = rows(tab.contextMenus.contentMenu(for: [noteEntry])).filter { !leftOut.contains($0) }
             viewer.textView.selectAll(nil)
-            let text = rows(viewer.textView.menu(for: try rightClick(on: viewer.textView)))
+            let textMenu = try #require(viewer.textView.menu(for: try rightClick(on: viewer.textView)))
+            let text = rows(textMenu)
             let named = noteMenu.map { $0 == "Copy" ? "Copy File" : $0 }
             #expect(text == ["Copy Selected Text", "-"] + named, "\(text)")
+            #expect(!textMenu.allowsContextMenuPlugIns)
             // Text being edited has the editor's items over the file's; ⌘C copies its text: Copy File shows no key.
             viewer.setEditing(true)
             tab.window?.makeFirstResponder(viewer.textView)
             #expect(tab.isTextFieldEditing)
-            let editing = viewer.textView.menu(for: try rightClick(on: viewer.textView))
+            let editing = try #require(viewer.textView.menu(for: try rightClick(on: viewer.textView)))
             #expect(rows(editing).contains("Paste") && rows(editing).contains("Cut"))
             #expect(try item("Copy File", in: editing).keyEquivalent.isEmpty)
+            #expect(!editing.allowsContextMenuPlugIns)
             viewer.setEditing(false)
 
             tab.stepFile(by: -1)
@@ -277,14 +280,18 @@ extension ExplorerWindowlessTests {
             let pdfEntry = try #require(tab.activePane.content.listedEntry(at: pdf))
             let pdfMenu = rows(tab.contextMenus.contentMenu(for: [pdfEntry])).filter { !leftOut.contains($0) }
             viewer.pdfView.clearSelection()
-            let pages = rows(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
+            let pagesMenu = try #require(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
+            let pages = rows(pagesMenu)
             #expect(pages == pdfMenu, "\(pages)")
+            #expect(!pagesMenu.allowsContextMenuPlugIns)
             let page = try #require(viewer.pdfView.document?.page(at: 0))
             viewer.pdfView.setCurrentSelection(page.selection(for: page.bounds(for: .mediaBox)), animate: false)
             #expect(viewer.pdfView.currentSelection?.string?.contains("Tide") == true)
-            let selected = rows(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
+            let selectedMenu = try #require(viewer.pdfView.menu(for: try rightClick(on: viewer.pdfView)))
+            let selected = rows(selectedMenu)
             let pdfNamed = pdfMenu.map { $0 == "Copy" ? "Copy File" : $0 }
             #expect(selected == ["Copy Selected Text", "-"] + pdfNamed, "\(selected)")
+            #expect(!selectedMenu.allowsContextMenuPlugIns)
         }
 
         // The other pane's Viewer view, Open in Other Pane's, has the list's menu for its own selection, as the pane's

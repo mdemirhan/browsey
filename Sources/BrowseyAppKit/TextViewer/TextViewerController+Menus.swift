@@ -15,6 +15,7 @@ enum SelectionMenu {
     /// `title` alone, sending Copy to `view`.
     static func copy(_ title: String = copyText, for view: NSView) -> NSMenu {
         let menu = NSMenu()
+        menu.allowsContextMenuPlugIns = false
         let copy = NSMenuItem(title: title, action: #selector(NSText.copy(_:)), keyEquivalent: "")
         copy.target = view
         menu.addItem(copy)

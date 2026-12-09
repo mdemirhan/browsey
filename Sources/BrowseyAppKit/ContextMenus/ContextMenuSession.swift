@@ -114,6 +114,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
         let hidden = ContextMenuRules.hiddenActions(subject, request.world).union(request.hidden)
         disabled = ContextMenuRules.disabledActions(request.world)
         menu = NSMenu(title: "")
+        menu.allowsContextMenuPlugIns = false
         menu.delegate = self
         menu.autoenablesItems = true
         menu.minimumWidth = DesignTokens.menu.minWidth
@@ -365,6 +366,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
             }
             own.addItem(item)
         }
+        own.allowsContextMenuPlugIns = false
         own.minimumWidth = max(own.minimumWidth, menu.minimumWidth)
         objc_setAssociatedObject(own, &Self.sessionKey, self, .OBJC_ASSOCIATION_RETAIN_NONATOMIC)
         // Its opening and closing are heard, unless the view's menu has a delegate of its own.
