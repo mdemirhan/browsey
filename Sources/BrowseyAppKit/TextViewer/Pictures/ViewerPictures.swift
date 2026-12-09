@@ -574,11 +574,21 @@ final class ViewerPictures {
         case focus
     }
 
-    /// A place a walk goes to: where it centers, as a share of the picture upright, and the subject's box where it is
-    /// one (⇧Z on a picture with no face).
+    /// A place a walk goes to: where it centers, as a share of the picture upright, and whether it is a face, a subject
+    /// (⇧Z on a picture with no face), or a camera focus area.
     struct Spot: Equatable, Sendable {
+        enum Kind: Equatable, Sendable {
+            case face
+            case subject(CGRect)
+            case focus
+        }
+
         var target: CGPoint
-        var subject: CGRect?
+        var kind: Kind
+
+        var isSubject: Bool {
+            if case .subject = kind { true } else { false }
+        }
     }
 
     /// Where a walk is: what it walks, how many steps it has gone (back below 0), the guide's spot's place among its
@@ -596,9 +606,9 @@ final class ViewerPictures {
     /// The picture the bars tell of: Compare's candidate, the lead among several, else the picture shown.
     private var namedSlot: PictureSlot? { showsSeveral ? leadSlot : isComparing ? candidate : main }
 
-    /// What the status bar says of the subject ⇧Z zoomed to in the picture the bars tell of: "Subject 1 of 2 · no
-    /// faces".
-    var walkNote: String? { namedSlot?.subjectNote }
+    /// What the status bar says of what ⇧Z zoomed to in the picture the bars tell of: "Face 1 of 3" or "Subject 1 of
+    /// 2 · no faces".
+    var walkNote: String? { namedSlot?.walkNote }
 
     /// The pictures a walk goes over several shown, another set of which starts the walk over; none alone and in Compare,
     /// where the walk goes on as the candidate steps and through Make Select and Swap, and another file shown starts it
@@ -706,12 +716,22 @@ final class ViewerPictures {
     private static func spots(_ kind: SpotKind, of slots: [PictureSlot]) async -> [[Spot]] {
         guard let guide = slots.first else { return [] }
         let first = await guide.findSpots(kind)
-        let subjects = first.first?.subject != nil
+        let subjects = first.first?.isSubject == true
         // The others begun together, off the main thread.
         let looking = slots.dropFirst().map { slot in Task { await slot.findSpots(kind, subjects: subjects) } }
         var found = [first]
         for each in looking { found.append(await each.value) }
         return found
+    }
+
+    /// What `slot` shows in its status bar and brief HUD for spot `rank` among `spots`; nil for focus areas or none.
+    private static func walkShown(rank: Int?, in spots: [Spot]) -> PictureSlot.WalkShown? {
+        guard let rank else { return nil }
+        switch spots[rank].kind {
+        case .face: return .face(index: rank, count: spots.count)
+        case .subject(let rect): return .subject(rect: rect, index: rank, count: spots.count)
+        case .focus: return nil
+        }
     }
 
     /// Takes the walk a step of `step` on, the guide `shown`'s first, each slot's spots in `found` in order: each to its
@@ -728,23 +748,24 @@ final class ViewerPictures {
         let rank = PictureFaces.index(at: next, count: spots.count)
         let spot = rank.map { spots[$0] }
         faceWalk = FaceWalk(
-            kind: kind, step: next, rank: rank, walksSubjects: spots.first?.subject != nil, pictures: walkedPictures)
+            kind: kind, step: next, rank: rank, walksSubjects: spots.first?.isSubject == true, pictures: walkedPictures)
         let view = guide.imageView
         // Zoomed in already, at that zoom; fitted, at the zoom last chosen in the pane.
         let scale = view.fit == .none ? view.scale : view.zoomTarget
         syncing = true
         if showsSeveral { guide.rendersRaw() }
         view.show(place: (scale, spot.map { view.rotation.shown($0.target) } ?? view.place.middle))
-        guide.showSubject(spot?.subject)
+        guide.showWalk(Self.walkShown(rank: rank, in: spots))
         for (slot, spots) in zip(shown.dropFirst(), found.dropFirst()) {
             let imageView = slot.imageView
             if imageView.rotation != view.rotation { imageView.rotation = view.rotation }
             // One with none goes to the guide's place.
-            let own = PictureFaces.index(at: next, count: spots.count).map { spots[$0] }
+            let ownRank = PictureFaces.index(at: next, count: spots.count)
+            let own = ownRank.map { spots[$0] }
             let middle = own.map { imageView.rotation.shown($0.target) } ?? view.place.middle
             if showsSeveral { slot.rendersRaw() }
             imageView.show(place: (scale, middle))
-            slot.showSubject(own?.subject)
+            slot.showWalk(Self.walkShown(rank: ownRank, in: spots))
         }
         syncing = false
         // A picture drawn while the spots were looked for, which opened fitted as the guide was: to its spot too.
@@ -768,14 +789,15 @@ final class ViewerPictures {
             guard let self, self.syncs, Self.same(slot.path, path), self.faceWalk == walk, let guide = self.faceGuide,
                 guide !== slot,
                 guide.imageView.fit == .none,
-                let own = PictureFaces.index(at: walk.step, count: spots.count).map({ spots[$0] })
+                let ownRank = PictureFaces.index(at: walk.step, count: spots.count)
             else { return }
+            let own = spots[ownRank]
             guard self.shownTogether.contains(where: { $0 === slot }) else { return }
             let view = slot.imageView
             self.syncing = true
             if self.showsSeveral { slot.rendersRaw() }
             view.show(place: (guide.imageView.scale, view.rotation.shown(own.target)))
-            slot.showSubject(own.subject)
+            slot.showWalk(Self.walkShown(rank: ownRank, in: spots))
             self.syncing = false
             self.onChange()
         }

@@ -254,8 +254,8 @@ final class PictureSlot {
                 self.areaTurn = self.imageView.rotation.quarters
                 self.panel.area.clear()
             }
-            // Fitted again: the subject zoomed to is cleared and any notice goes.
-            if let self, self.imageView.fit != .none { self.subjectShown = nil }
+            // Fitted again: the walk's face/subject note ends and any notice goes.
+            if let self, self.imageView.fit != .none { self.walkShown = nil }
             self?.onViewChange()
         }
         imageView.onUserMove = { [weak self] before, began, inverts in self?.onUserMove(before, began, inverts) }
@@ -447,7 +447,7 @@ final class PictureSlot {
         if findingsKept == nil {
             textShown = nil
             panel.text.analysis = nil
-            subjectShown = nil
+            walkShown = nil
             panel.hideNotice()
             panel.marks.focus = []
             isSharper = false
@@ -1397,7 +1397,7 @@ final class PictureSlot {
             && kept.header?.sidecarTurn == header.sidecarTurn
         guard same else {
             showText(nil)
-            subjectShown = nil
+            walkShown = nil
             panel.hideNotice()
             panel.marks.focus = []
             isSharper = false
@@ -1496,12 +1496,14 @@ final class PictureSlot {
         switch kind {
         case .faces:
             let faces = await findFaces()
-            if !faces.isEmpty || !subjects { return faces.map { ViewerPictures.Spot(target: $0.target) } }
+            if !faces.isEmpty || !subjects {
+                return faces.map { ViewerPictures.Spot(target: $0.target, kind: .face) }
+            }
             return await findSubjects().map {
-                ViewerPictures.Spot(target: CGPoint(x: $0.midX, y: $0.midY), subject: $0)
+                ViewerPictures.Spot(target: CGPoint(x: $0.midX, y: $0.midY), kind: .subject($0))
             }
         case .focus:
-            return await findFocus().map { ViewerPictures.Spot(target: $0.target) }
+            return await findFocus().map { ViewerPictures.Spot(target: $0.target, kind: .focus) }
         }
     }
 
@@ -1541,27 +1543,44 @@ final class PictureSlot {
         return subjects ?? found
     }
 
-    /// The subject ⇧Z zoomed to while the picture stays zoomed in; nil fitted again, or with none.
-    var subjectShown: CGRect? {
-        didSet { if subjectShown == nil { panel.hideNotice() } }
+    /// What ⇧Z landed on while the picture stays zoomed in (a face, or a subject where it has no face): shown in the
+    /// status bar and briefly in the bottom-right HUD; nil fitted again, on ⇧A, or with none.
+    enum WalkShown: Equatable, Sendable {
+        case face(index: Int, count: Int)
+        case subject(rect: CGRect, index: Int, count: Int)
+
+        var note: String {
+            switch self {
+            case .face(let index, let count): "Face \(index + 1) of \(count)"
+            case .subject(_, let index, let count): "Subject \(index + 1) of \(count) · no faces"
+            }
+        }
     }
 
-    /// Records `subject` as the subject ⇧Z zoomed to (nil for a face, focus point or none) and briefly shows the
-    /// bottom-right notice naming it, or hides any notice showing.
-    func showSubject(_ subject: CGRect?) {
-        subjectShown = subject
-        if let note = subjectNote {
+    /// What ⇧Z zoomed to while the picture stays zoomed in; nil fitted again, or with none.
+    var walkShown: WalkShown? {
+        didSet { if walkShown == nil { panel.hideNotice() } }
+    }
+
+    /// The subject ⇧Z zoomed to, if any.
+    var subjectShown: CGRect? {
+        if case .subject(let rect, _, _) = walkShown { rect } else { nil }
+    }
+
+    /// Records what ⇧Z (or ⇧A, passing nil) landed on and briefly shows the bottom-right notice naming it, or hides
+    /// any notice showing.
+    func showWalk(_ shown: WalkShown?) {
+        walkShown = shown
+        if let note = shown?.note {
             panel.showNotice(note)
         } else {
             panel.hideNotice()
         }
     }
 
-    /// What the status bar says of the subject zoomed to: "Subject 1 of 2 · no faces"; nil with none.
-    var subjectNote: String? {
-        guard let subjectShown, let subjects, let index = subjects.firstIndex(of: subjectShown) else { return nil }
-        return "Subject \(index + 1) of \(subjects.count) · no faces"
-    }
+    /// What the status bar and bottom-right HUD say of what ⇧Z zoomed to: "Face 1 of 3" or "Subject 1 of 2 · no faces";
+    /// nil with none.
+    var walkNote: String? { walkShown?.note }
 
     /// What the status bar says of the focus point while it is on and the file was read: that the file records none,
     /// or, for a camera the reader doesn't know (a Nikon, a Fuji, a Canon CR3), that its point wasn't read.
