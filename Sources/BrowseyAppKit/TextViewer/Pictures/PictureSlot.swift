@@ -479,7 +479,7 @@ final class PictureSlot {
             // The histogram and the info come back once the picture is drawn (`toolsChanged`), not as empty boxes.
             panel.histogram.isHidden = true
             panel.info.isHidden = true
-            onLiveTextStatus(nil)
+            updateLiveTextStatus()
             if path == nil { label = ("", [], []) }
         }
         // Read again, the histogram of the picture still drawn stays until the new one is drawn and measured.
@@ -1785,10 +1785,11 @@ final class PictureSlot {
     }
 
     /// Reports Live Text's status for the current picture to the viewer's Live Text banner: nil unless Live Text is on
-    /// for a picture drawn alone; scanning while text is being looked for, no text once nothing was found, or the line
-    /// count when text is shown.
+    /// for a picture shown alone (`path != nil`); scanning while the picture loads or text is being looked for (so
+    /// jumping to an uncached picture doesn't flicker the banner off and back on), no text once nothing was found, or
+    /// the line count when text is shown.
     private func updateLiveTextStatus() {
-        guard showsLiveText, drawn != nil else {
+        guard showsLiveText, path != nil else {
             onLiveTextStatus(nil)
             return
         }
@@ -1798,7 +1799,7 @@ final class PictureSlot {
                 !$0.trimmingCharacters(in: .whitespaces).isEmpty
             }.count
             next = .found(lines: max(1, count))
-        } else if isReadingText || !isReadNow || textFound?.byTurn[imageView.rotation.quarters] == nil {
+        } else if drawn == nil || isReadingText || !isReadNow || textFound?.byTurn[imageView.rotation.quarters] == nil {
             next = .scanning
         } else {
             next = .noText

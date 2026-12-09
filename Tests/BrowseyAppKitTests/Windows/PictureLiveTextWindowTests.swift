@@ -957,6 +957,32 @@ extension ExplorerWindowlessTests {
             tab.activePane.content.select(paths: [real(harness, "1.jpg")])
             #expect(await waitUntil { !viewer.showsSeveral && !bar.isHidden })
         }
+
+        // Jumping to a far picture that isn't preloaded keeps the banner visible in Scanning state while it loads,
+        // instead of flickering off and back on.
+        @Test func liveTextBannerStaysVisibleWhileUncachedPictureLoads() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "5.jpg") {
+                for name in ["1.jpg", "2.jpg", "3.jpg", "4.jpg", "5.jpg"] {
+                    try TestPictures.writeTextJPEG(lines: ["SIGN \(name)"], to: harness.folder.appending(name))
+                }
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            try press("t", 17, in: tab)
+            let bar = try #require(viewer.liveTextBarIfMade)
+            #expect(await waitUntil { bar.status == .found(lines: 1) })
+
+            // Jump straight to 5.jpg (beyond read-ahead): banner stays shown as Scanning before 5.jpg is drawn.
+            tab.activePane.content.select(paths: [real(harness, "5.jpg")])
+            #expect(viewer.path == real(harness, "5.jpg"))
+            #expect(!bar.isHidden && bar.status == .scanning)
+            #expect(await waitUntil { slot.drawn != nil && bar.status == .found(lines: 1) })
+            #expect(!bar.isHidden)
+        }
     }
 }
 

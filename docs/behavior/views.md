@@ -846,9 +846,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Quick Look Link is taken out too, as it loads the page in the app.
     Show Address stays: macOS's own map card, a system service's, as Open Link is the browser's;
     it can be told from Add To Contacts only by its English title.
-  - **No VisionKit floating controls; Browsey's own Live Text banner**: VisionKit's corner button and its bar of quick actions along the picture's foot are hidden, as nothing in Browsey floats over a picture as a bar of buttons.
-    While Live Text is on for a picture shown alone, a full-width accent banner (`ViewerLiveTextBar`, sharing `PaneBannerBar` chrome, accent colors, typography, and `LinkButton` styling with the filter bars) sits directly under the viewer header bar (hiding with the bars in full screen) so the active mode stays unmistakable even when the Live Text toolbar button is hidden: it shows scanning, no text, or the line count, a **Copy All Text** link when text is found (briefly confirming "Copied"), and a `×` button to turn Live Text off.
-    Every line found is also outlined on the picture.
+  - **No floating controls; Browsey's own Live Text banner**: VisionKit's corner button and its bar of quick actions along the picture's foot are hidden, as nothing in Browsey floats over a picture as a bar of buttons.
+    While Live Text is on for a picture shown alone, every line found is outlined and the picture dimmed a little around them, and an accent-tinted banner under the viewer's bar (in the filter bars' style, hiding with the bars in full screen) makes the active mode unmistakable even when the Live Text toolbar button is hidden: it shows whether it is scanning, found no text, or how many lines were found, with a **Copy All Text** link when text is found (briefly confirming "Copied") and a `×` button to turn Live Text off.
   - **A press on text selects it; anywhere else the picture behaves as before**: a drag over text selects, a double-click a word;
     a click on a date, an address, a number or a link gives its actions;
     elsewhere a click clears a selection and does nothing more, a drag moves the picture and a double-click zooms it, so a press a little off the text never zooms instead of selecting.
