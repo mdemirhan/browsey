@@ -515,15 +515,27 @@ final class ViewerPictures {
         guard !syncing, let slot, slot.drawn != nil else { return }
         let view = slot.imageView
         let now = view.view
+        let zoomed = began.fit != .none || abs(began.scale - now.scale) > 0.0001
+        // Panning away from what ⇧Z landed on clears its status note and brief HUD; zooming in place keeps them, and
+        // `faceWalk` stays so the next ⇧Z still advances.
+        var clearedWalk = false
+        if !zoomed, slot.walkShown != nil {
+            slot.walkShown = nil
+            clearedWalk = true
+        }
         // The pictures shown together open from a RAW's embedded JPEG: zoomed in, each has its RAW rendered, the one
         // zoomed alone too (Sync off, or ⌥).
         if showsSeveral, now.fit == .none, severalSlots.contains(where: { $0 === slot }) { slot.rendersRaw() }
-        guard syncs != inverts, shownTogether.contains(where: { $0 === slot }) else { return }
+        guard syncs != inverts, shownTogether.contains(where: { $0 === slot }) else {
+            if clearedWalk { onChange() }
+            return
+        }
         let others = shownTogether.filter { $0 !== slot && $0.drawn != nil }
-        guard !others.isEmpty else { return }
+        guard !others.isEmpty else {
+            if clearedWalk { onChange() }
+            return
+        }
         syncing = true
-        defer { syncing = false }
-        let zoomed = began.fit != .none || abs(began.scale - now.scale) > 0.0001
         let moved = CGPoint(
             x: (now.origin.x - before.origin.x) * view.magnification,
             y: (now.origin.y - before.origin.y) * view.magnification)
@@ -535,9 +547,15 @@ final class ViewerPictures {
                 other.imageView.show(place: (now.scale, view.place.middle))
             } else if other.imageView.fit == .none {
                 other.imageView.move(byScreen: moved)
+                if other.walkShown != nil {
+                    other.walkShown = nil
+                    clearedWalk = true
+                }
             }
         }
+        syncing = false
         stage.needsLayout = true
+        if clearedWalk { onChange() }
     }
 
     /// The picture leading those shown together, which a picture drawn after them opens as: the select, the lead

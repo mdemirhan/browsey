@@ -469,6 +469,13 @@ extension ExplorerWindowlessTests {
             try press("Z", 6, [.shift, .option], in: tab)
             #expect(await waitUntil { pictures.faceRank == 0 })
             #expect(notice.stringValue == "Face 1 of 2" && pictures.walkNote == "Face 1 of 2")
+            // Panning away clears the status bar note and floating HUD, while keeping the walk's place so ⇧Z moves on.
+            image.move(middle: CGPoint(x: 0.5, y: 0.5))
+            #expect(pictures.walkNote == nil && notice.isHidden)
+            #expect(await waitUntil { viewer.lastStatus?.contains("Face") == false })
+            try press("Z", 6, .shift, in: tab)
+            #expect(await waitUntil { pictures.faceRank == 1 })
+            #expect(!notice.isHidden && notice.stringValue == "Face 2 of 2" && pictures.walkNote == "Face 2 of 2")
         }
 
         // ⇧Z, then Z fitting the picture again: the walk starts over, and Compare begun after it opens both pictures
