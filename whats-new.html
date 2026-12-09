@@ -44,7 +44,21 @@
       <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li class="current"><a href="whats-new.html" aria-current="page">What's New</a><ul class="toc"><li><a href="#browsey-3">Browsey 3</a></li><li><a href="#file-trail-2">File Trail 2</a></li><li><a href="#file-trail-1">File Trail 1</a></li><li><a href="#before-1-0">Before 1.0</a></li></ul></li></ul></nav>
       <article class="prose">
         <section class="series"><h2 id="browsey-3">Browsey 3</h2><div class="series-overview"><p>Browsey 3 is File Trail under a new name, and the start of its next chapter. 3.0 brought a guide to every part of the app on the web, the Viewer as a view of its own, and the tools for choosing the best of a shoot: ratings from other apps, Compare, focus checks and RAWs shown with their saved edits. 3.1 lets files go back and forth between Browsey and Finder by copy and paste, and shows HTML, SVG, CSV and JSON files in a Preview, as it does Markdown.</p>
-</div><section class="release"><h3 id="v3.1.0">Browsey 3.1.0 <span class="release-day">December 9, 2026</span></h3><p><em>New to Browsey? <a href="whats-new.html#v3.0.0">3.0's notes</a> show everything it does.</em></p>
+</div><section class="release"><h3 id="v3.1.1">Browsey 3.1.1 <span class="release-day">December 9, 2026</span></h3><p>This release makes every zoom in the Viewer go back to fit, shows what Live Text found, opens the right-click menu from the keyboard, and shows RAWs with their Capture One and Lightroom edits more faithfully.</p>
+<ul>
+<li><strong>Every zoom goes back to fit.</strong> Zoom to 25%, 50%, 100% and 200% in the Viewer's ⋯ menu now take you back to fit when you choose them again, as Z does, for pictures, PDFs and documents alike. ⌃Z goes to 100% and back.</li>
+<li><strong>Zoom by your screen's own pixels.</strong> On a Retina display, Settings → Previews ▸ Use actual screen pixels for zoom makes 100% show each pixel of the photo on one pixel of the screen, as Capture One and Lightroom do, for judging sharpness. Left off, 100% matches Preview. <a href="photos.html#check-a-shot-with-one-key">Check a shot →</a></li>
+<li><strong>See what Live Text found.</strong> While Live Text is on, a banner under the Viewer's header says whether it is still reading the picture, found text or found none. Copy All Text in the banner copies all of it at once, and its close button turns Live Text off. <a href="photos.html#pointer-tools">Pointer tools →</a></li>
+<li><strong>Open the right-click menu from the keyboard.</strong> ⌃↩ opens the menu of the selected items right beside them, in every view, the folder tree and the Viewer, or the folder's own menu when nothing is selected. Return then chooses the highlighted item.</li>
+<li><strong>Option keys for any command.</strong> In Settings → Shortcuts, any command can now have ⌥ and a letter as its key, not only the tag keys. <a href="keys.html#your-own-keys">Your own keys →</a></li>
+<li><strong>Shorter right-click menus.</strong> The items other apps add to menus through Services no longer appear at the bottom of Browsey's. Right-clicking text you are editing in the Viewer now offers Cut, Copy, Paste and Select All above the file's commands, instead of a long list of text tools; the file's own Cut is now called Cut File.</li>
+</ul>
+<h4 id="v3.1.1-fixes">Fixes</h4>
+<ul>
+<li><strong>RAWs look closer to your Capture One and Lightroom edits.</strong> With Use Saved Edits, a RAW edited in Capture One had its Highlight and White adjustments turned the wrong way, and its sharpening, noise reduction and color balance were off from what you had set; negative Clarity and Structure now soften the picture as they do there. A Lightroom photo toned partly with Color Grading and partly with the older Split Toning now shows both. <a href="photos.html#raw-edits">RAWs with your edits →</a></li>
+</ul>
+</section>
+<section class="release"><h3 id="v3.1.0">Browsey 3.1.0 <span class="release-day">December 9, 2026</span></h3><p><em>New to Browsey? <a href="whats-new.html#v3.0.0">3.0's notes</a> show everything it does.</em></p>
 <p>This release lets files go back and forth between Browsey and Finder, shows HTML, SVG, CSV and JSON files as pages, pictures, tables and trees, lets the Viewer's filmstrip run down the side, and brings many fixes and small improvements.</p>
 <h4 id="v3.1.0-files-and-folders">Files and folders</h4>
 <ul>
@@ -82,7 +96,7 @@
 <li><strong>Many fixes and small improvements</strong> throughout the app, in copying and moving, the Viewer, previews, and Markdown and text files. Error messages now say plainly what went wrong, and the app's wording is clearer throughout.</li>
 </ul>
 </section>
-<section class="release"><h3 id="v3.0.0">Browsey 3.0.0 <span class="release-day">December 7, 2026</span></h3><p><strong>Browsey: File &amp; Photo Browser for Mac. See everything. Find anything.</strong> Fast and native, free and open source, with no account and no tracking.</p>
+<details class="release"><summary><h3 id="v3.0.0">Browsey 3.0.0 <span class="release-day">December 7, 2026</span></h3></summary><p><strong>Browsey: File &amp; Photo Browser for Mac. See everything. Find anything.</strong> Fast and native, free and open source, with no account and no tracking.</p>
 <p><strong>File Trail is now Browsey, and 3.0 is its biggest release yet:</strong> a new Viewer, ratings from Lightroom and Capture One, focus checks, RAWs shown with your edits, Live Text, and a guide to every part of the app.</p>
 <p><img src="img/picture-viewer.webp" alt="Browsey's Viewer showing a photo large over a filmstrip of its folder" /></p>
 <p><em>Coming from File Trail? macOS will ask again for access to your folders, and your settings start fresh. Once you're set up, File Trail can go to the Trash.</em></p>
@@ -170,7 +184,7 @@
 <li>Command-S no longer beeps when there's nothing to save.</li>
 <li>Esc closes the text viewer's find bar, and the match it leaves selected is easy to see.</li>
 </ul>
-</section></section>
+</details></section>
 <section class="series"><h2 id="file-trail-2">File Trail 2</h2><div class="series-overview"><p>File Trail 2 is about speed and photos. Undo reaches folder merges and tags (2.0). Big folders scroll smoothly and open again in a blink (2.1). Preview Grid and Preview Rows show your pictures large, and the viewer gained the tools for choosing among them: zoom, the histogram, side-by-side compare and RAW files (2.2). The folder tree stays short and quick however deep your folders go (2.3).</p>
 </div><details class="release"><summary><h3 id="v2.3.1">File Trail 2.3.1 <span class="release-day">December 3, 2026</span></h3></summary><p>This release lets you find a folder in the folder tree by typing, and makes large folder trees quicker to move around in.</p>
 <ul>
