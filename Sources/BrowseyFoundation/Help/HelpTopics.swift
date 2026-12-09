@@ -1218,6 +1218,9 @@ extension HelpContent {
         HelpShortcutItem(
             group: .navigation, .fixed("Shift+PageDown"),
             "Extend the selection by a page (⇧ with any of the page keys above)"),
+        HelpShortcutItem(
+            group: .navigation, .fixed("Ctrl+Return"),
+            "Open the context menu beside the selected items, or the folder's menu when nothing is selected"),
         HelpShortcutItem(group: .navigation, .command(.refreshOrApplySearchSort), "Refresh the current folder"),
         HelpShortcutItem(
             group: .reading, .command(.openSelection), "Open the selected items: a folder here, a file in its app"),

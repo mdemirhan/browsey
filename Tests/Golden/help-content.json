@@ -162,6 +162,11 @@
             "shortcut": "Shift+PageDown",
             "description": "Extend the selection by a page (⇧ with any of the page keys above)"
           },
+          {
+            "group": "navigation",
+            "shortcut": "Ctrl+Return",
+            "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+          },
           {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
           {
             "group": "reading",
@@ -839,6 +844,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -1128,7 +1138,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {
               "shortcuts": [
@@ -1665,6 +1685,11 @@
             "group": "navigation",
             "shortcut": "Shift+PageDown",
             "description": "Extend the selection by a page (⇧ with any of the page keys above)"
+          },
+          {
+            "group": "navigation",
+            "shortcut": "Ctrl+Return",
+            "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
           },
           {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
           {
@@ -2319,6 +2344,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -2608,7 +2638,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {
               "shortcuts": [
@@ -3366,6 +3406,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -3655,7 +3700,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Rename"]]}
           ],
@@ -4439,6 +4494,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -4727,7 +4787,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {
               "shortcuts": [
@@ -5498,6 +5568,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -5787,7 +5862,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Rename"]]}
           ],
@@ -6664,7 +6749,13 @@
           [],
           [
             {
-              "shortcuts": [],
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
               "topic": "navigation",
               "rows": [
                 ["Folders", "Folder tree"],
@@ -6896,7 +6987,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {
               "shortcuts": [
@@ -7565,6 +7666,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -7854,7 +7960,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {
               "shortcuts": [
@@ -8630,6 +8746,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -8919,7 +9040,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Rename"]]}
           ],
@@ -9736,6 +9867,11 @@
                 },
                 {
                   "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
+                {
+                  "group": "navigation",
                   "shortcut": "Cmd+E",
                   "description": "Eject the disk selected in the folder tree"
                 },
@@ -10022,7 +10158,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Rename"]]}
           ],
@@ -10779,6 +10925,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -11073,7 +11224,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Rename"]]}
           ],
@@ -11905,6 +12066,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"}
               ],
               "topic": "navigation",
@@ -12182,7 +12348,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Rename"]]}
           ],
@@ -12960,6 +13136,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -13249,7 +13430,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {
               "shortcuts": [
@@ -14043,6 +14234,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -14332,7 +14528,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Rename"]]}
           ],
@@ -15127,6 +15333,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -15414,7 +15625,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Rename"]]}
           ],
@@ -16176,6 +16397,11 @@
                 {"group": "navigation", "shortcut": "Cmd+Shift+D", "description": "Open your Desktop folder"},
                 {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
                 {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -16465,7 +16691,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {
               "shortcuts": [
@@ -17345,6 +17581,11 @@
                   "shortcut": "Cmd+Shift+Y",
                   "description": "Move the keyboard to the folder tree"
                 },
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                },
                 {"group": "navigation", "shortcut": "Cmd+R", "description": "Refresh the current folder"},
                 {
                   "group": "navigation",
@@ -17628,7 +17869,17 @@
             {"shortcuts": [], "topic": "views", "rows": [["Look", "Permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Type in the folder tree"]]},
+            {
+              "shortcuts": [
+                {
+                  "group": "navigation",
+                  "shortcut": "Ctrl+Return",
+                  "description": "Open the context menu beside the selected items, or the folder's menu when nothing is selected"
+                }
+              ],
+              "topic": "navigation",
+              "rows": [["Keyboard", "Type in the folder tree"]]
+            },
             {"shortcuts": [], "topic": "reading", "rows": [["Text and code", "Markdown"]]},
             {"shortcuts": [], "topic": "renaming", "rows": [["Renaming", "Rename"]]}
           ],
