@@ -265,14 +265,29 @@ extension ExplorerWindowlessTests {
             let named = noteMenu.map { $0 == "Copy" ? "Copy File" : $0 }
             #expect(text == ["Copy Selected Text", "-"] + named, "\(text)")
             #expect(!textMenu.allowsContextMenuPlugIns)
-            // Text being edited has the editor's items over the file's; ⌘C copies its text: Copy File shows no key.
+            // Text being edited has Cut, Copy, Paste and Select All alone over the file's (none of the system's Look
+            // Up, Translate, Font, Share or Services), the file's Cut and Copy named Cut File and Copy File beside
+            // them; editing keys belong to the text, so Cut File, Copy File and Move to Trash show no key.
             viewer.setEditing(true)
             tab.window?.makeFirstResponder(viewer.textView)
             #expect(tab.isTextFieldEditing)
+            viewer.textView.selectAll(nil)
             let editing = try #require(viewer.textView.menu(for: try rightClick(on: viewer.textView)))
-            #expect(rows(editing).contains("Paste") && rows(editing).contains("Cut"))
+            let editNamed = noteMenu.map { $0 == "Cut" ? "Cut File" : ($0 == "Copy" ? "Copy File" : $0) }
+            #expect(rows(editing) == ["Cut", "Copy", "Paste", "Select All", "-"] + editNamed, "\(rows(editing))")
+            #expect(editing.items.prefix(4).allSatisfy { $0.target === viewer.textView })
+            editing.update()
+            #expect(try item("Cut", in: editing).isEnabled && item("Copy", in: editing).isEnabled)
+            #expect(try item("Select All", in: editing).isEnabled)
+            #expect(try item("Cut File", in: editing).keyEquivalent.isEmpty)
             #expect(try item("Copy File", in: editing).keyEquivalent.isEmpty)
+            #expect(try item("Move to Trash", in: editing).keyEquivalent.isEmpty)
             #expect(!editing.allowsContextMenuPlugIns)
+            // With nothing selected in the text, Cut and Copy are dimmed while Select All stays available.
+            viewer.textView.setSelectedRange(NSRange(location: 0, length: 0))
+            editing.update()
+            #expect(try !item("Cut", in: editing).isEnabled && !item("Copy", in: editing).isEnabled)
+            #expect(try item("Select All", in: editing).isEnabled)
             viewer.setEditing(false)
 
             tab.stepFile(by: -1)

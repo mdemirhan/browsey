@@ -350,8 +350,8 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
 
     /// The menu of a view that has items of its own, the text's or a PDF's: `own` first, then this menu's items below
     /// a line, the session living as long as that menu. An item named as one of the view's is named for the file
-    /// ("Copy File" under the text's Copy, and under Copy Selected Text, Rows or Area). Without items of its own, this
-    /// menu.
+    /// ("Cut File" and "Copy File" under the text's Cut and Copy, and "Copy File" under Copy Selected Text, Rows or
+    /// Area). Without items of its own, this menu.
     func adding(to own: NSMenu?) -> NSMenu {
         guard let own, !own.items.isEmpty else { return menu }
         let ownTitles = Set(own.items.map(\.title))
@@ -376,7 +376,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
     }
 
     /// The file's items a text or a PDF has of its own, for the selection: named for the file beside them.
-    private static let namedForTheFile = ["Copy": "Copy File", "Share…": "Share File…"]
+    private static let namedForTheFile = ["Cut": "Cut File", "Copy": "Copy File", "Share…": "Share File…"]
 
     // MARK: Choosing
 

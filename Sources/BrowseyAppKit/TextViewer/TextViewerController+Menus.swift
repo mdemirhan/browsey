@@ -3,9 +3,11 @@ import AppKit
 import BrowseyFoundation
 import WebKit
 
-/// The item over what the file shown has selected, above the file's menu: Copy Selected Text (text, a page, a PDF, a
-/// document, Live Text), Copy Selected Rows (a table's or a tree's) or Copy Selected Area alone, named apart from the
-/// file's Copy File, Copy Path and Copy Text below it (the owner, 2026-12-08), for the view that has it to copy.
+/// The items over what the file shown has selected, or text being edited, above the file's menu: Copy Selected Text
+/// (text, a page, a PDF, a document, Live Text), Copy Selected Rows (a table's or a tree's) or Copy Selected Area
+/// alone, named apart from the file's Copy File, Copy Path and Copy Text below it (the owner, 2026-12-08), for the
+/// view that has it to copy; Cut, Copy, Paste and Select All while editing text, without the system's Look Up,
+/// Translate, Font, Share or Services.
 @MainActor
 enum SelectionMenu {
     static let copyText = "Copy Selected Text"
@@ -19,6 +21,24 @@ enum SelectionMenu {
         let copy = NSMenuItem(title: title, action: #selector(NSText.copy(_:)), keyEquivalent: "")
         copy.target = view
         menu.addItem(copy)
+        return menu
+    }
+
+    /// Cut, Copy, Paste and Select All, sent to `view`, for text being edited.
+    static func edit(for view: NSView) -> NSMenu {
+        let menu = NSMenu()
+        menu.allowsContextMenuPlugIns = false
+        let items: [(String, Selector)] = [
+            ("Cut", #selector(NSText.cut(_:))),
+            ("Copy", #selector(NSText.copy(_:))),
+            ("Paste", #selector(NSText.paste(_:))),
+            ("Select All", #selector(NSResponder.selectAll(_:))),
+        ]
+        for (title, action) in items {
+            let item = NSMenuItem(title: title, action: action, keyEquivalent: "")
+            item.target = view
+            menu.addItem(item)
+        }
         return menu
     }
 }

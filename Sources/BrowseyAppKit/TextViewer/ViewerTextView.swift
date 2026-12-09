@@ -122,12 +122,13 @@ final class ViewerTextView: NSTextView {
         scrollRangeToVisible(change.selection)
     }
 
-    /// A right-click: in Edit, the editor's items over the file's menu (`onMenu`); in Read, Copy alone over it where
-    /// text is selected, a right-click on a word not selected selecting it first, as in any text on a Mac.
+    /// A right-click: in Edit, Cut, Copy, Paste and Select All over the file's menu (`onMenu`); in Read, Copy alone
+    /// over it where text is selected, a right-click on a word not selected selecting it first, as in any text on a
+    /// Mac.
     override func menu(for event: NSEvent) -> NSMenu? {
         let own = super.menu(for: event)
         guard let onMenu else { return own }
-        if isEditable { return onMenu(own) }
+        if isEditable { return onMenu(SelectionMenu.edit(for: self)) }
         return onMenu(selectedRange().length > 0 ? SelectionMenu.copy(for: self) : nil)
     }
 

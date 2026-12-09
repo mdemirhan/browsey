@@ -1313,7 +1313,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
       The list's Copy is named Copy File beside it, as Copy Text and Copy Image below it are the file's contents, and another plain Copy in that menu would confuse;
       Edit ▸ Copy and ⌘C keep the name Copy.
       None of the system's own items for a selection (Look Up, Translate, Search with Google, Speech, Share).
-      Text being edited has the editor's items instead;
+      Text being edited has Cut, Copy, Paste and Select All above the file's menu (none of the system's Look Up, Translate, Search with Google, Font, Spelling, Substitutions, Transformations, Speech, Share or Services), the file's own Cut and Copy named Cut File and Copy File beside them;
       a movie, an HTML or SVG Preview and a Quick Look preview have the list's menu in place of their own, the viewer taking the keyboard first.
       The zoom and the viewer's tools stay in the Picture menu and ⋯.
       Copy Image is Copy Contents, which names it so for a picture (⇧⌘C in the list), and the turns are R and ⇧R's;
