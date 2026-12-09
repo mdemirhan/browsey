@@ -32,32 +32,28 @@ struct FilterBarState {
 /// the count of items, values as counts, then the menus one at a time from the right end into a » menu, as the
 /// toolbar's items go, and how a name matches last. Clear and the close button always stay. It is opaque and tinted
 /// with the accent, red while the name typed matches nothing, and the list starts under it.
-final class ListFilterBarView: NSView, TextStyleSource {
-    private let backdrop = ContentBackdrop()
-    /// The accent's wash over the backdrop, red while nothing matches.
-    private let tint = NSView()
+final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     private let symbol = NSImageView()
-    private let value = ListLabel()
-    private let count = ListLabel()
+    private let value = PaneBannerBar.titleLabel(id: "listFilter.value")
+    private let count = PaneBannerBar.detailLabel(id: "listFilter.count")
     /// "⇧Space types a space", while Space runs a command of its own.
     private let spaceHint = ListLabel()
     /// How a name typed matches, Fuzzy or Contains: a menu of the two.
-    let modes = ListFilterBarView.button("listFilter.mode")
+    let modes = PaneBannerBar.button("listFilter.mode")
     /// Add to Filters: the name typed becomes one of the bar's filters.
     let add = NSButton()
     /// Takes the name typed off, where it shows as an item (`FilterBarState.typedIsReadOnly`).
     let clearName = NSButton()
     /// The names added: one by its text, several by their count; a menu of each.
-    let names = ListFilterBarView.button("listFilter.names")
+    let names = PaneBannerBar.button("listFilter.names")
     /// A button each for Tags, Kind, Date and Extension, opening its popover.
     private(set) var groupButtons: [FilterGroup: NSButton] = [:]
     /// The menus with no room in the bar.
-    let overflow = ListFilterBarView.button("listFilter.overflow")
+    let overflow = PaneBannerBar.button("listFilter.overflow")
     /// Clear: every name and value off the bar. A link, never an icon; dimmed with nothing to clear.
     let clear = LinkButton(title: "Clear", fontSize: DesignTokens.typeScale.body)
     /// Hides the bar, as Hide Filters does.
     let close = NSButton()
-    private var theme = AppearanceModel.shared.theme
     /// What the bar was last given.
     private var state = FilterBarState()
     /// What the buttons say and where they are: `state`, except while a popover is open, when they stay as they were
@@ -105,13 +101,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
 
     var styleTextField: NSTextField? { value }
 
-    override var isFlipped: Bool { true }
-
-    /// The bar's height, its bottom edge included.
-    static var height: Double { SelectionLayout.FilterBar.height }
-
     static let placeholder = "Filter names"
-    static let symbolPoints: CGFloat = 13
 
     /// Each group's symbol, which is all its button shows when there is no room for its title.
     static let groupSymbols: [FilterGroup: String] = [
@@ -121,30 +111,11 @@ final class ListFilterBarView: NSView, TextStyleSource {
     /// A group's title on its button, as short as it reads.
     static func shortTitle(_ group: FilterGroup) -> String { group == .fileExtension ? "Ext" : group.title }
 
-    /// A button of the bar: the pane bars' 24 pt control, a symbol and a title, no arrow.
-    static func button(_ id: String) -> NSButton {
-        let button = NSButton()
-        button.bezelStyle = .accessoryBarAction
-        button.setButtonType(.pushOnPushOff)
-        button.refusesFirstResponder = true
-        button.imagePosition = .imageLeading
-        button.setAccessibilityIdentifier(id)
-        return button
-    }
-
     override init(frame: NSRect) {
         super.init(frame: frame)
         isHidden = true
-        addSubview(backdrop)
-        tint.wantsLayer = true
-        addSubview(tint)
         symbol.image = Self.symbol("magnifyingglass", "Filter names")
         symbol.imageScaling = .scaleProportionallyDown
-        value.font = ThemeFonts.sans(DesignTokens.typeScale.body, .semibold)
-        value.lineBreakMode = .byTruncatingTail
-        value.setAccessibilityIdentifier("listFilter.value")
-        count.font = NSFont.monospacedDigitSystemFont(ofSize: CGFloat(DesignTokens.typeScale.callout), weight: .regular)
-        count.setAccessibilityIdentifier("listFilter.count")
         spaceHint.font = ThemeFonts.sans(DesignTokens.typeScale.small)
         spaceHint.stringValue = Self.spaceHintText
         spaceHint.setAccessibilityIdentifier("listFilter.spaceHint")
@@ -153,12 +124,15 @@ final class ListFilterBarView: NSView, TextStyleSource {
         modes.setAccessibilityLabel("Match names by")
         modes.target = self
         modes.action = #selector(openedModes(_:))
-        iconButton(add, "plus.circle", "Add to Filters: keep this name as a filter in every folder", "listFilter.add")
-        add.action = #selector(addedName(_:))
-        iconButton(clearName, "xmark.circle.fill", "Clear Name", "listFilter.clearName")
-        clearName.action = #selector(clearedName(_:))
-        iconButton(close, "xmark", "Hide Filters", "listFilter.close")
-        close.action = #selector(hid(_:))
+        Self.configureIconButton(
+            add, symbol: "plus.circle", tip: "Add to Filters: keep this name as a filter in every folder",
+            id: "listFilter.add", target: self, action: #selector(addedName(_:)))
+        Self.configureIconButton(
+            clearName, symbol: "xmark.circle.fill", tip: "Clear Name", id: "listFilter.clearName", target: self,
+            action: #selector(clearedName(_:)))
+        Self.configureIconButton(
+            close, symbol: "xmark", tip: "Hide Filters", id: "listFilter.close", target: self,
+            action: #selector(hid(_:)))
         clear.toolTip = "Clear Filters: take every name and value off the bar"
         clear.setAccessibilityIdentifier("listFilter.clear")
         clear.target = self
@@ -190,22 +164,6 @@ final class ListFilterBarView: NSView, TextStyleSource {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    private func iconButton(_ button: NSButton, _ name: String, _ tip: String, _ id: String) {
-        button.image = Self.symbol(name, tip)
-        button.imagePosition = .imageOnly
-        button.isBordered = false
-        button.title = ""
-        button.refusesFirstResponder = true
-        button.toolTip = tip
-        button.setAccessibilityIdentifier(id)
-        button.target = self
-    }
-
-    static func symbol(_ name: String, _ label: String) -> NSImage? {
-        NSImage(systemSymbolName: name, accessibilityDescription: label)?
-            .withSymbolConfiguration(.init(pointSize: symbolPoints, weight: .regular))
-    }
 
     static let spaceHintText = ShortcutLabels.format("Shift+Space") + " types a space"
 
@@ -384,7 +342,9 @@ final class ListFilterBarView: NSView, TextStyleSource {
         return chosen.isEmpty ? group.title : "\(group.title): " + chosen.joined(separator: ", ")
     }
 
-    private func applyColors() {
+    override func applyColors() {
+        isDanger = nothingMatches
+        super.applyColors()
         let palette = theme.palette
         symbol.contentTintColor = NSColor(nothingMatches ? palette.dangerText : palette.textSecondary)
         value.textColor = NSColor(shownState.query.isEmpty ? palette.textSecondary : palette.textPrimary)
@@ -394,18 +354,6 @@ final class ListFilterBarView: NSView, TextStyleSource {
         close.contentTintColor = NSColor(palette.textSecondary)
         clearName.contentTintColor = NSColor(palette.textSecondary)
         clear.applyTheme(theme)
-        let wash =
-            nothingMatches ? palette.danger.withAlpha(SelectionLayout.FilterBar.dangerWashAlpha) : theme.accent.softBg
-        tint.layer?.backgroundColor = NSColor(wash).cgColor
-    }
-
-    /// The edge under the bar: the accent's, red while nothing matches.
-    var edgeColor: RGBA { nothingMatches ? theme.palette.danger : theme.accent.border }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor(edgeColor).setFill()
-        let edge = CGFloat(SelectionLayout.FilterBar.edgeWidth)
-        NSRect(x: 0, y: bounds.height - edge, width: bounds.width, height: edge).fill()
     }
 
     // MARK: Buttons
@@ -678,18 +626,13 @@ final class ListFilterBarView: NSView, TextStyleSource {
 
     override func layout() {
         super.layout()
-        let layout = SelectionLayout.FilterBar.self
-        let edge = CGFloat(layout.edgeWidth)
-        let gap = CGFloat(layout.gap)
+        let gap = Self.gap
         let tight: CGFloat = 4
-        backdrop.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - edge))
-        tint.frame = backdrop.frame
-        let middle = (bounds.height - edge) / 2
         func place(_ view: NSView, x: CGFloat, width: CGFloat, height: CGFloat) {
-            view.frame = NSRect(x: x, y: (middle - height / 2).rounded(), width: max(0, width), height: height)
+            placeCentered(view, x: x, width: width, height: height)
         }
-        let controlHeight = CGFloat(SystemButton.height)
-        let iconSide: CGFloat = 22
+        let controlHeight = Self.controlHeight
+        let iconSide = Self.iconSide
         let typed = !shownState.query.isEmpty
         let readOnly = shownState.typedIsReadOnly
         let hasNames = !shownState.filters.names.isEmpty
@@ -703,8 +646,8 @@ final class ListFilterBarView: NSView, TextStyleSource {
             case .group(let group): groupButtons[group] ?? names
             }
         }
-        let symbolSide: CGFloat = 16
-        let leftStart = CGFloat(layout.paddingLeft)
+        let symbolSide = Self.symbolSide
+        let leftStart = Self.paddingLeft
         let nameLeast: CGFloat = typed ? 60 : 44
         let modesWidth = Self.width(Look(title: shownState.mode.label, image: ""))
         let overflowWidth = Self.width(Look(title: "", image: "symbol:chevron.right.2"))
@@ -721,7 +664,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
             if stage.overflowed > 0 { total += overflowWidth + tight }
             return total + fixedRight
         }
-        let available = bounds.width - CGFloat(layout.paddingRight)
+        let available = bounds.width - Self.paddingRight
         let steps = Self.stages(menuCount: menuItems.count)
         let chosen = steps.first { leftWidth($0) + rightWidth($0) <= available } ?? steps.last ?? Stage()
         stage = chosen
@@ -790,9 +733,7 @@ final class ListFilterBarView: NSView, TextStyleSource {
         if typed { place(add, x: x + gap, width: iconSide, height: iconSide) }
     }
 
-    /// The controls take the pointer and the bar never has the keyboard: a press on it gives the keyboard to its list.
-    override var acceptsFirstResponder: Bool { false }
-
+    /// A press on the bar gives the keyboard to its list.
     override func mouseDown(with event: NSEvent) { onFocusList() }
 }
 

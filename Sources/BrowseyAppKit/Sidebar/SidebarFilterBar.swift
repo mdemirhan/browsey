@@ -15,18 +15,14 @@ struct TreeFilterBarState: Equatable {
 /// goes on in the tree), its count and how it matches, a menu of Fuzzy and Contains; at the right end a ✕ that ends
 /// the filter, as Esc does. Where the sidebar is narrow the count gives way first, then how it matches. It is opaque
 /// and tinted with the accent, red while the text matches nothing, as the list's is.
-final class SidebarFilterBar: NSView {
-    private let backdrop = ContentBackdrop()
-    /// The accent's wash over the backdrop, red while nothing matches.
-    private let tint = NSView()
+final class SidebarFilterBar: PaneBannerBar {
     private let symbol = NSImageView()
-    private let value = ListLabel()
-    private let count = ListLabel()
+    private let value = PaneBannerBar.titleLabel(id: "treeFilter.value")
+    private let count = PaneBannerBar.detailLabel(id: "treeFilter.count")
     /// How the text matches, Fuzzy or Contains: a menu of the two.
-    let modes = ListFilterBarView.button("treeFilter.mode")
+    let modes = PaneBannerBar.button("treeFilter.mode")
     /// Ends the filter, as Esc does.
     let close = NSButton()
-    private var theme = AppearanceModel.shared.theme
     private(set) var state = TreeFilterBarState()
     /// The text matches no row of the tree.
     private(set) var nothingMatches = false
@@ -41,37 +37,18 @@ final class SidebarFilterBar: NSView {
     var onChooseMode: (NameMatchMode) -> Void = { _ in }
     var onClose: () -> Void = {}
 
-    override var isFlipped: Bool { true }
-
-    /// The bar's height, its bottom edge included: the list's.
-    static var height: Double { SelectionLayout.FilterBar.height }
-
     override init(frame: NSRect) {
         super.init(frame: frame)
         isHidden = true
-        addSubview(backdrop)
-        tint.wantsLayer = true
-        addSubview(tint)
-        symbol.image = ListFilterBarView.symbol("magnifyingglass", "Filter folders")
+        symbol.image = Self.symbol("magnifyingglass", "Filter folders")
         symbol.imageScaling = .scaleProportionallyDown
-        value.font = ThemeFonts.sans(DesignTokens.typeScale.body, .semibold)
-        value.lineBreakMode = .byTruncatingTail
-        value.setAccessibilityIdentifier("treeFilter.value")
-        count.font = NSFont.monospacedDigitSystemFont(ofSize: CGFloat(DesignTokens.typeScale.callout), weight: .regular)
-        count.setAccessibilityIdentifier("treeFilter.count")
         modes.toolTip = "How the name typed matches"
         modes.setAccessibilityLabel("Match names by")
         modes.target = self
         modes.action = #selector(openedModes(_:))
-        close.image = ListFilterBarView.symbol("xmark", "End Filter")
-        close.imagePosition = .imageOnly
-        close.isBordered = false
-        close.title = ""
-        close.refusesFirstResponder = true
-        close.toolTip = "Hide Filter (Esc)"
-        close.setAccessibilityIdentifier("treeFilter.close")
-        close.target = self
-        close.action = #selector(closed(_:))
+        Self.configureIconButton(
+            close, symbol: "xmark", tip: "Hide Filter (Esc)", id: "treeFilter.close", target: self,
+            action: #selector(closed(_:)))
         for view in [symbol, value, count, modes, close] as [NSView] { addSubview(view) }
         setAccessibilityElement(true)
         setAccessibilityRole(.group)
@@ -106,24 +83,14 @@ final class SidebarFilterBar: NSView {
         if changed { needsLayout = true }
     }
 
-    private func applyColors() {
+    override func applyColors() {
+        isDanger = nothingMatches
+        super.applyColors()
         let palette = theme.palette
         symbol.contentTintColor = NSColor(nothingMatches ? palette.dangerText : palette.textSecondary)
         value.textColor = NSColor(palette.textPrimary)
         count.textColor = NSColor(nothingMatches ? palette.dangerText : palette.textSecondary)
         close.contentTintColor = NSColor(palette.textSecondary)
-        let wash =
-            nothingMatches ? palette.danger.withAlpha(SelectionLayout.FilterBar.dangerWashAlpha) : theme.accent.softBg
-        tint.layer?.backgroundColor = NSColor(wash).cgColor
-    }
-
-    /// The edge under the bar: the accent's, red while nothing matches.
-    var edgeColor: RGBA { nothingMatches ? theme.palette.danger : theme.accent.border }
-
-    override func draw(_ dirtyRect: NSRect) {
-        NSColor(edgeColor).setFill()
-        let edge = CGFloat(SelectionLayout.FilterBar.edgeWidth)
-        NSRect(x: 0, y: bounds.height - edge, width: bounds.width, height: edge).fill()
     }
 
     // MARK: Buttons
@@ -170,20 +137,15 @@ final class SidebarFilterBar: NSView {
 
     override func layout() {
         super.layout()
-        let layout = SelectionLayout.FilterBar.self
-        let edge = CGFloat(layout.edgeWidth)
-        let gap = CGFloat(layout.gap)
-        backdrop.frame = NSRect(x: 0, y: 0, width: bounds.width, height: max(0, bounds.height - edge))
-        tint.frame = backdrop.frame
-        let middle = (bounds.height - edge) / 2
+        let gap = Self.gap
         func place(_ view: NSView, x: CGFloat, width: CGFloat, height: CGFloat) {
-            view.frame = NSRect(x: x, y: (middle - height / 2).rounded(), width: max(0, width), height: height)
+            placeCentered(view, x: x, width: width, height: height)
         }
-        let controlHeight = CGFloat(SystemButton.height)
-        let iconSide: CGFloat = 22
-        let symbolSide: CGFloat = 16
-        let leftStart = CGFloat(layout.paddingLeft)
-        let right = bounds.width - CGFloat(layout.paddingRight) - iconSide
+        let controlHeight = Self.controlHeight
+        let iconSide = Self.iconSide
+        let symbolSide = Self.symbolSide
+        let leftStart = Self.paddingLeft
+        let right = bounds.width - Self.paddingRight - iconSide
         place(close, x: right, width: iconSide, height: iconSide)
         let modesWidth = ListFilterBarView.width(ListFilterBarView.Look(title: state.mode.label, image: ""))
         let textStart = leftStart + symbolSide + 6
@@ -230,8 +192,6 @@ final class SidebarFilterBar: NSView {
         if !inside { onPointerLeft() }
     }
 
-    /// The controls take the pointer and the bar never has the keyboard: a press on it gives the keyboard to the tree.
-    override var acceptsFirstResponder: Bool { false }
-
+    /// A press on the bar gives the keyboard to the tree.
     override func mouseDown(with event: NSEvent) { onFocusTree() }
 }
