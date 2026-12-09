@@ -91,6 +91,7 @@
           "markClipboardItems": true,
           "iconPreviewKindsOff": [],
           "previewFormatBadges": false,
+          "viewerZoomPhysicalPixels": false,
           "autoCalculateFolderSizes": true,
           "showAvailableSpace": false,
           "folderTreeOpen": true,
@@ -360,6 +361,7 @@
           "markClipboardItems": true,
           "iconPreviewKindsOff": [],
           "previewFormatBadges": false,
+          "viewerZoomPhysicalPixels": false,
           "autoCalculateFolderSizes": true,
           "showAvailableSpace": false,
           "folderTreeOpen": true,
@@ -6482,6 +6484,18 @@
       "name": "326: an empty version that ran last is none",
       "base": "0: empty object",
       "input": {"defaultTheme": null, "text": "{\"preferences\":{\"lastRunVersion\":\"\"}}"},
+      "changes": {}
+    },
+    {
+      "name": "327: viewer zoom physical pixels is kept",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"viewerZoomPhysicalPixels\":true}}"},
+      "changes": {"preferences": {"viewerZoomPhysicalPixels": true}}
+    },
+    {
+      "name": "328: viewer zoom physical pixels that isn't true or false is off",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"viewerZoomPhysicalPixels\":\"yes\"}}"},
       "changes": {}
     }
   ]

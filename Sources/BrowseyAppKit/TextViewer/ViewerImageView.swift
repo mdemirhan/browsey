@@ -25,8 +25,26 @@ final class ViewerImageView: NSScrollView {
     private lazy var keyScroller = ViewerKeyScroller { [weak self] in self }
     /// How the picture is sized: to fit as it opens (never enlarged), to fit (enlarged too), or a scale chosen.
     private(set) var fit = Fit.opening
-    /// The picture's size in pixels, upright: drawn as so many points at 100%.
+    /// The picture's size in pixels, upright: drawn as so many points at 100% by default, or as so many physical
+    /// screen pixels when `zoomUsesPhysicalPixels` is on.
     private(set) var pixelSize = NSSize.zero
+    /// When on, picture zoom scales by physical screen pixels on a Retina display (100% = 1 picture pixel per physical
+    /// pixel, matching Capture One and Lightroom); when off, zoom scales by display points (matching macOS Preview).
+    var zoomUsesPhysicalPixels = false {
+        didSet {
+            guard zoomUsesPhysicalPixels != oldValue else { return }
+            syncZoomUnit()
+        }
+    }
+    /// Backing scale factor override for tests; nil reads the window's, else the main screen's, else 1.
+    var backingScaleOverride: CGFloat? {
+        didSet {
+            guard backingScaleOverride != oldValue else { return }
+            syncZoomUnit()
+        }
+    }
+    /// The `unitScale` currently applied to `magnification` and `min/maxMagnification`.
+    private var appliedUnitScale: CGFloat = 1
     /// How the picture is turned on screen; nothing is written to the file.
     var rotation = PictureRotation() {
         didSet {
@@ -49,7 +67,7 @@ final class ViewerImageView: NSScrollView {
     }
 
     /// How the picture is shown now.
-    var view: View { View(fit: fit, scale: magnification, origin: contentView.bounds.origin) }
+    var view: View { View(fit: fit, scale: scale, origin: contentView.bounds.origin) }
     /// How it was shown as the last change was told, so the next one is told with what it was just before.
     private var lastView: View?
     /// How many changes the person makes are under way now: a change of view while any is, is theirs.
@@ -215,9 +233,8 @@ final class ViewerImageView: NSScrollView {
     func scale(fillingShown rect: CGRect) -> CGFloat {
         let room = NSSize(width: bounds.width - 2 * Self.margin, height: bounds.height - 2 * Self.margin)
         guard rect.width > 0, rect.height > 0, room.width > 0, room.height > 0 else { return scale }
-        return min(
-            max(min(room.width / rect.width, room.height / rect.height), Self.scales.lowerBound),
-            Self.scales.upperBound)
+        let raw = min(room.width / rect.width, room.height / rect.height) / appliedUnitScale
+        return min(max(raw, Self.scales.lowerBound), Self.scales.upperBound)
     }
 
     /// Zoom to Area (the owner, 2026-12-06): `rect`, in the pixels of the picture as it shows, fills the pane, at its
@@ -235,11 +252,11 @@ final class ViewerImageView: NSScrollView {
         let before = view
         byUser {
             fit = .none
-            magnification = target
+            magnification = magnification(for: target)
             center(on: middle)
             // Shown so already, the zoom changing nothing on screen (the area at the picture's edge, which the place
             // stops at, as much as one in its middle): the picture fits again.
-            let moved = hypot(view.origin.x - before.origin.x, view.origin.y - before.origin.y) * target
+            let moved = hypot(view.origin.x - before.origin.x, view.origin.y - before.origin.y) * magnification
             if before.fit == .none, abs(before.scale - target) < 0.001, moved < 0.5 {
                 fitToPane()
                 return
@@ -278,6 +295,7 @@ final class ViewerImageView: NSScrollView {
         canvas.peaking = nil
         self.pixelSize = picture == nil ? .zero : pixelSize
         rotation = PictureRotation()
+        syncZoomUnit()
         layOutCanvas()
         fit = kept
         if kept == .none {
@@ -340,7 +358,48 @@ final class ViewerImageView: NSScrollView {
 
     // MARK: Zoom
 
-    var scale: CGFloat { magnification }
+    /// Backing scale of the display this view draws on: 2 on a Retina display, 1 on a non-Retina display.
+    var backingScale: CGFloat {
+        max(1, backingScaleOverride ?? window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 1)
+    }
+
+    /// Points per picture pixel at 100% zoom (`scale == 1`): `1 / backingScale` when `zoomUsesPhysicalPixels` is on,
+    /// else 1.
+    private var unitScale: CGFloat { zoomUsesPhysicalPixels ? 1 / backingScale : 1 }
+
+    /// The share of the picture's pixels the screen shows (1.0 at true 1:1 physical screen pixels), whether
+    /// `zoomUsesPhysicalPixels` is on or off.
+    var screenPixelScale: CGFloat { magnification * backingScale }
+
+    /// Clamps `scale` into `Self.scales` and converts it to scroll-view magnification (points per picture pixel).
+    private func magnification(for scale: CGFloat) -> CGFloat {
+        min(max(scale, Self.scales.lowerBound), Self.scales.upperBound) * appliedUnitScale
+    }
+
+    /// Updates `min/maxMagnification` and the shown magnification when `zoomUsesPhysicalPixels` or the display's
+    /// backing scale changes: a fitted picture stays fitted (updating its percentage readout), and a zoomed picture
+    /// keeps its zoom percentage centered on the same spot so the change takes effect at once.
+    private func syncZoomUnit() {
+        let next = unitScale
+        guard abs(next - appliedUnitScale) > 0.0001 else { return }
+        let oldUnit = appliedUnitScale
+        let currentScale = magnification / oldUnit
+        let middle = place.middle
+        appliedUnitScale = next
+        minMagnification = Self.scales.lowerBound * next
+        maxMagnification = Self.scales.upperBound * next
+        guard image != nil else { return }
+        if fit != .none {
+            refit()
+            onChange()
+        } else {
+            magnification = magnification(for: currentScale)
+            center(on: middle)
+            onChange()
+        }
+    }
+
+    var scale: CGFloat { magnification / appliedUnitScale }
     var canZoomIn: Bool { image != nil && scale < Self.scales.upperBound - 0.001 }
     var canZoomOut: Bool { image != nil && scale > Self.scales.lowerBound + 0.001 }
     var isActualSize: Bool { abs(scale - 1) < 0.001 }
@@ -366,9 +425,8 @@ final class ViewerImageView: NSScrollView {
         guard size.width > 0, size.height > 0 else { return 1 }
         let room = NSSize(width: bounds.width - 2 * fitMargin, height: bounds.height - 2 * fitMargin)
         guard room.width > 0, room.height > 0 else { return 1 }
-        return min(
-            max(min(room.width / size.width, room.height / size.height), Self.scales.lowerBound),
-            Self.scales.upperBound)
+        let raw = min(room.width / size.width, room.height / size.height) / appliedUnitScale
+        return min(max(raw, Self.scales.lowerBound), Self.scales.upperBound)
     }
 
     /// The zoom last chosen in the pane (the owner, 2026-12-04): what Z, a double-click, the holds and the faces zoom to.
@@ -386,14 +444,15 @@ final class ViewerImageView: NSScrollView {
     /// pane, else the middle of what shows.
     private func zoom(to scale: CGFloat, at point: NSPoint?) {
         fit = .none
+        let target = magnification(for: scale)
         if let point {
-            setMagnification(scale, centeredAt: point)
+            setMagnification(target, centeredAt: point)
         } else if let middle = lastPlace() {
-            magnification = min(max(scale, Self.scales.lowerBound), Self.scales.upperBound)
+            magnification = target
             center(on: middle)
         } else {
             let visible = contentView.bounds
-            setMagnification(scale, centeredAt: NSPoint(x: visible.midX, y: visible.midY))
+            setMagnification(target, centeredAt: NSPoint(x: visible.midX, y: visible.midY))
         }
     }
 
@@ -407,8 +466,8 @@ final class ViewerImageView: NSScrollView {
     /// The zoom now told as chosen, where it is above the picture fitted: one at or under it is a zoom out, not the
     /// zoom to come back to.
     private func zoomChosen() {
-        guard magnification > fitScale + 0.001 else { return }
-        onZoomChosen(magnification)
+        guard scale > fitScale + 0.001 else { return }
+        onZoomChosen(scale)
     }
 
     func zoomInStep() { byUser { setChosen(scale * Self.step) } }
@@ -576,7 +635,7 @@ final class ViewerImageView: NSScrollView {
             guard loupe == nil, image != nil, fit != .none else { return }
             loupe = Loupe(fit: fit, fitted: canvas.convert(canvas.bounds, to: nil))
             fit = .none
-            setMagnification(zoomTarget, centeredAt: loupePoint(window))
+            setMagnification(magnification(for: zoomTarget), centeredAt: loupePoint(window))
             onChange()
         case .moved(let window):
             guard loupe != nil else { return }
@@ -629,7 +688,7 @@ final class ViewerImageView: NSScrollView {
     private func set(_ scale: CGFloat) {
         let visible = contentView.bounds
         setMagnification(
-            min(max(scale, Self.scales.lowerBound), Self.scales.upperBound),
+            magnification(for: scale),
             centeredAt: NSPoint(x: visible.midX, y: visible.midY))
     }
 
@@ -646,9 +705,9 @@ final class ViewerImageView: NSScrollView {
         // A fitted picture stays fitted as the pane is resized, and the bar's zoom follows it (Compare's half become the
         // whole, a window resized).
         if fit != .none {
-            let before = magnification
+            let before = scale
             refit()
-            if abs(magnification - before) > 0.0001 { onChange() }
+            if abs(scale - before) > 0.0001 { onChange() }
         }
         pointerPlaceChanged()
         onLayout()
@@ -727,7 +786,7 @@ final class ViewerImageView: NSScrollView {
             self.onSettled()
             // At rest zoomed in past the picture fitted, and not held: the place to come back to with the pointer off
             // the picture. A zoom out below the picture fitted shows all of it, and chooses no place.
-            if self.fit == .none, self.loupe == nil, self.image != nil, self.magnification > self.fitScale + 0.001 {
+            if self.fit == .none, self.loupe == nil, self.image != nil, self.scale > self.fitScale + 0.001 {
                 self.onPlaceRested(self.place.middle)
             }
         }
@@ -778,7 +837,7 @@ final class ViewerImageView: NSScrollView {
     /// Shows the picture at `place`'s scale with its middle where `place` says.
     func show(place: (scale: CGFloat, middle: CGPoint)) {
         fit = .none
-        magnification = min(max(place.scale, Self.scales.lowerBound), Self.scales.upperBound)
+        magnification = magnification(for: place.scale)
         center(on: place.middle)
         onChange()
     }
@@ -809,10 +868,10 @@ final class ViewerImageView: NSScrollView {
 
     /// Fits the picture as `other` is fitted, or not; the bars hear of a scale changed, as for a fit by hand.
     func fit(like other: ViewerImageView) {
-        let before = (fit, magnification)
+        let before = (fit, scale)
         fit = other.fit
         refit()
-        if fit != before.0 || abs(magnification - before.1) > 0.0001 { onChange() }
+        if fit != before.0 || abs(scale - before.1) > 0.0001 { onChange() }
     }
 
     // MARK: Moving
@@ -876,6 +935,16 @@ final class ViewerImageView: NSScrollView {
             canvas.stopAnimating()
         }
         super.viewWillMove(toWindow: newWindow)
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        if window != nil { syncZoomUnit() }
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        syncZoomUnit()
     }
 
     /// ↑ and ↓ glide a picture larger than the pane, Space and Shift-Space move it a page; Space is the picture's even

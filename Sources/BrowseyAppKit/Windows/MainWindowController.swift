@@ -2381,8 +2381,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 pane.content.previewKindsOff = Set(preferences.iconPreviewKindsOff)
                 pane.content.showsFormatBadges = preferences.previewFormatBadges
                 pane.content.memoryForSpeed = preferences.memoryForSpeed
-                // What the viewer's pictures make and keep follows at once, before its next step.
+                // What the viewer's pictures make and keep, and how their zoom scales, follow at once.
                 pane.viewer?.pictures.memory = preferences.memoryForSpeed
+                pane.viewer?.pictures.zoomUsesPhysicalPixels = preferences.viewerZoomPhysicalPixels
             }
         }
         if areas.contains(.statusBar) {

@@ -930,8 +930,7 @@ final class PictureSlot {
         guard header.frames == 1 else { return }
         adoptWhole()
         placeWhole()
-        let backing = imageView.window?.backingScaleFactor ?? 2
-        let shownShare = imageView.scale * backing
+        let shownShare = imageView.screenPixelScale
         guard
             Self.partAdds(
                 drawnWidth: drawn.image.width, pixelWidth: header.pixelSize.width,
@@ -1225,10 +1224,9 @@ final class PictureSlot {
     /// Whether the zoom shows more of the picture's pixels than the picture drawn has.
     private var zoomedPast: Bool {
         guard let header = versions.header, let drawn else { return false }
-        let backing = imageView.window?.backingScaleFactor ?? 2
         return Self.partAdds(
             drawnWidth: drawn.image.width, pixelWidth: header.pixelSize.width,
-            needed: imageView.scale * backing * header.pixelSize.width)
+            needed: imageView.screenPixelScale * header.pixelSize.width)
     }
 
     /// The share of its pixels a part is made at when the screen shows `shown` of them: all of them from 100% on,
@@ -1974,12 +1972,11 @@ final class PictureSlot {
         // The part shown, and the share of it to mark: what shows of it and a quarter more on each side; only while the
         // zoom shows more than the picture drawn has, else the picture drawn's marks show whole.
         var part: (image: CGImage, crop: CGRect, rect: CGRect)?
-        let backing = imageView.window?.backingScaleFactor ?? 2
         let zoomedPast =
             versions.header.map { header in
                 Self.partAdds(
                     drawnWidth: whole.width, pixelWidth: header.pixelSize.width,
-                    needed: imageView.scale * backing * header.pixelSize.width)
+                    needed: imageView.screenPixelScale * header.pixelSize.width)
             } ?? false
         if !zoomedPast { imageView.setDetailPeaking(nil, rect: nil) }
         if zoomedPast, let shown = partShown, shown.image === whole {

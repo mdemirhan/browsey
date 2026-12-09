@@ -734,6 +734,7 @@ extension MainWindowController {
         viewer.filmstrip.look = pane.content.viewerFilmstrip
         viewer.showsNextAfterTagKey = preferences.selectNextAfterTagKey
         viewer.pictures.memory = preferences.memoryForSpeed
+        viewer.pictures.zoomUsesPhysicalPixels = preferences.viewerZoomPhysicalPixels
         pane.viewer = viewer
         // The bars' look was told before the pane had the viewer: the status bar takes it now.
         pane.content.viewerChromeIsDark(viewer.chromeIsDark)

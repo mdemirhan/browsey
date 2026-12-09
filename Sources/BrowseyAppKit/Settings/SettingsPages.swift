@@ -193,7 +193,13 @@ final class SettingsPageView: NSView {
     // MARK: Previews
 
     private func buildPreviews() {
-        // The format on the pictures comes first, above the longer list of the kinds of the icon previews.
+        let viewer = section("Viewer")
+        toggle(
+            viewer, "Use actual screen pixels for zoom",
+            "On a Retina display, picture zoom matches Capture One and Lightroom (one photo pixel per physical pixel "
+                + "at 100%). When off, zoom matches macOS Preview, showing a closer view at the same percentage.",
+            \.viewerZoomPhysicalPixels)
+        // The format on the pictures comes above the longer list of the kinds of the icon previews.
         let pictures = section("Preview Grid and Preview Rows")
         toggle(
             pictures, "Show the format on pictures",

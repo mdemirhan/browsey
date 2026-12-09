@@ -1025,5 +1025,39 @@ extension ExplorerWindowlessTests {
             tab.perform(.compare)
             #expect(await waitUntil { !two.isComparing && two.showsSeveral })
         }
+
+        // Changing Use actual screen pixels for zoom in Preferences updates an open viewer (and Compare and several
+        // shown) at once, and a newly opened viewer starts with it.
+        @Test func viewerZoomPhysicalPixelsPreferenceUpdatesOpenAndNewViewers() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "b.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 1200, height: 800, color: .blue, to: harness.folder.appending("a.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 1200, height: 800, color: .green, to: harness.folder.appending("b.jpg"))
+            }
+            let a = real(harness, "a.jpg")
+            let viewer = try open(a, in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            slot.imageView.backingScaleOverride = 2
+            slot.imageView.actualSize()
+            #expect(!slot.imageView.zoomUsesPhysicalPixels)
+            #expect(abs(slot.imageView.magnification - 1) < 0.001)
+
+            // Turning on physical pixels updates the open viewer immediately at 100%.
+            tab.updatePreferences { $0.viewerZoomPhysicalPixels = true }
+            #expect(slot.imageView.zoomUsesPhysicalPixels)
+            #expect(viewer.pictures.candidate.imageView.zoomUsesPhysicalPixels)
+            #expect(abs(slot.imageView.scale - 1) < 0.001)
+            #expect(abs(slot.imageView.magnification - 0.5) < 0.001)
+
+            // Closing and reopening starts with the chosen preference.
+            _ = await tab.closeViewer(in: tab.activePane)
+            let reopened = try open(a, in: tab)
+            #expect(reopened.pictures.zoomUsesPhysicalPixels)
+            #expect(reopened.pictures.main.imageView.zoomUsesPhysicalPixels)
+        }
     }
 }

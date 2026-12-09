@@ -390,6 +390,7 @@ public enum PreferencesSanitizer {
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),
             previewFormatBadges: bool(record, "previewFormatBadges", defaults.previewFormatBadges),
+            viewerZoomPhysicalPixels: bool(record, "viewerZoomPhysicalPixels", defaults.viewerZoomPhysicalPixels),
             autoCalculateFolderSizes: bool(record, "autoCalculateFolderSizes", defaults.autoCalculateFolderSizes),
             showAvailableSpace: bool(record, "showAvailableSpace", defaults.showAvailableSpace),
             folderTreeOpen: bool(record, "folderTreeOpen", defaults.folderTreeOpen),

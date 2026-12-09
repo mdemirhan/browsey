@@ -8,7 +8,8 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         searchPreviewSizes, searchPreviewLooks, previewSidecars, searchPreviewSidecars, viewerCaptions,
         viewerBackground,
         viewerSidecars, viewerFilmstrip, leavesViewerInAnotherFolder
-    case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, previewFormatBadges, autoCalculateFolderSizes,
+    case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, previewFormatBadges, viewerZoomPhysicalPixels,
+        autoCalculateFolderSizes,
         showAvailableSpace, folderTreeOpen, propertiesOpen
     case infoPanelPoppedOut, infoPanelPopOutShown, infoFoldedSections, topToolbarItems, terminalApp,
         defaultTextEditor,
@@ -79,6 +80,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .markClipboardItems: .of(\.markClipboardItems)
         case .iconPreviewKindsOff: .of(\.iconPreviewKindsOff)
         case .previewFormatBadges: .of(\.previewFormatBadges)
+        case .viewerZoomPhysicalPixels: .of(\.viewerZoomPhysicalPixels)
         case .autoCalculateFolderSizes: .of(\.autoCalculateFolderSizes)
         case .showAvailableSpace: .of(\.showAvailableSpace)
         case .folderTreeOpen: .of(\.folderTreeOpen)

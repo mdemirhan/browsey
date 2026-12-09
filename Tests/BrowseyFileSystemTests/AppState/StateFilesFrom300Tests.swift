@@ -72,6 +72,11 @@ struct StateFilesFrom300Tests {
     /// version writes with the value a file without them gets, and names 3.0.0 didn't know either.
     static let expected: [Expected] = [
         Expected(
+            path: ["preferences", "viewerZoomPhysicalPixels"], kind: .added, reads: .bool(false),
+            reason:
+                "added in 3.1: whether picture zoom in the Viewer scales by physical screen pixels on Retina; off at first"
+        ),
+        Expected(
             path: ["preferences", "lastRunVersion"], kind: .added, reads: .null,
             reason: "added in 3.1: the version that ran last, so a newer one says once what is new; none before"),
         Expected(
@@ -182,7 +187,7 @@ struct StateFilesFrom300Tests {
         let atDefault = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == defaults[$0] }
         #expect(atDefault == ["leavesViewerInAnotherFolder"])
         let missing = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == nil }
-        #expect(missing == ["lastRunVersion"])
+        #expect(missing == ["viewerZoomPhysicalPixels", "lastRunVersion"])
     }
 
     @Test func everyFolderViewThat300WritesIsReadBackAsItWasWritten() throws {

@@ -35,6 +35,15 @@ final class ViewerPictures {
             }
         }
     }
+    /// Settings → Previews ▸ Use actual screen pixels for zoom: how picture zoom scales on a Retina display.
+    var zoomUsesPhysicalPixels = false {
+        didSet {
+            guard zoomUsesPhysicalPixels != oldValue else { return }
+            for slot in [main, candidate] + severalSlots {
+                slot.imageView.zoomUsesPhysicalPixels = zoomUsesPhysicalPixels
+            }
+        }
+    }
     /// The pictures shown together following one the person moved, so their moves aren't followed in turn.
     private var syncing = false
     /// The select's turn, zoom and place as Make Select or Swap found them, for the picture that becomes the select
@@ -516,7 +525,8 @@ final class ViewerPictures {
         defer { syncing = false }
         let zoomed = began.fit != .none || abs(began.scale - now.scale) > 0.0001
         let moved = CGPoint(
-            x: (now.origin.x - before.origin.x) * now.scale, y: (now.origin.y - before.origin.y) * now.scale)
+            x: (now.origin.x - before.origin.x) * view.magnification,
+            y: (now.origin.y - before.origin.y) * view.magnification)
         for other in others {
             if now.fit != .none {
                 other.imageView.fit(like: view)
@@ -1436,6 +1446,7 @@ final class ViewerPictures {
         slot.tools = severalTools
         slot.imageView.keepsMiddleWhenResized = true
         slot.imageView.fitMargin = 0
+        slot.imageView.zoomUsesPhysicalPixels = zoomUsesPhysicalPixels
         slot.imageView.onChange = { [weak self, weak slot] in self?.zoomChanged(of: slot) }
         keepsZoom(slot)
         // Made for its place, not the screen (the owner, 2026-12-05): twelve cost about one screen's worth.

@@ -348,19 +348,35 @@ import Testing
         #expect(recorder.saved["previewFormatBadges"] == .bool(false))
     }
 
-    // The format on pictures has its group first on the page, above the icon previews' kinds, 20 apart as every group.
+    // The Viewer's physical-pixels zoom switch sits at the top of Previews, off at first.
+    @Test func viewerZoomPhysicalPixelsSitsAtTheTopOfPreviews() throws {
+        let (controller, recorder) = Kit.make(tab: .previews)
+        let control = try Kit.control("Use actual screen pixels for zoom", SettingsSwitch.self, in: controller)
+        #expect(!control.isOn)
+        Kit.click(control)
+        #expect(recorder.saved["viewerZoomPhysicalPixels"] == .bool(true))
+        Kit.click(control)
+        #expect(recorder.saved["viewerZoomPhysicalPixels"] == .bool(false))
+    }
+
+    // The Viewer group comes first on the page, then Preview Grid and Preview Rows, then Icon Previews, 20 apart as
+    // every group.
     @Test func theFormatOnPicturesComesAboveTheIconPreviews() throws {
         let (controller, _) = Kit.make(tab: .previews)
         Kit.layout(controller)
         let page = try Kit.page(controller)
         let sections = page.blocks.compactMap { $0 as? SettingsSectionView }
-        #expect(sections.map { $0.titleText?.stringValue } == ["Preview Grid and Preview Rows", "Icon Previews"])
+        #expect(
+            sections.map { $0.titleText?.stringValue } == ["Viewer", "Preview Grid and Preview Rows", "Icon Previews"])
         #expect(sections[0].frame.minY == 0)
         #expect(sections[1].frame.minY == sections[0].frame.maxY + SettingsMetrics.sectionGap)
+        #expect(sections[2].frame.minY == sections[1].frame.maxY + SettingsMetrics.sectionGap)
+        let zoom = try Kit.control("Use actual screen pixels for zoom", SettingsSwitch.self, in: controller)
         let format = try Kit.control("Show the format on pictures", SettingsSwitch.self, in: controller)
         let first = try Kit.control(PreviewKind.allCases[0].label, SettingsSwitch.self, in: controller)
-        #expect(format.isDescendant(of: sections[0]))
-        #expect(first.isDescendant(of: sections[1]))
+        #expect(zoom.isDescendant(of: sections[0]))
+        #expect(format.isDescendant(of: sections[1]))
+        #expect(first.isDescendant(of: sections[2]))
     }
 
     // With no row selected (the selection cleared), ⌫, Return and Space act on no row; an arrow selects the first.

@@ -118,4 +118,90 @@ import Testing
         #expect(turned(175, 150).near(.red), "turned: \(turned(175, 150))")
         #expect(turned(30, 150).near(.yellow), "turned: \(turned(30, 150))")
     }
+
+    // With actual screen pixels on for zoom on a 2x Retina display, 100% maps one picture pixel to one physical screen
+    // pixel (half the logical magnification of display points); switching the setting while zoomed at 100% immediately
+    // resizes the picture around the same spot, and on a 1x display the two modes are identical.
+    @Test func physicalPixelsZoomScaleMatchesRetinaBackingScale() throws {
+        let view = ViewerImageView(frame: NSRect(x: 0, y: 0, width: 400, height: 300))
+        view.backingScaleOverride = 2
+        let image = try picture(width: 200, height: 150, top: .blue, bottom: .yellow)
+        view.show(
+            DecodedPicture(image: image, isHDR: false), pixelSize: CGSize(width: 2000, height: 1500), kept: .none,
+            scale: 1)
+        view.layoutSubtreeIfNeeded()
+
+        // Default (off): 100% is 1 pt per pixel = 2 physical pixels per picture pixel on a 2x screen.
+        #expect(abs(view.scale - 1) < 0.001)
+        #expect(abs(view.magnification - 1) < 0.001)
+        #expect(abs(view.screenPixelScale - 2) < 0.001)
+        #expect(view.isActualSize)
+
+        // Pan to an off-center spot, then turn physical pixels on: stays at 100%, immediately halves magnification
+        // around the same spot, and shows 1:1 physical screen pixels.
+        let spot = CGPoint(x: 0.35, y: 0.4)
+        view.show(place: (1, spot))
+        var changes = 0
+        view.onChange = { changes += 1 }
+        view.zoomUsesPhysicalPixels = true
+        #expect(changes == 1)
+        #expect(abs(view.scale - 1) < 0.001)
+        #expect(abs(view.magnification - 0.5) < 0.001)
+        #expect(abs(view.screenPixelScale - 1) < 0.001)
+        #expect(view.isActualSize)
+        #expect(abs(view.place.middle.x - spot.x) < 0.01)
+        #expect(abs(view.place.middle.y - spot.y) < 0.01)
+
+        // 200% in physical-pixel mode matches 100% in display-point mode visually.
+        view.zoom(to: 2)
+        #expect(abs(view.scale - 2) < 0.001)
+        #expect(abs(view.magnification - 1) < 0.001)
+        #expect(abs(view.screenPixelScale - 2) < 0.001)
+
+        // Fitted: a large picture fills the same room in points, so its reported percentage doubles in physical mode.
+        view.fitToPane()
+        let fittedMag = view.magnification
+        let fittedPixelsScale = view.scale
+        view.zoomUsesPhysicalPixels = false
+        #expect(abs(view.magnification - fittedMag) < 0.001)
+        #expect(abs(view.scale * 2 - fittedPixelsScale) < 0.001)
+
+        // Moving to a 1x non-Retina display: on and off match (magnification == 1 at 100%).
+        view.zoomUsesPhysicalPixels = true
+        view.actualSize()
+        #expect(abs(view.magnification - 0.5) < 0.001)
+        view.backingScaleOverride = 1
+        #expect(abs(view.scale - 1) < 0.001)
+        #expect(abs(view.magnification - 1) < 0.001)
+        #expect(abs(view.screenPixelScale - 1) < 0.001)
+    }
+
+    // Zoom to Area fills the pane in physical-pixel mode and reports the user-facing scale; full zoom limits (2%..1600%)
+    // remain reachable.
+    @Test func physicalPixelsZoomToAreaAndLimits() throws {
+        let view = ViewerImageView(frame: NSRect(x: 0, y: 0, width: 412, height: 312))
+        view.backingScaleOverride = 2
+        view.zoomUsesPhysicalPixels = true
+        let image = try picture(width: 200, height: 150, top: .blue, bottom: .yellow)
+        view.show(
+            DecodedPicture(image: image, isHDR: false), pixelSize: CGSize(width: 2000, height: 1500), kept: .fit,
+            scale: 1)
+        view.layoutSubtreeIfNeeded()
+
+        // A 400x300 px area fills the 400x300 pt inner room at magnification 1.0, which is 200% in 2x .pixels mode.
+        var chosen: CGFloat?
+        view.onZoomChosen = { chosen = $0 }
+        view.zoomToShown(CGRect(x: 500, y: 400, width: 400, height: 300))
+        #expect(abs(view.magnification - 1) < 0.001)
+        #expect(abs(view.scale - 2) < 0.001)
+        #expect(chosen.map { abs($0 - 2) < 0.001 } == true)
+
+        // Maximum zoom (1600%) and minimum zoom (2%) stay reachable in .pixels mode.
+        view.zoom(to: 16)
+        #expect(abs(view.scale - 16) < 0.001)
+        #expect(abs(view.magnification - 8) < 0.001)
+        view.zoom(to: 0.02)
+        #expect(abs(view.scale - 0.02) < 0.001)
+        #expect(abs(view.magnification - 0.01) < 0.001)
+    }
 }
