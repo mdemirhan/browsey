@@ -540,7 +540,7 @@ final class ViewerImageView: NSScrollView {
         }
         if let point {
             zoom(to: target, at: point)
-        } else if fit == .none, magnification > fitScale + 0.001 {
+        } else if fit == .none, scale > fitScale + 0.001 {
             fit = .none
             set(target)
         } else {

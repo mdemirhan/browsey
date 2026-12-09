@@ -1076,8 +1076,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return switch shownBody {
         case .pdf where pdfView.document != nil:
             !(abs(pdfView.scaleFactor - scale) <= 0.005 && pdfView.fitsWidth)
-        case .image where zoomedPicture.image != nil:
-            zoomedPicture.canToggleZoom(to: scale)
+        case .image:
+            pictures.zoomTarget?.imageView.canToggleZoom(to: scale) ?? false
         case .quickLook:
             QuickLookHost.zooms.contains(scale)
                 && quickLook.zoom.flatMap { zoom in
@@ -1108,7 +1108,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 pdfView.zoom(to: scale)
             }
         case .image:
-            zoomedPicture.presetToggle(to: scale)
+            guard let target = pictures.zoomTarget?.imageView else { return false }
+            target.presetToggle(to: scale)
         case .quickLook:
             guard let current = quickLook.zoom, let fit = quickLook.fitZoom else { return false }
             if abs(current - scale) <= 0.001 {

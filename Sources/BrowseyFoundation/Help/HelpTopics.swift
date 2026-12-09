@@ -762,7 +762,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Zoom the picture",
                             description:
-                                "{viewerZoom} zooms the picture to the same spot as last time, and back to fit; a double-click zooms where you click, and holding the mouse down shows a loupe. {viewerZoomActual} goes to 100%."
+                                "{viewerZoom} zooms the picture to the same spot as last time, and back to fit; a double-click zooms where you click, and holding the mouse down shows a loupe. {viewerZoomActual} goes to 100%, and back to fit."
                         ),
                         HelpRow(
                             label: "Faces",

@@ -248,6 +248,7 @@ struct ViewerHeaderLayoutTests {
         picture.pictureMenu = true
         picture.filmstrip = .init(enabled: true, on: false)
         picture.zoom = [.zoomIn, .actualSize]
+        picture.zoomPresets = [.viewerZoomActual: true]
         picture.zoomPercent = 39
         picture.kind = .picture
         picture.settings.toolbarItems = ViewerToolbar.setting(.rotate, shown: true, in: nil)
@@ -307,11 +308,16 @@ struct ViewerHeaderLayoutTests {
             (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton)?.menu
                 === menu)
         #expect(button("zoomOut")?.isEnabled == true)
-        // A PDF or a document: ⌃Z acts on them too, falling back to ⌘0 / ⌘9 when ⌃Z has no key.
+        // A PDF or a document with zoom presets: ⌃Z acts on them too, falling back to ⌘0 / ⌘9 when ⌃Z has no key or
+        // when the file has no presets (e.g. an SVG drawing).
         var document = picture
         document.kind = .pdf
         header.update(document)
         #expect(button("zoomLevel")?.toolTip == "Zoom to Fit (⌃Z)")
+        var drawing = document
+        drawing.zoomPresets = nil
+        header.update(drawing)
+        #expect(button("zoomLevel")?.toolTip == "Zoom to Fit (⌘9)")
         document.keys.tools.removeValue(forKey: .viewerZoomActual)
         header.update(document)
         #expect(button("zoomLevel")?.toolTip == "Zoom to Fit (⌘9)")

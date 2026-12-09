@@ -728,11 +728,12 @@ final class ViewerHeaderView: NSView {
         zoomOutButton.toolTip = Tooltips.format("Zoom Out", shortcutLabel: next.keys.zoom[.zoomOut])
         zoomInButton.toolTip = Tooltips.format("Zoom In", shortcutLabel: next.keys.zoom[.zoomIn])
         zoomLevelButton.title = next.zoomPercent.map { "\(FormatLocale.count($0))%" } ?? "Fit"
-        // The key that does what the click does: Zoom to 100% or to Fit (⌃Z), falling back to Actual Size or Zoom to
-        // Fit (⌘0, ⌘9) where ⌃Z has no key; not Z, which goes to the zoom last chosen.
+        // The key that does what the click does: Zoom to 100% or to Fit (⌃Z) where presets apply (pictures, PDFs and
+        // Quick Look documents), falling back to Actual Size or Zoom to Fit (⌘0, ⌘9) elsewhere (e.g. SVG drawings) or
+        // where ⌃Z has no key; not Z, which goes to the zoom last chosen.
         let toActualSize = steps.contains(.actualSize)
         let viewKey = next.keys.zoom[toActualSize ? .actualSize : .fit]
-        let key = next.keys.tools[.viewerZoomActual] ?? viewKey
+        let key = (next.zoomPresets?[.viewerZoomActual] != nil ? next.keys.tools[.viewerZoomActual] : nil) ?? viewKey
         zoomLevelButton.toolTip = Tooltips.format(
             toActualSize ? "Actual Size (100%)" : "Zoom to Fit", shortcutLabel: key)
         zoomLevelButton.setAccessibilityLabel("Zoom \(zoomLevelButton.title)")
