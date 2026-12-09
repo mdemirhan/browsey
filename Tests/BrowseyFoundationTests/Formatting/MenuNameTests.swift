@@ -11,9 +11,9 @@ import Testing
         #expect(MenuName.shortened(widest) == widest)
     }
 
-    @Test func keepsTheStartTheLastLettersAndTheExtensionOfALongName() {
+    @Test func shortensBalancedInTheMiddleWithoutSpacesTouchingEllipsis() {
         let shortened = MenuName.shortened(long)
-        #expect(shortened == "NullSafety copy…opy 2.kt")
+        #expect(shortened == "NullSafety…ety copy 2.kt")
         #expect(MenuName.width(shortened) <= MenuName.maxWidth)
     }
 
@@ -21,8 +21,7 @@ import Testing
         let name = "notes." + String(repeating: "x", count: 60)
         let shortened = MenuName.shortened(name)
         #expect(MenuName.width(shortened) <= MenuName.maxWidth)
-        #expect(shortened.hasPrefix("notes."))
-        #expect(shortened.hasSuffix("…xxxxx"))
+        #expect(shortened == "notes.xxxxx…xxxxxxxxxxxx")
     }
 
     @Test func countsWideLettersAsTwo() {
@@ -30,7 +29,7 @@ import Testing
         #expect(MenuName.width("📁a") == 3)
         let shortened = MenuName.shortened(String(repeating: "写", count: 30) + ".jpg")
         #expect(MenuName.width(shortened) <= MenuName.maxWidth)
-        #expect(shortened.hasSuffix("…写写写写写.jpg"))
+        #expect(shortened == "写写写写写…写写写写.jpg")
     }
 
     @Test func quotesTheShortenedName() {

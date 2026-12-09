@@ -347,14 +347,13 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
     /// The name's lines, which go around the tag dots.
     private func fitName(_ entry: DirectoryEntry, host: any ContentPaneHost, layout: IconGridLayout) {
         let indent = label.firstLineIndent
-        let fitted = IconLabelText.fit(
-            name: entry.name, extension: entry.fileExtension, layout: layout, firstLineIndent: indent)
+        let fitted = IconLabelText.fitLines(name: entry.name, layout: layout, firstLineIndent: indent)
         label.font = IconLabelText.font(layout)
-        label.stringValue = fitted
-        label.lines = IconLabelText.lines(fitted, layout: layout, firstLineIndent: indent)
-        // The match is marked in what is left of a name shortened in the middle.
-        label.marks = NameHighlight.mapToLabel(name: entry.name, label: fitted, marks: host.nameMarks(entry.name))
-        labelTextWidth = IconLabelText.width(fitted, layout: layout) + Double(indent)
+        label.stringValue = fitted.joinedText
+        label.lines = fitted.lines
+        // The match is marked in what is left of a name shortened in the middle, using exact split offsets.
+        label.marks = fitted.mapMarks(host.nameMarks(entry.name))
+        labelTextWidth = IconLabelText.width(fitted.joinedText, layout: layout) + Double(indent)
     }
 
     private var labelTextWidth = 0.0

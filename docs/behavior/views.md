@@ -361,7 +361,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Details is the name and a second line: the exposure for a picture with EXIF ("1/250 s · f/8 · ISO 100", written as the Info panel and the viewer write it), otherwise the file's size and, for a PDF, its pages.
     **Below is on one line for each row, as Finder sets icons on a line**: a picture that doesn't fill its room (in Grid, one not square; in Rows, a panorama past the shapes laid out) and an icon (a folder, a file with no picture, two thirds of the room) stand on the room's foot in its middle across, and every caption of a row is under the rooms, on one line.
     On Top is white on a fade from clear to dark at the picture's foot, for pictures and movies' frames only: a folder, a document's page or an icon keeps its caption below it, inside its place, with no fade, as the dark fade spoiled their light shapes.
-    The name keeps its extension and loses the middle of its stem where it doesn't fit, with what a search matched marked.
+    The name loses its middle where it doesn't fit, balanced around "…" as Finder does, with what a search matched marked.
   - The status bar has the view's options left of the slider, small as the slider is;
     View ▸ Captions has the same, under the preview views, dimmed in the other views, and the captions' place is dimmed while they show nothing.
     **The options are one small pull-down**, with the captions' symbol: its menu has the view's Captions (what, then where) and Sidecar Files, under headings and checked (Sidecar Files in every folder, as the toolbar's view menu has it, so the menu is the same in every folder), the same groups as the toolbar's view menu lists (`PreviewOptionGroup`).
@@ -1282,7 +1282,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
       **It has a size and captions of its own**.
       Its top edge dragged sizes its places from 48 to 128 points, 64 at first, a point for a point dragged, drawn at each size as it goes, the status bar saying "Filmstrip: 96 pt" in place of the file's status as it goes and for a moment after, as a view's size shows while its slider moves;
       ⌘+ and ⌘− stay the file's zoom.
-      Its captions are the name alone, below each place: None at first, One Line (cut in the middle as Finder cuts a name, the strip a line taller) or Two Lines (wrapped, the second cut at its end, the strip two lines taller), in a preview view's colors (the theme's text, light over grey or black) and a size smaller, a selected item's name on the accent's pill as a preview view's is, as the secondary color was too washed out.
+      Its captions are the name alone, below each place: None at first, One Line (cut in the middle as Finder cuts a name, the strip a line taller) or Two Lines (wrapped, the second cut in the middle as Finder does, the strip two lines taller), in a preview view's colors (the theme's text, light over grey or black) and a size smaller, a selected item's name on the accent's pill as a preview view's is, as the secondary color was too washed out.
       A name takes the place's width and most of the gaps beside it, the pill reaching 3 points past it, two selected side by side keeping their pills apart;
       a name has as much room under it as above it.
       View ▸ Captions ▸ Filmstrip, the status bar's options and the toolbar's view menu choose them in the Viewer view, under a Filmstrip heading after the Viewer's own captions, dimmed in the other views.

@@ -181,9 +181,8 @@ class IconViewController: ItemGridPane {
         while fitNext < namesToFitAhead, ContinuousClock.now - now < .milliseconds(2) {
             let entry = entries[fitNext]
             fitNext += 1
-            let fitted = IconLabelText.fit(name: entry.name, extension: entry.fileExtension, layout: layout)
-            _ = IconLabelText.lines(fitted, layout: layout)
-            _ = IconLabelText.width(fitted, layout: layout)
+            let fitted = IconLabelText.fitLines(name: entry.name, layout: layout)
+            _ = IconLabelText.width(fitted.joinedText, layout: layout)
         }
         if fitNext < namesToFitAhead { fitNextNames(after: 0.001) }
     }

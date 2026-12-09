@@ -68,9 +68,7 @@ extension ExplorerWindowlessTests {
             #expect(item.label.pillColor == colors.background.map { NSColor($0) })
             #expect(
                 GridSelectionColors.make(theme: theme, selected: true, paneFocused: true, windowActive: true)
-                    == GridSelectionColors(
-                        background: theme.accent.selectionBg, text: theme.accent.onSelection,
-                        softText: theme.accent.onSelectionSoft))
+                    == GridSelectionColors(background: theme.accent.selectionBg, text: theme.accent.onSelection))
             let alpha = try #require(probe.iconItems["Alpha"])
             #expect(alpha.tile.backdrop == nil && alpha.label.pillColor == nil && alpha.pill.isHidden)
             await harness.close()
@@ -178,19 +176,15 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A name too long for two lines keeps its first line and is shortened in the middle,
-        // keeping the end of the stem and the extension.
+        // A name too long for two lines keeps its first line and shortens the rest in the middle like Finder.
         @Test func longNamesAreShortenedInTheMiddle() {
             let name = "Panorama of the Miradouro da Senhora do Monte at sunset.jpeg"
-            let fitted = IconLabelText.fit(
-                name: name, extension: "jpeg", layout: DesignTokens.iconGrid)
-            #expect(fitted != name)
-            #expect(fitted.contains(IconLabel.ellipsis))
-            #expect(fitted.hasSuffix("unset.jpeg"))
-            #expect(IconLabelText.lines(fitted, layout: DesignTokens.iconGrid).count == 2)
-            #expect(
-                IconLabelText.fit(name: "note.txt", extension: "txt", layout: DesignTokens.iconGrid)
-                    == "note.txt")
+            let fitted = IconLabelText.fitLines(name: name, layout: DesignTokens.iconGrid)
+            #expect(fitted.joinedText != name)
+            #expect(fitted.lines.count == 2)
+            #expect(fitted.lines[1].contains(IconLabel.ellipsis))
+            #expect(fitted.lines[1].hasSuffix(".jpeg"))
+            #expect(IconLabelText.fitLines(name: "note.txt", layout: DesignTokens.iconGrid).lines == ["note.txt"])
         }
 
         // An item on the clipboard gets an 18 pt badge on the corner of its tile, 4 pt out.

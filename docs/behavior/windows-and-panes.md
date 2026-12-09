@@ -489,7 +489,7 @@ Each line is a test in `Tests/BrowseyAppKitTests/Sidebar/FolderTreeBehaviourTest
 - **⌘⇧= is ⌘+** when a key is recorded or compared in Settings → Shortcuts, as most keyboards type + with Shift;
   not with ⌥, which types another character.
 - **A long name in a menu loses its middle, so the menu keeps its width.**
-  Past 24 letters (a Chinese, Japanese or Korean letter or an emoji counts as two) a name keeps its start, its last five letters and its extension around "…", as Finder's menus do, in every menu that names a file, a tab, a saved view or a preset.
+  Past 24 letters (a Chinese, Japanese or Korean letter or an emoji counts as two) a name keeps balanced start and end halves around "…", with no spaces touching the ellipsis, as Finder does, in every menu that names a file, a tab, a saved view or a preset.
   Only menus are shortened: the undo history, notices, tooltips and titles keep the whole name.
 - **The keys that differ from Finder's** are a decision of the owner's, with why each differs: [decisions.md](../decisions.md), "The keys that differ from Finder's".
 - **Keys too rarely used are left for Settings to give, and choices made once are never given one**.

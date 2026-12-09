@@ -1,37 +1,81 @@
-// The name under an icon, wrapped on two lines and shortened in the middle when longer, measured with TextKit in the
-// label's font and width
+// The name under an icon or a two-line filmstrip caption: wrapped on two lines, line 2 shortened in the middle like
+// Finder does, measured with TextKit and Core Text in the label's font and width.
 import AppKit
 import BrowseyFoundation
 
-/// The text of names under icons, laid out as the label lays it out: centred lines of the label's width, at most two.
+/// The text of two-line names (Icons view and two-line Viewer filmstrip captions): line 1 wraps naturally and stays
+/// fixed, and the remainder is shortened in the middle via `TextShortening` when it does not fit on line 2.
 @MainActor
 enum IconLabelText {
-    /// The label's font: the system font at 13 pt.
+    /// Exact UTF-16 split offsets in the original name when line 2 was shortened in the middle.
+    struct Split: Equatable {
+        var headUTF16: Int
+        var tailUTF16: Int
+    }
+
+    /// The explicit lines fitted for a name (at most two), plus the exact UTF-16 split offsets when shortened.
+    struct Fitted: Equatable {
+        var lines: [String]
+        var split: Split?
+
+        /// Lines concatenated without inserting a break (matches the original string when unshortened, and aligns with
+        /// `NameHighlight.mapToSplit` UTF-16 offsets across `lines`).
+        var joinedText: String { lines.joined() }
+
+        /// Lines joined with an explicit newline between line 1 and line 2 so multi-line drawing (`FilmstripView`)
+        /// preserves the exact line break without pulling the ellipsis from line 2 onto line 1.
+        var multilineText: String {
+            guard lines.count >= 2 else { return lines.first ?? "" }
+            let first = lines[0]
+            return first.last?.isNewline == true ? first + lines[1] : first + "\n" + lines[1]
+        }
+
+        /// Maps search `marks` (from the full name) onto `lines` using exact split offsets when shortened.
+        func mapMarks(_ marks: [HighlightRange]) -> [HighlightRange] {
+            guard !marks.isEmpty else { return [] }
+            guard let split else { return marks }
+            return NameHighlight.mapToSplit(headLength: split.headUTF16, tailStart: split.tailUTF16, marks: marks)
+        }
+    }
+
+    /// Byte-exact cache key for two-line fitting (`StoredName` distinguishes NFC and NFD spellings).
+    struct FitKey: Hashable {
+        var fontSize: Double
+        var textWidth: Double
+        var firstLineIndent: Double
+        var name: StoredName
+    }
+
+    /// Byte-exact cache key for single-line width measurements.
+    struct WidthKey: Hashable {
+        var fontSize: Double
+        var name: StoredName
+    }
+
+    /// The label's font: the system font at `layout.labelFontSize`.
     static func font(_ layout: IconGridLayout) -> NSFont {
         ThemeFonts.sans(layout.labelFontSize)
     }
 
-    /// A wrapping engine per font size and label width, kept: making one for each name would be slow.
+    /// A wrapping engine per font size, kept: making one for each name would be slow.
     @MainActor
     private final class Wrapper {
         let storage = NSTextStorage()
         let manager = NSLayoutManager()
-        let container: NSTextContainer
+        let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
         let font: NSFont
 
-        init(layout: IconGridLayout) {
-            font = IconLabelText.font(layout)
-            // The label's width less its padding.
-            container = NSTextContainer(
-                size: NSSize(width: layout.labelTextWidth, height: CGFloat.greatestFiniteMagnitude))
+        init(fontSize: Double) {
+            font = ThemeFonts.sans(fontSize)
             container.lineFragmentPadding = 0
             container.lineBreakMode = .byWordWrapping
             manager.addTextContainer(container)
             storage.addLayoutManager(manager)
         }
 
-        /// The ranges (UTF-16) of the lines the text wraps into.
-        func lines(_ text: String, firstLineIndent: CGFloat = 0) -> [NSRange] {
+        /// The ranges (UTF-16) of the lines the text wraps into at `width`.
+        func lines(_ text: String, width: Double, firstLineIndent: CGFloat = 0) -> [NSRange] {
+            container.size = NSSize(width: max(1, width), height: CGFloat.greatestFiniteMagnitude)
             let paragraph = NSMutableParagraphStyle()
             paragraph.firstLineHeadIndent = firstLineIndent
             storage.setAttributedString(
@@ -46,30 +90,22 @@ enum IconLabelText {
         }
     }
 
-    private struct WrapperKey: Hashable {
-        var fontSize: Double
-        var textWidth: Double
-    }
+    private static var wrappers: [Double: Wrapper] = [:]
 
-    private static var wrappers: [WrapperKey: Wrapper] = [:]
-
-    private static func wrapper(_ layout: IconGridLayout) -> Wrapper {
-        let key = WrapperKey(fontSize: layout.labelFontSize, textWidth: layout.labelTextWidth)
-        if let made = wrappers[key] { return made }
-        let made = Wrapper(layout: layout)
-        wrappers[key] = made
+    private static func wrapper(fontSize: Double) -> Wrapper {
+        if let made = wrappers[fontSize] { return made }
+        let made = Wrapper(fontSize: fontSize)
+        wrappers[fontSize] = made
         return made
     }
 
-    /// The names fitted, their lines and their widths, by font size (and width and indent for the fitted name and its
-    /// lines) and name: laying a name out is most of what an item costs as it comes on screen, and the same names come
-    /// back on every filter, scroll back, Back and Forward. Each keeps `IconLabel.fittedLabelCacheMax`, more than a
+    /// The names fitted (with their explicit lines and split offsets) and their single-line widths, keyed by byte-exact
+    /// `StoredName` so NFC and NFD encodings never collide. Each keeps `IconLabel.fittedLabelCacheMax`, more than a
     /// folder of ten thousand items needs, the least recently used let go first; half go when macOS is short of memory.
     @MainActor
     final class Remembered {
-        var fitted = LRUCache<String, String>(capacity: IconLabel.fittedLabelCacheMax)
-        var lines = LRUCache<String, [String]>(capacity: IconLabel.fittedLabelCacheMax)
-        var widths = LRUCache<String, Double>(capacity: IconLabel.fittedLabelCacheMax)
+        var fitted = LRUCache<FitKey, Fitted>(capacity: IconLabel.fittedLabelCacheMax)
+        var widths = LRUCache<WidthKey, Double>(capacity: IconLabel.fittedLabelCacheMax)
 
         /// Gives back the oldest half of the names whatever the level, as they are small.
         init(pressure: MemoryPressure = .shared) {
@@ -78,13 +114,11 @@ enum IconLabelText {
 
         private func keepNewestHalf() {
             fitted.keepNewest(fitted.count / 2)
-            lines.keepNewest(lines.count / 2)
             widths.keepNewest(widths.count / 2)
         }
 
         func forget() {
             fitted.removeAll()
-            lines.removeAll()
             widths.removeAll()
         }
     }
@@ -96,59 +130,69 @@ enum IconLabelText {
         remembered.forget()
     }
 
-    /// The lines `text` wraps into under an icon.
-    static func lines(_ text: String, layout: IconGridLayout, firstLineIndent: CGFloat = 0) -> [String] {
-        let key = "\(layout.labelFontSize):\(layout.labelTextWidth):\(firstLineIndent)\0\(text)"
-        if let cached = remembered.lines.read(key) { return cached }
-        let string = text as NSString
-        let result = wrapper(layout).lines(text, firstLineIndent: firstLineIndent).map { string.substring(with: $0) }
-        remembered.lines.write(result, for: key)
-        return result
-    }
-
     /// The width `text` takes on one line.
     static func width(_ text: String, layout: IconGridLayout) -> Double {
-        let key = "\(layout.labelFontSize)\0\(text)"
+        let key = WidthKey(fontSize: layout.labelFontSize, name: StoredName(text))
         if let cached = remembered.widths.read(key) { return cached }
-        let result = measure(text, layout: layout)
+        let result = TextShortening.width(text, font: wrapper(fontSize: layout.labelFontSize).font)
         remembered.widths.write(result, for: key)
         return result
     }
 
-    /// The width `text` takes on one line, not remembered: the shortenings tried while fitting a name, which would
-    /// fill the cache with widths read once.
-    private static func measure(_ text: String, layout: IconGridLayout) -> Double {
-        Double((text as NSString).size(withAttributes: [.font: wrapper(layout).font]).width)
+    /// Fits `name` into at most two explicit lines for Icons view, keeping line 1 intact and middle-shortening the
+    /// remainder onto line 2 when needed.
+    static func fitLines(name: String, layout: IconGridLayout, firstLineIndent: CGFloat = 0) -> Fitted {
+        fitLines(
+            name: name, fontSize: layout.labelFontSize, textWidth: layout.labelTextWidth,
+            firstLineIndent: firstLineIndent)
     }
 
-    /// The name whole when it fits on two lines, shortened in the middle otherwise. The first line stays
-    /// as it wraps, after the tag dots if there are any; what follows is shortened to one line. Remembered per font
-    /// size, label width, indent and name.
-    static func fit(
-        name: String, extension fileExtension: String, layout: IconGridLayout, firstLineIndent: CGFloat = 0
-    ) -> String {
-        let key = "\(layout.labelFontSize):\(layout.labelTextWidth):\(firstLineIndent)\0\(name)"
+    /// Fits `name` into at most two explicit lines for any sans font size and width (shared by Icons view and two-line
+    /// Filmstrip captions).
+    static func fitLines(name: String, fontSize: Double, textWidth: Double, firstLineIndent: CGFloat = 0) -> Fitted {
+        let key = FitKey(
+            fontSize: fontSize, textWidth: textWidth, firstLineIndent: Double(firstLineIndent), name: StoredName(name))
         if let cached = remembered.fitted.read(key) { return cached }
-        let result = fitNow(
-            name: name, extension: fileExtension, layout: layout, firstLineIndent: firstLineIndent)
+        let result = fitLinesNow(
+            name: name, fontSize: fontSize, textWidth: textWidth, firstLineIndent: firstLineIndent)
         remembered.fitted.write(result, for: key)
         return result
     }
 
-    private static func fitNow(
-        name: String, extension fileExtension: String, layout: IconGridLayout, firstLineIndent: CGFloat
-    ) -> String {
-        let engine = wrapper(layout)
-        let lines = engine.lines(name, firstLineIndent: firstLineIndent)
-        if lines.count <= IconLabel.lineCount { return name }
+    /// Convenience returning the joined text of `fitLines`.
+    static func fit(name: String, layout: IconGridLayout, firstLineIndent: CGFloat = 0) -> String {
+        fitLines(name: name, layout: layout, firstLineIndent: firstLineIndent).joinedText
+    }
+
+    private static func fitLinesNow(
+        name: String, fontSize: Double, textWidth: Double, firstLineIndent: CGFloat
+    ) -> Fitted {
+        let engine = wrapper(fontSize: fontSize)
+        let wrapped = engine.lines(name, width: textWidth, firstLineIndent: firstLineIndent)
         let string = name as NSString
-        let firstLength = lines.first.map { $0.location + $0.length } ?? 0
-        // Half a pixel of slack.
-        let lineWidth = layout.labelTextWidth + 0.5
-        let rest = IconLabel.shortenInMiddle(
-            name: string.substring(from: firstLength), extension: fileExtension
-        ) { measure($0, layout: layout) <= lineWidth }
-        let candidate = string.substring(to: firstLength) + rest
-        return engine.lines(candidate, firstLineIndent: firstLineIndent).count <= IconLabel.lineCount ? candidate : name
+        if wrapped.count <= IconLabel.lineCount {
+            return Fitted(lines: wrapped.map { string.substring(with: $0) }, split: nil)
+        }
+        let firstLength = wrapped[0].location + wrapped[0].length
+        let firstLine = string.substring(to: firstLength)
+        // Flatten any embedded line breaks in the remainder 1-for-1 in UTF-16 units so line 2 cannot break into a
+        // third line and all UTF-16 highlight offsets stay aligned.
+        let remainder = ShortenedName.singleLine(string.substring(from: firstLength))
+
+        // Shorten the remainder for line 2 with balanced middle truncation; if TextKit's line wrapper disagrees with
+        // Core Text at the width edge, fall back directly to TextKit's one-line acceptance check so line 2 never wraps.
+        var chosen = TextShortening.shortenSplit(remainder, maxWidth: max(0, textWidth), font: engine.font)
+        if engine.lines(chosen.text, width: textWidth).count > 1 {
+            chosen = ShortenedName.shortenSplit(
+                remainder,
+                maxWidth: max(0, textWidth),
+                measure: { TextShortening.width($0, font: engine.font) },
+                fits: { engine.lines($0.text, width: textWidth).count <= 1 })
+        }
+        let split: Split? =
+            chosen.wasShortened
+            ? Split(headUTF16: firstLength + chosen.headUTF16, tailUTF16: firstLength + chosen.tailUTF16)
+            : nil
+        return Fitted(lines: [firstLine, chosen.text], split: split)
     }
 }

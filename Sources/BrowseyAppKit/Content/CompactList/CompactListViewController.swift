@@ -101,15 +101,14 @@ final class CompactListViewController: ItemGridPane {
         frame.minX < clip.maxX && frame.maxX > clip.minX
     }
 
-    /// The width the name takes as its label draws it (`SplitName`): an item only as wide as the name measured whole
-    /// would cut its stem short. A search's marks pad the name, so a marked one is measured each time.
+    /// The width the name takes as its label draws it (`MarkedName.nameWidth`). A search's marks pad the name, so a
+    /// marked one is measured each time.
     private func nameWidth(_ entry: DirectoryEntry) -> Double {
         if let marks = host?.nameMarks(entry.name), !marks.isEmpty {
-            return Double(SplitName.width(entry.name, extension: entry.fileExtension, marks: marks, font: nameFont))
+            return Double(MarkedName.nameWidth(entry.name, marks: marks, font: nameFont))
         }
-        let key = entry.fileExtension.isEmpty ? entry.name : entry.name + "\u{0}" + entry.fileExtension
-        return nameWidths.width(key, folderCount: entries.count) {
-            Double(SplitName.width(entry.name, extension: entry.fileExtension, marks: [], font: nameFont))
+        return nameWidths.width(entry.name, folderCount: entries.count) {
+            Double(MarkedName.nameWidth(entry.name, marks: [], font: nameFont))
         }
     }
 

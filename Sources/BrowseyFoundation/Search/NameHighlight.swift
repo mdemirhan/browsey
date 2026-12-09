@@ -26,6 +26,31 @@ public enum NameHighlight {
         pattern?.marks(in: name) ?? []
     }
 
+    /// Maps `match` (in UTF-16 units of the full name) onto a middle-shortened label whose kept prefix has
+    /// `headLength` UTF-16 units followed by `"…"` (1 UTF-16 unit) and whose kept suffix starts at `tailStart`
+    /// in the full name. Use this when the exact split offsets are known (avoids ambiguity when the name itself
+    /// contains a literal `"…"`).
+    public static func mapToSplit(headLength: Int, tailStart: Int, match: HighlightRange) -> [HighlightRange] {
+        var ranges: [HighlightRange] = []
+        if match.start < headLength {
+            ranges.append(HighlightRange(start: match.start, end: min(match.end, headLength)))
+        }
+        if match.end > headLength, match.start < tailStart {
+            ranges.append(HighlightRange(start: headLength, end: headLength + 1))
+        }
+        if match.end > tailStart {
+            let start = max(match.start, tailStart) - tailStart + headLength + 1
+            ranges.append(HighlightRange(start: start, end: match.end - tailStart + headLength + 1))
+        }
+        return merged(ranges)
+    }
+
+    /// Maps several `marks` onto a middle-shortened label with known `headLength` and `tailStart` UTF-16 offsets,
+    /// merging ranges that meet or overlap.
+    public static func mapToSplit(headLength: Int, tailStart: Int, marks: [HighlightRange]) -> [HighlightRange] {
+        coalesced(marks.flatMap { mapToSplit(headLength: headLength, tailStart: tailStart, match: $0) })
+    }
+
     /// The match in a name as it shows in a label that may have lost its middle
     /// ("Annual…Report.pdf"). The part before the "…" is the start of the name and the part after it the end. What of
     /// the match is still on show is marked; a match (or part of one) that fell in the missing middle marks the "…", so
@@ -42,18 +67,7 @@ public enum NameHighlight {
                 head.count + tail.count <= nameUnits.count
             {
                 let tailStart = nameUnits.count - tail.count
-                var ranges: [HighlightRange] = []
-                if match.start < head.count {
-                    ranges.append(HighlightRange(start: match.start, end: min(match.end, head.count)))
-                }
-                if match.end > head.count, match.start < tailStart {
-                    ranges.append(HighlightRange(start: cut, end: cut + 1))
-                }
-                if match.end > tailStart {
-                    let start = max(match.start, tailStart) - tailStart + cut + 1
-                    ranges.append(HighlightRange(start: start, end: match.end - tailStart + cut + 1))
-                }
-                return merged(ranges)
+                return mapToSplit(headLength: head.count, tailStart: tailStart, match: match)
             }
             at = labelUnits[(cut + 1)...].firstIndex(of: ellipsis)
         }
@@ -62,9 +76,13 @@ public enum NameHighlight {
 
     /// Several marks of a name as they show in its label, merged where they meet or overlap.
     public static func mapToLabel(name: String, label: String, marks: [HighlightRange]) -> [HighlightRange] {
-        let mapped = marks.flatMap { mapToLabel(name: name, label: label, match: $0) }.sorted { $0.start < $1.start }
+        coalesced(marks.flatMap { mapToLabel(name: name, label: label, match: $0) })
+    }
+
+    private static func coalesced(_ ranges: [HighlightRange]) -> [HighlightRange] {
+        let sorted = ranges.sorted { $0.start < $1.start }
         var result: [HighlightRange] = []
-        for range in mapped {
+        for range in sorted {
             if let last = result.last, range.start <= last.end {
                 result[result.count - 1].end = max(last.end, range.end)
             } else {

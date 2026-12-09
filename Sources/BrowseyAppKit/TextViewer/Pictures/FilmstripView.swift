@@ -874,8 +874,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     // MARK: Captions
 
     /// The names' text, as the preview views write theirs a size smaller, a strip's places being small: on one line
-    /// cut short in the middle as Finder cuts a name, so its start and its extension show, or on up to two, the second
-    /// cut short at its end.
+    /// cut short in the middle as Finder cuts a name, or on up to two, line 1 wrapped and line 2 cut short in the
+    /// middle as Finder does.
     private static let captionFont = ThemeFonts.sans(11)
     /// The height of a line of the names' text, as the text system lays a line out (its leading with it), so two
     /// lines fit two of them.
@@ -937,12 +937,19 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         let attributes: [NSAttributedString.Key: Any] = [
             .font: Self.captionFont, .foregroundColor: color, .paragraphStyle: paragraph,
         ]
-        let name = NSAttributedString(string: name(at: index), attributes: attributes)
         // As wide as the name, at most the place and half the gap either side less a point, so two selected side by
         // side keep their pills apart, less the pill's padding; on the right, the place and the strip's room either
         // side of it less a point. As tall as its lines, one or two.
         let beside = vertical ? 2 * FilmstripView.padding : FilmstripView.gap
         let room = place.width + beside - 2 - 2 * Self.pillPadding.x
+        let rawName = name(at: index)
+        let shownName =
+            lines == 2
+            ? IconLabelText.fitLines(
+                name: rawName, fontSize: Double(Self.captionFont.pointSize), textWidth: Double(room.rounded(.down))
+            ).multilineText
+            : ShortenedName.singleLine(rawName)
+        let name = NSAttributedString(string: shownName, attributes: attributes)
         // Laid out whole at that width: the widest line, and how many lines a name takes, two at most shown.
         let measured =
             lines == 2

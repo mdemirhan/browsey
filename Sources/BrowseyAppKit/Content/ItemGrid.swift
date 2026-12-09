@@ -16,25 +16,17 @@ struct GridSelectionColors: Equatable {
     /// Behind the item (Compact List) or its name (Icons); nil when it is not selected.
     var background: RGBA?
     var text: RGBA
-    /// The extension after a Compact List name.
-    var softText: RGBA
 
     static func make(theme: Theme, selected: Bool, paneFocused: Bool, windowActive: Bool) -> GridSelectionColors {
         let palette = theme.palette
         guard selected else {
-            return GridSelectionColors(background: nil, text: palette.textPrimary, softText: palette.textPrimary)
+            return GridSelectionColors(background: nil, text: palette.textPrimary)
         }
-        guard paneFocused else {
-            return GridSelectionColors(
-                background: palette.bgActiveInactive, text: palette.textPrimary, softText: palette.textPrimary)
-        }
-        guard windowActive else {
-            return GridSelectionColors(
-                background: palette.bgActiveInactive, text: palette.textPrimary, softText: palette.textSecondary)
+        guard paneFocused, windowActive else {
+            return GridSelectionColors(background: palette.bgActiveInactive, text: palette.textPrimary)
         }
         let accent = theme.accent
-        return GridSelectionColors(
-            background: accent.selectionBg, text: accent.onSelection, softText: accent.onSelectionSoft)
+        return GridSelectionColors(background: accent.selectionBg, text: accent.onSelection)
     }
 }
 

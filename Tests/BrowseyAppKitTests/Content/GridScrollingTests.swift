@@ -70,16 +70,13 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        @Test func aSplitNameIsAsWideAsItsPartsInWholePoints() {
+        @Test func aNameFitsInItsMeasuredWidthWithoutTruncation() {
             let font = NSFont.systemFont(ofSize: 13)
             for number in 1...99 {
                 for ext in ["txt", "kt", "toml"] {
                     let name = "File\(number).\(ext)"
-                    let width = SplitName.width(name, extension: ext, marks: [], font: font)
-                    let stem = ceil(("File\(number)" as NSString).size(withAttributes: [.font: font]).width)
-                    let suffix = ceil(("." + ext as NSString).size(withAttributes: [.font: font]).width)
-                    #expect(width == stem + suffix)
-                    #expect(width + 0.01 >= (name as NSString).size(withAttributes: [.font: font]).width)
+                    let width = MarkedName.nameWidth(name, marks: [], font: font)
+                    #expect(TextShortening.shorten(name, maxWidth: Double(width), font: font) == name)
                 }
             }
         }

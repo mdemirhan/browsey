@@ -1,22 +1,17 @@
 import Foundation
 
 /// A name as the menus show it. A menu is as wide as its widest item, so a long file, folder, disk, app, tab, workspace
-/// or preset name would widen the whole menu with it. Past `maxWidth` the name loses its middle, as Finder's menus do,
-/// keeping its start, its last letters and its extension: “Quarterly repo…final.pdf”.
+/// or preset name would widen the whole menu with it. Past `maxWidth` the name loses its middle, as Finder does:
+/// balanced start and end around “…” with no spaces touching the ellipsis.
 public enum MenuName {
     /// The widest a name gets, in letters: about 160 points of the menu's font, a little less than the history menu
     /// gives a folder's name. A wide letter (Chinese, Japanese, Korean, most emoji) counts as two.
     public static let maxWidth = 24
-    /// The longest extension kept whole; past it, the end of the name is kept as for a name without one.
-    public static let maxExtensionWidth = 10
 
     /// `name`, or its start and end with "…" between when it is wider than `maxWidth`.
     public static func shortened(_ name: String) -> String {
         guard width(name) > maxWidth else { return name }
-        let fits = { width($0) <= maxWidth }
-        let fileExtension = (name as NSString).pathExtension
-        let kept = width(fileExtension) <= maxExtensionWidth ? fileExtension : ""
-        return IconLabel.shortenInMiddle(name: name, extension: kept, fits: fits)
+        return ShortenedName.shorten(name, maxWidth: Double(maxWidth), measure: { Double(width($0)) })
     }
 
     /// The name in curly quotes, as a menu item names what it acts on: Compress “Photos”.

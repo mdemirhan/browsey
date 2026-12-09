@@ -2,15 +2,8 @@ import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 
-/// A name in the Compact List: the stem, which ends in an ellipsis when the column is too narrow, and the extension
-/// after it, which always shows (in the softer selection text on a selected item). It holds the whole name.
+/// A name in the Compact List: shortened in the middle like Finder when the column is too narrow. Holds the whole name.
 final class CompactNameLabel: PictureLabel {
-    var fileExtension = "" {
-        didSet { needsDisplay = true }
-    }
-    var extensionColor: NSColor? {
-        didSet { needsDisplay = true }
-    }
     /// What a search matched, in the whole name.
     var marks: [HighlightRange] = [] {
         didSet { needsDisplay = true }
@@ -20,20 +13,15 @@ final class CompactNameLabel: PictureLabel {
     }
 
     override var textWidth: CGFloat {
-        SplitName.width(stringValue, extension: fileExtension, marks: marks, font: font)
+        MarkedName.nameWidth(stringValue, marks: marks, font: font)
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let parts = DisplayName.split(stringValue, extension: fileExtension)
         let font = font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let color = textColor ?? .labelColor
-        let height = lineHeight
-        // Cut by `MarkedName`, marked or not, so the extension follows the ellipsis with no gap: text cut by the
-        // drawing is narrower than its box.
-        MarkedName.drawSplitName(
-            stem: parts.stem, suffix: parts.extensionSuffix, ranges: marks, in: bounds, of: self,
-            lineHeight: height,
-            font: font, color: color, suffixColor: extensionColor ?? color, underlined: marksUnderlined)
+        MarkedName.drawName(
+            stringValue, ranges: marks, in: bounds, of: self,
+            lineHeight: lineHeight, font: font, color: color, underlined: marksUnderlined)
     }
 }
 
@@ -160,7 +148,6 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
         root.radius = CGFloat(pane.style.radius)
         label.font = pane.nameFont
         label.stringValue = entry.name
-        label.fileExtension = entry.fileExtension
         label.marks = host.nameMarks(entry.name)
         if changed || iconView.image == nil {
             iconRequest?.cancel()
@@ -182,7 +169,6 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
             windowActive: pane.windowActive)
         root.highlight = colors.background.map { NSColor($0) }
         label.textColor = NSColor(colors.text)
-        label.extensionColor = NSColor(colors.softText)
         label.marksUnderlined = selected && pane.paneFocused && pane.windowActive
         label.isHidden = renaming
         selectedMarker.isHidden = !selected

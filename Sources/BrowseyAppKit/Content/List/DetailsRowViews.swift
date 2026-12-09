@@ -245,7 +245,6 @@ final class DetailsBarView: NSView {
         self.columnSet = columnSet
         layoutMetrics = layout
         nameLabel.stringValue = entry.name
-        nameLabel.fileExtension = entry.fileExtension
         nameLabel.marks = host.nameMarks(entry.name)
         toolTip = entry.path
         showIcon(for: entry, key: key, host: host)

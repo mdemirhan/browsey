@@ -1,11 +1,19 @@
 import AppKit
 import BrowseyFoundation
+import CoreText
 
 /// What a search matched, drawn in a name: a yellow box behind the text (`<mark>`), or on a selected item an underline
 /// instead, which keeps the name's contrast.
 @MainActor
 enum MarkedName {
     private static var layout: SearchLayout { .standard }
+
+    private static let clippingParagraph: NSParagraphStyle = {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.alignment = .left
+        paragraph.lineBreakMode = .byClipping
+        return paragraph
+    }()
 
     static var markColor: NSColor {
         let layout = layout
@@ -18,12 +26,30 @@ enum MarkedName {
     struct Line {
         let text: NSAttributedString
         let marks: [HighlightRange]
-        /// The room before the first character, when a mark starts the line.
+        /// The room before the first character, when a mark starts a left-to-right line.
         let leading: CGFloat
         let padding: CGFloat
+        /// Whether the shaped line contains any right-to-left or non-monotonic run; when true, mark rectangles are read
+        /// directly from the shaped Core Text runs rather than logical prefix widths.
+        let usesGlyphSpans: Bool
+        private let shapedLine: CTLine?
 
         init(_ string: String, marks: [HighlightRange], attributes: [NSAttributedString.Key: Any], padding: CGFloat) {
-            let made = NSMutableAttributedString(string: string, attributes: attributes)
+            let base = NSAttributedString(string: string, attributes: attributes)
+            let baseLine = string.isEmpty ? nil : CTLineCreateWithAttributedString(base as CFAttributedString)
+            let complexOrder = baseLine.map { TextShortening.hasComplexGlyphOrder($0) } ?? false
+            usesGlyphSpans = complexOrder
+
+            if complexOrder {
+                text = base
+                self.marks = marks
+                leading = 0
+                self.padding = 0
+                shapedLine = baseLine
+                return
+            }
+
+            let made = NSMutableAttributedString(attributedString: base)
             let units = string as NSString
             func addKern(at index: Int) {
                 guard index >= 0, index < units.length else { return }
@@ -41,20 +67,99 @@ enum MarkedName {
             self.marks = marks
             leading = padding > 0 && marks.first?.start == 0 ? padding : 0
             self.padding = padding
+            shapedLine = nil
         }
 
-        /// How far into the line a unit offset is.
+        /// How far into a left-to-right line a unit offset is.
         func offset(_ index: Int) -> CGFloat {
             guard index > 0 else { return leading }
             let length = min(index, text.length)
             return leading + ceil(text.attributedSubstring(from: NSRange(location: 0, length: length)).size().width)
         }
 
-        var width: CGFloat { offset(text.length) }
+        /// Visual horizontal spans `(left, right)` for `mark` relative to the line's left edge. On left-to-right lines
+        /// this matches `offset(mark.start)...offset(mark.end)`; on RTL/bidirectional lines it reads glyph positions
+        /// directly from the shaped Core Text runs so marks land on their visual glyphs (including mixed RTL + `.ext`).
+        func visualSpans(for mark: HighlightRange) -> [(left: CGFloat, right: CGFloat)] {
+            guard mark.end > mark.start else { return [] }
+            guard usesGlyphSpans, let shapedLine else {
+                return [(offset(mark.start), offset(mark.end))]
+            }
+            return Self.glyphSpans(of: mark, in: shapedLine)
+        }
+
+        var width: CGFloat {
+            if usesGlyphSpans, let shapedLine {
+                return ceil(CGFloat(CTLineGetTypographicBounds(shapedLine, nil, nil, nil)))
+            }
+            return offset(text.length)
+        }
+
+        private static func glyphSpans(of mark: HighlightRange, in line: CTLine) -> [(left: CGFloat, right: CGFloat)] {
+            guard let runs = CTLineGetGlyphRuns(line) as? [CTRun] else { return [] }
+            var spans: [(CGFloat, CGFloat)] = []
+            for run in runs {
+                let count = CTRunGetGlyphCount(run)
+                guard count > 0 else { continue }
+                let runRange = CTRunGetStringRange(run)
+                let runStart = runRange.location
+                let runEnd = runRange.location + runRange.length
+                if runEnd <= mark.start || runStart >= mark.end { continue }
+
+                var indices = [CFIndex](repeating: 0, count: count)
+                CTRunGetStringIndices(run, CFRange(location: 0, length: count), &indices)
+                var positions = [CGPoint](repeating: .zero, count: count)
+                CTRunGetPositions(run, CFRange(location: 0, length: count), &positions)
+                var advances = [CGSize](repeating: .zero, count: count)
+                CTRunGetAdvances(run, CFRange(location: 0, length: count), &advances)
+
+                // Derive logical cluster ends in UTF-16 order so LTR, RTL, and `.nonMonotonic` runs all work.
+                let clusterEnd = clusterEnds(for: indices, runEnd: runEnd)
+
+                var spanMin: CGFloat?
+                var spanMax: CGFloat?
+                for i in 0..<count {
+                    let gStart = indices[i]
+                    let gEnd = max(gStart + 1, clusterEnd[gStart] ?? runEnd)
+                    if gStart < mark.end && gEnd > mark.start {
+                        let left = positions[i].x
+                        let right = left + advances[i].width
+                        spanMin = spanMin.map { min($0, left) } ?? left
+                        spanMax = spanMax.map { max($0, right) } ?? right
+                    } else if let lo = spanMin, let hi = spanMax {
+                        spans.append((lo, hi))
+                        spanMin = nil
+                        spanMax = nil
+                    }
+                }
+                if let lo = spanMin, let hi = spanMax {
+                    spans.append((lo, hi))
+                }
+            }
+            spans.sort { $0.0 < $1.0 }
+            var merged: [(CGFloat, CGFloat)] = []
+            for span in spans {
+                if let last = merged.last, span.0 <= last.1 + 0.5 {
+                    merged[merged.count - 1].1 = max(last.1, span.1)
+                } else {
+                    merged.append(span)
+                }
+            }
+            return merged
+        }
+
+        /// Logical UTF-16 cluster end for each distinct glyph string index in a run, independent of visual glyph order.
+        static func clusterEnds(for indices: [CFIndex], runEnd: Int) -> [CFIndex: CFIndex] {
+            let starts = Array(Set(indices)).sorted()
+            var ends: [CFIndex: CFIndex] = Dictionary(minimumCapacity: starts.count)
+            for (pos, start) in starts.enumerated() {
+                ends[start] = pos + 1 < starts.count ? starts[pos + 1] : runEnd
+            }
+            return ends
+        }
     }
 
-    /// Draws `line` from `origin` in a box `width` wide, cut with an ellipsis at its end when it does not fit; the
-    /// marks behind the text, or underlines under it.
+    /// Draws `line` from `origin` in a box `width` wide; the marks behind the text, or underlines under it.
     static func draw(
         _ line: Line, at origin: NSPoint, width: CGFloat, lineHeight: CGFloat, font: NSFont, color: NSColor,
         underlined: Bool, truncates: Bool, inTheMiddle: Bool = false, in view: NSView
@@ -65,130 +170,142 @@ enum MarkedName {
         if !underlined {
             markColor.setFill()
             for mark in line.marks {
-                let left = origin.x + line.offset(mark.start) - line.padding
-                let right = min(clipRight, origin.x + line.offset(mark.end))
-                guard right > left else { continue }
-                let rect = NSRect(x: left, y: origin.y, width: right - left, height: boxHeight)
-                let radius = CGFloat(DesignTokens.radii.xs)
-                NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+                for span in line.visualSpans(for: mark) {
+                    let left = max(origin.x, origin.x + span.left - line.padding)
+                    let right = min(clipRight, origin.x + span.right)
+                    guard right > left else { continue }
+                    let rect = NSRect(x: left, y: origin.y, width: right - left, height: boxHeight)
+                    let radius = CGFloat(DesignTokens.radii.xs)
+                    NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
+                }
             }
         }
-        var text = line.text
+        let copy = NSMutableAttributedString(attributedString: line.text)
+        let fullRange = NSRange(location: 0, length: copy.length)
         if truncates {
             let paragraph = NSMutableParagraphStyle()
+            paragraph.alignment = .left
             paragraph.lineBreakMode = inTheMiddle ? .byTruncatingMiddle : .byTruncatingTail
             // The marks are placed by measuring the text at its own spacing. Text cut with an ellipsis is otherwise
             // squeezed a little first, which leaves a mark far into a long name off to the right of its letters.
             paragraph.allowsDefaultTighteningForTruncation = false
-            let copy = NSMutableAttributedString(attributedString: line.text)
-            copy.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: copy.length))
-            text = copy
+            copy.addAttribute(.paragraphStyle, value: paragraph, range: fullRange)
+        } else {
+            copy.addAttribute(.paragraphStyle, value: clippingParagraph, range: fullRange)
         }
-        text.draw(
+        let options: NSString.DrawingOptions =
+            truncates ? [.usesLineFragmentOrigin, .truncatesLastVisibleLine] : [.usesLineFragmentOrigin]
+        copy.draw(
             with: NSRect(
                 x: origin.x + line.leading, y: origin.y,
                 width: max(0, width - line.leading), height: lineHeight),
-            options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine])
+            options: options)
         guard underlined else { return }
         color.setFill()
         let baseline = origin.y + font.ascender
         for mark in line.marks {
-            let left = origin.x + line.offset(mark.start)
-            let right = min(clipRight, origin.x + line.offset(mark.end) - line.padding)
-            guard right > left else { continue }
-            NSRect(
-                x: left, y: baseline + CGFloat(layout.underlineOffset), width: right - left,
-                height: CGFloat(layout.underlineThickness)
-            ).fill()
+            for span in line.visualSpans(for: mark) {
+                let left = max(origin.x, origin.x + span.left)
+                let right = min(clipRight, origin.x + span.right - line.padding)
+                guard right > left else { continue }
+                NSRect(
+                    x: left, y: baseline + CGFloat(layout.underlineOffset), width: right - left,
+                    height: CGFloat(layout.underlineThickness)
+                ).fill()
+            }
         }
     }
 
-    /// The name with marks: the stem, cut short with an ellipsis when the room is too small, then the extension,
-    /// which always shows; `ranges` are counted in the whole name.
-    /// The width `drawSplitName` takes for the name, marks and their padding included.
-    static func splitNameWidth(stem: String, suffix: String, ranges: [HighlightRange], font: NSFont) -> CGFloat {
-        let padding = CGFloat(layout.markPaddingHorizontal)
-        let stemLine = Line(
-            stem, marks: NameHighlight.marks(in: stem, ranges: ranges), attributes: [.font: font], padding: padding)
-        let suffixLine = Line(
-            suffix, marks: NameHighlight.marks(in: suffix, ranges: ranges, offset: stem.utf16.count),
-            attributes: [.font: font], padding: padding)
-        return stemLine.width + suffixLine.width
+    /// The width `drawName` takes for `name`, marks and their padding included, rounded up to whole points.
+    static func nameWidth(_ name: String, marks: [HighlightRange], font: NSFont?) -> CGFloat {
+        guard let font else { return 0 }
+        let single = ShortenedName.singleLine(name)
+        if !marks.isEmpty {
+            return Line(single, marks: marks, attributes: [.font: font], padding: CGFloat(layout.markPaddingHorizontal))
+                .width
+        }
+        return ceil(CGFloat(TextShortening.width(single, font: font)))
     }
 
-    static func drawSplitName(
-        stem: String, suffix: String, ranges: [HighlightRange], in bounds: NSRect, of view: NSView,
-        lineHeight: CGFloat, font: NSFont, color: NSColor, suffixColor: NSColor, underlined: Bool
-    ) {
-        let padding = CGFloat(layout.markPaddingHorizontal)
-        let stemLine = Line(
-            stem, marks: NameHighlight.marks(in: stem, ranges: ranges),
-            attributes: [.font: font, .foregroundColor: color], padding: padding)
-        let suffixLine = Line(
-            suffix, marks: NameHighlight.marks(in: suffix, ranges: ranges, offset: stem.utf16.count),
-            attributes: [.font: font, .foregroundColor: suffixColor], padding: padding)
-        let suffixWidth = suffixLine.width
-        let stemRoom = max(0, bounds.width - suffixWidth)
-        let y = bounds.minY + (bounds.height - lineHeight) / 2
-        // An extension that leaves no room for the start of the name ("….sparseimage"), or is wider than the room: the
-        // name is cut as one, in its middle as Finder cuts it, or at its end where marks are placed from its start.
-        if cutsWhole(stemWidth: stemLine.width, stem: stem, suffix: suffix, room: stemRoom, font: font) {
-            let whole = Line(
-                stem + suffix, marks: NameHighlight.marks(in: stem + suffix, ranges: ranges),
-                attributes: [.font: font, .foregroundColor: color], padding: padding)
-            draw(
-                whole, at: NSPoint(x: bounds.minX, y: y), width: bounds.width, lineHeight: lineHeight, font: font,
-                color: color, underlined: underlined, truncates: true, inTheMiddle: ranges.isEmpty, in: view)
-            return
-        }
-        // A stem too long is cut here, to the most characters that fit beside the ellipsis, so the extension follows
-        // the ellipsis with no gap (text cut by the drawing is narrower than its box).
-        let stemShown =
-            stemLine.width > stemRoom
-            ? cutStem(
-                stem, marks: NameHighlight.marks(in: stem, ranges: ranges),
-                attributes: [.font: font, .foregroundColor: color], padding: padding, room: stemRoom)
-            : stemLine
-        let drawn = min(stemShown.width, stemRoom)
-        draw(
-            stemShown, at: NSPoint(x: bounds.minX, y: y), width: drawn, lineHeight: lineHeight, font: font,
-            color: color, underlined: underlined, truncates: true, in: view)
-        if !suffix.isEmpty {
-            draw(
-                suffixLine, at: NSPoint(x: bounds.minX + drawn, y: y), width: suffixWidth, lineHeight: lineHeight,
-                font: font, color: suffixColor, underlined: underlined, truncates: false, in: view)
-        }
-    }
-
-    /// The start of `stem` and an ellipsis, as many characters as fit `room`; the marks kept to what is left.
-    static func cutStem(
-        _ stem: String, marks: [HighlightRange], attributes: [NSAttributedString.Key: Any], padding: CGFloat,
+    /// Fits `name` and its search `marks` into `room`, shortening in the middle like Finder when it overflows and
+    /// mapping the marks onto the exact split offsets (marking `"…"` when a match fell in the hidden middle).
+    static func fitName(
+        _ name: String, marks: [HighlightRange], attributes: [NSAttributedString.Key: Any], padding: CGFloat,
         room: CGFloat
     ) -> Line {
-        let characters = Array(stem)
-        func line(keeping count: Int) -> Line {
-            // No space left before the ellipsis ("b_DSC0382 …").
-            var kept = String(characters.prefix(count))
-            while kept.last?.isWhitespace == true { kept.removeLast() }
-            let length = kept.utf16.count
-            let clipped = marks.compactMap { mark -> HighlightRange? in
-                mark.start < length ? HighlightRange(start: mark.start, end: min(mark.end, length)) : nil
-            }
-            return Line(kept + "…", marks: clipped, attributes: attributes, padding: padding)
+        let single = ShortenedName.singleLine(name)
+        let font = (attributes[.font] as? NSFont) ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        if marks.isEmpty {
+            let shown = TextShortening.shorten(single, maxWidth: Double(room), font: font)
+            return Line(shown, marks: [], attributes: attributes, padding: 0)
         }
-        var low = 0
-        var high = max(0, characters.count - 1)
-        while low < high {
-            let middle = (low + high + 1) / 2
-            if line(keeping: middle).width <= room { low = middle } else { high = middle - 1 }
-        }
-        return line(keeping: low)
+        let full = Line(single, marks: marks, attributes: attributes, padding: padding)
+        if full.width <= room { return full }
+        var bestResult: ShortenedName.Result?
+        var best = Line(
+            ShortenedName.ellipsis,
+            marks: NameHighlight.mapToSplit(headLength: 0, tailStart: single.utf16.count, marks: marks),
+            attributes: attributes, padding: padding)
+        let result = ShortenedName.shortenSplit(
+            single,
+            maxWidth: Double(room),
+            measure: { TextShortening.width($0, font: font) },
+            fits: { candidate in
+                let mapped =
+                    candidate.wasShortened
+                    ? NameHighlight.mapToSplit(
+                        headLength: candidate.headUTF16, tailStart: candidate.tailUTF16, marks: marks)
+                    : marks
+                let line = Line(candidate.text, marks: mapped, attributes: attributes, padding: padding)
+                let ok = line.width <= room
+                if ok {
+                    best = line
+                    bestResult = candidate
+                }
+                return ok
+            })
+        if bestResult == result { return best }
+        let mapped =
+            result.wasShortened
+            ? NameHighlight.mapToSplit(headLength: result.headUTF16, tailStart: result.tailUTF16, marks: marks)
+            : marks
+        return Line(result.text, marks: mapped, attributes: attributes, padding: padding)
     }
 
-    /// Whether a name is cut as one: its stem doesn't fit the room its extension leaves, and that room is less than
-    /// the stem's first three characters and an ellipsis.
-    static func cutsWhole(stemWidth: CGFloat, stem: String, suffix: String, room: CGFloat, font: NSFont) -> Bool {
-        guard !suffix.isEmpty, stemWidth > room else { return false }
-        return room < ceil((String(stem.prefix(3)) + "…" as NSString).size(withAttributes: [.font: font]).width)
+    /// Draws `name` on one line inside `bounds`, shortened in the middle like Finder when it does not fit, with any
+    /// search `ranges` marked on what remains visible (or on `"…"` when hidden in the middle).
+    static func drawName(
+        _ name: String, ranges: [HighlightRange], in bounds: NSRect, of view: NSView,
+        lineHeight: CGFloat, font: NSFont, color: NSColor, underlined: Bool, centred: Bool = false
+    ) {
+        let single = ShortenedName.singleLine(name)
+        let y = bounds.minY + (bounds.height - lineHeight) / 2
+        if ranges.isEmpty {
+            let shown = TextShortening.shorten(single, maxWidth: Double(bounds.width), font: font)
+            let x: CGFloat
+            if centred, shown != single {
+                let drawnWidth = min(bounds.width, ceil(CGFloat(TextShortening.width(shown, font: font))))
+                x = bounds.minX + max(0, ((bounds.width - drawnWidth) / 2).rounded())
+            } else {
+                x = bounds.minX
+            }
+            let attributes: [NSAttributedString.Key: Any] = [
+                .font: font, .foregroundColor: color, .paragraphStyle: clippingParagraph,
+            ]
+            (shown as NSString).draw(
+                with: NSRect(x: x, y: y, width: max(0, bounds.width - (x - bounds.minX)), height: lineHeight),
+                options: [.usesLineFragmentOrigin], attributes: attributes)
+            return
+        }
+        let padding = CGFloat(layout.markPaddingHorizontal)
+        let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: color]
+        let fitted = fitName(single, marks: ranges, attributes: attributes, padding: padding, room: bounds.width)
+        let x: CGFloat =
+            centred
+            ? bounds.minX + max(0, ((bounds.width - min(bounds.width, fitted.width)) / 2).rounded())
+            : bounds.minX
+        draw(
+            fitted, at: NSPoint(x: x, y: y), width: max(0, bounds.width - (x - bounds.minX)),
+            lineHeight: lineHeight, font: font, color: color, underlined: underlined, truncates: false, in: view)
     }
 }

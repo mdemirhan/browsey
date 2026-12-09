@@ -124,7 +124,6 @@ final class PreviewLayerView: PassThroughView {
 /// picture, as the other views' names are. The name's line keeps room for the marks the item draws beside the name:
 /// the stars before it on a picture's foot, the sidecars' badge after it.
 final class PreviewCaptionLabel: PictureLabel {
-    var fileExtension = ""
     var details: String? {
         didSet { if details != oldValue { needsDisplay = true } }
     }
@@ -160,7 +159,7 @@ final class PreviewCaptionLabel: PictureLabel {
     }
 
     /// The name's width whole, whatever room there is.
-    var nameWidth: CGFloat { SplitName.width(stringValue, extension: fileExtension, marks: marks, font: Self.nameFont) }
+    var nameWidth: CGFloat { MarkedName.nameWidth(stringValue, marks: marks, font: Self.nameFont) }
 
     /// Where the name is drawn on its line, in the label's own coordinates: centred with the room kept beside it, or
     /// after the room kept before it.
@@ -194,12 +193,9 @@ final class PreviewCaptionLabel: PictureLabel {
             let pill = lineFrame.insetBy(dx: -Self.pillPadding, dy: 0).intersection(bounds)
             NSBezierPath(roundedRect: pill, xRadius: Self.pillRadius, yRadius: Self.pillRadius).fill()
         }
-        let parts = DisplayName.split(stringValue, extension: fileExtension)
-        MarkedName.drawSplitName(
-            stem: parts.stem, suffix: parts.extensionSuffix, ranges: marks,
-            in: name, of: self,
-            lineHeight: font.ascender
-                - font.descender, font: font, color: color, suffixColor: color, underlined: false)
+        MarkedName.drawName(
+            stringValue, ranges: marks, in: name, of: self,
+            lineHeight: font.ascender - font.descender, font: font, color: color, underlined: false, centred: centred)
         guard let details else { return }
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = centred ? .center : .left
@@ -534,7 +530,6 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         root.setAccessibilityLabel(entry.name)
         root.toolTip = pane.toolTip(for: entry)
         caption.stringValue = entry.name
-        caption.fileExtension = entry.fileExtension
         showsPictureKind = !entry.isDirectoryLike && Self.isPictureOrMovie(extension: entry.fileExtension)
         if changed || iconView.image == nil {
             iconRequest?.cancel()
@@ -732,7 +727,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             ? (look.background.lightText(alpha: 0.96), look.background.lightText(alpha: 0.78))
             : (NSColor(theme.palette.textPrimary), NSColor(theme.palette.textSecondary))
         caption.details = look.captions == .details ? look.details ?? "" : nil
-        caption.marks = NameHighlight.mapToLabel(name: entry.name, label: entry.name, marks: host.nameMarks(entry.name))
+        caption.marks = host.nameMarks(entry.name)
         captionOff = look.captionFrame == nil || renaming
         caption.isHidden = captionOff || captionCrowded
         badge.stringValue = look.badge ?? ""

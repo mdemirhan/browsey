@@ -997,6 +997,8 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
                 measured = max(
                     measured, Double(TagsLabel.text(tags, font: font, color: .labelColor).size().width))
             }
+        case .name:
+            texts = entries.map { ShortenedName.singleLine($0.name) }
         case .folder:
             texts = keys.map { host.search?.folderLabel($0) ?? "" }
         default:
