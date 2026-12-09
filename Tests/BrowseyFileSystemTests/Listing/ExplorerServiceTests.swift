@@ -473,6 +473,34 @@ struct ExplorerServiceTests {
         #expect(response.suggestions.map(\.path) == ["/Users/demo/Documents", "/Users/demo/Downloads"])
     }
 
+    @Test func suggestsFilesAndPackagesAfterFoldersOnlyWhenIncludeFilesIsSet() async throws {
+        let fake = FakeFileSystem()
+        fake.directory = { _ in
+            [
+                fakeDirent("beta.txt", file: true), fakeDirent("Zulu", directory: true),
+                fakeDirent("Alpha", directory: true), fakeDirent("App.app", directory: true),
+                fakeDirent("alpha.txt", file: true),
+            ]
+        }
+        fake.statHandler = { path in
+            let isDir =
+                path == "/Users/demo" || path.hasSuffix("/Alpha") || path.hasSuffix("/Zulu")
+                || path.hasSuffix("/App.app")
+            return fakeStats(directory: isDir, file: !isDir, size: 0)
+        }
+        fake.lstatHandler = { _ in fakeStats(directory: false, file: true, size: 0) }
+        let s = service(fake)
+        let foldersOnly = try await s.pathSuggestions(inputPath: "/Users/demo/")
+        #expect(foldersOnly.suggestions.map(\.name) == ["Alpha", "Zulu"])
+        #expect(foldersOnly.suggestions.allSatisfy { $0.isDirectory })
+        let withFiles = try await s.pathSuggestions(inputPath: "/Users/demo/", includeFiles: true)
+        #expect(withFiles.suggestions.map(\.name) == ["Alpha", "Zulu", "alpha.txt", "App.app", "beta.txt"])
+        #expect(withFiles.suggestions.map(\.isDirectory) == [true, true, false, false, false])
+        let prefixed = try await s.pathSuggestions(inputPath: "/Users/demo/al", includeFiles: true)
+        #expect(prefixed.suggestions.map(\.name) == ["Alpha", "alpha.txt"])
+        #expect(prefixed.suggestions.map(\.isDirectory) == [true, false])
+    }
+
     // A link to a folder typed in full, its target named otherwise and elsewhere: suggested from the folder holding
     // the link, as typed, not from the one holding its target.
     @Test func suggestsALinkToAFolderTypedInFullFromTheFolderHoldingIt() async throws {

@@ -276,7 +276,7 @@ import Testing
         router.focusedWindow = { settings }
         choose(menuItem(built, "Go", "Documents"), router)
         router.focusedWindow = { nil }
-        choose(menuItem(built, "Go", "Go to Folder…"), router)
+        choose(menuItem(built, "Go", "Go To…"), router)
         choose(menuItem(built, "Go", "Back"), router)
         router.focusedWindow = { settings }
         choose(menuItem(built, "Edit", "Copy"), router)

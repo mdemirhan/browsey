@@ -197,10 +197,13 @@ protocol ContentPaneHost: AnyObject {
     /// The groups shown (View ▸ Group By), each with where its items are in `entries`; none while the list isn't
     /// grouped.
     var groups: [ShownGroup] { get }
+    /// Bumped when a command explicitly asks to scroll the selection's lead into view even if it was selected already.
+    var revealCount: Int { get }
 }
 
 extension ContentPaneHost {
     var groups: [ShownGroup] { [] }
+    var revealCount: Int { 0 }
     var clipboardMarks: ClipboardMarks? { nil }
     func dropState(for path: String) -> DropTargetState? { nil }
     var search: ContentSearchContext? { nil }

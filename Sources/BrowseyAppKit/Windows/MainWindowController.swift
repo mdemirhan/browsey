@@ -2629,7 +2629,7 @@ extension MainWindowController: ExplorerWindowHandle {
             }
         case .customizeToolbar: beginCustomizingToolbar()
         // The places of the Go menu: the startup disk and the Trash act exactly as a click on their Locations
-        // rows, the folders as Go to Folder opens them.
+        // rows, the folders as Go To opens them.
         case .goDocuments, .goDesktop, .goDownloads, .goLibrary, .goMacintoshHD, .goApplications, .goTrash:
             let home = DiskPath.home.string
             if let place = GoMenuPlaceCommand(rawValue: command.rawValue)?.place(homePath: home) {

@@ -315,6 +315,11 @@ How names are ordered and matched, what search and the filters find, batch renam
     The field's placeholder names "./" beside "/" and "~".
     Not built: the folders beside the one shown, as they would need its parent read at every open, and "../" lists them.
   - Go To (⌘K, ⇧⌘G) opens empty with the best place selected, and Return or a click on a row goes there at once: going somewhere is quick and Back undoes it.
+    Typing a path to a valid file, alias, symlink to a file, or package (without a trailing `/`) opens its containing folder, scrolls to the item and selects it, and focuses the list;
+    a package typed with a trailing `/` or picked from recent or favorite folders opens inside it, while a regular file with a trailing `/` stays in the box with an error.
+    If the containing folder is already on screen, Go To stays there without pushing a duplicate history step and still scrolls to the file;
+    if the file is hidden while Hidden Files is off (or a sidecar folded with its picture), the folder opens and a toast says so.
+    In Go To's path mode, completions suggest folders first and then files and packages (without a trailing `/`), while Move To, Extract To and the path bar remain folders-only.
   - Move To and Extract To choose where items go, so they open on the folder shown with nothing in the list selected;
     a click only puts a folder in the field, the pointer over a row selects nothing, and Return or a double click sends the items where the field says.
     Their list adds the folders chosen there before and puts the other pane's folder first.

@@ -38,6 +38,7 @@ final class GoToRowView: NSView, TextStyleSource, ThemeApplying {
         setAccessibilityIdentifier(identifier)
         toolTip = row.path
         glyph.isFavorite = row.isFavorite
+        glyph.isDirectory = row.isDirectory
         glyph.setAccessibilityIdentifier("goToFolder.suggestion.glyph")
         for label in [nameLabel, pathLabel] {
             label.isBordered = false
@@ -196,10 +197,11 @@ final class GoToRowView: NSView, TextStyleSource, ThemeApplying {
     }
 }
 
-/// The star of a favorite, or a folder, stroked 1.3 on a 14 by 14 grid.
+/// The star of a favorite, a folder, or a document, stroked 1.3 on a 14 by 14 grid.
 @MainActor
 final class GoToGlyphView: NSView {
     var isFavorite = false { didSet { needsDisplay = true } }
+    var isDirectory = true { didSet { needsDisplay = true } }
     var color = RGBA(r: 0, g: 0, b: 0) { didSet { needsDisplay = true } }
 
     override var isFlipped: Bool { true }
@@ -216,7 +218,8 @@ final class GoToGlyphView: NSView {
             ]
             path.move(to: point(points[0].0, points[0].1))
             for next in points.dropFirst() { path.line(to: point(next.0, next.1)) }
-        } else {
+            path.close()
+        } else if isDirectory {
             // M1.5 3.5h4l1.2 1.4h5.8v6.6h-11z
             path.move(to: point(1.5, 3.5))
             path.line(to: point(5.5, 3.5))
@@ -224,8 +227,19 @@ final class GoToGlyphView: NSView {
             path.line(to: point(12.5, 4.9))
             path.line(to: point(12.5, 11.5))
             path.line(to: point(1.5, 11.5))
+            path.close()
+        } else {
+            // A document page with a folded top-right corner.
+            path.move(to: point(3, 1.8))
+            path.line(to: point(8.3, 1.8))
+            path.line(to: point(11.2, 4.7))
+            path.line(to: point(11.2, 12.2))
+            path.line(to: point(3, 12.2))
+            path.close()
+            path.move(to: point(8.3, 1.8))
+            path.line(to: point(8.3, 4.7))
+            path.line(to: point(11.2, 4.7))
         }
-        path.close()
         path.lineWidth = CGFloat(DialogLayout.GoTo.rowGlyphStroke) * scale
         path.lineJoinStyle = .round
         NSColor(color).setStroke()

@@ -58,7 +58,7 @@ struct GoToBoxStateTests {
         state.moveSelection(-1)
         #expect(state.text == "d")
         #expect(selected(state) == "Downloads")
-        #expect(state.click(1) == .submit("/Users/demo/Desktop"))
+        #expect(state.click(1) == .submit(.row(path: "/Users/demo/Desktop", isDirectory: true)))
         _ = state.setText("zzz")
         #expect(state.rows.isEmpty)
         #expect(
@@ -116,7 +116,7 @@ struct GoToBoxStateTests {
         #expect(state.setText("/Users/de") == .requestCompletions("/Users/de"))
         // The opened folders are not offered for a path.
         #expect(state.rows.isEmpty)
-        #expect(state.emptyText == "No folders match this path")
+        #expect(state.emptyText == "No items match this path")
         state.setCompletions([
             GoToCompletion(path: "/Users/demo", name: "demo"), GoToCompletion(path: "/Users/desktop", name: "desktop"),
         ])
@@ -134,7 +134,7 @@ struct GoToBoxStateTests {
         #expect(selected(state) == "src")
         // ↓ shows the folder in the field, as typed from "/"; Return opens it at once.
         #expect(state.text == "/Users/demo/src/")
-        #expect(state.pressReturn() == .submit("/Users/demo/src"))
+        #expect(state.pressReturn() == .submit(.row(path: "/Users/demo/src", isDirectory: true)))
         // Tab with nothing listed moves the focus.
         _ = state.setText("/nowhere")
         #expect(state.tab() == nil)
@@ -145,7 +145,7 @@ struct GoToBoxStateTests {
         var state = GoToBoxState(places: Self.places)
         _ = state.setText(" ~/Documents ")
         #expect(state.isPathMode)
-        #expect(state.pressReturn() == .submit("~/Documents"))
+        #expect(state.pressReturn() == .submit(.typed("~/Documents")))
         state.submitting = true
         #expect(!state.canSubmit)
     }
@@ -154,7 +154,7 @@ struct GoToBoxStateTests {
     // place in Move To starts one move, not two.
     @Test func doesNothingMoreWhileSubmitting() {
         var state = GoToBoxState(places: Self.places)
-        #expect(state.click(0) == .submit("/Users/demo/src/browsey"))
+        #expect(state.click(0) == .submit(.row(path: "/Users/demo/src/browsey", isDirectory: true)))
         state.submitting = true
         #expect(state.click(0) == .none)
         #expect(state.pressReturn() == .none)
@@ -165,7 +165,7 @@ struct GoToBoxStateTests {
         #expect(state.pressReturn() == .none)
         #expect(state.text == "/Users/demo/")
         state.submitting = false
-        #expect(state.click(0) == .submit("/Users/demo"))
+        #expect(state.click(0) == .submit(.row(path: "/Users/demo", isDirectory: true)))
     }
 
     // In Go To a click on a completion goes there; choosing a folder, it shows the folder in the field, and a double
@@ -174,7 +174,7 @@ struct GoToBoxStateTests {
         var state = GoToBoxState(places: [])
         _ = state.setText("/Users/")
         state.setCompletions([GoToCompletion(path: "/Users/demo", name: "demo")])
-        #expect(state.click(0) == .submit("/Users/demo"))
+        #expect(state.click(0) == .submit(.row(path: "/Users/demo", isDirectory: true)))
         var choosing = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: Self.home)
         #expect(choosing.click(1) == .none)
         #expect(choosing.text == "~/Downloads/")
@@ -184,7 +184,7 @@ struct GoToBoxStateTests {
         choosing.pointerMoved(over: 2, at: CGPoint(x: 1, y: 1))
         choosing.pointerMoved(over: 2, at: CGPoint(x: 2, y: 1))
         #expect(selected(choosing) == "Downloads")
-        #expect(choosing.doubleClick(2) == .submit("/Users/demo/src/render-farm"))
+        #expect(choosing.doubleClick(2) == .submit(.row(path: "/Users/demo/src/render-farm", isDirectory: true)))
     }
 
     // Where a folder is chosen for items, the pointer over a row chooses nothing: Return sends them where the field
@@ -200,7 +200,7 @@ struct GoToBoxStateTests {
         choosing.offerToCreate(notice: "It will be made.", for: "~/src/new")
         choosing.pointerMoved(over: 0, at: CGPoint(x: 3, y: 1))
         #expect(choosing.createsFolder)
-        #expect(choosing.pressReturn() == .submit("~/src/new"))
+        #expect(choosing.pressReturn() == .submit(.typed("~/src/new")))
         // In Go To the pointer still selects, as a click there goes at once.
         var going = GoToBoxState(places: Self.places)
         going.pointerMoved(over: 2, at: CGPoint(x: 1, y: 1))
@@ -252,7 +252,7 @@ struct GoToBoxStateTests {
         #expect(state.pressReturn() == .none)
         _ = state.setText("down")
         #expect(selected(state) == "Downloads")
-        #expect(state.pressReturn() == .submit("/Users/demo/Downloads"))
+        #expect(state.pressReturn() == .submit(.row(path: "/Users/demo/Downloads", isDirectory: true)))
         _ = state.setText("")
         #expect(state.selectedRow == nil)
         state.moveSelection(-1)
@@ -314,7 +314,7 @@ struct GoToBoxStateTests {
         #expect(state.isPathMode)
         #expect(state.rows.isEmpty)
         #expect(state.emptyText == "No folders in this folder")
-        #expect(state.pressReturn() == .submit("~/src/"))
+        #expect(state.pressReturn() == .submit(.typed("~/src/")))
         // What is said about the text goes once it is changed.
         state.error = "\u{201C}a\u{201D} is already in this folder."
         // Typing a name replaces it and finds the places again.
@@ -410,6 +410,44 @@ struct GoToBoxStateTests {
         #expect(selected(state) == "browsey")
         state.pointerMoved(over: 2, at: CGPoint(x: 11, y: 10))
         #expect(selected(state) == "render-farm")
+    }
+
+    // A file suggested in Go To's path mode keeps no trailing "/" in the field, and Tab once it is already in the field
+    // moves the focus rather than repeating the same completion.
+    @Test func fileCompletionsHaveNoTrailingSlashAndStopTabOnceComplete() {
+        var state = GoToBoxState(places: Self.places, homePath: Self.home)
+        _ = state.setText("~/src/")
+        #expect(state.emptyText == "No items in this folder")
+        state.setCompletions([
+            GoToCompletion(path: "/Users/demo/src/browsey", name: "browsey", isDirectory: true),
+            GoToCompletion(path: "/Users/demo/src/notes.txt", name: "notes.txt", isDirectory: false),
+        ])
+        state.moveSelection(1)
+        #expect(state.text == "~/src/browsey/")
+        state.moveSelection(1)
+        #expect(selected(state) == "notes.txt")
+        #expect(state.text == "~/src/notes.txt")
+        #expect(state.pressReturn() == .submit(.row(path: "/Users/demo/src/notes.txt", isDirectory: false)))
+        // Tab completes a partial file path without a trailing slash; pressing Tab again leaves Tab to move focus.
+        _ = state.setText("~/src/no")
+        state.setCompletions([GoToCompletion(path: "/Users/demo/src/notes.txt", name: "notes.txt", isDirectory: false)])
+        #expect(state.tab() == .requestCompletions("~/src/notes.txt"))
+        #expect(state.text == "~/src/notes.txt")
+        #expect(state.pressReturn() == .submit(.row(path: "/Users/demo/src/notes.txt", isDirectory: false)))
+        state.setCompletions([GoToCompletion(path: "/Users/demo/src/notes.txt", name: "notes.txt", isDirectory: false)])
+        #expect(state.tab() == nil)
+        // A file completion with a trailing space keeps its untrimmed exact path on Tab + Return, and Tab compares
+        // byte-for-byte so composed text still completes to a decomposed disk spelling.
+        _ = state.setText("~/src/rep")
+        state.setCompletions([GoToCompletion(path: "/Users/demo/src/report ", name: "report ", isDirectory: false)])
+        #expect(state.tab() == .requestCompletions("~/src/report "))
+        #expect(state.pressReturn() == .submit(.row(path: "/Users/demo/src/report ", isDirectory: false)))
+        let composed = "~/src/caf\u{E9}"
+        let decomposed = "/Users/demo/src/cafe\u{301}"
+        _ = state.setText(composed)
+        state.setCompletions([GoToCompletion(path: decomposed, name: "cafe\u{301}", isDirectory: false)])
+        #expect(state.tab() == .requestCompletions("~/src/cafe\u{301}"))
+        #expect(Array(state.text.utf8) == Array("~/src/cafe\u{301}".utf8))
     }
 }
 

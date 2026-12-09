@@ -21,9 +21,9 @@ extension HelpContent {
                                 "Double-click a folder to open it. Back and Forward retrace your steps: hold either button for the folders it leads to."
                         ),
                         HelpRow(
-                            label: "Go to Folder",
+                            label: "Go To",
                             description:
-                                "{openLocationSheet} finds a folder you have opened, or a favorite, from a few letters of its name. Start with `/` or `~` to type a path; Tab completes it."
+                                "{openLocationSheet} finds a folder you have opened, or a favorite, from a few letters of its name. Start with `/`, `~` or `./` to type a folder or file path; Tab completes it."
                         ),
                         HelpRow(
                             label: "Path bar",
@@ -1121,7 +1121,7 @@ extension HelpContent {
             "Open the selected item, or expand or collapse the folder in the tree"),
         HelpShortcutItem(
             group: .navigation, .command(.openLocationSheet),
-            "Go to a folder by name or path, or pick one of those you use most"),
+            "Go to a folder by name, or type a folder or file path"),
         HelpShortcutItem(
             group: .reading, .command(.goToPage), "Go to a page or slide by number in the Viewer"),
         HelpShortcutItem(

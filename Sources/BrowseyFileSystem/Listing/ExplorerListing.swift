@@ -683,10 +683,11 @@ enum ExplorerListing {
 
     // MARK: Suggestions
 
-    /// Suggestions resolve the deepest existing directory prefix, then match only directory-like children
-    /// under that base path whose names start with what is typed, accents and case as `NameMatcher` takes them.
+    /// Suggestions resolve the deepest existing directory prefix, then match children under that base path whose names
+    /// start with what is typed, accents and case as `NameMatcher` takes them. Directories alone unless `includeFiles`
+    /// is set, in which case directories come first and files and packages follow.
     static func pathSuggestions(
-        inputPath: String, includeHidden: Bool, limit: Int, trash: TrashFolders? = nil,
+        inputPath: String, includeHidden: Bool, includeFiles: Bool = false, limit: Int, trash: TrashFolders? = nil,
         _ fileSystem: any ExplorerFileSystem, order: NameOrder
     ) throws -> PathSuggestions {
         guard let query = suggestionQuery(inputPath, fileSystem) else {
@@ -697,8 +698,10 @@ enum ExplorerListing {
         }
         let records = try fileSystem.readDirectory(query.basePath)
         let typed = NameMatcher(query.typedName, mode: .contains)
-        var matches: [PathSuggestion] = []
-        var keys = NameKeys(order: order)
+        var folders: [PathSuggestion] = []
+        var folderKeys = NameKeys(order: order)
+        var files: [PathSuggestion] = []
+        var fileKeys = NameKeys(order: order)
         var types = PackageTypes()
         for record in records {
             if !includeHidden && isHidden(record) { continue }
@@ -706,13 +709,20 @@ enum ExplorerListing {
             if let typed, !typed.isPrefix(of: record.name) { continue }
             let entryPath = join(query.basePath, record.name)
             let kind = classify(record, path: entryPath, fileSystem, types: &types)
-            guard kind == .directory || kind == .symlinkDirectory else { continue }
-            matches.append(PathSuggestion(path: entryPath, name: record.name, isDirectory: true))
-            keys.append(record.name)
+            if kind == .directory || kind == .symlinkDirectory {
+                folders.append(PathSuggestion(path: entryPath, name: record.name, isDirectory: true))
+                folderKeys.append(record.name)
+            } else if includeFiles, kind == .file || kind == .symlinkFile || kind == .alias || kind == .bundle {
+                files.append(PathSuggestion(path: entryPath, name: record.name, isDirectory: false))
+                fileKeys.append(record.name)
+            }
         }
-        return PathSuggestions(
-            inputPath: inputPath, basePath: query.basePath,
-            suggestions: keys.sortedPositions().prefix(limit).map { matches[$0] })
+        var suggestions = folderKeys.sortedPositions().prefix(limit).map { folders[$0] }
+        let remaining = limit - suggestions.count
+        if remaining > 0, !files.isEmpty {
+            suggestions.append(contentsOf: fileKeys.sortedPositions().prefix(remaining).map { files[$0] })
+        }
+        return PathSuggestions(inputPath: inputPath, basePath: query.basePath, suggestions: suggestions)
     }
 
     private static func suggestionQuery(

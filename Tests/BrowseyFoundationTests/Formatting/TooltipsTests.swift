@@ -61,7 +61,7 @@ struct TooltipsTests {
     @Test func namesToolbarButtonsAsTheMenusNameTheirCommands() throws {
         let expected: [String: String] = [
             "back": "Back (⌘[)", "forward": "Forward (⌘])", "up": "Enclosing Folder (⌘↑)",
-            "refresh": "Refresh (⌘R)", "goToFolder": "Go to Folder (⌘K)", "newTab": "New Tab (⌘T)",
+            "refresh": "Refresh (⌘R)", "goToFolder": "Go To (⌘K)", "newTab": "New Tab (⌘T)",
             "openSelection": "Open (⌘O)", "quickLook": "Quick Look (⌘Y)",
             "editSelection": "Edit in Text Editor (⇧⌘E)", "moveSelection": "Move To (⇧⌘M)",
             "renameSelection": "Rename (↩)", "duplicateSelection": "Duplicate (⌘D)",

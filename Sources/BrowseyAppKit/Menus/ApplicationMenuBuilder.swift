@@ -360,7 +360,7 @@ enum ApplicationMenuBuilder {
             menu.addItem(context.command(.goApplications, "Applications"))
             menu.addItem(context.command(.goTrash, "Trash"))
             menu.addItem(.separator())
-            menu.addItem(context.command(.openLocationSheet, "Go to Folder…"))
+            menu.addItem(context.command(.openLocationSheet, "Go To…"))
             menu.addItem(context.command(.goToPage, "Go to Page…"))
             menu.addItem(.separator())
             menu.addItem(context.command(.showFolderInOtherPane, "Show This Folder in Other Pane"))

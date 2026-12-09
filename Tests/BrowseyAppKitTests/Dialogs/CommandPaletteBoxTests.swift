@@ -152,7 +152,7 @@ extension ExplorerWindowlessTests {
             let (harness, tab, menu) = try await open()
             defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
-            // Nothing to go forward to: Forward is dimmed, after Go to Folder… and the rest that fit.
+            // Nothing to go forward to: Forward is dimmed, after Go To… and the rest that fit.
             let box = try openBox(tab, menu)
             type("forward", into: box)
             let forward = try #require(box.rows.firstIndex { $0.entry.id == "goForward" })
@@ -325,7 +325,7 @@ extension ExplorerWindowlessTests {
             defer { NSApp.mainMenu = nil }
             let window = try #require(tab.window)
             let box = try openBox(tab, menu)
-            type("go to folder", into: box)
+            type("go to", into: box)
             #expect(box.selectedRow?.entry.id == "openLocationSheet")
             DialogKeys.press(36, "\r", in: window)
             #expect(tab.commandPaletteBox == nil)

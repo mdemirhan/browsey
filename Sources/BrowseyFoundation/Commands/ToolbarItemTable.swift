@@ -86,7 +86,7 @@ extension ToolbarItems {
             shortcutCommand: .toggleFilterBar),
         ToolbarItemDefinition(
             id: .goToFolder, label: "Go To", icon: .goTo, commandType: .openLocationSheet,
-            shortcutCommand: .openLocationSheet, tooltipLabel: "Go to Folder"),
+            shortcutCommand: .openLocationSheet),
         ToolbarItemDefinition(
             id: .foldersFirst, label: "Folders First", icon: .foldersFirst,
             shortcutCommand: .toggleFoldersFirst),

@@ -1,6 +1,6 @@
 import Foundation
 
-/// One row of the Go To list: a folder to go to, however it was found (`GoToRow`).
+/// One row of the Go To list: a folder (or a file, in Go To's path mode) to go to, however it was found (`GoToRow`).
 public struct GoToRow: Equatable, Sendable {
     public var path: String
     public var name: String
@@ -11,9 +11,12 @@ public struct GoToRow: Equatable, Sendable {
     public var isFavorite: Bool
     /// Whether ⌘⌫ can take it out of the list of opened folders.
     public var canForget: Bool
+    /// False for a file or package suggested in Go To's path mode: no "/" is added after its path.
+    public var isDirectory: Bool
 
     public init(
-        path: String, name: String, detail: String, nameRanges: [Range<Int>], isFavorite: Bool, canForget: Bool
+        path: String, name: String, detail: String, nameRanges: [Range<Int>], isFavorite: Bool, canForget: Bool,
+        isDirectory: Bool = true
     ) {
         self.path = path
         self.name = name
@@ -21,17 +24,33 @@ public struct GoToRow: Equatable, Sendable {
         self.nameRanges = nameRanges
         self.isFavorite = isFavorite
         self.canForget = canForget
+        self.isDirectory = isDirectory
     }
 }
 
-/// A folder the disk offers to complete a typed path with.
+/// An item the disk offers to complete a typed path with: a folder, or a file in Go To.
 public struct GoToCompletion: Equatable, Sendable {
     public var path: String
     public var name: String
+    public var isDirectory: Bool
 
-    public init(path: String, name: String) {
+    public init(path: String, name: String, isDirectory: Bool = true) {
         self.path = path
         self.name = name
+        self.isDirectory = isDirectory
+    }
+}
+
+/// What the box submits: a row picked from the list (with its exact path on disk and whether it is a folder) or
+/// free-form text typed in the field.
+public enum GoToSubmission: Equatable, Sendable {
+    case typed(String)
+    case row(path: String, isDirectory: Bool)
+
+    public var path: String {
+        switch self {
+        case .typed(let path), .row(let path, _): return path
+        }
     }
 }
 
@@ -40,8 +59,8 @@ public enum GoToEffect: Equatable, Sendable {
     case none
     /// The field holds new text, and completions are asked for it.
     case requestCompletions(String)
-    /// The folder to go to (or move into).
-    case submit(String)
+    /// The folder or file to go to (or folder to move into).
+    case submit(GoToSubmission)
     /// The opened folder to forget.
     case forget(String)
 }
@@ -89,6 +108,9 @@ public struct GoToBoxState: Equatable, Sendable {
     public private(set) var folderToCreate: (text: String, notice: String)?
     /// The pointer's last place over the list: a row is selected only once it really moved.
     public var lastPointer: CGPoint?
+    /// A non-folder completion put into the field by Tab: kept while the field still holds that exact text so Return
+    /// submits the completion's exact path on disk without trimming a literal trailing space.
+    private var completedRow: (text: String, path: String, isDirectory: Bool)?
 
     public init(
         places: [Place], subfolders: [GoToCompletion] = [], purpose: GoToPurpose = .goTo, canForgetPlaces: Bool = true,
@@ -112,6 +134,9 @@ public struct GoToBoxState: Equatable, Sendable {
             && lhs.selectedIndex == rhs.selectedIndex && lhs.submitting == rhs.submitting && lhs.error == rhs.error
             && lhs.folderToCreate?.text == rhs.folderToCreate?.text
             && lhs.folderToCreate?.notice == rhs.folderToCreate?.notice && lhs.lastPointer == rhs.lastPointer
+            && lhs.completedRow?.text == rhs.completedRow?.text
+            && lhs.completedRow?.path == rhs.completedRow?.path
+            && lhs.completedRow?.isDirectory == rhs.completedRow?.isDirectory
     }
 
     /// Whether the list holds a path's completions rather than places found by name.
@@ -122,13 +147,23 @@ public struct GoToBoxState: Equatable, Sendable {
     public var hasQuery: Bool { !JSString.trimmed(listText).isEmpty }
     public var selectedRow: GoToRow? { rows.indices.contains(selectedIndex) ? rows[selectedIndex] : nil }
 
-    /// What Open (or Move, or Extract) goes to: the folder shown in the field, the selected place, or the typed path.
-    public var submitValue: String? {
+    /// What Open (or Move, or Extract) submits: the chosen row with its exact disk path and folder intent, an unedited
+    /// file completion put in the field by Tab, or the typed path trimmed.
+    public var submission: GoToSubmission? {
         guard !submitting else { return nil }
-        if isShowingRow { return selectedRow?.path ?? JSString.trimmed(text) }
-        if let row = selectedRow { return row.path }
-        return isPathMode && hasQuery ? JSString.trimmed(text) : nil
+        if isShowingRow {
+            if let row = selectedRow { return .row(path: row.path, isDirectory: row.isDirectory) }
+            return .typed(JSString.trimmed(text))
+        }
+        if let row = selectedRow { return .row(path: row.path, isDirectory: row.isDirectory) }
+        if let completed = completedRow, DiskPath(completed.text) == DiskPath(text) {
+            return .row(path: completed.path, isDirectory: completed.isDirectory)
+        }
+        return isPathMode && hasQuery ? .typed(JSString.trimmed(text)) : nil
     }
+
+    /// What Open (or Move, or Extract) goes to: the folder shown in the field, the selected place, or the typed path.
+    public var submitValue: String? { submission?.path }
 
     /// A name needs a folder picked from the list; a path can be opened as typed.
     public var canSubmit: Bool { submitValue != nil }
@@ -148,6 +183,10 @@ public struct GoToBoxState: Equatable, Sendable {
     /// What shows instead of the list when it is empty.
     public var emptyText: String {
         if isPathMode {
+            if purpose == .goTo {
+                return JSString.trimmed(listText).hasSuffix("/")
+                    ? "No items in this folder" : "No items match this path"
+            }
             return JSString.trimmed(listText).hasSuffix("/")
                 ? "No folders in this folder" : "No folders match this path"
         }
@@ -159,11 +198,12 @@ public struct GoToBoxState: Equatable, Sendable {
     /// Whether the field shows its ✕.
     public var showsClear: Bool { !text.isEmpty }
 
-    /// The path a row puts in the field, ending in "/" so what is typed next goes inside it: from the home folder
-    /// as "~", unless a path from "/" was typed.
+    /// The path a row puts in the field, ending in "/" for a folder so what is typed next goes inside it, and without
+    /// a "/" for a file: from the home folder as "~", unless a path from "/" was typed.
     public func fieldPath(for row: GoToRow) -> String {
         let fromRoot = isPathMode && JSString.hasPrefix(JSString.trimmedStart(listText), "/")
         let path = fromRoot ? row.path : Places.abbreviate(row.path, homePath: homePath)
+        guard row.isDirectory else { return path }
         return path.hasSuffix("/") ? path : path + "/"
     }
 
@@ -175,6 +215,7 @@ public struct GoToBoxState: Equatable, Sendable {
         text = value
         listText = value
         isShowingRow = false
+        completedRow = nil
         folderToCreate = nil
         error = nil
         completions = []
@@ -187,6 +228,7 @@ public struct GoToBoxState: Equatable, Sendable {
         text = ""
         listText = ""
         isShowingRow = false
+        completedRow = nil
         folderToCreate = nil
         completions = []
         rebuild(reselect: true)
@@ -239,7 +281,8 @@ public struct GoToBoxState: Equatable, Sendable {
         if isPathMode {
             rows = completions.map {
                 GoToRow(
-                    path: $0.path, name: $0.name, detail: $0.path, nameRanges: [], isFavorite: false, canForget: false)
+                    path: $0.path, name: $0.name, detail: $0.path, nameRanges: [], isFavorite: false, canForget: false,
+                    isDirectory: $0.isDirectory)
             }
         } else {
             rows = Places.rank(places, query: listText).map { match in
@@ -323,16 +366,18 @@ public struct GoToBoxState: Equatable, Sendable {
         return true
     }
 
-    /// Tab: the selected row (or in a path, the first) goes into the field ending in "/", and the list moves on to
-    /// the folders inside it. Nil when Tab is left to move the focus.
+    /// Tab: the selected row (or in a path, the first) goes into the field — ending in "/" for a folder so the list
+    /// moves on to what is inside it, or as the file's path without "/". Nil when there is nothing to complete or the
+    /// field already holds that file's exact spelling, leaving Tab to move the focus.
     public mutating func tab() -> GoToEffect? {
         guard let row = selectedRow ?? (isPathMode ? rows.first : nil) else { return nil }
+        if !row.isDirectory, DiskPath(text) == DiskPath(fieldPath(for: row)) { return nil }
         return acceptRow(row)
     }
 
     /// Return: what can be submitted is. Nothing while a submit is under way.
     public mutating func pressReturn() -> GoToEffect {
-        submitValue.map(GoToEffect.submit) ?? .none
+        submission.map(GoToEffect.submit) ?? .none
     }
 
     /// ⌘⌫: the selected opened folder is forgotten. Nil when the key is left to the field.
@@ -347,7 +392,7 @@ public struct GoToBoxState: Equatable, Sendable {
         guard !submitting, rows.indices.contains(index) else { return .none }
         switch purpose {
         case .goTo:
-            return .submit(rows[index].path)
+            return .submit(.row(path: rows[index].path, isDirectory: rows[index].isDirectory))
         case .chooseFolder:
             showRow(index)
             return .none
@@ -358,7 +403,7 @@ public struct GoToBoxState: Equatable, Sendable {
     public mutating func doubleClick(_ index: Int) -> GoToEffect {
         guard !submitting, rows.indices.contains(index) else { return .none }
         if purpose == .chooseFolder { showRow(index) }
-        return .submit(rows[index].path)
+        return .submit(.row(path: rows[index].path, isDirectory: rows[index].isDirectory))
     }
 
     /// The pointer moved over row `index`: it selects the row only when it really moved since the last time, and
@@ -373,12 +418,27 @@ public struct GoToBoxState: Equatable, Sendable {
         }
     }
 
-    /// Puts a row into the field ending in "/", so the list moves on to the folders inside it.
+    /// Puts a row into the field — ending in "/" for a folder so the list moves on to what is inside it, or keeping
+    /// the exact disk path for a file completion so Return submits it untrimmed.
     private mutating func acceptRow(_ row: GoToRow) -> GoToEffect {
-        setText(fieldPath(for: row))
+        let path = fieldPath(for: row)
+        let effect = setText(path)
+        if !row.isDirectory {
+            completedRow = (text: path, path: row.path, isDirectory: false)
+        }
+        return effect
     }
 
     // MARK: Paths
+
+    /// Trims, expands "~" and anchors a relative path from `currentPath` without collapsing ".." lexically, so the
+    /// disk resolves any directory symlink before "..". A name is left as it is.
+    public static func anchor(_ text: String, homePath: String, currentPath: String) -> String {
+        let expanded = PathText2.expandHome(JSString.trimmed(text), homePath: homePath)
+        guard Places.isPathQuery(expanded) else { return expanded }
+        guard !JSString.hasPrefix(expanded, "/"), !currentPath.isEmpty else { return expanded }
+        return currentPath == "/" ? "/" + expanded : currentPath + "/" + expanded
+    }
 
     /// What a typed path names: trimmed, "~" expanded, "." and ".." followed, and a path starting with "./" or "../"
     /// taken from `currentPath`. A path ending in "/" still does, so its completions are the folders inside it. A

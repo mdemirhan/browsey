@@ -137,7 +137,7 @@ struct HelpContentTests {
             trash.first?.shortcuts.map(\.shortcut) == ["Cmd+Backspace", "Cmd+Option+Backspace", "Cmd+Shift+Backspace"])
         #expect(
             HelpContent.search("cmd+k").first?.shortcuts.first?.description
-                == "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)")
+                == "Go to a folder by name, or type a folder or file path (⇧⌘G also works)")
         // A section title brings its rows along ("glob" is in "Glob patterns").
         #expect((HelpContent.search("glob patterns").first?.rows.count ?? 0) >= 6)
     }

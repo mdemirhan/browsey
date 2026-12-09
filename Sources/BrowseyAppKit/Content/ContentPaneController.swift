@@ -669,6 +669,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         refreshState()
     }
 
+    /// Clears a recoverable read error left over the folder on screen (for example when a failed Go To is corrected to
+    /// an item in the same folder).
+    func clearReadError() {
+        guard readError != nil else { return }
+        readError = nil
+        refreshState()
+    }
+
     /// The folder on screen as it looks now: what is selected and where the list is scrolled, for Back and Forward to
     /// show it that way again (`captureFolderView`).
     func captureFolderView() -> FolderViewMemory? {
@@ -2053,9 +2061,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return order
     }
 
+    /// Bumped by `select(paths:revealing: true)` so `RevealKeeper` scrolls to the lead even when it was selected
+    /// already and scrolled out of sight.
+    private(set) var revealCount = 0
+
     /// Selects the paths that are listed; the view keeps their lead in view (`RevealKeeper`). A lead a filter hides is
-    /// shown: the filter that hides it goes (`showHidden`).
-    func select(paths: [String], leadingWithFirstListed: Bool = false) {
+    /// shown: the filter that hides it goes (`showHidden`). With `revealing`, the view scrolls to the lead even when
+    /// it was selected already.
+    func select(paths: [String], leadingWithFirstListed: Bool = false, revealing: Bool = false) {
         applyPendingFilter()
         let existing = paths.filter { rowsByPath[DiskPath($0)] != nil }
         var selecting = ContentSelection.of(existing)
@@ -2068,6 +2081,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         {
             selecting.leadPath = first.0
         }
+        if revealing, !existing.isEmpty { revealCount += 1 }
         setSelection(selecting, notify: true)
         pane?.syncSelection()
     }

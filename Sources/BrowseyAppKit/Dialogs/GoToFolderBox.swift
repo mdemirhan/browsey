@@ -91,8 +91,8 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     private var browsing = false
     private weak var pointerWindow: NSWindow?
 
-    /// Told the folder to go to (or move into).
-    var onSubmit: (String) -> Void = { _ in }
+    /// Told the folder or file to go to (or folder to move into).
+    var onSubmit: (GoToSubmission) -> Void = { _ in }
     /// Escape, ⌘., Cancel and a press on the scrim.
     var onClose: () -> Void = {}
     /// ⌘⌫ on an opened folder.
@@ -273,8 +273,8 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
             setField(text)
             requests.setValue(text, requests: true)
             focusField()
-        case .submit(let path):
-            onSubmit(path)
+        case .submit(let submission):
+            onSubmit(submission)
         case .forget(let path):
             state.forgetPlace(path)
             onForget(path)
@@ -381,8 +381,8 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     @objc private func cancelPressed(_ sender: Any?) { onClose() }
 
     @objc private func submitPressed(_ sender: Any?) {
-        guard let value = state.submitValue else { return }
-        onSubmit(value)
+        guard let submission = state.submission else { return }
+        onSubmit(submission)
     }
 
     @objc private func browsePressed(_ sender: Any?) {

@@ -84,7 +84,7 @@
           {
             "group": "navigation",
             "shortcut": "Cmd+K",
-            "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+            "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
           },
           {
             "group": "reading",
@@ -591,7 +591,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -691,7 +691,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -833,7 +833,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -861,7 +861,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -1108,7 +1108,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -1231,12 +1231,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -1605,7 +1605,7 @@
           {
             "group": "navigation",
             "shortcut": "Cmd+Shift+G",
-            "description": "Go to a folder by name or path, or pick one of those you use most"
+            "description": "Go to a folder by name, or type a folder or file path"
           },
           {
             "group": "reading",
@@ -2195,7 +2195,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -2333,7 +2333,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+Shift+G",
-                  "description": "Go to a folder by name or path, or pick one of those you use most"
+                  "description": "Go to a folder by name, or type a folder or file path"
                 },
                 {
                   "group": "navigation",
@@ -2361,7 +2361,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -2608,7 +2608,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -2731,7 +2731,7 @@
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -3153,7 +3153,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -3253,7 +3253,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -3395,7 +3395,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -3423,7 +3423,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -3670,7 +3670,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -3783,12 +3783,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -4254,7 +4254,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -4366,7 +4366,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -4483,7 +4483,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -4511,7 +4511,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -4757,7 +4757,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -4875,12 +4875,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -5315,7 +5315,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -5415,7 +5415,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -5557,7 +5557,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -5585,7 +5585,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -5832,7 +5832,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -5945,12 +5945,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -6395,7 +6395,7 @@
             {
               "group": "navigation",
               "shortcut": "Cmd+Shift+G",
-              "description": "Go to a folder by name or path, or pick one of those you use most"
+              "description": "Go to a folder by name, or type a folder or file path"
             },
             {
               "group": "navigation",
@@ -6548,7 +6548,7 @@
             [null, "Go ▸ Back goes back; File ▸ New Tab opens a tab."],
             [
               "*.{jpg,png} and \\d{2} and {nothing}",
-              "Go ▸ Go to Folder… finds a folder; File ▸ Eject ejects; ↩ renames"
+              "Go ▸ Go To… finds a folder; File ▸ Eject ejects; ↩ renames"
             ],
             ["goBack}", "{Go ▸ Back}"],
             ["", "File ▸ Show in Finder File ▸ Add to Favorites Browsey ▸ Empty Trash… Window ▸ Merge All Windows"]
@@ -6677,7 +6677,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -6760,7 +6760,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -6957,7 +6957,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -7426,7 +7426,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -7526,7 +7526,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -7655,7 +7655,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -7683,7 +7683,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -7930,7 +7930,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -8053,12 +8053,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -8493,7 +8493,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -8593,7 +8593,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -8735,7 +8735,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -8763,7 +8763,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -9010,7 +9010,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -9123,12 +9123,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -9617,7 +9617,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -9717,7 +9717,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -9850,7 +9850,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -9881,7 +9881,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -10128,7 +10128,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -10241,7 +10241,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -10251,7 +10251,7 @@
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -10672,7 +10672,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -10772,7 +10772,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -10914,7 +10914,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -10942,7 +10942,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -11194,7 +11194,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -11307,12 +11307,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -11813,7 +11813,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -11913,7 +11913,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -12055,7 +12055,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -12077,7 +12077,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -12318,7 +12318,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -12431,12 +12431,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Tree root"],
                 ["Keyboard", "Type in the list"],
@@ -12767,7 +12767,7 @@
             {
               "group": "navigation",
               "shortcut": "Cmd+K",
-              "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+              "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
             },
             {
               "group": "reading",
@@ -12790,7 +12790,7 @@
               {
                 "group": "navigation",
                 "shortcut": "Cmd+Shift+G",
-                "description": "Go to a folder by name or path, or pick one of those you use most"
+                "description": "Go to a folder by name, or type a folder or file path"
               }
             ],
             [
@@ -12988,7 +12988,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -13125,7 +13125,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+Shift+G",
-                  "description": "Go to a folder by name or path, or pick one of those you use most"
+                  "description": "Go to a folder by name, or type a folder or file path"
                 },
                 {
                   "group": "navigation",
@@ -13153,7 +13153,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -13400,7 +13400,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -13523,7 +13523,7 @@
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -13969,7 +13969,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -14081,7 +14081,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -14223,7 +14223,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -14251,7 +14251,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -14498,7 +14498,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -14606,12 +14606,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -15104,7 +15104,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -15193,7 +15193,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -15322,7 +15322,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -15349,7 +15349,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -15595,7 +15595,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -15703,12 +15703,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -16144,7 +16144,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -16244,7 +16244,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -16386,7 +16386,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -16414,7 +16414,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -16661,7 +16661,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -16784,12 +16784,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],
@@ -17312,7 +17312,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
@@ -17424,7 +17424,7 @@
                 }
               ],
               "topic": "navigation",
-              "rows": [["Folders", "Go to Folder"], ["Keyboard", "Tab"]]
+              "rows": [["Folders", "Go To"], ["Keyboard", "Tab"]]
             },
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
@@ -17565,7 +17565,7 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 },
                 {
                   "group": "navigation",
@@ -17598,7 +17598,7 @@
               "rows": [
                 ["Folders", "Folder tree"],
                 ["Folders", "File list"],
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Path bar"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
@@ -17839,7 +17839,7 @@
             }
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go to Folder"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"]]},
             {
               "shortcuts": [],
               "topic": "search",
@@ -17952,12 +17952,12 @@
                 {
                   "group": "navigation",
                   "shortcut": "Cmd+K",
-                  "description": "Go to a folder by name or path, or pick one of those you use most (⇧⌘G also works)"
+                  "description": "Go to a folder by name, or type a folder or file path (⇧⌘G also works)"
                 }
               ],
               "topic": "navigation",
               "rows": [
-                ["Folders", "Go to Folder"],
+                ["Folders", "Go To"],
                 ["Folders", "Favorites"],
                 ["Folders", "Disks"],
                 ["Folders", "Tree root"],

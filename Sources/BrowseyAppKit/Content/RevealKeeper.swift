@@ -99,8 +99,9 @@ extension ContentPaneHost {
         let sortKey =
             search.map { "\($0.headerSortKey):\($0.sortDirection.rawValue)" }
             ?? "\(sortBy.rawValue):\(sortDirection.rawValue)"
-        guard followingRename else { return RevealKeeper.Ask(path: lead, sortKey: sortKey, askedAgain: 0) }
+        guard followingRename else { return RevealKeeper.Ask(path: lead, sortKey: sortKey, askedAgain: revealCount) }
         return RevealKeeper.Ask(
-            path: inlineRename?.key ?? lead, sortKey: sortKey, askedAgain: inlineRename?.refusalCount ?? 0)
+            path: inlineRename?.key ?? lead, sortKey: sortKey,
+            askedAgain: (inlineRename?.refusalCount ?? 0) + revealCount)
     }
 }

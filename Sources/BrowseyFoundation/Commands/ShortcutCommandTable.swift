@@ -325,8 +325,8 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .goTrash, label: "Trash", group: .navigation, defaults: [], menuPath: "Go > Trash"),
         ShortcutCommandDefinition(
-            id: .openLocationSheet, label: "Go to Folder…", group: .navigation, defaults: ["Cmd+K", "Cmd+Shift+G"],
-            menuPath: "Go > Go to Folder…"),
+            id: .openLocationSheet, label: "Go To…", group: .navigation, defaults: ["Cmd+K", "Cmd+Shift+G"],
+            menuPath: "Go > Go To…"),
         // Preview's key for the same command.
         ShortcutCommandDefinition(
             id: .goToPage, label: "Go to Page…", group: .navigation, defaults: ["Cmd+Option+G"],

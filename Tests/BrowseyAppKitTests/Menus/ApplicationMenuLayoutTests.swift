@@ -93,7 +93,7 @@ import Testing
             titles(submenu(main, "Go")) == [
                 "Back", "Forward", "Enclosing Folder", "-", "Documents", "Desktop",
                 "Downloads", "Home", "Library",
-                "Macintosh HD", "Applications", "Trash", "-", "Go to Folder…", "Go to Page…", "-",
+                "Macintosh HD", "Applications", "Trash", "-", "Go To…", "Go to Page…", "-",
                 "Show This Folder in Other Pane",
                 "Go to Other Pane’s Folder", "-", "Use as Tree Root",
             ])
@@ -418,7 +418,7 @@ import Testing
             ("Go", "Macintosh HD", nil, .goMacintoshHD),
             ("Go", "Applications", "Command+Shift+A", .goApplications),
             ("Go", "Trash", nil, .goTrash),
-            ("Go", "Go to Folder…", "Command+K", .openLocationSheet),
+            ("Go", "Go To…", "Command+K", .openLocationSheet),
             ("Go", "Go to Page…", "Command+Alt+G", .goToPage),
             ("Go", "Use as Tree Root", nil, .rootTreeAtSelection),
             ("Window", "Show Previous Tab", "Control+Shift+Tab", .selectPreviousTab),

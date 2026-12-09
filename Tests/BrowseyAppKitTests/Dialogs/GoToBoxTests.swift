@@ -365,7 +365,7 @@ extension ExplorerWindowlessTests {
             let base = tab.folderPath
             DialogKeys.type(base + "/A", into: box)
             #expect(box.rowViews.isEmpty)
-            #expect(box.emptyLabel.stringValue == "No folders match this path")
+            #expect(box.emptyLabel.stringValue == "No items match this path")
             timers.advance(0.35)
             #expect(await waitUntil { names(box) == ["Alpha"] })
             #expect(box.hintLabel.stringValue == "⇥ Complete")
@@ -553,6 +553,278 @@ extension ExplorerWindowlessTests {
             }
             try #require(gone == nil)
             #expect(GoToFolderBox.rememberedPointerCount == before)
+        }
+
+        // Typing a file path in another folder opens its containing folder, selects the file, scrolls to it, focuses
+        // the list and records the containing folder as a Go To visit.
+        @Test func typingAFilePathOpensItsFolderScrollsAndSelectsIt() async throws {
+            let (harness, tab, _) = try await open()
+            tab.perform(.viewAsDetails)
+            harness.layout(tab)
+            let alpha = path(harness, "Alpha")
+            for index in 1...80 {
+                let name = String(format: "file-%03d.txt", index)
+                FileManager.default.createFile(atPath: alpha + "/" + name, contents: Data("x".utf8))
+            }
+            let target = alpha + "/file-075.txt"
+            let box = try openBox(tab)
+            DialogKeys.type(target, into: box)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, alpha) })
+            #expect(tab.content.selection.paths == [target])
+            #expect(tab.focusedPane == .content)
+            #expect(harness.store.folders().first?.path == alpha)
+            #expect(harness.store.folders().first?.visits.first?.kind == .goTo)
+            // The list scrolled so the selected row is in view.
+            tab.window?.contentView?.layoutSubtreeIfNeeded()
+            let list = try #require(tab.content.pane as? ListViewController)
+            let rowIndex = try #require(tab.content.position(of: target))
+            #expect(list.isInView(index: rowIndex))
+            await close(harness)
+        }
+
+        // Typing a file path in the folder already on screen stays there without pushing duplicate history, and scrolls
+        // back to the file even if it was already selected and scrolled out of view.
+        @Test func typingAFileInTheCurrentFolderScrollsToItWithoutPushingHistory() async throws {
+            let (harness, tab, _) = try await open()
+            tab.perform(.viewAsDetails)
+            harness.layout(tab)
+            let alpha = path(harness, "Alpha")
+            for index in 1...80 {
+                let name = String(format: "item-%03d.txt", index)
+                FileManager.default.createFile(atPath: alpha + "/" + name, contents: Data("x".utf8))
+            }
+            _ = await tab.navigate(to: alpha)
+            let target = alpha + "/item-075.txt"
+            #expect(await waitUntil { tab.content.listedEntry(at: target) != nil })
+            let historyBefore = tab.activePane.navigationHistory.paths
+            tab.content.select(paths: [target])
+            tab.window?.contentView?.layoutSubtreeIfNeeded()
+            let list = try #require(tab.content.pane as? ListViewController)
+            let rowIndex = try #require(tab.content.position(of: target))
+            // Scroll away to the top so the selected file is out of view.
+            list.scrollPosition = (0, 0)
+            #expect(!list.isInView(index: rowIndex))
+            let box = try openBox(tab)
+            DialogKeys.type("./item-075.txt", into: box)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil })
+            #expect(tab.activePane.navigationHistory.paths == historyBefore)
+            #expect(tab.content.selection.paths == [target])
+            #expect(list.isInView(index: rowIndex))
+            #expect(tab.focusedPane == .content)
+            await close(harness)
+        }
+
+        // A symlink to a file opens the symlink's own folder and selects the symlink; a symlink to a folder still opens
+        // the folder it points to.
+        @Test func symlinkToFileSelectsTheLinkWhileSymlinkToFolderOpensTheFolder() async throws {
+            let (harness, tab, _) = try await open()
+            let alpha = path(harness, "Alpha")
+            let beta = path(harness, "Beta")
+            let realFile = beta + "/real.txt"
+            FileManager.default.createFile(atPath: realFile, contents: Data("hi".utf8))
+            let fileLink = alpha + "/alias.txt"
+            try FileManager.default.createSymbolicLink(atPath: fileLink, withDestinationPath: realFile)
+            let dirLink = alpha + "/to-beta"
+            try FileManager.default.createSymbolicLink(atPath: dirLink, withDestinationPath: beta)
+
+            let box1 = try openBox(tab)
+            DialogKeys.type(fileLink, into: box1)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, alpha) })
+            #expect(tab.content.selection.paths == [fileLink])
+
+            let box2 = try openBox(tab)
+            DialogKeys.type(dirLink, into: box2)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, beta) })
+            await close(harness)
+        }
+
+        // A package (.app) typed without a trailing slash selects the package in its parent folder; with a trailing
+        // slash it opens inside the package. A regular file with a trailing slash stays in the box with an error.
+        @Test func packagesSelectInParentUnlessTrailingSlashAndFileWithTrailingSlashFails() async throws {
+            let (harness, tab, _) = try await open()
+            let alpha = path(harness, "Alpha")
+            let bundle = alpha + "/Sample.app"
+            try FileManager.default.createDirectory(atPath: bundle + "/Contents", withIntermediateDirectories: true)
+            let plainFile = alpha + "/plain.txt"
+            FileManager.default.createFile(atPath: plainFile, contents: Data("x".utf8))
+
+            let box1 = try openBox(tab)
+            DialogKeys.type(bundle, into: box1)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, alpha) })
+            #expect(tab.content.selection.paths == [bundle])
+
+            let box2 = try openBox(tab)
+            DialogKeys.type(bundle + "/", into: box2)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, bundle) })
+
+            let box3 = try openBox(tab)
+            DialogKeys.type(plainFile + "/", into: box3)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { !box3.errorLabel.isHidden })
+            #expect(tab.goToBox === box3)
+            box3.onClose()
+            await close(harness)
+        }
+
+        // A hidden file when Hidden Files is off opens its containing folder and shows a toast explaining why it isn't
+        // shown; a file hidden by an active list filter clears the filter and selects it.
+        @Test func hiddenFileShowsToastAndFilteredFileClearsFilter() async throws {
+            let (harness, tab, _) = try await open()
+            let alpha = path(harness, "Alpha")
+            let hidden = alpha + "/.secret"
+            let visible = alpha + "/report.txt"
+            FileManager.default.createFile(atPath: hidden, contents: Data("s".utf8))
+            FileManager.default.createFile(atPath: visible, contents: Data("r".utf8))
+
+            let box1 = try openBox(tab)
+            DialogKeys.type(hidden, into: box1)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, alpha) })
+            #expect(tab.notifications?.toasts.entries.last?.title == "\u{201C}.secret\u{201D} Is Hidden")
+
+            tab.content.setFilter("zzz")
+            #expect(await waitUntil { tab.content.entries.isEmpty })
+            let box2 = try openBox(tab)
+            DialogKeys.type(visible, into: box2)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && tab.content.selection.paths == [visible] })
+            #expect(tab.content.filter.isEmpty)
+            await close(harness)
+        }
+
+        // Go To suggests files alongside folders in path mode (Tab completes a file without a trailing slash, and
+        // Return reveals it), while Move To stays folders-only.
+        @Test func pathCompletionsIncludeFilesInGoToButNotInMoveTo() async throws {
+            let (harness, tab, timers) = try await open()
+            let alpha = path(harness, "Alpha")
+            let doc = alpha + "/report.txt"
+            let reportsDir = alpha + "/Reports"
+            FileManager.default.createFile(atPath: doc, contents: Data("r".utf8))
+            try FileManager.default.createDirectory(atPath: reportsDir, withIntermediateDirectories: true)
+
+            let box = try openBox(tab)
+            DialogKeys.type(alpha + "/rep", into: box)
+            timers.advance(0.35)
+            #expect(await waitUntil { names(box) == ["Reports", "report.txt"] })
+            #expect(box.rowViews.map(\.row.isDirectory) == [true, false])
+            #expect(box.rowViews.map(\.glyph.isDirectory) == [true, false])
+            // Tab completes a partial file path without a trailing slash and leaves focus in the field so Return
+            // reveals it.
+            DialogKeys.type(alpha + "/report.", into: box)
+            timers.advance(0.35)
+            #expect(await waitUntil { names(box) == ["report.txt"] })
+            DialogKeys.press(48, "\t", in: tab.window)
+            #expect(box.field.stringValue == doc)
+            #expect(box.shell.holdsKeyboard)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, alpha) })
+            #expect(tab.content.selection.paths == [doc])
+
+            let window = try #require(tab.window)
+            let moveTo = tab.presentGoToBox(
+                .moveTo([doc], currentPath: alpha, browse: { _ in nil }), in: window)
+            DialogKeys.type(alpha + "/rep", into: moveTo)
+            timers.advance(0.35)
+            #expect(await waitUntil { names(moveTo) == ["Reports"] })
+            #expect(moveTo.rowViews.map(\.row.name) == ["Reports"])
+            moveTo.onClose()
+            await close(harness)
+        }
+
+        // Reopening a package from Recents or Favorites opens its contents as a folder, not its parent.
+        @Test func recentOrFavoritePackageReopensAsFolder() async throws {
+            let (harness, tab, _) = try await open()
+            let alpha = path(harness, "Alpha")
+            let bundle = alpha + "/Sample.app"
+            try FileManager.default.createDirectory(atPath: bundle + "/Contents", withIntermediateDirectories: true)
+            harness.store.recordFolderVisit(bundle, kind: .goTo)
+
+            let box = try openBox(tab)
+            #expect(names(box) == ["Sample.app"])
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, bundle) })
+            await close(harness)
+        }
+
+        // Clicking a file completion whose name ends in a literal space selects that exact file, not a trimmed sibling.
+        @Test func fileCompletionWithTrailingSpaceSelectsExactSibling() async throws {
+            let (harness, tab, timers) = try await open()
+            let alpha = path(harness, "Alpha")
+            let plain = alpha + "/report"
+            let spaced = alpha + "/report "
+            FileManager.default.createFile(atPath: plain, contents: Data("a".utf8))
+            FileManager.default.createFile(atPath: spaced, contents: Data("b".utf8))
+
+            let box = try openBox(tab)
+            DialogKeys.type(alpha + "/report", into: box)
+            timers.advance(0.35)
+            #expect(await waitUntil { Set(names(box)) == ["report", "report "] })
+            let spacedIndex = try #require(box.rowViews.firstIndex { $0.row.name == "report " })
+            box.rowClicked(spacedIndex)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, alpha) })
+            #expect(tab.content.selection.paths == [spaced])
+            await close(harness)
+        }
+
+        // Correcting a failed Go To to a file in the current folder clears the read error card, and a freshly created
+        // visible file in the current folder is refreshed and selected rather than reported as hidden.
+        @Test func correctingFailedGoToClearsErrorAndFreshVisibleFileRefreshesInsteadOfHiddenToast() async throws {
+            let (harness, tab, _) = try await open()
+            let alpha = path(harness, "Alpha")
+            let existing = alpha + "/existing.txt"
+            FileManager.default.createFile(atPath: existing, contents: Data("1".utf8))
+            _ = await tab.navigate(to: alpha)
+            #expect(await waitUntil { tab.content.listedEntry(at: existing) != nil })
+
+            let box = try openBox(tab)
+            DialogKeys.type(alpha + "/Nowhere", into: box)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { !box.errorLabel.isHidden })
+            if case .error = tab.content.container.stateView.kind {
+            } else {
+                Issue.record("expected read error over the folder")
+            }
+            DialogKeys.type(existing, into: box)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && tab.content.selection.paths == [existing] })
+            #expect(tab.content.container.stateView.kind == .none)
+
+            // Create a brand-new visible file after the listing settled; Go To refreshes and selects it.
+            let fresh = alpha + "/fresh-arrival.txt"
+            FileManager.default.createFile(atPath: fresh, contents: Data("2".utf8))
+            let box2 = try openBox(tab)
+            DialogKeys.type(fresh, into: box2)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && tab.content.selection.paths == [fresh] })
+            #expect(tab.notifications?.toasts.entries.allSatisfy { !$0.title.contains("fresh-arrival.txt") } != false)
+            await close(harness)
+        }
+
+        // ".." after a directory symlink follows the symlink on disk rather than collapsing lexically.
+        @Test func dotDotAfterDirectorySymlinkResolvesOnDisk() async throws {
+            let (harness, tab, _) = try await open()
+            let work = path(harness, "Alpha")
+            let shared = path(harness, "Beta")
+            let subdir = shared + "/Sub"
+            try FileManager.default.createDirectory(atPath: subdir, withIntermediateDirectories: true)
+            let workNotes = work + "/notes.txt"
+            let sharedNotes = shared + "/notes.txt"
+            FileManager.default.createFile(atPath: workNotes, contents: Data("w".utf8))
+            FileManager.default.createFile(atPath: sharedNotes, contents: Data("s".utf8))
+            try FileManager.default.createSymbolicLink(atPath: work + "/link", withDestinationPath: subdir)
+
+            let box = try openBox(tab)
+            DialogKeys.type(work + "/link/../notes.txt", into: box)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, shared) })
+            #expect(tab.content.selection.paths == [sharedNotes])
+            await close(harness)
         }
     }
 }

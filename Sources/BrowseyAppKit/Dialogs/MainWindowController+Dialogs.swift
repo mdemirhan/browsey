@@ -4,6 +4,12 @@ import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyOperations
 
+/// What a path typed in Go To names on disk: a folder to open, or a file (or package) to reveal in its folder.
+enum GoToTarget: Equatable {
+    case folder(String)
+    case file(folder: String, item: String)
+}
+
 /// How a Go To ended.
 enum GoToOutcome: Equatable {
     case opened
@@ -74,6 +80,59 @@ extension MainWindowController {
         return await BlockingWork.run { access(path, F_OK) == 0 ? DiskPath(path).asOnDisk().string : path }
     }
 
+    /// Resolves a Go To submission off the main thread. A folder row picked from Recents, Favorites, subfolders or
+    /// completions always opens as a folder (even when it is a package) without trimming its name; a file completion
+    /// row reveals its exact disk path without trimming. Free-form typed text anchors relative paths without collapsing
+    /// ".." lexically so directory symlinks resolve on disk before ".."; a valid file, alias, file symlink or package
+    /// (without a trailing "/") reveals in its containing folder, while a package with a trailing "/" opens inside it.
+    nonisolated static func typedGoToTarget(
+        _ submission: GoToSubmission, homePath: String, currentPath: String
+    ) async -> GoToTarget {
+        switch submission {
+        case .row(let path, isDirectory: true):
+            return .folder(await typedPlaceAsOnDisk(path))
+        case .row(let path, isDirectory: false):
+            guard path.hasPrefix("/") else { return .folder(path) }
+            return await BlockingWork.run {
+                var info = stat()
+                guard stat(path, &info) == 0 else { return .folder(path) }
+                let item = DiskPath(path).itemAsOnDisk().string
+                let parent = DiskPath(item).parent.string
+                return parent == item ? .folder(item) : .file(folder: parent, item: item)
+            }
+        case .typed(let raw):
+            let anchored = GoToBoxState.anchor(raw, homePath: homePath, currentPath: currentPath)
+            let lexical = GoToBoxState.folderPath(raw, homePath: homePath, currentPath: currentPath)
+            let explicitFolder = anchored.count > 1 && anchored.hasSuffix("/")
+            let path = explicitFolder ? String(anchored.dropLast()) : anchored
+            guard path.hasPrefix("/") else { return .folder(lexical) }
+            return await BlockingWork.run {
+                var info = stat()
+                guard stat(path, &info) == 0 else { return .folder(lexical) }
+                let isDirectory = (info.st_mode & S_IFMT) == S_IFDIR
+                if isDirectory {
+                    let real = DiskPath(path).asOnDisk().string
+                    if explicitFolder || real == "/" || VolumePaths.isVolumeRootPath(real) {
+                        return .folder(real)
+                    }
+                    let item = DiskPath(path).itemAsOnDisk().string
+                    let isPackage = ItemNames.isPackageFolder(named: NodePath.basename(item)) {
+                        SystemPackages.answer(real)
+                    }
+                    if isPackage {
+                        let parent = DiskPath(item).parent.string
+                        return parent == item ? .folder(real) : .file(folder: parent, item: item)
+                    }
+                    return .folder(real)
+                }
+                if explicitFolder { return .folder(anchored) }
+                let item = DiskPath(path).itemAsOnDisk().string
+                let parent = DiskPath(item).parent.string
+                return parent == item ? .folder(item) : .file(folder: parent, item: item)
+            }
+        }
+    }
+
     /// The folder items are sent to at a path that was typed or chosen in a panel, by its path as the disk spells
     /// it, which is how a write names what it made and how the folder on screen is known. One that isn't there yet,
     /// and may be made, is the folder it would be in as the disk spells it, with its name as typed. The disk is asked
@@ -91,18 +150,21 @@ extension MainWindowController {
         guard let window, !isDialogOpen else { return }
         AppMenuPresenter.shared.close()
         let box = presentGoToBox(.goTo(currentPath: shownFolderPath), in: window)
-        box.onSubmit = { [weak self, weak box] path in
+        box.onSubmit = { [weak self, weak box] submission in
             guard let self, let box else { return }
-            self.submitGoTo(path, box: box)
+            self.submitGoTo(submission, box: box)
         }
     }
 
     /// Shows a Go To box over `window`, its places read and ranked as of now.
     @discardableResult
     func presentGoToBox(_ options: GoToBoxOptions, in window: NSWindow) -> GoToFolderBox {
+        let includeFiles = options.purpose == .goTo
         let box = GoToFolderBox(
             places: placesNow(options.purpose), subfolders: subfoldersNow, options: options, timers: Self.dialogTimers,
-            requestCompletions: { [weak self] input in await self?.pathCompletions(input) })
+            requestCompletions: { [weak self] input in
+                await self?.pathCompletions(input, includeFiles: includeFiles)
+            })
         let scrim = DialogScrim(panel: box, placement: .sheet)
         scrim.onScrimPress = { [weak box] in box?.onClose() }
         scrim.onWindowClose = { [weak box] in box?.closed() }
@@ -139,46 +201,63 @@ extension MainWindowController {
             otherPanePath: choosing ? otherPane.flatMap(otherPaneDestination) : nil)
     }
 
-    /// The typed text trimmed, `~` expanded, a path from "./" or "../" taken from the folder on screen, hidden folders
-    /// only when the tab shows them, 12 at most.
-    func pathCompletions(_ input: String) async -> [GoToCompletion]? {
+    /// The typed text trimmed, `~` expanded, a path from "./" or "../" taken from the folder on screen, hidden items
+    /// only when the tab shows them, files included only for Go To, 12 at most.
+    func pathCompletions(_ input: String, includeFiles: Bool = false) async -> [GoToCompletion]? {
         let home = DiskPath.home.string
         let path = PathCompletionRequests.requestPath(input, homePath: home, currentPath: shownFolderPath)
         let hidden = includeHidden
         guard
             let answer = try? await services.directoryService.pathSuggestions(
-                inputPath: path, includeHidden: hidden, limit: InfoMetrics.suggestionLimit)
+                inputPath: path, includeHidden: hidden, includeFiles: includeFiles, limit: InfoMetrics.suggestionLimit)
         else { return nil }
-        return answer.suggestions.map { GoToCompletion(path: $0.path, name: $0.name) }
+        return answer.suggestions.map {
+            GoToCompletion(path: $0.path, name: $0.name, isDirectory: $0.isDirectory)
+        }
     }
 
-    /// Opens the typed path: trimmed, `~` expanded, "./" and "../" from the folder on screen, then spelled as the disk
-    /// spells it (`typedPlaceAsOnDisk`), a push counted as a Go To visit. The box closes only if the folder opened;
-    /// otherwise it shows the read's message. An opened folder chosen from the list that is gone is forgotten; one
-    /// that only couldn't be opened is kept.
-    func submitGoTo(_ path: String, box: GoToFolderBox) {
+    /// Opens the submitted path: a chosen row preserves its exact path and folder intent, while free-form text is
+    /// resolved on disk (`typedGoToTarget`). A folder opens as a Go To visit; a valid file or package (without a
+    /// trailing "/") opens its containing folder, scrolls to the item and selects it. Dismissing the box or switching
+    /// panes while resolving cancels the submission. The box closes only if the folder opened; otherwise it shows the
+    /// read's message. An opened folder chosen from the list that is gone is forgotten; one that only couldn't be
+    /// opened is kept.
+    func submitGoTo(_ submission: GoToSubmission, box: GoToFolderBox) {
         let home = DiskPath.home.string
-        let expanded = GoToBoxState.folderPath(path, homePath: home, currentPath: box.options.currentPath)
-        let wasVisited = box.state.places.contains { $0.isVisited && samePath($0.path, path) }
+        let pane = activePane
+        let currentPath = box.options.currentPath
+        let submittedPath = submission.path
+        let wasVisited = box.state.places.contains { $0.isVisited && samePath($0.path, submittedPath) }
         box.setError(nil)
         box.setSubmitting(true)
-        Task { @MainActor [weak self, weak box] in
+        Task { @MainActor [weak self, weak box, weak pane] in
             guard let self else { return }
-            let outcome = await self.goToFolder(await Self.typedPlaceAsOnDisk(expanded))
-            guard let box else { return }
+            let target = await Self.typedGoToTarget(submission, homePath: home, currentPath: currentPath)
+            guard let box, let pane, self.goToBox === box, self.activePane === pane else { return }
+            let outcome: GoToOutcome
+            switch target {
+            case .folder(let folder):
+                outcome = await self.goToFolder(folder)
+            case .file(let folder, let item):
+                outcome = await self.goToFile(in: folder, item: item, pane: pane)
+            }
+            guard self.goToBox === box, self.activePane === pane else { return }
             box.setSubmitting(false)
             switch outcome {
             case .opened:
                 box.onClose()
+                if case .file(_, let item) = target {
+                    await self.selectGoToFile(item, in: pane)
+                }
                 return
             case .failed(let message): box.setError(message)
             case .superseded: break
             }
             guard wasVisited else { return }
-            let exists = await BlockingWork.run { FileManager.default.fileExists(atPath: path) }
+            let exists = await BlockingWork.run { FileManager.default.fileExists(atPath: submittedPath) }
             // `forgetPlace`: the folder leaves the list of the box, still up with the error.
             guard !exists else { return }
-            Self.visitStore()?.forgetVisitedFolder(path)
+            Self.visitStore()?.forgetVisitedFolder(submittedPath)
             if self.goToBox === box { box.setPlaces(self.placesNow(box.options.purpose)) }
         }
     }
@@ -188,6 +267,79 @@ extension MainWindowController {
         var failure: String?
         if await navigate(to: path, history: .push, goToFailure: { failure = $0 }) { return .opened }
         return failure.map(GoToOutcome.failed) ?? .superseded
+    }
+
+    /// Opens `folder` for Go To so `item` can be selected in it: skips reloading when `folder` is settled on screen
+    /// and already lists `item` (or holds it as a folded sidecar, or it is hidden while Hidden Files is off), clearing
+    /// any recoverable read error from an earlier failed Go To and asking about unsaved Viewer edits before switching
+    /// files there. Otherwise refreshes or opens `folder` from disk without pushing a duplicate history step.
+    private func goToFile(in folder: String, item: String, pane: BrowserPane) async -> GoToOutcome {
+        let settledOnScreen =
+            !pane.isNavigating && pane.searchRootPath == nil && !pane.folderLetGo && samePath(folder, pane.folderPath)
+        if settledOnScreen {
+            let listed = pane.content.listedEntry(at: item) != nil
+            let foldedSidecar = pane.content.sidecars.picturesOf[DiskPath(item)]?.isEmpty == false
+            if listed || foldedSidecar {
+                if listed, let viewer = pane.viewer, viewer.isDirty,
+                    viewer.path.map({ !samePath($0, item) }) ?? true
+                {
+                    guard await viewer.confirmLeave() else { return .superseded }
+                }
+                pane.content.clearReadError()
+                return .opened
+            }
+            if !pane.includeHidden, await isHiddenItem(item) {
+                pane.content.clearReadError()
+                return .opened
+            }
+            // A visible file created since the folder was read: refresh the folder in place without pushing history.
+            services.directoryService.cache.forgetFolderListings(folder, changedPaths: [item])
+            var failure: String?
+            if await navigate(to: folder, history: .none, goToFailure: { failure = $0 }) { return .opened }
+            return failure.map(GoToOutcome.failed) ?? .superseded
+        }
+        services.directoryService.cache.forgetFolderListings(folder, changedPaths: [item])
+        let sameFolder = !pane.folderLetGo && samePath(folder, pane.folderPath)
+        let move: HistoryMove = sameFolder ? (pane.searchRootPath != nil ? .replace : .none) : .push
+        var failure: String?
+        if await navigate(to: folder, history: move, goToFailure: { failure = $0 }) { return .opened }
+        return failure.map(GoToOutcome.failed) ?? .superseded
+    }
+
+    /// Selects and scrolls to `item` by exact full-path identity after Go To opened its folder, and gives the list the
+    /// keyboard. When the folder doesn't list it, says why in a toast (folded sidecar, hidden item, or no longer
+    /// present).
+    private func selectGoToFile(_ item: String, in pane: BrowserPane) async {
+        guard activePane === pane else { return }
+        if let row = pane.content.listedEntry(at: item) {
+            pane.content.select(paths: [row.path], revealing: true)
+            pane.content.focusList()
+            return
+        }
+        let name = NodePath.basename(item)
+        if let pictures = pane.content.sidecars.picturesOf[DiskPath(item)], !pictures.isEmpty {
+            notifications?.toasts.push(
+                .info, title: "\u{201C}\(name)\u{201D} Is Shown With Its Picture",
+                message: "\u{201C}\(name)\u{201D} is folded with its picture. View \u{25B8} Sidecar Files shows it."
+            )
+        } else if !pane.includeHidden, await isHiddenItem(item) {
+            guard activePane === pane else { return }
+            notifications?.toasts.push(
+                .info, title: "\u{201C}\(name)\u{201D} Is Hidden",
+                message: "\u{201C}\(name)\u{201D} is hidden. View \u{25B8} Hidden Files shows it.")
+        } else {
+            guard activePane === pane else { return }
+            notifications?.toasts.push(
+                .info, title: "\u{201C}\(name)\u{201D} Isn\u{2019}t Shown",
+                message: "\u{201C}\(name)\u{201D} could not be found in this folder.")
+        }
+        pane.content.focusList()
+    }
+
+    /// Whether the item at `path` is hidden by its name or by its Finder hidden flag on disk.
+    private func isHiddenItem(_ path: String) async -> Bool {
+        if ItemNames.isHidden(NodePath.basename(path)) { return true }
+        return await services.directoryService.hasHiddenFlag(path: path)
     }
 
     // MARK: Move To and Extract To
@@ -201,7 +353,7 @@ extension MainWindowController {
         box.onSubmit = { [weak self, weak box] destination in
             guard let self, let box else { return }
             self.submitChosenFolder(
-                destination, box: box, actions: actions, verb: "Move",
+                destination.path, box: box, actions: actions, verb: "Move",
                 refusal: { Self.alreadyThere(paths, in: $0) ?? Self.insideItself(paths, folder: $0) },
                 // A file's edits not saved in a Viewer view among them are asked about once the folder is chosen,
                 // before a folder typed there is made.
@@ -224,7 +376,7 @@ extension MainWindowController {
         box.onSubmit = { [weak self, weak box] destination in
             guard let self, let box else { return }
             self.submitChosenFolder(
-                destination, box: box, actions: actions, verb: "Extract",
+                destination.path, box: box, actions: actions, verb: "Extract",
                 start: { folder in await actions.extract(paths, into: folder, reportsRefusals: false) })
         }
     }

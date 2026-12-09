@@ -550,7 +550,7 @@ import Testing
         _ = press(Kit.letter("k", .command, window: window), in: controller)
         window.makeFirstResponder(nil)
         #expect(!button.isListening && view.searchField.text == "⌘K" && view.searchField.input.isEditable)
-        #expect(texts("settings.shortcuts.label", in: view) == ["Go to Folder"])
+        #expect(texts("settings.shortcuts.label", in: view) == ["Go To"])
         view.setQuery("trash")
         #expect(view.model.keyQuery == nil)
         #expect(texts("settings.shortcuts.label", in: view).contains("Move to Trash"))
