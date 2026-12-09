@@ -305,8 +305,8 @@ function releaseDays(): Map<string, string> {
   return days;
 }
 
-/// The two latest releases are shown whole; earlier ones are folded under their version and day, opened by a click or a
-/// link to them.
+/// The two latest releases are shown whole, and the first of the latest series (3.0.0), whose notes say everything that
+/// series does; earlier ones are folded under their version and day, opened by a click or a link to them.
 const releasesShownWhole = 2;
 
 /// docs/releases, one file of notes a release, as the site's What's New page, newest first: the text GitHub's release
@@ -346,7 +346,7 @@ function whatsNewPage(): Page {
       // site's own, and checked as every page's pictures are.
       .replaceAll(`src="${siteURL}img/`, 'src="img/');
     const heading = `<h3 id="${id}">${releaseName(version.split(".")[0])} ${version} <span class="release-day">${when}</span></h3>`;
-    return index < releasesShownWhole
+    return index < releasesShownWhole || version === `${versions[0].split(".")[0]}.0.0`
       ? `<section class="release">${heading}${notes}</section>`
       : `<details class="release"><summary>${heading}</summary>${notes}</details>`;
   };
