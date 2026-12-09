@@ -2821,6 +2821,19 @@ extension ExplorerWindowlessTests {
             window.layoutIfNeeded()
             #expect(abs(pdf.scaleFactor - opened) < 0.005)
 
+            // Preset zoom toggles (25%, 50%, 100% / ⌃Z, 200%) work on PDFs too and toggle back to Fit Width.
+            for (command, scale) in [
+                (ShortcutCommandID.viewerZoom25, CGFloat(0.25)),
+                (.viewerZoom50, 0.5),
+                (.viewerZoomActual, 1),
+                (.viewerZoom200, 2),
+            ] {
+                #expect(viewer.runBarCommand(command), "\(command) to \(scale)")
+                #expect(abs(pdf.scaleFactor - scale) < 0.005 && !pdf.fitsWidth, "\(command) scale \(pdf.scaleFactor)")
+                #expect(viewer.runBarCommand(command), "\(command) back to fit")
+                #expect(pdf.fitsWidth, "\(command) fit width")
+            }
+
             func send(_ characters: String, _ ignoring: String, _ keyCode: UInt16, _ flags: NSEvent.ModifierFlags = [])
                 throws
             {
@@ -3073,7 +3086,7 @@ extension ExplorerWindowlessTests {
             #expect(picture.fits && picture.scale > 1)
             tab.stepFile(by: -1)
             #expect(await waitUntil { viewer.imageView.pixelSize.width == 4000 })
-            #expect(picture.fits && picture.scale < 1)
+            #expect(picture.fit == .opening && picture.isAtFit && picture.scale < 1)
 
             // Space with the keyboard in the picture is the picture's, not Quick Look's.
             var quickLooked: [String] = []
@@ -3133,7 +3146,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.zoomToFit)
             tab.stepFile(by: -1)
             #expect(await waitUntil { picture.pixelSize.width == 2000 && picture.image != nil })
-            #expect(picture.fits)
+            #expect(picture.fit == .opening && picture.isAtFit)
         }
 
         /// `seconds` of a quiet tone as a WAV: 8 kHz, one channel, 16 bits.

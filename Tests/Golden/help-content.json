@@ -198,7 +198,7 @@
           {
             "group": "photos",
             "shortcut": "Ctrl+Z",
-            "description": "Show the picture in the viewer at 100%, or fit it again"
+            "description": "Show the picture, PDF or document in the viewer at 100%, or fit it again"
           },
           {
             "group": "photos",
@@ -1702,7 +1702,7 @@
           {
             "group": "photos",
             "shortcut": "Ctrl+Z",
-            "description": "Show the picture in the viewer at 100%, or fit it again"
+            "description": "Show the picture, PDF or document in the viewer at 100%, or fit it again"
           },
           {
             "group": "photos",

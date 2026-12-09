@@ -345,6 +345,14 @@ final class ViewerImageView: NSScrollView {
     var canZoomOut: Bool { image != nil && scale > Self.scales.lowerBound + 0.001 }
     var isActualSize: Bool { abs(scale - 1) < 0.001 }
     var fits: Bool { fit == .fit && abs(scale - fitScale) < 0.001 }
+    /// Whether the picture is fitted to the pane now (as it opened or via Fit to Pane).
+    var isAtFit: Bool { fit != .none && abs(scale - fitScale) < 0.001 }
+
+    /// Whether a preset zoom toggle to `target` would change what shows: disabled only when already at `target` and
+    /// fitted to the pane.
+    func canToggleZoom(to target: CGFloat) -> Bool {
+        image != nil && !(abs(scale - target) < 0.001 && isAtFit)
+    }
 
     /// Whether the picture is larger than the pane at its scale, so it moves.
     var isLargerThanPane: Bool {
@@ -517,21 +525,35 @@ final class ViewerImageView: NSScrollView {
         onChange()
     }
 
-    /// Zoom to 100% or to Fit: 100% at `point` (in the picture's points) or, with none, at the place last zoomed to,
-    /// chosen as the zoom to come back to; at 100% already, the picture fits the pane again.
-    func actualSizeToggle(at point: NSPoint? = nil) {
+    /// Zoom to 25%, 50%, 100% or 200%, or back to Fit: at `target` already, the picture fits the pane again; otherwise
+    /// zooms to `target` (at `point`, around the current viewport center when already zoomed in past fit, or at the
+    /// place last zoomed to when fitted) and records it as the zoom last chosen when above fit.
+    func presetToggle(to target: CGFloat, at point: NSPoint? = nil) {
         guard image != nil else { return }
-        byUser { toggleActualSize(at: point) }
+        byUser { togglePreset(to: target, at: point) }
     }
 
-    private func toggleActualSize(at point: NSPoint?) {
-        if isActualSize {
+    private func togglePreset(to target: CGFloat, at point: NSPoint?) {
+        if abs(scale - target) < 0.001 {
             fitToPane()
             return
         }
-        zoom(to: 1, at: point)
+        if let point {
+            zoom(to: target, at: point)
+        } else if fit == .none, magnification > fitScale + 0.001 {
+            fit = .none
+            set(target)
+        } else {
+            zoom(to: target, at: nil)
+        }
         zoomChosen()
         onChange()
+    }
+
+    /// Zoom to 100% or to Fit: 100% at `point` (in the picture's points) or, with none, as `presetToggle(to: 1)` zooms;
+    /// at 100% already, the picture fits the pane again.
+    func actualSizeToggle(at point: NSPoint? = nil) {
+        presetToggle(to: 1, at: point)
     }
 
     // MARK: Held

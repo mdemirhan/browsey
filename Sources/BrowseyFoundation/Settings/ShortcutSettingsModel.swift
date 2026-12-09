@@ -164,15 +164,12 @@ public enum ShortcutSettingsText {
         let keys = ShortcutLabels.format(shortcut)
         switch refusal {
         case .needsCommandOrControl:
-            // A tag key takes ⌥ as well: nothing types ⌥ and a letter into the list.
-            let tagKey = ShortcutCommands.definition(id).optionIsEnough
-            let add = tagKey ? "Add ⌥, ⌃ or ⌘" : "Add ⌘ or ⌃"
             let keeping = ShortcutCommands.commandsKeeping(shortcut)
             if !keeping.isEmpty {
                 return "Only \(keeping.map(label).joined(separator: " or ")) can have \(keys) on its own. "
-                    + "\(add) to use it for \(label(id))."
+                    + "Add ⌘, ⌃ or ⌥ to use it for \(label(id))."
             }
-            return "Typing \(keys) in the list filters it. \(add) to use it as \(tagKey ? "a tag key" : "a shortcut")."
+            return "Typing \(keys) in the list filters it. Add ⌘, ⌃ or ⌥ to use it as a shortcut."
         case .needsModifier where ShortcutCommands.definition(id).group == .viewer:
             return "The viewer moves within a file with \(keys). Add ⌘, ⌃ or ⌥ to use it as a shortcut."
         case .needsModifier: return "The list already uses \(keys). Add ⌘, ⌃ or ⌥ to use it as a shortcut."

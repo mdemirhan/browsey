@@ -904,7 +904,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         // A document opens at its page's width, as a PDF does, or at the zoom the one before it was given.
         switch keptZoom[.document] {
-        case nil, .fit:
+        case nil:
             documentFitsWidth = true
             if let fit = quickLook.fitZoom { _ = quickLook.setZoom(fit) }
         case .scale(let scale):
@@ -1052,13 +1052,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return true
     }
 
-    /// Zoom to 25%, 50% and 200%, with the scale each shows.
+    /// Zoom to 25%, 50%, 100% and 200% or to Fit, with the scale each toggles.
     static let zoomPresets: [(command: ShortcutCommandID, scale: CGFloat)] = [
-        (.viewerZoom25, 0.25), (.viewerZoom50, 0.5), (.viewerZoom200, 2),
+        (.viewerZoom25, 0.25), (.viewerZoom50, 0.5), (.viewerZoomActual, 1), (.viewerZoom200, 2),
     ]
 
-    /// Zoom to 25%, 50% and 200% for the ⋯ menu, each dimmed where it wouldn't change what shows; nil for a file that
-    /// doesn't zoom so (text, a movie).
+    /// Zoom to 25%, 50%, 100% and 200% or to Fit for the ⋯ menu, each dimmed where it wouldn't change what shows; nil
+    /// for a file that doesn't zoom so (text, a movie).
     var zoomPresetsShown: [ShortcutCommandID: Bool]? {
         // Several shown with no picture among them zoom nothing.
         if pictures.showsSeveral, !pictures.picturesAmongSeveral { return nil }
@@ -1069,21 +1069,29 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// Whether Zoom to 25%, 50% or 200% would change what shows: a picture, a PDF or Quick Look's document not at
-    /// `scale`; with several shown, the picture Z zooms. Quick Look's document zooms from 50%.
+    /// Whether toggling between `scale` and fit would change what shows: disabled only when the view is already at
+    /// `scale` and fitted (or out of Quick Look's 50%–500% range). With several shown, acts on the picture Z zooms.
     func canZoom(to scale: CGFloat) -> Bool {
         if pictures.showsSeveral { return pictures.canZoomSeveral(to: scale) }
         return switch shownBody {
-        case .pdf where pdfView.document != nil: abs(pdfView.scaleFactor - scale) > 0.005
-        case .image where zoomedPicture.image != nil: abs(zoomedPicture.scale - scale) > 0.001
+        case .pdf where pdfView.document != nil:
+            !(abs(pdfView.scaleFactor - scale) <= 0.005 && pdfView.fitsWidth)
+        case .image where zoomedPicture.image != nil:
+            zoomedPicture.canToggleZoom(to: scale)
         case .quickLook:
-            QuickLookHost.zooms.contains(scale) && (quickLook.zoom.map { abs($0 - scale) > 0.001 } ?? false)
+            QuickLookHost.zooms.contains(scale)
+                && quickLook.zoom.flatMap { zoom in
+                    quickLook.fitZoom.map { fit in
+                        !(abs(zoom - scale) <= 0.001 && (documentFitsWidth || abs(zoom - fit) <= 0.001))
+                    }
+                } ?? false
         default: false
         }
     }
 
-    /// Zoom to 25%, 50% or 200%: what shows at `scale` of 100%; false where it doesn't zoom so, or is at it already.
-    /// With several shown, the picture Z zooms, the others following it with Sync Pictures on.
+    /// Zoom to 25%, 50%, 100% or 200%, or back to Fit: toggles what shows between `scale` and fit; false where it
+    /// doesn't zoom so, or is already both at `scale` and fitted. With several shown, the picture Z zooms, the others
+    /// following it with Sync Pictures on.
     @discardableResult
     func zoom(to scale: CGFloat) -> Bool {
         guard canZoom(to: scale) else { return false }
@@ -1093,18 +1101,33 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             return true
         }
         switch shownBody {
-        case .pdf: pdfView.zoom(to: scale)
-        case .image: zoomedPicture.zoom(to: scale)
+        case .pdf:
+            if abs(pdfView.scaleFactor - scale) <= 0.005 {
+                pdfView.fitWidth()
+            } else {
+                pdfView.zoom(to: scale)
+            }
+        case .image:
+            zoomedPicture.presetToggle(to: scale)
+        case .quickLook:
+            guard let current = quickLook.zoom, let fit = quickLook.fitZoom else { return false }
+            if abs(current - scale) <= 0.001 {
+                documentFitsWidth = true
+                _ = quickLook.setZoom(fit)
+            } else {
+                documentFitsWidth = false
+                _ = quickLook.setZoom(scale)
+            }
         default:
-            documentFitsWidth = false
-            _ = quickLook.setZoom(scale)
+            return false
         }
         zoomChanged()
         return true
     }
 
-    /// The zoom or the page changed: it is kept for the next file of the kind, and the bar and the menus say so. A zoom
-    /// of several shown is theirs, not kept for the next picture shown alone.
+    /// The zoom or the page changed: a chosen scale is kept for the next file of the kind, while Fit clears it so the
+    /// next file opens as its kind opens (pictures never carry an enlarged fit to the next picture). A zoom of several
+    /// shown is theirs, not kept for the next picture shown alone.
     private func zoomChanged() {
         if pictures.showsSeveral { return refreshChrome() }
         switch shownBody {
@@ -1112,8 +1135,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             keptZoom[.pdf] = pdfView.keptZoom
         case .image where imageView.image != nil:
             switch imageView.fit {
-            case .opening: keptZoom[.picture] = nil
-            case .fit: keptZoom[.picture] = .fit
+            case .opening, .fit: keptZoom[.picture] = nil
             case .none: keptZoom[.picture] = .scale(imageView.scale)
             }
         case .quickLook:
@@ -1649,14 +1671,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     /// next one (a picture fitted or as it opened keeps nothing, and the next opens at its middle).
     private func keepMiddleOfPicture() {
         guard shownBody == .image, imageView.image != nil else { return }
+        if !pictures.showsSeveral {
+            keptZoom[.picture] = imageView.fit == .none ? .scale(imageView.scale) : nil
+        }
         keptMiddle = imageView.fit == .none ? imageView.rotation.upright(imageView.place.middle) : nil
     }
 
-    /// The zoom the next picture opens at: the one the picture before was given, or as a picture opens.
+    /// The zoom the next picture opens at: the scale the picture before was given, or as a picture opens.
     private var pictureZoom: (ViewerImageView.Fit, CGFloat) {
         switch keptZoom[.picture] {
         case nil: (.opening, 1)
-        case .fit: (.fit, 1)
         case .scale(let scale): (.none, scale)
         }
     }
@@ -2616,7 +2640,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
 
     /// The commands of the picture's tools, taken while the viewer has the keyboard.
     static let pictureCommands: Set<ShortcutCommandID> = [
-        .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
+        .viewerZoom, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
         .viewerUseSavedEdits, .viewerAutoAdjust, .viewerHistogram,
         .viewerExposureWarnings,
         .viewerFocusPeaking, .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerInfo, .viewerZoomTool,
@@ -2634,14 +2658,14 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         .viewerExtendSelectionRight, .viewerExtendSelectionLeft,
     ]
 
-    /// What the viewer's bar does with a click, and Esc, which keys can be given in Settings → Shortcuts (none has one
-    /// to begin with); the filmstrip's side, which no menu bar item has, so a key given it is taken here while the
-    /// viewer has the keyboard, before the view with it keeps the key; and what else the ⋯ and Picture menus do, for
-    /// the command palette (Source or Preview, Revert to Saved, the text's look, how RAW files show).
+    /// What the viewer's bar does with a click, Esc, the preset zoom toggles (25%, 50%, 100%, 200%), the filmstrip's
+    /// side, and what else the ⋯ and Picture menus do, for the command palette (Source or Preview, Revert to Saved,
+    /// the text's look, how RAW files show).
     static let barCommands: Set<ShortcutCommandID> = [
         .firstViewerFile, .lastViewerFile, .closeViewer, .viewerEditing, .viewerFollow, .viewerZoom25, .viewerZoom50,
-        .viewerZoom200, .filmstripAtBottom, .filmstripOnRight, .viewerPreview, .viewerRevert, .viewerNextAfterTagKey,
-        .viewerWrapLines, .viewerLineNumbers, .viewerRawEmbeddedThenRaw, .viewerRawEmbeddedOnly, .viewerRawOnly,
+        .viewerZoomActual, .viewerZoom200, .filmstripAtBottom, .filmstripOnRight, .viewerPreview, .viewerRevert,
+        .viewerNextAfterTagKey, .viewerWrapLines, .viewerLineNumbers, .viewerRawEmbeddedThenRaw,
+        .viewerRawEmbeddedOnly, .viewerRawOnly,
     ]
 
     /// Whether one of `barCommands` would act now: First Item and Last Item, Read or Edit for
@@ -2652,7 +2676,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .firstViewerFile, .lastViewerFile: true
         case .viewerEditing: canEdit || isEditing
         case .viewerFollow: canFollow()
-        case .viewerZoom25, .viewerZoom50, .viewerZoom200: canZoom(to: Self.presetScale(command))
+        case .viewerZoom25, .viewerZoom50, .viewerZoomActual, .viewerZoom200: canZoom(to: Self.presetScale(command))
         case .filmstripAtBottom, .filmstripOnRight: true
         // As the ⋯ menu shows them: Source or Preview for a text with a Preview, in Read; Revert with edits; the
         // text's look for text; how RAW files show and the tag keys' step whatever shows.
@@ -2664,7 +2688,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
     }
 
-    /// The scale of Zoom to 25%, 50% or 200%.
+    /// The scale of Zoom to 25%, 50%, 100% or 200% or to Fit.
     private static func presetScale(_ command: ShortcutCommandID) -> CGFloat {
         zoomPresets.first { $0.command == command }?.scale ?? 1
     }
@@ -2680,7 +2704,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         case .lastViewerFile: onStepToEnd(true)
         case .viewerEditing: perform(.editing(!isEditing))
         case .viewerFollow: perform(.follow(!follows))
-        case .viewerZoom25, .viewerZoom50, .viewerZoom200: zoom(to: Self.presetScale(command))
+        case .viewerZoom25, .viewerZoom50, .viewerZoomActual, .viewerZoom200: zoom(to: Self.presetScale(command))
         case .filmstripAtBottom: onFilmstripSide(.bottom)
         case .filmstripOnRight: onFilmstripSide(.right)
         case .viewerPreview: perform(.preview(!showsPreview))

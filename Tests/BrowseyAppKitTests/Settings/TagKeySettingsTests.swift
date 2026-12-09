@@ -103,7 +103,7 @@ import Testing
         _ = place.record(Kit.letter("g", window: controller.window))
         #expect(
             texts("settings.shortcuts.note", in: view)
-                == ["Typing G in the list filters it. Add ⌥, ⌃ or ⌘ to use it as a tag key."])
+                == ["Typing G in the list filters it. Add ⌘, ⌃ or ⌥ to use it as a shortcut."])
         #expect(place.isRecording)
         _ = place.record(Kit.letter("g", .option, window: controller.window))
         #expect(try #require(view.slotView(ShortcutSlot(id: .tagKey2, index: 0))).stringValue == "⌥G")

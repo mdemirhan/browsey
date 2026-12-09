@@ -805,12 +805,12 @@ final class ViewerPictures {
             if command == .viewerRawPreview { return severalPictures.contains { $0.drawn != nil && $0.switchesRaw } }
             // With Sync Pictures off the keys act on the lead alone: on a lead that isn't a picture, none of them.
             return [
-                .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
+                .viewerZoom, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
                 .viewerRotateRight, .viewerRotateLeft,
             ].contains(command) && (syncs ? showsPicture : leadSlot?.drawn != nil)
         }
         return switch command {
-        case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
+        case .viewerZoom, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
             .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerFocusPoint, .viewerScores,
             .viewerInfo,
             .viewerNavigator, .viewerRotateRight, .viewerRotateLeft:
@@ -1020,7 +1020,6 @@ final class ViewerPictures {
             } else {
                 zoomTarget?.imageView.zoomToggle()
             }
-        case .viewerZoomActual: actualSizeAtLastPlace()
         case .viewerZoomToFace: zoomToFace(by: 1)
         case .viewerZoomToPreviousFace: zoomToFace(by: -1)
         case .viewerZoomToFocusPoint: zoomToSpot(.focus, by: 1)
@@ -1567,23 +1566,17 @@ final class ViewerPictures {
         for tile in tilesShown where changed.contains(DiskPath(tile.path)) { tile.fileChanged() }
     }
 
-    /// Whether Zoom to 25%, 50% or 200% would change the picture Z zooms among those shown together.
+    /// Whether Zoom to 25%, 50%, 100% or 200% or to Fit would change the picture Z zooms among those shown together.
     func canZoomSeveral(to scale: CGFloat) -> Bool {
         guard showsSeveral, let slot = zoomTarget, slot.drawn != nil else { return false }
-        return abs(slot.imageView.scale - scale) > 0.001
+        return slot.imageView.canToggleZoom(to: scale)
     }
 
-    /// Zoom to 25%, 50% or 200% with several shown (the owner, 2026-12-04): the lead at `scale`, from the middle of what
-    /// shows, the others following it with Sync Pictures on; a zoom chosen, as in the picture shown alone.
+    /// Zoom to 25%, 50%, 100% or 200% or to Fit with several shown: the lead toggles between `scale` and fit, the
+    /// others following it with Sync Pictures on.
     func zoomSeveral(to scale: CGFloat) {
         guard canZoomSeveral(to: scale), let slot = zoomTarget else { return }
-        slot.imageView.zoom(to: scale)
-    }
-
-    /// Zoom to 100% or to Fit (⌃Z): the picture Z zooms, at the place last zoomed to in the pane; the others follow it
-    /// with Sync Pictures on.
-    func actualSizeAtLastPlace() {
-        zoomTarget?.imageView.actualSizeToggle()
+        slot.imageView.presetToggle(to: scale)
     }
 }
 

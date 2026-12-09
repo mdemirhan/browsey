@@ -15,9 +15,6 @@ public struct ShortcutCommandDefinition: Sendable, Equatable {
     /// Keys no command could be given that this one can, beyond its defaults: Space for Quick Look, which Open in
     /// Viewer has by default.
     public var alsoAllowed: [String]
-    /// ⌥ with a letter, a digit or punctuation is enough of a key for it, where every other command needs ⌘ or ⌃: the
-    /// tag keys, as nothing types ⌥ and a letter into the list.
-    public var optionIsEnough: Bool
     /// Never given a key: a choice made once and left (a column, the captions, an option of the folder tree). Settings →
     /// Shortcuts doesn't list it and a key saved for it is dropped; the menus and the command palette have it as any
     /// other command.
@@ -25,7 +22,7 @@ public struct ShortcutCommandDefinition: Sendable, Equatable {
 
     init(
         id: ShortcutCommandID, label: String, group: ShortcutGroup, defaults: [String], menuPath: String? = nil,
-        fixed: Bool = false, alsoAllowed: [String] = [], optionIsEnough: Bool = false, keyless: Bool = false
+        fixed: Bool = false, alsoAllowed: [String] = [], keyless: Bool = false
     ) {
         self.id = id
         self.label = label
@@ -34,7 +31,6 @@ public struct ShortcutCommandDefinition: Sendable, Equatable {
         self.menuPath = menuPath
         self.fixed = fixed
         self.alsoAllowed = alsoAllowed
-        self.optionIsEnough = optionIsEnough
         self.keyless = keyless
     }
 
@@ -148,9 +144,9 @@ public enum ShortcutCommands {
         key.utf16.count == 1 || key == "Plus" || key == "Space"
     }
 
-    /// Why a key can not be given to any command, or nil when it can. `optionIsEnough`: for a command that takes ⌥ and
-    /// a typing key (`ShortcutCommandDefinition.optionIsEnough`).
-    public static func refusal(for shortcut: String, optionIsEnough: Bool = false) -> Refusal? {
+    /// Why a key can not be given to any command, or nil when it can. Typing keys and motion keys outside the Viewer
+    /// require ⌘, ⌃ or ⌥.
+    public static func refusal(for shortcut: String) -> Refusal? {
         guard let parsed = Shortcuts.parse(shortcut) else { return .needsCommandOrControl }
         if let fixed = fixedCommandByShortcut[shortcut] {
             return .fixedCommand(fixed)
@@ -161,7 +157,7 @@ public enum ShortcutCommands {
         if macOSShortcuts.contains(shortcut) {
             return .macOS
         }
-        if isTypingKey(parsed.key), !parsed.cmd, !parsed.ctrl, !(optionIsEnough && parsed.option) {
+        if isTypingKey(parsed.key), !parsed.cmd, !parsed.ctrl, !parsed.option {
             return .needsCommandOrControl
         }
         if Shortcuts.motionKeys.contains(parsed.key), !parsed.cmd, !parsed.ctrl, !parsed.option {
@@ -173,10 +169,9 @@ public enum ShortcutCommands {
     /// Why a key can not be given to a command of `group`, or nil when it can. The viewer's commands may also have a
     /// letter, a digit or a punctuation mark on its own, with Shift or not, and ← and →: the viewer never filters, and
     /// those keys are its own only while it has the keyboard (`isViewerOnlyKey`).
-    public static func refusal(for shortcut: String, in group: ShortcutGroup, optionIsEnough: Bool = false) -> Refusal?
-    {
+    public static func refusal(for shortcut: String, in group: ShortcutGroup) -> Refusal? {
         if group == .viewer, isViewerOnlyKey(shortcut) { return nil }
-        return refusal(for: shortcut, optionIsEnough: optionIsEnough)
+        return refusal(for: shortcut)
     }
 
     /// A key only the viewer's commands may have: one the list types or moves with, but for Space, which moves within
@@ -195,7 +190,7 @@ public enum ShortcutCommands {
 
     /// A command keeps a key of its own that could not be given out today (Space for Open in Viewer or Quick Look).
     private static func isAllowed(_ command: ShortcutCommandDefinition, _ shortcut: String) -> Bool {
-        if refusal(for: shortcut, in: command.group, optionIsEnough: command.optionIsEnough) == nil {
+        if refusal(for: shortcut, in: command.group) == nil {
             return true
         }
         return has(normalizeAll(command.ownKeys), shortcut)
@@ -337,7 +332,7 @@ public enum ShortcutCommands {
         if has(bindings[id] ?? [], shortcut) {
             return .unchanged
         }
-        if let refusal = refusal(for: shortcut, in: command.group, optionIsEnough: command.optionIsEnough),
+        if let refusal = refusal(for: shortcut, in: command.group),
             !has(normalizeAll(command.ownKeys), shortcut)
         {
             return .refused(refusal)

@@ -587,24 +587,17 @@ extension ShortcutCommands {
             menuPath: "File > Add to Favorites"),
         ShortcutCommandDefinition(
             id: .editTags, label: "Tags\u{2026}", group: .tags, defaults: [], menuPath: "File > Tags\u{2026}"),
-        // ⌥0 beside the tag keys' ⌥1 to ⌥5, which it undoes; ⌥ with a letter or a digit is enough, as for them.
+        // ⌥0 beside the tag keys' ⌥1 to ⌥5, which it undoes.
         ShortcutCommandDefinition(
             id: .removeAllTags, label: "Remove All Tags", group: .tags, defaults: ["Option+0"],
-            menuPath: "File > Remove All Tags",
-            optionIsEnough: true),
+            menuPath: "File > Remove All Tags"),
         // Five places for the user's own tags, each put on by its key (Settings → Shortcuts → Tags): Finder's first five
         // colors on ⌥1 to ⌥5 to begin with (`TagKeys.defaultColors`), so culling with them needs no visit to Settings.
-        // ⌥ with a letter or a digit is enough for them, as nothing types it into a list.
-        ShortcutCommandDefinition(
-            id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: ["Option+1"], optionIsEnough: true),
-        ShortcutCommandDefinition(
-            id: .tagKey2, label: "Tag Key 2", group: .tags, defaults: ["Option+2"], optionIsEnough: true),
-        ShortcutCommandDefinition(
-            id: .tagKey3, label: "Tag Key 3", group: .tags, defaults: ["Option+3"], optionIsEnough: true),
-        ShortcutCommandDefinition(
-            id: .tagKey4, label: "Tag Key 4", group: .tags, defaults: ["Option+4"], optionIsEnough: true),
-        ShortcutCommandDefinition(
-            id: .tagKey5, label: "Tag Key 5", group: .tags, defaults: ["Option+5"], optionIsEnough: true),
+        ShortcutCommandDefinition(id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: ["Option+1"]),
+        ShortcutCommandDefinition(id: .tagKey2, label: "Tag Key 2", group: .tags, defaults: ["Option+2"]),
+        ShortcutCommandDefinition(id: .tagKey3, label: "Tag Key 3", group: .tags, defaults: ["Option+3"]),
+        ShortcutCommandDefinition(id: .tagKey4, label: "Tag Key 4", group: .tags, defaults: ["Option+4"]),
+        ShortcutCommandDefinition(id: .tagKey5, label: "Tag Key 5", group: .tags, defaults: ["Option+5"]),
         ShortcutCommandDefinition(
             id: .focusFileSearch, label: "Find Files…", group: .search, defaults: ["Cmd+F"],
             menuPath: "Edit > Find Files…"),
@@ -909,10 +902,11 @@ extension ShortcutCommands {
             id: .viewerZoom, label: "Zoom to Fit or Last Zoom", group: .viewer, defaults: ["Z"]),
         ShortcutCommandDefinition(
             id: .viewerZoomActual, label: "Zoom to 100% or to Fit", group: .viewer, defaults: ["Ctrl+Z"]),
-        // Scales of their own, with no keys to begin with: 200% to look closer than 100%, 50% and 25% to see more.
-        ShortcutCommandDefinition(id: .viewerZoom25, label: "Zoom to 25%", group: .viewer, defaults: []),
-        ShortcutCommandDefinition(id: .viewerZoom50, label: "Zoom to 50%", group: .viewer, defaults: []),
-        ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200%", group: .viewer, defaults: []),
+        // Scales of their own, with no keys to begin with: 200% to look closer than 100%, 50% and 25% to see more,
+        // each toggling back to fit as ⌃Z does.
+        ShortcutCommandDefinition(id: .viewerZoom25, label: "Zoom to 25% or to Fit", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerZoom50, label: "Zoom to 50% or to Fit", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200% or to Fit", group: .viewer, defaults: []),
         // ⇧ beside Z, as ⇧S is beside S: no other app's key for it to follow.
         ShortcutCommandDefinition(
             id: .viewerZoomToFace, label: "Zoom to Next Face or Subject", group: .viewer,
@@ -952,10 +946,8 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerMakeSelect, label: "Make Select", group: .viewer, defaults: ["S"]),
         ShortcutCommandDefinition(
             id: .viewerSwapCompare, label: "Swap Select and Candidate", group: .viewer, defaults: ["Shift+S"]),
-        // L, the Z keys being the zoom's (the owner, 2026-12-04, replacing ⌥Z; 2026-12-05 for Sync Pictures); ⌥ and
-        // a letter may still be given it in Settings.
-        ShortcutCommandDefinition(
-            id: .viewerSyncPictures, label: "Sync Pictures", group: .viewer, defaults: ["L"], optionIsEnough: true),
+        // L, the Z keys being the zoom's (the owner, 2026-12-04, replacing ⌥Z; 2026-12-05 for Sync Pictures).
+        ShortcutCommandDefinition(id: .viewerSyncPictures, label: "Sync Pictures", group: .viewer, defaults: ["L"]),
         // ⇧ and an arrow extend the selection as they extend a list's (the owner, 2026-12-04): from the file shown, the
         // next comes in, and back toward it the last goes; the Viewer shows what is selected, together.
         ShortcutCommandDefinition(
@@ -968,19 +960,13 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerRotateLeft, label: "Rotate Left", group: .viewer, defaults: ["Shift+R"]),
         // Each tag key, and Remove All Tags, with a key of its own in the viewer: the slot's tag, chosen under Tags, and
         // a key that may be a letter on its own, as the viewer never filters. No key to begin with.
+        ShortcutCommandDefinition(id: .viewerTagKey1, label: "Tag Key 1 in Viewer", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerTagKey2, label: "Tag Key 2 in Viewer", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerTagKey3, label: "Tag Key 3 in Viewer", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerTagKey4, label: "Tag Key 4 in Viewer", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerTagKey5, label: "Tag Key 5 in Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(
-            id: .viewerTagKey1, label: "Tag Key 1 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(
-            id: .viewerTagKey2, label: "Tag Key 2 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(
-            id: .viewerTagKey3, label: "Tag Key 3 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(
-            id: .viewerTagKey4, label: "Tag Key 4 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(
-            id: .viewerTagKey5, label: "Tag Key 5 in Viewer", group: .viewer, defaults: [], optionIsEnough: true),
-        ShortcutCommandDefinition(
-            id: .viewerRemoveAllTags, label: "Remove All Tags in Viewer", group: .viewer, defaults: [],
-            optionIsEnough: true),
+            id: .viewerRemoveAllTags, label: "Remove All Tags in Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .undo, label: "Undo", group: .standard, defaults: ["Cmd+Z"], fixed: true),
         ShortcutCommandDefinition(id: .redo, label: "Redo", group: .standard, defaults: ["Cmd+Shift+Z"], fixed: true),
         ShortcutCommandDefinition(id: .cut, label: "Cut", group: .standard, defaults: ["Cmd+X"], fixed: true),

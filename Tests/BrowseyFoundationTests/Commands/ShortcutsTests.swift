@@ -205,13 +205,18 @@ struct ShortcutsTests {
 
     // MARK: Refused shortcuts
 
-    @Test func needsCommandOrControlOnAKeyThatTypes() {
-        for shortcut in ["D", "Shift+D", "Option+D", "7", "Space", "Shift+Space", "/"] {
+    @Test func needsCommandControlOrOptionOnAKeyThatTypes() {
+        for shortcut in ["D", "Shift+D", "7", "Space", "Shift+Space", "/"] {
             #expect(ShortcutCommands.refusal(for: shortcut) == .needsCommandOrControl, "\(shortcut)")
         }
-        for shortcut in ["Cmd+D", "Ctrl+D", "Ctrl+Option+7", "Cmd+Shift+Space"] {
+        for shortcut in ["Cmd+D", "Ctrl+D", "Option+D", "Option+Z", "Option+Space", "Ctrl+Option+7", "Cmd+Shift+Space"]
+        {
             #expect(ShortcutCommands.refusal(for: shortcut) == nil, "\(shortcut)")
         }
+        let none = ShortcutCommands.defaultBindings
+        #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Option+Z") == .ok)
+        #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Option+1") == .conflict(.tagKey1))
+        #expect(ShortcutCommands.checkAssignment(none, .newTab, "Option+Z") == .ok)
     }
 
     @Test func needsAModifierOnAKeyThatMovesAroundOrEditsTheList() {

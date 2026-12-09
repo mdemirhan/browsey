@@ -278,7 +278,7 @@ final class ViewerPDFView: PDFView {
 
     func apply(_ kept: KeptZoom?) {
         switch kept {
-        case nil, .fit: break
+        case nil: break
         case .scale(let scale):
             setScale(scale)
             toTop()
@@ -300,8 +300,7 @@ final class ViewerPDFView: PDFView {
     }
 }
 
-/// A zoom kept from one file to the next of its kind as the viewer steps through a folder: a fit, or a scale.
+/// A zoom scale kept from one file to the next of its kind as the viewer steps through a folder (nil means open fitted).
 enum KeptZoom: Equatable {
-    case fit
     case scale(CGFloat)
 }

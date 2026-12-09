@@ -1268,13 +1268,16 @@ extension HelpContent {
             group: .photos, .command(.viewerZoom),
             "Zoom the picture to the zoom last chosen or the area drawn, or fit it again"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerZoomActual), "Show the picture in the viewer at 100%, or fit it again"),
+            group: .photos, .command(.viewerZoomActual),
+            "Show the picture, PDF or document in the viewer at 100%, or fit it again"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerZoom25), "Show the picture or PDF in the viewer at 25%"),
+            group: .photos, .command(.viewerZoom25), "Show the picture or PDF in the viewer at 25%, or fit it again"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerZoom50), "Show the picture, PDF or document in the viewer at 50%"),
+            group: .photos, .command(.viewerZoom50),
+            "Show the picture, PDF or document in the viewer at 50%, or fit it again"),
         HelpShortcutItem(
-            group: .photos, .command(.viewerZoom200), "Show the picture, PDF or document in the viewer at 200%"),
+            group: .photos, .command(.viewerZoom200),
+            "Show the picture, PDF or document in the viewer at 200%, or fit it again"),
         HelpShortcutItem(
             group: .photos, .command(.viewerZoomToFace),
             "Zoom the picture to its next face’s eyes, or its next subject where it has none"),

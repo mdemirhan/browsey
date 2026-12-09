@@ -1104,7 +1104,7 @@ extension ExplorerWindowlessTests {
                     "", "Histogram", "Exposure Warnings", "Focus Peaking", "Info over Picture", "Navigator",
                     "Embedded JPEG", "Zoom Tool", "Select Area",
                 ] + liveText + [
-                    "Focus Point", "Zoom to Focus Point", "Scores", "Compare",
+                    "Focus Point", "Scores", "Compare",
                     "Make Select", "Swap Select and Candidate",
                     "Sync Pictures", "Extend Selection Right", "Extend Selection Left", "Rotate Right",
                     "Rotate Left", "RAW Files", "Embedded JPEG, Then RAW", "Embedded JPEG Only", "RAW Only",
@@ -1113,12 +1113,20 @@ extension ExplorerWindowlessTests {
             let pictureItems = titles()
             #expect(
                 pictureItems == [
-                    "", "Next Item", "Previous Item", "Zoom In", "Zoom Out", "Zoom to 25%", "Zoom to 50%",
-                    "Actual Size", "Zoom to 200%", "Zoom to Fit", "Zoom to Fit or Last Zoom", "Zoom to 100% or to Fit",
+                    "", "Next Item", "Previous Item", "Zoom In", "Zoom Out", "Actual Size", "Zoom to Fit",
+                    "Zoom to Fit or Last Zoom", "Zoom to 25% or to Fit", "Zoom to 50% or to Fit",
+                    "Zoom to 100% or to Fit", "Zoom to 200% or to Fit",
                     "Zoom to Next Face or Subject", "Zoom to Previous Face or Subject", "Zoom to Focus Point",
                     "Filmstrip", "Filmstrip at Bottom", "Filmstrip on Right", "Show Next File After a Tag Key",
                     "Toolbar", "Close Viewer",
                 ])
+            // Three zoom groups split by separators: after Zoom to Fit and after Zoom to 200% or to Fit.
+            let dotsMenu = try #require(
+                (identified("textViewer.menu", in: viewer.view).first as? NSPopUpButton)?.menu)
+            let fitIdx = try #require(dotsMenu.items.firstIndex { $0.title == "Zoom to Fit" })
+            #expect(dotsMenu.items[fitIdx + 1].isSeparatorItem)
+            let twoHundredIdx = try #require(dotsMenu.items.firstIndex { $0.title == "Zoom to 200% or to Fit" })
+            #expect(dotsMenu.items[twoHundredIdx + 1].isSeparatorItem)
             #expect(!pictureItems.contains { $0.hasPrefix("Set Keys") })
             #expect(!viewer.filmstrip.isHidden)
 
@@ -1244,17 +1252,25 @@ extension ExplorerWindowlessTests {
 
             #expect(viewer.runBarCommand(.viewerZoom200))
             #expect(abs(slot.imageView.scale - 2) < 0.001)
-            #expect(tab.paletteKeyCommandCanRun(.viewerZoom200) == false)
+            // Already at 200%: stays enabled and toggles back to Fit.
+            #expect(tab.paletteKeyCommandCanRun(.viewerZoom200) == true)
+            #expect(viewer.runBarCommand(.viewerZoom200))
+            #expect(slot.imageView.fits)
+
             #expect(tab.runPaletteKeyCommand(.viewerZoom50))
             #expect(abs(slot.imageView.scale - 0.5) < 0.001)
-            #expect(!viewer.runBarCommand(.viewerZoom50))
-            // ⋯'s item, the menu as made before the zooms.
-            let quarter = try #require(menuItem("Zoom to 25%", in: viewer))
+            #expect(viewer.runBarCommand(.viewerZoom50))
+            #expect(slot.imageView.fits)
+
+            // ⋯'s item toggles to 25% and back to Fit.
+            let quarter = try #require(menuItem("Zoom to 25% or to Fit", in: viewer))
             #expect(quarter.isEnabled)
             let menu = try #require(quarter.menu)
             menu.performActionForItem(at: menu.index(of: quarter))
             #expect(abs(slot.imageView.scale - 0.25) < 0.001)
-            #expect(tab.paletteKeyCommandCanRun(.viewerZoom25) == false)
+            #expect(tab.paletteKeyCommandCanRun(.viewerZoom25) == true)
+            #expect(viewer.runBarCommand(.viewerZoom25))
+            #expect(slot.imageView.fits)
 
             // The folder's items, the harness's own among them, folders too, as the viewer steps through them.
             let items = tab.viewerStrip(of: tab.activePane).items
@@ -1399,6 +1415,100 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == beforeLast }, "\(viewer.path ?? "")")
             #expect(await waitUntil { !FileManager.default.fileExists(atPath: last) && !tab.isWriteLocked })
             await harness.close()
+        }
+
+        // Preset zoom toggles (25%, 50%, 100%, 200%): from fitted they zoom to the last inspected place; while already
+        // zoomed in past fit (e.g., right after panning, before the 0.15 s settle delay), they zoom around the current
+        // viewport center instead of snapping back to an older place. A preset equal to a large picture's opening fit
+        // scale is disabled rather than being a no-op.
+        @Test func presetZoomPlacementAndOpeningFitDimming() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "big.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 4000, height: 3000, color: .blue, to: harness.folder.appending("big.jpg"))
+            }
+            let viewer = try open(real(harness, "big.jpg"), in: tab)
+            let image = viewer.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+            #expect(image.fit == .opening && image.isAtFit)
+
+            // Large picture opened at its fit scale: toggling to that exact scale would do nothing, so it is disabled.
+            let openedScale = image.scale
+            #expect(!image.canToggleZoom(to: openedScale))
+            #expect(image.canToggleZoom(to: 2))
+
+            // Establish a lastPlace in the upper-left corner and let it settle.
+            #expect(viewer.runBarCommand(.viewerZoomActual))
+            #expect(image.isActualSize)
+            image.move(middle: CGPoint(x: 0.2, y: 0.2))
+            #expect(
+                await waitUntil {
+                    guard let last = tab.activePane.viewerLastPlace else { return false }
+                    return abs(last.x - 0.2) < 0.05 && abs(last.y - 0.2) < 0.05
+                })
+
+            // Back to Fit, then 200% from Fit: zooms to lastPlace (upper-left), not the middle.
+            #expect(viewer.runBarCommand(.viewerZoomActual))
+            #expect(image.fits)
+            #expect(viewer.runBarCommand(.viewerZoom200))
+            #expect(abs(image.scale - 2) < 0.001)
+            #expect(image.place.middle.x < 0.35 && image.place.middle.y < 0.35, "\(image.place.middle)")
+
+            // Pan to the lower-right and immediately switch to 100% before the 0.15 s settle delay expires: stays
+            // centered on the lower-right instead of jumping back to the stale lastPlace.
+            image.move(middle: CGPoint(x: 0.8, y: 0.8))
+            #expect(viewer.runBarCommand(.viewerZoomActual))
+            #expect(image.isActualSize)
+            #expect(image.place.middle.x > 0.65 && image.place.middle.y > 0.65, "\(image.place.middle)")
+        }
+
+        // An Option + letter shortcut assigned to a Viewer command runs via synthesized key events in the Viewer,
+        // yields to Edit mode text input, and leaves File List typing unaffected.
+        @Test func optionLetterShortcutWorksInViewerAndYieldsToTextEditing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "note.txt") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .green, to: harness.folder.appending("a.jpg"))
+                try "hello".write(to: harness.folder.appending("note.txt"), atomically: true, encoding: .utf8)
+            }
+            tab.updatePreferences { $0.shortcutOverrides = ["viewerZoom50": ["Option+Z"]] }
+            let viewer = try open(real(harness, "a.jpg"), in: tab)
+            let image = viewer.imageView
+            #expect(await waitUntil { viewer.pictures.main.drawn != nil })
+            try #require(tab.window).layoutIfNeeded()
+
+            // Synthesized ⌥Z toggles 50% and back to Fit on the picture.
+            let optionZ = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.option], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "Ω",
+                    charactersIgnoringModifiers: "z", isARepeat: false, keyCode: 6))
+            #expect(tab.viewerPagesKey(optionZ))
+            #expect(abs(image.scale - 0.5) < 0.001)
+            #expect(tab.viewerPagesKey(optionZ))
+            #expect(image.fits)
+
+            // Switch to a text file in Edit mode: ⌥Z is yielded to the text view rather than taken by the viewer.
+            tab.activePane.content.select(paths: [real(harness, "note.txt")])
+            #expect(await waitUntil { viewer.isText })
+            #expect(viewer.runBarCommand(.viewerEditing))
+            #expect(await waitUntil { viewer.isEditing })
+            #expect(!tab.viewerPagesKey(optionZ))
+
+            // Close Viewer: plain typing in the list still filters normally.
+            #expect(viewer.runBarCommand(.closeViewer))
+            #expect(await waitUntil { tab.activePane.viewer == nil })
+            tab.focusPane(tab.activePane)
+            let plainA = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "a",
+                    charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0))
+            tab.window?.sendEvent(plainA)
+            #expect(tab.activePane.content.listFilter.isActive)
         }
     }
 }

@@ -424,8 +424,8 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
     the command palette lists them under Tags with the tag keys.
     The picker lists the tags Spotlight knows on this Mac and the seven colors, as Tags… lists them.
     Tags… and the filter bar's Tags show each tag's key on its row, and no line about Settings, as help text there made the menus large and odd.
-  - **A key needs ⌥, ⌃ or ⌘** (`ShortcutCommandDefinition.optionIsEnough`): a letter or a digit on its own is refused while recording, saying why, as typing it filters the list.
-    ⌥ and a letter is enough for a tag key, where every other command needs ⌘ or ⌃: nothing types ⌥ and a letter into the list, and only the viewer's ⌥← and ⌥→ had ⌥ without ⌘.
+  - **A key needs ⌥, ⌃ or ⌘**: a letter or a digit on its own is refused while recording, saying why, as typing it filters the list.
+    Every customizable command takes ⌥, ⌃ or ⌘ with a typing or motion key, matching [decisions.md](../decisions.md).
   - **Each tag key has a key of the viewer's too**: Tag Key 1 in Viewer to Tag Key 5 in Viewer, and Remove All Tags in Viewer, each a command of the table, so culling in the viewer can be a letter a picture.
     - **They are on their command's row under Tags, as a second line of keys**, as a tag key given only a viewer key, under another group, looked as if the app had none: "App" before the row's keys and "Viewer" before the viewer's, in the page's fixed columns of keys ([windows-and-panes.md](windows-and-panes.md), "Settings → Shortcuts has fixed columns");
       one ↺ restores both.

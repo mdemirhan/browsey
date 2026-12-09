@@ -359,7 +359,7 @@ extension SidebarViewController {
             holdTidy()
             return model.goToFilterSelection()
         case .space:
-            // ⇧Space types a space: no command can have it (Settings → Shortcuts wants ⌘ or ⌃ with a typing key).
+            // ⇧Space types a space: no command can have it (Settings → Shortcuts wants ⌘, ⌃ or ⌥ with a typing key).
             if flags == .shift {
                 holdTidy()
                 model.typeInFilter(" ")

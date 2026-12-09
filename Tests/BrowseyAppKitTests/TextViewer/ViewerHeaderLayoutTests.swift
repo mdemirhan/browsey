@@ -307,9 +307,12 @@ struct ViewerHeaderLayoutTests {
             (header.subviews.first { $0.accessibilityIdentifier() == "textViewer.menu" } as? NSPopUpButton)?.menu
                 === menu)
         #expect(button("zoomOut")?.isEnabled == true)
-        // A PDF or a document: View's Actual Size and Zoom to Fit, which Z and ⌃Z don't act on.
+        // A PDF or a document: ⌃Z acts on them too, falling back to ⌘0 / ⌘9 when ⌃Z has no key.
         var document = picture
         document.kind = .pdf
+        header.update(document)
+        #expect(button("zoomLevel")?.toolTip == "Zoom to Fit (⌃Z)")
+        document.keys.tools.removeValue(forKey: .viewerZoomActual)
         header.update(document)
         #expect(button("zoomLevel")?.toolTip == "Zoom to Fit (⌘9)")
         document.zoom = [.zoomIn, .zoomOut, .actualSize]

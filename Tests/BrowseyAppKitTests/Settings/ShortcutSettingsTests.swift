@@ -138,7 +138,7 @@ import Testing
         let place = try slot(.newFolder, 1, in: view)
         place.perform()
         press(Kit.letter("k", window: controller.window), in: controller)
-        #expect(notes(view) == ["Typing K in the list filters it. Add ⌘ or ⌃ to use it as a shortcut."])
+        #expect(notes(view) == ["Typing K in the list filters it. Add ⌘, ⌃ or ⌥ to use it as a shortcut."])
         #expect(place.isRecording)
         let note = try #require(view.row(.newFolder)?.noteText)
         // A key that can't be used is said in the danger colour.
@@ -152,10 +152,10 @@ import Testing
         // Space on its own is kept for the commands that may have it, and the note names those.
         #expect(
             notes(view) == [
-                "Only Quick Look or Open in Viewer can have Space on its own. Add ⌘ or ⌃ to use it for New Folder."
+                "Only Quick Look or Open in Viewer can have Space on its own. Add ⌘, ⌃ or ⌥ to use it for New Folder."
             ])
         press(Kit.key("?", code: 44, modifiers: .shift, window: controller.window), in: controller)
-        #expect(notes(view) == ["Typing ? in the list filters it. Add ⌘ or ⌃ to use it as a shortcut."])
+        #expect(notes(view) == ["Typing ? in the list filters it. Add ⌘, ⌃ or ⌥ to use it as a shortcut."])
         #expect(place.isRecording)
         // Open in Viewer has Space by default, its only key, and can have it back; Quick Look can be
         // given it, though no other command can have it.
@@ -238,7 +238,7 @@ import Testing
         let place = try slot(.trashSelection, 1, in: view)
         place.perform()
         press(Kit.letter("k", window: controller.window), in: controller)
-        #expect(notes(view) == ["Typing K in the list filters it. Add ⌘ or ⌃ to use it as a shortcut."])
+        #expect(notes(view) == ["Typing K in the list filters it. Add ⌘, ⌃ or ⌥ to use it as a shortcut."])
         #expect(press(Kit.letter("d", .command, window: controller.window), in: controller))
         #expect(notes(view) == ["⌘D is already used by Duplicate."])
         Kit.layout(controller)

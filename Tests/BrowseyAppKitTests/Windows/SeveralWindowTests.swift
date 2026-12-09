@@ -416,18 +416,25 @@ extension ExplorerWindowlessTests {
             let (tab, pictures) = try await folder(harness, count: 2, others: ["words.txt"])
             let words = real(harness, "words.txt")
             let viewer = try await show(pictures + [words], leading: words, in: tab)
-            for command in [ShortcutCommandID.viewerZoom, .viewerRotateRight, .viewerZoomActual] {
+            for command in [ShortcutCommandID.viewerZoom, .viewerRotateRight] {
                 #expect(viewer.pictureCommandApplies(command), "\(command) with Sync on")
+            }
+            for command in [ShortcutCommandID.viewerZoom25, .viewerZoom50, .viewerZoomActual, .viewerZoom200] {
+                #expect(viewer.barCommandApplies(command), "\(command) with Sync on")
             }
             try press("l", 37, in: tab)
             #expect(!viewer.settings.pictureTools.sync)
-            for command in [ShortcutCommandID.viewerZoom, .viewerRotateRight, .viewerZoomActual] {
+            for command in [ShortcutCommandID.viewerZoom, .viewerRotateRight] {
                 #expect(!viewer.pictureCommandApplies(command), "\(command) with Sync off, a text leading")
+            }
+            for command in [ShortcutCommandID.viewerZoom25, .viewerZoom50, .viewerZoomActual, .viewerZoom200] {
+                #expect(!viewer.barCommandApplies(command), "\(command) with Sync off, a text leading")
             }
             #expect(viewer.pictureCommandApplies(.viewerNavigator))
             try arrow(123, in: tab)
             #expect(await waitUntil { viewer.severalLead == pictures[1] })
             #expect(viewer.pictureCommandApplies(.viewerZoom))
+            #expect(viewer.barCommandApplies(.viewerZoomActual))
             try press("l", 37, in: tab)
         }
 

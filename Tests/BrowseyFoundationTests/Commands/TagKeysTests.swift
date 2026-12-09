@@ -16,19 +16,12 @@ struct TagKeysTests {
             #expect(definition.group == .tags)
             #expect(definition.defaults == ["Option+\(index + 1)"])
             #expect(definition.menuPath == nil)
-            #expect(definition.optionIsEnough)
             #expect(TagKeys.slot(of: command) == index)
         }
         #expect(TagKeys.slot(of: .editTags) == nil)
         for name in ["tagKey6", "tagKey7", "tagKey8", "tagKey9"] {
             #expect(ShortcutCommandID(rawValue: name) == nil)
         }
-        // Remove All Tags, beside them, takes ⌥ and a letter too, and so do the viewer's rows of them all, and Sync
-        // Pictures, as ⌥ turns it the other way for a gesture.
-        #expect(
-            ShortcutCommands.all.filter(\.optionIsEnough).map(\.id)
-                == [.removeAllTags] + TagKeys.slotCommands + [.viewerSyncPictures] + TagKeys.viewerCommands
-                + [.viewerRemoveAllTags])
         #expect(ShortcutGroup.tags.label == "Tags")
     }
 
@@ -128,46 +121,45 @@ struct TagKeysTests {
         #expect(plus.viewerCommand(pressed: "=") == nil)
     }
 
-    // ⌥ and a letter or a digit is enough of a key for a tag key, not for another command; a key on its own, or with ⇧
-    // alone, is refused for both, as typing filters the list.
+    // ⌥ and a letter or a digit is enough of a key for every command; a key on its own, or with ⇧ alone, is refused
+    // outside the viewer, as typing filters the list.
     @Test func aTagKeyTakesOptionWithALetterOrADigit() {
         let none = ShortcutCommands.defaultBindings
         for key in ["Option+G", "Option+7", "Option+Shift+P", "Option+;", "Ctrl+G", "Cmd+Option+J"] {
             #expect(ShortcutCommands.checkAssignment(none, .tagKey1, key) == .ok, "\(key)")
         }
-        #expect(ShortcutCommands.checkAssignment(none, .newTab, "Option+G") == .refused(.needsCommandOrControl))
+        #expect(ShortcutCommands.checkAssignment(none, .newTab, "Option+G") == .ok)
         for key in ["G", "1", "Shift+G", "Space"] {
             #expect(
                 ShortcutCommands.checkAssignment(none, .tagKey1, key) == .refused(.needsCommandOrControl), "\(key)")
         }
-        #expect(ShortcutCommands.refusal(for: "Option+G") == .needsCommandOrControl)
-        #expect(ShortcutCommands.refusal(for: "Option+G", optionIsEnough: true) == nil)
+        #expect(ShortcutCommands.refusal(for: "Option+G") == nil)
         // What macOS or the fixed commands keep stays refused.
         #expect(ShortcutCommands.checkAssignment(none, .tagKey1, "Cmd+Q") == .refused(.fixedCommand(.quit)))
         // A key another command has is a conflict, as for any command.
         #expect(ShortcutCommands.checkAssignment(none, .tagKey1, "Cmd+T") == .conflict(.newTab))
     }
 
-    // Saved, a tag key keeps its key; one ⌥ and a letter given to another command is dropped.
-    @Test func savedKeysAreKeptForTagKeysOnly() {
+    // Saved, ⌥ and a letter is kept for tag keys and for other commands alike.
+    @Test func savedOptionKeysAreKeptAcrossCommands() {
         let resolved = ShortcutCommands.resolve(["tagKey3": ["Option+P"], "goBack": ["Option+B"]])
         #expect(resolved.bindings[.tagKey3] == ["Option+P"])
         #expect(resolved.command(pressed: "Option+P") == .tagKey3)
-        #expect(resolved.bindings[.goBack] == [])
-        #expect(resolved.command(pressed: "Option+B") == nil)
+        #expect(resolved.bindings[.goBack] == ["Option+B"])
+        #expect(resolved.command(pressed: "Option+B") == .goBack)
     }
 
-    // Settings says why a plain letter is refused, and what a tag key takes.
+    // Settings says why a plain letter is refused, uniformly across commands.
     @Test func settingsSaysWhatATagKeyNeeds() {
         #expect(
             ShortcutSettingsText.refusal(.needsCommandOrControl, "G", for: .tagKey1)
-                == "Typing G in the list filters it. Add ⌥, ⌃ or ⌘ to use it as a tag key.")
+                == "Typing G in the list filters it. Add ⌘, ⌃ or ⌥ to use it as a shortcut.")
         #expect(
             ShortcutSettingsText.refusal(.needsCommandOrControl, "G", for: .newTab)
-                == "Typing G in the list filters it. Add ⌘ or ⌃ to use it as a shortcut.")
+                == "Typing G in the list filters it. Add ⌘, ⌃ or ⌥ to use it as a shortcut.")
         #expect(
             ShortcutSettingsText.refusal(.needsCommandOrControl, "Space", for: .tagKey2)
-                == "Only Quick Look or Open in Viewer can have Space on its own. Add ⌥, ⌃ or ⌘ to use it for Tag Key 2."
+                == "Only Quick Look or Open in Viewer can have Space on its own. Add ⌘, ⌃ or ⌥ to use it for Tag Key 2."
         )
         #expect(ShortcutSettingsText.groupNote(.tags) == ShortcutSettingsText.tagsGroupNote)
         #expect(ShortcutSettingsText.groupNote(.standard) == ShortcutSettingsText.standardGroupNote)

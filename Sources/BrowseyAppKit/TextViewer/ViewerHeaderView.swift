@@ -101,13 +101,14 @@ final class ViewerHeaderView: NSView {
         var rendering: Bool
     }
 
-    /// The picture's zooms, which ⋯ lists after the zoom's steps.
+    /// The picture's own zooms, which ⋯ lists with the toggle zooms and spot zooms.
     static let pictureZooms: [ShortcutCommandID] = [
-        .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
+        .viewerZoom, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
     ]
 
-    /// The Picture menu's tools, a group between separators each: how the picture is looked at, where it is in focus
-    /// and how it scores, Compare's moves and Sync Pictures, the selection's, the turn. RAW Files follows them.
+    /// The Picture menu's tools, a group between separators each: how the picture is looked at, the pointer tools,
+    /// where it is in focus and how it scores, Compare's moves and Sync Pictures, the selection's, the turn. RAW Files
+    /// follows them. Zoom commands live in ⋯ (except Zoom Tool, which stays here with the pointer tools).
     static let pictureMenuGroups: [[ShortcutCommandID]] = [
         [
             .viewerHistogram, .viewerExposureWarnings, .viewerFocusPeaking, .viewerInfo, .viewerNavigator,
@@ -115,7 +116,7 @@ final class ViewerHeaderView: NSView {
         ],
         // The pointer tools, one at a time.
         [.viewerZoomTool, .viewerSelectArea, .viewerLiveText],
-        [.viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores],
+        [.viewerFocusPoint, .viewerScores],
         [.viewerCompare, .viewerMakeSelect, .viewerSwapCompare, .viewerSyncPictures],
         [.viewerExtendSelectionRight, .viewerExtendSelectionLeft],
         [.viewerRotateRight, .viewerRotateLeft],
@@ -128,8 +129,7 @@ final class ViewerHeaderView: NSView {
     static let liveTextCommands: Set<ShortcutCommandID> = [.viewerLiveText]
     static let liveTextItems: Set<ViewerToolbarItem> = [.liveText]
 
-    /// Every picture tool the two menus and the bar list, each once, with its state and its key (`State.tools`): Zoom
-    /// to Focus Point is in both menus, with the picture's zooms in ⋯ and with the focus point in the Picture menu.
+    /// Every picture tool the two menus and the bar list, each once, with its state and its key (`State.tools`).
     static let menuTools: [ShortcutCommandID] = {
         var seen = Set<ShortcutCommandID>()
         return (pictureZooms + pictureMenuGroups.flatMap { $0 } + rawFilesCommands + [.viewerFilmstrip]).filter {
@@ -728,11 +728,11 @@ final class ViewerHeaderView: NSView {
         zoomOutButton.toolTip = Tooltips.format("Zoom Out", shortcutLabel: next.keys.zoom[.zoomOut])
         zoomInButton.toolTip = Tooltips.format("Zoom In", shortcutLabel: next.keys.zoom[.zoomIn])
         zoomLevelButton.title = next.zoomPercent.map { "\(FormatLocale.count($0))%" } ?? "Fit"
-        // The key that does what the click does: over a picture Zoom to 100% or to Fit (⌃Z), elsewhere Actual Size
-        // or Zoom to Fit (⌘0, ⌘9); not Z, which goes to the zoom last chosen.
+        // The key that does what the click does: Zoom to 100% or to Fit (⌃Z), falling back to Actual Size or Zoom to
+        // Fit (⌘0, ⌘9) where ⌃Z has no key; not Z, which goes to the zoom last chosen.
         let toActualSize = steps.contains(.actualSize)
         let viewKey = next.keys.zoom[toActualSize ? .actualSize : .fit]
-        let key = next.kind == .picture ? next.keys.tools[.viewerZoomActual] ?? viewKey : viewKey
+        let key = next.keys.tools[.viewerZoomActual] ?? viewKey
         zoomLevelButton.toolTip = Tooltips.format(
             toActualSize ? "Actual Size (100%)" : "Zoom to Fit", shortcutLabel: key)
         zoomLevelButton.setAccessibilityLabel("Zoom \(zoomLevelButton.title)")
@@ -824,8 +824,8 @@ final class ViewerHeaderView: NSView {
             }
             menu.addItem(language)
         }
-        // The zoom's steps for what zooms with the scales of their own among them, smallest first (the owner,
-        // 2026-12-04), then a picture's own zooms (several shown too), the faces among them.
+        // Three zoom groups separated by lines: one-way View zoom steps, toggle zooms (Last Zoom for pictures, then
+        // 25%, 50%, 100%, 200% or to Fit), and a picture's spot zooms (faces and focus point).
         if state.zoom != nil || state.zoomPresets != nil || state.pictureMenu { bar.separate() }
         func step(_ each: ViewerZoom) {
             guard let zoom = state.zoom else { return }
@@ -839,13 +839,21 @@ final class ViewerHeaderView: NSView {
         }
         step(.zoomIn)
         step(.zoomOut)
+        step(.actualSize)
+        step(.fit)
+        if state.pictureMenu || state.zoomPresets != nil { bar.separate() }
+        if state.pictureMenu { bar.add(.viewerZoom, in: state) }
         preset(.viewerZoom25)
         preset(.viewerZoom50)
-        step(.actualSize)
+        preset(.viewerZoomActual)
         preset(.viewerZoom200)
-        step(.fit)
         if state.pictureMenu {
-            for command in Self.pictureZooms { bar.add(command, in: state) }
+            bar.separate()
+            for command in [
+                ShortcutCommandID.viewerZoomToFace, .viewerZoomToPreviousFace, .viewerZoomToFocusPoint,
+            ] {
+                bar.add(command, in: state)
+            }
         }
         // What every file has.
         bar.separate()

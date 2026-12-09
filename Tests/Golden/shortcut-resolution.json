@@ -1301,7 +1301,7 @@
           {
             "shortcut": "Option+A",
             "normalized": "Option+A",
-            "refusal": {"reason": "needsCommandOrControl", "command": null},
+            "refusal": null,
             "macOS": false,
             "textEditing": false,
             "withoutShift": null,
@@ -3799,12 +3799,12 @@
         "events": []
       },
       "changes": {
-        "bindings": {"tagKey1": ["Option+G"], "newTab": []},
+        "bindings": {"tagKey1": ["Option+G"], "newTab": ["Option+H"]},
         "commandByShortcut": {
           "$remove": [["Cmd+T", "newTab"], ["Option+1", "tagKey1"]],
-          "$insert": [[null, ["Option+G", "tagKey1"]]]
+          "$insert": [[null, ["Option+H", "newTab"]], [["Option+H", "newTab"], ["Option+G", "tagKey1"]]]
         },
-        "sanitized": {"tagKey1": ["Option+G"], "newTab": []},
+        "sanitized": {"tagKey1": ["Option+G"], "newTab": ["Option+H"]},
         "assignments": [
           {
             "id": "tagKey2",
@@ -3814,9 +3814,9 @@
             "refusal": null,
             "command": null,
             "customized": false,
-            "assigned": {"tagKey1": ["Option+G"], "newTab": [], "tagKey2": ["Option+1"]},
-            "removed": {"tagKey1": ["Option+G"], "newTab": [], "tagKey2": []},
-            "reset": {"tagKey1": ["Option+G"], "newTab": []},
+            "assigned": {"tagKey1": ["Option+G"], "newTab": ["Option+H"], "tagKey2": ["Option+1"]},
+            "removed": {"tagKey1": ["Option+G"], "newTab": ["Option+H"], "tagKey2": []},
+            "reset": {"tagKey1": ["Option+G"], "newTab": ["Option+H"]},
             "takenFrom": [],
             "menuShortcut": null
           },
@@ -3828,9 +3828,9 @@
             "refusal": {"reason": "needsCommandOrControl", "command": null},
             "command": null,
             "customized": false,
-            "assigned": {"tagKey1": ["Option+G"], "newTab": [], "tagKey2": ["G"]},
-            "removed": {"tagKey1": ["Option+G"], "newTab": [], "tagKey2": []},
-            "reset": {"tagKey1": ["Option+G"], "newTab": []},
+            "assigned": {"tagKey1": ["Option+G"], "newTab": ["Option+H"], "tagKey2": ["G"]},
+            "removed": {"tagKey1": ["Option+G"], "newTab": ["Option+H"], "tagKey2": []},
+            "reset": {"tagKey1": ["Option+G"], "newTab": ["Option+H"]},
             "takenFrom": [],
             "menuShortcut": null
           },
@@ -3838,8 +3838,8 @@
             "id": "newTab",
             "shortcut": "Option+1",
             "slot": 0,
-            "status": "refused",
-            "refusal": {"reason": "needsCommandOrControl", "command": null},
+            "status": "ok",
+            "refusal": null,
             "command": null,
             "customized": true,
             "assigned": {"tagKey1": ["Option+G"], "newTab": ["Option+1"]},

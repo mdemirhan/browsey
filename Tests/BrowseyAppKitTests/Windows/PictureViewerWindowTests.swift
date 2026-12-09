@@ -260,7 +260,8 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.path == real(harness, "b.jpg") && picture.image != nil })
             #expect(picture.fit == .opening && picture.scale < 1)
 
-            // Z, Z, Z: fitted, enlarged, is how the next opens.
+            // Z, Z, Z: fitted on this picture, and the next picture opens as pictures open (shrunk to fit, never
+            // carrying an enlarged fit).
             try arrow(right: false, in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "a.jpg") && picture.image != nil })
             #expect(picture.isActualSize && picture.fit == .opening)
@@ -268,7 +269,130 @@ extension ExplorerWindowlessTests {
             #expect(picture.fits && picture.scale > 1)
             try arrow(right: true, in: tab)
             #expect(await waitUntil { viewer.path == real(harness, "b.jpg") && picture.image != nil })
-            #expect(picture.fits && picture.scale < 1)
+            #expect(picture.fit == .opening && picture.isAtFit && picture.scale < 1)
+        }
+
+        // The next picture gets what you chose: a number (carried at that percentage whatever its size), or Fit (the
+        // next picture opens as pictures open: large shrunk to fit, small at its real size, never enlarged).
+        @Test func nextPictureGetsChosenScaleOrOpensAsPicturesOpen() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "a_small2.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 3000, height: 2000, color: .blue, to: harness.folder.appending("a_large.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 300, height: 200, color: .green, to: harness.folder.appending("a_small1.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 300, height: 200, color: .red, to: harness.folder.appending("a_small2.jpg"))
+            }
+            let large = real(harness, "a_large.jpg")
+            let small1 = real(harness, "a_small1.jpg")
+            let small2 = real(harness, "a_small2.jpg")
+            let viewer = try open(large, in: tab)
+            let picture = viewer.imageView
+            #expect(await waitUntil { picture.image != nil })
+            try #require(tab.window).layoutIfNeeded()
+
+            // 1. Large photo, back to Fit by every route (⌘9, each preset's second press, ⌃Z, Z), then a small photo:
+            //    the small photo opens at its real size (100%, .opening), never enlarged.
+            let routes: [(String, () throws -> Void)] = [
+                (
+                    "Cmd+9",
+                    {
+                        #expect(viewer.zoom(.actualSize))
+                        #expect(viewer.zoom(.fit))
+                    }
+                ),
+                (
+                    "25%",
+                    {
+                        #expect(viewer.runBarCommand(.viewerZoom25))
+                        #expect(viewer.runBarCommand(.viewerZoom25))
+                    }
+                ),
+                (
+                    "50%",
+                    {
+                        #expect(viewer.runBarCommand(.viewerZoom50))
+                        #expect(viewer.runBarCommand(.viewerZoom50))
+                    }
+                ),
+                (
+                    "100% (Ctrl+Z)",
+                    {
+                        try press("z", 6, .control, in: tab)
+                        try press("z", 6, .control, in: tab)
+                    }
+                ),
+                (
+                    "200%",
+                    {
+                        #expect(viewer.runBarCommand(.viewerZoom200))
+                        #expect(viewer.runBarCommand(.viewerZoom200))
+                    }
+                ),
+                (
+                    "Z",
+                    {
+                        try press("z", 6, in: tab)
+                        try press("z", 6, in: tab)
+                    }
+                ),
+            ]
+            for (name, backToFit) in routes {
+                if viewer.path != large {
+                    try arrow(right: false, in: tab)
+                    #expect(await waitUntil { viewer.path == large && picture.image != nil })
+                }
+                try backToFit()
+                #expect(picture.fits, "\(name) returns large photo to fit")
+                try arrow(right: true, in: tab)
+                #expect(await waitUntil { viewer.path == small1 && picture.image != nil })
+                #expect(
+                    picture.isActualSize && picture.fit == .opening,
+                    "\(name): small photo opens at real size, got scale \(picture.scale) fit \(picture.fit)")
+            }
+
+            // 2. Small photo enlarged to fit, then another small photo: opens at its real size.
+            #expect(viewer.path == small1)
+            #expect(viewer.zoom(.fit))
+            #expect(picture.fits && picture.scale > 1)
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == small2 && picture.image != nil })
+            #expect(picture.isActualSize && picture.fit == .opening)
+
+            // 3. Small photo enlarged to a chosen number with ⌘+, then another small photo AND a large photo: both open
+            //    at that scale.
+            #expect(viewer.zoom(.zoomIn))
+            #expect(viewer.zoom(.zoomIn))
+            let chosen = picture.scale
+            #expect(chosen > 1.5 && picture.fit == .none)
+            try arrow(right: false, in: tab)
+            #expect(await waitUntil { viewer.path == small1 && picture.image != nil })
+            #expect(abs(picture.scale - chosen) < 0.001 && picture.fit == .none)
+            try arrow(right: false, in: tab)
+            #expect(await waitUntil { viewer.path == large && picture.image != nil })
+            #expect(abs(picture.scale - chosen) < 0.001 && picture.fit == .none)
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == small1 && picture.image != nil })
+            #expect(abs(picture.scale - chosen) < 0.001 && picture.fit == .none)
+
+            // Reset to opening on small1 via Fit -> step to small2 -> step back.
+            #expect(viewer.zoom(.fit))
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == small2 && picture.image != nil })
+            try arrow(right: false, in: tab)
+            #expect(await waitUntil { viewer.path == small1 && picture.image != nil })
+            #expect(picture.isActualSize && picture.fit == .opening)
+
+            // 4. Small photo, ⌃Z enlarges to fit, ⌃Z back to 100%, then a large photo: opens at 100% (chosen number).
+            try press("z", 6, .control, in: tab)
+            #expect(picture.fits && picture.scale > 1)
+            try press("z", 6, .control, in: tab)
+            #expect(picture.isActualSize && picture.fit == .none)
+            try arrow(right: false, in: tab)
+            #expect(await waitUntil { viewer.path == large && picture.image != nil })
+            #expect(picture.isActualSize && picture.fit == .none)
         }
 
         // C: the picture shown stays on the left as the select; ← → step the candidate on the right, the selection the
