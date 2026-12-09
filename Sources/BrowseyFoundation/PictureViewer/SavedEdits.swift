@@ -213,11 +213,11 @@ public struct SavedEdits: Equatable, Sendable {
             || !curve.isIdentity || !redCurve.isIdentity || !greenCurve.isIdentity || !blueCurve.isIdentity
     }
 
-    /// Whether the colors are changed by band, graded or balanced by tone, or made black and white: the color table
-    /// they make is needed.
+    /// Whether the colors are changed by band, graded or balanced, or made black and white: the color table they make
+    /// is needed.
     public var changesColors: Bool {
-        grayscale || !grading.isNone || bands.values.contains { !$0.isNone } || !shadowBalance.isNone
-            || !midtoneBalance.isNone || !highlightBalance.isNone
+        grayscale || !grading.isNone || bands.values.contains { !$0.isNone } || !balance.isNone
+            || !shadowBalance.isNone || !midtoneBalance.isNone || !highlightBalance.isNone
     }
 }
 
@@ -321,8 +321,8 @@ extension SavedEdits {
         grading.midtones = tint("ColorGradeMidtoneHue", "ColorGradeMidtoneSat")
         grading.highlights = tint("ColorGradeHighlightHue", "ColorGradeHighlightSat")
         grading.global = tint("ColorGradeGlobalHue", "ColorGradeGlobalSat")
-        if grading.shadows.isNone, grading.highlights.isNone {
-            grading.shadows = tint("SplitToningShadowHue", "SplitToningShadowSaturation")
+        if grading.shadows.isNone { grading.shadows = tint("SplitToningShadowHue", "SplitToningShadowSaturation") }
+        if grading.highlights.isNone {
             grading.highlights = tint("SplitToningHighlightHue", "SplitToningHighlightSaturation")
         }
         return grading
@@ -373,9 +373,9 @@ extension SavedEdits {
         }
         edits.contrast = slider("Contrast", range: 50)
         edits.brightness = slider("Brightness", range: 50)
-        edits.highlights = -slider("HighlightRecoveryEx")
+        edits.highlights = slider("HighlightRecoveryEx")
         edits.shadows = slider("ShadowRecovery")
-        edits.whites = -slider("WhiteRecovery")
+        edits.whites = slider("WhiteRecovery")
         edits.blacks = slider("BlackRecovery")
         // Levels: the last of each is the tones', the others each channel's, which are left as they are.
         if given["Shadow"] != nil, let black = quad(text("Shadow"))?.last { edits.blackPoint = min(max(black, 0), 1) }
@@ -407,15 +407,15 @@ extension SavedEdits {
         if given["ColorBalanceHighlight"] != nil, let balance = triple(text("ColorBalanceHighlight")) {
             edits.highlightBalance = balance
         }
-        // Capture One's first values: Sharpening 180, noise reduction 50 for each.
+        // Capture One's starting values come from DL (camera- and ISO-dependent), falling back to 180 / 50 / 50.
         if let sharpening = number("UsmAmount", in: given) {
-            edits.sharpening = relative(sharpening, first: 180, most: 1000)
+            edits.sharpening = relative(sharpening, first: number("UsmAmount", in: start) ?? 180, most: 1000)
         }
         if let luminance = number("NrAmount", in: given) {
-            edits.luminanceNoiseReduction = relative(luminance, first: 50, most: 100)
+            edits.luminanceNoiseReduction = relative(luminance, first: number("NrAmount", in: start) ?? 50, most: 100)
         }
         if let color = number("CnrAmount", in: given) {
-            edits.colorNoiseReduction = relative(color, first: 50, most: 100)
+            edits.colorNoiseReduction = relative(color, first: number("CnrAmount", in: start) ?? 50, most: 100)
         }
         return edits.isEmpty ? nil : edits
     }

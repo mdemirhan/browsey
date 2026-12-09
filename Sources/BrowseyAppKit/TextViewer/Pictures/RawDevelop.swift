@@ -111,20 +111,15 @@ struct RawDevelop: @unchecked Sendable {
     private func applyEdits(_ saved: SavedEdits, to image: CIImage, scale: CGFloat, longestSide: CGFloat) -> CIImage {
         let extent = image.extent
         var output = image
-        // Capture One's white balance, against the camera's, and its Color Balance over every tone: gains of the
-        // channels in the working space, which is linear.
-        var gains = (red: saved.balance.red, green: saved.balance.green, blue: saved.balance.blue)
-        if case .gains(let red, let blue) = saved.whiteBalance {
-            gains.red *= red
-            gains.blue *= blue
-        }
-        if gains != (1, 1, 1) {
+        // Capture One's white balance, against the camera's: gains of the channels in the working space, which is
+        // linear.
+        if case .gains(let red, let blue) = saved.whiteBalance, (red, blue) != (1, 1) {
             output = output.applyingFilter(
                 "CIColorMatrix",
                 parameters: [
-                    "inputRVector": CIVector(x: gains.red, y: 0, z: 0, w: 0),
-                    "inputGVector": CIVector(x: 0, y: gains.green, z: 0, w: 0),
-                    "inputBVector": CIVector(x: 0, y: 0, z: gains.blue, w: 0),
+                    "inputRVector": CIVector(x: red, y: 0, z: 0, w: 0),
+                    "inputGVector": CIVector(x: 0, y: 1, z: 0, w: 0),
+                    "inputBVector": CIVector(x: 0, y: 0, z: blue, w: 0),
                 ])
         }
         // A pixel's surroundings, at the picture's own scale.
@@ -134,7 +129,8 @@ struct RawDevelop: @unchecked Sendable {
                 "CIHighlightShadowAdjust",
                 parameters: [
                     "inputHighlightAmount": 1 + 0.75 * min(saved.highlights, 0),
-                    "inputShadowAmount": 0.8 * saved.shadows, "inputRadius": 0.008 * pixels,
+                    "inputShadowAmount": 0.8 * saved.shadows,
+                    "inputRadius": min(0.008 * longestSide, 10) * scale,
                 ])
         }
         if let toneData {
@@ -177,12 +173,39 @@ struct RawDevelop: @unchecked Sendable {
         return output.cropped(to: extent)
     }
 
-    /// Local contrast at `radius`: more where `intensity` is positive, softened where negative. The picture's edges
-    /// carry on past it so none darkens.
+    /// Local contrast at `radius`: sharpened by `CIUnsharpMask` where `intensity` is positive, and softened across
+    /// mid-scale detail where negative by subtracting a band-pass difference (`blurSmall - blurLarge`), leaving fine
+    /// edges intact (Core Image's `CIUnsharpMask` clamps `inputIntensity` at 0). The picture's edges carry on past it
+    /// so none darkens.
     private static func localContrast(_ image: CIImage, radius: CGFloat, intensity: Double) -> CIImage {
-        guard radius >= 0.5 else { return image }
-        return image.clampedToExtent()
-            .applyingFilter("CIUnsharpMask", parameters: [kCIInputRadiusKey: radius, kCIInputIntensityKey: intensity])
+        guard radius >= 0.5, intensity != 0 else { return image }
+        if intensity > 0 {
+            return image.clampedToExtent()
+                .applyingFilter(
+                    "CIUnsharpMask", parameters: [kCIInputRadiusKey: radius, kCIInputIntensityKey: intensity]
+                )
+                .cropped(to: image.extent)
+        }
+        let amount = min(-intensity, 1)
+        let smallRadius = radius * 0.15
+        let clamped = image.clampedToExtent()
+        let blurLarge = clamped.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: radius])
+            .cropped(to: image.extent)
+        let blurSmall =
+            smallRadius >= 0.5
+            ? clamped.applyingFilter("CIGaussianBlur", parameters: [kCIInputRadiusKey: smallRadius])
+                .cropped(to: image.extent)
+            : image
+        let scale: [String: Any] = [
+            "inputRVector": CIVector(x: amount, y: 0, z: 0, w: 0),
+            "inputGVector": CIVector(x: 0, y: amount, z: 0, w: 0),
+            "inputBVector": CIVector(x: 0, y: 0, z: amount, w: 0),
+            "inputAVector": CIVector(x: 0, y: 0, z: 0, w: 1),
+        ]
+        let addLarge = blurLarge.applyingFilter("CIColorMatrix", parameters: scale)
+        let subSmall = blurSmall.applyingFilter("CIColorMatrix", parameters: scale)
+        let sum = addLarge.applyingFilter("CILinearDodgeBlendMode", parameters: [kCIInputBackgroundImageKey: image])
+        return subSmall.applyingFilter("CISubtractBlendMode", parameters: [kCIInputBackgroundImageKey: sum])
             .cropped(to: image.extent)
     }
 

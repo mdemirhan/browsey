@@ -66,7 +66,7 @@ extension SavedEdits {
 
     /// The color table of the edits, `dimension` steps on each side, red changing fastest, then green, then blue, each
     /// entry red, green, blue and alpha of a gamma-encoded picture (Display P3), 0...1: HSL by band, then black and
-    /// white, then the grading's tints and Capture One's balance by tone.
+    /// white, then the grading's tints and Capture One's master and tone color balance.
     public func colorTable(dimension: Int) -> [Float] {
         var table = [Float](repeating: 0, count: dimension * dimension * dimension * 4)
         let last = Double(dimension - 1)
@@ -118,6 +118,9 @@ extension SavedEdits {
                     color.2 + (hue.2 - 0.5) * strength
                 )
             }
+        }
+        if !balance.isNone {
+            color = (color.0 * balance.red, color.1 * balance.green, color.2 * balance.blue)
         }
         if !shadowBalance.isNone || !midtoneBalance.isNone || !highlightBalance.isNone {
             func gain(_ part: KeyPath<Gains, Double>) -> Double {

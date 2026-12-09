@@ -101,6 +101,15 @@ import Testing
         #expect(edits.grayscale)
         #expect(edits.grading.shadows == SavedEdits.Tint(hue: 220, saturation: 0.4))
         #expect(edits.changesTones && edits.changesColors)
+        // Shadows and highlights fall back to SplitToning independently when only one uses ColorGrade.
+        let mixed = try #require(
+            SavedEdits.adobe(
+                crs([
+                    "ColorGradeShadowHue": "200", "ColorGradeShadowSat": "30",
+                    "SplitToningHighlightHue": "40", "SplitToningHighlightSaturation": "50",
+                ])))
+        #expect(mixed.grading.shadows == SavedEdits.Tint(hue: 200, saturation: 0.3))
+        #expect(mixed.grading.highlights == SavedEdits.Tint(hue: 40, saturation: 0.5))
     }
 
     // Values past an app's ends are brought to them; one that isn't a number says nothing.
@@ -180,6 +189,34 @@ import Testing
         #expect(abs(red - 1.1) < 1e-9 && abs(blue - 0.8) < 1e-9)
         #expect(edits.whitePoint == 0.9 && edits.blackPoint == 0.05)
         #expect(edits.curve.points.map(\.x) == [0, 0.3, 0.75, 1])
+    }
+
+    // Capture One's HDR sliders run -100...100 (negative darkens, positive brightens), and sharpening and noise
+    // reduction are measured against the camera- and ISO-specific defaults in DL.
+    @Test func captureOnesHDRSignsAndDetailDefaultsFollowDL() throws {
+        let hdr = try #require(
+            SavedEdits.captureOne(
+                cos(
+                    defaults: [
+                        "HighlightRecoveryEx": "0", "ShadowRecovery": "0", "WhiteRecovery": "0", "BlackRecovery": "0",
+                    ],
+                    adjusted: [
+                        "HighlightRecoveryEx": "-80", "ShadowRecovery": "-30", "WhiteRecovery": "15",
+                        "BlackRecovery": "10",
+                    ])))
+        #expect(abs(hdr.highlights - -0.8) < 1e-9 && abs(hdr.shadows - -0.3) < 1e-9)
+        #expect(abs(hdr.whites - 0.15) < 1e-9 && abs(hdr.blacks - 0.1) < 1e-9)
+        // Unchanged from DL's NrAmount = 20 is no edit; raised to 60 is +0.5 toward 100.
+        #expect(SavedEdits.captureOne(cos(defaults: ["NrAmount": "20"], adjusted: ["NrAmount": "20"])) == nil)
+        let detail = try #require(
+            SavedEdits.captureOne(
+                cos(
+                    defaults: ["NrAmount": "20", "UsmAmount": "200"],
+                    adjusted: ["NrAmount": "60", "UsmAmount": "100", "CnrAmount": "25"])))
+        #expect(abs(detail.luminanceNoiseReduction - 0.5) < 1e-9)
+        #expect(abs(detail.sharpening - -0.5) < 1e-9)
+        // Without CnrAmount in DL, falls back to Capture One's 50.
+        #expect(abs(detail.colorNoiseReduction - -0.5) < 1e-9)
     }
 
     // Only the first variant counts.
@@ -270,5 +307,14 @@ import Testing
         let gray = edits.colorTable(dimension: 3)
         let green = Array(gray[(1 * 3 * 4)..<(1 * 3 * 4 + 3)])
         #expect(green[0] == green[1] && green[1] == green[2])
+        // Capture One's master Color Balance runs in the same Display P3 color table as Shadow/Midtone/Highlight.
+        edits = SavedEdits(app: .captureOne)
+        edits.balance = SavedEdits.Gains(red: 1, green: 0.7, blue: 0.8)
+        #expect(edits.changesColors)
+        let balanced = edits.colorTable(dimension: 3)
+        let whiteIdx = ((2 * 3 + 2) * 3 + 2) * 4
+        #expect(
+            abs(balanced[whiteIdx] - 1.0) < 1e-5 && abs(balanced[whiteIdx + 1] - 0.7) < 1e-5
+                && abs(balanced[whiteIdx + 2] - 0.8) < 1e-5)
     }
 }

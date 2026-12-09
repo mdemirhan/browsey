@@ -1,8 +1,10 @@
 // A RAW rendered with its saved edits or auto-adjusted, the same at every size, and kept apart from the RAW rendered
 // plain
 import AppKit
+import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
+import CoreImage
 import Foundation
 import Testing
 
@@ -199,6 +201,66 @@ import Testing
             url, header: header, rect: CGRect(x: 100, y: 100, width: 100, height: 100), hdr: false,
             develop: edited.develop)
         #expect(abs((try #require(brightness(part))) - (try #require(brightness(edited.picture)))) < 0.02)
+    }
+
+    // Capture One's negative HighlightRecoveryEx darkens highlights (never brightens them), and negative Clarity
+    // renders cleanly through band-pass softening without collapsing the image.
+    @Test func captureOneHighlightRecoveryDarkensAndNegativeClarityRenders() throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let url = try dng(folder, gray: 0.7)
+        let settingsDir = folder.url.appending(path: "CaptureOne/Settings1690")
+        try FileManager.default.createDirectory(at: settingsDir, withIntermediateDirectories: true)
+        let cos = """
+            <?xml version="1.0"?>
+            <IMG><VAR Engine="1300">
+            <DL><E K="HighlightRecoveryEx" V="0" /><E K="Clarity" V="0" /></DL>
+            <AL><E K="HighlightRecoveryEx" V="-80" /><E K="Clarity" V="-40" /></AL>
+            </VAR></IMG>
+            """
+        try Data(cos.utf8).write(to: settingsDir.appending(path: "\(url.lastPathComponent).cos"))
+        let header = try header(url)
+        let plain = developed(url, header: header, longestSide: 600, adjustments: .none)
+        let edited = developed(url, header: header, longestSide: 600, adjustments: Self.edits)
+        #expect(edited.develop.applied == .edits(.captureOne))
+        let (before, after) = (try #require(brightness(plain.picture)), try #require(brightness(edited.picture)))
+        #expect(after < before - 0.02, "\(before) → \(after)")
+    }
+
+    // Negative Clarity softens broad mid-scale local contrast while keeping a sharp 1-pixel edge intact.
+    @Test func negativeClaritySoftensMidScaleContrastWithoutBlurringSharpEdges() throws {
+        // 200x200 image: dark left half (0.2), bright right half (0.8) with a 1-pixel black line at x = 140.
+        let size = 200
+        var pixels = [UInt8](repeating: 0, count: size * size * 4)
+        for y in 0..<size {
+            for x in 0..<size {
+                let value: UInt8 = x == 140 ? 0 : (x < 100 ? 51 : 204)
+                let index = (y * size + x) * 4
+                pixels[index] = value
+                pixels[index + 1] = value
+                pixels[index + 2] = value
+                pixels[index + 3] = 255
+            }
+        }
+        let space = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let source = CIImage(
+            bitmapData: Data(pixels), bytesPerRow: size * 4, size: CGSize(width: size, height: size), format: .RGBA8,
+            colorSpace: space)
+        var saved = SavedEdits(app: .captureOne)
+        saved.clarity = -1
+        let develop = RawDevelop(edits: FoundEdits(edits: saved, source: "/a.cos", modified: Date()), auto: nil)
+        let rendered = develop.apply(to: source, scale: 1, longestSide: 1000)
+        func luma(at x: Int) -> UInt8 {
+            var pixel = [UInt8](repeating: 0, count: 4)
+            PictureReader.context.render(
+                rendered, toBitmap: &pixel, rowBytes: 4, bounds: CGRect(x: x, y: 100, width: 1, height: 1),
+                format: .RGBA8, colorSpace: space)
+            return pixel[0]
+        }
+        // Broad step transition (5 pixels off the step) is softened toward the middle compared to the original 51 / 204.
+        #expect(luma(at: 95) > 51 && luma(at: 105) < 204, "\(luma(at: 95)) / \(luma(at: 105))")
+        // The 1-pixel sharp black line stays much darker than a full Gaussian dissolve of the same strength (~147).
+        #expect(luma(at: 140) < 100, "1px line luma: \(luma(at: 140))")
     }
 
     // MARK: The loader
