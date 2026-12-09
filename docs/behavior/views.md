@@ -846,9 +846,9 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Quick Look Link is taken out too, as it loads the page in the app.
     Show Address stays: macOS's own map card, a system service's, as Open Link is the browser's;
     it can be told from Add To Contacts only by its English title.
-  - **No floating controls**: the overlay's corner button and its bar of quick actions along the picture's foot are hidden, as nothing in Browsey floats over a picture as a bar of buttons.
-    While on, every line found is outlined and the picture dimmed a little around them, the sign that it is on and of what it found;
-    a picture with no text shows nothing more.
+  - **No VisionKit floating controls; Browsey's own Live Text banner**: VisionKit's corner button and its bar of quick actions along the picture's foot are hidden, as nothing in Browsey floats over a picture as a bar of buttons.
+    While Live Text is on for a picture shown alone, a full-width accent banner (`ViewerLiveTextBar`, sharing `PaneBannerBar` chrome, accent colors, typography, and `LinkButton` styling with the filter bars) sits directly under the viewer header bar (hiding with the bars in full screen) so the active mode stays unmistakable even when the Live Text toolbar button is hidden: it shows scanning, no text, or the line count, a **Copy All Text** link when text is found (briefly confirming "Copied"), and a `×` button to turn Live Text off.
+    Every line found is also outlined on the picture.
   - **A press on text selects it; anywhere else the picture behaves as before**: a drag over text selects, a double-click a word;
     a click on a date, an address, a number or a link gives its actions;
     elsewhere a click clears a selection and does nothing more, a drag moves the picture and a double-click zooms it, so a press a little off the text never zooms instead of selecting.

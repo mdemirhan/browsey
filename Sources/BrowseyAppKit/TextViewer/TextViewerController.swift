@@ -442,6 +442,23 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         return made
     }
 
+    var liveTextBarIfMade: ViewerLiveTextBar?
+
+    private var liveTextBar: ViewerLiveTextBar {
+        if let made = liveTextBarIfMade { return made }
+        let made = ViewerLiveTextBar()
+        made.isHidden = true
+        made.onCopyAll = { [weak self] in self?.pictures.main.copyAllText() ?? false }
+        made.onClose = { [weak self] in self?.choosePointerTool(.none) }
+        made.closeShortcut = keyLabel(.viewerLiveText)
+        made.appearance = chromeDark == true ? NSAppearance(named: .darkAqua) : nil
+        made.applyTheme(Theme.of(made))
+        liveTextBarIfMade = made
+        view.addSubview(made, positioned: .below, relativeTo: body)
+        view.needsLayout = true
+        return made
+    }
+
     private var conflictBar: ViewerConflictBar {
         if let made = conflictBarIfMade { return made }
         let made = ViewerConflictBar()
@@ -566,6 +583,16 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         pictures.onChange = { [weak self] in self?.picturesChanged() }
         pictures.onPlaceClick = { [weak self] path in self?.onSeveralLead(path) }
         pictures.onTextMenu = { [weak self] own, point in self?.fileContextMenu(adding: own, at: point) ?? own }
+        pictures.onLiveTextStatus = { [weak self] status in
+            guard let self else { return }
+            if let status {
+                self.liveTextBar.show(status)
+                self.liveTextBar.isHidden = self.barsHidden
+            } else {
+                self.liveTextBarIfMade?.clear()
+            }
+            self.view.needsLayout = true
+        }
         pictures.onMoreClick = { [weak self] in
             guard let self, let several = self.several else { return }
             self.onSeveralLead(several.nextPage)
@@ -3230,6 +3257,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         cardIfMade?.background = pictureBackground
         updateFilmstripShown()
         updateChromeLook()
+        liveTextBarIfMade?.applyTheme(Theme.of(liveTextBarIfMade))
         filmstrip.themeChanged()
         coloring.theme = theme
         if !previewScroll.isHidden {
@@ -3296,6 +3324,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 showsNextAfterTagKey: showsNextAfterTagKey, opensInEditor: opensInEditor,
                 rawFiles: settings.rawFiles, zoomPercent: percent,
                 canFollow: shownCanFollow, tags: tags.colors, tagNames: tags.names, rating: namedRating))
+        liveTextBarIfMade?.closeShortcut = keyLabel(.viewerLiveText)
         refreshFooter()
         onStateChange()
         view.needsLayout = true
@@ -3428,6 +3457,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard hidden != barsHidden || header.isHidden != hidden else { return }
         barsHidden = hidden
         header.isHidden = hidden
+        liveTextBarIfMade?.isHidden = hidden || liveTextBarIfMade?.status == nil
         updateFilmstripShown()
         view.needsLayout = true
     }
@@ -3473,7 +3503,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         guard dark != chromeDark else { return }
         chromeDark = dark
         let look = dark ? NSAppearance(named: .darkAqua) : nil
-        for bar in [header, filmstrip, findBarIfMade].compactMap({ $0 }) as [NSView] { bar.appearance = look }
+        for bar in [header, filmstrip, findBarIfMade, liveTextBarIfMade].compactMap({ $0 }) as [NSView] {
+            bar.appearance = look
+        }
+        liveTextBarIfMade?.applyTheme(Theme.of(liveTextBarIfMade))
         onChromeLookChange(dark)
     }
 
@@ -3505,6 +3538,11 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if let findBar = findBarIfMade, !findBar.isHidden {
             findBar.frame = NSRect(x: 0, y: top, width: bounds.width, height: ViewerFindBar.height)
             top += ViewerFindBar.height
+        }
+        if let liveTextBar = liveTextBarIfMade, !liveTextBar.isHidden {
+            let barHeight = CGFloat(ViewerLiveTextBar.height)
+            liveTextBar.frame = NSRect(x: 0, y: top, width: bounds.width, height: barHeight)
+            top += barHeight
         }
         // The strip under the file shown, or down its right side under the bars.
         let thickness = filmstrip.stripThickness

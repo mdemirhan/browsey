@@ -179,6 +179,7 @@ final class ViewerPictures {
         }
         // A right-click on Live Text's text has the viewer's menu, as one on the picture has.
         main.panel.text.onMenu = { [weak self] own, point in self?.onTextMenu(own, point) }
+        main.onLiveTextStatus = { [weak self] status in self?.onLiveTextStatus(status) }
         keepsZoom(main)
         keepsZoom(candidate)
         // A window not on screen (a test's) has no pointer over it.
@@ -1206,6 +1207,8 @@ final class ViewerPictures {
     var onPlaceClick: (String) -> Void = { _ in }
     /// A right-click on Live Text's text: the viewer's menu under `own`, at the point in the window.
     var onTextMenu: (_ own: NSMenu?, _ at: NSPoint) -> NSMenu? = { own, _ in own }
+    /// Live Text's status changed for the picture shown alone.
+    var onLiveTextStatus: (ViewerLiveTextBar.Status?) -> Void = { _ in }
     /// A click on "and N more…": the next page.
     var onMoreClick: () -> Void = {}
     /// The icon of an item that isn't a picture, as the window's icons are drawn: what its tile shows until its

@@ -753,9 +753,10 @@ extension ExplorerWindowlessTests {
             }
 
             await check("fitted")
-            // Fitted, the picture is in the middle of the view: the overlay is the view, as before anything moved.
-            #expect(abs(text.overlayFrame.width - text.bounds.width) < 0.01)
-            #expect(abs(text.overlayFrame.height - text.bounds.height) < 0.01)
+            // Fitted, the picture is in the middle of the view: the overlay is the view (within 1 pt for AppKit's
+            // backing-pixel alignment of the centered clip view when the fitted size is fractional).
+            #expect(abs(text.overlayFrame.width - text.bounds.width) <= 1)
+            #expect(abs(text.overlayFrame.height - text.bounds.height) <= 1)
             #expect(viewer.zoom(to: 1))
             // Zoomed in the middle: the first line, near the top, is out of view.
             await check("zoomed", lineInView: false)
@@ -809,6 +810,7 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.pictureCommandApplies(.viewerLiveText))
             try await Task.sleep(for: .milliseconds(300))
             #expect(!slot.isReadingText && text(slot).isHidden)
+            #expect(viewer.liveTextBarIfMade?.isHidden != false)
         }
 
         // A step through pictures with Live Text on looks for the text of the one stopped on only, as Scores does.
@@ -832,6 +834,128 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { slot.pictureText?.contains("4") == true })
             try await Task.sleep(for: .milliseconds(300))
             #expect(calls.turns == [0, 0], "the pictures passed before the rest aren't looked at")
+        }
+
+        // The Live Text banner shows while Live Text is on (scanning, line count with Copy All Text, or no text),
+        // copies all text found on click, hides on non-pictures, and turns Live Text off from its close button.
+        @Test func liveTextBannerShowsStatusCopiesAllTextAndCloses() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "note.txt") {
+                try TestPictures.writeTextJPEG(
+                    lines: ["HARBOR STREET MARKET", "OPEN EVERY SATURDAY"], to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeTextJPEG(
+                    lines: ["SINGLE LINE SIGN"], to: harness.folder.appending("2.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 1200, height: 800, color: .blue, to: harness.folder.appending("3.jpg"))
+                try "hello".write(to: harness.folder.appending("note.txt"), atomically: true, encoding: .utf8)
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { slot.drawn != nil })
+            let pasteboard = NSPasteboard.withUniqueName()
+            defer { pasteboard.releaseGlobally() }
+            slot.imageView.pasteboard = pasteboard
+
+            // Off at first: banner not yet created.
+            #expect(viewer.liveTextBarIfMade == nil)
+
+            // T turns Live Text on: banner appears in scanning state, then updates with lines and Copy All Text.
+            try press("t", 17, in: tab)
+            let bar = try #require(viewer.liveTextBarIfMade)
+            #expect(!bar.isHidden && bar.status == .scanning && !bar.copyButtonShown && bar.statusText == "Scanning…")
+            #expect(await waitUntil { slot.pictureText != nil })
+            #expect(!bar.isHidden && bar.status == .found(lines: 2) && bar.copyButtonShown && !bar.isShowingCopied)
+            #expect(bar.statusText == "2 lines" && bar.closeShortcut == "T")
+
+            // Copy All Text copies the full transcript without needing a selection and confirms Copied.
+            bar.pressCopyAll()
+            let copied = pasteboard.string(forType: .string) ?? ""
+            #expect(copied.contains("HARBOR STREET MARKET") && copied.contains("OPEN EVERY SATURDAY"))
+            #expect(bar.isShowingCopied && bar.copyLink.title == "Copied")
+
+            // Single-line picture: singular "1 line" status and Copied state resets.
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "2.jpg") && slot.pictureText != nil })
+            #expect(!bar.isHidden && bar.status == .found(lines: 1) && bar.statusText == "1 line")
+            #expect(bar.copyButtonShown && !bar.isShowingCopied && bar.copyLink.title == "Copy All Text")
+
+            // Picture with no text: No text status with no Copy All Text link.
+            let calls = countingReader(slot)
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "3.jpg") && slot.drawn != nil })
+            #expect(await waitUntil { calls.turns.count == 1 && !slot.isReadingText })
+            #expect(!bar.isHidden && bar.status == .noText && !bar.copyButtonShown && !bar.isShowingCopied)
+            #expect(bar.statusText == "No text")
+
+            // Stepping to a non-picture clears and hides the banner; stepping back restores it.
+            try press(arrow(NSRightArrowFunctionKey), 124, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "note.txt") && viewer.isText })
+            #expect(bar.isHidden && bar.status == nil)
+            try press(arrow(NSLeftArrowFunctionKey), 123, in: tab)
+            #expect(await waitUntil { viewer.path == real(harness, "3.jpg") && bar.status == .noText })
+            #expect(!bar.isHidden)
+
+            // Close button turns Live Text off, hides the banner, and restores the open-hand cursor.
+            bar.pressClose()
+            #expect(viewer.settings.pictureTools.pointer == PointerTool.none)
+            #expect(bar.isHidden && bar.status == nil)
+            #expect(slot.imageView.cursor === NSCursor.openHand)
+            #expect(viewer.pictureBar?.on.contains(.liveText) == false)
+        }
+
+        // The Live Text banner shares PaneBannerBar styling and theme accent with the filter bar, lays out cleanly
+        // even when narrow, and hides in Compare and with several shown.
+        @Test func liveTextBannerFollowsAccentAndHidesInCompareAndSeveral() async throws {
+            guard PictureTextReader.isSupported else { return }
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "2.jpg") {
+                try TestPictures.writeJPEG(
+                    width: 1200, height: 800, color: .blue, to: harness.folder.appending("1.jpg"))
+                try TestPictures.writeJPEG(
+                    width: 1200, height: 800, color: .red, to: harness.folder.appending("2.jpg"))
+            }
+            let viewer = try open(real(harness, "1.jpg"), in: tab)
+            let slot = viewer.pictures.main
+            let window = try #require(tab.window)
+            #expect(await waitUntil { slot.drawn != nil })
+            window.layoutIfNeeded()
+
+            try press("t", 17, in: tab)
+            let bar = try #require(viewer.liveTextBarIfMade)
+            #expect(await waitUntil { bar.status == .noText })
+            window.layoutIfNeeded()
+            #expect(!bar.isHidden && bar.frame.height == CGFloat(ViewerLiveTextBar.height))
+            #expect(ViewerLiveTextBar.height == ListFilterBarView.height)
+
+            // Banner follows Browsey's theme accent identically to the filter bar (never macOS controlAccentColor).
+            let previousAccent = AppearanceModel.shared.accent
+            defer { AppearanceModel.shared.apply(accent: previousAccent) }
+            AppearanceModel.shared.apply(accent: "#ff2d78")
+            let expectedAccent = AccentPalette(hex: "#ff2d78", appearance: ChromeColors.appearance(of: bar))
+            #expect(bar.washColor == expectedAccent.softBg)
+            #expect(bar.edgeColor == expectedAccent.border)
+            #expect(bar.copyLink.theme.accent.solid == expectedAccent.solid)
+
+            // Narrow width keeps trailing controls inside bounds without overlapping.
+            let narrow = ViewerLiveTextBar(frame: NSRect(x: 0, y: 0, width: 220, height: ViewerLiveTextBar.height))
+            narrow.show(.found(lines: 28))
+            narrow.layoutSubtreeIfNeeded()
+            #expect(narrow.bounds.contains(narrow.closeButton.frame))
+            #expect(narrow.bounds.contains(narrow.copyLink.frame))
+            #expect(narrow.copyLink.frame.maxX <= narrow.closeButton.frame.minX)
+
+            // Compare and Several hide Live Text and its banner; returning to one picture brings it back.
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { viewer.isComparing })
+            #expect(bar.isHidden)
+            try press("c", 8, in: tab)
+            #expect(await waitUntil { !viewer.isComparing && viewer.showsSeveral })
+            #expect(bar.isHidden)
+            tab.activePane.content.select(paths: [real(harness, "1.jpg")])
+            #expect(await waitUntil { !viewer.showsSeveral && !bar.isHidden })
         }
     }
 }

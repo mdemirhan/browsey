@@ -479,6 +479,7 @@ final class PictureSlot {
             // The histogram and the info come back once the picture is drawn (`toolsChanged`), not as empty boxes.
             panel.histogram.isHidden = true
             panel.info.isHidden = true
+            onLiveTextStatus(nil)
             if path == nil { label = ("", [], []) }
         }
         // Read again, the histogram of the picture still drawn stays until the new one is drawn and measured.
@@ -1750,6 +1751,8 @@ final class PictureSlot {
     }
     /// The text found, or let go: the bars and the menus follow (Select All selects it).
     var onTextFound: () -> Void = {}
+    /// The Live Text status changed: nil when hidden, else scanning / no text / lines found.
+    var onLiveTextStatus: (ViewerLiveTextBar.Status?) -> Void = { _ in }
     /// The text being found now, for a test.
     var isReadingText: Bool { textReading != nil }
 
@@ -1772,10 +1775,42 @@ final class PictureSlot {
         return text.isEmpty ? nil : text
     }
 
+    /// Copies every line Live Text found in the picture shown to the picture's clipboard; false with none.
+    @discardableResult
+    func copyAllText() -> Bool {
+        guard let text = pictureText else { return false }
+        imageView.pasteboard.clearContents()
+        imageView.pasteboard.setString(text, forType: .string)
+        return true
+    }
+
+    /// Reports Live Text's status for the current picture to the viewer's Live Text banner: nil unless Live Text is on
+    /// for a picture drawn alone; scanning while text is being looked for, no text once nothing was found, or the line
+    /// count when text is shown.
+    private func updateLiveTextStatus() {
+        guard showsLiveText, drawn != nil else {
+            onLiveTextStatus(nil)
+            return
+        }
+        let next: ViewerLiveTextBar.Status
+        if let text = pictureText {
+            let count = text.split(whereSeparator: \.isNewline).filter {
+                !$0.trimmingCharacters(in: .whitespaces).isEmpty
+            }.count
+            next = .found(lines: max(1, count))
+        } else if isReadingText || !isReadNow || textFound?.byTurn[imageView.rotation.quarters] == nil {
+            next = .scanning
+        } else {
+            next = .noText
+        }
+        onLiveTextStatus(next)
+    }
+
     /// With Live Text on, the text of the picture drawn shows over it, found once for the turn it shows at, after a
     /// rest so a step through pictures finds the text of none passed, and only while it is on screen and read as it is
     /// now; off, nothing is found and nothing shows.
     func updateLiveText(tellingBars: Bool = true) {
+        defer { updateLiveTextStatus() }
         // What was found of a picture drawn no more is let go, Live Text on or off, so it holds no picture past its
         // time.
         if let found = textFound, found.image !== drawn?.image { textFound = nil }
