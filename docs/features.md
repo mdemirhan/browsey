@@ -405,6 +405,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Full keyboard navigation**: `Tab` switches between tree and panes, `⌘↑` goes up a folder, `⌘↓` opens the selection, `⌃D` / `⌃U` move the selection half a page, and `⌃↩` opens the context menu beside the selected item in every view, the sidebar, and the Viewer.
 - **Command Palette (`⇧⌘P`)**: lists every command with its menu location, active shortcut, and a short description, ranking recently used commands first.
 - **Two custom shortcuts per command**: assign up to two shortcuts to any command in Settings → Shortcuts, with conflict warnings before reassigning an existing key.
+  A key needs `⌘`, `⌃` or `⌥` with it, so `⌥` and a letter is enough for any command.
   Search the page by name, or click the keyboard button and press keys to see which command has them, or that they're free.
   Only core system shortcuts (`⌘C`, `⌘V`, `⌘Z`, `⌘Q`, and the like) stay fixed.
 - **The guide and the Quick Reference**: Help ▸ Browsey Help opens the guide on the web, with screenshots of each part of the app, and the first launch points to it; the built-in Quick Reference (Help ▸ Quick Reference) has a short line for each thing in the app, the keys you set, and links to the guide's sections, and filters as you type.
