@@ -44,8 +44,7 @@ final class ClipboardMenuView: NSView {
     private let copyAgain = ClipboardMenuClearRow(identifier: "clipboardPopover.copyAgain")
     private var rowViews: [Int: NSView] = [:]
 
-    private static var padding: Double { DesignTokens.menu.padding }
-    private static var border: Double { DesignTokens.menu.borderWidth }
+    private static var inset: Double { ClipboardLayout.Menu.inset }
 
     init(
         summary: BrowseyFoundation.ClipboardSummary, pasteHint: String, putBackCount: Int? = nil,
@@ -144,7 +143,7 @@ final class ClipboardMenuView: NSView {
         if !copyAgain.isHidden { content = max(content, copyAgain.naturalWidth) }
         if !putBack.isHidden { content = max(content, putBack.naturalWidth) }
         let maxWidth = min(layout.maxWidth, viewportWidth - layout.viewportInset)
-        let width = max(layout.minWidth, min(maxWidth, content + 2 * Self.padding + 2 * Self.border))
+        let width = max(layout.minWidth, min(maxWidth, content + 2 * Self.inset))
         return NSSize(width: width, height: totalHeight)
     }
 
@@ -161,7 +160,7 @@ final class ClipboardMenuView: NSView {
     }
 
     private var totalHeight: Double {
-        2 * Self.padding + 2 * Self.border + headerHeight + 2 * separatorHeight + model.listHeight
+        2 * Self.inset + headerHeight + 2 * separatorHeight + model.listHeight
             + DesignTokens.menu.rowHeight * Double(footerRows)
     }
 
@@ -175,7 +174,7 @@ final class ClipboardMenuView: NSView {
     override func layout() {
         super.layout()
         let layout = ClipboardLayout.Menu.self
-        let inset = Self.padding + Self.border
+        let inset = Self.inset
         let width = bounds.width - 2 * inset
         var y = inset + layout.headerPaddingVertical
         let line = title.lineHeight
@@ -220,7 +219,7 @@ final class ClipboardMenuView: NSView {
 
     override func draw(_ dirtyRect: NSRect) {
         let palette = ChromeColors.palette(for: self)
-        let inset = Self.padding + Self.border
+        let inset = Self.inset
         let margin = DesignTokens.menu.separatorMarginHorizontal
         NSColor(palette.contextMenuSeparator).setFill()
         for y in [list.frame.minY - separatorHeight, list.frame.maxY] {

@@ -21,6 +21,8 @@ public enum ClipboardLayout {
         public static let maxWidth = 420.0
         /// The menu is at most 420 wide, or the window's width less 16 if that is less.
         public static let viewportInset = 16.0
+        /// Room inside the system popover's rounded edges so the bottom row's 6 pt highlight corners clear them.
+        public static let inset = 10.0
         /// The header: 4 above and below, 10 at the sides, 8 between the title and the hint.
         public static let headerPaddingVertical = 4.0
         public static let headerPaddingHorizontal = 10.0

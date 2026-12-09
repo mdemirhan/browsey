@@ -117,13 +117,13 @@ import Testing
         let menu = ClipboardMenuView(summary: try #require(ClipboardRules.describe(both)), pasteHint: "Paste with ⌘V")
         menu.frame = NSRect(x: 0, y: 0, width: 260, height: menu.fittingSize(viewportWidth: 1200).height)
         menu.layoutSubtreeIfNeeded()
-        #expect(menu.frame.height == 169)
+        #expect(menu.frame.height == 178)
         func top(_ view: NSView) -> Double { Double(menu.convert(view.bounds, from: view).minY) }
         let heading = try #require(headings(menu).first)
         let items = rows(menu)
         #expect(items.map(\.toolTip) == ["/f/Avatar.jsx", "/f/Toast.jsx"])
-        #expect(top(heading) == 56.5)
-        #expect(items.map(top) == [80.5, 104.5])
+        #expect(top(heading) == 61)
+        #expect(items.map(top) == [85, 109])
         func text(_ id: String) throws -> ClipboardMenuText {
             try #require(identified(id, in: menu).first as? ClipboardMenuText)
         }
@@ -131,13 +131,15 @@ import Testing
         // (The text is cut short when its cell insets it.)
         #expect(title.frame.width >= 92)
         #expect(title.frame.height == 15)
-        #expect(title.frame.minY == 9.5)
+        #expect(title.frame.minY == 14)
         // The cell draws from the frame's edge, so a frame the text's width doesn't cut it.
         let drawn = try #require(title.cell?.drawingRect(forBounds: title.bounds))
         #expect(drawn.width >= title.textWidth)
-        #expect(try text("clipboardPopover.hint").frame.minY == 11.5)
+        #expect(try text("clipboardPopover.hint").frame.minY == 16)
         let breakdown = try text("clipboardPopover.breakdown")
-        #expect(breakdown.frame == NSRect(x: 5.5, y: 28.5, width: 249, height: 17))
+        #expect(breakdown.frame == NSRect(x: 10, y: 33, width: 240, height: 17))
+        let clear = try #require(identified("clipboardPopover.clear", in: menu).first)
+        #expect(clear.frame == NSRect(x: 10, y: 144, width: 240, height: 24))
     }
 
     // Once one item is removed, the row that now shows the next one removes and shows that one.
