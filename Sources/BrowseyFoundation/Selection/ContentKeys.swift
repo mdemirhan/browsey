@@ -78,7 +78,7 @@ public enum ContentKeys {
         if plain, let key = ListFilterKey.from(key: event.key, filter: filter) { return .filter(key) }
         if plain, hasEntries, let key = arrow(event.key) { return .move(key, extend: event.shiftKey) }
         if command == .quickLookSelection, hasSelection { return .command(.quickLookSelection) }
-        if event.key == "Enter", !event.metaKey, hasSelection { return .enter }
+        if event.key == "Enter", !event.metaKey, !event.ctrlKey, hasSelection { return .enter }
         return nil
     }
 }

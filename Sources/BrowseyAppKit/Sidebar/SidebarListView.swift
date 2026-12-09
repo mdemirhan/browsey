@@ -19,7 +19,9 @@ protocol SidebarListDelegate: AnyObject {
     func sidebarList(_ list: SidebarListView, openTrail state: SidebarRowState)
     /// A "N more" row was pressed by an assistive app.
     func sidebarList(_ list: SidebarListView, showMore state: SidebarRowState)
-    func sidebarList(_ list: SidebarListView, menuFor state: SidebarRowState, event: NSEvent) -> NSMenu?
+    func sidebarList(_ list: SidebarListView, menuFor state: SidebarRowState, event: NSEvent?) -> NSMenu?
+    /// The row the keyboard is on in `list`, for a keyboard-opened context menu (`⌃↩`), or nil when none is there.
+    func sidebarListSelectedRow(_ list: SidebarListView) -> Int?
     /// A key went down in the list; true when the sidebar took it.
     func sidebarList(_ list: SidebarListView, keyDown event: NSEvent) -> Bool
     func sidebarList(_ list: SidebarListView, focusChanged focused: Bool)
@@ -43,10 +45,11 @@ final class SidebarListItem: NSObject {
 }
 
 /// The rows of a list in one column, drawn by hand: a flat outline, with the depth of a row in its own padding.
-final class SidebarOutlineView: NSOutlineView {
+final class SidebarOutlineView: NSOutlineView, @MainActor NSViewContentSelectionInfo {
     weak var list: SidebarListView?
     private var pressedRow: Int?
     private var dragStart: NSPoint?
+    private var pendingSelectionMenu: NSMenu?
     /// Scrolls under a drag held at an edge: the drops here don't go through the outline's own drag handling.
     var edgeScroll = DragEdgeScroll()
 
@@ -141,7 +144,43 @@ final class SidebarOutlineView: NSOutlineView {
         if count >= 2 { list.delegate?.sidebarList(list, doubleClick: state) }
     }
 
+    @objc var selectionAnchorRect: NSRect {
+        guard let list, let index = list.delegate?.sidebarListSelectedRow(list), index >= 0, index < numberOfRows
+        else { return .null }
+        let rowRect = rect(ofRow: index)
+        let visible = visibleRect
+        if visible.isEmpty { return rowRect }
+        let clipped = rowRect.intersection(visible)
+        return clipped.isEmpty ? rowRect : clipped
+    }
+
+    override func showContextMenuForSelection(_ sender: Any?) {
+        prepareForSelectionContextMenu()
+        guard let menu = menuForSelection() else { return }
+        pendingSelectionMenu = menu
+        defer { pendingSelectionMenu = nil }
+        super.showContextMenuForSelection(sender)
+    }
+
+    func prepareForSelectionContextMenu() {
+        guard let list, let index = list.delegate?.sidebarListSelectedRow(list), index >= 0, index < numberOfRows
+        else { return }
+        if !list.isFullyVisible(index) { list.reveal(index) }
+    }
+
+    func menuForSelection() -> NSMenu? {
+        guard let list, let index = list.delegate?.sidebarListSelectedRow(list), index >= 0,
+            case .item(let state)? = list.row(at: index)
+        else { return nil }
+        window?.makeFirstResponder(self)
+        return list.delegate?.sidebarList(list, menuFor: state, event: nil)
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
+        if let menu = pendingSelectionMenu {
+            pendingSelectionMenu = nil
+            return menu
+        }
         guard let list else { return nil }
         let point = convert(event.locationInWindow, from: nil)
         let index = row(at: point)

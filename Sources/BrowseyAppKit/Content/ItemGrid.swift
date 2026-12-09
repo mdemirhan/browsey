@@ -147,8 +147,9 @@ final class SidewaysScrollView: ItemGridScrollView {
 
 /// The collection view of the Icons and Compact List views. The pane keeps the selection, the keys and the presses;
 /// AppKit's own selection is not used.
-final class ItemGridView: NSCollectionView, NSUserInterfaceValidations {
+final class ItemGridView: NSCollectionView, NSUserInterfaceValidations, @MainActor NSViewContentSelectionInfo {
     weak var pane: ItemGridPane?
+    private var pendingSelectionMenu: NSMenu?
     /// Scrolls under a drag held at an edge: the drops here don't go through the collection's own drag handling.
     var edgeScroll = DragEdgeScroll()
 
@@ -181,7 +182,23 @@ final class ItemGridView: NSCollectionView, NSUserInterfaceValidations {
         return accepted
     }
 
+    @objc var selectionAnchorRect: NSRect {
+        pane?.selectionContextMenuAnchorRect() ?? visibleRect
+    }
+
+    override func showContextMenuForSelection(_ sender: Any?) {
+        pane?.prepareForSelectionContextMenu()
+        guard let menu = pane?.menuForSelection() else { return }
+        pendingSelectionMenu = menu
+        defer { pendingSelectionMenu = nil }
+        super.showContextMenuForSelection(sender)
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
+        if let menu = pendingSelectionMenu {
+            pendingSelectionMenu = nil
+            return menu
+        }
         pane?.host?.applyPendingFilter()
         return pane?.menu(forEventAt: convert(event.locationInWindow, from: nil))
     }

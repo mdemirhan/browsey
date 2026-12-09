@@ -114,6 +114,49 @@ extension ItemGridPane {
         return host.contextMenu(for: nil)
     }
 
+    /// Applies any pending typed filter and brings the selection's lead item on screen before a keyboard context menu
+    /// opens.
+    func prepareForSelectionContextMenu() {
+        host?.applyPendingFilter()
+        if let index = selectionAnchorIndex(), !isInView(index: index) { bringIntoView(index: index) }
+    }
+
+    /// The menu for the keyboard shortcut (`⌃↩`): acts on the current selection without changing it, or opens the
+    /// background menu when nothing is selected.
+    func menuForSelection() -> NSMenu? {
+        guard let host else { return nil }
+        giveKeyboard()
+        let entries = selectedEntries
+        return host.contextMenu(for: entries.isEmpty ? nil : entries)
+    }
+
+    /// Where a keyboard context menu anchors: the lead selected item's frame, or the visible viewport's middle when
+    /// nothing is selected.
+    func selectionContextMenuAnchorRect() -> NSRect {
+        let visible = collection.visibleRect
+        let fallbackArea = visible.isEmpty ? collection.bounds : visible
+        let center = NSRect(x: fallbackArea.midX, y: fallbackArea.midY, width: 1, height: 1)
+        guard let index = selectionAnchorIndex() else { return center }
+        let frame = itemFrame(at: index, viewport: viewport)
+        guard !frame.isEmpty else { return center }
+        if visible.isEmpty { return frame }
+        let clipped = frame.intersection(visible)
+        return clipped.isEmpty ? center : clipped
+    }
+
+    private func selectionAnchorIndex() -> Int? {
+        guard let host else { return nil }
+        if let lead = host.selection.leadPath, let index = indexByPath[DiskPath(lead)],
+            host.selection.paths.contains(where: { DiskPath($0) == keys[index] })
+        {
+            return index
+        }
+        for path in host.selection.paths {
+            if let index = indexByPath[DiskPath(path)] { return index }
+        }
+        return nil
+    }
+
     /// Whether a point of the collection is on the item being renamed.
     func renamingItemContains(_ point: NSPoint) -> Bool {
         guard let path = renamingPath, let index = indexByPath[path],

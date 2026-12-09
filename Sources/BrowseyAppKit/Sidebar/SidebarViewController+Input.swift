@@ -235,7 +235,7 @@ extension SidebarViewController {
 
     // MARK: Context menus
 
-    func sidebarList(_ list: SidebarListView, menuFor state: SidebarRowState, event: NSEvent) -> NSMenu? {
+    func sidebarList(_ list: SidebarListView, menuFor state: SidebarRowState, event: NSEvent?) -> NSMenu? {
         // Headings have no context menu.
         if state.item.id.isHeading { return nil }
         let kind: SidebarMenuTarget.Kind =
@@ -251,6 +251,11 @@ extension SidebarViewController {
             observeEnd(of: menu)
         }
         return menu
+    }
+
+    func sidebarListSelectedRow(_ list: SidebarListView) -> Int? {
+        guard let selected = shownSelection else { return nil }
+        return list.index(ofItem: selected)
     }
 
     private func observeEnd(of menu: NSMenu) {

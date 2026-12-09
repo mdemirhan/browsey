@@ -198,8 +198,9 @@ struct ContentKeysTests {
     @Test func returnWithAnItemSelectedAndTabSwitchesPanes() {
         #expect(action("Enter", code: "Enter") == .enter)
         #expect(action("Enter", code: "Enter", shift: true) == .enter)
-        // ⌘↩ is not Return (⌘↓ opens).
+        // ⌘↩ is not Return (⌘↓ opens), and ⌃↩ is the system context-menu key.
         #expect(action("Enter", code: "Enter", meta: true) == nil)
+        #expect(action("Enter", code: "Enter", ctrl: true) == nil)
         #expect(action("Enter", code: "Enter", selected: false) == nil)
         #expect(action("Tab", code: "Tab") == .tab)
         // ⌃Tab moves between tabs.

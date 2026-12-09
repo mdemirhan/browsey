@@ -6,6 +6,29 @@ struct MenuKeyEquivalent: Equatable {
     var key: String
     var modifiers: NSEvent.ModifierFlags
 
+    /// Whether AppKit's open-menu tracking uses this key itself (Return and Space confirm the highlighted item, Escape
+    /// closes the menu, Tab and arrows move around): assigning it as an `NSMenuItem.keyEquivalent` steals the key from
+    /// keyboard navigation of the open menu.
+    var conflictsWithOpenMenuTracking: Bool {
+        guard modifiers.isEmpty else { return false }
+        return Self.menuTrackingKeys.contains(key)
+    }
+
+    private static let menuTrackingKeys: Set<String> = [
+        "\r", " ", "\t", "\u{1b}",
+        functionKey(NSUpArrowFunctionKey), functionKey(NSDownArrowFunctionKey),
+        functionKey(NSLeftArrowFunctionKey), functionKey(NSRightArrowFunctionKey),
+        functionKey(NSHomeFunctionKey), functionKey(NSEndFunctionKey),
+        functionKey(NSPageUpFunctionKey), functionKey(NSPageDownFunctionKey),
+    ]
+
+    /// Applies this key to `item` unless it would hijack keyboard navigation of an open menu.
+    func apply(to item: NSMenuItem) {
+        guard !conflictsWithOpenMenuTracking else { return }
+        item.keyEquivalent = key
+        item.keyEquivalentModifierMask = modifiers
+    }
+
     /// The key equivalent of a shortcut written as "Cmd+Shift+G"; nil for a key a menu cannot listen for ("?").
     static func parse(_ shortcut: String) -> MenuKeyEquivalent? {
         guard let accelerator = Shortcuts.menuAccelerator(shortcut) else { return nil }

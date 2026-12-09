@@ -552,6 +552,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             self?.fileContextMenu(
                 adding: self?.pictures.areaMenu(atWindowPoint: event.locationInWindow), at: event.locationInWindow)
         }
+        body.onSelectionMenu = { [weak self] in self?.fileContextMenu() }
+        root.onShowContextMenu = { [weak self] sender in self?.body.showContextMenuForSelection(sender) }
         quickLook.pageFind.onFindChange = { [weak self] in self?.findChanged() }
         quickLook.textFind.onFindChange = { [weak self] in self?.findChanged() }
         previewFind.onFindChange = { [weak self] in self?.findChanged() }
@@ -3561,15 +3563,36 @@ extension NSView {
 /// in the viewer, before the menu bar sees them.
 /// What shows the file, under the bar: a right-click on what has no menu of its own (a picture, a scroller, a
 /// message) has the file's.
-final class ViewerBodyView: NSView {
+final class ViewerBodyView: NSView, @MainActor NSViewContentSelectionInfo {
     var onMenu: (NSEvent) -> NSMenu? = { _ in nil }
+    var onSelectionMenu: (() -> NSMenu?)?
+    private var pendingSelectionMenu: NSMenu?
 
-    override func menu(for event: NSEvent) -> NSMenu? { onMenu(event) }
+    @objc var selectionAnchorRect: NSRect {
+        let area = visibleRect.isEmpty ? bounds : visibleRect
+        return NSRect(x: area.midX, y: area.midY, width: 1, height: 1)
+    }
+
+    override func showContextMenuForSelection(_ sender: Any?) {
+        guard let menu = onSelectionMenu?() else { return }
+        pendingSelectionMenu = menu
+        defer { pendingSelectionMenu = nil }
+        super.showContextMenuForSelection(sender)
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        if let menu = pendingSelectionMenu {
+            pendingSelectionMenu = nil
+            return menu
+        }
+        return onMenu(event)
+    }
 }
 
 final class ViewerRootView: NSView {
     var onLayout: () -> Void = {}
     var onKey: (NSEvent) -> Bool = { _ in false }
+    var onShowContextMenu: ((Any?) -> Void)?
     /// The pointer moved over the viewer, to the point in it: bars hidden in full screen show near it.
     var onMouseMoved: (NSPoint) -> Void = { _ in }
     /// The pointer left the viewer.
@@ -3626,6 +3649,14 @@ final class ViewerRootView: NSView {
     override func cancelOperation(_ sender: Any?) {
         if onCancel() { return }
         super.cancelOperation(sender)
+    }
+
+    override func showContextMenuForSelection(_ sender: Any?) {
+        if let onShowContextMenu {
+            onShowContextMenu(sender)
+        } else {
+            super.showContextMenuForSelection(sender)
+        }
     }
 
     override func performKeyEquivalent(with event: NSEvent) -> Bool {

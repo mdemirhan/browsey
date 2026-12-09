@@ -765,7 +765,7 @@ final class ViewerHeaderView: NSView {
             // keyboard (`ViewerRootView`).
             if let key, !key.isEmpty {
                 if let equivalent = MenuKeyEquivalent.fromLabel(key) {
-                    item.shownKey = equivalent
+                    if !equivalent.conflictsWithOpenMenuTracking { item.shownKey = equivalent }
                 } else {
                     item.attributedTitle = ViewerHeaderView.titleWithKey(title, key: key)
                 }

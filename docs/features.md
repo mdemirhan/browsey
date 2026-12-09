@@ -402,7 +402,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 </p>
 
 - **Selection helpers**: *Select All* (`⌘A`), *Deselect All* (`⌥⌘A`), and *Invert Selection* act on the currently visible list (select the few files to skip, then invert to grab the rest).
-- **Full keyboard navigation**: `Tab` switches between tree and panes, `⌘↑` goes up a folder, `⌘↓` opens the selection, and `⌃D` / `⌃U` move the selection half a page.
+- **Full keyboard navigation**: `Tab` switches between tree and panes, `⌘↑` goes up a folder, `⌘↓` opens the selection, `⌃D` / `⌃U` move the selection half a page, and `⌃↩` opens the context menu beside the selected item in every view, the sidebar, and the Viewer.
 - **Command Palette (`⇧⌘P`)**: lists every command with its menu location, active shortcut, and a short description, ranking recently used commands first.
 - **Two custom shortcuts per command**: assign up to two shortcuts to any command in Settings → Shortcuts, with conflict warnings before reassigning an existing key.
   Search the page by name, or click the keyboard button and press keys to see which command has them, or that they're free.

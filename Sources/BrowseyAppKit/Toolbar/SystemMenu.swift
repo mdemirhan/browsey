@@ -102,10 +102,7 @@ final class AppMenu: NSObject, NSMenuDelegate {
             entry.isEnabled = item.enabled
             entry.toolTip = item.tooltip
             entry.state = item.checked == true ? .on : .off
-            if let key = item.key {
-                entry.keyEquivalent = key.key
-                entry.keyEquivalentModifierMask = key.modifiers
-            }
+            if let key = item.key { key.apply(to: entry) }
             if let path = item.appPath { entry.showApplicationIcon(path) }
             applyText(of: item, to: entry)
             if let rows = item.submenu {
@@ -129,10 +126,7 @@ final class AppMenu: NSObject, NSMenuDelegate {
             case .item:
                 let entry = ActionMenuItem(row.title, checked: row.checked, run: row.action)
                 entry.isEnabled = row.enabled
-                if let key = row.key {
-                    entry.keyEquivalent = key.key
-                    entry.keyEquivalentModifierMask = key.modifiers
-                }
+                if let key = row.key { key.apply(to: entry) }
                 menu.addItem(entry)
             }
         }

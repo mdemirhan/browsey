@@ -303,10 +303,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
             item.representedObject = command.rawValue
             item.isEnabled = choice.enabled
             item.state = choice.checked ? .on : .off
-            if let key = choice.key {
-                item.keyEquivalent = key.key
-                item.keyEquivalentModifierMask = key.modifiers
-            }
+            if let key = choice.key { key.apply(to: item) }
             submenu.addItem(item)
         }
         return submenu
@@ -317,8 +314,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
         guard let command, let id = ShortcutCommandID(rawValue: command.rawValue),
             let written = request.shortcuts.written(id), let key = MenuKeyEquivalent.parse(written)
         else { return }
-        item.keyEquivalent = key.key
-        item.keyEquivalentModifierMask = key.modifiers
+        key.apply(to: item)
     }
 
     @objc private func chooseNewFile(_ item: NSMenuItem) {
@@ -342,8 +338,7 @@ final class ContextMenuSession: NSObject, NSMenuDelegate, NSMenuItemValidation {
                     actionID: id.rawValue, context: request.shortcutContext, shortcuts: request.shortcuts) != nil),
             let written = request.shortcuts.written(command), let key = MenuKeyEquivalent.parse(written)
         else { return }
-        entry.keyEquivalent = key.key
-        entry.keyEquivalentModifierMask = key.modifiers
+        key.apply(to: entry)
     }
 
     // MARK: With a view's own items

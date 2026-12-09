@@ -464,6 +464,7 @@ Each line is a test in `Tests/BrowseyAppKitTests/Sidebar/FolderTreeBehaviourTest
 - **An item's right-click menu starts with Open and Open With**, as Finder's does, and has Compress, Extract, Extract To and Convert Images in a group after Rename, Duplicate, Make Alias, Make Symbolic Link, Move To… and New Folder;
   the tag colors and Tags… come after both (Tags… under the colors, as in Finder).
   Share…, Save as Template, Add to Favorites, Open in Terminal and Show in Finder are one group after them, what hands the items to something else and leaves them as they are.
+- **⌃↩ opens the context menu for the selection**, anchored beside the lead item (scrolled into view first) in every folder view, the sidebar and the Viewer, or the folder's menu in the middle of the pane when nothing is selected.
 - **The File and View menus fit a laptop's screen, with no scrolling**: a group of items that share a name is a submenu, so the File menu's end (Move to Trash, Eject, the Close items) is never cut off below a scroll arrow.
   - File ▸ Open In ▸ has Viewer, New Tab, New Window and Other Pane, under Open With ▸;
     Open in Terminal and Show in Finder keep their own items, with what hands the items on.
@@ -481,9 +482,9 @@ Each line is a test in `Tests/BrowseyAppKitTests/Sidebar/FolderTreeBehaviourTest
   Open With ▸ is in File as in Finder's.
   Edit keeps its clipboard items at the top level.
 - **A menu shows a key the window handles, and never takes it.**
-  The menu bar takes only keys with ⌘ or ⌃ (`ApplicationMainMenu`), so an item may show F2, F5, F6 or ↩ while a text field or a dialog keeps them.
-  Rename shows ↩ while Return renames in the view on screen (the menu bar follows the window in front, the right-click menu its pane), and F2 while Return shows the file in the viewer, and in the Viewer view, where Return is the file's;
-  Help and Settings → Shortcuts show ↩ while Return renames in any view, the hint saying where.
+  The menu bar takes only keys with ⌘ or ⌃ (`ApplicationMainMenu`), so an item may show F2, F5 or F6 while a text field or a dialog keeps them.
+  A menu shows no Return, Space, Esc, Tab, Home, End, Page Up, Page Down or arrow beside its items, so those keys always act on the highlighted item while it is open.
+  Rename shows no key while Return renames, as in Finder, and F2 while Return opens the viewer or in the Viewer view; Help, Settings → Shortcuts and the command palette still show ↩ and Space.
   The right-click View As and Sort By submenus show the keys View has.
 - **⌘⇧= is ⌘+** when a key is recorded or compared in Settings → Shortcuts, as most keyboards type + with Shift;
   not with ⌥, which types another character.

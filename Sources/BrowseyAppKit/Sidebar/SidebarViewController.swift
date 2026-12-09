@@ -506,7 +506,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
 
     /// The row the keyboard is on: while the tree is filtered, the filter's, which the tree keeps in view as the arrows
     /// move it; otherwise the selection.
-    private var shownSelection: TreeItemID? { model.isFiltering ? model.filterSelection : model.selected }
+    var shownSelection: TreeItemID? { model.isFiltering ? model.filterSelection : model.selected }
 
     private var selectionIsInView: Bool {
         guard let selected = shownSelection else { return false }

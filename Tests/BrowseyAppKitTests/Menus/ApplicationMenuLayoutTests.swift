@@ -209,13 +209,13 @@ import Testing
         #expect(here.keyEquivalentModifierMask == [.control, .option, .command])
     }
 
-    // Rename shows Return while Return renames, as Help and the right-click menu do, and F2 while Return shows the
-    // file in the viewer; F5 and
-    // F6 show beside Copy and Move to Other Pane. The menu bar never takes a key without ⌘ or ⌃: the window does, so a
-    // text field or a dialog keeps it.
+    // Rename leaves off Return while Return renames (as in Finder, so pressing Return in an open File menu confirms
+    // the highlighted item instead of renaming) and shows F2 while Return shows the file in the viewer; F5 and F6 show
+    // beside Copy and Move to Other Pane. The menu bar never takes a key without ⌘ or ⌃: the window does, so a text
+    // field or a dialog keeps it.
     @Test func showsTheWindowsOwnKeysAndNeverTakesThem() throws {
         let file = { (action: ReturnKeyAction) in submenu(self.build(.init(returnKeyAction: action)).0.menu, "File") }
-        #expect(accelerator(item(file(.rename), "Rename")) == "Return")
+        #expect(accelerator(item(file(.rename), "Rename")) == nil)
         #expect(accelerator(item(file(.viewer), "Rename")) == "F2")
         let (built, _) = build()
         #expect(accelerator(item(submenu(built.menu, "Edit"), "Copy to Other Pane")) == "F5")
@@ -226,6 +226,17 @@ import Testing
                     characters: key, charactersIgnoringModifiers: key, isARepeat: false, keyCode: code))
             #expect(!built.menu.performKeyEquivalent(with: event))
         }
+        // No item anywhere in the menu bar carries a bare open-menu tracking key (Return, Space, Esc, Tab, arrows).
+        func checkNoTrackingKeys(_ menu: NSMenu) {
+            for entry in menu.items {
+                if !entry.keyEquivalent.isEmpty {
+                    let eq = MenuKeyEquivalent(key: entry.keyEquivalent, modifiers: entry.keyEquivalentModifierMask)
+                    #expect(!eq.conflictsWithOpenMenuTracking, "item \(entry.title) conflicts with open-menu tracking")
+                }
+                if let sub = entry.submenu { checkNoTrackingKeys(sub) }
+            }
+        }
+        checkNoTrackingKeys(built.menu)
     }
 
     // Delete Immediately is the item ⌥ shows in Move to Trash's place, as in Finder.
@@ -333,8 +344,9 @@ import Testing
             ("File", "New Folder", "Command+Shift+N", .newFolder),
             ("File", "New Folder with Selection", "Control+Command+N", .newFolderWithSelection),
             ("File", "Open", "Command+O", .openSelection),
-            // Space, its only key, which the window handles: the item shows it, as Rename shows F2.
-            ("File > Open In", "Viewer", "Space", .viewFile),
+            // Bare Space is left off NSMenuItem.keyEquivalent so pressing Space in an open menu confirms the
+            // highlighted item instead of firing Open in Viewer.
+            ("File > Open In", "Viewer", nil, .viewFile),
             ("File > Open In", "New Tab", nil, .openSelectionInNewTab),
             ("File > Open In", "New Window", nil, .openSelectionInNewWindow),
             ("File > Open In", "Other Pane", "Command+Alt+Down", .openSelectionInOtherPane),
@@ -343,9 +355,9 @@ import Testing
             ("File", "Reveal in Folder", nil, .revealInFolder),
             ("File", "Show Original", nil, .showOriginal),
             ("File", "Calculate Size", nil, .calculateSize),
-            // Return, while it renames, and F2 work from the window itself: the menu shows Return and never takes
-            // it, so text fields and dialogs keep it.
-            ("File", "Rename", "Return", .renameSelection),
+            // Bare Return is left off Rename while Return renames so Return confirms whichever item is highlighted in
+            // an open menu; F2 shows when Return opens the viewer.
+            ("File", "Rename", nil, .renameSelection),
             ("File", "Edit in Text Editor", "Command+Shift+E", .editSelection),
             ("File", "Duplicate", "Command+D", .duplicateSelection),
             ("File", "Make Alias", "Control+Command+A", .makeAlias),

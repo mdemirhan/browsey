@@ -87,8 +87,7 @@ extension TextViewerController {
             self?.runPictureCommand(command)
         }
         if let key = keyLabel(command), let equivalent = MenuKeyEquivalent.fromLabel(key) {
-            item.keyEquivalent = equivalent.key
-            item.keyEquivalentModifierMask = equivalent.modifiers
+            equivalent.apply(to: item)
         }
         // Dimmed where it wouldn't act (Make Select with no picture after the candidate), whether or not the menu
         // enables its items itself.

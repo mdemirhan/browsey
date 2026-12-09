@@ -5,8 +5,9 @@ import BrowseyFoundation
 
 /// The table. It asks the pane for a row's menu, and lets the pane know when it gains or loses the keyboard (a selected
 /// row is grey in a list that doesn't have it).
-final class ListTableView: NSTableView {
+final class ListTableView: NSTableView, @MainActor NSViewContentSelectionInfo {
     weak var pane: ListViewController?
+    private var pendingSelectionMenu: NSMenu?
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
 
@@ -24,7 +25,23 @@ final class ListTableView: NSTableView {
         return accepted
     }
 
+    @objc var selectionAnchorRect: NSRect {
+        pane?.selectionContextMenuAnchorRect() ?? visibleRect
+    }
+
+    override func showContextMenuForSelection(_ sender: Any?) {
+        pane?.prepareForSelectionContextMenu()
+        guard let menu = pane?.menuForSelection() else { return }
+        pendingSelectionMenu = menu
+        defer { pendingSelectionMenu = nil }
+        super.showContextMenuForSelection(sender)
+    }
+
     override func menu(for event: NSEvent) -> NSMenu? {
+        if let menu = pendingSelectionMenu {
+            pendingSelectionMenu = nil
+            return menu
+        }
         pane?.host?.applyPendingFilter()
         return pane?.menu(forEventAt: convert(event.locationInWindow, from: nil))
     }
@@ -762,6 +779,66 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         }
         host.selectionChanged(.empty)
         return host.contextMenu(for: nil)
+    }
+
+    /// Applies any pending typed filter and brings the selection's lead row on screen before a keyboard context menu
+    /// opens.
+    func prepareForSelectionContextMenu() {
+        host?.applyPendingFilter()
+        if let row = selectionAnchorRow(), !isInView(index: row) { bringIntoView(index: row) }
+    }
+
+    /// The menu for the keyboard shortcut (`⌃↩`): acts on the current selection without changing it, or opens the
+    /// background menu when nothing is selected.
+    func menuForSelection() -> NSMenu? {
+        guard let host else { return nil }
+        giveKeyboard()
+        let entries = selectedEntries
+        return host.contextMenu(for: entries.isEmpty ? nil : entries)
+    }
+
+    /// Where a keyboard context menu anchors: the lead selected row's Name cell (tightened to its icon and label when
+    /// laid out), or the visible viewport's middle when nothing is selected.
+    func selectionContextMenuAnchorRect() -> NSRect {
+        let visible = table.visibleRect
+        let fallbackArea = visible.isEmpty ? table.bounds : visible
+        let center = NSRect(x: fallbackArea.midX, y: fallbackArea.midY, width: 1, height: 1)
+        guard let row = selectionAnchorRow() else { return center }
+        let rowRect = table.rect(ofRow: row)
+        let nameRect = nameAnchorRect(forRow: row, rowRect: rowRect)
+        if visible.isEmpty { return nameRect }
+        let clipped = nameRect.intersection(visible)
+        if !clipped.isEmpty { return clipped }
+        let rowClipped = rowRect.intersection(visible)
+        return rowClipped.isEmpty ? center : rowClipped
+    }
+
+    private func selectionAnchorRow() -> Int? {
+        guard let host else { return nil }
+        let selected = table.selectedRowIndexes
+        guard !selected.isEmpty else { return nil }
+        if let lead = host.selection.leadPath, let row = rowByPath[DiskPath(lead)], selected.contains(row) {
+            return row
+        }
+        return selected.first
+    }
+
+    private func nameAnchorRect(forRow row: Int, rowRect: NSRect) -> NSRect {
+        var x = CGFloat(layoutMetrics.rowInset + layoutMetrics.rowPaddingInline)
+        var nameWidth = CGFloat(columnSet.width(.name))
+        for column in columnSet.columns {
+            let width = CGFloat(columnSet.width(column))
+            if column == .name {
+                nameWidth = width
+                break
+            }
+            x += width + CGFloat(layoutMetrics.columnGap)
+        }
+        if let bar = bar(atRow: row), bar.nameCell.label.textWidth > 0 {
+            let content = CGFloat(layoutMetrics.iconSize + layoutMetrics.nameIconGap) + bar.nameCell.label.textWidth
+            nameWidth = min(nameWidth, max(CGFloat(layoutMetrics.iconSize), ceil(content)))
+        }
+        return NSRect(x: x, y: rowRect.minY, width: max(1, nameWidth), height: max(1, rowRect.height))
     }
 
     /// The entry under a point of the table, for drops.

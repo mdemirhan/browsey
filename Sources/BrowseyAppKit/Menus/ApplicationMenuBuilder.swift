@@ -441,21 +441,19 @@ enum ApplicationMenuBuilder {
 
         /// A command's key without ⌘ or ⌃ (F2 for Rename, F5 and F6 for the other pane), which the window handles:
         /// the item shows it, and the menu bar never takes it (`ApplicationMainMenu`), so a text field keeps it.
+        /// Unmodified menu-tracking keys (Return, Space, Escape, Tab, arrows) are left off `NSMenuItem.keyEquivalent`,
+        /// as Finder leaves Return off Rename, so pressing Return or Space in an open menu activates the highlighted
+        /// item instead of firing that command.
         private func windowKey(_ id: ShortcutCommandID) -> MenuKeyEquivalent? {
-            // Return before Rename's own keys while it renames, as Help, Settings and the right-click menu show it.
-            if id == .renameSelection, options.returnKeyAction == .rename {
-                return MenuKeyEquivalent(key: "\r", modifiers: [])
-            }
-            guard let first = options.shortcuts[id]?.first, !first.contains("Cmd"), !first.contains("Ctrl") else {
-                return nil
-            }
-            return MenuKeyEquivalent.parse(first)
+            if id == .renameSelection, options.returnKeyAction == .rename { return nil }
+            guard let first = options.shortcuts[id]?.first, !first.contains("Cmd"), !first.contains("Ctrl"),
+                let key = MenuKeyEquivalent.parse(first), !key.conflictsWithOpenMenuTracking
+            else { return nil }
+            return key
         }
 
         private func apply(_ key: MenuKeyEquivalent?, to item: NSMenuItem) {
-            guard let key else { return }
-            item.keyEquivalent = key.key
-            item.keyEquivalentModifierMask = key.modifiers
+            key?.apply(to: item)
         }
 
         /// A command item. Its id is the command, which is how the states find it.
