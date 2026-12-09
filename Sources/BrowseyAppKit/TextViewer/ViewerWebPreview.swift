@@ -472,7 +472,9 @@ final class PreviewPages: NSObject, WKURLSchemeHandler {
 
     /// A file a page names, and its type; nil for one that isn't there, a folder, one past `resourceLimit`, or one in
     /// iCloud only, which a page naming it doesn't bring down, as a sidecar beside a picture doesn't. A link is read as
-    /// its original.
+    /// its original. Relative paths outside the page's folder (`../`) are allowed so sites and docs in subfolders can
+    /// load shared style sheets, pictures and fonts; with scripts off and all network and DNS loads blocked, nothing a
+    /// page reads can leave the machine.
     nonisolated static func read(_ path: String) -> (Data, String)? {
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
