@@ -91,6 +91,10 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     private var inLiveScroll = false
     private var scrollIdleWork: DispatchWorkItem?
     private var visiblePathsWork: DispatchWorkItem?
+    private var lastVisiblePathsRequestTime: TimeInterval = -.greatestFiniteMagnitude
+    /// Leading-edge + periodic throttle interval for scroll-driven tag/metadata requests so tags stream continuously
+    /// during trackpad momentum glides instead of waiting until scrolling stops completely.
+    private static let scrollRequestThrottle: TimeInterval = 0.035
 
     var focusView: NSView { collection }
     private(set) var hasKeyboard = false
@@ -343,6 +347,8 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
 
     func reload(scrollToTop: Bool) {
+        let originBefore = scroll.contentView.bounds.origin
+        suppressScrollNotifications = true
         readEntries()
         _ = metricsChanged()
         let resized = syncScrollFrame()
@@ -350,8 +356,6 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         collection.reloadData()
         let size = gridLayout.collectionViewContentSize
         if collection.frame.size != size { collection.setFrameSize(size) }
-        let originBefore = scroll.contentView.bounds.origin
-        suppressScrollNotifications = true
         if scrollToTop {
             scroll.contentView.scroll(to: .zero)
             scroll.reflectScrolledClipView(scroll.contentView)
@@ -371,6 +375,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         }
         suppressScrollNotifications = false
         if scroll.contentView.bounds.origin != originBefore { renameField?.hideError() }
+        lastVisiblePathsRequestTime = -.greatestFiniteMagnitude
         // Only what is on screen is made now: AppKit kept the larger area a scroll had prepared, and going back into a
         // folder after scrolling made 600 items where the screen showed 230. The clip view is already at its final
         // scroll offset so only one viewport of items is created.
@@ -422,10 +427,18 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     func memoryForSpeedChanged() {}
 
     func refresh(paths: Set<DiskPath>?) {
+        repaintVisible(paths: paths)
+        reportVisiblePaths()
+    }
+
+    func repaint(paths: Set<DiskPath>) {
+        repaintVisible(paths: paths)
+    }
+
+    func repaintVisible(paths: Set<DiskPath>?) {
         forEachVisibleIndex { item, index in
             if paths == nil || paths?.contains(self.keys[index]) == true { self.refreshLook(of: item, at: index) }
         }
-        reportVisiblePaths()
     }
 
     func syncSelection() {
@@ -650,7 +663,16 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
 
     private func scheduleVisiblePaths() {
-        visiblePathsWork?.cancel()
+        let now = CACurrentMediaTime()
+        let elapsed = now - lastVisiblePathsRequestTime
+        if elapsed >= Self.scrollRequestThrottle {
+            visiblePathsWork?.cancel()
+            visiblePathsWork = nil
+            reportVisiblePaths(notifyItemsChanged: false)
+            return
+        }
+        guard visiblePathsWork == nil else { return }
+        let remaining = max(0.005, Self.scrollRequestThrottle - elapsed)
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -659,7 +681,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
             }
         }
         visiblePathsWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
     }
 
     /// The tags (and a search's details) of the items made, and as many again either side of them: read ahead of the
@@ -667,6 +689,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     private func reportVisiblePaths(notifyItemsChanged: Bool = true) {
         visiblePathsWork?.cancel()
         visiblePathsWork = nil
+        lastVisiblePathsRequestTime = CACurrentMediaTime()
         guard let host, !entries.isEmpty else { return }
         let visible = collection.indexPathsForVisibleItems().map(\.item).filter { entries.indices.contains($0) }
         guard let lower = visible.min(), let upper = visible.max() else { return }

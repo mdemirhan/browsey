@@ -72,6 +72,18 @@ public final class KindLabeler: @unchecked Sendable {
         return describe(path: path(), fileExtension: fileExtension)
             ?? KindNames.fallback(named, fileExtension: fileExtension)
     }
+
+    /// Returns the exact settled kind label if it is already known in memory (a fixed kind or a previously described
+    /// file extension), or nil without touching disk or querying Spotlight.
+    public func cachedLabel(for kind: EntryKind, fileExtension: String) -> String? {
+        let named = BrowseyFoundation.EntryKind(rawValue: kind.rawValue) ?? .other
+        if let fixed = KindNames.fixed(named, fileExtension: fileExtension) { return fixed }
+        guard !fileExtension.isEmpty else { return nil }
+        lock.lock()
+        let known = byExtension[fileExtension] ?? byExtension[fileExtension.lowercased()]
+        lock.unlock()
+        return known
+    }
 }
 
 /// The listing functions, over a file system.

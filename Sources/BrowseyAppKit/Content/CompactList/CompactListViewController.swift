@@ -273,7 +273,7 @@ final class CompactListViewController: ItemGridPane {
     }
 
     /// Tags or clipboard marks may have changed: an item is wider by its dots and its glyph.
-    override func refresh(paths: Set<DiskPath>?) {
+    override func repaintVisible(paths: Set<DiskPath>?) {
         let resized = collection.indexPathsForVisibleItems().contains { path in
             guard keys.indices.contains(path.item), paths?.contains(keys[path.item]) != false,
                 let item = collection.item(at: path)
@@ -284,7 +284,7 @@ final class CompactListViewController: ItemGridPane {
             gridLayout.invalidateLayout()
             placeItems()
         }
-        super.refresh(paths: paths)
+        super.repaintVisible(paths: paths)
     }
 
     override func items(in rect: NSRect, viewport: NSSize) -> Range<Int> {

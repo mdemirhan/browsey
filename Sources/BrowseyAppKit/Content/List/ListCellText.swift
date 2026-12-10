@@ -69,6 +69,17 @@ enum ListCellText {
         return ListCellContent(text: text, tooltip: text.isEmpty ? nil : text)
     }
 
+    /// The item's kind label: the per-file metadata answer once read, otherwise the listing's kind label or any fixed
+    /// or already-cached system kind label in memory (so folders, apps, and already-seen file types show immediately on
+    /// frame 0 without touching disk or Spotlight).
+    static func kindLabel(
+        entry: DirectoryEntry, metadata: EntryMetadata?, kinds: KindLabeler = .system
+    ) -> String {
+        if let label = metadata?.kindLabel { return label }
+        if let listed = entry.kindLabel { return listed }
+        return kinds.cachedLabel(for: entry.kind, fileExtension: entry.fileExtension) ?? ""
+    }
+
     /// A cell's text as the list shows it, for fitting a column to its widest value. `tags` are the item's as a read of
     /// the rows on screen found them, for the Tags cell; `dateTaken` when its photo was taken, for Date Taken's.
     /// Pass `includeTooltips: false` when populating visible rows during scrolling so full date/permission tooltip
@@ -81,7 +92,7 @@ enum ListCellText {
         case .name: return ListCellContent(text: entry.name)
         case .folder: return ListCellContent(text: "")
         case .size: return size(entry: entry, metadata: metadata, folderSize: folderSize)
-        case .kind: return ListCellContent(text: metadata?.kindLabel ?? "")
+        case .kind: return ListCellContent(text: kindLabel(entry: entry, metadata: metadata))
         case .category:
             return ListCellContent(text: FileCategory.of(kind: entry.kind, fileExtension: entry.fileExtension).title)
         case .permissions:
@@ -119,7 +130,7 @@ enum ListCellText {
         case .size:
             let folder = entry.isFolderSizeEligible ? folderSize(entry.path) : .idle
             return size(entry: entry, metadata: metadata(), folderSize: folder).text
-        case .kind: return metadata()?.kindLabel ?? ""
+        case .kind: return kindLabel(entry: entry, metadata: metadata())
         case .category: return FileCategory.of(kind: entry.kind, fileExtension: entry.fileExtension).title
         case .permissions: return permissions(entry: entry, metadata: metadata()).text
         case .modified: return dateText(modifiedAt(entry, metadata()), now: now)

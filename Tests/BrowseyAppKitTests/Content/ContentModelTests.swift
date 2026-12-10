@@ -1,12 +1,13 @@
 // The order and bars of a folder sorted by size, the states, the selection colors and the cells
 import AppKit
-import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import BrowseyAppKit
+@testable import BrowseyFileSystem
 
 struct ContentModelTests {
     // The listing's types have no public initializers: they are made as they come, from JSON.
@@ -317,11 +318,40 @@ struct ContentModelTests {
         }
     }
 
-    // Active scrolling defers passive sidebar refreshes and batches tag refreshes until scrolling settles.
+    // Active scrolling defers passive sidebar refreshes and selection-size status scans while letting arriving tag and
+    // metadata batches repaint visible rows immediately without re-triggering viewport requests.
     @MainActor
-    @Test func scrollingDefersSidebarAndBatchesTagRefreshes() async {
+    @Test func scrollingDefersSidebarWhilePublishingMetadataAndTagsImmediately() async throws {
+        final class SpyPane: NSViewController, FolderPane {
+            weak var host: (any ContentPaneHost)?
+            var focusView: NSView { view }
+            var scrollPosition: (top: Double, left: Double) = (0, 0)
+            var dragView: NSView { view }
+            var itemsBackground: PictureBackground { .window }
+            var repaintBatches: [Set<DiskPath>] = []
+            var refreshCalls = 0
+            override func loadView() { view = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 200)) }
+            func reload(scrollToTop: Bool) {}
+            func refresh(paths: Set<DiskPath>?) { refreshCalls += 1 }
+            func repaint(paths: Set<DiskPath>) { repaintBatches.append(paths) }
+            func syncRename() {}
+            func showNothingMatches(_ shown: Bool) {}
+            func showPaneState(_ shown: Bool) {}
+            func clipboardMarksChanged() {}
+            func flashClipboardMarks() {}
+            func dragPlacements(for paths: [String]) -> [DiskPath: FileDragPlacement] { [:] }
+        }
+
         let entry = Self.entry("alpha.txt")
+        let metadataJSON: [String: Any] = [
+            "path": entry.path, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
+            "modifiedAt": "2026-10-13T14:30:00.000Z", "sizeBytes": 128, "sizeStatus": "ready",
+        ]
+        let loadedMeta = try ISODateForTests.decoder.decode(
+            EntryMetadata.self, from: JSONSerialization.data(withJSONObject: metadataJSON))
+
         var tagReads = 0
+        var metaReads = 0
         var loaders = ContentLoaders.placeholder
         loaders.tags = { paths in
             tagReads += 1
@@ -329,26 +359,41 @@ struct ContentModelTests {
             for path in paths { result[DiskPath(path)] = [FinderTag(name: "Red", color: .red)] }
             return result
         }
+        loaders.metadata = { _, paths, _, _ in
+            metaReads += 1
+            return paths.map { _ in loadedMeta }
+        }
         let sizes = WindowFolderSizes(backend: FakeJobs(), owner: 1)
-        let controller = ContentPaneController(mode: .icons, folderSizes: sizes, loaders: loaders)
-        var refreshBatches: [Set<DiskPath>] = []
-        controller.onTagRefresh = { refreshBatches.append($0) }
+        let controller = ContentPaneController(mode: .details, folderSizes: sizes, loaders: loaders)
+        let spy = SpyPane()
+        controller.setPaneForTests(spy)
+        var tagBatches: [Set<DiskPath>] = []
+        controller.onTagRefresh = { tagBatches.append($0) }
         var scrollIdleCalls = 0
         controller.onScrollIdle = { scrollIdleCalls += 1 }
-        controller.show(folder: "/f", entries: [entry], selecting: nil, keepingScroll: false)
+        controller.show(folder: "/f", entries: [entry], selecting: [entry.path], keepingScroll: false)
+        spy.repaintBatches.removeAll()
+        spy.refreshCalls = 0
 
         controller.setActivelyScrolling(true)
+        controller.requestViewportMetadata(for: [entry])
         controller.requestViewportTags(for: [entry.path])
-        let readDone = await waitUntil { tagReads == 1 && controller.tags(for: entry)?.first?.name == "Red" }
-        #expect(readDone)
-        // Answers are stored immediately, while the visual refresh waits until scrolling settles.
-        #expect(refreshBatches.isEmpty)
+        let bothDone = await waitUntil {
+            metaReads == 1 && tagReads == 1 && controller.metadata(for: entry.path)?.kindLabel == "Plain Text"
+                && controller.tags(for: entry)?.first?.name == "Red"
+        }
+        #expect(bothDone)
+        // Both metadata and tags repaint immediately while scrolling, without calling `refresh(paths:)` (which would
+        // bypass the scroll throttle).
+        #expect(tagBatches == [[DiskPath(entry.path)]])
+        #expect(spy.repaintBatches.count == 2)
+        #expect(spy.repaintBatches.allSatisfy { $0 == [DiskPath(entry.path)] })
+        #expect(spy.refreshCalls == 0)
 
         controller.setActivelyScrolling(false)
-        #expect(refreshBatches == [[DiskPath(entry.path)]])
         #expect(scrollIdleCalls == 1)
 
-        // Passive sidebar refreshes defer while scrolling and flush when idle.
+        // Passive sidebar refreshes still defer while scrolling and flush when idle.
         let sidebar = SidebarViewController.withoutDisks()
         sidebar.loadView()
         sidebar.model.placement = .separate
@@ -362,6 +407,41 @@ struct ContentModelTests {
         scrolling = false
         sidebar.flushDeferredRefresh()
         #expect(sidebar.sections.rowCount != beforeCount)
+    }
+
+    // Details Kind cells show fixed system kinds and already-cached extension kinds on frame 0 without touching disk or
+    // Spotlight, while still allowing per-file metadata to override once loaded.
+    @Test func instantKindLabelUsesFixedAndCachedKindsWithoutQueryingSystem() throws {
+        let folder = Self.entry("Docs", kind: .directory)
+        let pdf = Self.entry("report.pdf")
+        let unknown = Self.entry("data.xyz99")
+
+        let describerCalls = OSAllocatedUnfairLock(initialState: 0)
+        let labeler = KindLabeler(describer: { path in
+            describerCalls.withLock { $0 += 1 }
+            return path.hasSuffix(".pdf") ? "PDF Document" : nil
+        })
+
+        // Fixed kinds work immediately with zero describer calls.
+        #expect(ListCellText.kindLabel(entry: folder, metadata: nil, kinds: labeler) == "Folder")
+        #expect(ListCellText.kindLabel(entry: pdf, metadata: nil, kinds: labeler) == "")
+        #expect(describerCalls.withLock { $0 } == 0)
+
+        // Once the extension has been described once, cachedLabel serves future files immediately with no further calls.
+        _ = labeler.describe(path: "/f/other.pdf", fileExtension: "pdf")
+        #expect(describerCalls.withLock { $0 } == 1)
+        #expect(ListCellText.kindLabel(entry: pdf, metadata: nil, kinds: labeler) == "PDF Document")
+        #expect(ListCellText.kindLabel(entry: unknown, metadata: nil, kinds: labeler) == "")
+        #expect(describerCalls.withLock { $0 } == 1)
+
+        // Loaded per-file metadata always takes precedence.
+        let metadataJSON: [String: Any] = [
+            "path": pdf.path, "kindLabel": "Custom PDF", "createdAt": "2026-10-13T14:30:00.000Z",
+            "modifiedAt": "2026-10-13T14:30:00.000Z", "sizeBytes": 128, "sizeStatus": "ready",
+        ]
+        let metadata = try ISODateForTests.decoder.decode(
+            EntryMetadata.self, from: JSONSerialization.data(withJSONObject: metadataJSON))
+        #expect(ListCellText.kindLabel(entry: pdf, metadata: metadata, kinds: labeler) == "Custom PDF")
     }
 
     // Regression tests for Review Cycle 1 findings:

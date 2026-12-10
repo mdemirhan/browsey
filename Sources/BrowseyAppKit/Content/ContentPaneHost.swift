@@ -239,6 +239,9 @@ protocol FolderPane: NSViewController {
     func reload(scrollToTop: Bool)
     /// The details of these paths changed (nil: of all). A path names the row spelled the same, byte for byte.
     func refresh(paths: Set<DiskPath>?)
+    /// Repaints already-visible rows/items for `paths` without scheduling another viewport metadata/tag read (used when
+    /// arriving metadata or tag batches finish loading during scrolling).
+    func repaint(paths: Set<DiskPath>)
     /// The entries at these paths changed, and no row moved: only their rows are drawn again.
     func reloadRows(paths: Set<DiskPath>)
     /// Items came and went, the others in the order they were: only they are put in and taken out. False when the view
@@ -286,6 +289,7 @@ extension FolderPane {
     var contentTopInset: Double { 0 }
     var hasKeyboard: Bool { focusView.window?.firstResponder === focusView }
     func refresh(paths: Set<DiskPath>?) { reload(scrollToTop: false) }
+    func repaint(paths: Set<DiskPath>) { refresh(paths: paths) }
     func reloadRows(paths: Set<DiskPath>) { reload(scrollToTop: false) }
     func apply(_ change: ListChange) -> Bool { false }
     func filesChanged(paths: Set<DiskPath>?) {}

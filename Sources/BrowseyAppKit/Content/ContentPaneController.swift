@@ -197,8 +197,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     private(set) var isActivelyScrolling = false
-    private var pendingMetadataRefresh = Set<DiskPath>()
-    private var pendingTagRefresh = Set<DiskPath>()
     private var pendingStatusUpdate = false
     private var durableMetadataPaths = Set<DiskPath>()
     private var durableTagPaths = Set<DiskPath>()
@@ -412,6 +410,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var windowObservers: [any NSObjectProtocol] = []
 
     private(set) var pane: (any FolderPane)?
+
+    /// Installs a custom pane for unit tests that observe repaint vs refresh calls directly.
+    func setPaneForTests(_ pane: any FolderPane) {
+        self.pane = pane
+    }
     let container = ContentContainerView()
     private let shell = ContentPaneView()
 
@@ -731,7 +734,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             tagNamesAwaited = []
             cancelAllViewportTags()
             durableTagPaths.removeAll()
-            pendingTagRefresh.removeAll()
             tags.startOver()
         } else {
             tags.markChanged(changedPaths)
@@ -974,7 +976,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Nothing of the folder stays, as for another folder: its tags, filter and hidden count, and its rows.
         cancelAllViewportTags()
         durableTagPaths.removeAll()
-        pendingTagRefresh.removeAll()
         tags.startOver()
         listFilter.clear()
         typedNameEnded()
@@ -2802,7 +2803,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private func startDetailsOver(keeping kept: PathReadCache<EntryMetadata>? = nil) {
         cancelAllViewportMetadata()
         durableMetadataPaths.removeAll()
-        pendingMetadataRefresh.removeAll()
         pendingStatusUpdate = false
         details.startOver(keeping: kept)
         metadataQueue = []
@@ -2814,22 +2814,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard isActivelyScrolling != scrolling else { return }
         isActivelyScrolling = scrolling
         if !scrolling {
-            flushDeferredScrollRefreshes()
+            if pendingStatusUpdate {
+                pendingStatusUpdate = false
+                updateStatus()
+            }
             onScrollIdle?()
         }
-    }
-
-    private func flushDeferredScrollRefreshes() {
-        let metadataPaths = pendingMetadataRefresh
-        let tagPaths = pendingTagRefresh
-        let needsStatus = pendingStatusUpdate
-        pendingMetadataRefresh.removeAll()
-        pendingTagRefresh.removeAll()
-        pendingStatusUpdate = false
-        if !tagPaths.isEmpty { onTagRefresh?(tagPaths) }
-        let combined = metadataPaths.union(tagPaths)
-        if !combined.isEmpty { pane?.refresh(paths: combined) }
-        if needsStatus { updateStatus() }
     }
 
     private func cancelAllViewportMetadata() {
@@ -2964,12 +2954,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard belongs else { return }
         var changed = Set(answers.keys)
         for path in known where self.details[path] == nil { changed.insert(DiskPath(path)) }
-        if isActivelyScrolling {
-            pendingMetadataRefresh.formUnion(changed)
-            pendingStatusUpdate = true
-        } else {
-            if !changed.isEmpty { self.pane?.refresh(paths: changed) }
-            self.updateStatus()
+        if !changed.isEmpty { self.pane?.repaint(paths: changed) }
+        // Metadata completions only affect the status bar when items are selected (selection size totals); coalesce
+        // status recomputation while scrolling so large selections do not scan on every arriving viewport batch.
+        if !selection.isEmpty {
+            if isActivelyScrolling {
+                pendingStatusUpdate = true
+            } else {
+                self.updateStatus()
+            }
         }
         if !readAgain.isEmpty { self.requestMetadata(for: readAgain) }
     }
@@ -3229,12 +3222,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             self.tagsRead(colors.filter { !readAgainKeys.contains($0.key) })
         }
         if !changed.isEmpty {
-            if isActivelyScrolling {
-                pendingTagRefresh.formUnion(changed)
-            } else {
-                self.onTagRefresh?(changed)
-                self.pane?.refresh(paths: changed)
-            }
+            self.onTagRefresh?(changed)
+            self.pane?.repaint(paths: changed)
         }
         self.onTagsRead?()
         if !readAgain.isEmpty { self.requestTags(for: readAgain) }
@@ -3314,6 +3303,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// what stands in the size's place: the size, Calculate size, or Stop while it is measured. Search results have
     /// the same place for their selection's size, with no Calculate size.
     func updateStatus() {
+        pendingStatusUpdate = false
         var line: PathBarRowView.StatusLine
         let selectedItems = PathBarRowView.StatusSizeOf.items(Set(selection.paths.map(DiskPath.init)))
         if let searchDisplay {

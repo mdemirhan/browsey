@@ -81,6 +81,88 @@ extension ExplorerWindowlessTests {
             }
         }
 
+        // Continuous trackpad-cadence scrolling (10ms between frames) streams metadata and tags during the scroll
+        // instead of starving until momentum ends, catches the final resting viewport, and navigating from a scrolled
+        // long folder into a short folder does not spuriously mark the pane as actively scrolling.
+        @Test func continuousScrollStreamsMetadataAndReloadIntoShortFolderDoesNotScroll() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let longDir = try harness.makeFolder(named: "LongDetails", files: 300)
+            let shortDir = try harness.makeFolder(named: "ShortDetails", files: 3)
+            let tab = try await harness.open(longDir.path)
+            tab.perform(.viewAsDetails)
+            #expect(await waitUntil { tab.content.entries.count == 300 && tab.content.pane is ListViewController })
+            harness.layout(tab)
+            let list = try #require(tab.content.pane as? ListViewController)
+
+            // Wait for initial viewport metadata so mid-scroll arrivals clearly come from scroll requests.
+            #expect(await waitUntil { tab.content.metadata(for: tab.content.entries[0].path) != nil })
+
+            // Simulate a continuous 120ms live trackpad scroll (10ms frame cadence — would starve a 65ms debounce).
+            NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: list.scroll)
+            #expect(tab.content.isActivelyScrolling)
+            let rowPitch = list.layoutMetrics.rowHeight
+            for step in 1...12 {
+                let targetY = Double(step) * 14.0 * rowPitch
+                list.scroll.contentView.scroll(to: NSPoint(x: 0, y: targetY))
+                list.scroll.reflectScrolledClipView(list.scroll.contentView)
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            // While live scroll is STILL active, mid-scroll rows must already have streamed metadata without waiting
+            // for didEndLiveScrollNotification.
+            let midEntry = tab.content.entries[120]
+            #expect(await waitUntil { tab.content.metadata(for: midEntry.path) != nil })
+            #expect(tab.content.isActivelyScrolling)
+
+            // One final step right after the last tick, then end live scroll: the final resting viewport must load.
+            let finalY = Double(tab.content.entries.count - 5) * rowPitch
+            list.scroll.contentView.scroll(to: NSPoint(x: 0, y: finalY))
+            list.scroll.reflectScrolledClipView(list.scroll.contentView)
+            NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: list.scroll)
+            let tailEntry = tab.content.entries[tab.content.entries.count - 1]
+            #expect(await waitUntil { tab.content.metadata(for: tailEntry.path) != nil })
+            #expect(await waitUntil { !tab.content.isActivelyScrolling })
+
+            // Navigating from the scrolled 300-item folder into a 3-item folder shrinks the table and clamps the clip
+            // origin during reloadData(); suppression must prevent a spurious active-scrolling transition.
+            await tab.navigate(to: shortDir.path)
+            #expect(await waitUntil { tab.content.entries.count == 3 })
+            harness.layout(tab)
+            #expect(!tab.content.isActivelyScrolling)
+            #expect(await waitUntil { tab.content.metadata(for: tab.content.entries[0].path) != nil })
+
+            // Verify Compact List (ItemGridPane) also streams tags during continuous scroll and stays idle on reload.
+            await tab.navigate(to: longDir.path)
+            tab.perform(.viewAsList)
+            #expect(
+                await waitUntil { tab.content.entries.count == 300 && tab.content.pane is CompactListViewController })
+            harness.layout(tab)
+            let compact = try #require(tab.content.pane as? CompactListViewController)
+            let taggedMid = tab.content.entries[150]
+            defer { try? FinderTags.write([], to: taggedMid.path) }
+            try FinderTags.write([FinderTag(name: "Green", color: .green)], to: taggedMid.path)
+
+            NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: compact.scroll)
+            let maxX = max(0, Double(compact.collection.frame.width - compact.scroll.contentView.bounds.width))
+            for step in 1...12 {
+                let targetX = maxX * (Double(step) / 14.0)
+                compact.scroll.contentView.scroll(to: NSPoint(x: targetX, y: 0))
+                compact.scroll.reflectScrolledClipView(compact.scroll.contentView)
+                try? await Task.sleep(for: .milliseconds(10))
+            }
+            // Scroll directly to the tagged item while live scroll is still active and verify its tag loads live.
+            compact.reveal(index: 150)
+            #expect(await waitUntil { tab.content.tags(for: taggedMid)?.first?.name == "Green" })
+            #expect(tab.content.isActivelyScrolling)
+            NotificationCenter.default.post(name: NSScrollView.didEndLiveScrollNotification, object: compact.scroll)
+            #expect(await waitUntil { !tab.content.isActivelyScrolling })
+
+            await tab.navigate(to: shortDir.path)
+            #expect(await waitUntil { tab.content.entries.count == 3 })
+            harness.layout(tab)
+            #expect(!tab.content.isActivelyScrolling)
+            await harness.close()
+        }
+
         /// Under `view`, the app's own views that draw themselves are names, badges and glyphs, and none is hidden.
         private static func expectDrawsOnlyWhatShows(_ view: NSView) {
             let draw = #selector(NSView.draw(_:))

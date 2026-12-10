@@ -233,8 +233,13 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     private var scrollObserver: (any NSObjectProtocol)?
     private var liveScrollObservers: [any NSObjectProtocol] = []
     private var inLiveScroll = false
+    private var suppressScrollNotifications = false
     private var scrollIdleWork: DispatchWorkItem?
     private var metadataWork: DispatchWorkItem?
+    private var lastScrollMetadataTime: TimeInterval = -.greatestFiniteMagnitude
+    /// Leading-edge + periodic throttle interval for scroll-driven metadata/tag requests: keeps Kinds and tags
+    /// streaming smoothly during trackpad momentum glides instead of starving until scrolling stops completely.
+    private static let scrollRequestThrottle: TimeInterval = 0.035
 
     var focusView: NSView { table }
 
@@ -281,9 +286,10 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
             forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
+                guard let self, !self.suppressScrollNotifications else { return }
                 // The scrollers show while a pane scrolls, by the keyboard too.
-                self?.scroll.flashScrollers()
-                self?.scrolled()
+                self.scroll.flashScrollers()
+                self.scrolled()
             }
         }
         liveScrollObservers = [
@@ -350,6 +356,8 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     }
 
     private func reload(scrollToTop: Bool, change: RevealKeeper.Change) {
+        let originBefore = scroll.contentView.bounds.origin
+        suppressScrollNotifications = true
         let resized = syncFrames()
         readEntries()
         makeRows()
@@ -367,6 +375,13 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
             revealKeeper.forget()
         }
         keepInView(resized && change == .list ? .listAndLayout : change)
+        suppressScrollNotifications = false
+        if scroll.contentView.bounds.origin != originBefore {
+            if holdsRoom { sizeColumns() }
+            positionHeader()
+            renameField?.hideError()
+        }
+        lastScrollMetadataTime = -.greatestFiniteMagnitude
         updateMinuteHold()
         requestMetadata()
         syncRename()
@@ -423,17 +438,24 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     }
 
     func refresh(paths: Set<DiskPath>?) {
+        repaintVisible(paths: paths)
+        requestMetadata()
+    }
+
+    func repaint(paths: Set<DiskPath>) {
+        repaintVisible(paths: paths)
+    }
+
+    private func repaintVisible(paths: Set<DiskPath>?) {
         guard let paths else {
             forEachVisibleBar { $0.refreshCells() }
             updateMinuteHold()
-            requestMetadata()
             return
         }
         for path in paths {
             if let row = rowByPath[path], let bar = bar(atRow: row) { bar.refreshCells() }
         }
         updateMinuteHold()
-        requestMetadata()
     }
 
     func syncSelection() {
@@ -612,7 +634,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         positionHeader()
         host?.setActivelyScrolling(true)
         if !inLiveScroll { scheduleScrollIdle() }
-        requestMetadata(delay: 0.065)
+        requestMetadataForScroll()
         // Scrolling moves the row away from the reason a name was refused, so it is dropped until the next try.
         renameField?.hideError()
     }
@@ -1105,8 +1127,8 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
 
     // MARK: Details of the rows on screen
 
-    /// Asks for the details of the rows on screen and a screen of rows either side of them (`overscan`), once the
-    /// scrolling has settled for a moment.
+    /// Asks for the details of the rows on screen and a screen of rows either side of them (`overscan`), once layout
+    /// has settled for a tick.
     private func requestMetadata(delay: TimeInterval = 0.01) {
         metadataWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
@@ -1114,6 +1136,27 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         }
         metadataWork = work
         DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    /// Leading-edge + periodic throttle for scroll-driven metadata/tag requests: fires immediately if at least
+    /// `scrollRequestThrottle` has elapsed since the previous request, otherwise keeps one trailing tick armed for the
+    /// remainder of the interval without resetting it on every scroll frame.
+    private func requestMetadataForScroll() {
+        let now = CACurrentMediaTime()
+        let elapsed = now - lastScrollMetadataTime
+        if elapsed >= Self.scrollRequestThrottle {
+            metadataWork?.cancel()
+            metadataWork = nil
+            requestMetadataNow()
+            return
+        }
+        guard metadataWork == nil else { return }
+        let remaining = max(0.005, Self.scrollRequestThrottle - elapsed)
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.requestMetadataNow() }
+        }
+        metadataWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + remaining, execute: work)
     }
 
     /// The entries on screen and `overscan` either side of them. Grouped, a row is not an entry: the rows on screen
@@ -1132,6 +1175,8 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     static func overscan(onScreen rows: Int) -> Int { max(10, rows) }
 
     private func requestMetadataNow() {
+        metadataWork = nil
+        lastScrollMetadataTime = CACurrentMediaTime()
         guard let host, let near = entriesNearScreen else { return }
         let shown = Array(entries[near])
         host.requestViewportMetadata(for: shown)
