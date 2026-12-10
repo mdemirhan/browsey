@@ -253,15 +253,15 @@ struct SyntaxColoringTests {
     @Test func aLargeTextReplacedWholeIsWorkedOutOffTheMainThread() async throws {
         let line = "let value = \"text\" + 1 // a note\n"
         let (view, coloring) = try laidOut(String(repeating: line, count: 400 * 1024 / line.utf8.count))
-        let deadline = ContinuousClock.now + .seconds(60)
-        while coloring.states.isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
-        try #require(!coloring.states.isEmpty)
+        // By `waitUntil`'s own turns, not the wall clock: in a full run the main actor this work ends on is shared
+        // with a thousand other tests.
+        try #require(await waitUntil(timeout: .seconds(60)) { !coloring.states.isEmpty })
         let long = "var other = 'c' - 2.5 // a comment long enough that 3,200 of these lines pass 256 KB\n"
         let other = "/* the file's */\n" + String(repeating: long, count: 3_200)
         edit(view, NSRange(location: 0, length: (view.string as NSString).length), other)
         #expect(coloring.states.isEmpty, "worked out off the main thread")
         #expect(coloring.lineStarts.count == 3_202)
-        while coloring.states.isEmpty, ContinuousClock.now < deadline { try await Task.sleep(for: .milliseconds(10)) }
+        #expect(await waitUntil(timeout: .seconds(60)) { !coloring.states.isEmpty })
         #expect(coloring.states.count == 3_202)
         let difference = try await ColorsAnew.firstDifferenceOnceWorkedOut(
             in: view, language: coloring.language, theme: coloring.theme)
@@ -399,10 +399,7 @@ enum ColorsAnew {
         in view: NSTextView, language: TextLanguage, theme: TextViewerTheme
     ) async throws -> String? {
         let anew = Anew(view, language: language, theme: theme)
-        let deadline = ContinuousClock.now + .seconds(60)
-        while anew.coloring.colorsOn, anew.coloring.states.isEmpty, ContinuousClock.now < deadline {
-            try await Task.sleep(for: .milliseconds(10))
-        }
+        _ = await waitUntil(timeout: .seconds(60)) { !anew.coloring.colorsOn || !anew.coloring.states.isEmpty }
         return try anew.firstDifference(from: view)
     }
 
