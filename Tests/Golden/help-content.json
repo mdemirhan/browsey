@@ -102,6 +102,7 @@
           {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
           {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
           {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+          {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
           {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
           {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
           {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -117,8 +118,16 @@
             "shortcut": "Cmd+Option+Down",
             "description": "Open the selected folder, or show the selected file, in the other pane"
           },
-          {"group": "files", "shortcut": "F5", "description": "Copy the selected items into the other pane’s folder"},
-          {"group": "files", "shortcut": "F6", "description": "Move the selected items into the other pane’s folder"},
+          {
+            "group": "files",
+            "shortcut": "Ctrl+Option+C",
+            "description": "Copy the selected items into the other pane’s folder (F5 also works)"
+          },
+          {
+            "group": "files",
+            "shortcut": "Ctrl+Option+M",
+            "description": "Move the selected items into the other pane’s folder (F6 also works)"
+          },
           {"group": "tabs", "shortcut": "Cmd+U", "description": "Swap the two panes, left for right"},
           {
             "group": "tabs",
@@ -147,11 +156,7 @@
             "shortcut": "Tab",
             "description": "Move between the tree and the list, or with two panes, the tree, the left pane and the right pane"
           },
-          {
-            "group": "navigation",
-            "shortcut": "Shift+Down",
-            "description": "Extend the selection (⇧↑, the other way)"
-          },
+          {"group": "navigation", "shortcut": "Shift+Down", "description": "Extend the selection (⇧↑, the other way)"},
           {"group": "navigation", "shortcut": "Home", "description": "Select the first item (↘, the last)"},
           {"group": "navigation", "shortcut": "Ctrl+D", "description": "Move the selection half a page down the list"},
           {"group": "navigation", "shortcut": "Ctrl+U", "description": "Move the selection half a page up the list"},
@@ -236,11 +241,7 @@
             "description": "Mark the picture’s blown highlights in red and blocked shadows in blue"
           },
           {"group": "photos", "shortcut": "Ctrl+P", "description": "Mark the edges in focus over the picture in green"},
-          {
-            "group": "photos",
-            "shortcut": "A",
-            "description": "Show or hide where the camera focused, over the picture"
-          },
+          {"group": "photos", "shortcut": "A", "description": "Show or hide where the camera focused, over the picture"},
           {
             "group": "photos",
             "shortcut": "Q",
@@ -337,6 +338,11 @@
           {"group": "files", "shortcut": "Ctrl+Cmd+A", "description": "Make an alias of each selected item beside it"},
           {
             "group": "files",
+            "shortcut": "Cmd+Option+R",
+            "description": "Select the original of the selected alias or symbolic link"
+          },
+          {
+            "group": "files",
             "shortcut": "Cmd+Shift+M",
             "description": "Move the selected items to a folder chosen by name or path"
           },
@@ -419,6 +425,7 @@
             "shortcut": "Cmd+Option+F",
             "description": "Open the search in a larger box that lists every condition to click"
           },
+          {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"},
           {"group": "search", "shortcut": "Cmd+R", "description": "Run the search again"},
           {"group": "search", "shortcut": "Esc", "description": "Close the results"},
           {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"},
@@ -591,9 +598,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -687,6 +692,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -773,9 +779,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -873,7 +877,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -895,13 +900,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -952,6 +957,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -1237,11 +1243,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -1371,11 +1373,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -1395,9 +1393,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -1429,11 +1425,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -1493,9 +1485,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -1613,11 +1603,8 @@
           {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
           {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
           {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
-          {
-            "group": "tabs",
-            "shortcut": "F5",
-            "description": "Open the selected folder in a new window (⌘K also works)"
-          },
+          {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
+          {"group": "tabs", "shortcut": "F5", "description": "Open the selected folder in a new window (⌘K also works)"},
           {"group": "tabs", "shortcut": "Cmd+Up", "description": "Bring every window’s tabs into this window"},
           {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
           {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
@@ -1634,7 +1621,16 @@
             "shortcut": "Cmd+Option+Down",
             "description": "Open the selected folder, or show the selected file, in the other pane"
           },
-          {"group": "files", "shortcut": "F6", "description": "Move the selected items into the other pane’s folder"},
+          {
+            "group": "files",
+            "shortcut": "Ctrl+Option+C",
+            "description": "Copy the selected items into the other pane’s folder"
+          },
+          {
+            "group": "files",
+            "shortcut": "Ctrl+Option+M",
+            "description": "Move the selected items into the other pane’s folder (F6 also works)"
+          },
           {"group": "tabs", "shortcut": "Cmd+U", "description": "Swap the two panes, left for right"},
           {
             "group": "tabs",
@@ -1663,11 +1659,7 @@
             "shortcut": "Tab",
             "description": "Move between the tree and the list, or with two panes, the tree, the left pane and the right pane"
           },
-          {
-            "group": "navigation",
-            "shortcut": "Shift+Down",
-            "description": "Extend the selection (⇧↑, the other way)"
-          },
+          {"group": "navigation", "shortcut": "Shift+Down", "description": "Extend the selection (⇧↑, the other way)"},
           {"group": "navigation", "shortcut": "Home", "description": "Select the first item (↘, the last)"},
           {"group": "navigation", "shortcut": "Ctrl+D", "description": "Move the selection half a page down the list"},
           {"group": "navigation", "shortcut": "Ctrl+U", "description": "Move the selection half a page up the list"},
@@ -1750,11 +1742,7 @@
             "description": "Mark the picture’s blown highlights in red and blocked shadows in blue"
           },
           {"group": "photos", "shortcut": "Ctrl+P", "description": "Mark the edges in focus over the picture in green"},
-          {
-            "group": "photos",
-            "shortcut": "A",
-            "description": "Show or hide where the camera focused, over the picture"
-          },
+          {"group": "photos", "shortcut": "A", "description": "Show or hide where the camera focused, over the picture"},
           {
             "group": "photos",
             "shortcut": "Q",
@@ -1851,6 +1839,11 @@
           {"group": "files", "shortcut": "Ctrl+Cmd+A", "description": "Make an alias of each selected item beside it"},
           {
             "group": "files",
+            "shortcut": "Cmd+Option+R",
+            "description": "Select the original of the selected alias or symbolic link"
+          },
+          {
+            "group": "files",
             "shortcut": "Cmd+Shift+M",
             "description": "Move the selected items to a folder chosen by name or path"
           },
@@ -1932,6 +1925,7 @@
             "shortcut": "Cmd+Option+F",
             "description": "Open the search in a larger box that lists every condition to click"
           },
+          {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"},
           {"group": "search", "shortcut": "Cmd+R", "description": "Run the search again"},
           {"group": "search", "shortcut": "Esc", "description": "Close the results"},
           {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"},
@@ -2085,9 +2079,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -2181,6 +2173,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Up", "description": "Bring every window’s tabs into this window"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
@@ -2268,9 +2261,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -2363,7 +2354,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -2385,8 +2377,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -2437,6 +2434,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "F5",
@@ -2852,11 +2850,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
@@ -2866,9 +2860,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -2900,11 +2892,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -2964,9 +2952,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -3143,9 +3129,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -3239,6 +3223,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -3325,9 +3310,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -3425,7 +3408,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -3447,13 +3431,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -3504,6 +3488,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -3779,11 +3764,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -3913,11 +3894,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -3937,9 +3914,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -3971,11 +3946,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -4035,9 +4006,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -4160,11 +4129,7 @@
           ]
         },
         "mentions": {
-          "$remove": [
-            "⌘[ goes back; ⌘T opens a tab.",
-            "{⌘[}",
-            "File ▸ Show in Finder ⌃⌘T ⇧⌘⌫ Window ▸ Merge All Windows"
-          ],
+          "$remove": ["⌘[ goes back; ⌘T opens a tab.", "{⌘[}", "File ▸ Show in Finder ⌃⌘T ⇧⌘⌫ Window ▸ Merge All Windows"],
           "$insert": [
             [null, "⌥⌘← goes back; File ▸ New Tab opens a tab."],
             ["goBack}", "{⌥⌘←}"],
@@ -4256,9 +4221,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -4351,6 +4314,7 @@
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
               "shortcuts": [
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -4413,9 +4377,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -4513,7 +4475,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -4535,13 +4498,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -4591,6 +4554,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -4871,11 +4835,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [
@@ -5005,11 +4965,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -5029,9 +4985,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -5063,11 +5017,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -5127,9 +5077,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -5305,9 +5253,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -5401,6 +5347,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -5487,9 +5434,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -5587,7 +5532,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -5609,13 +5555,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -5666,6 +5612,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -5941,11 +5888,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -6084,11 +6027,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -6106,13 +6045,7 @@
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
-          [
-            {
-              "shortcuts": [],
-              "topic": "reading",
-              "rows": [["The Viewer", "Quick Look"]]
-            }
-          ],
+          [{"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "Quick Look"]]}],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -6140,11 +6073,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -6204,9 +6133,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -6388,6 +6315,7 @@
             {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
             {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
             {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+            {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
             {
               "group": "tabs",
               "shortcut": "F5",
@@ -6488,7 +6416,13 @@
             },
             {"group": "views", "shortcut": "Cmd+2", "description": "View as a list, with columns"},
             {"group": "views", "shortcut": "Cmd+3", "description": "View as a compact list of names"},
-            {"group": "navigation", "shortcut": "Cmd+E", "description": "Eject the disk selected in the folder tree"}
+            {"group": "navigation", "shortcut": "Cmd+E", "description": "Eject the disk selected in the folder tree"},
+            {
+              "group": "files",
+              "shortcut": "Ctrl+Option+C",
+              "description": "Copy the selected items into the other pane’s folder"
+            },
+            {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
           ],
           "$insert": [
             [
@@ -6499,8 +6433,8 @@
               },
               {
                 "group": "files",
-                "shortcut": "F5",
-                "description": "Copy the selected items into the other pane’s folder"
+                "shortcut": "Ctrl+Option+C",
+                "description": "Copy the selected items into the other pane’s folder (F5 also works)"
               }
             ],
             [
@@ -6526,10 +6460,7 @@
           ],
           "$insert": [
             [null, "Go ▸ Back goes back; File ▸ New Tab opens a tab."],
-            [
-              "*.{jpg,png} and \\d{2} and {nothing}",
-              "Go ▸ Go To… finds a folder; File ▸ Eject ejects; ↩ renames"
-            ],
+            ["*.{jpg,png} and \\d{2} and {nothing}", "Go ▸ Go To… finds a folder; File ▸ Eject ejects; ↩ renames"],
             ["goBack}", "{Go ▸ Back}"],
             ["", "File ▸ Show in Finder File ▸ Add to Favorites Browsey ▸ Empty Trash… Window ▸ Merge All Windows"]
           ]
@@ -6591,9 +6522,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             }
@@ -6703,9 +6632,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -6778,13 +6705,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -7046,7 +6973,8 @@
                 ["To and from other apps", "A file’s image or text"],
                 ["Undo and Redo", "Undo"],
                 ["Trash, aliases and tags", "Move to Trash"],
-                ["Trash, aliases and tags", "The Trash"]
+                ["Trash, aliases and tags", "The Trash"],
+                ["Trash, aliases and tags", "Aliases"]
               ]
             },
             {
@@ -7129,11 +7057,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
@@ -7141,13 +7065,7 @@
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
-          [
-            {
-              "shortcuts": [],
-              "topic": "reading",
-              "rows": [["The Viewer", "Quick Look"]]
-            }
-          ],
+          [{"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "Quick Look"]]}],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -7165,11 +7083,7 @@
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -7212,9 +7126,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -7416,9 +7328,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -7512,6 +7422,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -7581,18 +7492,14 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Cmd+Plus", "description": "Move the keyboard to the file list"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Cmd+Plus", "description": "Move the keyboard to the file list"}],
               "topic": "navigation",
               "rows": []
             }
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -7685,7 +7592,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -7707,13 +7615,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -7764,6 +7672,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -8164,11 +8073,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
@@ -8178,9 +8083,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -8212,11 +8115,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -8276,9 +8175,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -8403,10 +8300,7 @@
           ]
         },
         "mentions": {
-          "$remove": [
-            "⌘K finds a folder; ⌘E ejects; ↩ renames",
-            "File ▸ Show in Finder ⌃⌘T ⇧⌘⌫ Window ▸ Merge All Windows"
-          ],
+          "$remove": ["⌘K finds a folder; ⌘E ejects; ↩ renames", "File ▸ Show in Finder ⌃⌘T ⇧⌘⌫ Window ▸ Merge All Windows"],
           "$insert": [
             ["*.{jpg,png} and \\d{2} and {nothing}", "⌘K finds a folder; ⌘E ejects; F2 renames"],
             ["", "File ▸ Show in Finder ⌃⌘T Browsey ▸ Empty Trash… Window ▸ Merge All Windows"]
@@ -8483,9 +8377,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -8579,6 +8471,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -8665,9 +8558,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -8765,7 +8656,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -8787,13 +8679,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -8844,6 +8736,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -9119,11 +9012,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -9253,11 +9142,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -9281,9 +9166,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -9315,11 +9198,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -9379,9 +9258,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -9607,9 +9484,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -9703,6 +9578,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -9785,9 +9661,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -9883,7 +9757,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -9905,13 +9780,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -9962,6 +9837,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -10362,11 +10238,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
@@ -10374,13 +10246,7 @@
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Sort"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Folder sizes", "What takes the space"]]}
           ],
-          [
-            {
-              "shortcuts": [],
-              "topic": "reading",
-              "rows": [["The Viewer", "Quick Look"]]
-            }
-          ],
+          [{"shortcuts": [], "topic": "reading", "rows": [["The Viewer", "Quick Look"]]}],
           [{"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Path bar"]]}],
           [{"shortcuts": [], "topic": "search", "rows": [["Glob patterns", "*.pdf"]]}],
           [
@@ -10408,11 +10274,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -10472,9 +10334,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -10560,7 +10420,8 @@
               "group": "renaming",
               "shortcut": "Return",
               "description": "Rename the selected item, or several at once in the Rename sheet (F2 also works)"
-            }
+            },
+            {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"}
           ],
           "$insert": [
             [
@@ -10662,9 +10523,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -10849,9 +10708,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -10944,7 +10801,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -10966,13 +10824,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -11303,11 +11161,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -11442,11 +11296,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -11466,9 +11316,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -11500,11 +11348,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -11564,9 +11408,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -11803,9 +11645,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -11899,6 +11739,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -11985,9 +11826,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -12079,7 +11918,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -12101,13 +11941,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -12158,6 +11998,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -12549,11 +12390,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {"shortcuts": [], "topic": "views", "rows": [["The six views", "Hidden files"]]},
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
@@ -12573,9 +12410,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -12597,11 +12432,7 @@
           ],
           [
             {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Disks"]]},
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -12651,9 +12482,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -12878,9 +12707,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -12974,6 +12801,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -13060,9 +12888,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -13155,7 +12981,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -13177,13 +13004,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -13234,6 +13061,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -13514,11 +13342,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -13642,11 +13466,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -13666,9 +13486,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -13701,11 +13519,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -13765,9 +13579,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -13853,7 +13665,8 @@
               "group": "renaming",
               "shortcut": "Return",
               "description": "Rename the selected item, or several at once in the Rename sheet (F2 also works)"
-            }
+            },
+            {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"}
           ],
           "$insert": [
             [
@@ -13971,9 +13784,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -14153,9 +13964,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -14253,7 +14062,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -14275,13 +14085,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -14602,11 +14412,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -14736,11 +14542,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -14760,9 +14562,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -14794,11 +14594,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -14858,9 +14654,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -15094,9 +14888,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             }
@@ -15179,6 +14971,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -15230,18 +15023,14 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Cmd+[", "description": "Go back to the folder you were in before"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Cmd+[", "description": "Go back to the folder you were in before"}],
               "topic": "navigation",
               "rows": []
             }
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Cmd+[", "description": "Go back to the folder you were in before"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Cmd+[", "description": "Go back to the folder you were in before"}],
               "topic": "navigation",
               "rows": []
             }
@@ -15261,9 +15050,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -15351,7 +15138,8 @@
                   "group": "search",
                   "shortcut": "Cmd+Left",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -15373,13 +15161,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -15430,6 +15218,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -15699,11 +15488,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -15843,11 +15628,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -15877,9 +15658,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -15911,11 +15690,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -15975,9 +15750,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -16134,9 +15907,7 @@
           [],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -16230,6 +16001,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -16316,9 +16088,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -16416,7 +16186,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -16438,13 +16209,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F5",
-                  "description": "Copy the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder (F5 also works)"
                 },
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -16495,6 +16266,7 @@
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
                 {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -16780,11 +16552,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -16913,11 +16681,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -16937,9 +16701,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -16971,11 +16733,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -17035,9 +16793,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -17123,7 +16879,11 @@
         "shortcuts": {
           "$remove": [
             {"group": "tabs", "shortcut": "Cmd+T", "description": "Open a new tab on the folder you are in"},
-            {"group": "files", "shortcut": "F5", "description": "Copy the selected items into the other pane’s folder"},
+            {
+              "group": "files",
+              "shortcut": "Ctrl+Option+C",
+              "description": "Copy the selected items into the other pane’s folder (F5 also works)"
+            },
             {
               "group": "reading",
               "shortcut": "Cmd+O",
@@ -17147,12 +16907,20 @@
           ],
           "$insert": [
             [
-              {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
               {
-                "group": "navigation",
-                "shortcut": "Cmd+Shift+J",
-                "description": "Open the startup disk (⌃Y also works)"
+                "group": "tabs",
+                "shortcut": "Cmd+Option+Down",
+                "description": "Open the selected folder, or show the selected file, in the other pane"
+              },
+              {
+                "group": "files",
+                "shortcut": "Ctrl+Option+C",
+                "description": "Copy the selected items into the other pane’s folder"
               }
+            ],
+            [
+              {"group": "navigation", "shortcut": "Cmd+Option+L", "description": "Open your Downloads folder"},
+              {"group": "navigation", "shortcut": "Cmd+Shift+J", "description": "Open the startup disk (⌃Y also works)"}
             ],
             [
               {"group": "navigation", "shortcut": "Cmd+Shift+A", "description": "Open the Applications folder"},
@@ -17314,9 +17082,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },
@@ -17409,6 +17175,7 @@
             {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"]]},
             {
               "shortcuts": [
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+1", "description": "Apply the first tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+2", "description": "Apply the second tab view to this tab"},
                 {"group": "tabs", "shortcut": "Cmd+Option+3", "description": "Apply the third tab view to this tab"},
@@ -17495,9 +17262,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Esc", "description": "Clear the search in Quick Reference"}],
               "topic": "navigation",
               "rows": [["Keyboard", "Type in the list"]]
             },
@@ -17600,7 +17365,8 @@
                   "group": "search",
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
-                }
+                },
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -17622,8 +17388,13 @@
               "shortcuts": [
                 {
                   "group": "files",
-                  "shortcut": "F6",
-                  "description": "Move the selected items into the other pane’s folder"
+                  "shortcut": "Ctrl+Option+C",
+                  "description": "Copy the selected items into the other pane’s folder"
+                },
+                {
+                  "group": "files",
+                  "shortcut": "Ctrl+Option+M",
+                  "description": "Move the selected items into the other pane’s folder (F6 also works)"
                 },
                 {
                   "group": "files",
@@ -17668,6 +17439,7 @@
             {
               "shortcuts": [
                 {"group": "tabs", "shortcut": "Cmd+N", "description": "Open a new window on the folder you are in"},
+                {"group": "tabs", "shortcut": "Ctrl+Cmd+Down", "description": "Open the selected folder in a new tab"},
                 {
                   "group": "tabs",
                   "shortcut": "Cmd+Option+Down",
@@ -17948,11 +17720,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [
-                ["Options", "Hidden files"],
-                ["Results", "After changes"],
-                ["Narrowing the folder", "Filter Bar"]
-              ]
+              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -18075,11 +17843,7 @@
             }
           ],
           [
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Conditions", "is:locked"], ["Options", "Hidden files"]]},
             {
               "shortcuts": [
                 {
@@ -18099,9 +17863,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}
-              ],
+              "shortcuts": [{"group": "reading", "shortcut": "Cmd+Y", "description": "Preview the selected item without opening it"}],
               "topic": "reading",
               "rows": [["The Viewer", "Quick Look"]]
             }
@@ -18138,11 +17900,7 @@
               "topic": "navigation",
               "rows": [["Folders", "Disks"]]
             },
-            {
-              "shortcuts": [],
-              "topic": "search",
-              "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]
-            },
+            {"shortcuts": [], "topic": "search", "rows": [["Options", "Match"], ["Results", "Search elsewhere"]]},
             {
               "shortcuts": [],
               "topic": "files",
@@ -18202,9 +17960,7 @@
           ],
           [
             {
-              "shortcuts": [
-                {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}
-              ],
+              "shortcuts": [{"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"}],
               "topic": "navigation",
               "rows": []
             },

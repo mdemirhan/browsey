@@ -32,14 +32,13 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
   - **The divider between the panes moves with the pointer only**: a drag, and a double-click to share the room evenly.
     It takes no keyboard and is no stop in the Tab order, as Finder's split views aren't;
     the tree's and the Info panel's resizers do take ← and →.
-  - **Copy and Move to Other Pane are F5 and F6 only**, which the window handles;
-    the menus show them beside the items and never take them.
-    On most Mac keyboards F5 and F6 need fn.
+  - **Copy and Move to Other Pane are ⌃⌥C / F5 and ⌃⌥M / F6**, with ⌃⌥C and ⌃⌥M in the Edit menu and F5 and F6 kept as alternates handled by the window.
+    On most Mac keyboards F5 and F6 need fn, so ⌃⌥C and ⌃⌥M work without it.
     They sit in the Edit menu in a group of their own after Cut, Copy and Paste, as AppKit lets an item with ⇧ take the press of the same key without it, should anyone give them ⇧⌘ keys.
     Not built: ⇧⌘C and ⇧⌘X for them, as ⇧⌘X a key away from ⌘X would move files at once.
     They do nothing with both panes on one folder (the menu dims them, and the keys do nothing alike) and are dimmed while the other pane shows the Trash;
     Go to Other Pane's Folder is not, as going there writes nothing, nor while the other pane shows search results.
-  - **Open in Other Pane is ⌥⌘↓ and Swap Panes ⌘U.**
+  - **Open in New Tab is ⌃⌘↓, Open in Other Pane ⌥⌘↓ and Swap Panes ⌘U.**
     A swap keeps the active pane active, on the other side, and the keyboard where it was.
     Tab walks the tree, the left pane and the right pane in that order (⇧Tab back; a hidden tree is left out).
   - **View ▸ Panes ▸ Close Other Pane closes the pane that isn't active**, its file's edits asked about first, the active one kept on its side's place as the only pane;

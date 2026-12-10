@@ -372,7 +372,7 @@ extension ShortcutCommands {
             id: .selectPreviousTab, label: "Show Previous Tab", group: .tabs,
             defaults: ["Ctrl+Shift+Tab", "Cmd+Shift+["], menuPath: "Window > Show Previous Tab"),
         ShortcutCommandDefinition(
-            id: .openSelectionInNewTab, label: "Open in New Tab", group: .tabs, defaults: [],
+            id: .openSelectionInNewTab, label: "Open in New Tab", group: .tabs, defaults: ["Ctrl+Cmd+Down"],
             menuPath: "File > Open In > New Tab"),
         ShortcutCommandDefinition(
             id: .openSelectionInNewWindow, label: "Open in New Window", group: .tabs, defaults: [],
@@ -453,10 +453,10 @@ extension ShortcutCommands {
             defaults: ["Cmd+Option+Down"],
             menuPath: "File > Open In > Other Pane"),
         ShortcutCommandDefinition(
-            id: .copyToOtherPane, label: "Copy to Other Pane", group: .tabs, defaults: ["F5"],
+            id: .copyToOtherPane, label: "Copy to Other Pane", group: .tabs, defaults: ["Ctrl+Option+C", "F5"],
             menuPath: "Edit > Copy to Other Pane"),
         ShortcutCommandDefinition(
-            id: .moveToOtherPane, label: "Move to Other Pane", group: .tabs, defaults: ["F6"],
+            id: .moveToOtherPane, label: "Move to Other Pane", group: .tabs, defaults: ["Ctrl+Option+M", "F6"],
             menuPath: "Edit > Move to Other Pane"),
         ShortcutCommandDefinition(
             id: .swapPanes, label: "Swap Panes", group: .tabs, defaults: ["Cmd+U"],
@@ -499,8 +499,7 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(
             id: .duplicateSelection, label: "Duplicate", group: .files, defaults: ["Cmd+D"],
             menuPath: "File > Duplicate"),
-        // Make Alias has Finder's ⌃⌘A. Show Original has no key, as Finder's ⌘R is Refresh here; one can be given in
-        // Settings.
+        // Make Alias has Finder's ⌃⌘A. Show Original uses ⌥⌘R, beside Refresh's ⌘R.
         ShortcutCommandDefinition(
             id: .makeAlias, label: "Make Alias", group: .files, defaults: ["Ctrl+Cmd+A"],
             menuPath: "File > Make Alias"),
@@ -510,7 +509,8 @@ extension ShortcutCommands {
             id: .makeSymbolicLink, label: "Make Symbolic Link", group: .files, defaults: [],
             menuPath: "File > Make Symbolic Link"),
         ShortcutCommandDefinition(
-            id: .showOriginal, label: "Show Original", group: .files, defaults: [], menuPath: "File > Show Original"),
+            id: .showOriginal, label: "Show Original", group: .files, defaults: ["Cmd+Option+R"],
+            menuPath: "File > Show Original"),
         ShortcutCommandDefinition(
             id: .convertImages, label: "Convert Images\u{2026}", group: .files, defaults: [],
             menuPath: "File > Convert Images\u{2026}"),
@@ -617,7 +617,7 @@ extension ShortcutCommands {
             id: .clearSearchConditions, label: "Clear Search Conditions", group: .search, defaults: [],
             menuPath: "Edit > Clear Search Conditions"),
         ShortcutCommandDefinition(
-            id: .revealInFolder, label: "Reveal in Folder", group: .search, defaults: [],
+            id: .revealInFolder, label: "Reveal in Folder", group: .search, defaults: ["Cmd+Shift+R"],
             menuPath: "File > Reveal in Folder"),
         ShortcutCommandDefinition(
             id: .viewAsIcons, label: "View as Icons", group: .view, defaults: ["Cmd+1"], menuPath: "View > as Icons"),

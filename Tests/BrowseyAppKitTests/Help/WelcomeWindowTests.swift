@@ -67,7 +67,7 @@ import Testing
         #expect(
             items.map(\.detail) == [
                 "Start typing in any folder to narrow it. ⌘F searches every folder inside it.",
-                "⌘\\ splits a tab in two. F5 copies the selection across, F6 moves it.",
+                "⌘\\ splits a tab in two. ⌃⌥C copies the selection across, ⌃⌥M moves it.",
                 "⌘X and ⌘V move files. ⌃⌘C and ⌃⌘X gather them from several folders first. Files paste between Browsey and Finder both ways.",
                 "Space shows a file in the pane: photos, code, PDFs and more. ⇧⌘P finds any command by name.",
             ])

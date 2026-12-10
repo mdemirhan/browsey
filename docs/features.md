@@ -57,8 +57,8 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Tabs**, up to 25 per window, each keeping its own folder, history, folder tree, view, sort order, and search.
   `⌘T` opens a tab on the folder you're in, with the same items selected and the list scrolled to the same place, and `⌘N` a window the same way; `⇧⌘T` reopens the last closed tab as you left it.
 - **Two panes** in any tab (`⌘\`), each with its own folder, history, view, filter, and search.
-  `F5` copies the selection to the other pane and `F6` moves it;
-  `⌥⌘↓` opens the selected folder in the other pane, or shows the selected file there in the Viewer, and `⌘U` swaps the two panes.
+  `⌃⌥C` (or `F5`) copies the selection to the other pane and `⌃⌥M` (or `F6`) moves it;
+  `⌃⌘↓` opens the selected folder in a new tab, `⌥⌘↓` opens the selected folder in the other pane (or shows the selected file there in the Viewer), and `⌘U` swaps the two panes.
 - **Duplicate Pane**, in View ▸ Panes and available as a toolbar button (with no key to begin with; one can be given in Settings → Shortcuts), opens a copy of the active pane beside it with the same folder, view, history, selection, and scroll, replacing the other pane if two are already open.
 - **Working across panes**: `Tab` cycles through the folder tree, left pane, and right pane;
   `⌥`-click a folder in the tree to open it in the other pane;
@@ -428,5 +428,5 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **macOS Share**: share selected files via AirDrop, Mail, Messages, and system extensions from the File menu, right-click menu, or toolbar.
 - **Disk images and volumes**: disk images open directly in Browsey rather than spawning a Finder window, and volumes eject from the sidebar or with `⌘E`.
 - **Show in Finder**: jump straight to the same selected item in Finder whenever needed.
-- **Aliases and symbolic links**: Finder aliases resolve and sort as in Finder (`⌃⌘A` makes an alias; *Show Original* reveals the target), while symbolic links are clearly labeled as symbolic links, and drawn with a chain where an alias has the arrow, so the two are told apart at a glance. *Make Symbolic Link*, under Make Alias in the File menu and the right-click menu, makes a symbolic link instead, for the Terminal, scripts and git, which don't follow aliases.
+- **Aliases and symbolic links**: Finder aliases resolve and sort as in Finder (`⌃⌘A` makes an alias; *Show Original* `⌥⌘R` reveals the target), while symbolic links are clearly labeled as symbolic links, and drawn with a chain where an alias has the arrow, so the two are told apart at a glance. *Make Symbolic Link*, under Make Alias in the File menu and the right-click menu, makes a symbolic link instead, for the Terminal, scripts and git, which don't follow aliases.
 - **Native system icons**: every file and folder renders with macOS's own icons.

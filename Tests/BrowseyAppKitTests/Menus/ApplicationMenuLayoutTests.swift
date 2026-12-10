@@ -210,14 +210,13 @@ import Testing
     }
 
     // Rename leaves off Return while Return renames (as in Finder, so pressing Return in an open File menu confirms
-    // the highlighted item instead of renaming) and shows F2 while Return shows the file in the viewer; F5 and F6 show
-    // beside Copy and Move to Other Pane. The menu bar never takes a key without ⌘ or ⌃: the window does, so a text
-    // field or a dialog keeps it.
+    // the highlighted item instead of renaming) and shows F2 while Return shows the file in the viewer. The menu bar
+    // never takes a key without ⌘ or ⌃: the window does, so a text field or a dialog keeps it.
     @Test func showsTheWindowsOwnKeysAndNeverTakesThem() throws {
         let file = { (action: ReturnKeyAction) in submenu(self.build(.init(returnKeyAction: action)).0.menu, "File") }
         #expect(accelerator(item(file(.rename), "Rename")) == nil)
         #expect(accelerator(item(file(.viewer), "Rename")) == "F2")
-        let (built, _) = build()
+        let (built, _) = build(.init(shortcuts: ShortcutCommands.resolve(["copyToOtherPane": ["F5"]]).bindings))
         #expect(accelerator(item(submenu(built.menu, "Edit"), "Copy to Other Pane")) == "F5")
         for (key, code) in [("\r", UInt16(36)), (String(UnicodeScalar(UInt16(NSF5FunctionKey))!), UInt16(96))] {
             let event = try #require(
@@ -348,13 +347,13 @@ import Testing
             // Bare Space is left off NSMenuItem.keyEquivalent so pressing Space in an open menu confirms the
             // highlighted item instead of firing Open in Viewer.
             ("File > Open In", "Viewer", nil, .viewFile),
-            ("File > Open In", "New Tab", nil, .openSelectionInNewTab),
+            ("File > Open In", "New Tab", "Control+Command+Down", .openSelectionInNewTab),
             ("File > Open In", "New Window", nil, .openSelectionInNewWindow),
             ("File > Open In", "Other Pane", "Command+Alt+Down", .openSelectionInOtherPane),
             ("File > New File", "Save as Template", nil, .saveAsTemplate),
             ("File", "Quick Look", "Command+Y", .quickLookSelection),
-            ("File", "Reveal in Folder", nil, .revealInFolder),
-            ("File", "Show Original", nil, .showOriginal),
+            ("File", "Reveal in Folder", "Command+Shift+R", .revealInFolder),
+            ("File", "Show Original", "Command+Alt+R", .showOriginal),
             ("File", "Calculate Size", nil, .calculateSize),
             // Bare Return is left off Rename while Return renames so Return confirms whichever item is highlighted in
             // an open menu; F2 shows when Return opens the viewer.
@@ -378,9 +377,8 @@ import Testing
             ("Edit", "Copy", "Command+C", .editCopy),
             ("Edit", "Paste", "Command+V", .editPaste),
             ("Edit", "Paste as File", "Command+Shift+V", .pasteAsFile),
-            // The window's keys, shown and never taken by the menu.
-            ("Edit", "Copy to Other Pane", "F5", .copyToOtherPane),
-            ("Edit", "Move to Other Pane", "F6", .moveToOtherPane),
+            ("Edit", "Copy to Other Pane", "Control+Alt+C", .copyToOtherPane),
+            ("Edit", "Move to Other Pane", "Control+Alt+M", .moveToOtherPane),
             ("Edit", "Copy Path", "Command+Alt+C", .copyPath),
             ("Edit", "Copy Contents", "Command+Shift+C", .copyContents),
             ("Edit", "Select All", "Command+A", .editSelectAll),

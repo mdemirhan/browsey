@@ -319,7 +319,9 @@ struct ShortcutsTests {
         #expect(viewerKept.bindings[.ejectVolume] == ["Cmd+E"])
         let rootKept = ShortcutCommands.resolve(["rootTreeAtSelection": ["Cmd+Shift+R"]])
         #expect(rootKept.bindings[.rootTreeAtSelection] == ["Cmd+Shift+R"])
-        #expect(ShortcutCommands.defaultResolved.commandByShortcut["Cmd+Shift+R"] == nil)
+        #expect(rootKept.bindings[.revealInFolder] == [])
+        #expect(ShortcutCommands.defaultResolved.commandByShortcut["Cmd+Shift+R"] == .revealInFolder)
+        #expect(ShortcutCommands.defaultResolved.bindings[.rootTreeAtSelection] == [])
     }
 
     // Close Pane keeps ⌘W whatever Close Tab is given, but ⌘W itself: Close Tab left with no key, by hand or because
@@ -511,7 +513,7 @@ struct ShortcutsTests {
             (.newWindow, ["Cmd+N"]), (.newTab, ["Cmd+T"]), (.duplicateTab, []), (.closePane, ["Cmd+W"]),
             (.closeTab, ["Cmd+Option+W"]), (.reopenClosedTab, ["Cmd+Shift+T"]),
             (.selectNextTab, ["Ctrl+Tab", "Cmd+Shift+]"]), (.selectPreviousTab, ["Ctrl+Shift+Tab", "Cmd+Shift+["]),
-            (.openSelectionInNewTab, []), (.openSelectionInNewWindow, []), (.moveTabToNewWindow, []),
+            (.openSelectionInNewTab, ["Ctrl+Cmd+Down"]), (.openSelectionInNewWindow, []), (.moveTabToNewWindow, []),
             (.mergeAllWindows, []), (.saveTabView, []),
             (.applyTabView1, ["Cmd+Option+1"]), (.applyTabView2, ["Cmd+Option+2"]), (.applyTabView3, ["Cmd+Option+3"]),
             (.applyTabView4, ["Cmd+Option+4"]), (.applyTabView5, ["Cmd+Option+5"]), (.saveWindowView, []),
@@ -521,15 +523,16 @@ struct ShortcutsTests {
             (.openWindowView1InThisWindow, []), (.openWindowView2InThisWindow, []), (.openWindowView3InThisWindow, []),
             (.openWindowView4InThisWindow, []), (.openWindowView5InThisWindow, []),
             (.toggleTwoPanes, ["Cmd+\\"]), (.duplicatePane, []), (.switchToOtherPane, []),
-            (.openSelectionInOtherPane, ["Cmd+Option+Down"]), (.copyToOtherPane, ["F5"]),
-            (.moveToOtherPane, ["F6"]), (.swapPanes, ["Cmd+U"]), (.closeOtherPane, []), (.showFolderInOtherPane, []),
+            (.openSelectionInOtherPane, ["Cmd+Option+Down"]), (.copyToOtherPane, ["Ctrl+Option+C", "F5"]),
+            (.moveToOtherPane, ["Ctrl+Option+M", "F6"]), (.swapPanes, ["Cmd+U"]), (.closeOtherPane, []),
+            (.showFolderInOtherPane, []),
             (.goToOtherPaneFolder, []), (.equalizePanes, []),
             (.openSelection, ["Cmd+O"]), (.openSelectedItem, ["Cmd+Down"]),
             (.editSelection, ["Cmd+Shift+E"]), (.quickLookSelection, ["Cmd+Y"]),
             (.viewFile, ["Space"]),
             (.deselectAll, ["Cmd+Option+A"]), (.invertSelection, []), (.renameSelection, ["F2"]),
             (.duplicateSelection, ["Cmd+D"]), (.makeAlias, ["Ctrl+Cmd+A"]),
-            (.makeSymbolicLink, []), (.showOriginal, []), (.convertImages, []),
+            (.makeSymbolicLink, []), (.showOriginal, ["Cmd+Option+R"]), (.convertImages, []),
             (.moveSelection, ["Cmd+Shift+M"]),
             (.compressSelection, []), (.extractSelection, []), (.extractSelectionTo, []), (.newFolder, ["Cmd+Shift+N"]),
             (.newFolderWithSelection, ["Ctrl+Cmd+N"]), (.newTextFile, []), (.openTemplatesFolder, []),
@@ -549,7 +552,7 @@ struct ShortcutsTests {
             (.tagKey1, ["Ctrl+1"]), (.tagKey2, ["Ctrl+2"]), (.tagKey3, ["Ctrl+3"]), (.tagKey4, ["Ctrl+4"]),
             (.tagKey5, ["Ctrl+5"]), (.tagKey6, ["Ctrl+6"]), (.tagKey7, ["Ctrl+7"]),
             (.focusFileSearch, ["Cmd+F"]), (.showLastSearchResults, []),
-            (.advancedSearch, ["Cmd+Option+F"]), (.clearSearchConditions, []), (.revealInFolder, []),
+            (.advancedSearch, ["Cmd+Option+F"]), (.clearSearchConditions, []), (.revealInFolder, ["Cmd+Shift+R"]),
             (.viewAsIcons, ["Cmd+1"]), (.viewAsDetails, ["Cmd+2"]), (.viewAsList, ["Cmd+3"]),
             (.viewAsPreviewGrid, ["Cmd+4"]), (.viewAsPreviewRows, ["Cmd+5"]), (.viewAsViewer, ["Cmd+6"]),
             (.compare, ["Ctrl+Cmd+Y"]),

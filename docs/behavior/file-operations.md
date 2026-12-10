@@ -561,7 +561,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
     a hidden original with hidden files off opens its folder and says it is hidden;
     an alias of a disk opens the disk.
     Get Info's Original row does the same when clicked.
-    Show Original has no default key, as Finder's ⌘R is Refresh here.
+    Show Original is ⌥⌘R, beside Refresh's ⌘R.
   - **Make Symbolic Link makes a symbolic link where Make Alias makes an alias**, as Finder has none, but the Terminal, scripts, git and other systems' disks follow a symbolic link and not an alias.
     It is under Make Alias in the File menu and in the right-click menu, wherever Make Alias is, and has no key.
     It is an item of its own whatever keys the two are given, never the one ⌥ shows in Make Alias's place, nor Make Alias the one ⌥ shows in its place, as behind ⌥ it is hard to find.
