@@ -15,7 +15,7 @@
 <p align="center"><strong>Browsey (formerly File Trail) is a fast, native file browser and professional photo viewer for macOS.</strong> Two panes and a real folder tree, search that's instant and always finds what's there, a true cut and paste, and RAW viewing with zoom, compare and focus peaking. Built in Swift and AppKit, about 15 MB, free and open source, with no telemetry and no network connections of its own.</p>
 
 <p align="center">
-  <a href="https://github.com/mdemirhan/browsey/releases/latest"><strong>Download for Mac</strong></a>
+  <a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg"><strong>Download for Mac</strong></a>
   &nbsp;·&nbsp; <a href="https://browsey.app/"><strong>User Guide</strong></a>
   &nbsp;·&nbsp; macOS 26 Tahoe or later &nbsp;·&nbsp; Apple silicon
 </p>
@@ -135,7 +135,7 @@ Supporting only current Macs keeps Browsey small, fast and easy to keep right: i
 </p>
 
 <p align="center">
-  <a href="https://github.com/mdemirhan/browsey/releases/latest">Download</a>
+  <a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a>
   &nbsp;·&nbsp; <a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a>
   &nbsp;·&nbsp; <a href="docs/privacy.md">Privacy</a>
   &nbsp;·&nbsp; <a href="docs/development.md">Building from source</a>

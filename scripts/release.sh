@@ -38,6 +38,8 @@ source scripts/lib/test-lock.sh
 
 OUT_DIR="build/release"
 APP_BUNDLE="${OUT_DIR}/Browsey.app"
+# The guide's and the README's Download buttons go to releases/latest/download/Browsey-arm64.dmg, which GitHub
+# sends to the newest release's asset of that name: keep the name.
 SHARE_FILES=("${OUT_DIR}/Browsey-arm64.dmg" "${OUT_DIR}/Browsey-arm64.zip")
 USAGE="Usage: scripts/release.sh <major|minor|patch|X.Y.Z> [--yes] [--dry-run]
        scripts/release.sh notes X.Y.Z

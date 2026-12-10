@@ -28,6 +28,9 @@ const cacheDir = join(root, "build/site-cache");
 /// Where the site is published; the pages' share previews name it in full.
 const siteURL = "https://browsey.app/";
 const repoURL = "https://github.com/mdemirhan/browsey";
+/// The disk image of the newest release: GitHub sends this address to the asset of that name on the latest release,
+/// so it follows each release with nothing to change. It holds while scripts/release.sh attaches Browsey-arm64.dmg.
+const downloadURL = `${repoURL}/releases/latest/download/Browsey-arm64.dmg`;
 /// The widest a screenshot is served: twice the 1000 points the widest figure is shown at.
 const maxShotWidth = 2000;
 
@@ -479,6 +482,7 @@ for (const page of pages) {
     .replaceAll("{{lead}}", page.description)
     .replaceAll("{{url}}", siteURL + (page.out === "index.html" ? "" : page.out))
     .replaceAll("{{siteURL}}", siteURL)
+    .replaceAll("{{downloadURL}}", downloadURL)
     .replaceAll("{{repoURL}}", repoURL)
     .replaceAll("{{layout}}", page.layout)
     .replaceAll("{{assetVersion}}", assetVersion)
