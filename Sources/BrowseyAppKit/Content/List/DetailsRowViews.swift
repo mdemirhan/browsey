@@ -102,9 +102,10 @@ final class NameCellView: NSView, TextStyleSource {
         let glyph = markGlyph.isHidden ? 0 : ClipboardMarkGlyph.size + CGFloat(ClipboardLayout.Mark.gap)
         if dots + glyph > 0 {
             // The tags and the glyph follow the name; a name that does not fit is shortened, and they keep their size.
-            width = max(0, min(ceil(label.textWidth), bounds.width - x - dots - glyph))
+            let measuredWidth = label.textWidth
+            width = max(0, min(ceil(measuredWidth), bounds.width - x - dots - glyph))
             // After the text itself: the label's frame is whole points wide, the text isn't.
-            let textEnd = min(label.textWidth, width)
+            let textEnd = min(measuredWidth, width)
             if dots > 0 {
                 tagDots.frame = NSRect(
                     x: x + textEnd + TagDotsView.gap, y: 0, width: tagDots.dotsWidth, height: bounds.height)
@@ -178,7 +179,7 @@ final class SizeCellView: NSView {
 
 /// The row as drawn: a bar inset from the pane's edges, rounded, striped or selected, with a cell for each column.
 /// Cells are laid out by hand.
-final class DetailsBarView: NSView {
+final class DetailsBarView: NSView, NSViewToolTipOwner {
     let nameCell = NameCellView()
     let sizeCell = SizeCellView()
     private var labels: [DetailColumn: RowTextLabel] = [:]
@@ -205,6 +206,8 @@ final class DetailsBarView: NSView {
     /// Marks the row a drag would drop into.
     private let dropMarker = RowMarkerView(id: "list.row.dropTarget")
     private var dropState: DropTargetState?
+    private var toolTipTag: NSView.ToolTipTag?
+    private var toolTipBounds = NSRect.zero
 
     var nameLabel: NameLabel { nameCell.label }
 
@@ -246,7 +249,6 @@ final class DetailsBarView: NSView {
         layoutMetrics = layout
         nameLabel.stringValue = entry.name
         nameLabel.marks = host.nameMarks(entry.name)
-        toolTip = entry.path
         showIcon(for: entry, key: key, host: host)
         refreshCells()
         needsLayout = true
@@ -275,7 +277,6 @@ final class DetailsBarView: NSView {
         nameLabel.alphaValue = mark == .cut ? CGFloat(ClipboardLayout.Mark.cutLabelAlpha) : 1
         nameCell.iconView.alphaValue = entry.isHidden ? CGFloat(HiddenItemLook.iconAlpha) : 1
         nameCell.tagDots.colors = host.tagColors(for: entry)
-        nameCell.tagDots.toolTip = ListCellText.tags(host.tags(for: entry)).tooltip
         cutMarker.isHidden = mark != .cut
         dropState = host.dropState(for: entry.path)
         showDrop(dropState.map { ($0, host.theme) })
@@ -286,7 +287,7 @@ final class DetailsBarView: NSView {
             let content = ListCellText.content(
                 column: column, entry: entry, metadata: metadata, folderSize: host.folderSizeEntry(entry.path),
                 now: now, tags: column == .tags ? host.tags(for: entry) : nil,
-                dateTaken: column == .dateTaken ? host.dateTaken(of: entry) : nil)
+                dateTaken: column == .dateTaken ? host.dateTaken(of: entry) : nil, includeTooltips: false)
             switch column {
             case .size:
                 sizeCell.label.font = font
@@ -303,20 +304,17 @@ final class DetailsBarView: NSView {
                 label.font = font
                 label.stringValue = host.search?.folderLabel(key) ?? ""
                 label.textColor = NSColor(colors.cell)
-                label.toolTip = NodePath.dirname(entry.path)
             case .tags:
                 let label = label(for: column)
                 label.font = font
                 label.textColor = NSColor(colors.cell)
                 (label as? TagsLabel)?.tags = host.tags(for: entry) ?? []
                 label.stringValue = content.text
-                label.toolTip = content.tooltip
             default:
                 let label = label(for: column)
                 label.font = column == .permissions ? ListFonts.permissions(layout) : font
                 label.stringValue = content.text
                 label.textColor = NSColor(colors.cell)
-                label.toolTip = content.tooltip
             }
         }
         oddMarker.isHidden = row % 2 != 1
@@ -488,6 +486,69 @@ final class DetailsBarView: NSView {
             }
             x += width + layout.columnGap
         }
+        if bounds != toolTipBounds {
+            if let toolTipTag {
+                removeToolTip(toolTipTag)
+                self.toolTipTag = nil
+            }
+            toolTipBounds = bounds
+            if !bounds.isEmpty {
+                toolTipTag = addToolTip(bounds, owner: self, userData: nil)
+            }
+        }
+    }
+
+    /// Computes the row or cell tooltip lazily when the pointer hovers over `point`, avoiding per-cell tooltip
+    /// tracking areas and verbose date/permission formatting during scrolling.
+    func toolTip(at point: NSPoint) -> String {
+        guard let entry, let host else { return "" }
+        if !nameCell.tagDots.isHidden, nameCell.convert(nameCell.tagDots.frame, to: self).contains(point),
+            let tip = ListCellText.tags(host.tags(for: entry)).tooltip
+        {
+            return tip
+        }
+        for (column, label) in labels where !label.isHidden && label.frame.contains(point) {
+            switch column {
+            case .folder:
+                return NodePath.dirname(entry.path)
+            case .tags:
+                if let tip = ListCellText.tags(host.tags(for: entry)).tooltip { return tip }
+            case .permissions:
+                if let tip = ListCellText.permissions(entry: entry, metadata: host.metadata(for: entry.path)).tooltip {
+                    return tip
+                }
+            case .modified:
+                if let date = ListCellText.modifiedAt(entry, host.metadata(for: entry.path)) {
+                    return DateText.shared.exactDateTime(date)
+                }
+            case .created:
+                if let date = ListCellText.createdAt(entry, host.metadata(for: entry.path)) {
+                    return DateText.shared.exactDateTime(date)
+                }
+            case .added:
+                if let date = ListCellText.addedAt(entry, host.metadata(for: entry.path)) {
+                    return DateText.shared.exactDateTime(date)
+                }
+            case .lastOpened:
+                if let date = host.metadata(for: entry.path)?.lastOpenedAt {
+                    return DateText.shared.exactDateTime(date)
+                }
+            case .dateTaken:
+                if let date = host.dateTaken(of: entry) {
+                    return DateText.shared.exactDateTime(date)
+                }
+            default:
+                break
+            }
+        }
+        return entry.path
+    }
+
+    func view(
+        _ view: NSView, stringForToolTip tag: NSView.ToolTipTag, point: NSPoint,
+        userData data: UnsafeMutableRawPointer?
+    ) -> String {
+        toolTip(at: point)
     }
 
     isolated deinit {

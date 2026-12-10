@@ -549,6 +549,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             window.center()
         }
 
+        sidebar.shouldDeferRefresh = { [weak self] in
+            self?.panes.contains(where: { $0.content.isActivelyScrolling }) == true
+        }
         wireContent(activePane)
         installMenusAndNotifications()
         installClipboardAndDrags()
@@ -1647,6 +1650,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         content.onNeedsTagNames = { [weak pane] in pane?.readAgain() }
         // A viewer's bar says its file's tags as they are read.
         content.onTagsRead = { [weak self] in self?.viewersTagsRead() }
+        content.onScrollIdle = { [weak self] in
+            guard let self, !self.panes.contains(where: { $0.content.isActivelyScrolling }) else { return }
+            self.sidebar.flushDeferredRefresh()
+        }
         // The chip switches the view on screen and its filter, and makes its mode the one new views start with.
         content.onToggleFilterMode = { [weak self, weak pane] in
             guard let self, let pane else { return }

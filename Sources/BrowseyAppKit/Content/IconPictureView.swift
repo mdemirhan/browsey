@@ -40,6 +40,7 @@ final class IconPictureView: PassThroughView {
         super.init(frame: frame)
         wantsLayer = true
         layerContentsRedrawPolicy = .never
+        layer?.actions = LayerActions.disabled
         layer?.contentsGravity = .resize
     }
 
@@ -84,7 +85,7 @@ final class IconPictureView: PassThroughView {
     private func clearShown() {
         guard shown != nil || layer?.contents != nil else { return }
         shown = nil
-        Self.withoutAnimation { layer?.contents = nil }
+        layer?.contents = nil
     }
 
     private func refresh() {
@@ -112,10 +113,8 @@ final class IconPictureView: PassThroughView {
         if let shown, shown.key == wanted, shown.image === image { return }
         let drawn = IconPictures.picture(of: image, key: wanted, scale: scale, appearance: effectiveAppearance)
         shown = drawn
-        Self.withoutAnimation {
-            layer.contents = drawn?.picture
-            layer.contentsScale = scale
-        }
+        layer.contents = drawn?.picture
+        layer.contentsScale = scale
     }
 
     private static func quantizedPixelSide(_ pixels: Int) -> Int {
@@ -125,13 +124,6 @@ final class IconPictureView: PassThroughView {
         if pixels <= 256 { return 256 }
         if pixels <= 512 { return 512 }
         return 1024
-    }
-
-    private static func withoutAnimation(_ change: () -> Void) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        change()
-        CATransaction.commit()
     }
 }
 

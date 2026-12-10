@@ -29,9 +29,9 @@ struct ContentLoaders {
     }
     /// Items' Finder tags, names and colors.
     var tags: @MainActor (_ paths: [String]) async -> [DiskPath: [FinderTag]] = { paths in
-        await BlockingWork.run(qos: .utility) {
+        await BlockingWork.runUnlessCancelled(qos: .utility) {
             Dictionary(paths.map { (DiskPath($0), FinderTags.shown($0)) }, uniquingKeysWith: { first, _ in first })
-        }
+        } ?? [:]
     }
 }
 
@@ -154,6 +154,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onTagsChanged: (() -> Void)?
     /// Tags were read for some items: what `tagsNow` says may have changed.
     var onTagsRead: (() -> Void)?
+    /// The active folder view stopped scrolling and flushed any deferred refreshes.
+    var onScrollIdle: (() -> Void)?
     /// A List header asked for the search results to be ordered by a column.
     var onSearchSort: ((SearchResultsSortByPreference) -> Void)?
     var onSearchSortSet: ((SearchResultsSortByPreference, SortDirectionPreference) -> Void)?
@@ -186,6 +188,24 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var listedTagColors: [DiskPath: [FinderTagColor]] = [:]
     /// Called when a tag read discovers changed tags or colors and asks the pane to refresh those paths.
     var onTagRefresh: ((Set<DiskPath>) -> Void)?
+    private struct ViewportFlight {
+        var id: Int
+        var task: Task<Void, Never>
+        var paths: [String]
+        var pathSet: Set<DiskPath>
+        var generation: Int
+    }
+
+    private(set) var isActivelyScrolling = false
+    private var pendingMetadataRefresh = Set<DiskPath>()
+    private var pendingTagRefresh = Set<DiskPath>()
+    private var pendingStatusUpdate = false
+    private var durableMetadataPaths = Set<DiskPath>()
+    private var durableTagPaths = Set<DiskPath>()
+    private var viewportMetadataID = 0
+    private var viewportMetadataFlights: [ViewportFlight] = []
+    private var viewportTagID = 0
+    private var viewportTagFlights: [ViewportFlight] = []
     private(set) var entries: [DirectoryEntry] = []
     /// Whether the listing holds a picture, which offers the bar's Rating menu: worked out once a listing, when the bar
     /// asks.
@@ -513,6 +533,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func setMode(_ newMode: ExplorerViewMode) {
         guard newMode != mode || pane == nil else { return }
+        setActivelyScrolling(false)
         let foldedBefore = foldsSidecars
         let captionsBefore = viewerCaptions
         let filmstripBefore = viewerFilmstrip
@@ -706,7 +727,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // The listing has the items' tags as they are now.
         tagNamesChangedHere = [:]
         if !sameFolder {
+            setActivelyScrolling(false)
             tagNamesAwaited = []
+            cancelAllViewportTags()
+            durableTagPaths.removeAll()
+            pendingTagRefresh.removeAll()
             tags.startOver()
         } else {
             tags.markChanged(changedPaths)
@@ -941,11 +966,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// With no folder at all.
     func showNoFolder() {
+        setActivelyScrolling(false)
         folderPath = ""
         readError = nil
         // The folder it showed no longer says which of its pictures have an XMP sidecar.
         ListedXMPSidecars.left(by: ObjectIdentifier(self))
         // Nothing of the folder stays, as for another folder: its tags, filter and hidden count, and its rows.
+        cancelAllViewportTags()
+        durableTagPaths.removeAll()
+        pendingTagRefresh.removeAll()
         tags.startOver()
         listFilter.clear()
         typedNameEnded()
@@ -2771,10 +2800,178 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Another folder or other search results: what was read of the items before goes, and the names the filter
     /// folded with it.
     private func startDetailsOver(keeping kept: PathReadCache<EntryMetadata>? = nil) {
+        cancelAllViewportMetadata()
+        durableMetadataPaths.removeAll()
+        pendingMetadataRefresh.removeAll()
+        pendingStatusUpdate = false
         details.startOver(keeping: kept)
         metadataQueue = []
         queuedAdded = [:]
         foldedNames.removeAll()
+    }
+
+    func setActivelyScrolling(_ scrolling: Bool) {
+        guard isActivelyScrolling != scrolling else { return }
+        isActivelyScrolling = scrolling
+        if !scrolling {
+            flushDeferredScrollRefreshes()
+            onScrollIdle?()
+        }
+    }
+
+    private func flushDeferredScrollRefreshes() {
+        let metadataPaths = pendingMetadataRefresh
+        let tagPaths = pendingTagRefresh
+        let needsStatus = pendingStatusUpdate
+        pendingMetadataRefresh.removeAll()
+        pendingTagRefresh.removeAll()
+        pendingStatusUpdate = false
+        if !tagPaths.isEmpty { onTagRefresh?(tagPaths) }
+        let combined = metadataPaths.union(tagPaths)
+        if !combined.isEmpty { pane?.refresh(paths: combined) }
+        if needsStatus { updateStatus() }
+    }
+
+    private func cancelAllViewportMetadata() {
+        let flights = viewportMetadataFlights
+        viewportMetadataFlights = []
+        for flight in flights {
+            flight.task.cancel()
+            details.cancel(flight.paths, from: flight.generation)
+        }
+    }
+
+    private func cancelAllViewportTags() {
+        let flights = viewportTagFlights
+        viewportTagFlights = []
+        for flight in flights {
+            flight.task.cancel()
+            tags.cancel(flight.paths, from: flight.generation)
+        }
+    }
+
+    /// Cancels only viewport metadata flights that no longer overlap `wantedViewport` and carry no durable or
+    /// changed-during-read demand, keeping useful overlapping reads alive without duplicating I/O.
+    private func cancelDisjointViewportMetadata(keeping wantedViewport: Set<DiskPath>) {
+        var kept: [ViewportFlight] = []
+        for flight in viewportMetadataFlights {
+            let stillNeeded =
+                !flight.pathSet.isDisjoint(with: wantedViewport)
+                || !flight.pathSet.isDisjoint(with: durableMetadataPaths)
+                || flight.pathSet.contains { details.hasChangedDuringRead($0) }
+            if stillNeeded {
+                kept.append(flight)
+            } else {
+                flight.task.cancel()
+                details.cancel(flight.paths, from: flight.generation)
+            }
+        }
+        viewportMetadataFlights = kept
+    }
+
+    /// Cancels only viewport tag flights that no longer overlap `wantedViewport` and carry no durable, awaited, or
+    /// changed-during-read demand.
+    private func cancelDisjointViewportTags(keeping wantedViewport: Set<DiskPath>) {
+        var kept: [ViewportFlight] = []
+        for flight in viewportTagFlights {
+            let stillNeeded =
+                !flight.pathSet.isDisjoint(with: wantedViewport)
+                || !flight.pathSet.isDisjoint(with: durableTagPaths)
+                || !flight.pathSet.isDisjoint(with: tagNamesAwaited)
+                || flight.pathSet.contains { tags.hasChangedDuringRead($0) }
+            if stillNeeded {
+                kept.append(flight)
+            } else {
+                flight.task.cancel()
+                tags.cancel(flight.paths, from: flight.generation)
+            }
+        }
+        viewportTagFlights = kept
+    }
+
+    func requestViewportMetadata(for entries: [DirectoryEntry]) {
+        let viewportKeys = Set(entries.map { DiskPath($0.path) })
+        cancelDisjointViewportMetadata(keeping: viewportKeys)
+        let paths = entries.map(\.path)
+        let wanted = details.begin(paths)
+        guard !wanted.isEmpty else { return }
+        let listKey = listKey
+        let generation = details.generation
+        var listedAdded: [DiskPath: Int64?] = [:]
+        var listedKinds: [DiskPath: BrowseyFileSystem.EntryKind] = [:]
+        if searchDisplay == nil {
+            let wantedSet = Set(wanted.map(DiskPath.init))
+            for entry in entries {
+                let key = DiskPath(entry.path)
+                guard wantedSet.contains(key) else { continue }
+                listedAdded.updateValue(entry.addedMs, forKey: key)
+                listedKinds[key] = entry.kind
+            }
+        }
+        // Search results and Trash span multiple folders: launch one independent task per folder so each folder
+        // publishes as soon as it finishes without waiting on a slow sibling folder.
+        var byFolder: [DiskPath: [String]] = [:]
+        var order: [DiskPath] = []
+        for path in wanted {
+            let parent = DiskPath(path).parent
+            if byFolder[parent] == nil { order.append(parent) }
+            byFolder[parent, default: []].append(path)
+        }
+        for parent in order {
+            let folderPaths = byFolder[parent] ?? []
+            guard !folderPaths.isEmpty else { continue }
+            let folderKeys = Set(folderPaths.map(DiskPath.init))
+            var folderAdded: [DiskPath: Int64?] = [:]
+            var folderKinds: [DiskPath: BrowseyFileSystem.EntryKind] = [:]
+            if searchDisplay == nil {
+                for key in folderKeys {
+                    if let added = listedAdded[key] { folderAdded.updateValue(added, forKey: key) }
+                    if let kind = listedKinds[key] { folderKinds[key] = kind }
+                }
+            }
+            let capturedAdded = folderAdded
+            let capturedKinds = folderKinds
+            viewportMetadataID += 1
+            let id = viewportMetadataID
+            let task = Task { @MainActor [weak self] in
+                guard let self, !Task.isCancelled else { return }
+                let items = await self.loaders.metadata(parent.string, folderPaths, capturedAdded, capturedKinds)
+                guard !Task.isCancelled, let index = self.viewportMetadataFlights.firstIndex(where: { $0.id == id })
+                else { return }
+                self.viewportMetadataFlights.remove(at: index)
+                self.applyMetadataResults(items, for: folderPaths, listKey: listKey, generation: generation)
+            }
+            viewportMetadataFlights.append(
+                ViewportFlight(
+                    id: id, task: task, paths: folderPaths, pathSet: folderKeys, generation: generation))
+        }
+    }
+
+    private func applyMetadataResults(
+        _ items: [EntryMetadata], for paths: [String], listKey: String, generation: Int
+    ) {
+        let belongs = NameKeys.Exact(listKey) == NameKeys.Exact(self.listKey)
+        let answers = Dictionary(items.map { (DiskPath($0.path), $0) }) { $1 }
+        let known = paths.filter { self.details[$0] != nil }
+        guard let readAgain = self.details.finish(paths, from: generation, answers: belongs ? answers : nil) else {
+            return
+        }
+        let readAgainKeys = Set(readAgain.map(DiskPath.init))
+        for path in paths {
+            let key = DiskPath(path)
+            if !readAgainKeys.contains(key) { durableMetadataPaths.remove(key) }
+        }
+        guard belongs else { return }
+        var changed = Set(answers.keys)
+        for path in known where self.details[path] == nil { changed.insert(DiskPath(path)) }
+        if isActivelyScrolling {
+            pendingMetadataRefresh.formUnion(changed)
+            pendingStatusUpdate = true
+        } else {
+            if !changed.isEmpty { self.pane?.refresh(paths: changed) }
+            self.updateStatus()
+        }
+        if !readAgain.isEmpty { self.requestMetadata(for: readAgain) }
     }
 
     func requestMetadata(for entries: [DirectoryEntry]) {
@@ -2787,6 +2984,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func requestMetadata(for paths: [String]) {
         metadataQueue += details.begin(paths)
+        // Protect only paths that are actually in flight (newly begun or joining an active viewport flight), so cache
+        // hits and unanswered paths never retain stale durable flags.
+        for path in paths {
+            let key = DiskPath(path)
+            if details.reading.contains(key) { durableMetadataPaths.insert(key) }
+        }
         guard !metadataQueue.isEmpty, !metadataFlushQueued else { return }
         metadataFlushQueued = true
         Task { @MainActor [weak self] in self?.flushMetadata() }
@@ -2836,19 +3039,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         Task { @MainActor [weak self] in
             guard let self else { return }
             let items = await self.loaders.metadata(folder, paths, listedAdded, listedKinds)
-            let belongs = NameKeys.Exact(listKey) == NameKeys.Exact(self.listKey)
-            let answers = Dictionary(items.map { (DiskPath($0.path), $0) }) { $1 }
-            let known = paths.filter { self.details[$0] != nil }
-            guard let readAgain = self.details.finish(paths, from: generation, answers: belongs ? answers : nil),
-                belongs
-            else { return }
-            // The rows that changed: those read, and those found gone that showed details from before. Nothing found
-            // for a row that showed none (the folder is gone) changes no row.
-            var changed = Set(answers.keys)
-            for path in known where self.details[path] == nil { changed.insert(DiskPath(path)) }
-            if !changed.isEmpty { self.pane?.refresh(paths: changed) }
-            self.updateStatus()
-            if !readAgain.isEmpty { self.requestMetadata(for: readAgain) }
+            self.applyMetadataResults(items, for: paths, listKey: listKey, generation: generation)
         }
     }
 
@@ -2958,44 +3149,95 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// cost a call per item for what is rarely there.
     func requestTags(for paths: [String]) {
         let wanted = tags.begin(paths)
+        // Protect only paths that are actually in flight (newly begun or joining an active viewport flight), so cache
+        // hits and unanswered paths never retain stale durable flags.
+        for path in paths {
+            let key = DiskPath(path)
+            if tags.reading.contains(key) { durableTagPaths.insert(key) }
+        }
         guard !wanted.isEmpty else { return }
         let listKey = listKey
         let generation = tags.generation
         Task { @MainActor [weak self] in
             guard let self else { return }
             let colors = await self.loaders.tags(wanted)
-            let belongs = NameKeys.Exact(listKey) == NameKeys.Exact(self.listKey)
-            var changed = Set<DiskPath>()
-            if belongs {
-                for path in wanted {
-                    let key = DiskPath(path)
-                    let current = self.tags.current(path)
-                    let beforeTags = current ?? self.tags[path] ?? []
-                    let beforeColors: [FinderTagColor]
-                    if let current {
-                        beforeColors = FinderTags.colors(of: current)
-                    } else if let listed = self.listedTagColors[key] {
-                        beforeColors = listed
-                    } else {
-                        beforeColors = FinderTags.colors(of: beforeTags)
-                    }
-                    let afterTags = colors[key] ?? []
-                    let afterColors = FinderTags.colors(of: afterTags)
-                    if beforeTags != afterTags || beforeColors != afterColors {
-                        changed.insert(key)
-                    }
+            self.applyTagResults(colors, for: wanted, listKey: listKey, generation: generation)
+        }
+    }
+
+    func requestViewportTags(for paths: [String]) {
+        let viewportKeys = Set(paths.map(DiskPath.init))
+        cancelDisjointViewportTags(keeping: viewportKeys)
+        let wanted = tags.begin(paths)
+        guard !wanted.isEmpty else { return }
+        let wantedKeys = Set(wanted.map(DiskPath.init))
+        let listKey = listKey
+        let generation = tags.generation
+        viewportTagID += 1
+        let id = viewportTagID
+        let task = Task { @MainActor [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            let colors = await self.loaders.tags(wanted)
+            guard !Task.isCancelled, let index = self.viewportTagFlights.firstIndex(where: { $0.id == id }) else {
+                return
+            }
+            self.viewportTagFlights.remove(at: index)
+            self.applyTagResults(colors, for: wanted, listKey: listKey, generation: generation)
+        }
+        viewportTagFlights.append(
+            ViewportFlight(id: id, task: task, paths: wanted, pathSet: wantedKeys, generation: generation))
+    }
+
+    private func applyTagResults(
+        _ colors: [DiskPath: [FinderTag]], for wanted: [String], listKey: String, generation: Int
+    ) {
+        let belongs = NameKeys.Exact(listKey) == NameKeys.Exact(self.listKey)
+        var changed = Set<DiskPath>()
+        if belongs {
+            for path in wanted {
+                let key = DiskPath(path)
+                let current = self.tags.current(path)
+                let beforeTags = current ?? self.tags[path] ?? []
+                let beforeColors: [FinderTagColor]
+                if let current {
+                    beforeColors = FinderTags.colors(of: current)
+                } else if let listed = self.listedTagColors[key] {
+                    beforeColors = listed
+                } else {
+                    beforeColors = FinderTags.colors(of: beforeTags)
+                }
+                let afterTags = colors[key] ?? []
+                let afterColors = FinderTags.colors(of: afterTags)
+                if beforeTags != afterTags || beforeColors != afterColors {
+                    changed.insert(key)
                 }
             }
-            guard let readAgain = self.tags.finish(wanted, from: generation, answers: belongs ? colors : nil), belongs
-            else { return }
+        }
+        guard let readAgain = self.tags.finish(wanted, from: generation, answers: belongs ? colors : nil) else {
+            return
+        }
+        let readAgainKeys = Set(readAgain.map(DiskPath.init))
+        for path in wanted {
+            let key = DiskPath(path)
+            if !readAgainKeys.contains(key) { durableTagPaths.remove(key) }
+        }
+        guard belongs else { return }
+        // Keep `tagNamesAwaited` armed for paths that changed mid-read until the corrective reread settles.
+        if readAgainKeys.isEmpty {
             self.tagsRead(colors)
-            if !changed.isEmpty {
+        } else {
+            self.tagsRead(colors.filter { !readAgainKeys.contains($0.key) })
+        }
+        if !changed.isEmpty {
+            if isActivelyScrolling {
+                pendingTagRefresh.formUnion(changed)
+            } else {
                 self.onTagRefresh?(changed)
                 self.pane?.refresh(paths: changed)
             }
-            self.onTagsRead?()
-            if !readAgain.isEmpty { self.requestTags(for: readAgain) }
         }
+        self.onTagsRead?()
+        if !readAgain.isEmpty { self.requestTags(for: readAgain) }
     }
 
     /// An Undo or Redo changed items in place (their tags, their permissions), perhaps through a link to them or by

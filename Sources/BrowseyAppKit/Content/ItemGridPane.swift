@@ -87,6 +87,10 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// (`listing` of IconGridView).
     private(set) var listing = NSObject()
     private var scrollObserver: (any NSObjectProtocol)?
+    private var liveScrollObservers: [any NSObjectProtocol] = []
+    private var inLiveScroll = false
+    private var scrollIdleWork: DispatchWorkItem?
+    private var visiblePathsWork: DispatchWorkItem?
 
     var focusView: NSView { collection }
     private(set) var hasKeyboard = false
@@ -199,7 +203,8 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.contentView.postsBoundsChangedNotifications = true
-        scrollObserver = NotificationCenter.default.addObserver(
+        let center = NotificationCenter.default
+        scrollObserver = center.addObserver(
             forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -208,12 +213,35 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
                 self?.scrolled()
             }
         }
+        liveScrollObservers = [
+            center.addObserver(forName: NSScrollView.willStartLiveScrollNotification, object: scroll, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.inLiveScroll = true
+                    self.scrollIdleWork?.cancel()
+                    self.scrollIdleWork = nil
+                    self.host?.setActivelyScrolling(true)
+                }
+            },
+            center.addObserver(forName: NSScrollView.didEndLiveScrollNotification, object: scroll, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.inLiveScroll = false
+                    self.scheduleScrollIdle()
+                }
+            },
+        ]
         root.addSubview(scroll)
         view = root
     }
 
     isolated deinit {
+        scrollIdleWork?.cancel()
+        visiblePathsWork?.cancel()
         if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
+        for observer in liveScrollObservers { NotificationCenter.default.removeObserver(observer) }
     }
 
     private var lastViewport = NSSize.zero
@@ -602,20 +630,52 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         // Scrolling moves the item away from the reason a name was refused, so it is dropped until the next try.
         renameField?.hideError()
         placeGroupHeaders()
-        reportVisiblePaths()
+        itemsOnScreenChanged()
+        host?.setActivelyScrolling(true)
+        if !inLiveScroll { scheduleScrollIdle() }
+        scheduleVisiblePaths()
+    }
+
+    private func scheduleScrollIdle() {
+        scrollIdleWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.inLiveScroll else { return }
+                self.scrollIdleWork = nil
+                self.host?.setActivelyScrolling(false)
+            }
+        }
+        scrollIdleWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)
+    }
+
+    private func scheduleVisiblePaths() {
+        visiblePathsWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.visiblePathsWork = nil
+                self.reportVisiblePaths(notifyItemsChanged: false)
+            }
+        }
+        visiblePathsWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)
     }
 
     /// The tags (and a search's details) of the items made, and as many again either side of them: read ahead of the
     /// scroll ("What the folder on screen needs is read for it, ahead of the scroll").
-    private func reportVisiblePaths() {
+    private func reportVisiblePaths(notifyItemsChanged: Bool = true) {
+        visiblePathsWork?.cancel()
+        visiblePathsWork = nil
         guard let host, !entries.isEmpty else { return }
         let visible = collection.indexPathsForVisibleItems().map(\.item).filter { entries.indices.contains($0) }
         guard let lower = visible.min(), let upper = visible.max() else { return }
         let ahead = upper - lower + 1
-        let paths = entries[max(0, lower - ahead)...min(entries.count - 1, upper + ahead)].map(\.path)
-        host.requestTags(for: paths)
-        if host.search != nil { host.requestMetadata(for: paths) }
-        itemsOnScreenChanged()
+        let range = max(0, lower - ahead)...min(entries.count - 1, upper + ahead)
+        let paths = entries[range].map(\.path)
+        host.requestViewportTags(for: paths)
+        if host.search != nil { host.requestViewportMetadata(for: Array(entries[range])) }
+        if notifyItemsChanged { itemsOnScreenChanged() }
     }
 
     /// The items made changed: scrolled, or the folder shown again.

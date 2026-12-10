@@ -1,4 +1,5 @@
 // The order and bars of a folder sorted by size, the states, the selection colors and the cells
+import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
@@ -238,5 +239,268 @@ struct ContentModelTests {
             ContentSelection.of(["/x", "/y"])
                 == ContentSelection(paths: ["/x", "/y"], anchorPath: "/x", leadPath: "/y"))
         #expect(selection.sanitized(entryPaths: []).isEmpty)
+    }
+
+    // Collection item root views actually receive AppKit's NSCollectionView self-sizing query and return attributes
+    // unchanged, avoiding Auto Layout fitting on every visible cell.
+    @MainActor
+    @Test func collectionItemRootsSkipSelfSizing() {
+        let sizes = WindowFolderSizes(backend: FakeJobs(), owner: 1)
+        let icons = ContentPaneController(mode: .icons, folderSizes: sizes, loaders: .placeholder)
+        icons.view.frame = NSRect(x: 0, y: 0, width: 600, height: 400)
+        icons.show(
+            folder: "/f", entries: [Self.entry("a.txt"), Self.entry("b.txt")], selecting: nil, keepingScroll: false)
+        icons.view.layoutSubtreeIfNeeded()
+        let iconItems =
+            (icons.pane as? IconViewController)?.collection.visibleItems().compactMap { $0 as? IconItem } ?? []
+        #expect(!iconItems.isEmpty)
+        #expect(iconItems.allSatisfy { $0.root.preferredAttributesBypassCount > 0 })
+
+        let compact = ContentPaneController(mode: .list, folderSizes: sizes, loaders: .placeholder)
+        compact.view.frame = NSRect(x: 0, y: 0, width: 600, height: 400)
+        compact.show(
+            folder: "/f", entries: [Self.entry("a.txt"), Self.entry("b.txt")], selecting: nil, keepingScroll: false)
+        compact.view.layoutSubtreeIfNeeded()
+        let compactItems =
+            (compact.pane as? CompactListViewController)?.collection.visibleItems().compactMap {
+                $0 as? CompactListItem
+            }
+            ?? []
+        #expect(!compactItems.isEmpty)
+        #expect(compactItems.allSatisfy { $0.root.preferredAttributesBypassCount > 0 })
+    }
+
+    // List cells omit eager tooltips during row population and compute exact date/permission tooltips lazily on hover.
+    @MainActor
+    @Test func listBarResolvesTooltipsLazilyOnHover() {
+        let now = Date(timeIntervalSince1970: 1_760_000_000)
+        let modified = Date(timeIntervalSince1970: 1_759_999_000)
+        let json: [String: Any] = [
+            "path": "/f/note.txt", "name": "note.txt", "fileExtension": "txt",
+            "kind": BrowseyFileSystem.EntryKind.file.rawValue, "isHidden": false, "isSymlink": false,
+            "modifiedMs": Int64(modified.timeIntervalSince1970 * 1000), "permissionMode": 0o644,
+        ]
+        let entry = try! JSONDecoder().decode(DirectoryEntry.self, from: JSONSerialization.data(withJSONObject: json))
+
+        let displayModified = ListCellText.content(
+            column: .modified, entry: entry, metadata: nil, folderSize: .idle, now: now, includeTooltips: false)
+        #expect(displayModified.text == ListCellText.dateText(modified, now: now))
+        #expect(displayModified.tooltip == nil)
+
+        let sizes = WindowFolderSizes(backend: FakeJobs(), owner: 1)
+        let controller = ContentPaneController(mode: .details, folderSizes: sizes, loaders: .placeholder)
+        controller.show(folder: "/f", entries: [entry], selecting: nil, keepingScroll: false)
+        let columns = DetailsColumnSet(
+            columns: [.name, .modified, .permissions], widths: [.name: 180, .modified: 120, .permissions: 80])
+        let bar = DetailsBarView()
+        bar.frame = NSRect(x: 0, y: 0, width: 460, height: 28)
+        bar.configure(
+            entry: entry, key: DiskPath(entry.path), row: 0, selected: false, host: controller,
+            columnSet: columns, layout: DesignTokens.details)
+        bar.layoutSubtreeIfNeeded()
+
+        // No eager toolTip string was assigned on the bar itself.
+        #expect(bar.toolTip == nil)
+        // Hovering over the name area falls back to the item's path.
+        #expect(bar.toolTip(at: NSPoint(x: 20, y: 14)) == entry.path)
+        // Hovering over the modified column computes the exact date tooltip on demand.
+        let modifiedLabel = bar.subviews.first { $0.accessibilityIdentifier() == "list.row.cell.modified" }
+        #expect(modifiedLabel?.toolTip == nil)
+        if let frame = modifiedLabel?.frame {
+            #expect(bar.toolTip(at: NSPoint(x: frame.midX, y: frame.midY)) == DateText.shared.exactDateTime(modified))
+        }
+        // Hovering over the permissions column computes symbolic permissions on demand.
+        let permsLabel = bar.subviews.first { $0.accessibilityIdentifier() == "list.row.cell.permissions" }
+        #expect(permsLabel?.toolTip == nil)
+        if let frame = permsLabel?.frame {
+            #expect(bar.toolTip(at: NSPoint(x: frame.midX, y: frame.midY)) == PermissionText.split(0o644)?.symbolic)
+        }
+    }
+
+    // Active scrolling defers passive sidebar refreshes and batches tag refreshes until scrolling settles.
+    @MainActor
+    @Test func scrollingDefersSidebarAndBatchesTagRefreshes() async {
+        let entry = Self.entry("alpha.txt")
+        var tagReads = 0
+        var loaders = ContentLoaders.placeholder
+        loaders.tags = { paths in
+            tagReads += 1
+            var result: [DiskPath: [FinderTag]] = [:]
+            for path in paths { result[DiskPath(path)] = [FinderTag(name: "Red", color: .red)] }
+            return result
+        }
+        let sizes = WindowFolderSizes(backend: FakeJobs(), owner: 1)
+        let controller = ContentPaneController(mode: .icons, folderSizes: sizes, loaders: loaders)
+        var refreshBatches: [Set<DiskPath>] = []
+        controller.onTagRefresh = { refreshBatches.append($0) }
+        var scrollIdleCalls = 0
+        controller.onScrollIdle = { scrollIdleCalls += 1 }
+        controller.show(folder: "/f", entries: [entry], selecting: nil, keepingScroll: false)
+
+        controller.setActivelyScrolling(true)
+        controller.requestViewportTags(for: [entry.path])
+        let readDone = await waitUntil { tagReads == 1 && controller.tags(for: entry)?.first?.name == "Red" }
+        #expect(readDone)
+        // Answers are stored immediately, while the visual refresh waits until scrolling settles.
+        #expect(refreshBatches.isEmpty)
+
+        controller.setActivelyScrolling(false)
+        #expect(refreshBatches == [[DiskPath(entry.path)]])
+        #expect(scrollIdleCalls == 1)
+
+        // Passive sidebar refreshes defer while scrolling and flush when idle.
+        let sidebar = SidebarViewController.withoutDisks()
+        sidebar.loadView()
+        sidebar.model.placement = .separate
+        sidebar.refresh()
+        let beforeCount = sidebar.sections.rowCount
+        var scrolling = true
+        sidebar.shouldDeferRefresh = { scrolling }
+        sidebar.model.favorites = [FavoritePreference(path: "/f", icon: .folder)]
+        sidebar.refresh()
+        #expect(sidebar.sections.rowCount == beforeCount)
+        scrolling = false
+        sidebar.flushDeferredRefresh()
+        #expect(sidebar.sections.rowCount != beforeCount)
+    }
+
+    // Regression tests for Review Cycle 1 findings:
+    // 1) Scrolling past an item after `tagsChanged` must not cancel the durable tag read.
+    // 2) Overlapping viewport reports keep the running flight instead of duplicating reads.
+    // 3) Multi-folder viewport metadata publishes each folder independently without waiting on a slow sibling.
+    @MainActor
+    @Test func viewportCancellationPreservesDurableOverlappingAndPerFolderReads() async {
+        let a = Self.entry("a.txt")
+        let b = Self.entry("b.txt")
+        let c = Self.entry("c.txt")
+
+        var tagContinuations: [[String]: CheckedContinuation<[DiskPath: [FinderTag]], Never>] = [:]
+        var tagCalls: [[String]] = []
+        var loaders = ContentLoaders.placeholder
+        loaders.tags = { paths in
+            tagCalls.append(paths)
+            return await withCheckedContinuation { continuation in
+                tagContinuations[paths] = continuation
+            }
+        }
+        let sizes = WindowFolderSizes(backend: FakeJobs(), owner: 1)
+        let controller = ContentPaneController(mode: .icons, folderSizes: sizes, loaders: loaders)
+        controller.show(folder: "/f", entries: [a, b, c], selecting: nil, keepingScroll: false)
+
+        // Start viewport tag read for [a, b], then trigger a durable tagsChanged on [a].
+        controller.requestViewportTags(for: [a.path, b.path])
+        let startedFirst = await waitUntil { tagContinuations[[a.path, b.path]] != nil }
+        #expect(startedFirst)
+        controller.tagsChanged([a.path])
+
+        // Overlap with [b, c] keeps [a, b] alive and only asks for [c].
+        controller.requestViewportTags(for: [b.path, c.path])
+        let startedDiff = await waitUntil { tagContinuations[[c.path]] != nil }
+        #expect(startedDiff)
+        #expect(tagCalls == [[a.path, b.path], [c.path]])
+
+        // Scrolling completely away to [c] still keeps [a, b] alive because [a] has durable tagsChanged demand.
+        controller.requestViewportTags(for: [c.path])
+        tagContinuations.removeValue(forKey: [a.path, b.path])?.resume(returning: [
+            DiskPath(a.path): [FinderTag(name: "Blue", color: .blue)],
+            DiskPath(b.path): [],
+        ])
+        let reReadStarted = await waitUntil { tagContinuations[[a.path]] != nil }
+        #expect(reReadStarted)
+        tagContinuations.removeValue(forKey: [a.path])?.resume(returning: [
+            DiskPath(a.path): [FinderTag(name: "Green", color: .green)]
+        ])
+        tagContinuations.removeValue(forKey: [c.path])?.resume(returning: [DiskPath(c.path): []])
+        let durableDone = await waitUntil { controller.tags(for: a)?.first?.name == "Green" }
+        #expect(durableDone)
+
+        // Multi-folder viewport metadata publishes fast folder immediately while slow folder is still pending.
+        let fastEntry = try! JSONDecoder().decode(
+            DirectoryEntry.self,
+            from: JSONSerialization.data(withJSONObject: [
+                "path": "/fast/one.txt", "name": "one.txt", "fileExtension": "txt",
+                "kind": BrowseyFileSystem.EntryKind.file.rawValue, "isHidden": false, "isSymlink": false,
+            ]))
+        let slowEntry = try! JSONDecoder().decode(
+            DirectoryEntry.self,
+            from: JSONSerialization.data(withJSONObject: [
+                "path": "/slow/two.txt", "name": "two.txt", "fileExtension": "txt",
+                "kind": BrowseyFileSystem.EntryKind.file.rawValue, "isHidden": false, "isSymlink": false,
+            ]))
+        var metaContinuations: [String: CheckedContinuation<[EntryMetadata], Never>] = [:]
+        var metaLoaders = ContentLoaders.placeholder
+        metaLoaders.metadata = { folder, _, _, _ in
+            await withCheckedContinuation { continuation in
+                metaContinuations[folder] = continuation
+            }
+        }
+        let metaController = ContentPaneController(mode: .details, folderSizes: sizes, loaders: metaLoaders)
+        metaController.show(folder: "/root", entries: [fastEntry, slowEntry], selecting: nil, keepingScroll: false)
+        metaController.requestViewportMetadata(for: [fastEntry, slowEntry])
+        let bothStarted = await waitUntil { metaContinuations["/fast"] != nil && metaContinuations["/slow"] != nil }
+        #expect(bothStarted)
+        let fastMetaJSON: [String: Any] = [
+            "path": fastEntry.path, "kindLabel": "Plain Text", "createdAt": "2026-10-13T14:30:00.000Z",
+            "modifiedAt": "2026-10-13T14:37:00.000Z", "sizeBytes": 42, "sizeStatus": "ready",
+            "permissionMode": 0o100644,
+        ]
+        let fastMeta = try! ISODateForTests.decoder.decode(
+            EntryMetadata.self, from: JSONSerialization.data(withJSONObject: fastMetaJSON))
+        metaContinuations.removeValue(forKey: "/fast")?.resume(returning: [fastMeta])
+        let fastPublished = await waitUntil { metaController.metadata(for: fastEntry.path)?.kindLabel == "Plain Text" }
+        #expect(fastPublished)
+        #expect(metaController.metadata(for: slowEntry.path) == nil)
+        metaContinuations.removeValue(forKey: "/slow")?.resume(returning: [])
+    }
+
+    // Regression test for Review Cycle 2 fixes:
+    // 1) A durable `requestTags` call on already-cached paths does not retain stale durable flags that would block
+    //    cancelling a later disjoint viewport read after invalidation.
+    // 2) A stale tag read returning while `tagsChanged` is awaiting does not consume `tagNamesAwaited` before the
+    //    corrective reread arrives.
+    @MainActor
+    @Test func durableCacheHitsDoNotPinLaterViewportReadsAndAwaitedTagsSurviveStaleAnswers() async {
+        let a = Self.entry("a.txt")
+        let b = Self.entry("b.txt")
+        var continuations: [[String]: CheckedContinuation<[DiskPath: [FinderTag]], Never>] = [:]
+        var loaders = ContentLoaders.placeholder
+        loaders.tags = { paths in
+            await withCheckedContinuation { continuation in
+                continuations[paths] = continuation
+            }
+        }
+        let sizes = WindowFolderSizes(backend: FakeJobs(), owner: 1)
+        let controller = ContentPaneController(mode: .icons, folderSizes: sizes, loaders: loaders)
+        controller.show(folder: "/f", entries: [a, b], selecting: nil, keepingScroll: false)
+
+        // Populate cache for `a`, then call durable `requestTags` on the cached path (cache hit).
+        controller.requestTags(for: [a.path])
+        let firstStarted = await waitUntil { continuations[[a.path]] != nil }
+        #expect(firstStarted)
+        continuations.removeValue(forKey: [a.path])?.resume(returning: [
+            DiskPath(a.path): [FinderTag(name: "Blue", color: .blue)]
+        ])
+        let firstDone = await waitUntil { controller.tags(for: a)?.first?.name == "Blue" }
+        #expect(firstDone)
+
+        // Cache-hit durable call must not leave `a` pinned after a subsequent invalidation.
+        controller.requestTags(for: [a.path])
+        controller.show(folder: "/f", entries: [a, b], selecting: nil, keepingScroll: false, changedPaths: [a.path])
+        controller.requestViewportTags(for: [a.path])
+        let invalidatedStarted = await waitUntil { continuations[[a.path]] != nil }
+        #expect(invalidatedStarted)
+
+        // Scrolling completely away to `b` cancels the disjoint viewport read for `a`.
+        controller.requestViewportTags(for: [b.path])
+        let bStarted = await waitUntil { continuations[[b.path]] != nil }
+        #expect(bStarted)
+        continuations.removeValue(forKey: [a.path])?.resume(returning: [
+            DiskPath(a.path): [FinderTag(name: "Stale", color: .red)]
+        ])
+        continuations.removeValue(forKey: [b.path])?.resume(returning: [DiskPath(b.path): []])
+        let bDone = await waitUntil { controller.tags(for: b) != nil }
+        #expect(bDone)
+        // Cancelled answer for `a` was discarded rather than overwriting `a` with "Stale".
+        #expect(controller.tags(for: a)?.first?.name == "Blue")
     }
 }

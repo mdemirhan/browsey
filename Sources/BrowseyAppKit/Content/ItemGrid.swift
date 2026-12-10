@@ -289,6 +289,40 @@ class PassThroughView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
+/// A standalone `CALayer` with implicit animations disabled, so updating its contents or geometry from async callbacks
+/// never needs an explicit `CATransaction.commit()` that would flush Core Animation synchronously on the main thread.
+final class NoActionsLayer: CALayer {
+    override func action(forKey event: String) -> (any CAAction)? { nil }
+}
+
+/// A `CAGradientLayer` with implicit animations disabled for the same reason as `NoActionsLayer`.
+final class NoActionsGradientLayer: CAGradientLayer {
+    override func action(forKey event: String) -> (any CAAction)? { nil }
+}
+
+/// Action map disabling implicit animations on a layer-backed view's backing layer without wrapping property updates in
+/// an explicit `CATransaction` commit.
+@MainActor
+enum LayerActions {
+    static let disabled: [String: any CAAction] = [
+        "contents": NSNull(),
+        "contentsScale": NSNull(),
+        "contentsGravity": NSNull(),
+        "bounds": NSNull(),
+        "position": NSNull(),
+        "cornerRadius": NSNull(),
+        "backgroundColor": NSNull(),
+        "borderColor": NSNull(),
+        "borderWidth": NSNull(),
+        "shadowOpacity": NSNull(),
+        "shadowColor": NSNull(),
+        "shadowRadius": NSNull(),
+        "shadowOffset": NSNull(),
+        "shadowPath": NSNull(),
+        "hidden": NSNull(),
+    ]
+}
+
 /// The icon of an item, as macOS draws it, from the window's icon store.
 @MainActor
 enum GridIcons {

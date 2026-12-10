@@ -100,6 +100,9 @@ protocol ContentPaneHost: AnyObject {
     func requestMetadata(for paths: [String])
     /// The same for rows in hand, whose listing already gave their Date Added.
     func requestMetadata(for entries: [DirectoryEntry])
+    /// Asks for the details of rows currently in or near the viewport, cancelling any older viewport batch that
+    /// scrolled off-screen.
+    func requestViewportMetadata(for entries: [DirectoryEntry])
     /// The colors of an item's Finder tags, as its listing or a read of the rows on screen found them.
     func tagColors(for entry: DirectoryEntry) -> [FinderTagColor]
     /// An item's tags, names and colors, as a read of the rows on screen found them; nil until one has.
@@ -110,6 +113,12 @@ protocol ContentPaneHost: AnyObject {
     func dateTaken(of entry: DirectoryEntry) -> Date?
     /// Asks for the tags of items that came into view.
     func requestTags(for paths: [String])
+    /// Asks for the tags of items currently in or near the viewport, cancelling any older viewport batch that
+    /// scrolled off-screen.
+    func requestViewportTags(for paths: [String])
+    /// Whether the active folder view is currently scrolling.
+    var isActivelyScrolling: Bool { get }
+    func setActivelyScrolling(_ scrolling: Bool)
     func folderSizeEntry(_ path: String) -> FolderSizeEntry
     /// The largest size among the folder's entries, while the folder is sorted by size and not searched; nil when the
     /// list draws no bars.

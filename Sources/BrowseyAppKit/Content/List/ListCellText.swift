@@ -71,9 +71,11 @@ enum ListCellText {
 
     /// A cell's text as the list shows it, for fitting a column to its widest value. `tags` are the item's as a read of
     /// the rows on screen found them, for the Tags cell; `dateTaken` when its photo was taken, for Date Taken's.
+    /// Pass `includeTooltips: false` when populating visible rows during scrolling so full date/permission tooltip
+    /// strings are computed lazily on hover instead of formatted for every scrolled cell.
     static func content(
         column: DetailColumn, entry: DirectoryEntry, metadata: EntryMetadata?, folderSize: FolderSizeEntry, now: Date,
-        tags: [FinderTag]? = nil, dateTaken: Date? = nil
+        tags: [FinderTag]? = nil, dateTaken: Date? = nil, includeTooltips: Bool = true
     ) -> ListCellContent {
         switch column {
         case .name: return ListCellContent(text: entry.name)
@@ -82,13 +84,26 @@ enum ListCellText {
         case .kind: return ListCellContent(text: metadata?.kindLabel ?? "")
         case .category:
             return ListCellContent(text: FileCategory.of(kind: entry.kind, fileExtension: entry.fileExtension).title)
-        case .permissions: return permissions(entry: entry, metadata: metadata)
-        case .modified: return date(modifiedAt(entry, metadata), now: now)
-        case .created: return date(createdAt(entry, metadata), now: now)
-        case .added: return date(addedAt(entry, metadata), now: now)
-        case .lastOpened: return date(metadata?.lastOpenedAt, now: now)
-        case .dateTaken: return date(dateTaken, now: now)
-        case .tags: return Self.tags(tags)
+        case .permissions:
+            let full = permissions(entry: entry, metadata: metadata)
+            return includeTooltips ? full : ListCellContent(text: full.text)
+        case .modified:
+            let value = modifiedAt(entry, metadata)
+            return includeTooltips ? date(value, now: now) : ListCellContent(text: dateText(value, now: now))
+        case .created:
+            let value = createdAt(entry, metadata)
+            return includeTooltips ? date(value, now: now) : ListCellContent(text: dateText(value, now: now))
+        case .added:
+            let value = addedAt(entry, metadata)
+            return includeTooltips ? date(value, now: now) : ListCellContent(text: dateText(value, now: now))
+        case .lastOpened:
+            let value = metadata?.lastOpenedAt
+            return includeTooltips ? date(value, now: now) : ListCellContent(text: dateText(value, now: now))
+        case .dateTaken:
+            return includeTooltips ? date(dateTaken, now: now) : ListCellContent(text: dateText(dateTaken, now: now))
+        case .tags:
+            let full = Self.tags(tags)
+            return includeTooltips ? full : ListCellContent(text: full.text)
         }
     }
 

@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 /// Dates as the lists and tooltips write them, in the system's time zone and its region's formats (`FormatLocale`):
 /// the order of day and month, and 24-hour time where it is set. The list and the Info panel agree.
@@ -27,6 +28,18 @@ public final class DateText: @unchecked Sendable {
     private let exact: DateFormatter
     private let short: DateFormatter
     private let seconds: DateFormatter
+
+    private struct DayAnchors {
+        var startOfTodayMs: Double
+        var startOfTomorrowMs: Double
+        var startOfYesterdayMs: Double
+        var startOfSixDaysAgoMs: Double
+        var startOfYearMs: Double
+        var startOfNextYearMs: Double
+        var timeZoneIdentifier: String
+        var secondsFromGMT: Int
+    }
+    private let cachedAnchors = OSAllocatedUnfairLock<DayAnchors?>(initialState: nil)
 
     public init(locale: Locale = FormatLocale.current, timeZone: TimeZone = .autoupdatingCurrent) {
         self.locale = locale
@@ -107,25 +120,53 @@ public final class DateText: @unchecked Sendable {
             return "\(Int((age / Self.minute).rounded(.down))) min ago"
         }
         // Calendar days, not 24-hour steps: days around a daylight saving change are 23 or 25 hours.
-        let startOfToday = calendar.startOfDay(for: now)
-        func startOfDay(daysAgo: Int) -> Double {
-            (calendar.date(byAdding: .day, value: -daysAgo, to: startOfToday) ?? startOfToday).epochMilliseconds
+        let anchors = dayAnchors(for: now, nowMs: nowMs)
+        if ms >= anchors.startOfTodayMs {
+            return "Today, \(time.string(from: date))"
         }
-        let clock = time.string(from: date)
-        if ms >= startOfDay(daysAgo: 0) {
-            return "Today, \(clock)"
-        }
-        if ms >= startOfDay(daysAgo: 1) {
-            return "Yesterday, \(clock)"
+        if ms >= anchors.startOfYesterdayMs {
+            return "Yesterday, \(time.string(from: date))"
         }
         // The six days before today: a week back would name today's own weekday.
-        if ms >= startOfDay(daysAgo: 6) {
-            return "\(weekday.string(from: date)), \(clock)"
+        if ms >= anchors.startOfSixDaysAgoMs {
+            return "\(weekday.string(from: date)), \(time.string(from: date))"
         }
-        if calendar.component(.year, from: date) == calendar.component(.year, from: now) {
-            return "\(day.string(from: date)), \(clock)"
+        if ms >= anchors.startOfYearMs && ms < anchors.startOfNextYearMs {
+            return "\(day.string(from: date)), \(time.string(from: date))"
         }
         return dayYear.string(from: date)
+    }
+
+    private func dayAnchors(for now: Date, nowMs: Double) -> DayAnchors {
+        let tz = calendar.timeZone
+        let tzID = tz.identifier
+        let tzOffset = tz.secondsFromGMT(for: now)
+        if let existing = cachedAnchors.withLock({ $0 }),
+            existing.timeZoneIdentifier == tzID,
+            existing.secondsFromGMT == tzOffset,
+            nowMs >= existing.startOfTodayMs,
+            nowMs < existing.startOfTomorrowMs
+        {
+            return existing
+        }
+        let startOfToday = calendar.startOfDay(for: now)
+        let startOfTomorrow = calendar.date(byAdding: .day, value: 1, to: startOfToday) ?? startOfToday
+        let startOfYesterday = calendar.date(byAdding: .day, value: -1, to: startOfToday) ?? startOfToday
+        let startOfSixDaysAgo = calendar.date(byAdding: .day, value: -6, to: startOfToday) ?? startOfToday
+        let year = calendar.component(.year, from: now)
+        let startOfYear = calendar.date(from: DateComponents(year: year, month: 1, day: 1)) ?? startOfToday
+        let startOfNextYear = calendar.date(from: DateComponents(year: year + 1, month: 1, day: 1)) ?? startOfTomorrow
+        let computed = DayAnchors(
+            startOfTodayMs: startOfToday.epochMilliseconds,
+            startOfTomorrowMs: startOfTomorrow.epochMilliseconds,
+            startOfYesterdayMs: startOfYesterday.epochMilliseconds,
+            startOfSixDaysAgoMs: startOfSixDaysAgo.epochMilliseconds,
+            startOfYearMs: startOfYear.epochMilliseconds,
+            startOfNextYearMs: startOfNextYear.epochMilliseconds,
+            timeZoneIdentifier: tzID,
+            secondsFromGMT: tzOffset)
+        cachedAnchors.withLock { $0 = computed }
+        return computed
     }
 
     /// A date as `dateTime` writes it, with its seconds: "Nov 24, 2026, 9:12:03 AM", for a picture's metadata.

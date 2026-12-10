@@ -231,6 +231,9 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     private var clockRelease: RelativeClock.Release?
     private var minuteHold: RelativeClock.Release?
     private var scrollObserver: (any NSObjectProtocol)?
+    private var liveScrollObservers: [any NSObjectProtocol] = []
+    private var inLiveScroll = false
+    private var scrollIdleWork: DispatchWorkItem?
     private var metadataWork: DispatchWorkItem?
 
     var focusView: NSView { table }
@@ -273,7 +276,8 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         scroll.scrollerStyle = .overlay
         scroll.borderType = .noBorder
         scroll.contentView.postsBoundsChangedNotifications = true
-        scrollObserver = NotificationCenter.default.addObserver(
+        let center = NotificationCenter.default
+        scrollObserver = center.addObserver(
             forName: NSView.boundsDidChangeNotification, object: scroll.contentView, queue: .main
         ) { [weak self] _ in
             MainActor.assumeIsolated {
@@ -282,6 +286,26 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
                 self?.scrolled()
             }
         }
+        liveScrollObservers = [
+            center.addObserver(forName: NSScrollView.willStartLiveScrollNotification, object: scroll, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.inLiveScroll = true
+                    self.scrollIdleWork?.cancel()
+                    self.scrollIdleWork = nil
+                    self.host?.setActivelyScrolling(true)
+                }
+            },
+            center.addObserver(forName: NSScrollView.didEndLiveScrollNotification, object: scroll, queue: .main) {
+                [weak self] _ in
+                MainActor.assumeIsolated {
+                    guard let self else { return }
+                    self.inLiveScroll = false
+                    self.scheduleScrollIdle()
+                }
+            },
+        ]
 
         headerShell.clipsToBounds = true
         headerShell.addSubview(header)
@@ -301,7 +325,10 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
 
     isolated deinit {
         fitting?.cancel()
+        scrollIdleWork?.cancel()
+        metadataWork?.cancel()
         if let scrollObserver { NotificationCenter.default.removeObserver(scrollObserver) }
+        for observer in liveScrollObservers { NotificationCenter.default.removeObserver(observer) }
         clockRelease?()
         minuteHold?()
     }
@@ -583,9 +610,24 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         // Scrolled back, the list gives up the empty room it no longer shows.
         if holdsRoom { sizeColumns() }
         positionHeader()
-        requestMetadata()
+        host?.setActivelyScrolling(true)
+        if !inLiveScroll { scheduleScrollIdle() }
+        requestMetadata(delay: 0.065)
         // Scrolling moves the row away from the reason a name was refused, so it is dropped until the next try.
         renameField?.hideError()
+    }
+
+    private func scheduleScrollIdle() {
+        scrollIdleWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.inLiveScroll else { return }
+                self.scrollIdleWork = nil
+                self.host?.setActivelyScrolling(false)
+            }
+        }
+        scrollIdleWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.065, execute: work)
     }
 
     // MARK: Rows
@@ -1065,13 +1107,13 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
 
     /// Asks for the details of the rows on screen and a screen of rows either side of them (`overscan`), once the
     /// scrolling has settled for a moment.
-    private func requestMetadata() {
+    private func requestMetadata(delay: TimeInterval = 0.01) {
         metadataWork?.cancel()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated { self?.requestMetadataNow() }
         }
         metadataWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.01, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     /// The entries on screen and `overscan` either side of them. Grouped, a row is not an entry: the rows on screen
@@ -1092,8 +1134,8 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     private func requestMetadataNow() {
         guard let host, let near = entriesNearScreen else { return }
         let shown = Array(entries[near])
-        host.requestMetadata(for: shown)
-        host.requestTags(for: shown.map(\.path))
+        host.requestViewportMetadata(for: shown)
+        host.requestViewportTags(for: shown.map(\.path))
     }
 
     // MARK: The clock

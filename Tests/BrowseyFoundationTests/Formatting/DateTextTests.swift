@@ -110,6 +110,19 @@ struct DateTextTests {
         #expect(text.exactDateTime(Self.local(2026, 10, 1, 14, 44, 7)) == "Thursday, October 1, 2026 at 2:44:07 PM")
     }
 
+    @Test func cachedDayAnchorsRefreshAcrossMidnightAndYears() {
+        let sameDay = Self.local(2026, 10, 1, 23, 50)
+        let nextDay = Self.local(2026, 10, 2, 0, 10)
+        let sample = Self.local(2026, 10, 1, 9, 0)
+        let priorYear = Self.local(2025, 12, 31, 18, 0)
+        // Warm anchors on Oct 1, then cross midnight to Oct 2 and jump across years.
+        #expect(text.relative(sample, now: sameDay) == "Today, 9:00 AM")
+        #expect(text.relative(priorYear, now: sameDay) == "Dec 31, 2025")
+        #expect(text.relative(sample, now: nextDay) == "Yesterday, 9:00 AM")
+        let nextYear = Self.local(2027, 1, 15, 12, 0)
+        #expect(text.relative(sample, now: nextYear) == "Oct 1, 2026")
+    }
+
     @Test func relativeDatesMatchTheGoldenFile() throws {
         let cases: [GoldenCase<Input, Output>] = try Golden.load(suite: "relative-dates")
         #expect(cases.count >= 500)

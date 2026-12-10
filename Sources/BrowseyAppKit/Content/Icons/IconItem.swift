@@ -122,12 +122,13 @@ final class IconNameLabel: PictureLabel {
 /// A Quick Look preview that keeps its file's proportions; a photo or a video frame is framed with a hairline and a
 /// soft shadow.
 final class IconThumbnailView: PassThroughView {
-    private let imageLayer = CALayer()
-    private let ring = CALayer()
+    private let imageLayer = NoActionsLayer()
+    private let ring = NoActionsLayer()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        layer?.actions = LayerActions.disabled
         layer?.masksToBounds = false
         imageLayer.contentsGravity = .resize
         imageLayer.masksToBounds = true
@@ -145,10 +146,6 @@ final class IconThumbnailView: PassThroughView {
     func show(_ picture: ThumbnailPicture, theme: Theme, style: IconItemStyle) {
         isFramed = picture.isOpaque
         setAccessibilityIdentifier(isFramed ? "icons.item.thumbnail" : "")
-        // At once: layers of their own fade a new picture and frame in over a quarter of a second otherwise.
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
         imageLayer.contents = picture.image
         let radius = isFramed ? CGFloat(style.thumbnailRadius) : 0
         imageLayer.cornerRadius = radius
@@ -166,8 +163,6 @@ final class IconThumbnailView: PassThroughView {
 
     override func layout() {
         super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         imageLayer.frame = bounds
         let hairline = ring.borderWidth
         ring.frame = bounds.insetBy(dx: -hairline, dy: -hairline)
@@ -179,7 +174,6 @@ final class IconThumbnailView: PassThroughView {
             ? CGPath(
                 roundedRect: bounds, cornerWidth: imageLayer.cornerRadius,
                 cornerHeight: imageLayer.cornerRadius, transform: nil) : nil
-        CATransaction.commit()
     }
 }
 
@@ -230,7 +224,7 @@ final class IconTileView: PassThroughView {
 /// The root of an item: the pointer goes through to the collection, which asks the item whether a press is on its tile
 /// or its name. It shows what a drop on the item would do while a drag is over it, in its layer's color and border, as
 /// the tile does.
-final class IconItemRootView: PassThroughView {
+final class IconItemRootView: PassThroughView, NSCollectionViewElement {
     var drop: DropTargetState? {
         didSet { if drop != oldValue { needsDisplay = true } }
     }
@@ -265,6 +259,19 @@ final class IconItemRootView: PassThroughView {
         super.viewDidMoveToWindow()
         if window != nil, PictureLabel.scale(of: self) != placedScale { needsLayout = true }
     }
+
+    /// How many times `NSCollectionView` queried preferred attributes and received `layoutAttributes` unchanged, for
+    /// tests verifying AppKit dispatches the bypass directly.
+    private(set) var preferredAttributesBypassCount = 0
+
+    /// The collection's layout computes every item's frame from its metrics alone; skip AppKit's default Auto Layout
+    /// self-sizing pass on every newly visible cell and layout invalidation.
+    func preferredLayoutAttributesFitting(
+        _ layoutAttributes: NSCollectionViewLayoutAttributes
+    ) -> NSCollectionViewLayoutAttributes {
+        preferredAttributesBypassCount += 1
+        return layoutAttributes
+    }
 }
 
 /// An item of the Icon view.
@@ -295,6 +302,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
     private var iconRequest: LoadHandle?
     private var thumbnailRequest: LoadHandle?
     private var hasThumbnail = false
+    private var isConfiguring = false
 
     override func loadView() {
         root.setAccessibilityIdentifier("icons.item")
@@ -336,6 +344,8 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
 
     func configure(entry: DirectoryEntry, key: DiskPath, pane: IconViewController) {
         guard let host = pane.host else { return }
+        isConfiguring = true
+        defer { isConfiguring = false }
         let changed = self.key != key
         self.key = key
         layout = pane.layout
@@ -444,7 +454,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         thumbnailSize = picture.image.size
         thumbnail.isHidden = false
         iconView.isHidden = true
-        layoutParts()
+        if !isConfiguring { layoutParts() }
     }
 
     private func showIcon() {
@@ -457,7 +467,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         thumbnail.setAccessibilityIdentifier("")
         thumbnail.isHidden = true
         iconView.isHidden = false
-        layoutParts()
+        if !isConfiguring { layoutParts() }
     }
 
     /// Draws nothing in the picture's place for `delay`, then the icon unless the preview came.
@@ -469,7 +479,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         thumbnail.setAccessibilityIdentifier("")
         thumbnail.isHidden = true
         iconView.isHidden = true
-        layoutParts()
+        if !isConfiguring { layoutParts() }
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
@@ -523,7 +533,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         if label.tagDots.colors != tagColors {
             label.setTagDots(colors: tagColors, tooltip: tagTooltip)
             fitName(entry, host: host, layout: pane.layout)
-            layoutParts()
+            if !isConfiguring { layoutParts() }
         } else {
             label.tagDots.toolTip = tagTooltip
         }
@@ -539,7 +549,9 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         dropMarker.isHidden = dropState == nil || dropState == .invalid
         dropMarker.keep(in: root)
         DropHighlight.setWiggle(iconBox, on: dropState == .springing)
-        if hasThumbnail, !thumbnail.isHidden, let picture = pane.thumbnailStore.loadedPicture(forPath: entry.path) {
+        if !isConfiguring, hasThumbnail, !thumbnail.isHidden,
+            let picture = pane.thumbnailStore.loadedPicture(forPath: entry.path)
+        {
             thumbnail.show(picture, theme: theme, style: pane.style)
         }
     }

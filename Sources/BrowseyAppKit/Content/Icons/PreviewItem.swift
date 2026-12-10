@@ -30,11 +30,12 @@ struct PreviewItemLook: Equatable {
 /// placeholder when it comes after the item was shown, unless motion is reduced; a sharper picture of the same file
 /// takes its place without a fade, and lets one under way end.
 final class PreviewPictureView: PassThroughView {
-    private let imageLayer = CALayer()
+    private let imageLayer = NoActionsLayer()
 
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        layer?.actions = LayerActions.disabled
         layer?.masksToBounds = true
         layer?.cornerRadius = PreviewItem.radius
         imageLayer.contentsGravity = .resizeAspectFill
@@ -56,13 +57,10 @@ final class PreviewPictureView: PassThroughView {
     /// Shows `image`, fading it in or at once; `keepsFade` lets a fade under way go on, for another picture of the
     /// file that is fading in.
     func show(_ image: NSImage?, fills: Bool, fadesIn: Bool, keepsFade: Bool = false) {
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         self.image = image
         imageLayer.contents = image
         imageLayer.contentsGravity = fills ? .resizeAspectFill : .resizeAspect
         if !keepsFade || image == nil { imageLayer.removeAnimation(forKey: "fade") }
-        CATransaction.commit()
         guard fadesIn, image != nil, !Self.reducesMotion() else { return }
         let fade = CABasicAnimation(keyPath: "opacity")
         fade.fromValue = 0
@@ -76,10 +74,7 @@ final class PreviewPictureView: PassThroughView {
     func setFills(_ fills: Bool) {
         let gravity: CALayerContentsGravity = fills ? .resizeAspectFill : .resizeAspect
         guard imageLayer.contentsGravity != gravity else { return }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         imageLayer.contentsGravity = gravity
-        CATransaction.commit()
     }
 
     /// Whether the picture is fading in now, and how many times it began to, for a test.
@@ -88,10 +83,7 @@ final class PreviewPictureView: PassThroughView {
 
     override func layout() {
         super.layout()
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         imageLayer.frame = bounds
-        CATransaction.commit()
     }
 }
 
@@ -101,6 +93,7 @@ final class PreviewLayerView: PassThroughView {
     override init(frame: NSRect) {
         super.init(frame: frame)
         wantsLayer = true
+        layer?.actions = LayerActions.disabled
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -109,7 +102,7 @@ final class PreviewLayerView: PassThroughView {
     /// lines, so white text stays clear over a bright picture without a hard edge above it.
     static func fade() -> PreviewLayerView {
         let view = PreviewLayerView()
-        let gradient = CAGradientLayer()
+        let gradient = NoActionsGradientLayer()
         gradient.colors = [0, 0.3, 0.72].map { NSColor.black.withAlphaComponent($0).cgColor }
         gradient.locations = [0, 0.45, 1]
         // Which end is the foot is set as it is laid out (`PreviewItem.layoutParts`).
@@ -128,7 +121,11 @@ final class PreviewCaptionLabel: PictureLabel {
         didSet { if details != oldValue { needsDisplay = true } }
     }
     var marks: [HighlightRange] = [] {
-        didSet { if marks != oldValue { needsDisplay = true } }
+        didSet {
+            guard marks != oldValue else { return }
+            invalidateTextWidth()
+            needsDisplay = true
+        }
     }
     var centred = false {
         didSet { if centred != oldValue { needsDisplay = true } }
@@ -158,8 +155,12 @@ final class PreviewCaptionLabel: PictureLabel {
         max(0, bounds.width - (centred ? 2 * Self.pillPadding : 0) - leadingRoom - trailingRoom)
     }
 
+    override func measureTextWidth() -> CGFloat {
+        MarkedName.nameWidth(stringValue, marks: marks, font: Self.nameFont)
+    }
+
     /// The name's width whole, whatever room there is.
-    var nameWidth: CGFloat { MarkedName.nameWidth(stringValue, marks: marks, font: Self.nameFont) }
+    var nameWidth: CGFloat { textWidth }
 
     /// Where the name is drawn on its line, in the label's own coordinates: centred with the room kept beside it, or
     /// after the room kept before it.
@@ -190,7 +191,10 @@ final class PreviewCaptionLabel: PictureLabel {
         let name = nameFrame
         if let pillColor {
             pillColor.setFill()
-            let pill = lineFrame.insetBy(dx: -Self.pillPadding, dy: 0).intersection(bounds)
+            let line = NSRect(
+                x: name.minX - leadingRoom, y: name.minY, width: leadingRoom + name.width + trailingRoom,
+                height: name.height)
+            let pill = line.insetBy(dx: -Self.pillPadding, dy: 0).intersection(bounds)
             NSBezierPath(roundedRect: pill, xRadius: Self.pillRadius, yRadius: Self.pillRadius).fill()
         }
         MarkedName.drawName(
@@ -373,12 +377,9 @@ final class PreviewRatingLabel: PictureLabel {
             // A few dozen at most: the texts are a handful, the scales one or two.
             if let picture, Self.drawn.count < 64 { Self.drawn[key] = picture }
         }
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         layer.contentsScale = scale
         layer.contentsGravity = .resize
         layer.contents = picture
-        CATransaction.commit()
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -457,6 +458,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private var look: PreviewItemLook?
     private var iconRequest: LoadHandle?
     private var thumbnailRequest: LoadHandle?
+    private var isConfiguring = false
     /// The file whose picture is drawn, and whose icon.
     private var picturePath: DiskPath?
     private var iconPath: DiskPath?
@@ -526,6 +528,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
 
     func configure(entry: DirectoryEntry, key: DiskPath, index: Int? = nil, pane: PreviewsViewController) {
         guard let host = pane.host else { return }
+        isConfiguring = true
+        defer { isConfiguring = false }
         let changed = self.key != key
         self.key = key
         self.itemIndex = index
@@ -543,6 +547,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         look = pane.itemLook(for: entry, key: key, at: index)
         loadThumbnail(entry, key: key, pane: pane)
         applyLook(pane: pane, entry: entry, key: key)
+        layoutParts()
         if changed || iconView.image == nil {
             iconRequest?.cancel()
             iconRequest = GridIcons.show(entry, in: iconView, host: host) { [weak self] in self?.key == key }
@@ -632,7 +637,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         // Opaque pictures sit on their color; a page or a cut-out has none behind it.
         placeholder.isHidden = !shown.isOpaque
         if let pane, let key = self.key { pane.pictureShapeKnown(of: key, size: shown.image.size) }
-        layoutParts()
+        if !isConfiguring { layoutParts() }
     }
 
     private func showIcon() {
@@ -645,7 +650,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         picture.isHidden = true
         placeholder.isHidden = true
         iconView.isHidden = false
-        layoutParts()
+        if !isConfiguring { layoutParts() }
     }
 
     /// The place shows `color` (a faint fill without one) until the picture comes; after `showsIconAfter`, if it
@@ -660,7 +665,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         iconView.isHidden = true
         placeholder.isHidden = false
         placeholder.layer?.backgroundColor = (color.map(Self.color) ?? Self.emptyPlace).cgColor
-        layoutParts()
+        if !isConfiguring { layoutParts() }
         iconWait?.cancel()
         iconWait = nil
         guard let delay else { return }
@@ -775,7 +780,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         dropMarker.isHidden = dropState == nil || dropState == .invalid
         dropMarker.keep(in: root)
         DropHighlight.setWiggle(picture, on: dropState == .springing)
-        layoutParts()
+        if !isConfiguring { layoutParts() }
     }
 
     /// The stars, or the ✕ of a picture rejected. Stars that come after the item was shown, as a header read late,
@@ -845,9 +850,6 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         guard let look else { return }
         let scale = PictureLabel.scale(of: root)
         root.placedScale = scale
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
-        defer { CATransaction.commit() }
         let room = look.picture
         let onTop = captionOnTop
         let captionHeight = look.captionFrame?.height ?? 0

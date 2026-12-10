@@ -81,13 +81,17 @@ class RowTextLabel: PictureLabel {
 final class NameLabel: RowTextLabel {
     /// What a search matched, in the whole name; underlined instead of boxed on a selected row.
     var marks: [HighlightRange] = [] {
-        didSet { if marks != oldValue { needsDisplay = true } }
+        didSet {
+            guard marks != oldValue else { return }
+            invalidateTextWidth()
+            needsDisplay = true
+        }
     }
     var marksUnderlined = false {
         didSet { if marksUnderlined != oldValue { needsDisplay = true } }
     }
 
-    override var textWidth: CGFloat {
+    override func measureTextWidth() -> CGFloat {
         MarkedName.nameWidth(stringValue, marks: marks, font: font)
     }
 
@@ -168,14 +172,18 @@ enum ListFonts {
 /// without a color has a ring in the text's color; the text ends in an ellipsis where the column is too narrow.
 final class TagsLabel: RowTextLabel {
     var tags: [FinderTag] = [] {
-        didSet { if tags != oldValue { needsDisplay = true } }
+        didSet {
+            guard tags != oldValue else { return }
+            invalidateTextWidth()
+            needsDisplay = true
+        }
     }
 
     static let dotDiameter: CGFloat = 8
     /// The space after a dot, before its name.
     static let dotGap: CGFloat = 4
 
-    override var textWidth: CGFloat {
+    override func measureTextWidth() -> CGFloat {
         guard let font else { return 0 }
         return Self.text(tags, font: font, color: textColor ?? .labelColor).size().width
     }

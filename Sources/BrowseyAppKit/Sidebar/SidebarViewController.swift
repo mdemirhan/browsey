@@ -387,10 +387,36 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             }
     }
 
+    /// When set and returning true, passive tree refreshes wait until the active folder view stops scrolling so a
+    /// background folder-tree load does not interrupt a fast scroll with a synchronous sidebar table layout.
+    var shouldDeferRefresh: (() -> Bool)?
+    private var hasDeferredRefresh = false
+    /// Preserves `model.isApplyingBranches` across a deferred refresh when only background branch updates arrived while
+    /// scrolling, so scroll position stays anchored instead of jumping back to an offscreen selection.
+    private var deferredApplyingBranches = false
+
+    /// Runs a refresh that was deferred while a folder pane was actively scrolling.
+    func flushDeferredRefresh() {
+        guard hasDeferredRefresh else { return }
+        refresh()
+    }
+
     /// Draws the sidebar again from the model. `kept`: the tree's row that stays where it is on screen, as far as the
     /// tree can scroll for it, when rows come or go (`tidyTree`); `animated`, the rest slide into place.
     func refresh(keeping asked: TreeItemID? = nil, animated: Bool = false) {
         guard isViewLoaded else { return }
+        if asked == nil, !animated, !model.isFiltering, !drawnFiltered, shouldDeferRefresh?() == true {
+            if hasDeferredRefresh {
+                deferredApplyingBranches = deferredApplyingBranches && model.isApplyingBranches
+            } else {
+                hasDeferredRefresh = true
+                deferredApplyingBranches = model.isApplyingBranches
+            }
+            return
+        }
+        let applyingBranches = model.isApplyingBranches || (hasDeferredRefresh && deferredApplyingBranches)
+        hasDeferredRefresh = false
+        deferredApplyingBranches = false
         // The filter ending, however it ends, keeps the folder on screen's row where it was drawn among the rows
         // filtered, as far as the tree can scroll for it: the whole tree comes back around it.
         let filterEnded = drawnFiltered && !model.isFiltering
@@ -399,7 +425,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         trackLoading()
         let showsSections = separate
         // The selected row isn't brought back from where it was scrolled to, and doesn't get pushed out of view either.
-        let leavesSelection = model.isApplyingBranches && !selectionIsInView
+        let leavesSelection = applyingBranches && !selectionIsInView
         // Made once: it walks every open folder of the tree.
         let shaped = model.treePresentation
         let presentation = model.isFiltering ? model.filteredPresentation : shaped
@@ -419,7 +445,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
         let changesNothing = drawing == lastDrawing && kept == nil && held == nil && !animated
         lastDrawing = drawing
         tree.apply(
-            rows, keepingRowsInPlace: model.isApplyingBranches || kept != nil, kept: kept, heightsAtOnce: keptAt != nil)
+            rows, keepingRowsInPlace: applyingBranches || kept != nil, kept: kept, heightsAtOnce: keptAt != nil)
         // The tree tidied: the label over it follows its height again, and no row pressed is held.
         if !model.holdsTidy {
             heldFoldersHeader = nil
@@ -456,7 +482,7 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             model.options, singleClick: model.singleClickExpand, favoritesApart: model.placement == .separate)
         if hadSections != sections.isHidden { root.needsLayout = true }
         if !changesNothing { root.needsLayout = true }
-        layoutIfNeeded()
+        if !changesNothing || keptAt != nil || animated { layoutIfNeeded() }
         // The label over the tree follows its height and moves it, and rows read meanwhile above the row pressed push
         // it down: the row kept stays where it was in the sidebar, as far as the tree can scroll for it, wherever the
         // change left it, in view or not. A "N more" pressed has given way to its first folder, or not yet.

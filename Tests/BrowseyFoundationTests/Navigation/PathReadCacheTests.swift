@@ -187,4 +187,23 @@ struct PathReadCacheTests {
         cache.markChanged([decomposed])
         #expect(bytes(cache.begin([composed, decomposed])) == bytes([decomposed]))
     }
+
+    // Cancelling an in-flight viewport read releases its paths so scrolling back asks again; a stale generation is
+    // ignored and already-known values stay intact.
+    @Test func cancellingAReadLetsALaterScrollAskAgain() {
+        var cache = Cache()
+        _ = cache.begin(["/a"])
+        _ = cache.finish(["/a"], from: cache.generation, answers: ["/a": 1])
+        #expect(cache.begin(["/b", "/c"]) == ["/b", "/c"])
+        let gen = cache.generation
+        cache.cancel(["/b", "/c"], from: gen)
+        #expect(!cache.isReading)
+        #expect(cache["/a"] == 1)
+        #expect(cache.begin(["/a", "/b", "/c"]) == ["/b", "/c"])
+        // A stale generation cancel does not disturb the new read.
+        cache.startOver()
+        #expect(cache.begin(["/b"]) == ["/b"])
+        cache.cancel(["/b"], from: gen)
+        #expect(cache.isReading)
+    }
 }

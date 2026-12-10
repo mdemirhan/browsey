@@ -101,12 +101,15 @@ public final class DirectoryService: Sendable {
         let fileSystem = fileSystem
         let kinds = kinds
         let kept = try await cache.metadata(for: paths) { missing in
-            try await BlockingWork.run(qos: .utility) {
+            let loaded = try await BlockingWork.runUnlessCancelled(qos: .utility) {
                 try ExplorerListing.metadataBatch(
-                    directoryPath: directoryPath, paths: missing, listedAdded: listedAdded, listedKinds: listedKinds,
+                    directoryPath: directoryPath, paths: missing, listedAdded: listedAdded,
+                    listedKinds: listedKinds,
                     fileSystem, kinds: kinds
                 ).items
             }
+            guard let loaded else { throw CancellationError() }
+            return loaded
         }
         // Details kept from a moment ago hold the Date Added they were read with: a row shows the one its listing
         // gives now, the one it is sorted by, also when the file was replaced since.

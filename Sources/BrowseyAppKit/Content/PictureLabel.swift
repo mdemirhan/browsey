@@ -15,21 +15,32 @@ class PictureLabel: NSView {
     var stringValue = "" {
         didSet {
             guard !stringValue.utf8.elementsEqual(oldValue.utf8) else { return }
+            cachedTextWidth = nil
             setAccessibilityValue(stringValue)
             needsDisplay = true
         }
     }
     var font: NSFont? {
-        didSet { if font != oldValue { needsDisplay = true } }
+        didSet {
+            guard font != oldValue else { return }
+            cachedTextWidth = nil
+            needsDisplay = true
+        }
     }
     var textColor: NSColor? {
         didSet { if textColor != oldValue { needsDisplay = true } }
+    }
+    private var cachedTextWidth: CGFloat?
+
+    func invalidateTextWidth() {
+        cachedTextWidth = nil
     }
 
     init() {
         super.init(frame: .zero)
         wantsLayer = true
         layerContentsRedrawPolicy = .onSetNeedsDisplay
+        layer?.actions = LayerActions.disabled
         setAccessibilityElement(true)
         setAccessibilityRole(.staticText)
     }
@@ -46,10 +57,18 @@ class PictureLabel: NSView {
         return font.ascender - font.descender + font.leading
     }
 
-    /// The width the text takes on one line.
-    var textWidth: CGFloat {
+    /// Computes the width the text takes on one line; subclasses override this to plug into `textWidth`'s cache.
+    func measureTextWidth() -> CGFloat {
         guard let font else { return 0 }
         return (stringValue as NSString).size(withAttributes: [.font: font]).width
+    }
+
+    /// The width the text takes on one line, cached until the string, font or subclass state changes.
+    var textWidth: CGFloat {
+        if let cachedTextWidth { return cachedTextWidth }
+        let measured = measureTextWidth()
+        cachedTextWidth = measured
+        return measured
     }
 
     override var wantsUpdateLayer: Bool { true }
@@ -63,12 +82,9 @@ class PictureLabel: NSView {
         guard let layer else { return }
         let scale = Self.scale(of: self)
         let drawn = picture(scale: scale)
-        CATransaction.begin()
-        CATransaction.setDisableActions(true)
         layer.contentsScale = scale
         layer.contentsGravity = .resize
         layer.contents = drawn
-        CATransaction.commit()
     }
 
     override func setFrameSize(_ newSize: NSSize) {

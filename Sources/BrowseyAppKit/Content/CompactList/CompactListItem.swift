@@ -6,13 +6,17 @@ import BrowseyFoundation
 final class CompactNameLabel: PictureLabel {
     /// What a search matched, in the whole name.
     var marks: [HighlightRange] = [] {
-        didSet { if marks != oldValue { needsDisplay = true } }
+        didSet {
+            guard marks != oldValue else { return }
+            invalidateTextWidth()
+            needsDisplay = true
+        }
     }
     var marksUnderlined = false {
         didSet { if marksUnderlined != oldValue { needsDisplay = true } }
     }
 
-    override var textWidth: CGFloat {
+    override func measureTextWidth() -> CGFloat {
         MarkedName.nameWidth(stringValue, marks: marks, font: font)
     }
 
@@ -27,7 +31,7 @@ final class CompactNameLabel: PictureLabel {
 
 /// The root of a Compact List item: as wide as its icon and name, with the selection behind them in the layer's color
 /// and corners, as `IconTileView` says. The pointer goes through to the collection.
-final class CompactItemRootView: PassThroughView {
+final class CompactItemRootView: PassThroughView, NSCollectionViewElement {
     var highlight: NSColor? {
         didSet { if highlight != oldValue { needsDisplay = true } }
     }
@@ -78,6 +82,19 @@ final class CompactItemRootView: PassThroughView {
         super.viewDidMoveToWindow()
         if window != nil, PictureLabel.scale(of: self) != placedScale { needsLayout = true }
     }
+
+    /// How many times `NSCollectionView` queried preferred attributes and received `layoutAttributes` unchanged, for
+    /// tests verifying AppKit dispatches the bypass directly.
+    private(set) var preferredAttributesBypassCount = 0
+
+    /// The collection's layout computes every item's frame from its metrics alone; skip AppKit's default Auto Layout
+    /// self-sizing pass on every newly visible cell and layout invalidation.
+    func preferredLayoutAttributesFitting(
+        _ layoutAttributes: NSCollectionViewLayoutAttributes
+    ) -> NSCollectionViewLayoutAttributes {
+        preferredAttributesBypassCount += 1
+        return layoutAttributes
+    }
 }
 
 /// The drop highlight of a Compact List item or a List row, under its icon and name, there only while a drag is over
@@ -114,6 +131,7 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
     var path: String? { key?.string }
     private var layout = DesignTokens.flowList
     private var iconRequest: LoadHandle?
+    private var isConfiguring = false
 
     override func loadView() {
         root.setAccessibilityIdentifier("compactList.item")
@@ -139,6 +157,8 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
 
     func configure(entry: DirectoryEntry, key: DiskPath, pane: CompactListViewController) {
         guard let host = pane.host else { return }
+        isConfiguring = true
+        defer { isConfiguring = false }
         let changed = self.key != key
         self.key = key
         layout = pane.layout
@@ -190,7 +210,7 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
         let tagsChanged = tagDots.colors != tagColors
         tagDots.colors = tagColors
         tagDots.toolTip = ListCellText.tags(host.tags(for: entry)).tooltip
-        if wasMarked != (mark != nil) || tagsChanged { layoutParts() }
+        if !isConfiguring, wasMarked != (mark != nil) || tagsChanged { layoutParts() }
     }
 
     /// A selected item in the focused list of the window in front: its glyph and flash take the text's color.

@@ -84,6 +84,20 @@ public struct PathReadCache<Value> {
         return again.map(\.string)
     }
 
+    /// Whether `key` was marked changed while an in-flight read was already running for it.
+    public func hasChangedDuringRead(_ key: DiskPath) -> Bool {
+        changedDuringRead.contains(key)
+    }
+
+    /// Stops tracking `paths` as being read for a cancelled request from `generation`, so a later scroll back to them
+    /// asks again. Items already answered are untouched.
+    public mutating func cancel(_ paths: [String], from generation: Int) {
+        guard generation == self.generation else { return }
+        let keys = paths.map(DiskPath.init)
+        reading.subtract(keys)
+        changedDuringRead.subtract(keys)
+    }
+
     /// Starts over with nothing known, or with what `kept` knew (a folder back from under search results).
     public mutating func startOver(keeping kept: PathReadCache? = nil) {
         values = kept?.values ?? [:]
