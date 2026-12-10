@@ -40,7 +40,7 @@ class IconViewController: ItemGridPane {
         for handle in aheadOfScreen.values { handle.cancel() }
         aheadOfScreen = [:]
         forEachVisibleIndex { item, index in
-            (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
+            (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], index: index, pane: self)
         }
         if asksForThePageAhead { askForThePageAhead() }
     }
@@ -68,7 +68,7 @@ class IconViewController: ItemGridPane {
         for handle in aheadOfScreen.values { handle.cancel() }
         aheadOfScreen = [:]
         forEachVisibleIndex { item, index in
-            (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
+            (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], index: index, pane: self)
         }
         askForThePageAhead()
     }
@@ -90,22 +90,31 @@ class IconViewController: ItemGridPane {
         guard view.window != nil, clip.width > 0, clip.height > 0 else { return nil }
         return items(in: clip, viewport: clip.size)
     }
-    /// The items on screen when their requests were last placed in line.
+    /// The items on screen when their requests were last placed in line, and whether that still holds: items put in or
+    /// taken out move the others across the screen's edge while the range stays the same.
     private var lastItemsOnScreen: Range<Int>?
+    private var previewsInLine = false
 
-    /// Whether the item's preview is wanted now, as it is made: on screen.
-    func wantsPreviewNow(of key: DiskPath) -> Bool {
-        guard let onScreen = itemsOnScreen, let index = index(of: key) else { return true }
+    /// Whether the item's preview is wanted now, as it is made: on screen. `index` is its place in the list, which the
+    /// item is made with; looked up by its path otherwise.
+    func wantsPreviewNow(of key: DiskPath, at index: Int?) -> Bool {
+        guard let onScreen = itemsOnScreen, let index = index ?? self.index(of: key) else { return true }
         return onScreen.contains(index)
     }
 
-    /// The items made move their previews in line as they come on screen or leave it.
+    /// The items made move their previews in line as they come on screen or leave it, top to bottom, so those coming on
+    /// screen together come in reading order.
     private func placePreviewsInLine() {
         let onScreen = itemsOnScreen
-        guard onScreen != lastItemsOnScreen else { return }
+        guard !previewsInLine || onScreen != lastItemsOnScreen else { return }
         lastItemsOnScreen = onScreen
-        forEachVisibleIndex { item, index in
-            (item as? ThumbnailItem)?.previewWanted(now: onScreen?.contains(index) ?? true)
+        previewsInLine = true
+        for indexPath in collection.indexPathsForVisibleItems().sorted() {
+            let index = indexPath.item
+            guard entries.indices.contains(index), let item = collection.item(at: indexPath) as? ThumbnailItem else {
+                continue
+            }
+            item.previewWanted(now: onScreen?.contains(index) ?? true)
         }
     }
 
@@ -166,6 +175,7 @@ class IconViewController: ItemGridPane {
     }
 
     override func reload(scrollToTop: Bool) {
+        previewsInLine = false
         // Another listing: what was asked for ahead is asked again for it.
         for handle in aheadOfScreen.values { handle.cancel() }
         aheadOfScreen = [:]
@@ -207,6 +217,8 @@ class IconViewController: ItemGridPane {
     /// reads nothing from disk.
     private func fitNamesAhead() {
         cancelFitNamesAhead()
+        // A zoom step starts it again: it waits as after a scroll, so steps in a row don't each fit a batch.
+        lastMoved = ContinuousClock.now
         fitPending = namesToFitAhead > 0
         startPrewarmIfVisible()
     }
@@ -362,7 +374,7 @@ class IconViewController: ItemGridPane {
     }
 
     override func configure(_ item: NSCollectionViewItem, entry: DirectoryEntry, index: Int) {
-        (item as? IconItem)?.configure(entry: entry, key: keys[index], pane: self)
+        (item as? IconItem)?.configure(entry: entry, key: keys[index], index: index, pane: self)
     }
 
     override func refreshLook(of item: NSCollectionViewItem, at index: Int) {
@@ -375,7 +387,7 @@ class IconViewController: ItemGridPane {
         thumbnailStore.markChanged(paths)
         forEachVisibleIndex { item, index in
             if paths?.contains(keys[index]) != false {
-                (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
+                (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], index: index, pane: self)
             }
         }
     }
@@ -389,6 +401,7 @@ class IconViewController: ItemGridPane {
         let removed = change.removed.compactMap { keys.indices.contains($0) ? keys[$0] : nil }
         let inserted = change.inserted.compactMap { after.indices.contains($0) ? after[$0] : nil }
         thumbnailStore.markChanged(Set(removed + inserted))
+        previewsInLine = false
         guard super.apply(change) else { return false }
         // The names put in are fitted with the rest; those fitted before are kept, and pass at once.
         fitNamesAhead()

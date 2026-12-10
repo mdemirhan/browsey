@@ -404,7 +404,8 @@ final class PreviewRatingLabel: PictureLabel {
 /// What an item of the views that draw previews takes from its pane when the preview is to be asked for again.
 @MainActor
 protocol ThumbnailItem: AnyObject {
-    func loadThumbnail(_ entry: DirectoryEntry, key: DiskPath, pane: IconViewController)
+    /// `index` is the item's place in the list, when known: it says whether the item is on screen.
+    func loadThumbnail(_ entry: DirectoryEntry, key: DiskPath, index: Int?, pane: IconViewController)
     /// The item came on screen (its preview is wanted now) or left it while still made (wanted ahead of need).
     func previewWanted(now: Bool)
 }
@@ -547,7 +548,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             iconRequest = nil
         }
         look = pane.itemLook(for: entry, key: key, at: index)
-        loadThumbnail(entry, key: key, pane: pane)
+        loadThumbnail(entry, key: key, index: index, pane: pane)
         applyLook(pane: pane, entry: entry, key: key)
         layoutParts()
         if changed || iconView.image == nil {
@@ -572,7 +573,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     /// Asks for the file's preview. A preview the store has is shown at once; until one comes the place shows the
     /// picture's average color where it is known, and a file that isn't a picture shows its icon after the pane's
     /// `iconWait`.
-    func loadThumbnail(_ entry: DirectoryEntry, key: DiskPath, pane: IconViewController) {
+    func loadThumbnail(_ entry: DirectoryEntry, key: DiskPath, index: Int?, pane: IconViewController) {
         guard let pane = pane as? PreviewsViewController else { return }
         // The request before goes once the new one is made: for the same file, the load under way answers both.
         let before = thumbnailRequest
@@ -604,7 +605,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         let atOnce = Flag(true)
         thumbnailRequest = store.load(
             path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: pane.listing,
-            ahead: !pane.wantsPreviewNow(of: key)
+            ahead: !pane.wantsPreviewNow(of: key, at: index)
         ) { [weak self] picture in
             guard let self, self.key == key else { return }
             if let picture {

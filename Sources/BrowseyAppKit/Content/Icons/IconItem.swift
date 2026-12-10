@@ -392,7 +392,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
 
     // MARK: Showing an entry
 
-    func configure(entry: DirectoryEntry, key: DiskPath, pane: IconViewController) {
+    func configure(entry: DirectoryEntry, key: DiskPath, index: Int? = nil, pane: IconViewController) {
         guard let host = pane.host else { return }
         isConfiguring = true
         defer { isConfiguring = false }
@@ -411,7 +411,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
             iconRequest?.cancel()
             iconRequest = nil
         }
-        loadThumbnail(entry, key: key, pane: pane)
+        loadThumbnail(entry, key: key, index: index, pane: pane)
         applyLook(pane: pane, entry: entry, key: key)
         layoutParts()
         if changed || iconView.image == nil {
@@ -443,7 +443,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
     /// Asks for the file's preview. The answer the store has at once is shown at once; when it has none yet, the
     /// picture this item drew of the same file stays until the new one comes, and the pane's `iconWait` passes with
     /// nothing drawn before the icon shows, so a preview that comes quickly isn't drawn over the icon a moment after it.
-    func loadThumbnail(_ entry: DirectoryEntry, key: DiskPath, pane: IconViewController) {
+    func loadThumbnail(_ entry: DirectoryEntry, key: DiskPath, index: Int?, pane: IconViewController) {
         // The request before is taken back only once the new one is made: for the same file, the load under way
         // answers both, and is not stopped and begun again each time the folder is read again.
         let before = thumbnailRequest
@@ -473,7 +473,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         let atOnce = Flag(true)
         thumbnailRequest = store.load(
             path: entry.path, kind: kind, size: pane.thumbnailPixelSize, shownIn: pane.thumbnailScreenSpace,
-            listing: pane.listing, ahead: !pane.wantsPreviewNow(of: key)
+            listing: pane.listing, ahead: !pane.wantsPreviewNow(of: key, at: index)
         ) { [weak self] picture in
             guard let self, self.key == key else { return }
             if let picture {

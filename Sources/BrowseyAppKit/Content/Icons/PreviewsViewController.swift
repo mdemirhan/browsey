@@ -746,7 +746,7 @@ final class PreviewsViewController: IconViewController {
         forEachVisibleIndex { item, index in
             let key = self.keys[index]
             guard waited.contains(key) else { return }
-            (item as? ThumbnailItem)?.loadThumbnail(self.entries[index], key: key, pane: self)
+            (item as? ThumbnailItem)?.loadThumbnail(self.entries[index], key: key, index: index, pane: self)
         }
     }
 
@@ -1187,7 +1187,7 @@ final class PreviewsViewController: IconViewController {
         pixelSizeInUse = nil
         spaceInUse = nil
         forEachVisibleIndex { item, index in
-            (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
+            (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], index: index, pane: self)
         }
         dropPrefetches()
         prefetchSoon()
