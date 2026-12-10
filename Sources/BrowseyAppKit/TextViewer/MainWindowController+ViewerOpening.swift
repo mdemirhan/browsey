@@ -256,11 +256,14 @@ extension MainWindowController {
         let range = max(0, place - half)..<min(entries.count, place + half + 1)
         let size = ThumbnailStore.pixelSize(forIconSize: Double(side))
         let listing = NSObject()
+        // The space of the strip's screen, as the strip and the Icons view ask for, so they share the pictures.
+        let space = ScreenColorSpace.of(window)
         // The file shown first, then outward from it, as they are drawn.
         for index in range.sorted(by: { abs($0 - place) < abs($1 - place) }) {
             let entry = entries[index]
-            IconThumbnails.store.load(path: entry.path, kind: entry.iconEntry.kind, size: size, listing: listing) { _ in
-            }
+            IconThumbnails.store.load(
+                path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing
+            ) { _ in }
         }
     }
 }

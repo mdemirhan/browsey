@@ -102,7 +102,8 @@ final class InfoIconView: NSView {
         // A preview of the Icons view's smallest size (64 pixels) would show soft at this size while the large one
         // comes: the icon stays until then, as it did before that size existed.
         pictureHandle = store.load(
-            path: path, kind: kind, size: ThumbnailStore.largePixelSize, listing: pictureReading,
+            path: path, kind: kind, size: ThumbnailStore.largePixelSize, shownIn: ScreenColorSpace.of(window),
+            listing: pictureReading,
             standInAtLeast: ThumbnailStore.pixelSize
         ) { [weak self] loaded in
             guard let self, self.pictureKey == key, let loaded else { return }

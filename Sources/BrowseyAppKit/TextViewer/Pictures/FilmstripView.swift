@@ -713,7 +713,9 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             && loads[items[index].path] == nil
         {
             let item = items[index]
-            loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
+            loads[item.path] = store.load(
+                path: item.path, kind: item.kind, size: size, shownIn: ScreenColorSpace.of(window), listing: listing
+            ) {
                 [weak self] picture in
                 guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
                 // Both let go of: a stand-in can be outdated too, its strip resized while its own was made.
@@ -797,7 +799,9 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         let size = pixelSize(of: look)
         for index in range where isChanged(items[index].path) {
             let item = items[index]
-            loads[item.path] = store.load(path: item.path, kind: item.kind, size: size, listing: listing) {
+            loads[item.path] = store.load(
+                path: item.path, kind: item.kind, size: size, shownIn: ScreenColorSpace.of(window), listing: listing
+            ) {
                 [weak self] picture in
                 guard let self, let picture, self.items.indices.contains(index), self.items[index].path == item.path
                 else { return }
