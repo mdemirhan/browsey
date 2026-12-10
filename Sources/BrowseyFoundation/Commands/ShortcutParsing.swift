@@ -10,10 +10,13 @@ struct ParsedShortcut: Equatable {
 }
 
 /// A key press as the window's shortcut handling sees it: `key` is the character the press types, `code` the
-/// position of the key.
+/// position of the key, or the letter it types where the layout puts a letter on it.
 public struct ShortcutKeyEvent: Equatable, Sendable {
     public var key: String
     public var code: String
+    /// The position of a key whose `code` is the letter it types where a US keyboard has punctuation (AZERTY's M on
+    /// the US `;`): the name 3.1.1 gave such a key, and so the name of an ⌥ key Settings recorded then.
+    public var positionCode: String?
     public var metaKey: Bool
     public var ctrlKey: Bool
     public var altKey: Bool
@@ -21,10 +24,11 @@ public struct ShortcutKeyEvent: Equatable, Sendable {
 
     public init(
         key: String, code: String, metaKey: Bool = false, ctrlKey: Bool = false, altKey: Bool = false,
-        shiftKey: Bool = false
+        shiftKey: Bool = false, positionCode: String? = nil
     ) {
         self.key = key
         self.code = code
+        self.positionCode = positionCode
         self.metaKey = metaKey
         self.ctrlKey = ctrlKey
         self.altKey = altKey
@@ -235,6 +239,18 @@ public enum Shortcuts {
             let digit = key.utf16.first, digit >= 0x30 && digit <= 0x39
         else { return nil }
         let fallback = "Ctrl+\(key)"
+        return fromKeyboardEvent(event) == fallback ? nil : fallback
+    }
+
+    /// The shortcut an ⌥ press of a letter had in 3.1.1 where the layout puts that letter on a US punctuation key
+    /// (AZERTY's ⌥M was `Option+;`): named by the key's position, as Settings recorded it then, so a key recorded then
+    /// still runs its command. Nil when it is not such a press or names the same shortcut.
+    public static func optionPositionFallback(for event: ShortcutKeyEvent) -> String? {
+        guard event.altKey, let position = event.positionCode, position != event.code else { return nil }
+        var placed = event
+        placed.code = position
+        placed.positionCode = nil
+        guard let fallback = fromKeyboardEvent(placed) else { return nil }
         return fromKeyboardEvent(event) == fallback ? nil : fallback
     }
 

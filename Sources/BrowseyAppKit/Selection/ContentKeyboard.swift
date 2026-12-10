@@ -61,6 +61,7 @@ final class ContentKeyboard {
         let named = flags.intersection([.command, .control, .option]).isEmpty ? event.characters : nil
         var key = named ?? event.charactersIgnoringModifiers ?? ""
         var code = ""
+        var positionCode: String?
         switch event.keyCode {
         case 126: (key, code) = ("ArrowUp", "ArrowUp")
         case 125: (key, code) = ("ArrowDown", "ArrowDown")
@@ -101,13 +102,14 @@ final class ContentKeyboard {
                 scalar.properties.isAlphabetic
             {
                 code = "Key" + key.uppercased()
+                positionCode = positionCodes[event.keyCode]
             } else if let position = positionCodes[event.keyCode] {
                 code = position
             }
         }
         return ShortcutKeyEvent(
             key: key, code: code, metaKey: flags.contains(.command), ctrlKey: flags.contains(.control),
-            altKey: flags.contains(.option), shiftKey: flags.contains(.shift))
+            altKey: flags.contains(.option), shiftKey: flags.contains(.shift), positionCode: positionCode)
     }
 
     /// Handles the key press if the list takes it; whether it did.

@@ -179,6 +179,24 @@ struct ShortcutsTests {
         #expect(Shortcuts.fromKeyboardEvent(Self.keyEvent(key: " ", code: "Space", alt: true)) == "Option+Space")
     }
 
+    // An ⌥ letter on a key where a US keyboard has punctuation (AZERTY's M on `;`, Dvorak's Z on `/`) is named by the
+    // letter, and still runs a key 3.1.1 recorded by the key's position.
+    @Test func runsAnOptionLetterRecordedByItsPositionBefore() {
+        let azertyM = ShortcutKeyEvent(key: "m", code: "KeyM", altKey: true, positionCode: "Semicolon")
+        #expect(Shortcuts.fromKeyboardEvent(azertyM) == "Option+M")
+        #expect(Shortcuts.optionPositionFallback(for: azertyM) == "Option+;")
+        let saved = ShortcutCommands.resolve(["newTab": ["Option+;"]])
+        #expect(saved.command(for: azertyM) == .newTab)
+        #expect(saved.viewerCommand(for: azertyM) == .newTab)
+        // The letter wins where it has a command of its own.
+        let both = ShortcutCommands.resolve(["newTab": ["Option+;"], "newWindow": ["Option+M"]])
+        #expect(both.command(for: azertyM) == .newWindow)
+        // Without ⌥, or on a key with no position of its own, there is nothing to fall back to.
+        let ctrlM = ShortcutKeyEvent(key: "m", code: "KeyM", ctrlKey: true, positionCode: "Semicolon")
+        #expect(Shortcuts.optionPositionFallback(for: ctrlM) == nil)
+        #expect(Shortcuts.optionPositionFallback(for: ShortcutKeyEvent(key: "m", code: "KeyM", altKey: true)) == nil)
+    }
+
     @Test func namesTheKeysThatHaveNoCharacter() {
         #expect(Shortcuts.fromKeyboardEvent(Self.keyEvent(key: "ArrowUp", meta: true)) == "Cmd+Up")
         #expect(Shortcuts.fromKeyboardEvent(Self.keyEvent(key: "Backspace", meta: true)) == "Cmd+Backspace")

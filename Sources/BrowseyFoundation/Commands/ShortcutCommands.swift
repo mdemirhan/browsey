@@ -63,10 +63,11 @@ public struct ResolvedShortcuts: Sendable, Equatable {
 
     /// The command of a key press: `command(pressed:)` first so an explicit punctuation binding wins, then
     /// `Ctrl+<digit>` when a layout puts ASCII punctuation on a physical number-row key (French `'` on 4, French-PC
-    /// `-` on 6).
+    /// `-` on 6), then an ⌥ letter by the key's position, as 3.1.1 recorded it (`Shortcuts.optionPositionFallback`).
     public func command(for event: ShortcutKeyEvent) -> ShortcutCommandID? {
         if let pressed = Shortcuts.fromKeyboardEvent(event), let id = command(pressed: pressed) { return id }
-        return Shortcuts.controlDigitFallback(for: event).flatMap { command(pressed: $0) }
+        if let id = Shortcuts.controlDigitFallback(for: event).flatMap({ command(pressed: $0) }) { return id }
+        return Shortcuts.optionPositionFallback(for: event).flatMap { command(pressed: $0) }
     }
 
     /// The command of a key pressed while the viewer has the keyboard: one of the viewer's own keys, or any other. ⇧=
@@ -77,10 +78,11 @@ public struct ResolvedShortcuts: Sendable, Equatable {
             ?? commandByShortcut[plus]
     }
 
-    /// The viewer's command of a key press, with the same number-row fallback as `command(for:)`.
+    /// The viewer's command of a key press, with the same fallbacks as `command(for:)`.
     public func viewerCommand(for event: ShortcutKeyEvent) -> ShortcutCommandID? {
         if let pressed = Shortcuts.fromKeyboardEvent(event), let id = viewerCommand(pressed: pressed) { return id }
-        return Shortcuts.controlDigitFallback(for: event).flatMap { viewerCommand(pressed: $0) }
+        if let id = Shortcuts.controlDigitFallback(for: event).flatMap({ viewerCommand(pressed: $0) }) { return id }
+        return Shortcuts.optionPositionFallback(for: event).flatMap { viewerCommand(pressed: $0) }
     }
 }
 
