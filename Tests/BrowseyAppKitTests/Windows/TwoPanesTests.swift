@@ -733,7 +733,10 @@ extension ExplorerWindowlessTests {
             #expect(files.items.map(\.title) == ["Open", "Copy", "Move"])
             // Open in Other Pane shows a file there in the viewer.
             #expect(files.items.map(\.isEnabled) == [true, true, true])
-            #expect(files.items[1].keyEquivalent == String(Character(UnicodeScalar(UInt32(NSF5FunctionKey))!)))
+            #expect(files.items[1].keyEquivalent == "c")
+            #expect(files.items[1].keyEquivalentModifierMask == [.control, .option])
+            #expect(files.items[2].keyEquivalent == "m")
+            #expect(files.items[2].keyEquivalentModifierMask == [.control, .option])
             let folder = try #require(submenu(tab.contextMenus.contentMenu(for: [alpha])))
             #expect(folder.items.map(\.isEnabled) == [true, true, true])
             let background = try #require(submenu(tab.contextMenus.contentMenu(for: nil)))

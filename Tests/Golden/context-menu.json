@@ -872,7 +872,7 @@
           "selectedTreeTargetKind": "filesystemFolder"
         }
       },
-      "output": null
+      "output": "⌃⌘↓"
     },
     {
       "name": "shortcut openInNewTab: content/favorite",
@@ -888,7 +888,7 @@
           "selectedTreeTargetKind": "favorite"
         }
       },
-      "output": null
+      "output": "⌃⌘↓"
     },
     {
       "name": "shortcut openInNewTab: content/favoritesRoot",
@@ -904,7 +904,7 @@
           "selectedTreeTargetKind": "favoritesRoot"
         }
       },
-      "output": null
+      "output": "⌃⌘↓"
     },
     {
       "name": "shortcut openInNewTab: content/null",
@@ -920,7 +920,7 @@
           "selectedTreeTargetKind": null
         }
       },
-      "output": null
+      "output": "⌃⌘↓"
     },
     {
       "name": "shortcut openInNewTab: null/filesystemFolder",
@@ -1832,7 +1832,7 @@
           "selectedTreeTargetKind": "filesystemFolder"
         }
       },
-      "output": null
+      "output": "⇧⌘R"
     },
     {
       "name": "shortcut revealInFolder: content/favorite",
@@ -1848,7 +1848,7 @@
           "selectedTreeTargetKind": "favorite"
         }
       },
-      "output": null
+      "output": "⇧⌘R"
     },
     {
       "name": "shortcut revealInFolder: content/favoritesRoot",
@@ -1864,7 +1864,7 @@
           "selectedTreeTargetKind": "favoritesRoot"
         }
       },
-      "output": null
+      "output": "⇧⌘R"
     },
     {
       "name": "shortcut revealInFolder: content/null",
@@ -1880,7 +1880,7 @@
           "selectedTreeTargetKind": null
         }
       },
-      "output": null
+      "output": "⇧⌘R"
     },
     {
       "name": "shortcut revealInFolder: null/filesystemFolder",

@@ -438,7 +438,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     With More, the previews of the last three folders a pane left are kept apart, so the next folder's don't push them out and Back shows them at once.
     Those let go come back from the disk cache, or from Quick Look's cache for what isn't a picture.
     Its budget is in [the previews' pipeline](../records/previews-pipeline.md).
-  - Not built: a triage mode with single-letter keys, as tag keys with ⌥ do it in every view;
+  - Not built: a triage mode with single-letter keys, as tag keys with ⌃ do it in every view;
     one picture at a time in the view, as the viewer shows one picture.
 - **Background behind pictures: Window, Neutral Gray or Black**.
   **Each preview view has its own, kept by the pane**, so Grid and Rows can have different backgrounds: kept with the view's captions (`PreviewLook.background`), so with the tab and at quit, by tab views, by folder views and for search results, as the captions are;
@@ -770,16 +770,16 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Not built: a key that starts the filter (/) with single keys for a short list of commands (Compare, Survey, the tag keys), single keys set per view, a selection of two pictures or more turning the viewer's letters into commands, or ⌥ and the viewer's letter.
     Each brought edge cases (keyboard layouts, text fields, the folder tree, which commands may have one key) for the one gain of a modifier less on a few culling commands, which ⌃1 to ⌃7 and the ⌘ keys already serve.
     Of the viewer's other commands none is brought to the list: its tools only change what the viewer shows next, rotation is on screen only, and the zooms and Compare's moves need the viewer open.
-- **Zoom to Next Face is ⇧Z, Zoom to Previous Face ⌥⇧Z** ([plans/photo-culling.md](../plans/photo-culling.md)): the next face's eyes, or the one before, round from the last to the first and back, as ⇧Z is always the next face, and Z or ⌘0 fits.
-  It zooms at the zoom the picture has when zoomed in already, and a picture fitted at the zoom last chosen in the pane, at first 100%, so a shoot is checked at the zoom chosen, briefly showing "Face 1 of 3" in a floating HUD at the picture's bottom right (clear of Info over Picture's tags and facts, the top-right overlays, and Scores' line among several shown) and keeping it in the status bar while zoomed in until panned away or fitted again (panning keeps the walk's place so ⇧Z still advances).
+- **Zoom to Next Face is D (⇧Z alternate), Zoom to Previous Face ⇧D** ([plans/photo-culling.md](../plans/photo-culling.md)): the next face's eyes, or the one before, round from the last to the first and back, as D / ⇧Z is always the next face, and Z or ⌘0 fits.
+  It zooms at the zoom the picture has when zoomed in already, and a picture fitted at the zoom last chosen in the pane, at first 100%, so a shoot is checked at the zoom chosen, briefly showing "Face 1 of 3" in a floating HUD at the picture's bottom right (clear of Info over Picture's tags and facts, the top-right overlays, and Scores' line among several shown) and keeping it in the status bar while zoomed in until panned away or fitted again (panning keeps the walk's place so D still advances).
   Faces go left to right, one above another the largest first (`PictureFaces`);
   a picture fitted again since starts the walk over.
-  Faces are found by Vision on the Mac (`FaceFinder`), from the picture drawn, the first time ⇧Z is pressed for the file, and kept with it.
+  Faces are found by Vision on the Mac (`FaceFinder`), from the picture drawn, the first time D (or ⇧Z) is pressed for the file, and kept with it.
   No face and no subject either (a blank or flat frame;
-  with no face it walks the subjects, below): a notification at the bottom right of the window, "No faces found", kept up while ⇧Z is pressed again, a beep only with notifications off, as a beep didn't say why.
+  with no face it walks the subjects, below): a notification at the bottom right of the window, "No faces found", kept up while D (or ⇧Z) is pressed again, a beep only with notifications off, as a beep didn't say why.
   **Pressed before the picture is drawn** (just stepped to), it waits and zooms once the picture shows, the presses meanwhile adding up, rather than beeping for a picture a moment from showing;
   another picture acted on by then lets them go.
-  **In Compare and over several, with Sync Pictures on, one count walks every picture** (with Sync Pictures off, the lead alone walks its faces): the walk's count starts at the first face and goes up by one each ⇧Z, down each ⌥⇧Z.
+  **In Compare and over several, with Sync Pictures on, one count walks every picture** (with Sync Pictures off, the lead alone walks its faces): the walk's count starts at the first face and goes up by one each D (or ⇧Z), down each ⇧D.
   Every picture shows its own face at the count, round its own faces, faces taken left to right (`PictureFaces.face(at:among:)`), so every picture with a face lands on one and each with more than one moves on at every step.
   One with no face follows the guide (the select, or the lead among several) on the same part of itself, as a frame in which Vision missed a face would otherwise go elsewhere.
   A guide with no face walks its subjects instead, and the others theirs, a face or not (below, "Focus Point is A…");
@@ -793,7 +793,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   Another guide (Make Select, Swap, another picture made the lead) goes on at the count.
   A candidate stepped to, or a picture coming in among several shown, goes to its face for the count once drawn;
   a picture not drawn yet doesn't hold the others back.
-  **Its button leads the bar's zoom**, so it is found: `person.crop.rectangle`, a click the next face and an ⌥-click the one before, as ⌥⇧Z.
+  **Its button leads the bar's zoom**, so it is found: `person.crop.rectangle`, a click the next face and an ⌥-click the one before, as ⇧D.
   It is over a picture only, not a PDF, which has the zoom too;
   left out for room after the zoom's steps and before the zoom;
   in ⋯ after the picture's zooms.
@@ -802,7 +802,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   Its button is the first the bar leaves out for room;
   ⌃P and the Picture menu always have it.
   It works over several shown too, on every picture.
-- **Focus Point is A, Zoom to Focus Point ⇧A, Scores Q, and ⇧Z goes to the subject on a picture with no face** ([plans/viewer-focus-and-scores.md](../plans/viewer-focus-and-scores.md)): the Viewer only, and only the pictures on screen (the one shown, Compare's two, up to eleven shown together), each costing something only while it is on.
+- **Focus Point is A, Zoom to Focus Point ⇧A, Scores Q, and D (or ⇧Z) goes to the subject on a picture with no face** ([plans/viewer-focus-and-scores.md](../plans/viewer-focus-and-scores.md)): the Viewer only, and only the pictures on screen (the one shown, Compare's two, up to eleven shown together), each costing something only while it is on.
   Nothing is shown for the filmstrip or the folder views, which would mean reading pictures not on screen.
   - **Focus Point** is a picture tool kept per pane as the others are, off at first, with a button in the default bar (`viewfinder`).
     It draws yellow corner brackets, 2 points over a dark edge at any zoom, around each area the camera focused on (`FocusAreas`).
@@ -810,10 +810,10 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     EOS bodies only, as the compacts are said to count the areas' height the other way, unchecked), in a TIFF-based RAW (ARW, CR2) or a JPEG, else EXIF's SubjectArea or SubjectLocation (an iPhone's).
     Nikon's DSLRs record a numbered AF point, whose place would need a table of each body's points, Canon's CR3 and Sony's and Canon's HEIF keep their notes in an ISO media file the reader doesn't open, and no Fuji original was at hand: theirs show none, and the status bar says "Focus point not read for this camera" while the tool is on.
     A file of a camera the reader knows that records none (an export, mostly), or of no camera at all (a screenshot, a scan), says "No focus point recorded".
-  - **⇧A** walks the focus areas as ⇧Z walks faces (`ViewerPictures.zoomToSpot`): at the zoom the picture has zoomed in, else the zoom last chosen in the pane, as Z;
+  - **⇧A** walks the focus areas as D / ⇧Z walks faces (`ViewerPictures.zoomToSpot`): at the zoom the picture has zoomed in, else the zoom last chosen in the pane, as Z;
     round several areas;
     in Compare and over several each picture to its own with Sync Pictures on;
-    pressed before the picture is drawn, it waits for it, as ⇧Z does.
+    pressed before the picture is drawn, it waits for it, as D / ⇧Z does.
     None: a notification in the status bar's words, "No focus point recorded", or "Focus point not read for this camera" for a camera whose point isn't read (a Nikon, a Fuji, a Canon CR3), as most of those files have none read and a beep on each said nothing of why.
     It is kept up while ⇧A is pressed again, a beep only with notifications off.
     It is in the Picture menu after the tools, and in ⋯ with the picture's zooms;
@@ -833,9 +833,9 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Core Image looks for closed eyes only where Vision found a face.
     What was found of a picture stays with it through a read again that changes nothing of it (its sidecar's stars), and goes with its file from one side of Compare to the other at Make Select and Swap, so neither works it out again.
     How many are scored at once and what it costs are in [the previews' pipeline](../records/previews-pipeline.md).
-  - **⇧Z on a picture with no face** goes round its subjects as Vision's attention saliency finds them, the largest first, briefly showing a floating HUD at the picture's bottom right (clear of Info over Picture's tags and facts, the top-right overlays, and Scores' line among several shown) and saying "Subject 1 of 2 · no faces" in the status bar while the picture stays zoomed in, with no box drawn over the picture;
+  - **D (or ⇧Z) on a picture with no face** goes round its subjects as Vision's attention saliency finds them, the largest first, briefly showing a floating HUD at the picture's bottom right (clear of Info over Picture's tags and facts, the top-right overlays, and Scores' line among several shown) and saying "Subject 1 of 2 · no faces" in the status bar while the picture stays zoomed in, with no box drawn over the picture;
     the commands are Zoom to Next Face or Subject and Zoom to Previous Face or Subject.
-    Subjects are looked for only when ⇧Z finds no face, and kept with the file.
+    Subjects are looked for only when D (or ⇧Z) finds no face, and kept with the file.
 - **Live Text is T: the text in the picture shown is found on the Mac, to select and copy, its dates, addresses, numbers and links to click** ([plans/live-text.md](../plans/live-text.md)): VisionKit's own overlay, the one Preview and Photos use, over the picture shown alone in the Viewer view, however it came.
   It is never over several shown, in Compare, in Preview Grid or Rows, the Info panel's picture, the Navigator or Quick Look.
   - **A pointer tool** ("The pointer tools: Zoom, Select Area and Live Text"), kept per pane as the picture tools are, off at first, so a Mac that never turns it on never analyzes a picture;
@@ -946,7 +946,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     a move (a drag, a scroll, a key's glide, the navigator) takes each the same distance on screen, so each keeps its own place against the others.
     Off, each moves alone, and the keys act on the lead (Compare's candidate).
   - ⌥, read as a mouse gesture begins, does the other way for that gesture;
-    the keys take no ⌥ (⌥⇧Z is Zoom to Previous Face) and follow the toggle.
+    the keys take no ⌥ and follow the toggle.
   - Turning it on moves nothing;
     only what the person does is followed, a layout fitting a picture again (a window resized) never.
 - **The other sidecars are read**: a `.pp3`'s `Rank` (1–5, RawTherapee's stars;
@@ -1011,7 +1011,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     At the left end, macOS's side for closing, it would sit beside Previous Item, one click too far from closing while stepping through a folder.
   - **→ and ← go to the next and previous file, for every kind**, with ⌥⌘] and ⌥⌘[ as their second keys, and the list's order after the filter bar's choices;
     they select it ("The file shown is the selection's lead").
-    Plain → and ← step the files, as stepping through a folder of pictures is the commonest use of the viewer, and ⌥ letters and digits are the tag keys'.
+    Plain → and ← step the files, as stepping through a folder of pictures is the commonest use of the viewer, and ⌃ digits are the tag keys'.
     They work the same over every kind of file in Read, taken before the view with the keyboard (a movie, Quick Look's preview) can keep them;
     in text being edited and in the find bar they move the caret, as in any text.
     Within a file, ↑ and ↓, Space, ⇧Space and the page keys move it: they glide a PDF, a picture or text, and step a presentation's slides and Keynote's and Pages' pages.
@@ -1022,8 +1022,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     ⌘→ and ⌘← are Back and Forward, and ⌃→ and ⌃← are macOS's for Spaces.
     Where Settings → Shortcuts gives Next and Previous Item other keys, → and ← are the file's (a PDF's page, a slide, a picture moved sideways).
     The bar's buttons are ← and → arrows, which name their keys, and not chevrons, which the toolbar's Back and Forward are.
-  - **What the bar does, and the preset zooms, can be given keys, none to begin with (except ⌃Z for 100%)**: First Item and Last Item (in Compare, the candidate's first and last picture past the select), Close Viewer (as the ✕: no steps back from Edit or Compare first;
-    Esc still goes back a level at a time), Read or Edit (text), Follow (where the bar shows it), and Zoom to 25% or to Fit, Zoom to 50% or to Fit, Zoom to 100% or to Fit (⌃Z) and Zoom to 200% or to Fit (a picture, the lead among several, a PDF or Quick Look's document, which zooms from 50% and so has no 25%;
+  - **What the bar does, and the preset zooms, can be given keys, none to begin with (except ⌃Z for 100% and ⌥Z for 50%)**: First Item and Last Item (in Compare, the candidate's first and last picture past the select), Close Viewer (as the ✕: no steps back from Edit or Compare first;
+    Esc still goes back a level at a time), Read or Edit (text), Follow (where the bar shows it), and Zoom to 25% or to Fit, Zoom to 50% or to Fit (⌥Z), Zoom to 100% or to Fit (⌃Z) and Zoom to 200% or to Fit (a picture, the lead among several, a PDF or Quick Look's document, which zooms from 50% and so has no 25%;
     200% to look closer than Z's 100%, 50% and 25% to see more).
     Each toggles between that scale and fit, dimmed only when the file is already both at that scale and fitted.
     In ⋯, the zooms are split into three groups by separators: one-way View zoom steps first (Zoom In, Zoom Out, Actual Size, Zoom to Fit), then the toggle zooms (Zoom to Fit or Last Zoom for pictures, then 25%, 50%, 100% and 200% or to Fit), then a picture's spot zooms (faces and focus point).

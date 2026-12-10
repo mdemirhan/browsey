@@ -214,10 +214,11 @@ struct ShortcutsTests {
             #expect(ShortcutCommands.refusal(for: shortcut) == nil, "\(shortcut)")
         }
         let none = ShortcutCommands.defaultBindings
-        #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Option+Z") == .ok)
+        #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Option+Z") == .unchanged)
         #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Option+1") == .ok)
         #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Ctrl+1") == .conflict(.tagKey1))
-        #expect(ShortcutCommands.checkAssignment(none, .newTab, "Option+Z") == .ok)
+        #expect(ShortcutCommands.checkAssignment(none, .newTab, "Option+Z") == .conflict(.viewerZoom50))
+        #expect(ShortcutCommands.checkAssignment(none, .newTab, "Option+B") == .ok)
     }
 
     @Test func needsAModifierOnAKeyThatMovesAroundOrEditsTheList() {
@@ -596,9 +597,9 @@ struct ShortcutsTests {
             (.viewerPreview, []), (.viewerRevert, []), (.viewerNextAfterTagKey, []), (.viewerWrapLines, []),
             (.viewerLineNumbers, []), (.viewerRawEmbeddedThenRaw, []), (.viewerRawEmbeddedOnly, []),
             (.viewerRawOnly, []),
-            (.viewerZoom25, []), (.viewerZoom50, []), (.viewerZoom200, []),
-            (.viewerZoom, ["Z"]), (.viewerZoomActual, ["Ctrl+Z"]), (.viewerZoomToFace, ["Shift+Z"]),
-            (.viewerZoomToPreviousFace, ["Option+Shift+Z"]), (.viewerZoomToFocusPoint, ["Shift+A"]),
+            (.viewerZoom25, []), (.viewerZoom50, ["Option+Z"]), (.viewerZoom200, []),
+            (.viewerZoom, ["Z"]), (.viewerZoomActual, ["Ctrl+Z"]), (.viewerZoomToFace, ["D", "Shift+Z"]),
+            (.viewerZoomToPreviousFace, ["Shift+D"]), (.viewerZoomToFocusPoint, ["Shift+A"]),
             (.viewerRawPreview, ["J"]), (.viewerUseSavedEdits, []), (.viewerAutoAdjust, []),
             (.viewerHistogram, ["H"]), (.viewerExposureWarnings, ["E"]), (.viewerFocusPeaking, ["Ctrl+P"]),
             (.viewerFocusPoint, ["A"]), (.viewerScores, ["Q"]),

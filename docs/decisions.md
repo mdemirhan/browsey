@@ -196,7 +196,7 @@ every other key Finder has means here what it means there.
 |---|---|---|---|
 | ⌘K | Connect to Server | Go To | The app has no Connect to Server. |
 | Space | Quick Look | Open in Viewer | The viewer shows a file with the keyboard, in the Viewer view. Quick Look keeps ⌘Y, and Settings can give it Space back. |
-| ⌘R | Show Original | Refresh | Show Original has no default key. |
+| ⌘R | Show Original | Refresh | Show Original uses ⌥⌘R, and Reveal in Folder uses ⇧⌘R. |
 | ⌘3 | as Columns | as Compact List | There is no column view; ⌘4 is Preview Grid, as Finder's is Gallery, and the Viewer is ⌘6, the next key after the five views. |
 | ⇧⌘C | Go ▸ Computer | Copy Contents | It pairs with Paste as File's ⇧⌘V, and pressed out of habit only replaces the clipboard. |
 | ⇧⌘P | Show Preview | Command Palette | Sublime Text's and VS Code's key; the app has no preview column. |

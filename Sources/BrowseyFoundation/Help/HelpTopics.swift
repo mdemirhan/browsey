@@ -332,7 +332,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Open",
                             description:
-                                "Opening a folder in the results goes there and ends the search; {showLastSearchResults} brings them back."
+                                "Opening a folder in the results goes there and ends the search; {revealInFolder} shows a result in its folder, and {showLastSearchResults} brings them back."
                         ),
                         HelpRow(
                             label: "After changes",
@@ -540,7 +540,9 @@ extension HelpContent {
                             description:
                                 "{newTab} opens a tab on the folder you are in, with the same items selected, up to \(AppPreferenceLimits.openTabsLimit) in a window."
                         ),
-                        HelpRow(label: "Open in New Tab", description: "Right-click a folder, or ⌘-double-click it."),
+                        HelpRow(
+                            label: "Open in New Tab",
+                            description: "{openSelectionInNewTab}, right-click a folder, or ⌘-double-click it."),
                         HelpRow(
                             label: "Each tab",
                             description:
@@ -762,7 +764,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Zoom the picture",
                             description:
-                                "{viewerZoom} zooms the picture to the same spot as last time, and back to fit; a double-click zooms where you click, and holding the mouse down shows a loupe. {viewerZoomActual} goes to 100%, and back to fit."
+                                "{viewerZoom} zooms the picture to the same spot as last time, and back to fit; a double-click zooms where you click, and holding the mouse down shows a loupe. {viewerZoomActual} goes to 100% and {viewerZoom50} to 50%, each toggling back to fit."
                         ),
                         HelpRow(
                             label: "Faces",

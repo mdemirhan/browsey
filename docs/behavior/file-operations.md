@@ -431,7 +431,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
       one ↺ restores both.
       The tag is the slot's, chosen once by the row's picker, so the two keys never disagree.
     - Its keys are the Viewer group's: a letter or a digit on its own, with ⇧ or not, which is the viewer's only while it has the keyboard, so the list still filters by it, or a key with ⌘, ⌥ or ⌃.
-      A letter the viewer uses already (Z, J, H, E, I, C, S, ⇧S, L, F, R, ⇧R) is another command's, named, and moved only on Reassign;
+      A letter the viewer uses already (Z, D, ⇧D, ⇧Z, J, H, E, I, C, S, ⇧S, L, F, R, ⇧R) is another command's, named, and moved only on Reassign;
       what the Tags rows refuse beyond a letter (Space, the arrows ↑ and ↓, Return, macOS's and the fixed keys) the viewer's rows refuse too.
       Text being edited in the viewer and the find bar type the letter.
     - It acts as the slot's own key does, on what the Viewer view's commands act on (the selection, however many items show): adding its tag, one Undo, Show Next File After a Tag Key, and the filters' rule for what they come to hide.

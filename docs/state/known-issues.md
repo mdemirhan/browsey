@@ -250,7 +250,7 @@ a listing shouldn't, as that would be one small read per file on a slow USB stic
 
 ## The Viewer
 
-- A face Vision missed in one picture puts ⇧Z one person off the others from there on, which another ⇧Z mends.
+- A face Vision missed in one picture puts D (or ⇧Z) one person off the others from there on, which another press mends.
 - A legacy text file in a single-byte encoding other than the one guessed (Cyrillic, Greek, Central European) shows its letters wrong instead of in Quick Look.
 - Not built yet: cameras macOS's RAW decoder doesn't know (LibRaw waits);
   selecting an area of a PDF or of a movie's frame;

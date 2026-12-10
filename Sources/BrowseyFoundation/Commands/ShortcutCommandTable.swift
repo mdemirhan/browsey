@@ -908,19 +908,20 @@ extension ShortcutCommands {
             id: .viewerZoom, label: "Zoom to Fit or Last Zoom", group: .viewer, defaults: ["Z"]),
         ShortcutCommandDefinition(
             id: .viewerZoomActual, label: "Zoom to 100% or to Fit", group: .viewer, defaults: ["Ctrl+Z"]),
-        // Scales of their own, with no keys to begin with: 200% to look closer than 100%, 50% and 25% to see more,
-        // each toggling back to fit as ⌃Z does.
+        // Scales of their own, each toggling back to fit as ⌃Z does: 50% sits on ⌥Z beside Z and ⌃Z (the owner,
+        // 2026-12-10); 25% and 200% start with no key.
         ShortcutCommandDefinition(id: .viewerZoom25, label: "Zoom to 25% or to Fit", group: .viewer, defaults: []),
-        ShortcutCommandDefinition(id: .viewerZoom50, label: "Zoom to 50% or to Fit", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(
+            id: .viewerZoom50, label: "Zoom to 50% or to Fit", group: .viewer, defaults: ["Option+Z"]),
         ShortcutCommandDefinition(id: .viewerZoom200, label: "Zoom to 200% or to Fit", group: .viewer, defaults: []),
-        // ⇧ beside Z, as ⇧S is beside S: no other app's key for it to follow.
+        // D / ⇧D step forward and back through faces or subjects, keeping ⇧Z as an alternate for next (the owner,
+        // 2026-12-10).
         ShortcutCommandDefinition(
             id: .viewerZoomToFace, label: "Zoom to Next Face or Subject", group: .viewer,
-            defaults: ["Shift+Z"]),
-        // ⌥ for the other way, as ⌥⇥ goes back where ⇥ goes on in many apps; no command has ⌥⇧Z.
+            defaults: ["D", "Shift+Z"]),
         ShortcutCommandDefinition(
             id: .viewerZoomToPreviousFace, label: "Zoom to Previous Face or Subject", group: .viewer,
-            defaults: ["Option+Shift+Z"]),
+            defaults: ["Shift+D"]),
         // ⇧ beside A, as ⇧Z is beside Z (the owner, 2026-12-05).
         ShortcutCommandDefinition(
             id: .viewerZoomToFocusPoint, label: "Zoom to Focus Point", group: .viewer, defaults: ["Shift+A"]),

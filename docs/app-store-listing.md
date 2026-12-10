@@ -67,7 +67,7 @@ SEARCH AS YOU TYPE
 
 TWO FOLDERS, ONE WINDOW
 • Split any tab into two panes, each with its own folder, view and history.
-• Copy to the other pane with F5, move with F6, or drag across.
+• Copy to the other pane with ⌃⌥C (or F5), move with ⌃⌥M (or F6), or drag across.
 • Save a layout as a tab view or a window view and bring it back with one shortcut.
 
 TRUE CUT AND PASTE
@@ -127,7 +127,7 @@ Each gets a short caption above the window, in this order:
 | # | Scene | Caption |
 |---|---|---|
 | 1 | `search.json` | **Find any file as you type.** No index, no waiting. |
-| 2 | `two-panes.json` | **Two folders in one window.** Copy with F5, move with F6. |
+| 2 | `two-panes.json` | **Two folders in one window.** Copy with ⌃⌥C, move with ⌃⌥M. |
 | 3 | `cut-paste.json` | **True cut and paste.** Gather from many folders, paste once. |
 | 4 | `paste-conflict.json` | **Built never to lose a file.** Replaced items go to the Trash. |
 | 5 | `viewer.json` | **Read and edit beside the folder.** Nearly 80 languages in color. |
@@ -137,7 +137,7 @@ Each gets a short caption above the window, in this order:
 | 9 | `previews.json` | **Look through pictures a pane at a time.** |
 | 10 | `dark-mode.json` | **At home in Light and Dark.** Native Swift and AppKit. |
 
-An App Preview video (up to 30 seconds, 1920 × 1080) is optional and can come later: typing a search, splitting into two panes, F5, then gathering from two folders and one paste.
+An App Preview video (up to 30 seconds, 1920 × 1080) is optional and can come later: typing a search, splitting into two panes, copying across with ⌃⌥C, then gathering from two folders and one paste.
 
 ## App Privacy
 
@@ -153,7 +153,7 @@ The first time it opens, Browsey asks you to choose the folders it may show, as 
 
 Things to try:
 • Type in the search field in the toolbar: results appear as you type.
-• Press Command-\ to show two panes, select a file and press F5 to copy it to the other pane.
+• Press Command-\ to show two panes, select a file and press Control-Option-C (or F5) to copy it to the other pane.
 • Select a file, press Command-X, go to another folder and press Command-V to move it. Command-Z undoes it.
 • Press Space on a text file to read it in the window; choose Edit to change it.
 • Press Shift-Command-P for the command palette.

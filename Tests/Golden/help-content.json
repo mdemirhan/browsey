@@ -212,12 +212,17 @@
           },
           {
             "group": "photos",
-            "shortcut": "Shift+Z",
-            "description": "Zoom the picture to its next face’s eyes, or its next subject where it has none"
+            "shortcut": "Option+Z",
+            "description": "Show the picture, PDF or document in the viewer at 50%, or fit it again"
           },
           {
             "group": "photos",
-            "shortcut": "Option+Shift+Z",
+            "shortcut": "D",
+            "description": "Zoom the picture to its next face’s eyes, or its next subject where it has none (⇧Z also works)"
+          },
+          {
+            "group": "photos",
+            "shortcut": "Shift+D",
             "description": "Zoom the picture to its previous face’s eyes, or its previous subject"
           },
           {
@@ -1243,7 +1248,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -1713,12 +1718,17 @@
           },
           {
             "group": "photos",
-            "shortcut": "Shift+Z",
-            "description": "Zoom the picture to its next face’s eyes, or its next subject where it has none"
+            "shortcut": "Option+Z",
+            "description": "Show the picture, PDF or document in the viewer at 50%, or fit it again"
           },
           {
             "group": "photos",
-            "shortcut": "Option+Shift+Z",
+            "shortcut": "D",
+            "description": "Zoom the picture to its next face’s eyes, or its next subject where it has none (⇧Z also works)"
+          },
+          {
+            "group": "photos",
+            "shortcut": "Shift+D",
             "description": "Zoom the picture to its previous face’s eyes, or its previous subject"
           },
           {
@@ -2720,7 +2730,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -3764,7 +3774,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -4835,7 +4845,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [
@@ -5888,7 +5898,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -7958,7 +7968,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -9012,7 +9022,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -10115,7 +10125,7 @@
                 ["Keyboard", "Command palette"]
               ]
             },
-            {"shortcuts": [], "topic": "search", "rows": [["Narrowing the folder", "Filter Bar"]]},
+            {"shortcuts": [], "topic": "search", "rows": [["Results", "Open"], ["Narrowing the folder", "Filter Bar"]]},
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
               "topic": "files",
@@ -11161,7 +11171,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -12267,7 +12277,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -13342,7 +13352,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -14412,7 +14422,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -15488,7 +15498,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -16552,7 +16562,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],
@@ -17720,7 +17730,7 @@
             {
               "shortcuts": [],
               "topic": "search",
-              "rows": [["Options", "Hidden files"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
+              "rows": [["Options", "Hidden files"], ["Results", "Open"], ["Results", "After changes"], ["Narrowing the folder", "Filter Bar"]]
             },
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],

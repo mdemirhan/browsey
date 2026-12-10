@@ -390,7 +390,7 @@ extension ExplorerWindowlessTests {
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { viewer.pictures.faceRank == 1 && slot.subjectShown == small })
             #expect(slot.panel.notice.stringValue == "Subject 2 of 2 · no faces")
-            try press("Z", 6, [.shift, .option], in: tab)
+            try press("D", 2, .shift, in: tab)
             #expect(await waitUntil { viewer.pictures.faceRank == 0 && slot.subjectShown == large })
             #expect(slot.panel.notice.stringValue == "Subject 1 of 2 · no faces")
             // After its hold ends, the floating notice hides while the status bar note stays until fitted.
@@ -414,8 +414,9 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.lastStatus?.contains("Face 1 of 1") == true })
         }
 
-        // ⇧Z goes round the faces at the zoom the picture has, ⌥⇧Z the other way; a picture fitted takes the zoom last
-        // chosen in the pane, at first 100%, showing "Face M of N" in the HUD and status bar while zoomed.
+        // D (and its alternate ⇧Z) goes round the faces at the zoom the picture has, ⇧D the other way; a picture fitted
+        // takes the zoom last chosen in the pane, at first 100%, showing "Face M of N" in the HUD and status bar while
+        // zoomed.
         @Test func theFacesGoRoundAtTheZoomChosen() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -438,7 +439,7 @@ extension ExplorerWindowlessTests {
                 PictureFace(box: CGRect(x: 0.7, y: 0.4, width: 0.1, height: 0.1)),
             ])
             #expect(viewer.pictureCommandApplies(.viewerZoomToPreviousFace))
-            try press("Z", 6, .shift, in: tab)
+            try press("d", 2, in: tab)
             #expect(await waitUntil { pictures.faceRank == 0 })
             #expect(abs(image.scale - 1) < 0.001 && image.place.middle.x < 0.5)
             #expect(!notice.isHidden && notice.stringValue == "Face 1 of 2" && pictures.walkNote == "Face 1 of 2")
@@ -449,31 +450,31 @@ extension ExplorerWindowlessTests {
             #expect(abs(image.scale - 2) < 0.001 && image.place.middle.x > 0.5)
             #expect(notice.stringValue == "Face 2 of 2" && pictures.walkNote == "Face 2 of 2")
             // After the last, the first again, still at 200%.
-            try press("Z", 6, .shift, in: tab)
+            try press("d", 2, in: tab)
             #expect(await waitUntil { pictures.faceRank == 0 })
             #expect(abs(image.scale - 2) < 0.001)
             #expect(notice.stringValue == "Face 1 of 2" && pictures.walkNote == "Face 1 of 2")
             // After its hold ends, the HUD hides while the status bar note stays until fitted.
             fireNoticeTimer?()
             #expect(notice.isHidden && pictures.walkNote == "Face 1 of 2")
-            // Fitted, then ⇧Z: at the zoom last chosen in the pane; ⌥⇧Z goes back round to the last.
+            // Fitted, then D: at the zoom last chosen in the pane; ⇧D goes back round to the last.
             try press("z", 6, in: tab)
             #expect(image.fit != .none && pictures.faceRank == nil && pictures.walkNote == nil && notice.isHidden)
-            try press("Z", 6, .shift, in: tab)
+            try press("d", 2, in: tab)
             #expect(await waitUntil { pictures.faceRank == 0 })
             #expect(abs(image.scale - 2) < 0.001)
             #expect(!notice.isHidden && notice.stringValue == "Face 1 of 2")
-            try press("Z", 6, [.shift, .option], in: tab)
+            try press("D", 2, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 1 })
             #expect(notice.stringValue == "Face 2 of 2" && pictures.walkNote == "Face 2 of 2")
-            try press("Z", 6, [.shift, .option], in: tab)
+            try press("D", 2, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 0 })
             #expect(notice.stringValue == "Face 1 of 2" && pictures.walkNote == "Face 1 of 2")
-            // Panning away clears the status bar note and floating HUD, while keeping the walk's place so ⇧Z moves on.
+            // Panning away clears the status bar note and floating HUD, while keeping the walk's place so D moves on.
             image.move(middle: CGPoint(x: 0.5, y: 0.5))
             #expect(pictures.walkNote == nil && notice.isHidden)
             #expect(await waitUntil { viewer.lastStatus?.contains("Face") == false })
-            try press("Z", 6, .shift, in: tab)
+            try press("d", 2, in: tab)
             #expect(await waitUntil { pictures.faceRank == 1 })
             #expect(!notice.isHidden && notice.stringValue == "Face 2 of 2" && pictures.walkNote == "Face 2 of 2")
         }
@@ -524,10 +525,10 @@ extension ExplorerWindowlessTests {
             pictures.candidate.takeFaces([face(at: 0.35), face(at: 0.5), face(at: 0.65)])
             let gap = { pictures.candidate.imageView.place.middle.x - pictures.main.imageView.place.middle.x }
             for (rank, expected) in [(0, -0.15), (0, 0.0), (0, 0.15), (0, -0.15)] {
-                try press("Z", 6, .shift, in: tab)
+                try press("d", 2, in: tab)
                 #expect(await waitUntil { pictures.faceRank == rank && abs(gap() - expected) < 0.002 }, "\(gap())")
             }
-            try press("Z", 6, [.shift, .option], in: tab)
+            try press("D", 2, .shift, in: tab)
             #expect(await waitUntil { abs(gap() - 0.15) < 0.002 }, "back: the candidate's last face")
         }
 
@@ -561,13 +562,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.comparePath == real(harness, "3.jpg") && pictures.candidate.drawn != nil })
             try press("Z", 6, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 2 })
-            // The candidate made the select: ⌥⇧Z goes back to the second face of the new select, as the count says. Its
+            // The candidate made the select: ⇧D goes back to the second face of the new select, as the count says. Its
             // faces, three, are the file's and go with it to the select.
             pictures.candidate.takeFaces(three)
             try press("s", 1, in: tab)
             #expect(await waitUntil { pictures.main.path == viewer.path && pictures.main.drawn != nil })
             #expect(viewer.isComparing && viewer.path == real(harness, "3.jpg") && pictures.faceRank == 2)
-            try press("Z", 6, [.shift, .option], in: tab)
+            try press("D", 2, .shift, in: tab)
             #expect(await waitUntil { pictures.faceRank == 1 })
         }
     }

@@ -177,7 +177,7 @@ enum ApplicationMenuBuilder {
             // Names what it would write once the menu is synced: "Paste Image as File", "Paste Text as File".
             menu.addItem(context.command(.pasteAsFile, PasteAsFile.commandLabel))
             menu.addItem(.separator())
-            // F5 and F6 by default, which the window takes: the menu shows a key only if one with ⌘ is chosen.
+            // ⌃⌥C and ⌃⌥M by default (F5 and F6 as alternates handled by the window).
             menu.addItem(context.command(.copyToOtherPane, "Copy to Other Pane"))
             menu.addItem(context.command(.moveToOtherPane, "Move to Other Pane"))
             menu.addItem(.separator())

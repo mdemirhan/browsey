@@ -1464,8 +1464,8 @@ extension ExplorerWindowlessTests {
             #expect(image.place.middle.x > 0.65 && image.place.middle.y > 0.65, "\(image.place.middle)")
         }
 
-        // An Option + letter shortcut assigned to a Viewer command runs via synthesized key events in the Viewer,
-        // yields to Edit mode text input, and leaves File List typing unaffected.
+        // An Option + letter shortcut on a Viewer command (⌥Z for 50% zoom by default) runs via synthesized key events
+        // in the Viewer, yields to Edit mode text input, and leaves File List typing unaffected.
         @Test func optionLetterShortcutWorksInViewerAndYieldsToTextEditing() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -1474,7 +1474,6 @@ extension ExplorerWindowlessTests {
                     width: 3000, height: 2000, color: .green, to: harness.folder.appending("a.jpg"))
                 try "hello".write(to: harness.folder.appending("note.txt"), atomically: true, encoding: .utf8)
             }
-            tab.updatePreferences { $0.shortcutOverrides = ["viewerZoom50": ["Option+Z"]] }
             let viewer = try open(real(harness, "a.jpg"), in: tab)
             let image = viewer.imageView
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })

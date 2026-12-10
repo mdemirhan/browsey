@@ -208,7 +208,7 @@ final class ViewerHeaderView: NSView {
         pictureMenuButton.isHidden ? [] : pictureMenuButton.menu?.items.map(\.title) ?? []
     }
     private let closeButton = NSButton()
-    /// Zoom to Next Face or Subject, before the zoom, for a picture: ⌥-click for the previous one, as ⌥⇧Z is.
+    /// Zoom to Next Face or Subject, before the zoom, for a picture: ⌥-click for the previous one, as ⇧D is.
     private let facesButton = NSButton()
     /// Zoom Out, the zoom (100% or Fit, as Z), Zoom In: for a picture, a PDF or a document that zooms.
     private let zoomOutButton = NSButton()

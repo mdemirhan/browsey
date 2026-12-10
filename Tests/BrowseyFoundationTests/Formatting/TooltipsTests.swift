@@ -68,8 +68,9 @@ struct TooltipsTests {
             "newFolder": "New Folder (⇧⌘N)", "trashSelection": "Move to Trash (⌘⌫)", "copySelection": "Copy (⌘C)",
             "cutSelection": "Cut (⌘X)", "pasteSelection": "Paste (⌘V)", "openInTerminal": "Open in Terminal (⌥⌘T)",
             "copyPath": "Copy Path (⌥⌘C)", "settings": "Settings (⌘,)",
+            "revealInFolder": "Reveal in Folder (⇧⌘R)",
             // No key until one is chosen in Settings.
-            "showInFinder": "Show in Finder", "revealInFolder": "Reveal in Folder",
+            "showInFinder": "Show in Finder",
             "calculateSize": "Calculate Size", "duplicatePane": "Duplicate Pane", "help": "Browsey Help",
             // Never given a key.
             "foldersFirst": "List Folders First",
