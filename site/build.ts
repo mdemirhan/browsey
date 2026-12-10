@@ -308,9 +308,9 @@ function releaseDays(): Map<string, string> {
   return days;
 }
 
-/// The two latest releases are shown whole, and the first of the latest series (3.0.0), whose notes say everything that
-/// series does; earlier ones are folded under their version and day, opened by a click or a link to them.
-const releasesShownWhole = 2;
+/// Every release from 3.0 on, Browsey's, is shown whole; File Trail's, before it, are folded under their version and
+/// day, opened by a click or a link to them.
+const firstSeriesShownWhole = 3;
 
 /// docs/releases, one file of notes a release, as the site's What's New page, newest first: the text GitHub's release
 /// page shows, from the same file. Notes with no tag yet (a release being made) are left out, or shown as not released
@@ -332,7 +332,7 @@ function whatsNewPage(): Page {
     .map((name) => name.match(/^(\d+\.\d+\.\d+)\.md$/)?.[1])
     .filter((version): version is string => !!version && (days.has(version) || allowMissing))
     .sort(versionOrder);
-  const release = (version: string, index: number) => {
+  const release = (version: string) => {
     const id = `v${version}`;
     const day = days.get(version);
     const when = day
@@ -349,7 +349,7 @@ function whatsNewPage(): Page {
       // site's own, and checked as every page's pictures are.
       .replaceAll(`src="${siteURL}img/`, 'src="img/');
     const heading = `<h3 id="${id}">${releaseName(version.split(".")[0])} ${version} <span class="release-day">${when}</span></h3>`;
-    return index < releasesShownWhole || version === `${versions[0].split(".")[0]}.0.0`
+    return Number(version.split(".")[0]) >= firstSeriesShownWhole
       ? `<section class="release">${heading}${notes}</section>`
       : `<details class="release"><summary>${heading}</summary>${notes}</details>`;
   };
@@ -358,10 +358,7 @@ function whatsNewPage(): Page {
     const overviewFile = join(root, "docs/releases/series", `${major}.md`);
     if (!existsSync(overviewFile)) throw new Error(`What's New has no overview of ${releaseName(major)} ${major}: write docs/releases/series/${major}.md`);
     const title = major === "0" ? "Before 1.0" : `${releaseName(major)} ${major}`;
-    const releases = versions
-      .map((version, index) => ({ version, index }))
-      .filter(({ version }) => version.split(".")[0] === major)
-      .map(({ version, index }) => release(version, index));
+    const releases = versions.filter((version) => version.split(".")[0] === major).map(release);
     return `<section class="series"><h2 id="${slug(title)}">${title}</h2><div class="series-overview">${Bun.markdown.html(readFileSync(overviewFile, "utf8"))}</div>${releases.join("\n")}</section>`;
   });
   return {
