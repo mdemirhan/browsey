@@ -1397,11 +1397,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// menu and runs the command, which shows why it can't start: the busy notice, the open limit's notice,
     /// Duplicate's toast. An item that is on keeps its own key.
     func keyOfDimmedItem(_ event: NSEvent) -> Bool {
+        let keyEvent = ContentKeyboard.shortcutEvent(event)
         guard !isTextFieldEditing, !isDialogOpen,
-            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event))
+            let pressed = Shortcuts.fromKeyboardEvent(keyEvent)
         else { return false }
         if selectAllKeyWithNothingToSelect(pressed, event) { return true }
-        guard let id = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed),
+        guard let id = ShortcutCommands.resolve(preferences.shortcutOverrides).command(for: keyEvent),
             id != .openSelectedItem, let command = AppCommand(rawValue: id.rawValue), !canPerform(command),
             ShortcutPolicy.canHandle(command, shortcutContext)
         else { return false }
@@ -1454,8 +1455,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func windowKeyDown(_ event: NSEvent) -> Bool {
         // The Viewer view's text being read passes on only the keys of what the window runs there (F2 renames it).
         guard !isTextFieldEditing || viewerTextCommand(event) != nil, !isDialogOpen,
-            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
-            let command = ShortcutCommands.resolve(preferences.shortcutOverrides).command(pressed: pressed)
+            let command = ShortcutCommands.resolve(preferences.shortcutOverrides).command(
+                for: ContentKeyboard.shortcutEvent(event))
         else { return false }
         if WriteStartingShortcuts.runs(command.rawValue, isRepeat: event.isARepeat) {
             _ = runKeyCommand(command, isRepeat: event.isARepeat)

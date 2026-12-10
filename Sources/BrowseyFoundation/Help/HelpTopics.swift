@@ -523,7 +523,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tags",
                             description:
-                                "Right-click for Finder’s colors, or Tags… ({editTags}) for any tag. {tagKey1} to {tagKey5} add a tag with one key; {removeAllTags} takes them all off."
+                                "Right-click for Finder’s colors, or Tags… ({editTags}) for any tag. {tagKey1} to {tagKey7} add a tag with one key; {removeAllTags} takes them all off."
                         ),
                     ]
                 ),
@@ -839,7 +839,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Tag keys",
                             description:
-                                "{tagKey1} to {tagKey5} put a tag on with one press, and {removeAllTags} takes them all off. Settings → Shortcuts → Tags changes them, and gives each a key for the viewer alone."
+                                "{tagKey1} to {tagKey7} put a tag on with one press, and {removeAllTags} takes them all off. Settings → Shortcuts → Tags changes them, and gives each a key for the viewer alone."
                         ),
                         HelpRow(
                             label: "On to the next",
@@ -1368,6 +1368,12 @@ extension HelpContent {
             group: .photos, .command(.viewerTagKey5),
             "Add the fifth tag key’s tag to what the Viewer’s keys act on"),
         HelpShortcutItem(
+            group: .photos, .command(.viewerTagKey6),
+            "Add the sixth tag key’s tag to what the Viewer’s keys act on"),
+        HelpShortcutItem(
+            group: .photos, .command(.viewerTagKey7),
+            "Add the seventh tag key’s tag to what the Viewer’s keys act on"),
+        HelpShortcutItem(
             group: .photos, .command(.viewerRemoveAllTags), "Take every tag off what the Viewer’s keys act on"),
         HelpShortcutItem(
             group: .sizes, .command(.calculateSize),
@@ -1462,6 +1468,10 @@ extension HelpContent {
             group: .files, .command(.tagKey4), "Add the fourth tag key’s tag to the selected items"),
         HelpShortcutItem(
             group: .files, .command(.tagKey5), "Add the fifth tag key’s tag to the selected items"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey6), "Add the sixth tag key’s tag to the selected items"),
+        HelpShortcutItem(
+            group: .files, .command(.tagKey7), "Add the seventh tag key’s tag to the selected items"),
         HelpShortcutItem(group: .files, .fixed("Esc"), "Cancel a dialog (⌘. also works)"),
         HelpShortcutItem(
             group: .search, .command(.focusFileSearch), "Search the folder you are in, and the folders inside it"),

@@ -2,7 +2,7 @@
 import AppKit
 import BrowseyFoundation
 
-/// A tag key's keys beside its tag in a Tags menu: "⌥1", in the secondary color, as a menu shows an item's key.
+/// A tag key's keys beside its tag in a Tags menu: "⌃1", in the secondary color, as a menu shows an item's key.
 @MainActor
 enum TagKeyLabel {
     static func make() -> NSTextField {

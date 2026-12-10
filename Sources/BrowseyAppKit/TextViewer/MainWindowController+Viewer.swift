@@ -561,11 +561,9 @@ extension MainWindowController {
             self.tabKeyPressed(from: pane)
         }
         viewer.commandForKey = { [weak self] event in
-            guard let self, let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)) else {
-                return nil
-            }
+            guard let self else { return nil }
             // The viewer's own letters and arrows too, which are no other command's.
-            return self.windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
+            return self.windowShortcuts.shortcuts.viewerCommand(for: ContentKeyboard.shortcutEvent(event))
         }
         // The background behind pictures, the Viewer view's own, which follows it; and the captions several shown take
         // from it.
@@ -851,12 +849,13 @@ extension MainWindowController {
     /// or has its tags taken off, before the view with the keyboard takes the key. Text being edited keeps ⌥ and a
     /// letter, and a letter on its own, which type a character there; a function key types nothing, and tags.
     private func viewerTagKey(_ event: NSEvent) -> Bool {
+        let keyEvent = ContentKeyboard.shortcutEvent(event)
         guard event.type == .keyDown, let viewer = panes.first(where: { $0.viewer?.hasKeyboard == true })?.viewer,
-            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
-            let command = windowShortcuts.shortcuts.viewerCommand(pressed: pressed)
+            let pressed = Shortcuts.fromKeyboardEvent(keyEvent),
+            let command = windowShortcuts.shortcuts.viewerCommand(for: keyEvent)
         else { return false }
         let slotCommand = TagKeys.slotCommand(of: command)
-        // The window's Remove All Tags (⌥0) as well as the viewer's own row, as the window's tag keys are.
+        // The window's Remove All Tags (⌃0) as well as the viewer's own row, as the window's tag keys are.
         let removesAll = command == .removeAllTags || command == .viewerRemoveAllTags
         guard slotCommand != nil || removesAll else { return false }
         if let text = viewer.view.window?.firstResponder as? NSTextView, text.isEditable,

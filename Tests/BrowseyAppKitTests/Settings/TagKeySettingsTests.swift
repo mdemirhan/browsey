@@ -37,19 +37,24 @@ import Testing
         picker.itemArray.map { $0.isSeparatorItem ? "—" : $0.title }
     }
 
-    // The group: its note, Tags… and Remove All Tags, then Tag Key 1 to 5, each with a picker on its default color
-    // and its default key, ⌥1 to ⌥5. The picker lists None, the tags in use by name, then the seven colors.
-    @Test func theTagsGroupHasFiveTagKeys() async throws {
+    // The group: its note, Tags… and Remove All Tags, then Tag Key 1 to 7, each with a picker on its default color
+    // and its default key, ⌃1 to ⌃7, and Remove All Tags on ⌃0. The picker lists None, the tags in use by name, then
+    // the seven colors.
+    @Test func theTagsGroupHasSevenTagKeys() async throws {
         let (controller, recorder, view) = try make()
         let tags = try group(view)
         #expect(tags.titleText.stringValue == "Tags")
         #expect(tags.groupNote?.stringValue == ShortcutSettingsText.tagsGroupNote)
-        #expect(tags.rows.map(\.label) == ["Tags", "Remove All Tags"] + (1...5).map { "Tag Key \($0)" })
+        #expect(tags.rows.map(\.label) == ["Tags", "Remove All Tags"] + (1...7).map { "Tag Key \($0)" })
         #expect(view.groups.first { $0.group == .files }?.rows.contains { $0.command.id == .editTags } == false)
+        #expect(view.row(.removeAllTags)?.slots.map(\.stringValue) == ["⌃0", "Key 2"])
         let keys = tags.rows.filter { $0.tagPicker != nil }
-        #expect(keys.map { $0.tagPicker?.chosenTag?.name } == ["Red", "Orange", "Yellow", "Green", "Blue"])
-        #expect(keys.map { $0.slots.map(\.stringValue) } == (1...5).map { ["⌥\($0)", "Key 2"] })
-        #expect(view.rows.filter { $0.tagPicker != nil }.count == 5)
+        #expect(
+            keys.map { $0.tagPicker?.chosenTag?.name } == [
+                "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray",
+            ])
+        #expect(keys.map { $0.slots.map(\.stringValue) } == (1...7).map { ["⌃\($0)", "Key 2"] })
+        #expect(view.rows.filter { $0.tagPicker != nil }.count == 7)
         let first = try picker(.tagKey1, view)
         let colors = FinderTagColor.menuOrder.map(name)
         #expect(titles(first) == [ShortcutSettingsText.noTag, "—"] + colors)
@@ -88,10 +93,10 @@ import Testing
         #expect(recorder.current.tagKeys["tagKey1"] == nil && recorder.current.tagKeysCleared == ["tagKey1"])
         #expect(recorder.current.tagKeysInUse(colorNames: names)["tagKey1"] == nil)
         #expect(first.titleOfSelectedItem == ShortcutSettingsText.noTag)
-        // The search finds a tag key by its tag.
+        // The search finds tag keys by their tag.
         view.setQuery(purple)
         #expect(view.groups.map(\.group) == [.tags])
-        #expect(view.rows.map(\.command.id) == [.tagKey5])
+        #expect(view.rows.map(\.command.id) == [.tagKey5, .tagKey6])
     }
 
     // A tag key takes ⌥ and a letter; a letter on its own is refused, saying why, and recording goes on.
@@ -180,10 +185,10 @@ import Testing
         #expect(second.restoreButton.isHidden)
         #expect(first.slots[0].frame.minX == view.row(.editTags)?.slots[0].frame.minX)
 
-        // Restore Default takes both lines back to their defaults, ⌥1 and none on the viewer's, and the tag to Red.
+        // Restore Default takes both lines back to their defaults, ⌃1 and none on the viewer's, and the tag to Red.
         #expect(!first.restoreButton.isHidden)
         Kit.click(first.restoreButton)
-        #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["⌥1", "Key 2"])
+        #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["⌃1", "Key 2"])
         #expect(view.row(.tagKey1)?.viewerSlots.map(\.stringValue) == ["Key 1", "Key 2"])
         #expect(view.row(.tagKey1)?.tagPicker?.chosenTag == TagKeys.defaultTag(of: .tagKey1, colorNames: names))
         #expect(recorder.saved["shortcutOverrides"] == .object(["viewerRemoveAllTags": .array([.string("0")])]))
@@ -233,8 +238,11 @@ import Testing
         #expect(recorder.current.shortcutOverrides.isEmpty)
         #expect(recorder.saved["tagKeys"] == .object([:]) && recorder.saved["tagKeysCleared"] == .array([]))
         let pickers = view.rows.compactMap(\.tagPicker)
-        #expect(pickers.map { $0.chosenTag?.name } == ["Red", "Orange", "Yellow", "Green", "Blue"])
-        #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["⌥1", "Key 2"])
+        #expect(
+            pickers.map { $0.chosenTag?.name } == ["Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray"])
+        #expect(view.row(.tagKey1)?.slots.map(\.stringValue) == ["⌃1", "Key 2"])
+        #expect(view.row(.tagKey6)?.slots.map(\.stringValue) == ["⌃6", "Key 2"])
+        #expect(view.row(.tagKey7)?.slots.map(\.stringValue) == ["⌃7", "Key 2"])
         #expect(view.rows.allSatisfy { $0.restoreButton.isHidden })
         #expect(!view.restoreAllButton.isEnabled)
 
@@ -253,7 +261,7 @@ import Testing
         let german = TestTagColorNames.german
         let (_, recorder, view) = try make(colorNames: german)
         let pickers = view.rows.compactMap(\.tagPicker)
-        #expect(pickers.map { $0.chosenTag?.name } == ["Rot", "Orange", "Gelb", "Grün", "Blau"])
+        #expect(pickers.map { $0.chosenTag?.name } == ["Rot", "Orange", "Gelb", "Grün", "Blau", "Lila", "Grau"])
         #expect(pickers.first?.titleOfSelectedItem == "Rot")
         #expect(titles(try picker(.tagKey1, view)).suffix(7) == FinderTagColor.menuOrder.map { german[$0.rawValue] })
         #expect(view.rows.allSatisfy { $0.restoreButton.isHidden })
@@ -273,7 +281,10 @@ import Testing
         #expect(view.restoreAllButton.isEnabled)
         Kit.click(view.restoreAllButton)
         #expect(recorder.current.tagKeys.isEmpty && recorder.current.tagKeysCleared.isEmpty)
-        #expect(view.rows.compactMap { $0.tagPicker?.chosenTag?.name } == ["Rot", "Orange", "Gelb", "Grün", "Blau"])
+        #expect(
+            view.rows.compactMap { $0.tagPicker?.chosenTag?.name } == [
+                "Rot", "Orange", "Gelb", "Grün", "Blau", "Lila", "Grau",
+            ])
         #expect(!view.restoreAllButton.isEnabled)
     }
 

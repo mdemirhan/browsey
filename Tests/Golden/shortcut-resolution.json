@@ -112,12 +112,14 @@
           "showInFinder": [],
           "toggleFavorite": ["Ctrl+Cmd+T"],
           "editTags": [],
-          "removeAllTags": ["Option+0"],
-          "tagKey1": ["Option+1"],
-          "tagKey2": ["Option+2"],
-          "tagKey3": ["Option+3"],
-          "tagKey4": ["Option+4"],
-          "tagKey5": ["Option+5"],
+          "removeAllTags": ["Ctrl+0"],
+          "tagKey1": ["Ctrl+1"],
+          "tagKey2": ["Ctrl+2"],
+          "tagKey3": ["Ctrl+3"],
+          "tagKey4": ["Ctrl+4"],
+          "tagKey5": ["Ctrl+5"],
+          "tagKey6": ["Ctrl+6"],
+          "tagKey7": ["Ctrl+7"],
           "focusFileSearch": ["Cmd+F"],
           "showLastSearchResults": [],
           "advancedSearch": ["Cmd+Option+F"],
@@ -254,6 +256,8 @@
           "viewerTagKey3": [],
           "viewerTagKey4": [],
           "viewerTagKey5": [],
+          "viewerTagKey6": [],
+          "viewerTagKey7": [],
           "viewerRemoveAllTags": [],
           "deselectAll": ["Cmd+Option+A"],
           "invertSelection": [],
@@ -328,12 +332,14 @@
           ["Cmd+Option+V", "moveItemsHere"],
           ["Cmd+Option+T", "openInTerminal"],
           ["Ctrl+Cmd+T", "toggleFavorite"],
-          ["Option+0", "removeAllTags"],
-          ["Option+1", "tagKey1"],
-          ["Option+2", "tagKey2"],
-          ["Option+3", "tagKey3"],
-          ["Option+4", "tagKey4"],
-          ["Option+5", "tagKey5"],
+          ["Ctrl+0", "removeAllTags"],
+          ["Ctrl+1", "tagKey1"],
+          ["Ctrl+2", "tagKey2"],
+          ["Ctrl+3", "tagKey3"],
+          ["Ctrl+4", "tagKey4"],
+          ["Ctrl+5", "tagKey5"],
+          ["Ctrl+6", "tagKey6"],
+          ["Ctrl+7", "tagKey7"],
           ["Cmd+F", "focusFileSearch"],
           ["Cmd+Option+F", "advancedSearch"],
           ["Cmd+1", "viewAsIcons"],
@@ -3787,7 +3793,7 @@
       }
     },
     {
-      "name": "29: a tag key takes Option and a letter; a key saved for a tag key past the fifth is ignored",
+      "name": "29: a tag key takes Option and a letter; a key saved for a tag key past the seventh is ignored",
       "input": {
         "overrides": {"tagKey1": ["Option+G"], "newTab": ["Option+H"], "tagKey9": ["Option+9"]},
         "probes": [],
@@ -3801,7 +3807,7 @@
       "changes": {
         "bindings": {"tagKey1": ["Option+G"], "newTab": ["Option+H"]},
         "commandByShortcut": {
-          "$remove": [["Cmd+T", "newTab"], ["Option+1", "tagKey1"]],
+          "$remove": [["Cmd+T", "newTab"], ["Ctrl+1", "tagKey1"]],
           "$insert": [[null, ["Option+H", "newTab"]], [["Option+H", "newTab"], ["Option+G", "tagKey1"]]]
         },
         "sanitized": {"tagKey1": ["Option+G"], "newTab": ["Option+H"]},
@@ -3818,7 +3824,7 @@
             "removed": {"tagKey1": ["Option+G"], "newTab": ["Option+H"], "tagKey2": []},
             "reset": {"tagKey1": ["Option+G"], "newTab": ["Option+H"]},
             "takenFrom": [],
-            "menuShortcut": null
+            "menuShortcut": "Ctrl+2"
           },
           {
             "id": "tagKey2",
@@ -3832,7 +3838,7 @@
             "removed": {"tagKey1": ["Option+G"], "newTab": ["Option+H"], "tagKey2": []},
             "reset": {"tagKey1": ["Option+G"], "newTab": ["Option+H"]},
             "takenFrom": [],
-            "menuShortcut": null
+            "menuShortcut": "Ctrl+2"
           },
           {
             "id": "newTab",
@@ -3960,7 +3966,7 @@
             },
             "reset": {"viewerTagKey1": ["G"], "viewerTagKey2": ["Option+P"], "viewerRemoveAllTags": ["X"]},
             "takenFrom": [],
-            "menuShortcut": null
+            "menuShortcut": "Ctrl+3"
           },
           {
             "id": "viewerTagKey5",

@@ -136,6 +136,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case tagKey3
     case tagKey4
     case tagKey5
+    case tagKey6
+    case tagKey7
     case focusFileSearch
     case showLastSearchResults
     case advancedSearch
@@ -276,6 +278,8 @@ public enum ShortcutCommandID: String, Codable, CaseIterable, Sendable, Hashable
     case viewerTagKey3
     case viewerTagKey4
     case viewerTagKey5
+    case viewerTagKey6
+    case viewerTagKey7
     case viewerRemoveAllTags
     case undo
     case redo
@@ -587,17 +591,19 @@ extension ShortcutCommands {
             menuPath: "File > Add to Favorites"),
         ShortcutCommandDefinition(
             id: .editTags, label: "Tags\u{2026}", group: .tags, defaults: [], menuPath: "File > Tags\u{2026}"),
-        // ⌥0 beside the tag keys' ⌥1 to ⌥5, which it undoes.
+        // ⌃0 beside the tag keys' ⌃1 to ⌃7, matching Finder's tag shortcuts.
         ShortcutCommandDefinition(
-            id: .removeAllTags, label: "Remove All Tags", group: .tags, defaults: ["Option+0"],
+            id: .removeAllTags, label: "Remove All Tags", group: .tags, defaults: ["Ctrl+0"],
             menuPath: "File > Remove All Tags"),
-        // Five places for the user's own tags, each put on by its key (Settings → Shortcuts → Tags): Finder's first five
-        // colors on ⌥1 to ⌥5 to begin with (`TagKeys.defaultColors`), so culling with them needs no visit to Settings.
-        ShortcutCommandDefinition(id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: ["Option+1"]),
-        ShortcutCommandDefinition(id: .tagKey2, label: "Tag Key 2", group: .tags, defaults: ["Option+2"]),
-        ShortcutCommandDefinition(id: .tagKey3, label: "Tag Key 3", group: .tags, defaults: ["Option+3"]),
-        ShortcutCommandDefinition(id: .tagKey4, label: "Tag Key 4", group: .tags, defaults: ["Option+4"]),
-        ShortcutCommandDefinition(id: .tagKey5, label: "Tag Key 5", group: .tags, defaults: ["Option+5"]),
+        // Seven places for the user's own tags, each put on by its key (Settings → Shortcuts → Tags): Finder's seven
+        // colors on ⌃1 to ⌃7 to begin with (`TagKeys.defaultColors`), matching Finder's keys and order.
+        ShortcutCommandDefinition(id: .tagKey1, label: "Tag Key 1", group: .tags, defaults: ["Ctrl+1"]),
+        ShortcutCommandDefinition(id: .tagKey2, label: "Tag Key 2", group: .tags, defaults: ["Ctrl+2"]),
+        ShortcutCommandDefinition(id: .tagKey3, label: "Tag Key 3", group: .tags, defaults: ["Ctrl+3"]),
+        ShortcutCommandDefinition(id: .tagKey4, label: "Tag Key 4", group: .tags, defaults: ["Ctrl+4"]),
+        ShortcutCommandDefinition(id: .tagKey5, label: "Tag Key 5", group: .tags, defaults: ["Ctrl+5"]),
+        ShortcutCommandDefinition(id: .tagKey6, label: "Tag Key 6", group: .tags, defaults: ["Ctrl+6"]),
+        ShortcutCommandDefinition(id: .tagKey7, label: "Tag Key 7", group: .tags, defaults: ["Ctrl+7"]),
         ShortcutCommandDefinition(
             id: .focusFileSearch, label: "Find Files…", group: .search, defaults: ["Cmd+F"],
             menuPath: "Edit > Find Files…"),
@@ -965,6 +971,8 @@ extension ShortcutCommands {
         ShortcutCommandDefinition(id: .viewerTagKey3, label: "Tag Key 3 in Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerTagKey4, label: "Tag Key 4 in Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .viewerTagKey5, label: "Tag Key 5 in Viewer", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerTagKey6, label: "Tag Key 6 in Viewer", group: .viewer, defaults: []),
+        ShortcutCommandDefinition(id: .viewerTagKey7, label: "Tag Key 7 in Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(
             id: .viewerRemoveAllTags, label: "Remove All Tags in Viewer", group: .viewer, defaults: []),
         ShortcutCommandDefinition(id: .undo, label: "Undo", group: .standard, defaults: ["Cmd+Z"], fixed: true),

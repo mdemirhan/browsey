@@ -326,7 +326,10 @@ final class ShortcutRowView: ThemedView {
 
     /// The width of a tag key's label, the same for each so their pickers line up.
     private static var tagLabelColumn: CGFloat {
-        ceil(SettingsGlyph.textWidth("Tag Key 5", ThemeFonts.sans(DesignTokens.typeScale.body)))
+        let font = ThemeFonts.sans(DesignTokens.typeScale.body)
+        let widest =
+            TagKeys.slotCommands.map { SettingsGlyph.textWidth(ShortcutCommands.definition($0).label, font) }.max() ?? 0
+        return ceil(widest)
     }
 
     /// Only a changed row shows ↺, and hidden it is no stop for Tab; its column stays, so the keys don't move.

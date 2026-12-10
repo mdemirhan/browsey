@@ -34,13 +34,13 @@ extension ExplorerWindowlessTests {
             tab.content.entries.filter { !$0.kind.isDirectoryKind }.map(\.path)
         }
 
-        /// Tag Key 1 puts on Green with ⌥1, Tag Key 2 the tag no item has with ⌥2, Tag Key 3 has a key and no tag, and 4 and
-        /// 5 have none.
+        /// Tag Key 1 puts on Green with ⌥1, Tag Key 2 the tag no item has with ⌥2, Tag Key 3 has a key and no tag, and
+        /// 4 to 7 have none.
         func setKeys(_ tab: MainWindowController, selectNext: Bool = false) {
             tab.updatePreferences {
                 $0.tagKeys = ["tagKey1": Self.green, "tagKey2": Self.gone]
                 // The others set to None, as Settings saves them: no default of theirs comes in.
-                $0.tagKeysCleared = ["tagKey3", "tagKey4", "tagKey5"]
+                $0.tagKeysCleared = ["tagKey3", "tagKey4", "tagKey5", "tagKey6", "tagKey7"]
                 $0.shortcutOverrides = ["tagKey1": ["Option+1"], "tagKey2": ["Option+2"], "tagKey3": ["Option+3"]]
                 $0.selectNextAfterTagKey = selectNext
             }
@@ -53,6 +53,16 @@ extension ExplorerWindowlessTests {
                 NSEvent.keyEvent(
                     with: .keyDown, location: .zero, modifierFlags: [.option], timestamp: 0,
                     windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "¡",
+                    charactersIgnoringModifiers: String(digit), isARepeat: repeating, keyCode: codes[digit] ?? 18))
+        }
+
+        /// ⌃ and a digit, as the keyboard sends it to the window.
+        func control(_ digit: Int, _ tab: MainWindowController, repeating: Bool = false) throws -> NSEvent {
+            let codes: [Int: UInt16] = [0: 29, 1: 18, 2: 19, 3: 20, 4: 21, 5: 23, 6: 22, 7: 26]
+            return try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.control], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: String(digit),
                     charactersIgnoringModifiers: String(digit), isARepeat: repeating, keyCode: codes[digit] ?? 18))
         }
 
@@ -146,8 +156,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A tag key on its default puts on its color's tag by the name macOS gives it: on a Mac in German ⌥1 puts on
-        // "Rot", the tag Finder's red is, not a second tag "Red" beside it, and Tags… shows ⌥1 on "Rot".
+        // A tag key on its default puts on its color's tag by the name macOS gives it: on a Mac in German ⌃1 puts on
+        // "Rot", the tag Finder's red is, not a second tag "Red" beside it, ⌃6 puts on "Lila", ⌃7 puts on "Grau", ⌃0
+        // removes all tags, and Tags… shows ⌃1 to ⌃7 on them.
         @Test func aDefaultTagKeyPutsOnTheColorByTheMacsName() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
@@ -157,18 +168,71 @@ extension ExplorerWindowlessTests {
             #expect(tab.preferences.tagKeys.isEmpty && tab.preferences.tagKeysCleared.isEmpty)
             try FinderTags.write([FinderTag(name: "Rot", color: .red)], to: path)
             tab.content.select(paths: [path])
-            #expect(tab.windowKeyDown(try option(1, tab)))
-            #expect(tab.windowKeyDown(try option(3, tab)))
+            #expect(tab.windowKeyDown(try control(1, tab)))
+            #expect(tab.windowKeyDown(try control(3, tab)))
+            #expect(tab.windowKeyDown(try control(6, tab)))
+            #expect(tab.windowKeyDown(try control(7, tab)))
             await written(tab)
-            #expect(read(path) == [FinderTag(name: "Rot", color: .red), FinderTag(name: "Gelb", color: .yellow)])
+            #expect(
+                read(path) == [
+                    FinderTag(name: "Rot", color: .red), FinderTag(name: "Gelb", color: .yellow),
+                    FinderTag(name: "Lila", color: .purple), FinderTag(name: "Grau", color: .gray),
+                ])
 
             var made: TagsPopover?
             tab.shownTagsPopover = { made = $0 }
             tab.editTags([path])
             #expect(await waitUntil { made != nil })
             let popover = try #require(made)
-            #expect(popover.keys["rot"] == "⌥1" && popover.keys["gelb"] == "⌥3" && popover.keys["red"] == nil)
+            #expect(
+                popover.keys["rot"] == "⌃1" && popover.keys["gelb"] == "⌃3" && popover.keys["lila"] == "⌃6"
+                    && popover.keys["grau"] == "⌃7" && popover.keys["red"] == nil)
             popover.close()
+
+            #expect(tab.windowKeyDown(try control(0, tab)))
+            await written(tab)
+            #expect(try FinderTags.read(path).isEmpty)
+            await harness.close()
+        }
+
+        // On French AZERTY, the 4 key types "'" and on French-PC the 6 key types "-": Control on those number-row keys
+        // still runs Tag Key 4 and Tag Key 6 in file views and the Viewer when nothing explicitly binds Ctrl+' or
+        // Ctrl+-.
+        @Test func frenchNumberRowControlKeysTagInListAndViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await opened(harness)
+            let path = try #require(files(tab).first)
+            defer { try? FinderTags.write([], to: path) }
+            tab.tagColorNames = { TestTagColorNames.english }
+            let frenchFour = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.control], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "'",
+                    charactersIgnoringModifiers: "'", isARepeat: false, keyCode: 21))
+            let frenchPCSix = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.control], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "-",
+                    charactersIgnoringModifiers: "-", isARepeat: false, keyCode: 22))
+
+            tab.content.select(paths: [path])
+            let icons = try #require(tab.content.pane as? ItemGridPane)
+            #expect(icons.handleKeyDown(frenchFour))
+            await written(tab)
+            #expect(try FinderTags.read(path) == [FinderTag(name: "Green", color: .green)])
+
+            let pane = tab.activePane
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path == path && viewer.isText })
+            tab.focusPane(pane)
+            #expect(await waitUntil { viewer.hasKeyboard })
+            #expect(tab.viewerPagesKey(frenchPCSix))
+            await written(tab)
+            #expect(
+                try FinderTags.read(path) == [
+                    FinderTag(name: "Green", color: .green), FinderTag(name: "Purple", color: .purple),
+                ])
             await harness.close()
         }
 

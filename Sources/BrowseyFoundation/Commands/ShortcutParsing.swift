@@ -226,6 +226,18 @@ public enum Shortcuts {
                 ctrl: event.ctrlKey, cmd: event.metaKey, option: event.altKey, shift: event.shiftKey, key: name))
     }
 
+    /// The `Ctrl+<digit>` shortcut for a Control press on a number-row key whose layout types ASCII punctuation
+    /// instead of a digit (French `'` on 4, French-PC `-` on 6): nil when it is not such a press or already resolved
+    /// to that digit.
+    public static func controlDigitFallback(for event: ShortcutKeyEvent) -> String? {
+        guard event.ctrlKey, !event.metaKey, !event.altKey, !event.shiftKey,
+            let key = keyFromEventCode(event.code), key.utf16.count == 1,
+            let digit = key.utf16.first, digit >= 0x30 && digit <= 0x39
+        else { return nil }
+        let fallback = "Ctrl+\(key)"
+        return fromKeyboardEvent(event) == fallback ? nil : fallback
+    }
+
     // MARK: Text fields
 
     private static let textEditingKeys: Set<String> = ["Up", "Down", "Left", "Right", "Home", "End", "Backspace"]

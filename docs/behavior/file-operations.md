@@ -410,11 +410,11 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   A click opens Tags… from the row.
   The tags are read while the panel shows the items, for up to 1,000 of them, and read again when this window changes them or the folder changes;
   the home folder's Desktop, Documents and Downloads aren't read (macOS would ask, as for their dots).
-- **Tag keys put one's own tags on with a key** ([plans/quick-filters.md](../plans/quick-filters.md)): five rows of the shortcut table, Tag Key 1 to 5, each a tag and a key, as Tab View 1 to 5 are places that point at what the user chose.
+- **Tag keys put one's own tags on with a key** ([plans/quick-filters.md](../plans/quick-filters.md)): seven rows of the shortcut table, Tag Key 1 to 7, each a tag and a key, as Tab View 1 to 5 are places that point at what the user chose.
   Culling pictures is a key a picture, and it serves any folder.
-  **Five, not nine**: a tag saved for a sixth to ninth, or a key, is ignored when read, with nothing moved over, as the version that had nine was never public.
-  - **The tag keys start with Finder's first five colors on ⌥1 to ⌥5, and Remove All Tags with ⌥0**, so culling with them needs no visit to Settings first, which few find: Red, Orange, Yellow, Green and Blue, in Finder's order of its colors.
-    A default is the color's own tag, named as macOS names it where it is used (the Mac's language, a color renamed in Finder's settings), so ⌥1 puts on the tag Finder's red is, "Rot" on a Mac in German, never a second tag "Red" beside it;
+  **Seven, not nine**: a tag saved for an eighth or ninth, or a key, is ignored when read, with nothing moved over, as the version that had nine was never public.
+  - **The tag keys start with Finder's seven colors on ⌃1 to ⌃7, and Remove All Tags with ⌃0**, matching Finder's own tag shortcuts and order: Red, Orange, Yellow, Green, Blue, Purple and Gray.
+    A default is the color's own tag, named as macOS names it where it is used (the Mac's language, a color renamed in Finder's settings), so ⌃1 puts on the tag Finder's red is, "Rot" on a Mac in German, never a second tag "Red" beside it;
     Settings saves only the slots whose tag is not their default, so the others follow the language when it changes.
     Only what was never set: a slot whose tag someone chose keeps it;
     one set to None stays empty, its default never coming back (`tagKeysCleared`, as preferences are written whole and an empty slot could otherwise not be told from one never chosen);
@@ -426,7 +426,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
     Tags… and the filter bar's Tags show each tag's key on its row, and no line about Settings, as help text there made the menus large and odd.
   - **A key needs ⌥, ⌃ or ⌘**: a letter or a digit on its own is refused while recording, saying why, as typing it filters the list.
     Every customizable command takes ⌥, ⌃ or ⌘ with a typing or motion key, matching [decisions.md](../decisions.md).
-  - **Each tag key has a key of the viewer's too**: Tag Key 1 in Viewer to Tag Key 5 in Viewer, and Remove All Tags in Viewer, each a command of the table, so culling in the viewer can be a letter a picture.
+  - **Each tag key has a key of the viewer's too**: Tag Key 1 in Viewer to Tag Key 7 in Viewer, and Remove All Tags in Viewer, each a command of the table, so culling in the viewer can be a letter a picture.
     - **They are on their command's row under Tags, as a second line of keys**, as a tag key given only a viewer key, under another group, looked as if the app had none: "App" before the row's keys and "Viewer" before the viewer's, in the page's fixed columns of keys ([windows-and-panes.md](windows-and-panes.md), "Settings → Shortcuts has fixed columns");
       one ↺ restores both.
       The tag is the slot's, chosen once by the row's picker, so the two keys never disagree.
@@ -436,7 +436,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
       Text being edited in the viewer and the find bar type the letter.
     - It acts as the slot's own key does, on what the Viewer view's commands act on (the selection, however many items show): adding its tag, one Undo, Show Next File After a Tag Key, and the filters' rule for what they come to hide.
       Outside the viewer it does nothing: a letter types the filter, and a key with ⌥ is kept by the window, as every command's key is.
-    - No key to begin with, as the tag keys have none.
+    - No key to begin with.
     - The command palette doesn't list them: its Add Tag entries and Remove All Tags act in the Viewer already, and only the key differs.
   - **A key adds its tag, and never takes it off**, as a key that took the tag off an item that had it would be unpredictable: it goes on the items without it, in its color, and those that have it keep it;
     Remove All Tags, or Tags…, takes it off.
@@ -451,7 +451,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
     the setting keeps its name.
     An item the key makes the filter bar hide is left, and the next one selected (the one before it at the end of the list), whatever the setting: the item would otherwise stay selected unseen.
   - **Remove All Tags** (File ▸ Remove All Tags, beside Tags…) takes every tag off what a tag key would act on, the same way: one Undo, in the Viewer what its commands act on, and the next item after it where the viewer's setting says so.
-    Its key is ⌥0 to begin with, beside the tag keys' ⌥1 to ⌥5.
+    Its key is ⌃0 to begin with, beside the tag keys' ⌃1 to ⌃7.
   - **A tag key keeps its tag's name and color.**
     A tag lives on the files that have it, and Finder's list of tags can't be read dependably, so a tag no item on this Mac has any more (renamed or removed in Finder) is still one a key may put on: its row says "Not in use", and its key puts it on in the color saved (an exception to "Tags aren't made here").
   - **The tags show their keys**: each tag's row in Tags… and in the filter bar's Tags, and each color of the File menu's row in its tooltip.

@@ -7,19 +7,21 @@ import Testing
 @testable import BrowseyFoundation
 
 struct TagKeysTests {
-    // Five places, Tag Key 1 to 5, in the Tags group, with ⌥1 to ⌥5 to begin with; a sixth to ninth is no command.
-    @Test func theTableHasFiveTagKeysOnOptionAndADigit() {
-        #expect(TagKeys.slotCommands.count == 5)
+    // Seven places, Tag Key 1 to 7, in the Tags group, with ⌃1 to ⌃7 to begin with, and Remove All Tags with ⌃0; an
+    // eighth or ninth is no command.
+    @Test func theTableHasSevenTagKeysOnControlAndADigit() {
+        #expect(TagKeys.slotCommands.count == 7)
         for (index, command) in TagKeys.slotCommands.enumerated() {
             let definition = ShortcutCommands.definition(command)
             #expect(definition.label == "Tag Key \(index + 1)")
             #expect(definition.group == .tags)
-            #expect(definition.defaults == ["Option+\(index + 1)"])
+            #expect(definition.defaults == ["Ctrl+\(index + 1)"])
             #expect(definition.menuPath == nil)
             #expect(TagKeys.slot(of: command) == index)
         }
+        #expect(ShortcutCommands.definition(.removeAllTags).defaults == ["Ctrl+0"])
         #expect(TagKeys.slot(of: .editTags) == nil)
-        for name in ["tagKey6", "tagKey7", "tagKey8", "tagKey9"] {
+        for name in ["tagKey8", "tagKey9"] {
             #expect(ShortcutCommandID(rawValue: name) == nil)
         }
         #expect(ShortcutGroup.tags.label == "Tags")
@@ -102,23 +104,36 @@ struct TagKeysTests {
                 + "shortcut.")
 
         // Saved: a letter is the viewer's alone, so the list still filters by it; a key with ⌥ is the window's, which
-        // runs nothing with it in the list. A key saved for a tag key past the fifth is dropped.
+        // runs nothing with it in the list. A key saved for a tag key past the seventh is dropped.
         let resolved = ShortcutCommands.resolve([
             "viewerTagKey1": ["G"], "viewerRemoveAllTags": ["X"], "viewerTagKey2": ["Option+P"],
-            "tagKey7": ["Option+7"],
+            "tagKey8": ["Option+8"],
         ])
         #expect(resolved.command(pressed: "G") == nil)
         #expect(resolved.viewerCommand(pressed: "G") == .viewerTagKey1)
         #expect(resolved.viewerCommand(pressed: "X") == .viewerRemoveAllTags)
         #expect(resolved.command(pressed: "Option+P") == .viewerTagKey2)
-        #expect(resolved.viewerCommand(pressed: "Option+7") == nil)
-        #expect(ShortcutCommands.sanitizeOverrides(.object(["tagKey7": .array([.string("Option+7")])])).isEmpty)
+        #expect(resolved.viewerCommand(pressed: "Option+8") == nil)
+        #expect(ShortcutCommands.sanitizeOverrides(.object(["tagKey8": .array([.string("Option+8")])])).isEmpty)
 
         // + on its own, which Settings records from ⇧=, is what ⇧= pressed runs, as ⌘⇧= runs ⌘+'s command.
         let plus = ShortcutCommands.resolve(["viewerTagKey3": ["+"]])
         #expect(plus.viewerCommand(pressed: "Plus") == .viewerTagKey3)
         #expect(plus.viewerCommand(pressed: "Shift+=") == .viewerTagKey3)
         #expect(plus.viewerCommand(pressed: "=") == nil)
+
+        // On French layouts, Control on the 4 key sends "'" (Digit4) and on French-PC the 6 key sends "-" (Digit6):
+        // an explicit punctuation binding wins, and otherwise Control-digit reaches Tag Key 4 and Tag Key 6.
+        let frenchFour = ShortcutKeyEvent(key: "'", code: "Digit4", ctrlKey: true)
+        let frenchPCSix = ShortcutKeyEvent(key: "-", code: "Digit6", ctrlKey: true)
+        #expect(ShortcutCommands.defaultResolved.command(for: frenchFour) == .tagKey4)
+        #expect(ShortcutCommands.defaultResolved.command(for: frenchPCSix) == .tagKey6)
+        #expect(ShortcutCommands.defaultResolved.viewerCommand(for: frenchFour) == .tagKey4)
+        #expect(ShortcutCommands.defaultResolved.viewerCommand(for: frenchPCSix) == .tagKey6)
+        let explicitQuote = ShortcutCommands.resolve(["newTab": ["Ctrl+'"]])
+        #expect(explicitQuote.command(for: frenchFour) == .newTab)
+        #expect(explicitQuote.viewerCommand(for: frenchFour) == .newTab)
+        #expect(explicitQuote.command(for: frenchPCSix) == .tagKey6)
     }
 
     // ⌥ and a letter or a digit is enough of a key for every command; a key on its own, or with ⇧ alone, is refused
@@ -175,8 +190,8 @@ struct TagKeysTests {
         #expect(model.groups.map(\.group) == [.tags])
         #expect(model.groups.map { $0.commands.map(\.id) } == [[.tagKey4]])
         model.query = "tag key"
-        // The five, and the Viewer's Show Next File After a Tag Key, which names them.
-        #expect(model.groups.first { $0.group == .tags }?.commands.count == 5)
+        // The seven, and the Viewer's Show Next File After a Tag Key, which names them.
+        #expect(model.groups.first { $0.group == .tags }?.commands.count == 7)
         #expect(model.groups.first { $0.group == .viewer }?.commands.map(\.id) == [.viewerNextAfterTagKey])
         #expect(model.groups.count == 2)
         model.query = "in viewer"
@@ -195,8 +210,8 @@ struct TagKeysTests {
         #expect(model.groups.map { $0.commands.map(\.id) } == [[.removeAllTags]])
     }
 
-    // A tag key is kept by its command with its name and color; what isn't a tag key (a sixth to ninth, as there are
-    // five, or a viewer's row, which has its slot's), has no name or a color that isn't Finder's is dropped or made
+    // A tag key is kept by its command with its name and color; what isn't a tag key (an eighth or ninth, as there are
+    // seven, or a viewer's row, which has its slot's), has no name or a color that isn't Finder's is dropped or made
     // none.
     @Test func savedTagsAreReadAsTheAppUsesThem() throws {
         let node = try JSONNode.parse(
@@ -205,13 +220,16 @@ struct TagKeysTests {
                 {"tagKey1": {"name": "Green", "color": 2}, "tagKey2": {"name": "Print"},
                  "tagKey3": {"name": "Odd", "color": 12}, "tagKey4": {"name": "  ", "color": 1},
                  "tagKey5": {"color": 3}, "tagKey6": {"name": "Rejects", "color": 1},
+                 "tagKey7": {"name": "Archive", "color": 3},
+                 "tagKey8": {"name": "Eighth", "color": 1},
                  "tagKey9": {"name": "Maybe", "color": 4}, "tagKey10": {"name": "Gone", "color": 1},
                  "viewerTagKey1": {"name": "Viewer", "color": 2}}
                 """.utf8))
         #expect(
             TagKeys.sanitize(node) == [
                 "tagKey1": TagKeyTag(name: "Green", color: 2), "tagKey2": TagKeyTag(name: "Print", color: 0),
-                "tagKey3": TagKeyTag(name: "Odd", color: 0),
+                "tagKey3": TagKeyTag(name: "Odd", color: 0), "tagKey6": TagKeyTag(name: "Rejects", color: 1),
+                "tagKey7": TagKeyTag(name: "Archive", color: 3),
             ])
         #expect(TagKeys.sanitize(.array([])) == [:])
         #expect(TagKeys.sanitize(nil) == [:])
@@ -320,11 +338,19 @@ struct TagKeysTests {
         #expect(HelpContent.listShortcuts(display).contains { $0.shortcut == "Option+1" })
         // The defaults have keys, so the list has them from the start.
         #expect(
-            HelpContent.listShortcuts().contains { $0.shortcut == "Option+1" && $0.description.contains("tag key") })
-        // Photos' row names the five keys, where they change, and the viewer's own key each can have.
+            HelpContent.listShortcuts().contains { $0.shortcut == "Ctrl+1" && $0.description.contains("tag key") })
+        #expect(
+            HelpContent.listShortcuts().contains {
+                $0.shortcut == "Ctrl+7" && $0.description.contains("seventh tag key")
+            })
+        #expect(
+            HelpContent.listShortcuts().contains {
+                $0.shortcut == "Ctrl+0" && $0.description == "Take every tag off the selected items"
+            })
+        // Photos' row names the seven keys, where they change, and the viewer's own key each can have.
         let rows = HelpContent.topic(.photos).sections.flatMap(\.rows)
         let row = rows.first { $0.label == "Tag keys" }
-        #expect(row?.description.hasPrefix("{tagKey1} to {tagKey5} put a tag on") == true)
+        #expect(row?.description.hasPrefix("{tagKey1} to {tagKey7} put a tag on") == true)
         #expect(row?.description.contains("Settings → Shortcuts → Tags changes them") == true)
         #expect(row?.description.contains("a key for the viewer alone") == true)
     }
@@ -336,21 +362,28 @@ struct TagKeyDefaultsTests {
     private let red = TagKeyTag(name: "Red", color: 6)
     private let picks = TagKeyTag(name: "Picks", color: 2)
 
-    // A slot never chosen nor cleared puts on Finder's color in its place: Red, Orange, Yellow, Green, Blue.
-    @Test func neverChosenSlotsPutOnFindersFirstFiveColors() {
+    // A slot never chosen nor cleared puts on Finder's color in its place: Red, Orange, Yellow, Green, Blue, Purple,
+    // Gray.
+    @Test func neverChosenSlotsPutOnFindersSevenColors() {
         let tags = TagKeys.inUse(chosen: [:], cleared: [], colorNames: english)
-        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.name } == ["Red", "Orange", "Yellow", "Green", "Blue"])
-        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.color } == [6, 7, 5, 2, 4])
+        #expect(
+            TagKeys.slotCommands.map { tags[$0.rawValue]?.name } == [
+                "Red", "Orange", "Yellow", "Green", "Blue", "Purple", "Gray",
+            ])
+        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.color } == [6, 7, 5, 2, 4, 3, 1])
         // The app's preferences at first.
         #expect(AppPreferences.defaults().tagKeysInUse(colorNames: english) == tags)
     }
 
-    // The defaults are the colors' own tags, named as macOS names them: on a Mac in German, ⌥1 puts on "Rot", the tag
+    // The defaults are the colors' own tags, named as macOS names them: on a Mac in German, ⌃1 puts on "Rot", the tag
     // Finder's red is, not a second tag "Red" beside it.
     @Test func theDefaultsAreNamedAsMacOSNamesTheColors() {
         let tags = TagKeys.defaultsInUse(colorNames: german)
-        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.name } == ["Rot", "Orange", "Gelb", "Grün", "Blau"])
-        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.color } == [6, 7, 5, 2, 4])
+        #expect(
+            TagKeys.slotCommands.map { tags[$0.rawValue]?.name } == [
+                "Rot", "Orange", "Gelb", "Grün", "Blau", "Lila", "Grau",
+            ])
+        #expect(TagKeys.slotCommands.map { tags[$0.rawValue]?.color } == [6, 7, 5, 2, 4, 3, 1])
         #expect(TagKeys.defaultTag(of: .tagKey1, colorNames: german) == TagKeyTag(name: "Rot", color: 6))
         #expect(TagKeys.defaultTag(of: .viewerTagKey1, colorNames: german) == nil)
         // A color renamed in Finder's settings is the name its default takes.
@@ -374,6 +407,7 @@ struct TagKeyDefaultsTests {
         #expect(tags["tagKey2"] == picks)
         #expect(tags["tagKey3"] == nil)
         #expect(tags["tagKey4"]?.name == "Green" && tags["tagKey5"]?.name == "Blue")
+        #expect(tags["tagKey6"]?.name == "Purple" && tags["tagKey7"]?.name == "Gray")
     }
 
     // What Settings saves gives back the same tags, a slot emptied there saved as None.
@@ -399,7 +433,10 @@ struct TagKeyDefaultsTests {
         #expect(one.chosen == ["tagKey2": picks] && one.cleared == ["tagKey5"])
         // The same file read on a Mac in German: the defaults are German, the choice and the None kept.
         let read = TagKeys.inUse(chosen: one.chosen, cleared: one.cleared, colorNames: german)
-        #expect(TagKeys.slotCommands.map { read[$0.rawValue]?.name } == ["Rot", "Picks", "Gelb", "Grün", nil])
+        #expect(
+            TagKeys.slotCommands.map { read[$0.rawValue]?.name } == [
+                "Rot", "Picks", "Gelb", "Grün", nil, "Lila", "Grau",
+            ])
     }
 
     // A tag key is changed while its tag is not its default: another tag, or None. Other commands never are.
@@ -411,7 +448,7 @@ struct TagKeyDefaultsTests {
             chosen: ["tagKey2": picks, "tagKey4": defaults["tagKey4"]!], cleared: ["tagKey3"], colorNames: english)
         #expect(
             TagKeys.slotCommands.map { TagKeys.isChanged($0, in: tags, colorNames: english) } == [
-                false, true, true, false, false,
+                false, true, true, false, false, false, false,
             ])
         #expect(TagKeys.anyChanged(tags, colorNames: english))
         // The same name in another color is another tag.

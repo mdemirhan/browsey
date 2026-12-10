@@ -321,8 +321,8 @@ extension SidebarViewController {
         if let moved = pageMove(for: event) { return moved }
         // A key that has a command (?, or one chosen in Settings) goes on to the window's table; Quick Look's is matched
         // only with the list focused (`quickLook`).
-        if let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
-            let command = ShortcutCommands.resolve(preferences().shortcutOverrides).command(pressed: pressed),
+        if let command = ShortcutCommands.resolve(preferences().shortcutOverrides).command(
+            for: ContentKeyboard.shortcutEvent(event)),
             command != .quickLookSelection
         {
             return false

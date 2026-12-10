@@ -61,12 +61,26 @@ public struct ResolvedShortcuts: Sendable, Equatable {
         commandByShortcut[pressed] ?? commandByShortcut[Shortcuts.plusForShiftEquals(pressed)]
     }
 
+    /// The command of a key press: `command(pressed:)` first so an explicit punctuation binding wins, then
+    /// `Ctrl+<digit>` when a layout puts ASCII punctuation on a physical number-row key (French `'` on 4, French-PC
+    /// `-` on 6).
+    public func command(for event: ShortcutKeyEvent) -> ShortcutCommandID? {
+        if let pressed = Shortcuts.fromKeyboardEvent(event), let id = command(pressed: pressed) { return id }
+        return Shortcuts.controlDigitFallback(for: event).flatMap { command(pressed: $0) }
+    }
+
     /// The command of a key pressed while the viewer has the keyboard: one of the viewer's own keys, or any other. ⇧=
     /// pressed is the + one of them has, as Settings records it, when nothing has ⇧= itself.
     public func viewerCommand(pressed: String) -> ShortcutCommandID? {
         let plus = Shortcuts.plusForShiftEquals(pressed)
         return viewerCommandByShortcut[pressed] ?? commandByShortcut[pressed] ?? viewerCommandByShortcut[plus]
             ?? commandByShortcut[plus]
+    }
+
+    /// The viewer's command of a key press, with the same number-row fallback as `command(for:)`.
+    public func viewerCommand(for event: ShortcutKeyEvent) -> ShortcutCommandID? {
+        if let pressed = Shortcuts.fromKeyboardEvent(event), let id = viewerCommand(pressed: pressed) { return id }
+        return Shortcuts.controlDigitFallback(for: event).flatMap { viewerCommand(pressed: $0) }
     }
 }
 

@@ -12,8 +12,7 @@ extension MainWindowController {
     /// content).
     func viewerTextCommand(_ event: NSEvent) -> AppCommand? {
         guard viewerInView?.keyboardInReadText == true, focusedPane == .content,
-            let pressed = Shortcuts.fromKeyboardEvent(ContentKeyboard.shortcutEvent(event)),
-            let id = windowShortcuts.shortcuts.command(pressed: pressed),
+            let id = windowShortcuts.shortcuts.command(for: ContentKeyboard.shortcutEvent(event)),
             let command = AppCommand(rawValue: id.rawValue), CommandAvailability.runsFromViewerText.contains(command)
         else { return nil }
         return command

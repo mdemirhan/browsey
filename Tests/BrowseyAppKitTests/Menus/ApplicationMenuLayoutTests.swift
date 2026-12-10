@@ -264,6 +264,7 @@ import Testing
             #expect(file.index(of: link) == file.index(of: alias) + 1)
         }
         #expect(accelerator(item(submenu(build().0.menu, "File"), "Make Symbolic Link")) == nil)
+        #expect(accelerator(item(submenu(build().0.menu, "File"), "Remove All Tags")) == "Control+0")
     }
 
     @Test func closeTabIsTheItemOptionShowsInClosePanesPlace() {

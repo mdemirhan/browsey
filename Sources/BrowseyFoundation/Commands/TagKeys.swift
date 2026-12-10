@@ -1,5 +1,5 @@
-// The tag keys: five places of the shortcut table, each holding a tag of the user's choosing, which its key puts on the
-// selected items and never takes off, and each with a row of the viewer's for a key of its own there
+// The tag keys: seven places of the shortcut table, each holding a tag of the user's choosing, which its key puts on
+// the selected items and never takes off, and each with a row of the viewer's for a key of its own there
 import Foundation
 
 /// The tag a tag key puts on: its name, and its color as the files store it (0 for none, Finder's numbers 1 to 7 for
@@ -26,13 +26,15 @@ public typealias TagKeyTags = [String: TagKeyTag]
 public typealias TagColorNames = [Int: String]
 
 public enum TagKeys {
-    /// The commands of Tag Key 1 to 5, in order.
-    public static let slotCommands: [ShortcutCommandID] = [.tagKey1, .tagKey2, .tagKey3, .tagKey4, .tagKey5]
+    /// The commands of Tag Key 1 to 7, in order.
+    public static let slotCommands: [ShortcutCommandID] = [
+        .tagKey1, .tagKey2, .tagKey3, .tagKey4, .tagKey5, .tagKey6, .tagKey7,
+    ]
 
-    /// The viewer's rows of Tag Key 1 to 5, in order: each puts on its slot's tag, with a key of its own that acts only
+    /// The viewer's rows of Tag Key 1 to 7, in order: each puts on its slot's tag, with a key of its own that acts only
     /// while the viewer has the keyboard.
     public static let viewerCommands: [ShortcutCommandID] = [
-        .viewerTagKey1, .viewerTagKey2, .viewerTagKey3, .viewerTagKey4, .viewerTagKey5,
+        .viewerTagKey1, .viewerTagKey2, .viewerTagKey3, .viewerTagKey4, .viewerTagKey5, .viewerTagKey6, .viewerTagKey7,
     ]
 
     /// The key a command has in the viewer, which Settings → Shortcuts shows on the command's own row under Tags: each
@@ -64,11 +66,11 @@ public enum TagKeys {
         return viewerSlot(of: command).map { slotCommands[$0] }
     }
 
-    /// The colors whose tags the slots start with, Finder's first five in its order, by Finder's numbers (red 6,
-    /// orange 7, yellow 5, green 2, blue 4): a slot never chosen nor set to None puts its color's tag on, named as
-    /// macOS names it (`defaultTag`), so it is the tag Finder and the color row put on, in any language.
+    /// The colors whose tags the slots start with, Finder's seven in its order, by Finder's numbers (red 6, orange 7,
+    /// yellow 5, green 2, blue 4, purple 3, gray 1): a slot never chosen nor set to None puts its color's tag on, named
+    /// as macOS names it (`defaultTag`), so it is the tag Finder and the color row put on, in any language.
     public static let defaultColors: [String: Int] = [
-        "tagKey1": 6, "tagKey2": 7, "tagKey3": 5, "tagKey4": 2, "tagKey5": 4,
+        "tagKey1": 6, "tagKey2": 7, "tagKey3": 5, "tagKey4": 2, "tagKey5": 4, "tagKey6": 3, "tagKey7": 1,
     ]
 
     /// The tag a slot starts with: its color's tag, by the name `colorNames` gives it. Nil for any other command, and

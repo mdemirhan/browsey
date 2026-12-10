@@ -215,7 +215,8 @@ struct ShortcutsTests {
         }
         let none = ShortcutCommands.defaultBindings
         #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Option+Z") == .ok)
-        #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Option+1") == .conflict(.tagKey1))
+        #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Option+1") == .ok)
+        #expect(ShortcutCommands.checkAssignment(none, .viewerZoom50, "Ctrl+1") == .conflict(.tagKey1))
         #expect(ShortcutCommands.checkAssignment(none, .newTab, "Option+Z") == .ok)
     }
 
@@ -543,10 +544,10 @@ struct ShortcutsTests {
             (.calculateSize, []),
             (.addToCopied, ["Ctrl+Cmd+C"]), (.addToCut, ["Ctrl+Cmd+X"]), (.moveItemsHere, ["Cmd+Option+V"]),
             (.removeFromClipboard, []), (.showClipboard, []), (.clearClipboard, []), (.showInFinder, []),
-            (.toggleFavorite, ["Ctrl+Cmd+T"]), (.editTags, []), (.removeAllTags, ["Option+0"]),
-            // The tag keys start with ⌥1 to ⌥5, and Remove All Tags with ⌥0.
-            (.tagKey1, ["Option+1"]), (.tagKey2, ["Option+2"]), (.tagKey3, ["Option+3"]), (.tagKey4, ["Option+4"]),
-            (.tagKey5, ["Option+5"]),
+            (.toggleFavorite, ["Ctrl+Cmd+T"]), (.editTags, []), (.removeAllTags, ["Ctrl+0"]),
+            // The tag keys start with ⌃1 to ⌃7, and Remove All Tags with ⌃0.
+            (.tagKey1, ["Ctrl+1"]), (.tagKey2, ["Ctrl+2"]), (.tagKey3, ["Ctrl+3"]), (.tagKey4, ["Ctrl+4"]),
+            (.tagKey5, ["Ctrl+5"]), (.tagKey6, ["Ctrl+6"]), (.tagKey7, ["Ctrl+7"]),
             (.focusFileSearch, ["Cmd+F"]), (.showLastSearchResults, []),
             (.advancedSearch, ["Cmd+Option+F"]), (.clearSearchConditions, []), (.revealInFolder, []),
             (.viewAsIcons, ["Cmd+1"]), (.viewAsDetails, ["Cmd+2"]), (.viewAsList, ["Cmd+3"]),
@@ -606,7 +607,7 @@ struct ShortcutsTests {
             (.viewerFilmstrip, ["F"]), (.viewerRotateRight, ["R"]), (.viewerRotateLeft, ["Shift+R"]),
             // The viewer's rows of the tag keys and of Remove All Tags start with no key too.
             (.viewerTagKey1, []), (.viewerTagKey2, []), (.viewerTagKey3, []), (.viewerTagKey4, []),
-            (.viewerTagKey5, []), (.viewerRemoveAllTags, []),
+            (.viewerTagKey5, []), (.viewerTagKey6, []), (.viewerTagKey7, []), (.viewerRemoveAllTags, []),
             // The folder tree's options start with no key.
             (.toggleTreeFolding, []), (.toggleTreeShortening, []), (.toggleTreePinnedParents, []),
             (.toggleTreeBackButton, []), (.toggleTreeSingleClickExpand, []), (.toggleTreeFavoritesApart, []),

@@ -53,7 +53,7 @@ public enum ContentKeys {
         hasSelection: Bool
     ) -> ContentKeyAction? {
         let pressed = Shortcuts.fromKeyboardEvent(event)
-        let command = pressed.flatMap { shortcuts.command(pressed: $0) }
+        let command = shortcuts.command(for: event)
         // Help opens with its key from anywhere, while a filter is typed too.
         if command == .openHelp { return .command(.openHelp) }
         if let move = pageMove(command) { return .page(forward: move.forward, size: move.size, extend: false) }

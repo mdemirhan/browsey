@@ -560,7 +560,7 @@ Each line is a test in `Tests/BrowseyAppKitTests/Sidebar/FolderTreeBehaviourTest
   A click on an empty Key 2 of a command with no key records Key 1, where its key goes.
   ↺ is Restore Default, named by its tooltip, shown only on a row whose keys differ from the default, or a tag key's whose tag isn't its default;
   its column stays, so the keys don't move.
-  It puts a tag key's default tag back with its keys, and Restore Defaults every tag key's, as the tag keys' defaults are the page's too ([file-operations.md](file-operations.md), "The tag keys start with Finder's first five colors").
+  It puts a tag key's default tag back with its keys, and Restore Defaults every tag key's, as the tag keys' defaults are the page's too ([file-operations.md](file-operations.md), "The tag keys start with Finder's seven colors").
   A row with keys of the viewer's too has a second line of them, "App" and "Viewer" before the lines, and one ↺ for both.
 - **Settings → Shortcuts can be searched by the keys pressed**.
   The keyboard button before the search field takes the keys pressed next, before the menu or the window: a shortcut lists the command that has it, or "No command has ⌥9.";
