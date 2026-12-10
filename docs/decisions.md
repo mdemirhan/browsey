@@ -209,7 +209,7 @@ every other key Finder has means here what it means there.
 | ⌃⌘0–⌃⌘7, ⌃⌥⌘1–⌃⌥⌘7 | Group By and Sort By, a field each | Nothing to begin with | The owner's choice: too many keys to remember; Settings → Shortcuts gives them to whoever wants them. |
 | ← → in the Viewer | In Quick Look, the previous and next item | Select the previous and next item, for every kind of file and folders too; ⇧← ⇧→ extend the selection; ⌥← ⌥→ move the file sideways (a movie's five seconds, a picture or a PDF page wider than the pane) | The Viewer's own design, not held to Quick Look's choices. |
 | ⌘A in the Viewer | In Gallery view, every item | What is in front: inside the one item shown (its text, the text Live Text found, or the whole picture as Select Area's area); every item with two or more shown, or none | The Viewer's own design, not held to Quick Look's choices. |
-| Z, J, H, E, I, C, L, R, ⇧R, A, ⇧A, Q in the Viewer | Type to select | The picture's tools: the last zoom or fit, embedded JPEG or RAW, histogram, exposure warnings, info, Compare, Sync Pictures, rotate right and left, the focus point and the zoom to it, Scores | The Viewer's own design, not held to Quick Look's choices. |
+| Z, D, ⇧D, ⇧Z, J, H, E, I, C, L, R, ⇧R, A, ⇧A, Q in the Viewer | Type to select | The picture's tools: the last zoom or fit, zoom to the next or previous face or subject, embedded JPEG or RAW, histogram, exposure warnings, info, Compare, Sync Pictures, rotate right and left, the focus point and the zoom to it, Scores | The Viewer's own design, not held to Quick Look's choices. |
 
 A new key that differs from Finder's is added to this table, with why.
 
