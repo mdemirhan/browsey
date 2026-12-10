@@ -308,8 +308,8 @@ function releaseDays(): Map<string, string> {
   return days;
 }
 
-/// Every release from 3.0 on, Browsey's, is shown whole; File Trail's, before it, are folded under their version and
-/// day, opened by a click or a link to them.
+/// Every release from 3.0 on is shown whole; those before it are folded under their version and day, opened by a click
+/// or a link to them.
 const firstSeriesShownWhole = 3;
 
 /// docs/releases, one file of notes a release, as the site's What's New page, newest first: the text GitHub's release
