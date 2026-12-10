@@ -2,6 +2,7 @@ import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import BrowseyFileSystem
 
@@ -518,6 +519,34 @@ struct ExplorerServiceTests {
         }
     }
 
+    // Path completions resolve ".." after a directory symlink on disk so completions agree with Return, and never fall
+    // back lexically into a sibling folder when an intermediate directory under the symlink target is missing.
+    @Test func pathSuggestionsResolveDotDotThroughDirectorySymlinkOnDisk() async throws {
+        try await withTemporaryDirectory(prefix: "browsey-suggest-symlink-dotdot") { root in
+            let files = FileManager.default
+            let work = root.path + "/work"
+            let archiveSubdir = root.path + "/archive/2025"
+            try files.createDirectory(atPath: work, withIntermediateDirectories: true)
+            try files.createDirectory(atPath: archiveSubdir, withIntermediateDirectories: true)
+            try files.createDirectory(atPath: work + "/Missing", withIntermediateDirectories: true)
+            files.createFile(atPath: work + "/report.txt", contents: Data("work".utf8))
+            files.createFile(atPath: work + "/Missing/reply.txt", contents: Data("work-missing".utf8))
+            files.createFile(atPath: root.path + "/archive/report.txt", contents: Data("archive".utf8))
+            try files.createSymbolicLink(atPath: work + "/current", withDestinationPath: archiveSubdir)
+
+            let realArchive = try NativeFileSystem().realpath(root.path + "/archive")
+            let partial = try await DirectoryService().pathSuggestions(
+                inputPath: work + "/current/../rep", includeFiles: true)
+            #expect(partial.basePath == realArchive)
+            #expect(partial.suggestions.map(\.path) == [realArchive + "/report.txt"])
+
+            let missingIntermediate = try await DirectoryService().pathSuggestions(
+                inputPath: work + "/current/../Missing/rep", includeFiles: true)
+            #expect(missingIntermediate.basePath == realArchive)
+            #expect(missingIntermediate.suggestions.isEmpty)
+        }
+    }
+
     @Test func returnsAllImmediateChildDirectoriesForAnExistingTrailingSlashPath() async throws {
         let fake = suggestionFileSystem(["/Users/demo": ["Applications", "Desktop", "Pictures"]])
         let response = try await service(fake).pathSuggestions(inputPath: "/Users/demo/")
@@ -526,6 +555,55 @@ struct ExplorerServiceTests {
             response.suggestions.map(\.path) == [
                 "/Users/demo/Applications", "/Users/demo/Desktop", "/Users/demo/Pictures",
             ])
+    }
+
+    // When realpath fails on a dot-bearing path after stat succeeds, listings and suggestions never fall back to
+    // collapsing ".." lexically into a sibling folder.
+    @Test func failedRealpathOnDotBearingPathNeverRedirectsToLexicalSibling() async throws {
+        let fake = FakeFileSystem()
+        let readPaths = OSAllocatedUnfairLock(initialState: [String]())
+        fake.statHandler = { path in
+            if path == "/work/current/../Inbox" || path == "/work/Inbox" || path == "/work/current/.."
+                || path == "/work/current" || path == "/archive/2025" || path == "/work"
+            {
+                return fakeStats(directory: true, file: false, size: 0)
+            }
+            throw FakeError()
+        }
+        fake.realpathHandler = { path in
+            if path == "/work/current/../Inbox" || path == "/work/current/.." {
+                throw FakeError()
+            }
+            if path == "/work/current" { return "/archive/2025" }
+            return path
+        }
+        fake.directory = { path in
+            readPaths.withLock { $0.append(path) }
+            return [fakeDirent("wrong.txt", file: true)]
+        }
+
+        await #expect(throws: FakeError.self) {
+            _ = try await service(fake).snapshot(path: "/work/current/../Inbox")
+        }
+        #expect(readPaths.withLock { $0 }.isEmpty)
+
+        let suggestions = try await service(fake).pathSuggestions(inputPath: "/work/current/..")
+        #expect(suggestions.basePath == "/archive/2025")
+        let trailing = try await service(fake).pathSuggestions(inputPath: "/work/current/../")
+        #expect(trailing.basePath == "/archive/2025")
+        #expect(!readPaths.withLock { $0 }.contains("/work"))
+
+        // Dot segments in the /Volumes/<vol> slot never match another disk's Trash or route snapshot to the home Trash.
+        let trash = TrashFolders(homePath: "/Users/demo", uid: 501, listMounts: { [] })
+        #expect(!trash.isOnOtherDisk("/Volumes/../.Trashes/501"))
+        #expect(!trash.isTrashesOfDisk("/Volumes/../.Trashes"))
+        #expect(!trash.holds("/Volumes/../.Trashes/501/item"))
+        #expect(!trash.isOnOtherDisk("/Volumes/./.Trashes/501"))
+        let trashService = DirectoryService(
+            fileSystem: fake, cache: ResponseCache(), kinds: KindLabeler(describer: nil), trash: trash)
+        await #expect(throws: FakeError.self) {
+            _ = try await trashService.snapshot(path: "/Volumes/../.Trashes/501")
+        }
     }
 
     @Test func returnsAnExactDirectorySuggestionWhenTheFullPathExistsWithoutATrailingSlash() async throws {

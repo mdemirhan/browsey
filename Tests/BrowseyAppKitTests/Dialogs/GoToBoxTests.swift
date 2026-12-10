@@ -993,5 +993,38 @@ extension ExplorerWindowlessTests {
             box.onClose()
             await close(harness)
         }
+
+        // Go To completions and Return both resolve ".." after a directory symlink on disk, and a missing path after
+        // a symlink reports an error instead of silently opening an existing lexical sibling folder.
+        @Test func goToCompletionsAndFailedSubmissionResolveSymlinkDotDotOnDisk() async throws {
+            let (harness, tab, timers) = try await open()
+            let root = path(harness, "Alpha")
+            let work = root + "/work"
+            let archiveSubdir = root + "/archive/2025"
+            let lexicalMissing = work + "/Missing"
+            try FileManager.default.createDirectory(atPath: work, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(atPath: archiveSubdir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(atPath: lexicalMissing, withIntermediateDirectories: true)
+            FileManager.default.createFile(atPath: work + "/report.txt", contents: Data("work".utf8))
+            let archiveReport = root + "/archive/report.txt"
+            FileManager.default.createFile(atPath: archiveReport, contents: Data("archive".utf8))
+            try FileManager.default.createSymbolicLink(atPath: work + "/current", withDestinationPath: archiveSubdir)
+
+            // Completion suggests archive/report.txt (not work/report.txt).
+            let box1 = try openBox(tab)
+            DialogKeys.type(work + "/current/../rep", into: box1)
+            timers.advance(0.35)
+            #expect(await waitUntil { box1.state.rows.map(\.path) == [archiveReport] })
+            box1.onClose()
+
+            // A missing folder under archive must fail rather than opening work/Missing.
+            let box2 = try openBox(tab)
+            DialogKeys.type(work + "/current/../Missing", into: box2)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { !box2.state.submitting && box2.state.error != nil })
+            #expect(!samePath(tab.folderPath, lexicalMissing))
+            box2.onClose()
+            await close(harness)
+        }
     }
 }

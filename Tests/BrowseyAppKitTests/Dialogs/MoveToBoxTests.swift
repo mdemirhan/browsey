@@ -330,5 +330,97 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { window.tab.goToBox == nil })
             await close(window)
         }
+
+        // Unresolved ".." after a directory symlink never collapses lexically into an existing sibling tree.
+        @Test func moveToRejectsUnresolvedDotDotThroughSymlinkWhenSiblingExists() async throws {
+            let window = try await open()
+            let work = window.folder.appendingPathComponent("work")
+            let archiveSubdir = window.folder.appendingPathComponent("archive/2025")
+            let archiveInbox = window.folder.appendingPathComponent("archive/Inbox")
+            let siblingExports = window.folder.appendingPathComponent("work/Exports/Final")
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: archiveSubdir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: archiveInbox, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: siblingExports, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(
+                atPath: work.appendingPathComponent("current").path, withDestinationPath: archiveSubdir.path)
+
+            let box = try openMove(window, ["note.txt"])
+            // Missing intermediate folder under archive, existing sibling tree under work: must refuse, not redirect.
+            submit(box, "\(work.path)/current/../Exports/Final", in: window)
+            #expect(await waitUntil { !box.state.submitting && box.state.error != nil })
+            #expect(window.exists("note.txt"))
+            #expect(!window.exists("work/Exports/Final/note.txt"))
+
+            // ".." after a missing intermediate directory must also be refused instead of collapsing into archive/Inbox.
+            submit(box, "\(work.path)/current/../Missing/../Inbox", in: window)
+            #expect(await waitUntil { !box.state.submitting && box.state.error != nil })
+            #expect(window.exists("note.txt"))
+            #expect(!window.exists("archive/Inbox/note.txt"))
+
+            // ".." or "." after a regular file must be rejected rather than resolving the file as parent and
+            // collapsing into the containing folder.
+            let report = window.folder.appendingPathComponent("archive/report.txt")
+            try Data("report".utf8).write(to: report)
+            submit(box, "\(report.path)/..", in: window)
+            #expect(await waitUntil { !box.state.submitting && box.state.error != nil })
+            #expect(window.exists("note.txt"))
+            #expect(!window.exists("archive/note.txt"))
+            submit(box, "\(report.path)/.", in: window)
+            #expect(await waitUntil { !box.state.submitting && box.state.error != nil })
+            #expect(window.exists("note.txt"))
+            // An ELOOP symlink loop must be rejected rather than resetting the symlink limit per prefix component.
+            let loopA = window.folder.appendingPathComponent("loopA")
+            let loopB = window.folder.appendingPathComponent("loopB")
+            try FileManager.default.createSymbolicLink(atPath: loopA.path, withDestinationPath: loopB.path)
+            try FileManager.default.createSymbolicLink(atPath: loopB.path, withDestinationPath: loopA.path)
+            submit(box, loopA.path, in: window)
+            #expect(await waitUntil { !box.state.submitting && box.state.error != nil })
+            #expect(window.exists("note.txt"))
+            box.onClose()
+            await close(window)
+        }
+
+        // Choosing a folder whose name ends in a space via Choose… preserves that exact folder on a second Choose…
+        // press and moves into it rather than a trimmed sibling.
+        @Test func chooseFolderPreservesTrailingSpaceOverTrimmedSibling() async throws {
+            let window = try await open()
+            let plain = window.folder.appendingPathComponent("Exports")
+            let spaced = window.folder.appendingPathComponent("Exports ")
+            try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: spaced, withIntermediateDirectories: true)
+            var pickedFrom: [String?] = []
+            MainWindowController.pickDirectory = { path, _ in
+                pickedFrom.append(path)
+                return pickedFrom.count == 1 ? spaced.path : nil
+            }
+            let box = try openMove(window, ["note.txt"])
+            try #require(box.browseButton).perform()
+            #expect(await waitUntil { box.state.text == spaced.path })
+            // A second Choose… starts at the exact picked folder with its trailing space intact.
+            try #require(box.browseButton).perform()
+            try #require(await waitUntil { pickedFrom.count == 2 })
+            #expect(pickedFrom.dropFirst().first == spaced.path)
+            DialogKeys.press(36, "\r", in: window.tab.window)
+            #expect(await waitUntil { window.exists("Exports /note.txt") })
+            #expect(!window.exists("Exports/note.txt"))
+            #expect(await waitUntil { window.tab.goToBox == nil })
+            await close(window)
+        }
+
+        // Closing the Move To box while destination validation is in flight cancels the move before starting a write.
+        @Test func dismissingMoveToBoxDuringValidationCancelsWrite() async throws {
+            let window = try await open()
+            let dest = window.folder.appendingPathComponent("Alpha")
+            let box = try openMove(window, ["note.txt"])
+            submit(box, dest.path, in: window)
+            // Dismiss immediately before the async validation task reaches start().
+            box.onClose()
+            #expect(window.tab.goToBox == nil)
+            try await Task.sleep(for: .milliseconds(100))
+            #expect(window.exists("note.txt"))
+            #expect(!window.exists("Alpha/note.txt"))
+            await close(window)
+        }
     }
 }

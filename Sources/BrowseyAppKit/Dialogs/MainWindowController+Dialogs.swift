@@ -116,7 +116,10 @@ extension MainWindowController {
                 {
                     return target
                 }
-                return .folder(lexical)
+                let slash = UInt8(ascii: "/")
+                let stripped =
+                    anchored.count > 1 && anchored.utf8.last == slash ? String(anchored.dropLast()) : anchored
+                return .folder(Self.resolveDestinationPath(anchored: stripped, lexical: lexical))
             }
         }
     }
@@ -151,17 +154,12 @@ extension MainWindowController {
         return true
     }
 
-    /// Resolves `anchored` on disk so symlinks before ".." follow the disk rather than collapsing lexically, keeping
-    /// the exact final component when the destination does not exist yet. Falls back to `lexical` if unresolved "." or
-    /// ".." segments remain (neither the path nor its parent exists on disk).
+    /// Resolves `anchored` on disk so symlinks before ".." follow the disk rather than collapsing lexically. Non-existent
+    /// paths keep unresolved "."/".." segments verbatim via `DiskPath.asOnDisk()` so single-leaf creation still works
+    /// while invalid traversals (regular file + "/..", missing intermediate + "/..", ELOOP) are never silently redirected.
     nonisolated static func resolveDestinationPath(anchored: String, lexical: String) -> String {
-        let slash = UInt8(ascii: "/")
-        guard anchored.utf8.first == slash else { return lexical }
-        let onDisk = DiskPath(anchored).asOnDisk().string
-        let hasDotSegments = onDisk.utf8.split(separator: slash, omittingEmptySubsequences: true).contains {
-            $0.elementsEqual(".".utf8) || $0.elementsEqual("..".utf8)
-        }
-        return hasDotSegments ? lexical : onDisk
+        guard anchored.utf8.first == UInt8(ascii: "/") else { return lexical }
+        return DiskPath(anchored).asOnDisk().string
     }
 
     /// Resolves `anchored` on disk when `stat` succeeds; nil when nothing exists there.
@@ -182,7 +180,7 @@ extension MainWindowController {
             let isPackage = ItemNames.isPackageFolder(named: NodePath.basename(item)) {
                 SystemPackages.answer(real)
             }
-            if isPackage {
+            if isPackage, !DiskPath(item).hasDotSegments {
                 let parent = DiskPath(item).parent.string
                 return parent == item ? .folder(real) : .file(folder: parent, item: item)
             }
@@ -190,6 +188,7 @@ extension MainWindowController {
         }
         if explicitFolder { return .folder(anchored) }
         let item = DiskPath(path).itemAsOnDisk().string
+        if DiskPath(item).hasDotSegments { return .folder(path) }
         let parent = DiskPath(item).parent.string
         return parent == item ? .folder(item) : .file(folder: parent, item: item)
     }
@@ -460,13 +459,19 @@ extension MainWindowController {
         }
     }
 
-    /// Choose…: the system's folder picker, starting at the path typed.
-    private func browseFolder(_ window: NSWindow) -> @MainActor (String) async -> String? {
+    /// Choose…: the system's folder picker, starting at the path typed or the exact folder last picked.
+    private func browseFolder(_ window: NSWindow) -> @MainActor (GoToSubmission) async -> String? {
         let current = shownFolderPath
         let home = DiskPath.home.string
-        return { [weak window] path in
-            await Self.pickDirectory(
-                path.isEmpty ? nil : GoToBoxState.folderPath(path, homePath: home, currentPath: current), window)
+        return { [weak window] start in
+            let defaultPath: String?
+            switch start {
+            case .row(let path, _):
+                defaultPath = path.isEmpty ? nil : path
+            case .typed(let text):
+                defaultPath = text.isEmpty ? nil : GoToBoxState.folderPath(text, homePath: home, currentPath: current)
+            }
+            return await Self.pickDirectory(defaultPath, window)
         }
     }
 
@@ -487,6 +492,7 @@ extension MainWindowController {
         let creates = box.state.createsFolder
         let confirmedCreatePath = creates ? box.state.folderToCreate?.path : nil
         let submitted = box.state.text
+        let submittedRevision = box.state.editRevision
         box.setError(nil)
         box.setSubmitting(true)
         Task { @MainActor [weak self, weak box] in
@@ -525,15 +531,20 @@ extension MainWindowController {
                     }
                 }
             }
+            let isStillActive: @MainActor () -> Bool = { [weak self, weak box] in
+                guard let self, let box else { return false }
+                return self.goToBox === box && box.state.editRevision == submittedRevision
+            }
             var recordedFolder = folder
             let outcome = await self.sendToChosenFolder(
                 folder, creates: creates, actions: actions, verb: verb, refusal: refusal, mayStart: mayStart,
+                isStillActive: isStillActive,
                 start: { destination in
                     recordedFolder = destination
                     return await start(destination)
                 },
                 offer: { [weak box] notice, targetPath in
-                    box?.offerToCreate(notice: notice, for: submitted, path: targetPath)
+                    box?.offerToCreate(notice: notice, for: submitted, path: targetPath, revision: submittedRevision)
                 })
             guard let box else { return }
             switch outcome {
@@ -543,7 +554,12 @@ extension MainWindowController {
                 started(outcome)
             case .cancelled:
                 box.setSubmitting(false)
-            case .blocked(let message), .error(let message):
+            case .blocked(let message):
+                box.setSubmitting(false)
+                if box.state.editRevision == submittedRevision {
+                    box.setError(message)
+                }
+            case .error(let message):
                 box.setSubmitting(false)
                 box.setError(message)
             }
@@ -554,9 +570,11 @@ extension MainWindowController {
     private func sendToChosenFolder(
         _ folder: String, creates: Bool, actions: WindowWriteActions, verb: String,
         refusal: @MainActor (String) -> String?, mayStart: @MainActor () async -> Bool,
+        isStillActive: @MainActor () -> Bool,
         start: @MainActor (String) async -> CopyLikeOutcome, offer: @MainActor (String, String) -> Void
     ) async -> CopyLikeOutcome {
         if folder.utf8.first != UInt8(ascii: "/") { return .blocked(message: "Choose a destination folder.") }
+        if DiskPath(folder).hasDotSegments { return .blocked(message: "Destination must be an existing folder.") }
         if actions.session.isWriteLocked { return .blocked(message: WriteDialogs.busyMessage) }
         if let message = refusal(folder) { return .blocked(message: message) }
         // Before a folder is made for them: nothing is made in the Trash.
@@ -564,7 +582,9 @@ extension MainWindowController {
             return .blocked(message: "Items can\u{2019}t be \(verb == "Move" ? "moved" : "extracted") into the Trash.")
         }
         guard let refused = await TabDragDrop.destinationRefusal(folder, services.directoryService) else {
-            return await mayStart() ? await start(folder) : .cancelled
+            guard isStillActive() else { return .cancelled }
+            guard await mayStart(), isStillActive() else { return .cancelled }
+            return await start(folder)
         }
         // A folder that isn't there, in one that is, can be made first.
         let parent = NodePath.dirname(folder)
@@ -582,12 +602,14 @@ extension MainWindowController {
                 folder)
             return .cancelled
         }
-        guard await mayStart() else { return .cancelled }
+        guard isStillActive() else { return .cancelled }
+        guard await mayStart(), isStillActive() else { return .cancelled }
         switch await actions.makeFolder(at: folder) {
         case .made(let made):
+            guard isStillActive() else { return .cancelled }
             return await start(made)
         case .failed(let message):
-            return .error(message: message)
+            return isStillActive() ? .error(message: message) : .cancelled
         case .cancelled:
             return .cancelled
         }

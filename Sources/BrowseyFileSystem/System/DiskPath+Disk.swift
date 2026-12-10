@@ -14,9 +14,16 @@ extension DiskPath {
     /// yet (a name to save under, a folder about to be made), the folder it would be in as the disk spells it, and
     /// the name as given. The path unchanged when that folder can't be found either.
     public func asOnDisk() -> DiskPath {
-        if let real = Self.realPath(string) { return DiskPath(real) }
+        let (real, error) = Self.realPathWithError(string)
+        if let real { return DiskPath(real) }
+        // Only fall back to resolving the parent for an ordinary missing leaf inside an existing directory. Non-ENOENT
+        // failures (ENOTDIR, ELOOP, EACCES) and "."/".." segments must stay verbatim so dot segments never collapse
+        // lexically and symlink traversal limits cannot reset per component.
+        guard error == ENOENT else { return self }
         let name = name
-        guard !name.isEmpty, let folder = Self.realPath(parent.string) else { return self }
+        guard !name.isEmpty, name != ".", name != "..", let folder = Self.realPath(parent.string) else { return self }
+        var info = stat()
+        guard stat(folder, &info) == 0, (info.st_mode & S_IFMT) == S_IFDIR else { return self }
         return DiskPath(folder).appending(name)
     }
 
@@ -27,8 +34,10 @@ extension DiskPath {
     /// the same name (a disk's own folder is named after the disk).
     public func itemAsOnDisk() -> DiskPath {
         let name = name
-        guard !name.isEmpty else { return asOnDisk() }
-        return parent.asOnDisk().appending(name).namedAsOnDisk()
+        guard !name.isEmpty, name != ".", name != ".." else { return asOnDisk() }
+        let resolvedParent = parent.asOnDisk()
+        guard !resolvedParent.hasDotSegments else { return self }
+        return resolvedParent.appending(name).namedAsOnDisk()
     }
 
     /// The path with the item's own name as its folder holds it, the folders above it left as they are spelled: the
@@ -90,8 +99,16 @@ extension DiskPath {
     public static let home = DiskPath(NSHomeDirectory()).asOnDisk()
 
     private static func realPath(_ path: String) -> String? {
-        guard let resolved = realpath(path, nil) else { return nil }
+        realPathWithError(path).0
+    }
+
+    private static func realPathWithError(_ path: String) -> (String?, Int32) {
+        // Verify the full raw path with `stat` before `realpath`: on macOS, `realpath` can strip a trailing "/.." or
+        // "/." off a regular file even though the kernel rejects that path with ENOTDIR.
+        var info = stat()
+        guard stat(path, &info) == 0 else { return (nil, errno) }
+        guard let resolved = realpath(path, nil) else { return (nil, errno) }
         defer { free(resolved) }
-        return String(cString: resolved)
+        return (String(cString: resolved), 0)
     }
 }

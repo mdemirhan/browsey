@@ -135,11 +135,16 @@ enum ExplorerListing {
     /// The folder's real path; it must be a folder.
     static func resolveDirectoryPath(_ path: String, _ fileSystem: any ExplorerFileSystem) throws -> String {
         // Normalize through realpath when possible so folders reached through symbolic links do not fork
-        // history/tree state.
-        let resolved = resolve(path)
-        let stats = try fileSystem.stat(resolved)
-        guard stats.isDirectory else { throw ExplorerError.notADirectory(resolved) }
-        return (try? fileSystem.realpath(resolved)) ?? resolved
+        // history/tree state. Keep raw "."/".." segments on absolute paths so the disk resolves symlinks
+        // before ".." and rejects traversal through a missing folder instead of collapsing lexically.
+        let hasDotSegments = path.utf8.first == UInt8(ascii: "/") && DiskPath(path).hasDotSegments
+        let candidate = hasDotSegments ? path : resolve(path)
+        let stats = try fileSystem.stat(candidate)
+        guard stats.isDirectory else { throw ExplorerError.notADirectory(candidate) }
+        if hasDotSegments {
+            return try fileSystem.realpath(candidate)
+        }
+        return (try? fileSystem.realpath(candidate)) ?? resolve(candidate)
     }
 
     static func tryResolveDirectoryPath(_ path: String, _ fileSystem: any ExplorerFileSystem) -> String? {
@@ -744,28 +749,36 @@ enum ExplorerListing {
         // `/Users/al/Doc` => basePath `/Users/al`, typedName `Doc`
         // `/Users/al/Documents/` => basePath `/Users/al/Documents`, typedName ``
         let trimmed = preserveWhitespace ? inputPath : SearchResults.jsTrimmed(inputPath)
-        let normalizedPath = resolve(trimmed.isEmpty ? "/" : trimmed)
         let slash = UInt8(ascii: "/")
-        // Split on the slash byte so a component starting with a combining mark never glues to the slash before it.
-        let parts = normalizedPath.utf8.split(separator: slash, omittingEmptySubsequences: true)
+        let rawInput = trimmed.isEmpty ? "/" : trimmed
+        let source = rawInput.utf8.first == slash ? rawInput : resolve(rawInput)
+        // Split on the slash byte so a component starting with a combining mark never glues to the slash before it,
+        // and keep "."/".." intact so symlinks before ".." resolve on disk rather than collapsing lexically.
+        let parts = source.utf8.split(separator: slash, omittingEmptySubsequences: true)
             .map { String(decoding: $0, as: UTF8.self) }
 
-        if trimmed.utf8.last == slash, let exact = tryResolveDirectoryPath(normalizedPath, fileSystem) {
-            return (exact, "")
+        if trimmed.utf8.last == slash {
+            let exactCandidate = parts.isEmpty ? "/" : "/" + parts.joined(separator: "/")
+            if let exact = tryResolveDirectoryPath(exactCandidate, fileSystem) {
+                return (exact, "")
+            }
         }
 
         var index = parts.count
         while index >= 0 {
             let candidate = index == 0 ? "/" : "/" + parts[..<index].joined(separator: "/")
             // A folder typed in full (no "/" after it) is matched among the items of the folder holding it, as it is
-            // typed: through a link, the folder holding the link, not the one holding where it leads.
-            if index == parts.count, index > 0 {
+            // typed: through a link, the folder holding the link, not the one holding where it leads. A trailing "."
+            // or ".." resolves on disk so completion agrees with Return across directory symlinks.
+            if index == parts.count, index > 0, parts.last != ".", parts.last != ".." {
                 index -= 1
                 continue
             }
             if let resolved = tryResolveDirectoryPath(candidate, fileSystem) {
                 if index == parts.count {
-                    return (NodePath.dirname(resolve(resolved)), parts.last ?? "")
+                    if resolved == "/" { return ("/", "") }
+                    if DiskPath(resolved).hasDotSegments { return nil }
+                    return (NodePath.dirname(resolved), NodePath.basename(resolved))
                 }
                 return (resolved, parts[index])
             }

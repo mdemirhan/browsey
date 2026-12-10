@@ -10,8 +10,8 @@ struct GoToBoxOptions {
     var title: String?
     var fieldLabel = "Folder name or path"
     var submitLabel = "Open"
-    /// Choose…: the system's folder picker, from a path; nil when there is no such button.
-    var browse: (@MainActor (String) async -> String?)?
+    /// Choose…: the system's folder picker, from an exact folder path or typed text; nil when there is no such button.
+    var browse: (@MainActor (GoToSubmission) async -> String?)?
     /// The folder shown when the box opened: where Choose… starts with no path typed, and what "./" and "../" start
     /// from.
     var currentPath = ""
@@ -25,7 +25,7 @@ struct GoToBoxOptions {
     /// are listed and Return sends the items there.
     static func chooseFolder(
         title: String, submitLabel: String, currentPath: String,
-        browse: @escaping @MainActor (String) async -> String?
+        browse: @escaping @MainActor (GoToSubmission) async -> String?
     ) -> GoToBoxOptions {
         var options = GoToBoxOptions(
             purpose: .chooseFolder, title: title, fieldLabel: "Destination folder", submitLabel: submitLabel,
@@ -38,14 +38,14 @@ struct GoToBoxOptions {
     }
 
     static func moveTo(
-        _ paths: [String], currentPath: String, browse: @escaping @MainActor (String) async -> String?
+        _ paths: [String], currentPath: String, browse: @escaping @MainActor (GoToSubmission) async -> String?
     ) -> GoToBoxOptions {
         chooseFolder(
             title: title("Move", paths, items: "Items"), submitLabel: "Move", currentPath: currentPath, browse: browse)
     }
 
     static func extractTo(
-        _ paths: [String], currentPath: String, browse: @escaping @MainActor (String) async -> String?
+        _ paths: [String], currentPath: String, browse: @escaping @MainActor (GoToSubmission) async -> String?
     ) -> GoToBoxOptions {
         chooseFolder(
             title: title("Extract", paths, items: "Archives"), submitLabel: "Extract", currentPath: currentPath,
@@ -221,8 +221,8 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     }
 
     /// The typed folder doesn't exist: the footer's button makes it first, and `notice` says so under the field.
-    func offerToCreate(notice: String, for submitted: String, path: String = "") {
-        state.offerToCreate(notice: notice, for: submitted, path: path)
+    func offerToCreate(notice: String, for submitted: String, path: String = "", revision: Int? = nil) {
+        state.offerToCreate(notice: notice, for: submitted, path: path, revision: revision)
         render()
     }
 
@@ -393,13 +393,20 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         guard let browse = options.browse, !browsing else { return }
         browsing = true
         render()
-        let start = state.isPathMode && state.hasQuery ? state.trimmedText : options.currentPath
+        let start: GoToSubmission
+        if let exact = state.exactPickedFolderPath {
+            start = .row(path: exact, isDirectory: true)
+        } else if state.isPathMode && state.hasQuery {
+            start = .typed(state.trimmedText)
+        } else {
+            start = .row(path: options.currentPath, isDirectory: true)
+        }
         Task { @MainActor [weak self] in
             let picked = await browse(start)
             guard let self else { return }
             self.browsing = false
             if let picked, !picked.isEmpty {
-                _ = self.state.setText(picked)
+                _ = self.state.setPickedFolder(picked)
                 self.setField(picked)
                 self.requests.setValue(picked, requests: true)
                 self.focusField()
@@ -423,7 +430,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     /// Shows the state: the ✕, the error, the label and hint, the rows or the empty text, and what the buttons allow.
     func render() {
         // The field follows the state when a row is shown in it or let go of; while typing they already agree.
-        if field.stringValue != state.text { setField(state.text) }
+        if DiskPath(field.stringValue) != DiskPath(state.text) { setField(state.text) }
         shell.clearButton.isHidden = !state.showsClear
         let notice = state.createsFolder ? state.folderToCreate?.notice : nil
         errorLabel.stringValue = state.error ?? notice ?? ""

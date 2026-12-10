@@ -27,6 +27,7 @@ public final class PathCompletionRequests {
     public func setOpen(_ open: Bool) {
         timer?.cancel()
         timer = nil
+        requestID += 1
         isOpen = open
         pendingInput = ""
         if open { schedule("") }
@@ -34,8 +35,14 @@ public final class PathCompletionRequests {
 
     /// The field holds `value`; with `requests`, its completions are asked for after the pause.
     public func setValue(_ value: String, requests: Bool) {
+        requestID += 1
         pendingInput = value
-        if requests { schedule(value) }
+        if requests {
+            schedule(value)
+        } else {
+            timer?.cancel()
+            timer = nil
+        }
     }
 
     /// The field holds `value` and its completions are asked for now, without the pause: a box that opens on a path.
@@ -65,7 +72,9 @@ public final class PathCompletionRequests {
         let request = request
         Task { @MainActor [weak self] in
             let answer = await request(input)
-            guard let self, self.isOpen, self.requestID == id, self.pendingInput == input else { return }
+            guard let self, self.isOpen, self.requestID == id, ExactBytes.equal(self.pendingInput, input) else {
+                return
+            }
             self.onAnswer(answer ?? [])
         }
     }
@@ -75,8 +84,9 @@ public final class PathCompletionRequests {
         GoToBoxState.resolve(input, homePath: homePath, currentPath: currentPath)
     }
 
-    /// What is sent for an already-parsed path without re-trimming or re-unquoting.
+    /// What is sent for an already-parsed path without re-trimming, re-unquoting, or lexically collapsing "..", so
+    /// directory symlinks before ".." resolve on disk during completion.
     public static func requestPathExact(_ path: String, homePath: String, currentPath: String = "") -> String {
-        GoToBoxState.resolveExact(path, homePath: homePath, currentPath: currentPath)
+        GoToBoxState.anchorExact(path, homePath: homePath, currentPath: currentPath)
     }
 }

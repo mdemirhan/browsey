@@ -108,9 +108,11 @@ public struct GoToBoxState: Equatable, Sendable {
     public private(set) var folderToCreate: (text: String, path: String, notice: String)?
     /// The pointer's last place over the list: a row is selected only once it really moved.
     public var lastPointer: CGPoint?
-    /// A non-folder completion put into the field by Tab: kept while the field still holds that exact text so Return
-    /// submits the completion's exact path on disk without trimming a literal trailing space.
+    /// A completion or picker path put into the field: kept while the field still holds that exact byte spelling so
+    /// Return submits the exact path on disk without trimming a literal trailing space.
     private var completedRow: (text: String, path: String, isDirectory: Bool)?
+    /// Incremented whenever `text` changes so delayed async create offers from an earlier edit are discarded.
+    public private(set) var editRevision = 0
 
     public init(
         places: [Place], subfolders: [GoToCompletion] = [], purpose: GoToPurpose = .goTo, canForgetPlaces: Bool = true,
@@ -146,6 +148,13 @@ public struct GoToBoxState: Equatable, Sendable {
     /// The text without white space at either end, as the box submits it.
     public static func trim(_ text: String) -> String { JSString.trimmed(text) }
     public var hasQuery: Bool { !JSString.trimmed(listText).isEmpty }
+    /// Exact disk path held from Choose… or a folder completion row while the field still holds that exact spelling.
+    public var exactPickedFolderPath: String? {
+        guard let completed = completedRow, completed.isDirectory, ExactBytes.equal(completed.text, text) else {
+            return nil
+        }
+        return completed.path
+    }
     public var selectedRow: GoToRow? { rows.indices.contains(selectedIndex) ? rows[selectedIndex] : nil }
 
     /// What Open (or Move, or Extract) submits: the chosen row with its exact disk path and folder intent, an unedited
@@ -212,6 +221,7 @@ public struct GoToBoxState: Equatable, Sendable {
     /// What is typed changed (`setValue`): the completions go at once, and so does an error about the text before; a
     /// path asks for new ones.
     public mutating func setText(_ value: String) -> GoToEffect {
+        editRevision += 1
         text = value
         listText = value
         isShowingRow = false
@@ -223,8 +233,17 @@ public struct GoToBoxState: Equatable, Sendable {
         return Places.isPathQuery(value) ? .requestCompletions(value) : .none
     }
 
+    /// Sets a folder returned by the system folder picker, keeping its exact disk spelling (including any trailing
+    /// space) until the field is edited.
+    public mutating func setPickedFolder(_ path: String) -> GoToEffect {
+        let effect = setText(path)
+        completedRow = (text: path, path: path, isDirectory: true)
+        return effect
+    }
+
     /// The ✕: the field empties and the completions go, and nothing is asked.
     public mutating func clear() {
+        editRevision += 1
         text = ""
         listText = ""
         isShowingRow = false
@@ -265,16 +284,23 @@ public struct GoToBoxState: Equatable, Sendable {
         }
     }
 
-    /// The folder typed as `submitted` doesn't exist: the next submit of the same text makes it first, and `notice`
-    /// says so. The disk may answer after the field has changed: the offer is for what was submitted, not for what
-    /// the field holds by then, which was never looked for.
-    public mutating func offerToCreate(notice: String, for submitted: String, path: String = "") {
+    /// The folder typed as `submitted` doesn't exist: the next submit of the same exact byte spelling makes it first,
+    /// and `notice` says so. The disk may answer after the field has changed: an offer from an earlier `revision` or
+    /// for different bytes is ignored.
+    public mutating func offerToCreate(
+        notice: String, for submitted: String, path: String = "", revision: Int? = nil
+    ) {
+        if let revision, revision != editRevision { return }
+        guard DiskPath(submitted) == DiskPath(text) else { return }
         folderToCreate = (submitted, path, notice)
-        if submitted == text { error = nil }
+        error = nil
     }
 
-    /// Whether the next submit makes the typed folder first.
-    public var createsFolder: Bool { folderToCreate?.text == text }
+    /// Whether the next submit makes the typed folder first, matched byte for byte against the offered text.
+    public var createsFolder: Bool {
+        guard let offer = folderToCreate else { return false }
+        return DiskPath(offer.text) == DiskPath(text)
+    }
 
     private mutating func rebuild(reselect: Bool) {
         let before = rows.count
@@ -327,8 +353,12 @@ public struct GoToBoxState: Equatable, Sendable {
 
     /// The field shows row `index`'s path; the list stays as typed.
     private mutating func showRow(_ index: Int) {
+        let nextText = fieldPath(for: rows[index])
+        if !(isShowingRow && selectedIndex == index && ExactBytes.equal(text, nextText)) {
+            editRevision += 1
+        }
         selectedIndex = index
-        text = fieldPath(for: rows[index])
+        text = nextText
         isShowingRow = true
         folderToCreate = nil
     }
@@ -336,6 +366,7 @@ public struct GoToBoxState: Equatable, Sendable {
     /// The field shows what was typed again, and the selection is what the typing chose.
     private mutating func letGoOfRow() {
         guard isShowingRow else { return }
+        editRevision += 1
         text = listText
         isShowingRow = false
         selectedIndex = defaultSelection

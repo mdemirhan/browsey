@@ -113,6 +113,17 @@ import Testing
         #expect(answer.items.count == 10_000)
         #expect(folders.count == 1)
         #expect(names.count == 0)
+
+        // An incoming path whose parent keeps unresolved ".." after respelling is skipped rather than lexically joined
+        // into an existing sibling file.
+        let unresolved = DragPasteboard.draggedIn(
+            DragPasteboardContents(changeCount: 2, paths: ["/work/broken/../report.txt", "/work/ok.txt"]),
+            lstat: { path in
+                path == "/work/report.txt" || path == "/work/ok.txt"
+                    ? DragPasteboard.Stat(isDirectory: false, isSymbolicLink: false) : nil
+            },
+            respelling: DragPasteboard.Respelling(folder: { $0 }, name: { $0 }))
+        #expect(unresolved.items.map(\.path) == ["/work/ok.txt"])
     }
 
     @Test func anAppIsOneKeyHoweverItsURLWasMade() throws {

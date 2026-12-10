@@ -341,6 +341,45 @@ struct GoToBoxStateTests {
         #expect(!state.createsFolder)
         _ = state.setText("~/Newer")
         #expect(!state.createsFolder)
+
+        // A delayed offer from an earlier revision is ignored even if the field was edited to a canonically equivalent
+        // Unicode spelling (NFC vs NFD) while the check was in flight.
+        let nfc = "/share/caf\u{00E9}"
+        let nfd = "/share/cafe\u{0301}"
+        _ = state.setText(nfc)
+        let revBeforeEdit = state.editRevision
+        _ = state.setText(nfd)
+        state.offerToCreate(notice: "Create NFC", for: nfc, path: nfc, revision: revBeforeEdit)
+        #expect(!state.createsFolder)
+        // Even without a revision, byte-for-byte comparison refuses NFC vs NFD mismatch.
+        state.offerToCreate(notice: "Create NFC", for: nfc, path: nfc)
+        #expect(!state.createsFolder)
+        // Even if the field is edited away and back to the exact same bytes (A -> B -> A), an offer from the earlier
+        // revision is still rejected by the revision guard.
+        let revA = state.editRevision
+        _ = state.setText("/share/other")
+        _ = state.setText(nfd)
+        state.offerToCreate(notice: "Stale A", for: nfd, path: nfd, revision: revA)
+        #expect(!state.createsFolder)
+        // Exact same bytes and revision accept the offer.
+        state.offerToCreate(notice: "Create NFD", for: nfd, path: nfd, revision: state.editRevision)
+        #expect(state.createsFolder)
+
+        // Pressing Down when already clamped to the last shown row is a no-op and leaves editRevision intact.
+        var listState = GoToBoxState(places: Self.places, purpose: .chooseFolder, homePath: Self.home)
+        for _ in 0..<listState.rows.count { listState.moveSelection(1) }
+        let revAtLastRow = listState.editRevision
+        listState.moveSelection(1)
+        #expect(listState.editRevision == revAtLastRow)
+    }
+
+    // A folder chosen from the system picker preserves trailing spaces until the field is edited.
+    @Test func pickedFolderPreservesTrailingSpaceUntilEdited() {
+        var state = GoToBoxState(places: [], purpose: .chooseFolder, homePath: Self.home)
+        _ = state.setPickedFolder("/tmp/Exports ")
+        #expect(state.submission == .row(path: "/tmp/Exports ", isDirectory: true))
+        _ = state.setText("/tmp/Exports ")
+        #expect(state.submission == .typed("/tmp/Exports"))
     }
 
     // ⌘⌫ on a row further down leaves the row that takes its place selected: pressed again, it forgets the next one.
@@ -588,6 +627,46 @@ struct PathCompletionRequestsTests {
         #expect(await settle { asked.count == 3 })
         await drainMainQueue()
         #expect(heard.count == 1)
+
+        // Editing to a byte-distinct NFC/NFD spelling before the next debounce fires drops any in-flight answer for the
+        // old spelling instead of letting canonical string equality deliver the wrong directory's completions.
+        let nfc = "/share/caf\u{00E9}/"
+        let nfd = "/share/cafe\u{0301}/"
+        var releaseFirst: CheckedContinuation<Void, Never>?
+        let requests2 = PathCompletionRequests(timers: timers) { input in
+            await withCheckedContinuation { cont in
+                if ExactBytes.equal(input, nfc) {
+                    releaseFirst = cont
+                } else {
+                    cont.resume()
+                }
+            }
+            return [GoToCompletion(path: input + "item", name: "item")]
+        }
+        var heard2: [[GoToCompletion]] = []
+        requests2.onAnswer = { heard2.append($0) }
+        requests2.setOpen(true)
+        requests2.setValue(nfc, requests: true)
+        timers.advance(0.35)
+        #expect(await settle { releaseFirst != nil })
+        // User edits to NFD before the debounce fires for NFD; the in-flight NFC answer now arrives.
+        requests2.setValue(nfd, requests: true)
+        releaseFirst?.resume()
+        await drainMainQueue()
+        #expect(heard2.isEmpty)
+        // Once NFD's debounce fires, NFD's own completions are delivered.
+        timers.advance(0.35)
+        #expect(await settle { heard2.count == 1 })
+        #expect(heard2.first?.first.map { ExactBytes.equal($0.path, nfd + "item") } == true)
+
+        // Switching to a non-requesting edit before the debounce fires cancels the pending timer.
+        requests2.setValue("/pending", requests: true)
+        #expect(requests2.isScheduled)
+        requests2.setValue("", requests: false)
+        #expect(!requests2.isScheduled)
+        timers.advance(1)
+        await drainMainQueue()
+        #expect(heard2.count == 1)
     }
 
     // The request is trimmed with ~ expanded; a failed one is no completions.

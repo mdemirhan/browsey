@@ -88,6 +88,13 @@ extension DiskPath {
     /// The path of `name` in this folder, joined as `NodePath.join` joins.
     public func appending(_ name: String) -> DiskPath { DiskPath(NodePath.join(string, name)) }
 
+    /// Whether the path still contains any "." or ".." component.
+    public var hasDotSegments: Bool {
+        string.utf8.split(separator: UInt8(ascii: "/"), omittingEmptySubsequences: true).contains {
+            $0.elementsEqual(".".utf8) || $0.elementsEqual("..".utf8)
+        }
+    }
+
     /// Whether the path is somewhere inside `folder`, part by part: "/a/b" is inside "/a" and "/ab" is not. Every
     /// other absolute path is inside "/"; nothing is inside itself or inside "". The folder is spelled as a listing
     /// spells it, with no slash at its end: "/a/b" is not inside "/a/".

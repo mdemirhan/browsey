@@ -117,12 +117,15 @@ public enum DragPasteboard {
             let given = DiskPath(path)
             let name = given.name
             var item = given
-            if !name.isEmpty {
+            if !name.isEmpty, name != ".", name != ".." {
                 let parent = given.parent
                 let folder = folders[parent] ?? respelling.folder(parent)
                 folders[parent] = folder
+                guard !folder.hasDotSegments else { continue }
                 item = folder.appending(name)
                 if name.utf8.contains(where: { $0 >= 0x80 }) { item = respelling.name(item) }
+            } else if given.hasDotSegments {
+                continue
             }
             if seen.insert(item).inserted { respelled.append(item.string) }
         }
