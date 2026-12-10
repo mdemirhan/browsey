@@ -24,7 +24,8 @@ struct OnScreenNamesGUITests {
     }
 
     @Test func compactListNamesAreDrawnOnlyByThemselves() async throws {
-        try await checkNames(.viewAsList, size: { $0.compactListWidthChanged(160, save: false) }, scroll: 6_000)
+        try await checkNames(
+            .viewAsList, size: { $0.compactListWidthChanged(160, save: false) }, scroll: 6_000, filter: "1")
     }
 
     // AppKit places the Icons view's items a hair off the whole points their layout gives (a tenth of a pixel, in
@@ -44,7 +45,7 @@ struct OnScreenNamesGUITests {
     /// into a picture its size exactly.
     private func checkNames(
         _ view: AppCommand, size: (ContentPaneController) -> Void, scroll distance: Double,
-        layersOnWholePixels: Bool = true
+        layersOnWholePixels: Bool = true, filter: String? = nil
     ) async throws {
         let folder = try TemporaryDirectory.shallow(prefix: "browsey-onscreen-names")
         defer { folder.remove() }
@@ -109,13 +110,30 @@ struct OnScreenNamesGUITests {
         }
         #expect(stretched.isEmpty, "\(stretched.count) of \(names.count) have no picture of their size in whole pixels")
         let root = try #require(window.contentView?.superview?.layer ?? window.contentView?.layer)
-        let between = names.filter { name in
-            guard layersOnWholePixels else { return false }
-            guard let layer = name.layer else { return true }
-            let place = layer.convert(layer.bounds, to: root)
-            return [place.minX, place.minY].map { $0 * scale }.contains { abs($0 - $0.rounded()) > 0.001 }
+        let between = { (names: [PictureLabel]) in
+            names.filter { name in
+                guard layersOnWholePixels else { return false }
+                guard let layer = name.layer else { return true }
+                let place = layer.convert(layer.bounds, to: root)
+                return [place.minX, place.minY].map { $0 * scale }.contains { abs($0 - $0.rounded()) > 0.001 }
+            }
         }
-        #expect(between.isEmpty, "\(between.count) of \(names.count) have their layer between pixels")
+        let off = between(names)
+        #expect(off.isEmpty, "\(off.count) of \(names.count) have their layer between pixels")
+
+        // Typed to filter: the filter bar opens over the view, which is made again for what is left, on whole pixels.
+        guard let filter else { return }
+        tab.content.setFilter(filter)
+        let filtered = await waitUntil { tab.content.entries.count < count && !tab.content.entries.isEmpty }
+        try #require(filtered, "the filter didn't narrow the folder")
+        window.displayIfNeeded()
+        try? await Task.sleep(for: .milliseconds(300))
+        let left = ExplorerTestViews.all(PictureLabel.self, in: window.contentView).filter {
+            !$0.isHiddenOrHasHiddenAncestor && $0.bounds.width > 0
+        }
+        #expect(left.count > 10)
+        let offAfter = between(left)
+        #expect(offAfter.isEmpty, "\(offAfter.count) of \(left.count) have their layer between pixels after a filter")
     }
 }
 

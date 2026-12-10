@@ -351,7 +351,10 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         suppressScrollNotifications = true
         readEntries()
         _ = metricsChanged()
-        let resized = syncScrollFrame()
+        // A view not laid out yet (its scroll view has no size) is given its frame by the layout pass: given it here,
+        // before that pass, the Compact List's items were placed a fraction of a point off their places, between
+        // pixels, their names blurred.
+        let resized = scroll.frame.isEmpty ? false : syncScrollFrame()
         readSelection()
         collection.reloadData()
         let size = gridLayout.collectionViewContentSize
