@@ -387,36 +387,34 @@ final class SidebarViewController: NSViewController, SidebarListDelegate {
             }
     }
 
-    /// When set and returning true, passive tree refreshes wait until the active folder view stops scrolling so a
-    /// background folder-tree load does not interrupt a fast scroll with a synchronous sidebar table layout.
+    /// When set and returning true, passive background folder-tree refreshes (`model.isApplyingBranches`) wait until
+    /// the active folder view stops scrolling so a background tree load does not interrupt a fast scroll with a
+    /// synchronous sidebar layout, while user-initiated clicks respond immediately.
     var shouldDeferRefresh: (() -> Bool)?
     private var hasDeferredRefresh = false
-    /// Preserves `model.isApplyingBranches` across a deferred refresh when only background branch updates arrived while
-    /// scrolling, so scroll position stays anchored instead of jumping back to an offscreen selection.
-    private var deferredApplyingBranches = false
 
-    /// Runs a refresh that was deferred while a folder pane was actively scrolling.
+    /// Runs a background branch refresh that was deferred while a folder pane was actively scrolling.
     func flushDeferredRefresh() {
         guard hasDeferredRefresh else { return }
-        refresh()
+        refresh(keeping: nil, animated: false, flushingBranches: true)
     }
 
     /// Draws the sidebar again from the model. `kept`: the tree's row that stays where it is on screen, as far as the
     /// tree can scroll for it, when rows come or go (`tidyTree`); `animated`, the rest slide into place.
     func refresh(keeping asked: TreeItemID? = nil, animated: Bool = false) {
+        refresh(keeping: asked, animated: animated, flushingBranches: false)
+    }
+
+    private func refresh(keeping asked: TreeItemID?, animated: Bool, flushingBranches: Bool) {
         guard isViewLoaded else { return }
-        if asked == nil, !animated, !model.isFiltering, !drawnFiltered, shouldDeferRefresh?() == true {
-            if hasDeferredRefresh {
-                deferredApplyingBranches = deferredApplyingBranches && model.isApplyingBranches
-            } else {
-                hasDeferredRefresh = true
-                deferredApplyingBranches = model.isApplyingBranches
-            }
+        if model.isApplyingBranches, asked == nil, !animated, !model.isFiltering, !drawnFiltered,
+            shouldDeferRefresh?() == true
+        {
+            hasDeferredRefresh = true
             return
         }
-        let applyingBranches = model.isApplyingBranches || (hasDeferredRefresh && deferredApplyingBranches)
+        let applyingBranches = model.isApplyingBranches || flushingBranches
         hasDeferredRefresh = false
-        deferredApplyingBranches = false
         // The filter ending, however it ends, keeps the folder on screen's row where it was drawn among the rows
         // filtered, as far as the tree can scroll for it: the whole tree comes back around it.
         let filterEnded = drawnFiltered && !model.isFiltering

@@ -47,7 +47,7 @@ final class SidebarListItem: NSObject {
 /// The rows of a list in one column, drawn by hand: a flat outline, with the depth of a row in its own padding.
 final class SidebarOutlineView: NSOutlineView, @MainActor NSViewContentSelectionInfo {
     weak var list: SidebarListView?
-    private var pressedRow: Int?
+    private var pressedItemID: TreeItemID?
     private var dragStart: NSPoint?
     private var pendingSelectionMenu: NSMenu?
     /// Scrolls under a drag held at an edge: the drops here don't go through the outline's own drag handling.
@@ -97,45 +97,51 @@ final class SidebarOutlineView: NSOutlineView, @MainActor NSViewContentSelection
 
     override func mouseDown(with event: NSEvent) {
         guard let list else { return }
-        window?.makeFirstResponder(self)
+        // Resolve the hit row before `makeFirstResponder(self)` so focus changes cannot flush a deferred branch
+        // insertion and shift rows under the pointer before the clicked item is anchored.
         let point = convert(event.locationInWindow, from: nil)
         let index = row(at: point)
         // Control-click opens the context menu and changes nothing else.
         if event.modifierFlags.contains(.control) {
+            window?.makeFirstResponder(self)
             rightMouseDown(with: event)
             return
         }
-        pressedRow = nil
+        pressedItemID = nil
         guard index >= 0, let listRow = list.row(at: index) else {
+            window?.makeFirstResponder(self)
             if !list.isInScrollbar(event) { list.delegate?.sidebarList(list, pressEmptySpaceIn: list.subview) }
             return
         }
         switch listRow {
         case .spacer:
+            window?.makeFirstResponder(self)
             if !list.isInScrollbar(event) { list.delegate?.sidebarList(list, pressEmptySpaceIn: list.subview) }
         case .item(let state):
-            pressedRow = index
+            pressedItemID = state.item.id
             dragStart = point
             list.delegate?.sidebarList(list, pointerDown: state, event: event)
+            window?.makeFirstResponder(self)
         }
     }
 
     override func mouseDragged(with event: NSEvent) {
-        guard let list, let index = pressedRow, let start = dragStart, case .item(let state)? = list.row(at: index)
+        guard let list, let pressedID = pressedItemID, let start = dragStart, let state = list.rowState(for: pressedID)
         else { return }
         let point = convert(event.locationInWindow, from: nil)
         guard hypot(point.x - start.x, point.y - start.y) > 4, let path = state.item.path,
             state.item.kind == .favorite, list.reordersFavorites
         else { return }
-        pressedRow = nil
+        pressedItemID = nil
         list.beginFavoriteDrag(path: path, state: state, event: event, in: self)
     }
 
     override func mouseUp(with event: NSEvent) {
-        guard let list, let index = pressedRow else { return }
-        pressedRow = nil
+        guard let list, let pressedID = pressedItemID else { return }
+        pressedItemID = nil
         let point = convert(event.locationInWindow, from: nil)
-        guard row(at: point) == index, case .item(let state)? = list.row(at: index) else {
+        let hit = row(at: point)
+        guard hit >= 0, case .item(let state)? = list.row(at: hit), state.item.id == pressedID else {
             list.delegate?.sidebarListPressCancelled(list)
             return
         }
@@ -252,6 +258,12 @@ final class SidebarListView: NSView, NSOutlineViewDataSource, NSOutlineViewDeleg
     /// Where a dragged favorite will land. It sits on the gap between two rows, so it belongs to the list: a row clips
     /// what it holds to its own bounds.
     private let dropLine = SidebarPlainView()
+    /// The row state currently shown for `id`, or nil if that item is no longer listed.
+    func rowState(for id: TreeItemID) -> SidebarRowState? {
+        guard let index = indexByItem[id], case .item(let state)? = row(at: index) else { return nil }
+        return state
+    }
+
     /// Where the list's content is scrolled to, from its top.
     var scrollTop: Double {
         get { Double(scroll.contentView.bounds.origin.y) }

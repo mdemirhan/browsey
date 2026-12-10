@@ -207,8 +207,17 @@ final class DetailsBarView: NSView, NSViewToolTipOwner {
     /// Marks the row a drag would drop into.
     private let dropMarker = RowMarkerView(id: "list.row.dropTarget")
     private var dropState: DropTargetState?
-    private var toolTipTag: NSView.ToolTipTag?
-    private var toolTipBounds = NSRect.zero
+    private var columnToolTipTags: [NSView.ToolTipTag] = []
+    private var columnToolTipRects: [NSRect] = []
+    private var columnToolTipRegions: [(column: DetailColumn, rect: NSRect)] = []
+    private var nameToolTipTags: [NSView.ToolTipTag] = []
+    private var nameToolTipRects: [NSRect] = []
+    private var tagDotsToolTipRect = NSRect.zero
+
+    /// Registered tooltip regions for tests verifying per-cell disjoint areas and scroll recycling stability.
+    var registeredToolTipRects: [NSRect] { nameToolTipRects + columnToolTipRects }
+    var registeredColumnToolTipTags: [NSView.ToolTipTag] { columnToolTipTags }
+    var registeredNameToolTipTags: [NSView.ToolTipTag] { nameToolTipTags }
 
     var nameLabel: NameLabel { nameCell.label }
 
@@ -461,62 +470,110 @@ final class DetailsBarView: NSView, NSViewToolTipOwner {
         sizeCell.isHidden = true
         let scale = PictureLabel.scale(of: self)
         placedScale = scale
+        var nextColumnRegions: [(column: DetailColumn, rect: NSRect)] = []
+        var nextColumnRects: [NSRect] = []
+        var nextNameRects: [NSRect] = []
+        var nextDotsRect = NSRect.zero
+        let rowHeight = bounds.height
         var x = layout.rowPaddingInline
         for column in columnSet.columns {
             let width = columnSet.width(column)
             switch column {
             case .name:
                 let icon = layout.iconSize
-                nameCell.frame = NSRect(x: x, y: (bounds.height - icon) / 2, width: width, height: icon)
+                nameCell.frame = NSRect(x: x, y: (rowHeight - icon) / 2, width: width, height: icon)
                 nameCell.layout(metrics: layout)
+                if rowHeight > 0 {
+                    let nameEnd = min(bounds.maxX, x + width)
+                    let nameSlice = NSRect(x: 0, y: 0, width: max(0, nameEnd), height: rowHeight)
+                    if !nameCell.tagDots.isHidden {
+                        let converted = nameCell.convert(nameCell.tagDots.frame, to: self)
+                        let dotsMinX = max(nameSlice.minX, converted.minX)
+                        let dotsMaxX = min(nameSlice.maxX, converted.maxX)
+                        if dotsMaxX > dotsMinX {
+                            nextDotsRect = NSRect(x: dotsMinX, y: 0, width: dotsMaxX - dotsMinX, height: rowHeight)
+                            if dotsMinX > nameSlice.minX {
+                                nextNameRects.append(
+                                    NSRect(x: nameSlice.minX, y: 0, width: dotsMinX - nameSlice.minX, height: rowHeight)
+                                )
+                            }
+                            nextNameRects.append(nextDotsRect)
+                            if nameSlice.maxX > dotsMaxX {
+                                nextNameRects.append(
+                                    NSRect(x: dotsMaxX, y: 0, width: nameSlice.maxX - dotsMaxX, height: rowHeight))
+                            }
+                        } else if !nameSlice.isEmpty {
+                            nextNameRects.append(nameSlice)
+                        }
+                    } else if !nameSlice.isEmpty {
+                        nextNameRects.append(nameSlice)
+                    }
+                }
             case .size:
                 sizeCell.isHidden = false
-                sizeCell.frame = NSRect(x: x, y: 0, width: width, height: bounds.height)
+                sizeCell.frame = NSRect(x: x, y: 0, width: width, height: rowHeight)
                 // Right-aligned from a right edge on a whole pixel, so the sizes of every row end in one line.
                 let right = (width * scale).rounded(.down) / scale
                 let textWidth = min(right, (sizeCell.label.textWidth * scale).rounded(.up) / scale)
                 sizeCell.label.frame = RowTextLabel.lineFrame(
-                    x: right - textWidth, width: textWidth, height: bounds.height,
+                    x: right - textWidth, width: textWidth, height: rowHeight,
                     lineHeight: sizeCell.label.lineHeight, scale: scale)
                 if let span = SizeBars.span(fraction: sizeBarFraction, cellWidth: width, layout: layout) {
                     sizeCell.bar.isHidden = false
                     sizeCell.bar.frame = NSRect(
                         x: span.x, y: layout.sizeBarInsetVertical, width: span.width,
-                        height: max(0, bounds.height - 2 * layout.sizeBarInsetVertical))
+                        height: max(0, rowHeight - 2 * layout.sizeBarInsetVertical))
                 } else {
                     sizeCell.bar.isHidden = true
+                }
+                let cellRect = NSRect(x: x, y: 0, width: width, height: rowHeight).intersection(bounds)
+                if !cellRect.isEmpty {
+                    nextColumnRegions.append((column: column, rect: cellRect))
+                    nextColumnRects.append(cellRect)
                 }
             default:
                 let label = label(for: column)
                 label.isHidden = false
                 label.frame = RowTextLabel.lineFrame(
-                    x: x, width: width, height: bounds.height, lineHeight: label.lineHeight, scale: scale)
+                    x: x, width: width, height: rowHeight, lineHeight: label.lineHeight, scale: scale)
+                let cellRect = NSRect(x: x, y: 0, width: width, height: rowHeight).intersection(bounds)
+                if !cellRect.isEmpty {
+                    nextColumnRegions.append((column: column, rect: cellRect))
+                    nextColumnRects.append(cellRect)
+                }
             }
             x += width + layout.columnGap
         }
-        if bounds != toolTipBounds {
-            if let toolTipTag {
-                removeToolTip(toolTipTag)
-                self.toolTipTag = nil
-            }
-            toolTipBounds = bounds
-            if !bounds.isEmpty {
-                toolTipTag = addToolTip(bounds, owner: self, userData: nil)
-            }
+        let trailingStart = max(0, x - layout.columnGap)
+        if rowHeight > 0, trailingStart < bounds.maxX {
+            nextColumnRects.append(
+                NSRect(x: trailingStart, y: 0, width: bounds.maxX - trailingStart, height: rowHeight))
+        }
+        tagDotsToolTipRect = nextDotsRect
+        columnToolTipRegions = nextColumnRegions
+        if nextColumnRects != columnToolTipRects {
+            for tag in columnToolTipTags { removeToolTip(tag) }
+            columnToolTipTags = nextColumnRects.map { addToolTip($0, owner: self, userData: nil) }
+            columnToolTipRects = nextColumnRects
+        }
+        if nextNameRects != nameToolTipRects {
+            for tag in nameToolTipTags { removeToolTip(tag) }
+            nameToolTipTags = nextNameRects.map { addToolTip($0, owner: self, userData: nil) }
+            nameToolTipRects = nextNameRects
         }
     }
 
-    /// Computes the row or cell tooltip lazily when the pointer hovers over `point`, avoiding per-cell tooltip
-    /// tracking areas and verbose date/permission formatting during scrolling.
+    /// Computes the row or cell tooltip lazily when the pointer hovers over `point`, avoiding eager date and
+    /// permission tooltip formatting during scrolling while keeping per-cell regions distinct for AppKit.
     func toolTip(at point: NSPoint) -> String {
         guard let entry, let host else { return "" }
-        if !nameCell.tagDots.isHidden, nameCell.convert(nameCell.tagDots.frame, to: self).contains(point),
+        if !tagDotsToolTipRect.isEmpty, tagDotsToolTipRect.contains(point),
             let tip = ListCellText.tags(host.tags(for: entry)).tooltip
         {
             return tip
         }
-        for (column, label) in labels where !label.isHidden && label.frame.contains(point) {
-            switch column {
+        for region in columnToolTipRegions where region.rect.contains(point) {
+            switch region.column {
             case .folder:
                 return NodePath.dirname(entry.path)
             case .tags:

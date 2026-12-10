@@ -829,14 +829,15 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             // Cut looks taken out already, as in the other views.
             let mark = clipboardMark(item.path)
             let fraction = mark == .cut ? CGFloat(ClipboardLayout.Mark.cutIconAlpha) : 1
-            let drawable: NSImage =
-                if previews[item.path] == nil,
-                    let cg = IconPictures.rasterizeSync(picture, side: 128, appearance: effectiveAppearance)
-                {
-                    NSImage(cgImage: cg, size: drawn.size)
-                } else {
-                    picture
+            var drawable = picture
+            if previews[item.path] == nil {
+                let scale = window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2
+                let side = IconPictureView.quantizedPixelSide(
+                    Int(ceil(max(drawn.width, drawn.height) * scale)))
+                if let cg = IconPictures.rasterizeSync(picture, side: side, appearance: effectiveAppearance) {
+                    drawable = NSImage(cgImage: cg, size: drawn.size)
                 }
+            }
             drawable.draw(
                 in: drawn, from: .zero, operation: .sourceOver, fraction: fraction, respectFlipped: true, hints: nil)
             if index == current {

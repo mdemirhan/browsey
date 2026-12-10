@@ -27,6 +27,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   - **Kind is what the system calls an item; Category is the app's own broad group**.
     Kind, wherever it is (the column, Sort By, Group By, `kind:` in a search, the Info panel), is the system's word for the item, the one Finder's Kind column shows ("JPEG image", "Swift Source", "Folder"), asked once for each extension (`FileKind`, through `KindLabeler`);
     the words the app gives itself (Folder, Symbolic Link, Alias, Application, "MD File" where the system gives none) are in one place (`KindNames`).
+    In the List's Kind column, fixed kinds (folders, links, aliases, apps) and any file extension whose settled system kind is already cached in memory appear on the first frame without waiting for per-file metadata; unseen extensions fill in as their metadata arrives.
     Category is a few broad groups of the app's own (Pictures, Movies, Music, Presentations, PDFs, Documents, Fonts and 3D Models, Spreadsheets, Text, Source Code, Archives, Disk Images, Applications, Folders, Other), from the extension's type where macOS knows one and the app's own lists for the code and text it doesn't know or names otherwise (`.ts` is TypeScript), so it is the same on every Mac (`FileCategory`).
     Category has a column of its own after Kind (hidden until chosen), Sort By, Group By, `category:` in a search and the filter bar's Category;
     Settings → Previews' switches are categories, those it doesn't name going by Everything else;
@@ -115,6 +116,9 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   Turning kinds off makes a folder's previews come in sooner and spares Quick Look work, as measured in [the previews' pipeline](../records/previews-pipeline.md).
 - **The Icons view's previews, and the app's other caches, keep what this Mac's memory allows**.
   The Icons view's previews and the icons drawn for the views are kept in memory in proportion to this Mac's memory, so going back into a folder asks Quick Look for nothing again.
+  In the List, Icons, Compact List and Previews views, file-type icons are fetched and rasterized off the main thread, showing a cached generic folder or document icon briefly on the first encounter of an unseen file type so fast scrolls never wait on system icon IPC; Icons, Previews, the Filmstrip and the Viewer's multi-select tiles quantize cached icon bitmaps to standard pixel sizes (32–1024 px, at least 2× Retina for Viewer tiles).
+  While scrolling in the List or grid views, visible rows' metadata (such as Kind and dates) and Finder tags are requested immediately on the leading edge and then at most every 35 ms as scrolling continues, cancelling stale reads for rows that left the screen and repainting arriving batches right away; passive background folder-tree refreshes in the sidebar wait until scrolling stops, while user clicks in the sidebar apply immediately.
+  In the List, each cell and the tag dots beside a name keep separate tooltip areas whose text (exact date, symbolic permissions, folder path, tag names) is formatted lazily on hover rather than while rows scroll in.
   That a file has no preview is remembered apart, so it never pushes a picture out.
   When macOS says memory is short, the caches let go of their oldest, and of more when it is very short.
   No setting and no time-out: the share follows the Mac, and a cache lets go of what it no longer needs only when memory is wanted.

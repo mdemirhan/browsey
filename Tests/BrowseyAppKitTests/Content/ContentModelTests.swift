@@ -316,6 +316,56 @@ struct ContentModelTests {
         if let frame = permsLabel?.frame {
             #expect(bar.toolTip(at: NSPoint(x: frame.midX, y: frame.midY)) == PermissionText.split(0o644)?.symbolic)
         }
+
+        // Each visible column has its own disjoint tooltip region so sliding horizontally across a row prompts AppKit
+        // to re-query the tooltip for every cell.
+        let regions = bar.registeredToolTipRects
+        #expect(regions.count >= 3)
+        for i in regions.indices {
+            for j in (i + 1)..<regions.count {
+                #expect(
+                    regions[i].intersection(regions[j]).isEmpty,
+                    "overlapping tooltip rects \(regions[i]) & \(regions[j])")
+            }
+        }
+        let colTagsBefore = bar.registeredColumnToolTipTags
+        let nameTagsBefore = bar.registeredNameToolTipTags
+
+        // Recycling onto another untagged row with the same columns keeps all tooltip tags unchanged (no scroll churn).
+        let second = Self.entry("other.txt")
+        bar.configure(
+            entry: second, key: DiskPath(second.path), row: 1, selected: false, host: controller,
+            columnSet: columns, layout: DesignTokens.details)
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.registeredColumnToolTipTags == colTagsBefore)
+        #expect(bar.registeredNameToolTipTags == nameTagsBefore)
+
+        // Recycling onto a tagged row splits the Name tooltip region into name + tag dots without touching column tags.
+        var taggedLoaders = ContentLoaders.placeholder
+        taggedLoaders.tags = { _ in [DiskPath(entry.path): [FinderTag(name: "Work", color: .blue)]] }
+        let taggedController = ContentPaneController(mode: .details, folderSizes: sizes, loaders: taggedLoaders)
+        let taggedJSON: [String: Any] = [
+            "path": "/f/note.txt", "name": "note.txt", "fileExtension": "txt",
+            "kind": BrowseyFileSystem.EntryKind.file.rawValue, "isHidden": false, "isSymlink": false,
+            "tagColors": [FinderTagColor.blue.rawValue],
+        ]
+        let taggedEntry = try! JSONDecoder().decode(
+            DirectoryEntry.self, from: JSONSerialization.data(withJSONObject: taggedJSON))
+        taggedController.show(folder: "/f", entries: [taggedEntry], selecting: nil, keepingScroll: false)
+        bar.configure(
+            entry: taggedEntry, key: DiskPath(taggedEntry.path), row: 0, selected: false, host: taggedController,
+            columnSet: columns, layout: DesignTokens.details)
+        bar.layoutSubtreeIfNeeded()
+        #expect(bar.registeredColumnToolTipTags == colTagsBefore)
+        #expect(bar.registeredNameToolTipTags != nameTagsBefore)
+        #expect(bar.registeredNameToolTipTags.count >= 2)
+        // Tag-dot region is strictly disjoint from the name region beside it.
+        let taggedRegions = bar.registeredToolTipRects
+        for i in taggedRegions.indices {
+            for j in (i + 1)..<taggedRegions.count {
+                #expect(taggedRegions[i].intersection(taggedRegions[j]).isEmpty)
+            }
+        }
     }
 
     // Active scrolling defers passive sidebar refreshes and selection-size status scans while letting arriving tag and
@@ -393,20 +443,89 @@ struct ContentModelTests {
         controller.setActivelyScrolling(false)
         #expect(scrollIdleCalls == 1)
 
-        // Passive sidebar refreshes still defer while scrolling and flush when idle.
+        // User-initiated sidebar changes apply immediately even while a folder pane is actively scrolling; only passive
+        // background branch refreshes (`model.isApplyingBranches`) defer until scrolling stops.
         let sidebar = SidebarViewController.withoutDisks()
         sidebar.loadView()
+        var branchChildren = ["Alpha"]
+        sidebar.model.homePath = "/Users/demo"
+        sidebar.model.readChildren = { path, _ in
+            guard path == "/Users/demo" else { return [] }
+            return branchChildren.map {
+                TreePaths.Child(path: "/Users/demo/\($0)", name: $0, isHidden: false, isSymlink: false)
+            }
+        }
         sidebar.model.placement = .separate
+        await sidebar.model.folderOpened("/Users/demo", .other)
+        await sidebar.model.loadChildren("/Users/demo", expandOnSuccess: true)
         sidebar.refresh()
-        let beforeCount = sidebar.sections.rowCount
+        let beforeFavorites = sidebar.sections.rowCount
         var scrolling = true
         sidebar.shouldDeferRefresh = { scrolling }
+
+        // User action (adding a favorite) is NOT deferred while scrolling.
         sidebar.model.favorites = [FavoritePreference(path: "/f", icon: .folder)]
         sidebar.refresh()
-        #expect(sidebar.sections.rowCount == beforeCount)
+        #expect(sidebar.sections.rowCount != beforeFavorites)
+
+        // Background folder-tree branch refresh IS deferred while scrolling, then flushes when idle.
+        let beforeTree = sidebar.tree.rowCount
+        branchChildren = ["Alpha", "Beta"]
+        await sidebar.model.refreshBranches()
+        #expect(sidebar.tree.rowCount == beforeTree)
         scrolling = false
         sidebar.flushDeferredRefresh()
-        #expect(sidebar.sections.rowCount != beforeCount)
+        #expect(sidebar.tree.rowCount == beforeTree + 1)
+
+        // Clicking a sidebar tree folder while a deferred branch insertion above it is pending still clicks that exact
+        // folder (never cancelling or clicking the shifted-in folder) because the pressed row is anchored before
+        // `setSubview` refreshes and mouse-up resolves by stable item identity.
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 260, height: 400), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        sidebar.view.frame = NSRect(x: 0, y: 0, width: 260, height: 400)
+        window.contentView?.addSubview(sidebar.view)
+        sidebar.model.favorites = [FavoritePreference(path: "/f", icon: .folder)]
+        sidebar.model.setSubview(.favorites)
+        let baseFolders = (1...24).map { String(format: "Folder-%02d", $0) }
+        branchChildren = baseFolders
+        await sidebar.model.refreshBranches()
+        sidebar.refresh()
+        sidebar.view.layoutSubtreeIfNeeded()
+        // Scroll down so anchoring has plenty of room to keep the target row stationary when rows insert above it.
+        sidebar.tree.scrollTop = 90
+        sidebar.view.layoutSubtreeIfNeeded()
+
+        var openedPaths: [String] = []
+        sidebar.model.openFolder = { path, _ in openedPaths.append(path) }
+        scrolling = true
+        let targetID = TreeItemID.filesystem("/Users/demo/Folder-06")
+        let rowBefore = try #require(sidebar.tree.index(ofItem: targetID))
+        let visibleOffset = try #require(sidebar.tree.offsetInView(ofItem: targetID))
+        #expect(visibleOffset >= 0 && visibleOffset < sidebar.tree.visibleHeight)
+        let targetRect = sidebar.tree.outline.rect(ofRow: rowBefore)
+        let pointInWindow = sidebar.tree.outline.convert(NSPoint(x: targetRect.midX, y: targetRect.midY), to: nil)
+
+        // Queue two new folders inserted ABOVE "Folder-06" while scrolling is active.
+        branchChildren = ["AaFirst", "AaSecond"] + baseFolders
+        await sidebar.model.refreshBranches()
+        // Deferred: "Folder-06" is still at its original row index until the user clicks.
+        #expect(sidebar.tree.index(ofItem: targetID) == rowBefore)
+
+        let down = try #require(
+            NSEvent.mouseEvent(
+                with: .leftMouseDown, location: pointInWindow, modifierFlags: [], timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 1, clickCount: 1, pressure: 1))
+        let up = try #require(
+            NSEvent.mouseEvent(
+                with: .leftMouseUp, location: pointInWindow, modifierFlags: [], timestamp: 0.02,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 2, clickCount: 1, pressure: 0))
+        sidebar.tree.outline.mouseDown(with: down)
+        // Mouse-down flushed the pending insertion and shifted Folder-06's row index down by 2 while keeping it
+        // anchored directly under the pointer.
+        #expect(sidebar.tree.index(ofItem: targetID) == rowBefore + 2)
+        sidebar.tree.outline.mouseUp(with: up)
+        #expect(openedPaths == ["/Users/demo/Folder-06"])
     }
 
     // Details Kind cells show fixed system kinds and already-cached extension kinds on frame 0 without touching disk or

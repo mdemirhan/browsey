@@ -5,13 +5,13 @@ extension SidebarViewController {
     // MARK: Pointer
 
     func sidebarList(_ list: SidebarListView, pointerDown state: SidebarRowState, event: NSEvent) {
-        model.setSubview(state.subview)
-        // A press in the tree: it keeps its shape until the pointer or the keyboard leaves it, and the row pressed,
-        // under the pointer, isn't scrolled to, even one the tree's foot cuts.
+        // Anchor the pressed tree row BEFORE `setSubview` can trigger an immediate refresh that applies a deferred
+        // branch insertion above the pointer, keeping the clicked item directly under the cursor.
         if list === tree {
             holdTidy()
             pressedRow = (state.item.id, givenWay(state.item.id))
         }
+        model.setSubview(state.subview)
         // A heading is never selected, nor a long folder's "N more".
         if state.item.id.isHeading || state.item.id.isMore { return }
         if list === tree { lastRevealed = state.item.id }

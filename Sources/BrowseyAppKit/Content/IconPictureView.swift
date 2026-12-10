@@ -250,7 +250,7 @@ final class IconPictureView: PassThroughView {
         }
     }
 
-    private static func quantizedPixelSide(_ pixels: Int) -> Int {
+    static func quantizedPixelSide(_ pixels: Int) -> Int {
         if pixels <= 32 { return 32 }
         if pixels <= 64 { return 64 }
         if pixels <= 128 { return 128 }

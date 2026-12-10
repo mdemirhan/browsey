@@ -618,9 +618,17 @@ extension MainWindowController {
             guard let self, let store = self.services.iconStore, let entry = pane?.content.listedEntry(at: path) else {
                 return fallback
             }
+            // Always rasterize at least 2× Retina (`256 px` for 128 pt tiles) so a tile created on a 1× display stays
+            // sharp if the window moves to a Retina screen, while sharing the 256 px cache slot with the Info panel.
+            let iconSide: () -> Int = { [weak self] in
+                let scale = max(2, self?.window?.backingScaleFactor ?? NSScreen.main?.backingScaleFactor ?? 2)
+                return IconPictureView.quantizedPixelSide(Int(ceil(SeveralLayout.iconSide * scale)))
+            }
             let request = IconRequest(entry: entry.iconEntry)
-            if case .image(let image) = store.lookup(request) { return image }
-            store.load(request) { image in if let image { ready(image) } }
+            if case .image(let image) = store.lookup(request) { return NativeIconPixels.image(image, side: iconSide()) }
+            store.load(request) { image in
+                if let image { ready(NativeIconPixels.image(image, side: iconSide())) }
+            }
             return entry.isDirectoryLike ? NSWorkspace.shared.icon(for: .folder) : fallback
         }
         viewer.onExtendSelection = { [weak self, weak pane, weak viewer] forward in
