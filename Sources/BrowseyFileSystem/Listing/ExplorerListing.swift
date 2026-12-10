@@ -80,7 +80,7 @@ enum ExplorerListing {
 
     /// The path made absolute (from the current folder when it is relative), normalized, without a trailing slash.
     static func resolve(_ path: String) -> String {
-        if path.hasPrefix("/") { return NodePath.resolve(path) }
+        if path.utf8.first == UInt8(ascii: "/") { return NodePath.resolve(path) }
         return NodePath.resolve(FileManager.default.currentDirectoryPath + "/" + path)
     }
 
@@ -687,10 +687,10 @@ enum ExplorerListing {
     /// start with what is typed, accents and case as `NameMatcher` takes them. Directories alone unless `includeFiles`
     /// is set, in which case directories come first and files and packages follow.
     static func pathSuggestions(
-        inputPath: String, includeHidden: Bool, includeFiles: Bool = false, limit: Int, trash: TrashFolders? = nil,
-        _ fileSystem: any ExplorerFileSystem, order: NameOrder
+        inputPath: String, includeHidden: Bool, includeFiles: Bool = false, preserveWhitespace: Bool = false,
+        limit: Int, trash: TrashFolders? = nil, _ fileSystem: any ExplorerFileSystem, order: NameOrder
     ) throws -> PathSuggestions {
-        guard let query = suggestionQuery(inputPath, fileSystem) else {
+        guard let query = suggestionQuery(inputPath, preserveWhitespace: preserveWhitespace, fileSystem) else {
             return PathSuggestions(inputPath: inputPath, basePath: nil, suggestions: [])
         }
         if trash?.isTrashesOfDisk(query.basePath) == true {
@@ -726,16 +726,19 @@ enum ExplorerListing {
     }
 
     private static func suggestionQuery(
-        _ inputPath: String, _ fileSystem: any ExplorerFileSystem
+        _ inputPath: String, preserveWhitespace: Bool = false, _ fileSystem: any ExplorerFileSystem
     ) -> (basePath: String, typedName: String)? {
         // Example:
         // `/Users/al/Doc` => basePath `/Users/al`, typedName `Doc`
         // `/Users/al/Documents/` => basePath `/Users/al/Documents`, typedName ``
-        let trimmed = SearchResults.jsTrimmed(inputPath)
+        let trimmed = preserveWhitespace ? inputPath : SearchResults.jsTrimmed(inputPath)
         let normalizedPath = resolve(trimmed.isEmpty ? "/" : trimmed)
-        let parts = normalizedPath.split(separator: "/", omittingEmptySubsequences: true).map(String.init)
+        let slash = UInt8(ascii: "/")
+        // Split on the slash byte so a component starting with a combining mark never glues to the slash before it.
+        let parts = normalizedPath.utf8.split(separator: slash, omittingEmptySubsequences: true)
+            .map { String(decoding: $0, as: UTF8.self) }
 
-        if trimmed.hasSuffix("/"), let exact = tryResolveDirectoryPath(normalizedPath, fileSystem) {
+        if trimmed.utf8.last == slash, let exact = tryResolveDirectoryPath(normalizedPath, fileSystem) {
             return (exact, "")
         }
 

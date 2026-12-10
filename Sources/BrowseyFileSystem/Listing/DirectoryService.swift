@@ -151,15 +151,16 @@ public final class DirectoryService: Sendable {
 
     @concurrent
     public func pathSuggestions(
-        inputPath: String, includeHidden: Bool = false, includeFiles: Bool = false, limit: Int = 12
+        inputPath: String, includeHidden: Bool = false, includeFiles: Bool = false, preserveWhitespace: Bool = false,
+        limit: Int = 12
     ) async throws -> PathSuggestions {
         let fileSystem = fileSystem
         let trash = trash
         let order = order
         return try await BlockingWork.run {
             try ExplorerListing.pathSuggestions(
-                inputPath: inputPath, includeHidden: includeHidden, includeFiles: includeFiles, limit: limit,
-                trash: trash, fileSystem, order: order)
+                inputPath: inputPath, includeHidden: includeHidden, includeFiles: includeFiles,
+                preserveWhitespace: preserveWhitespace, limit: limit, trash: trash, fileSystem, order: order)
         }
     }
 }

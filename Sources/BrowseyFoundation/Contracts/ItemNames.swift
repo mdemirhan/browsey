@@ -16,21 +16,24 @@ public enum ItemNames {
 
     /// A user-supplied file or folder name must name a single entry inside its parent directory.
     /// Separators or dot segments would let "rename" or "new folder" write somewhere else entirely.
+    /// When `preserveWhitespace` is true (a basename taken from an already-parsed path), leading/trailing spaces are
+    /// kept in the checked name while whitespace-only names are still refused.
     /// Returns the message to show, or nil when the name is fine.
-    public static func error(for name: String) -> String? {
+    public static func error(for name: String, preserveWhitespace: Bool = false) -> String? {
         let trimmed = JSText.trimmed(name)
         if trimmed.isEmpty {
             return "Enter a name."
         }
-        let scalars = Array(trimmed.unicodeScalars)
+        let checked = preserveWhitespace ? name : trimmed
+        let scalars = Array(checked.unicodeScalars)
         if scalars == ["."] || scalars == [".", "."] {
-            return "\u{201C}\(trimmed)\u{201D} can\u{2019}t be used as a name."
+            return "\u{201C}\(checked)\u{201D} can\u{2019}t be used as a name."
         }
         // "\" is an ordinary character on macOS (Finder allows it): only "/" separates folders.
         if scalars.contains(where: { $0 == "/" || $0 == "\0" }) {
             return "Names can\u{2019}t contain \u{201C}/\u{201D}."
         }
-        if trimmed.utf16.count > maxUnits {
+        if checked.utf16.count > maxUnits {
             return "The name is too long."
         }
         return nil

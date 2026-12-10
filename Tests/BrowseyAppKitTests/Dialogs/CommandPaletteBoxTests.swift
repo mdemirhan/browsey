@@ -347,5 +347,25 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.selectedEntries.first?.path != first)
             await harness.close()
         }
+
+        // Arrow-key selection moves in an overflowing Command Palette field keep the caret visible with margin.
+        @Test func arrowKeyMovesInOverflowingPaletteFieldKeepCaretVisible() async throws {
+            let (harness, tab, menu) = try await open()
+            defer { NSApp.mainMenu = nil }
+            let window = try #require(tab.window)
+            let box = try openBox(tab, menu)
+            let editor = try #require(box.field.currentEditor() as? NSTextView)
+            let longQuery = String(repeating: "command-palette-search-term-", count: 5)
+            editor.insertText(longQuery, replacementRange: NSRange(location: 0, length: 0))
+            editor.moveToBeginningOfLine(nil)
+            editor.moveToEndOfLine(nil)
+            let screenRect = editor.firstRect(
+                forCharacterRange: NSRange(location: editor.selectedRange.location, length: 0), actualRange: nil)
+            let caretRect = editor.convert(window.convertFromScreen(screenRect), from: nil)
+            #expect(caretRect.minX >= editor.visibleRect.minX)
+            #expect(caretRect.maxX + 2 <= editor.visibleRect.maxX)
+            box.onClose()
+            await harness.close()
+        }
     }
 }

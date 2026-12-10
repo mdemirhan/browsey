@@ -359,22 +359,50 @@ public struct PathSuggestionState: Equatable, Sendable {
         return down ? (highlighted + 1) % suggestions.count : (highlighted - 1 + suggestions.count) % suggestions.count
     }
 
-    /// The characters of the preview past what was typed, which are shown selected.
+    /// The characters of the preview past what was typed, which are shown selected. Compares against the parsed path
+    /// prefix so quoted or shell-escaped drafts keep their typed prefix unselected while retaining `draft` for Escape.
     public var previewSelection: NSRange? {
         guard let preview else { return nil }
-        let typed = Array(draft.utf16)
         let shown = Array(preview.utf16)
-        var shared = 0
-        while shared < min(typed.count, shown.count), typed[shared] == shown[shared] { shared += 1 }
+        func sharedPrefix(_ candidate: String) -> Int {
+            let typed = Array(candidate.utf16)
+            var shared = 0
+            while shared < min(typed.count, shown.count), typed[shared] == shown[shared] { shared += 1 }
+            return shared
+        }
+        let parsed = PathText2.parseTypedPath(draft)
+        var shared = max(sharedPrefix(draft), sharedPrefix(parsed.literal))
+        if let fallback = parsed.unescapedFallback {
+            shared = max(shared, sharedPrefix(fallback))
+        }
         return NSRange(location: shared, length: shown.count - shared)
+    }
+
+    /// What Return submits from the path editor: either a highlighted suggestion row's exact path on disk, or typed
+    /// text to be parsed.
+    public var submittedTarget: PathBarSubmission? {
+        if highlighted >= 0, suggestions.indices.contains(highlighted) {
+            let path = suggestions[highlighted].path
+            return path.isEmpty ? nil : .row(path)
+        }
+        let typed = PathText2.trimTypedPath(draft)
+        return typed.isEmpty ? nil : .typed(typed)
     }
 
     /// Return: the highlighted suggestion's path, else the trimmed text; nil for an empty text.
     public var submission: String? {
-        let text =
-            highlighted >= 0 && suggestions.indices.contains(highlighted)
-            ? suggestions[highlighted].path : draft.trimmingCharacters(in: .whitespacesAndNewlines)
-        return text.isEmpty ? nil : text
+        submittedTarget?.path
+    }
+}
+
+public enum PathBarSubmission: Equatable, Sendable {
+    case row(String)
+    case typed(String)
+
+    public var path: String {
+        switch self {
+        case .row(let path), .typed(let path): return path
+        }
     }
 }
 
@@ -389,6 +417,175 @@ public struct PathSuggestionRow: Equatable, Sendable {
 }
 
 public enum PathText2 {
+    /// Whether `path` starts with a path prefix ("/", "~", "." or "..") without trimming leading whitespace.
+    public static func hasPathPrefix(_ path: String) -> Bool {
+        let bytes = path.utf8
+        guard let first = bytes.first else { return false }
+        if first == UInt8(ascii: "/") || first == UInt8(ascii: "~") { return true }
+        let head = bytes.prefix { $0 != UInt8(ascii: "/") }
+        return head.elementsEqual(".".utf8) || head.elementsEqual("..".utf8)
+    }
+
+    /// Whether a quoted string starts with an explicit path prefix ("/", "~", "~/", ".", "./", ".." or "../").
+    /// Rejects bare names like `'~draft'` that happen to start with a tilde.
+    private static func hasQuotedPathPrefix(_ path: String) -> Bool {
+        let bytes = Array(path.utf8)
+        guard let first = bytes.first else { return false }
+        if first == UInt8(ascii: "/") { return true }
+        if first == UInt8(ascii: "~") { return bytes.count == 1 || bytes[1] == UInt8(ascii: "/") }
+        let head = bytes.prefix { $0 != UInt8(ascii: "/") }
+        return head.elementsEqual(".".utf8) || head.elementsEqual("..".utf8)
+    }
+
+    /// Trims leading and trailing whitespace (matching `JSString.isWhitespace`), except a trailing ASCII space escaped
+    /// by an odd number of preceding backslashes (such as `/path/report\ `).
+    public static func trimTypedPath(_ text: String) -> String {
+        let units = Array(text.utf16)
+        var lower = 0
+        var upper = units.count
+        while lower < upper, JSString.isWhitespace(units[lower]) { lower += 1 }
+        while upper > lower, JSString.isWhitespace(units[upper - 1]) {
+            if units[upper - 1] == 0x20 {
+                var slashes = 0
+                var k = upper - 2
+                while k >= lower, units[k] == UInt16(UInt8(ascii: "\\")) {
+                    slashes += 1
+                    k -= 1
+                }
+                if slashes % 2 == 1 { break }
+            }
+            upper -= 1
+        }
+        return JSString.string(units[lower..<upper])
+    }
+
+    /// Unwraps a path enclosed in matching ASCII single or double quotes (`'...'` or `"..."`), handling standard shell
+    /// escapes inside quotes (`'\''` and `'"'"'` in single quotes; `\"`, `\\`, `\$`, `` \` `` in double quotes).
+    /// Returns the unwrapped string only when the inner text starts with a path prefix ("/", "~", "." or ".."),
+    /// preserving any spaces inside the quotes and keeping all UTF-8 bytes (including accents) intact. Returns nil for
+    /// unquoted text, bare names in quotes, unclosed quotes, or multiple separate quoted strings.
+    public static func unwrapQuotedPath(_ text: String) -> String? {
+        let trimmed = JSString.trimmed(text)
+        let bytes = Array(trimmed.utf8)
+        guard bytes.count >= 2 else { return nil }
+        let quote = bytes[0]
+        let single = UInt8(ascii: "'")
+        let double = UInt8(ascii: "\"")
+        let slash = UInt8(ascii: "\\")
+        var out: [UInt8] = []
+        out.reserveCapacity(bytes.count - 2)
+        if quote == single {
+            var i = 1
+            var closed = false
+            while i < bytes.count {
+                if bytes[i] == single {
+                    if i + 1 == bytes.count {
+                        closed = true
+                        break
+                    }
+                    // Shell-escaped single quote inside single quotes: '\'' or '"'"'
+                    if i + 2 < bytes.count && bytes[i + 1] == slash && bytes[i + 2] == single {
+                        out.append(single)
+                        if i + 3 == bytes.count {
+                            closed = true
+                            break
+                        }
+                        if bytes[i + 3] == single {
+                            i += 4
+                            continue
+                        }
+                        return nil
+                    }
+                    if i + 3 < bytes.count && bytes[i + 1] == double && bytes[i + 2] == single && bytes[i + 3] == double
+                    {
+                        out.append(single)
+                        if i + 4 == bytes.count {
+                            closed = true
+                            break
+                        }
+                        if bytes[i + 4] == single {
+                            i += 5
+                            continue
+                        }
+                        return nil
+                    }
+                    return nil
+                }
+                out.append(bytes[i])
+                i += 1
+            }
+            guard closed else { return nil }
+        } else if quote == double {
+            var i = 1
+            var closed = false
+            while i < bytes.count {
+                let b = bytes[i]
+                if b == slash, i + 1 < bytes.count {
+                    let next = bytes[i + 1]
+                    if next == double || next == slash || next == UInt8(ascii: "$") || next == UInt8(ascii: "`") {
+                        out.append(next)
+                        i += 2
+                        continue
+                    }
+                    out.append(b)
+                    i += 1
+                    continue
+                }
+                if b == double {
+                    guard i + 1 == bytes.count else { return nil }
+                    closed = true
+                    break
+                }
+                out.append(b)
+                i += 1
+            }
+            guard closed else { return nil }
+        } else {
+            return nil
+        }
+        let unwrapped = String(decoding: out, as: UTF8.self)
+        return hasQuotedPathPrefix(unwrapped) ? unwrapped : nil
+    }
+
+    /// Parses user-entered path text once: `literal` is either the unwrapped quoted path (with interior spaces intact)
+    /// or the outer-trimmed unquoted path (preserving an escaped trailing space), and `unescapedFallback` is non-nil
+    /// only when the input was unquoted and contains at least one backslash escape sequence.
+    public static func parseTypedPath(_ text: String) -> (literal: String, unescapedFallback: String?) {
+        if let unwrapped = unwrapQuotedPath(text) {
+            return (literal: unwrapped, unescapedFallback: nil)
+        }
+        let trimmed = trimTypedPath(text)
+        return (literal: trimmed, unescapedFallback: unescapeShellPath(trimmed))
+    }
+
+    /// The path text with matching surrounding path quotes unwrapped, or else outer whitespace trimmed.
+    public static func unquotedPath(_ text: String) -> String {
+        parseTypedPath(text).literal
+    }
+
+    /// Removes shell backslash escapes (`\x` → `x`) from an unquoted path string, preserving all UTF-8 bytes. Returns
+    /// nil when the string contains no escape sequence that changes it.
+    public static func unescapeShellPath(_ text: String) -> String? {
+        let bytes = Array(text.utf8)
+        let slash = UInt8(ascii: "\\")
+        guard bytes.contains(slash) else { return nil }
+        var out: [UInt8] = []
+        out.reserveCapacity(bytes.count)
+        var i = 0
+        var changed = false
+        while i < bytes.count {
+            if bytes[i] == slash, i + 1 < bytes.count {
+                out.append(bytes[i + 1])
+                i += 2
+                changed = true
+            } else {
+                out.append(bytes[i])
+                i += 1
+            }
+        }
+        return changed ? String(decoding: out, as: UTF8.self) : nil
+    }
+
     public static func expandHome(_ path: String, homePath: String) -> String {
         if homePath.isEmpty { return path }
         if path == "~" { return homePath }

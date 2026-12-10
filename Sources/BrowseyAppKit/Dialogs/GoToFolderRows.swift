@@ -316,13 +316,21 @@ final class GoToFieldShell: NSView, ThemeApplying {
         let icon = CGFloat(layout.fieldIconSize)
         let clear = CGFloat(ClearButton.size)
         let left = padding + icon + gap
-        let right = clearButton.isHidden ? padding : padding + clear + gap
+        // Always reserve room for the clear button so pasting a long path into an empty field never shrinks the field
+        // editor after AppKit already scrolled the caret to the right edge.
+        let right = padding + clear + gap
         let lineHeight = GoToRowView.lineHeight(Self.font)
-        // The field's cell draws its text 2 in: the frame starts 2 early so the text starts at the padding.
+        // The field's cell draws its text 2 in from each side: the frame reaches 2 past where the text goes on both
+        // sides so the full visible rect spans [left, bounds.width - right].
         let inset = GoToRowView.cellInset
-        field.frame = NSRect(
+        let nextFrame = NSRect(
             x: left - inset, y: ((bounds.height - lineHeight) / 2).rounded(),
-            width: max(0, bounds.width - left - right + inset), height: lineHeight)
+            width: max(0, bounds.width - left - right) + 2 * inset, height: lineHeight)
+        let resized = field.frame != nextFrame
+        field.frame = nextFrame
+        if resized {
+            field.scrollCaretIntoView()
+        }
         clearButton.frame = NSRect(
             x: bounds.width - padding - clear, y: ((bounds.height - clear) / 2).rounded(), width: clear, height: clear)
     }
@@ -369,6 +377,13 @@ final class GoToFieldShell: NSView, ThemeApplying {
 @MainActor
 final class GoToField: NSTextField {
     var onFocusChange: (() -> Void)?
+    nonisolated(unsafe) private var selectionObserver: NSObjectProtocol?
+
+    deinit {
+        if let selectionObserver {
+            NotificationCenter.default.removeObserver(selectionObserver)
+        }
+    }
 
     /// The placeholder's words, also while it is drawn from the theme's attributed string.
     override var placeholderString: String? {
@@ -378,11 +393,76 @@ final class GoToField: NSTextField {
 
     override func becomeFirstResponder() -> Bool {
         let became = super.becomeFirstResponder()
+        if became, let editor = currentEditor() {
+            observeSelection(of: editor)
+        }
         onFocusChange?()
         return became
     }
 
+    override func textDidBeginEditing(_ notification: Notification) {
+        super.textDidBeginEditing(notification)
+        if let editor = currentEditor() {
+            observeSelection(of: editor)
+        }
+    }
+
+    override func textDidChange(_ notification: Notification) {
+        super.textDidChange(notification)
+        scrollCaretIntoView()
+    }
+
+    private func observeSelection(of editor: NSText) {
+        if let selectionObserver {
+            NotificationCenter.default.removeObserver(selectionObserver)
+        }
+        selectionObserver = NotificationCenter.default.addObserver(
+            forName: NSTextView.didChangeSelectionNotification, object: editor, queue: nil
+        ) { [weak self] _ in
+            MainActor.assumeIsolated { self?.scrollCaretIntoView() }
+        }
+    }
+
+    /// Keeps the insertion point (plus its indicator width and a small margin) inside the field editor's visible clip
+    /// rect. AppKit's borderless single-line field editor otherwise stops scrolling right at the last glyph's edge,
+    /// leaving the caret clipped off the right side when an overflowing path is pasted, edited, or navigated.
+    func scrollCaretIntoView() {
+        guard let editor = currentEditor() as? NSTextView else { return }
+        let range = editor.selectedRange
+        guard range.length == 0 else {
+            editor.scrollRangeToVisible(range)
+            return
+        }
+        if let layoutManager = editor.layoutManager, let container = editor.textContainer {
+            layoutManager.ensureLayout(for: container)
+        }
+        let caretRect: NSRect
+        if let window = editor.window {
+            let screenRect = editor.firstRect(
+                forCharacterRange: NSRange(location: range.location, length: 0), actualRange: nil)
+            if screenRect.height > 0 {
+                caretRect = editor.convert(window.convertFromScreen(screenRect), from: nil)
+            } else {
+                let x = editor.textContainerOrigin.x + (editor.textContainer?.lineFragmentPadding ?? 0)
+                caretRect = NSRect(x: x, y: 0, width: 0, height: max(1, editor.bounds.height))
+            }
+        } else {
+            let x = editor.textContainerOrigin.x + (editor.textContainer?.lineFragmentPadding ?? 0)
+            caretRect = NSRect(x: x, y: 0, width: 0, height: max(1, editor.bounds.height))
+        }
+        let leftMargin: CGFloat = 4
+        let rightMargin: CGFloat = 6
+        let minX = max(0, caretRect.minX - leftMargin)
+        let maxX = caretRect.maxX + rightMargin
+        let rect = NSRect(x: minX, y: 0, width: max(1, maxX - minX), height: max(1, editor.bounds.height))
+        editor.scrollToVisible(rect)
+    }
+
     override func textDidEndEditing(_ notification: Notification) {
+        if let selectionObserver {
+            NotificationCenter.default.removeObserver(selectionObserver)
+            self.selectionObserver = nil
+        }
         super.textDidEndEditing(notification)
         onFocusChange?()
     }

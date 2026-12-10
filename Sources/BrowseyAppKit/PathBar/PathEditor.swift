@@ -152,6 +152,9 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
     private var editing = false
 
     var onSubmit: (String) -> Void = { _ in }
+    /// Submits a highlighted suggestion row's exact path on disk without trimming or reparsing. Falls back to
+    /// `onSubmit` when unset.
+    var onSubmitRow: ((String) -> Void)?
     var onClose: () -> Void = {}
     /// The suggestions for a typed path (`~` already expanded).
     var requestSuggestions: @MainActor (String) async -> [PathSuggestionRow] = { _ in [] }
@@ -227,10 +230,20 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
     private func request(_ input: String) {
         requestToken += 1
         let token = requestToken
-        let expanded = PathText2.expandHome(input.trimmingCharacters(in: .whitespacesAndNewlines), homePath: homePath)
+        let parsed = PathText2.parseTypedPath(input)
+        let expanded = PathText2.expandHome(parsed.literal, homePath: homePath)
+        let fallbackExpanded = parsed.unescapedFallback.map {
+            PathText2.expandHome($0, homePath: homePath)
+        }
         Task { @MainActor [weak self] in
             guard let self else { return }
-            let rows = await self.requestSuggestions(expanded)
+            var rows = await self.requestSuggestions(expanded)
+            if rows.isEmpty, let fallbackExpanded,
+                await BlockingWork.run({ MainWindowController.shouldTryUnescapedCompletions(for: expanded) })
+            {
+                let fallbackRows = await self.requestSuggestions(fallbackExpanded)
+                if !fallbackRows.isEmpty { rows = fallbackRows }
+            }
             guard self.editing, self.requestToken == token, self.state.draft == input else { return }
             self.state.receive(rows)
             self.listFocused = false
@@ -387,9 +400,14 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
     }
 
     private func submit() {
-        guard let target = state.submission else { return }
+        guard let target = state.submittedTarget else { return }
         close()
-        onSubmit(target)
+        switch target {
+        case .row(let path):
+            (onSubmitRow ?? onSubmit)(path)
+        case .typed(let typed):
+            onSubmit(typed)
+        }
     }
 
     // MARK: Look

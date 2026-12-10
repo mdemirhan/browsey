@@ -464,7 +464,8 @@ final class WindowWriteActions {
         }
         defer { withExtendedLifetime(observation) {} }
         let outcome = await createFolder(
-            in: NodePath.dirname(path), named: NodePath.basename(path), nextFreeName: false, selectInTree: false)
+            in: NodePath.dirname(path), named: NodePath.basename(path), nextFreeName: false, selectInTree: false,
+            preserveExactName: true)
         guard case .queued(let operationId) = outcome else {
             switch outcome {
             case .blocked(let message), .error(let message): return .failed(message)
@@ -483,9 +484,9 @@ final class WindowWriteActions {
         return .failed(item?.error ?? "The folder couldn\u{2019}t be made.")
     }
 
-    private func createFolder(in folder: String, named name: String, nextFreeName: Bool, selectInTree: Bool) async
-        -> CopyLikeOutcome
-    {
+    private func createFolder(
+        in folder: String, named name: String, nextFreeName: Bool, selectInTree: Bool, preserveExactName: Bool = false
+    ) async -> CopyLikeOutcome {
         await startLocal(
             .newFolder,
             card: WriteOperationCardState(action: .newFolder, stage: .starting, targetPath: folder, totalItemCount: 1),
@@ -495,7 +496,8 @@ final class WindowWriteActions {
             },
             start: { [coordinator, session] in
                 try await coordinator.createFolder(
-                    parentDirectoryPath: folder, folderName: name, nextFreeName: nextFreeName, window: session)
+                    parentDirectoryPath: folder, folderName: name, nextFreeName: nextFreeName,
+                    preserveExactName: preserveExactName, window: session)
             })
     }
 

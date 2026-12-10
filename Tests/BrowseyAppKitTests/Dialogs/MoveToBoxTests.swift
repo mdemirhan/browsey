@@ -247,5 +247,88 @@ extension ExplorerWindowlessTests {
             session.applyCard(nil)
             await close(window)
         }
+
+        // A quoted destination folder path (single or double quotes) moves the item into that folder.
+        @Test func movesIntoAQuotedDestinationPath() async throws {
+            let window = try await open()
+            let destination = window.folder.appendingPathComponent("Archive (2026)")
+            try FileManager.default.createDirectory(at: destination, withIntermediateDirectories: true)
+            let box = try openMove(window, ["note.txt"])
+            submit(box, "'\(destination.path)'", in: window)
+            #expect(await waitUntil { window.exists("Archive (2026)/note.txt") })
+            #expect(!window.exists("note.txt"))
+            #expect(await waitUntil { window.tab.goToBox == nil })
+            await close(window)
+        }
+
+        // An escaped trailing space picks the spaced sibling instead of trimming to the unspaced twin.
+        @Test func escapedTrailingSpaceMovesIntoSpacedSibling() async throws {
+            let window = try await open()
+            let plain = window.folder.appendingPathComponent("report")
+            let spaced = window.folder.appendingPathComponent("report ")
+            try FileManager.default.createDirectory(at: plain, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: spaced, withIntermediateDirectories: true)
+            let box = try openMove(window, ["note.txt"])
+            submit(box, plain.path + "\\ ", in: window)
+            #expect(await waitUntil { window.exists("report /note.txt") })
+            #expect(!window.exists("report/note.txt"))
+            #expect(await waitUntil { window.tab.goToBox == nil })
+            await close(window)
+        }
+
+        // Create and Move preserves a trailing space protected by quotes in the created folder's exact bytes.
+        @Test func createAndMovePreservesTrailingSpaceInQuotedFolderName() async throws {
+            let window = try await open()
+            let spaced = window.folder.appendingPathComponent("Archive ").path
+            let box = try openMove(window, ["note.txt"])
+            submit(box, "'\(spaced)'", in: window)
+            #expect(await waitUntil { box.state.createsFolder && box.submitButton.title == "Create and Move" })
+            DialogKeys.press(36, "\r", in: window.tab.window)
+            #expect(await waitUntil { window.exists("Archive /note.txt") })
+            #expect(!window.exists("Archive/note.txt"))
+            #expect(await waitUntil { window.tab.goToBox == nil })
+            #expect(window.harness.store.destinations().contains { Array($0.path.utf8) == Array(spaced.utf8) })
+            await close(window)
+        }
+
+        // Move To resolves ".." after a directory symlink on disk instead of collapsing it lexically.
+        @Test func moveToResolvesDotDotThroughDirectorySymlinkOnDisk() async throws {
+            let window = try await open()
+            let work = window.folder.appendingPathComponent("work")
+            let archiveSubdir = window.folder.appendingPathComponent("archive/subdir")
+            let realInbox = window.folder.appendingPathComponent("archive/Inbox")
+            let lexicalInbox = window.folder.appendingPathComponent("work/Inbox")
+            try FileManager.default.createDirectory(at: work, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: archiveSubdir, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: realInbox, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(at: lexicalInbox, withIntermediateDirectories: true)
+            try FileManager.default.createSymbolicLink(
+                atPath: work.appendingPathComponent("link").path, withDestinationPath: archiveSubdir.path)
+
+            let box = try openMove(window, ["note.txt"])
+            submit(box, "'\(work.path)/link/../Inbox'", in: window)
+            #expect(await waitUntil { window.exists("archive/Inbox/note.txt") })
+            #expect(!window.exists("work/Inbox/note.txt"))
+            #expect(await waitUntil { window.tab.goToBox == nil })
+            await close(window)
+        }
+
+        // Confirming Create and Move creates the exact offered destination even if an unescaped twin appears before
+        // confirmation.
+        @Test func confirmingCreateAndMoveKeepsOfferedLiteralDestination() async throws {
+            let window = try await open()
+            let literal = window.folder.appendingPathComponent("New\\ Folder")
+            let unescapedTwin = window.folder.appendingPathComponent("New Folder")
+            let box = try openMove(window, ["note.txt"])
+            submit(box, literal.path, in: window)
+            #expect(await waitUntil { box.state.createsFolder && box.submitButton.title == "Create and Move" })
+            // Another process creates the unescaped twin before confirmation.
+            try FileManager.default.createDirectory(at: unescapedTwin, withIntermediateDirectories: true)
+            DialogKeys.press(36, "\r", in: window.tab.window)
+            #expect(await waitUntil { window.exists("New\\ Folder/note.txt") })
+            #expect(!window.exists("New Folder/note.txt"))
+            #expect(await waitUntil { window.tab.goToBox == nil })
+            await close(window)
+        }
     }
 }

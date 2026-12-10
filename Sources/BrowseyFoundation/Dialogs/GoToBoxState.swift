@@ -104,8 +104,8 @@ public struct GoToBoxState: Equatable, Sendable {
     public var submitting = false
     public var error: String?
     /// The folder that doesn't exist yet and is made before the items go into it, once asked (`offerToCreate`):
-    /// the text it was asked for, and what is said under the field.
-    public private(set) var folderToCreate: (text: String, notice: String)?
+    /// the text it was asked for, the exact resolved destination path to create, and what is said under the field.
+    public private(set) var folderToCreate: (text: String, path: String, notice: String)?
     /// The pointer's last place over the list: a row is selected only once it really moved.
     public var lastPointer: CGPoint?
     /// A non-folder completion put into the field by Tab: kept while the field still holds that exact text so Return
@@ -133,6 +133,7 @@ public struct GoToBoxState: Equatable, Sendable {
             && lhs.isShowingRow == rhs.isShowingRow && lhs.completions == rhs.completions && lhs.rows == rhs.rows
             && lhs.selectedIndex == rhs.selectedIndex && lhs.submitting == rhs.submitting && lhs.error == rhs.error
             && lhs.folderToCreate?.text == rhs.folderToCreate?.text
+            && lhs.folderToCreate?.path == rhs.folderToCreate?.path
             && lhs.folderToCreate?.notice == rhs.folderToCreate?.notice && lhs.lastPointer == rhs.lastPointer
             && lhs.completedRow?.text == rhs.completedRow?.text
             && lhs.completedRow?.path == rhs.completedRow?.path
@@ -153,13 +154,13 @@ public struct GoToBoxState: Equatable, Sendable {
         guard !submitting else { return nil }
         if isShowingRow {
             if let row = selectedRow { return .row(path: row.path, isDirectory: row.isDirectory) }
-            return .typed(JSString.trimmed(text))
+            return .typed(PathText2.trimTypedPath(text))
         }
         if let row = selectedRow { return .row(path: row.path, isDirectory: row.isDirectory) }
         if let completed = completedRow, DiskPath(completed.text) == DiskPath(text) {
             return .row(path: completed.path, isDirectory: completed.isDirectory)
         }
-        return isPathMode && hasQuery ? .typed(JSString.trimmed(text)) : nil
+        return isPathMode && hasQuery ? .typed(PathText2.trimTypedPath(text)) : nil
     }
 
     /// What Open (or Move, or Extract) goes to: the folder shown in the field, the selected place, or the typed path.
@@ -183,12 +184,11 @@ public struct GoToBoxState: Equatable, Sendable {
     /// What shows instead of the list when it is empty.
     public var emptyText: String {
         if isPathMode {
+            let endsWithSlash = PathText2.unquotedPath(listText).hasSuffix("/")
             if purpose == .goTo {
-                return JSString.trimmed(listText).hasSuffix("/")
-                    ? "No items in this folder" : "No items match this path"
+                return endsWithSlash ? "No items in this folder" : "No items match this path"
             }
-            return JSString.trimmed(listText).hasSuffix("/")
-                ? "No folders in this folder" : "No folders match this path"
+            return endsWithSlash ? "No folders in this folder" : "No folders match this path"
         }
         return hasQuery
             ? "Nothing recent, favorite or in this folder has that name. Start with /, ~ or ./ to type a path."
@@ -201,7 +201,7 @@ public struct GoToBoxState: Equatable, Sendable {
     /// The path a row puts in the field, ending in "/" for a folder so what is typed next goes inside it, and without
     /// a "/" for a file: from the home folder as "~", unless a path from "/" was typed.
     public func fieldPath(for row: GoToRow) -> String {
-        let fromRoot = isPathMode && JSString.hasPrefix(JSString.trimmedStart(listText), "/")
+        let fromRoot = isPathMode && PathText2.unquotedPath(listText).utf8.first == UInt8(ascii: "/")
         let path = fromRoot ? row.path : Places.abbreviate(row.path, homePath: homePath)
         guard row.isDirectory else { return path }
         return path.hasSuffix("/") ? path : path + "/"
@@ -268,8 +268,8 @@ public struct GoToBoxState: Equatable, Sendable {
     /// The folder typed as `submitted` doesn't exist: the next submit of the same text makes it first, and `notice`
     /// says so. The disk may answer after the field has changed: the offer is for what was submitted, not for what
     /// the field holds by then, which was never looked for.
-    public mutating func offerToCreate(notice: String, for submitted: String) {
-        folderToCreate = (submitted, notice)
+    public mutating func offerToCreate(notice: String, for submitted: String, path: String = "") {
+        folderToCreate = (submitted, path, notice)
         if submitted == text { error = nil }
     }
 
@@ -431,21 +431,27 @@ public struct GoToBoxState: Equatable, Sendable {
 
     // MARK: Paths
 
-    /// Trims, expands "~" and anchors a relative path from `currentPath` without collapsing ".." lexically, so the
-    /// disk resolves any directory symlink before "..". A name is left as it is.
-    public static func anchor(_ text: String, homePath: String, currentPath: String) -> String {
-        let expanded = PathText2.expandHome(JSString.trimmed(text), homePath: homePath)
-        guard Places.isPathQuery(expanded) else { return expanded }
+    /// Expands "~" and anchors a relative path from `currentPath` without collapsing ".." lexically and without
+    /// trimming or unquoting `path`, preserving exact path bytes (including trailing spaces).
+    public static func anchorExact(_ path: String, homePath: String, currentPath: String) -> String {
+        let expanded = PathText2.expandHome(path, homePath: homePath)
+        guard PathText2.hasPathPrefix(expanded) else { return expanded }
         guard !JSString.hasPrefix(expanded, "/"), !currentPath.isEmpty else { return expanded }
         return currentPath == "/" ? "/" + expanded : currentPath + "/" + expanded
     }
 
-    /// What a typed path names: trimmed, "~" expanded, "." and ".." followed, and a path starting with "./" or "../"
-    /// taken from `currentPath`. A path ending in "/" still does, so its completions are the folders inside it. A
-    /// name is left as it is.
-    public static func resolve(_ text: String, homePath: String, currentPath: String) -> String {
-        let expanded = PathText2.expandHome(JSString.trimmed(text), homePath: homePath)
-        guard Places.isPathQuery(expanded) else { return expanded }
+    /// Unwraps surrounding path quotes if present, trims, expands "~" and anchors a relative path from `currentPath`
+    /// without collapsing ".." lexically, so the disk resolves any directory symlink before "..". A name is left as
+    /// it is.
+    public static func anchor(_ text: String, homePath: String, currentPath: String) -> String {
+        anchorExact(PathText2.unquotedPath(text), homePath: homePath, currentPath: currentPath)
+    }
+
+    /// Resolves an already-parsed path without trimming or unquoting: expands "~", follows "." and "..", and anchors a
+    /// relative path from `currentPath`. A path ending in "/" still does, so its completions are the items inside it.
+    public static func resolveExact(_ path: String, homePath: String, currentPath: String) -> String {
+        let expanded = PathText2.expandHome(path, homePath: homePath)
+        guard PathText2.hasPathPrefix(expanded) else { return expanded }
         var joined = expanded
         if !JSString.hasPrefix(expanded, "/") {
             guard !currentPath.isEmpty else { return expanded }
@@ -463,13 +469,25 @@ public struct GoToBoxState: Equatable, Sendable {
             }
             parts.append(part)
         }
-        let path = "/" + parts.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "/")
-        return joined.utf8.last == slash && path != "/" ? path + "/" : path
+        let resolved = "/" + parts.map { String(decoding: $0, as: UTF8.self) }.joined(separator: "/")
+        return joined.utf8.last == slash && resolved != "/" ? resolved + "/" : resolved
+    }
+
+    /// What a typed path names: surrounding path quotes unwrapped, trimmed, "~" expanded, "." and ".." followed, and a
+    /// path starting with "./" or "../" taken from `currentPath`. A path ending in "/" still does, so its completions
+    /// are the items inside it. A name is left as it is.
+    public static func resolve(_ text: String, homePath: String, currentPath: String) -> String {
+        resolveExact(PathText2.unquotedPath(text), homePath: homePath, currentPath: currentPath)
+    }
+
+    /// The folder an already-parsed path names, as `resolveExact` reads it, without a "/" at its end.
+    public static func folderPathExact(_ path: String, homePath: String, currentPath: String) -> String {
+        let resolved = resolveExact(path, homePath: homePath, currentPath: currentPath)
+        return resolved.count > 1 && resolved.utf8.last == UInt8(ascii: "/") ? String(resolved.dropLast()) : resolved
     }
 
     /// The folder a submitted text names, as `resolve` reads it, without a "/" at its end.
     public static func folderPath(_ text: String, homePath: String, currentPath: String) -> String {
-        let path = resolve(text, homePath: homePath, currentPath: currentPath)
-        return path.count > 1 && path.hasSuffix("/") ? String(path.dropLast()) : path
+        folderPathExact(PathText2.unquotedPath(text), homePath: homePath, currentPath: currentPath)
     }
 }

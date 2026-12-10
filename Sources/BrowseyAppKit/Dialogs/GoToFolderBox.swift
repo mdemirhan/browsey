@@ -221,8 +221,8 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     }
 
     /// The typed folder doesn't exist: the footer's button makes it first, and `notice` says so under the field.
-    func offerToCreate(notice: String, for submitted: String) {
-        state.offerToCreate(notice: notice, for: submitted)
+    func offerToCreate(notice: String, for submitted: String, path: String = "") {
+        state.offerToCreate(notice: notice, for: submitted, path: path)
         render()
     }
 
@@ -249,19 +249,23 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         render()
     }
 
-    /// Puts `value` into the field, the caret at its end.
+    /// Puts `value` into the field, the caret at its end and scrolled into view.
     private func setField(_ value: String) {
         field.stringValue = value
-        if let editor = field.currentEditor() {
-            editor.selectedRange = NSRange(location: (value as NSString).length, length: 0)
+        if let editor = field.currentEditor() as? NSTextView {
+            let end = NSRange(location: (value as NSString).length, length: 0)
+            editor.selectedRange = end
+            field.scrollCaretIntoView()
         }
     }
 
     private func focusField() {
         guard let window else { return }
         if !shell.holdsKeyboard { window.makeFirstResponder(field) }
-        if let editor = field.currentEditor() {
-            editor.selectedRange = NSRange(location: (field.stringValue as NSString).length, length: 0)
+        if let editor = field.currentEditor() as? NSTextView {
+            let end = NSRange(location: (field.stringValue as NSString).length, length: 0)
+            editor.selectedRange = end
+            field.scrollCaretIntoView()
         }
         shell.needsDisplay = true
     }

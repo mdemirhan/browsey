@@ -74,4 +74,9 @@ public final class PathCompletionRequests {
     public static func requestPath(_ input: String, homePath: String, currentPath: String = "") -> String {
         GoToBoxState.resolve(input, homePath: homePath, currentPath: currentPath)
     }
+
+    /// What is sent for an already-parsed path without re-trimming or re-unquoting.
+    public static func requestPathExact(_ path: String, homePath: String, currentPath: String = "") -> String {
+        GoToBoxState.resolveExact(path, homePath: homePath, currentPath: currentPath)
+    }
 }

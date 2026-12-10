@@ -8,15 +8,16 @@ extension WriteCoordinator {
     /// is used. A name the person typed is never changed: it is refused.
     @discardableResult
     public func createFolder(
-        parentDirectoryPath: String, folderName: String, nextFreeName: Bool = false, window: any WriteOperationWindow
+        parentDirectoryPath: String, folderName: String, nextFreeName: Bool = false, preserveExactName: Bool = false,
+        window: any WriteOperationWindow
     ) async throws -> WriteOperationHandle {
-        if let refusal = ItemNames.error(for: folderName) {
+        if let refusal = ItemNames.error(for: folderName, preserveWhitespace: preserveExactName) {
             throw WriteCoordinatorError(refusal)
         }
         return try await prepareWithReservedSlot {
             try await self.prepareNewItem(
                 parentDirectoryPath: parentDirectoryPath, name: folderName, nextFreeName: nextFreeName,
-                nextFree: Self.nextFreeFolderPath)
+                preserveExactName: preserveExactName, nextFree: Self.nextFreeFolderPath)
         } then: { destinationPath, reservation in
             let fileSystem = self.fileSystem
             // As for a copy: undoing it would mean deleting it, on a disk without a Trash.
@@ -32,12 +33,13 @@ extension WriteCoordinator {
     /// The new folder's or file's path. `nextFree` gives the next free name when it is only a suggestion.
     func prepareNewItem(
         parentDirectoryPath rawParent: String, name rawName: String, nextFreeName: Bool,
+        preserveExactName: Bool = false,
         nextFree: @escaping @Sendable (String, String, any LocalWriteFileSystem) throws -> String
     ) async throws -> String {
         let parentDirectoryPath = NodePath.resolve(rawParent)
         try WriteGuards.assertNotIntoTrash(parentDirectoryPath, verb: "made in", homePath: homePath)
         let fileSystem = self.fileSystem
-        let itemName = InlineRenameRules.trimmedName(rawName)
+        let itemName = preserveExactName ? rawName : InlineRenameRules.trimmedName(rawName)
         return try await LocalOperations.onDisk {
             let destinationPath = NodePath.join(parentDirectoryPath, itemName)
             let parentStats: WriteServiceStats

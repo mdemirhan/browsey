@@ -11,6 +11,11 @@ extension MainWindowController {
         bar.namesChanged()
         bar.path = pane.folderPath
         // The bar acts in its own pane, which it makes the active one.
+        let navigateFolder: @MainActor (String) -> Void = { [weak self, weak pane] path in
+            guard let self, let pane else { return }
+            self.activate(pane)
+            self.navigate(to: path, target: .push)
+        }
         let navigate: @MainActor (String) -> Void = { [weak self, weak pane] path in
             guard let self, let pane else { return }
             self.activate(pane)
@@ -22,12 +27,34 @@ extension MainWindowController {
             self.navigate(to: path, target: .push)
         }
         bar.onNavigate = navigate
-        // A path typed in the bar comes from no listing: "~" is the home folder, a path that doesn't start at the top
-        // starts where the app was started, and the folder is gone to by its path as the disk spells it.
+        // Highlighted suggestions carry their exact disk path and open strictly as folders.
+        bar.onTypedRow = navigateFolder
+        // A path typed in the bar comes from no listing: surrounding quotes are unwrapped, "~" is the home folder, a
+        // path that doesn't start at the top starts where the app was started, and the folder is gone to by its path as
+        // the disk spells it (with unquoted shell backslash-escape fallback only when the literal path is absent).
+        // Typed path-bar submissions stay folder-only even when a search result is selected.
         bar.onTyped = { [weak bar] typed in
-            var path = PathText2.expandHome(typed, homePath: bar?.editor.homePath ?? "")
-            if !path.hasPrefix("/") { path = NodePath.join(FileManager.default.currentDirectoryPath, path) }
-            Task { navigate(await Self.typedPlaceAsOnDisk(path)) }
+            let home = bar?.editor.homePath ?? ""
+            let parsed = PathText2.parseTypedPath(typed)
+            let cwd = FileManager.default.currentDirectoryPath
+            func resolvePath(_ raw: String) -> String {
+                let expanded = PathText2.expandHome(raw, homePath: home)
+                return expanded.utf8.first == UInt8(ascii: "/") ? expanded : NodePath.join(cwd, expanded)
+            }
+            let literal = resolvePath(parsed.literal)
+            let unescapedFallback = parsed.unescapedFallback.map(resolvePath)
+            Task {
+                let chosen: String
+                if let unescapedFallback {
+                    chosen = await BlockingWork.run {
+                        Self.literalIsAbsent(literal) && !Self.literalIsAbsent(unescapedFallback)
+                            ? unescapedFallback : literal
+                    }
+                } else {
+                    chosen = literal
+                }
+                navigateFolder(await Self.typedPlaceAsOnDisk(chosen))
+            }
         }
         bar.onOpenInNewTab = { [weak self] path in
             guard let self else { return }
@@ -48,7 +75,7 @@ extension MainWindowController {
             guard let self, let pane else { return [] }
             let hidden = pane.includeHidden
             let answer = try? await self.services.directoryService.pathSuggestions(
-                inputPath: input, includeHidden: hidden, limit: InfoMetrics.suggestionLimit)
+                inputPath: input, includeHidden: hidden, preserveWhitespace: true, limit: InfoMetrics.suggestionLimit)
             return (answer?.suggestions ?? []).map { PathSuggestionRow(path: $0.path, name: $0.name) }
         }
         bar.editor.homePath = DiskPath.home.string

@@ -143,15 +143,12 @@ public enum Places {
         return order.filter { $0 != current }.compactMap { places[$0] }
     }
 
-    /// Text that is a path rather than a name: the box completes it folder by folder instead.
+    /// Text that is a path rather than a name: starts with "/", "~", "." or "..", or is enclosed in matching quotes
+    /// around such a path.
     public static func isPathQuery(_ query: String) -> Bool {
         let trimmed = JSString.trimmedStart(query)
-        if JSString.hasPrefix(trimmed, "/") || JSString.hasPrefix(trimmed, "~") { return true }
-        // A path from the folder on screen: ".", "..", "./…" and "../…". A name that only starts with a dot
-        // (".config") is still a name. Split at the slash byte: a name after it that starts with a combining mark makes
-        // one Character with it.
-        let first = trimmed.utf8.prefix { $0 != UInt8(ascii: "/") }
-        return first.elementsEqual(".".utf8) || first.elementsEqual("..".utf8)
+        if PathText2.hasPathPrefix(trimmed) { return true }
+        return PathText2.unwrapQuotedPath(query) != nil
     }
 
     /// The places matching `query`, best first. Each word typed must be found, in the name or failing

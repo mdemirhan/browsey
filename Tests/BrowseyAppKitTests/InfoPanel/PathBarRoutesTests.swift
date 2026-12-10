@@ -346,5 +346,70 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.selection.isEmpty)
             await harness.close()
         }
+
+        // Quoted folder paths and unquoted backslash-escaped folder paths work in the path bar,
+        // while quoted file paths stay folder-only.
+        @Test func quotedAndShellEscapedFolderPathsWorkInThePathBar() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let spaced = harness.folder.appending("My Notes").path
+            try FileManager.default.createDirectory(atPath: spaced, withIntermediateDirectories: true)
+            let nested = spaced + "/Sub Dir"
+            try FileManager.default.createDirectory(atPath: nested, withIntermediateDirectories: true)
+            let file = spaced + "/readme.txt"
+            try Data("hello".utf8).write(to: URL(fileURLWithPath: file))
+
+            let tab = try await harness.open()
+            let bar = tab.content.contentShell.pathBarRow
+            let enter = #selector(NSResponder.insertNewline(_:))
+
+            // Single-quoted folder path with spaces opens the folder.
+            bar.beginEditing()
+            bar.editor.field.stringValue = "'\(spaced)'"
+            bar.editor.controlTextDidChange(
+                Notification(name: NSControl.textDidChangeNotification, object: bar.editor.field))
+            try press(enter, bar)
+            #expect(await waitUntil { samePath(tab.folderPath, spaced) && !tab.isNavigating })
+
+            // Unquoted backslash-escaped folder path opens the nested folder.
+            bar.beginEditing()
+            bar.editor.field.stringValue = nested.replacingOccurrences(of: " ", with: "\\ ")
+            bar.editor.controlTextDidChange(
+                Notification(name: NSControl.textDidChangeNotification, object: bar.editor.field))
+            try press(enter, bar)
+            #expect(await waitUntil { samePath(tab.folderPath, nested) && !tab.isNavigating })
+
+            // Quoted file path does not navigate (path bar stays folder-only and shows a read error).
+            bar.beginEditing()
+            bar.editor.field.stringValue = "'\(file)'"
+            bar.editor.controlTextDidChange(
+                Notification(name: NSControl.textDidChangeNotification, object: bar.editor.field))
+            try press(enter, bar)
+            #expect(
+                await waitUntil {
+                    if case .error = tab.content.container.stateView.kind { return true }
+                    return false
+                })
+            #expect(samePath(tab.folderPath, nested))
+
+            // Submitting a highlighted suggestion row whose name ends in a space opens that exact folder without
+            // trimming it to an unspaced sibling.
+            let plainArchive = nested + "/Archive"
+            let spacedArchive = nested + "/Archive "
+            try FileManager.default.createDirectory(atPath: plainArchive, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(atPath: spacedArchive, withIntermediateDirectories: true)
+            let timers = ManualTimers()
+            bar.editor.timers = timers
+            bar.beginEditing()
+            bar.editor.field.stringValue = "'\(nested)/Archive '"
+            bar.editor.controlTextDidChange(
+                Notification(name: NSControl.textDidChangeNotification, object: bar.editor.field))
+            timers.advance(InfoMetrics.suggestionDebounce)
+            #expect(await waitUntil { bar.editor.suggestionsAreShown })
+            try press(#selector(NSResponder.moveDown(_:)), bar)
+            try press(enter, bar)
+            #expect(await waitUntil { samePath(tab.folderPath, spacedArchive) && !tab.isNavigating })
+
+            await harness.close()
+        }
     }
 }

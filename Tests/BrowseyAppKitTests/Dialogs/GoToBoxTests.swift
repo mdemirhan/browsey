@@ -826,5 +826,172 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.selection.paths == [sharedNotes])
             await close(harness)
         }
+
+        // Single- and double-quoted folder and file paths (including shell-escaped apostrophes and inner trailing
+        // spaces) work in Go To, for both completions and submission.
+        @Test func quotedFolderAndFilePathsOpenAndRevealItems() async throws {
+            let (harness, tab, timers) = try await open()
+            let folder = path(harness, "Alpha") + "/Bob's 2500-files"
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            let trickyFile = folder + "/#1 game-of-life (final) copy 3.js"
+            let plain = folder + "/report"
+            let spaced = folder + "/report "
+            FileManager.default.createFile(atPath: trickyFile, contents: Data("js".utf8))
+            FileManager.default.createFile(atPath: plain, contents: Data("p".utf8))
+            FileManager.default.createFile(atPath: spaced, contents: Data("s".utf8))
+
+            // Single-quoted folder path with shell-escaped apostrophe opens the folder.
+            let shellFolder = "'" + folder.replacingOccurrences(of: "'", with: "'\\''") + "'"
+            let box1 = try openBox(tab)
+            DialogKeys.type(shellFolder, into: box1)
+            #expect(box1.state.isPathMode)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, folder) })
+
+            // Single-quoted file path with #, spaces, parentheses and apostrophe reveals the file and shows matches.
+            _ = await tab.navigate(to: path(harness, "Beta"))
+            let shellFile = "'" + trickyFile.replacingOccurrences(of: "'", with: "'\\''") + "'"
+            let box2 = try openBox(tab)
+            DialogKeys.type(shellFile, into: box2)
+            timers.advance(0.35)
+            #expect(await waitUntil { names(box2) == ["#1 game-of-life (final) copy 3.js"] })
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, folder) })
+            #expect(tab.content.selection.paths == [trickyFile])
+
+            // Double-quoted file path with a literal trailing space preserves the space and selects the exact sibling.
+            let box3 = try openBox(tab)
+            DialogKeys.type("  \"\(spaced)\"  ", into: box3)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && tab.content.selection.paths == [spaced] })
+            await close(harness)
+        }
+
+        // Unquoted shell backslash-escaped paths (as dragged into Terminal) resolve when the literal path does not
+        // exist, while a real filename containing a literal backslash still wins.
+        @Test func unquotedBackslashEscapedPathFallsBackWithoutShadowingLiteralBackslash() async throws {
+            let (harness, tab, timers) = try await open()
+            let folder = path(harness, "Alpha") + "/My Folder"
+            try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+            let escapedTarget = folder + "/#1 game-of-life (final) copy 3.js"
+            let literalBackslash = folder + "/a\\ b.txt"
+            let spaceTwin = folder + "/a b.txt"
+            FileManager.default.createFile(atPath: escapedTarget, contents: Data("js".utf8))
+            FileManager.default.createFile(atPath: literalBackslash, contents: Data("lit".utf8))
+            FileManager.default.createFile(atPath: spaceTwin, contents: Data("sp".utf8))
+
+            let shellEscaped =
+                path(harness, "Alpha") + "/My\\ Folder/\\#1\\ game-of-life\\ \\(final\\)\\ copy\\ 3.js"
+            let box1 = try openBox(tab)
+            DialogKeys.type(shellEscaped, into: box1)
+            timers.advance(0.35)
+            #expect(await waitUntil { names(box1) == ["#1 game-of-life (final) copy 3.js"] })
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, folder) })
+            #expect(tab.content.selection.paths == [escapedTarget])
+
+            // Literal backslash on disk takes precedence over unescaping.
+            let box2 = try openBox(tab)
+            DialogKeys.type(literalBackslash, into: box2)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && tab.content.selection.paths == [literalBackslash] })
+
+            // Escaped trailing space picks the spaced sibling rather than trimming to the unspaced twin.
+            let plainReport = folder + "/report"
+            let spacedReport = folder + "/report "
+            try FileManager.default.createDirectory(atPath: plainReport, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(atPath: spacedReport, withIntermediateDirectories: true)
+            let box3 = try openBox(tab)
+            DialogKeys.type(folder.replacingOccurrences(of: " ", with: "\\ ") + "/report\\ ", into: box3)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, spacedReport) })
+
+            // An empty literal backslash folder never leaks completions from its unescaped twin.
+            let literalEmpty = path(harness, "Alpha") + "/A\\ B"
+            let spacedNonEmpty = path(harness, "Alpha") + "/A B"
+            try FileManager.default.createDirectory(atPath: literalEmpty, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                atPath: spacedNonEmpty + "/child", withIntermediateDirectories: true)
+            let box4 = try openBox(tab)
+            DialogKeys.type(literalEmpty + "/", into: box4)
+            timers.advance(0.35)
+            #expect(await waitUntil { box4.emptyLabel.stringValue == "No items in this folder" })
+            #expect(names(box4).isEmpty)
+            box4.onClose()
+
+            // A permission error on the literal path (EACCES) never silently falls back to an accessible twin.
+            let locked = path(harness, "Alpha") + "/Locked\\ Dir"
+            let unlockedTwin = path(harness, "Alpha") + "/Locked Dir"
+            try FileManager.default.createDirectory(atPath: locked, withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(atPath: unlockedTwin + "/file", withIntermediateDirectories: true)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+            #expect(!MainWindowController.literalIsAbsent(locked + "/file"))
+            let eaccesTarget = await MainWindowController.typedGoToTarget(
+                .typed(locked + "/file"), homePath: DiskPath.home.string, currentPath: tab.folderPath)
+            #expect(eaccesTarget == .folder(locked + "/file"))
+            await close(harness)
+        }
+
+        // Pasting a long path into an empty Go To box never shrinks the field when the clear button appears, and keeps
+        // the text system's real insertion point visible on paste, Backspace, arrow-key navigation, mixed-direction
+        // RTL text, and composed emoji.
+        @Test func pastingALongPathKeepsTheCaretVisible() async throws {
+            let (harness, tab, _) = try await open()
+            let box = try openBox(tab)
+            let window = try #require(tab.window)
+            let emptyFieldFrame = box.field.frame
+            let longPath =
+                "'/Users/tcmudemirhan/zz-test-templates/2500-files/nested/folder/#1 game-of-life (final) copy 3.js'"
+            let editor = try #require(box.field.currentEditor() as? NSTextView)
+            editor.insertText(longPath, replacementRange: NSRange(location: 0, length: 0))
+            window.contentView?.layoutSubtreeIfNeeded()
+            #expect(!box.shell.clearButton.isHidden)
+            #expect(box.field.frame == emptyFieldFrame)
+
+            func caretRectInEditor() -> NSRect {
+                let screenRect = editor.firstRect(
+                    forCharacterRange: NSRange(location: editor.selectedRange.location, length: 0), actualRange: nil)
+                return editor.convert(window.convertFromScreen(screenRect), from: nil)
+            }
+
+            let pasted = caretRectInEditor()
+            #expect(pasted.maxX + 2 <= editor.visibleRect.maxX)
+            #expect(pasted.minX >= editor.visibleRect.minX)
+
+            // Hitting Backspace repeatedly on an overflowing path keeps the caret visibly inside the clip rect.
+            for _ in 0..<3 {
+                editor.deleteBackward(nil)
+                let afterDelete = caretRectInEditor()
+                #expect(afterDelete.maxX + 2 <= editor.visibleRect.maxX)
+                #expect(afterDelete.minX >= editor.visibleRect.minX)
+            }
+
+            // Arrow-key movement without changing text fires the selection observer and keeps the caret visible with
+            // margin at both ends of an overflowing path.
+            editor.moveToBeginningOfLine(nil)
+            let atStart = caretRectInEditor()
+            #expect(atStart.minX >= editor.visibleRect.minX)
+            #expect(atStart.maxX <= editor.visibleRect.maxX)
+            editor.moveToEndOfLine(nil)
+            let atEnd = caretRectInEditor()
+            #expect(atEnd.maxX + 2 <= editor.visibleRect.maxX)
+            #expect(atEnd.minX >= editor.visibleRect.minX)
+
+            // Mixed-direction RTL text and composed emoji keep the text system's real caret rect inside visibleRect.
+            let mixedPath =
+                "/Users/tcmudemirhan/zz-test-templates/2500-files/nested/folder/שלום-עולם-مرحبا-\u{1F468}\u{200D}\u{1F469}\u{200D}\u{1F467}\u{200D}\u{1F466}"
+            editor.selectedRange = NSRange(location: 0, length: (editor.string as NSString).length)
+            editor.insertText(mixedPath, replacementRange: editor.selectedRange)
+            let mixedEnd = caretRectInEditor()
+            #expect(mixedEnd.minX >= editor.visibleRect.minX)
+            #expect(mixedEnd.maxX + 2 <= editor.visibleRect.maxX)
+            editor.moveLeft(nil)
+            let mixedLeft = caretRectInEditor()
+            #expect(mixedLeft.minX >= editor.visibleRect.minX)
+            #expect(mixedLeft.maxX <= editor.visibleRect.maxX)
+            box.onClose()
+            await close(harness)
+        }
     }
 }

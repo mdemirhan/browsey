@@ -549,6 +549,24 @@ struct ExplorerServiceTests {
         #expect(Set(plain.suggestions.map(\.path)) == ["/Users/demo/" + decomposed, "/Users/demo/cafeteria"])
     }
 
+    // Preserving whitespace keeps a trailing space protected by quotes/escapes during prefix matching, and a component
+    // starting with a combining mark keeps the "/" boundary intact byte-for-byte.
+    @Test func pathSuggestionsPreserveProtectedSpacesAndLeadingCombiningMarkSeparators() async throws {
+        let combining = "\u{0301}mark"
+        let fake = suggestionFileSystem([
+            "/Users/demo": ["report", "report ", "reporting", combining]
+        ])
+        let spaced = try await service(fake).pathSuggestions(
+            inputPath: "/Users/demo/report ", preserveWhitespace: true)
+        #expect(spaced.suggestions.map(\.name) == ["report "])
+        #expect(spaced.suggestions.map(\.path) == ["/Users/demo/report "])
+
+        let accented = try await service(fake).pathSuggestions(
+            inputPath: "/Users/demo/" + combining, preserveWhitespace: true)
+        #expect(accented.basePath == "/Users/demo")
+        #expect(accented.suggestions.map { Array($0.path.utf8) } == [Array(("/Users/demo/" + combining).utf8)])
+    }
+
     @Test func filtersAgainstImmediateChildrenOfTheNearestExistingParentWhenTheFinalSegmentIsPartial() async throws {
         let fake = suggestionFileSystem([
             "/Users/demo/src/pythonproj": ["cch", "dux", "lotus123", "OutlookMcp_AppleScript"]

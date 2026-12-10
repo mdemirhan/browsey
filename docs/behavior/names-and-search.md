@@ -320,6 +320,8 @@ How names are ordered and matched, what search and the filters find, batch renam
     If the containing folder is already on screen, Go To stays there without pushing a duplicate history step and still scrolls to the file;
     if the file is hidden while Hidden Files is off (or a sidecar folded with its picture), the folder opens and a toast says so.
     In Go To's path mode, completions suggest folders first and then files and packages (without a trailing `/`), while Move To, Extract To and the path bar remain folders-only.
+    Paths wrapped in matching single or double quotes (`'…'` or `"…"`, including shell-escaped quotes inside) are unwrapped for Go To, Move To, Extract To and the path bar while preserving spaces inside the quotes;
+    unquoted shell backslash escapes fall back to unescaping when the literal path does not exist on disk.
   - Move To and Extract To choose where items go, so they open on the folder shown with nothing in the list selected;
     a click only puts a folder in the field, the pointer over a row selects nothing, and Return or a double click sends the items where the field says.
     Their list adds the folders chosen there before and puts the other pane's folder first.

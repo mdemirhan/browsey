@@ -195,6 +195,32 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // Submitting a quoted file path in the path bar while that file is selected in search results stays
+        // folder-only and never opens the file.
+        @Test func typingAQuotedSelectedSearchResultInThePathBarDoesNotOpenIt() async throws {
+            let (harness, tab, engine, timers) = try await open()
+            var opened: [String] = []
+            tab.openFile = { opened.append($0.lastPathComponent) }
+            engine.finds = { _ in (["note.txt"], false, false) }
+            let bar = tab.content.contentShell.pathBarRow
+            try search("no", in: tab, timers)
+            #expect(await waitUntil { tab.content.entryPaths.count == 1 })
+            let filePath = try #require(tab.content.entryPaths.first)
+            tab.content.applySelection(.single(filePath))
+            #expect(bar.path == filePath)
+
+            bar.beginEditing()
+            bar.editor.field.stringValue = "'\(filePath)'"
+            bar.editor.controlTextDidChange(
+                Notification(name: NSControl.textDidChangeNotification, object: bar.editor.field))
+            let editor = try #require(bar.editor.field.currentEditor() as? NSTextView)
+            _ = bar.editor.control(
+                bar.editor.field, textView: editor, doCommandBy: #selector(NSResponder.insertNewline(_:)))
+            #expect(await waitUntil { tab.content.readError != nil && !tab.isNavigating })
+            #expect(opened.isEmpty)
+            await harness.close()
+        }
+
         // The search options saved changed from elsewhere (another window's choice) change no search open: each
         // keeps its own.
         @Test func savedOptionsChangedElsewhereChangeNoSearchOpen() async throws {

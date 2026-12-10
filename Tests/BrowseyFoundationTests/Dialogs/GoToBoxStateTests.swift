@@ -449,6 +449,83 @@ struct GoToBoxStateTests {
         #expect(state.tab() == .requestCompletions("~/src/cafe\u{301}"))
         #expect(Array(state.text.utf8) == Array("~/src/cafe\u{301}".utf8))
     }
+
+    // Quoted paths (single or double, with shell escapes and preserved inner spaces) enter path mode and resolve;
+    // bare names in quotes, unclosed quotes and multiple separate quoted strings do not.
+    @Test func unwrapsQuotedPathsAndHandlesShellEscapes() {
+        #expect(
+            PathText2.unwrapQuotedPath("'/Users/demo/2500-files/#1 game-of-life (final) copy 3.js'")
+                == "/Users/demo/2500-files/#1 game-of-life (final) copy 3.js")
+        #expect(PathText2.unwrapQuotedPath("  \"/Users/demo/My Folder/\"  ") == "/Users/demo/My Folder/")
+        #expect(PathText2.unwrapQuotedPath("  '/Users/demo/report '  ") == "/Users/demo/report ")
+        #expect(PathText2.unwrapQuotedPath("'/Users/demo/Bob'\\''s Files/a.txt'") == "/Users/demo/Bob's Files/a.txt")
+        #expect(PathText2.unwrapQuotedPath("'/Users/demo/end'\\'") == "/Users/demo/end'")
+        #expect(PathText2.unwrapQuotedPath("'/Users/demo/end'\\'''") == "/Users/demo/end'")
+        #expect(PathText2.unwrapQuotedPath("'/Users/demo/Bob'\"'\"'s/a.txt'") == "/Users/demo/Bob's/a.txt")
+        #expect(PathText2.unwrapQuotedPath("\"/Users/demo/Say \\\"Hi\\\"/a\\\\b\"") == "/Users/demo/Say \"Hi\"/a\\b")
+        #expect(PathText2.unwrapQuotedPath("'~/Documents/My Notes'") == "~/Documents/My Notes")
+        #expect(PathText2.unwrapQuotedPath("'./a b'") == "./a b")
+        #expect(PathText2.unwrapQuotedPath("'../a b'") == "../a b")
+        // Combining marks inside quotes stay byte-for-byte intact.
+        let decomposedQuoted = "'~/\u{301}x'"
+        #expect(Array((PathText2.unwrapQuotedPath(decomposedQuoted) ?? "").utf8) == Array("~/\u{301}x".utf8))
+        // Bare names in quotes (including `'~draft'`), leading space inside quotes, unclosed quotes and multiple paths
+        // are rejected.
+        #expect(PathText2.unwrapQuotedPath("'drafts'") == nil)
+        #expect(PathText2.unwrapQuotedPath("'~draft'") == nil)
+        #expect(!Places.isPathQuery("'~draft'"))
+        #expect(PathText2.unwrapQuotedPath("'~'") == "~")
+        #expect(PathText2.unwrapQuotedPath("'  /Users/demo'") == nil)
+        #expect(PathText2.unwrapQuotedPath("''") == nil)
+        #expect(PathText2.unwrapQuotedPath("'/Users/demo") == nil)
+        #expect(PathText2.unwrapQuotedPath("\"/Users/demo\\\"") == nil)
+        #expect(PathText2.unwrapQuotedPath("'/a' '/b'") == nil)
+        #expect(PathText2.unwrapQuotedPath("\"/a\" \"/b\"") == nil)
+        // Unquoted shell backslash escapes and Unicode whitespace trimming.
+        #expect(
+            PathText2.unescapeShellPath("/Users/demo/\\#1\\ game\\ \\(final\\).js")
+                == "/Users/demo/#1 game (final).js")
+        #expect(PathText2.unescapeShellPath("/Users/demo/plain.txt") == nil)
+        #expect(PathText2.trimTypedPath("  /Users/demo/report\\   ") == "/Users/demo/report\\ ")
+        #expect(PathText2.trimTypedPath("  /Users/demo/report\\\\  ") == "/Users/demo/report\\\\")
+        #expect(PathText2.trimTypedPath("/tmp/Archive\u{00A0}") == "/tmp/Archive")
+        #expect(PathText2.trimTypedPath("\u{00A0} /tmp/Archive \u{00A0} ") == "/tmp/Archive")
+        #expect(PathText2.trimTypedPath("/tmp/report\\ \u{00A0}") == "/tmp/report\\ ")
+        // Exact helpers preserve trailing spaces from unescaped or quoted paths without re-trimming.
+        let parsedSpaced = PathText2.parseTypedPath("/tmp/report\\ ")
+        #expect(parsedSpaced.literal == "/tmp/report\\ ")
+        #expect(parsedSpaced.unescapedFallback == "/tmp/report ")
+        #expect(
+            GoToBoxState.anchorExact(parsedSpaced.unescapedFallback ?? "", homePath: Self.home, currentPath: "/tmp")
+                == "/tmp/report ")
+        #expect(
+            GoToBoxState.folderPathExact(parsedSpaced.unescapedFallback ?? "", homePath: Self.home, currentPath: "/tmp")
+                == "/tmp/report ")
+
+        // PathSuggestionState keeps typed prefix unselected for quoted previews and preserves row provenance.
+        var pathState = PathSuggestionState(draft: "'/tmp/Arc'")
+        pathState.receive([PathSuggestionRow(path: "/tmp/Archive ", name: "Archive ")])
+        pathState.previewSuggestion(0)
+        #expect(pathState.previewSelection == NSRange(location: "/tmp/Arc".utf16.count, length: "hive /".utf16.count))
+        #expect(pathState.submittedTarget == .row("/tmp/Archive "))
+        pathState.clear()
+        #expect(pathState.displayed == "'/tmp/Arc'")
+
+        // GoToBoxState enters path mode for quoted paths and keeps bare quoted names in name mode.
+        var state = GoToBoxState(places: Self.places, homePath: Self.home)
+        #expect(state.setText("'/Users/demo/My Folder/'") == .requestCompletions("'/Users/demo/My Folder/'"))
+        #expect(state.isPathMode)
+        #expect(state.emptyText == "No items in this folder")
+        #expect(state.submission == .typed("'/Users/demo/My Folder/'"))
+        #expect(
+            GoToBoxState.resolve("'/Users/demo/My Folder/'", homePath: Self.home, currentPath: "/tmp")
+                == "/Users/demo/My Folder/")
+        #expect(
+            GoToBoxState.anchor("'./a b'", homePath: Self.home, currentPath: "/Users/demo/src")
+                == "/Users/demo/src/./a b")
+        #expect(state.setText("'browsey'") == .none)
+        #expect(!state.isPathMode)
+    }
 }
 
 /// Timers moved by hand.
