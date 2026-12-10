@@ -137,18 +137,25 @@ private func entry(
         }
     }
 
-    // A file's icon by its extension comes from its type at once, the first time it is looked up, and only once; an
-    // icon that depends on the item itself is still drawn later.
-    @Test func aFilesTypeIconIsThereAtOnceWithoutReadingTheFile() async throws {
+    // A file's icon by its extension comes from its type off the main thread without reading the file, and once
+    // cached is returned synchronously on lookup and load; an icon that depends on the item itself is still read by path.
+    @Test func aFilesTypeIconLoadsOffThreadWithoutReadingTheFile() async throws {
         try await withTemporaryDirectory { directory in
             let source = TypeIconSource()
             let store = FileIconStore(
                 source: source, samples: IconSamples(root: directory.appending("samples")), pressure: MemoryPressure())
             let photo = IconRequest(entry: entry("/Volumes/Slow/photo.JPG", extension: "JPG"))
-            guard case .image(let first) = store.lookup(photo) else {
-                Issue.record("not there at once")
+            guard case .missing = store.lookup(photo) else {
+                Issue.record("unseen extension lookup blocked on the main thread")
                 return
             }
+            #expect(source.types.isEmpty)
+            let first = try #require(await fetch(store, photo))
+            guard case .image(let cached) = store.lookup(photo) else {
+                Issue.record("not cached after off-thread load")
+                return
+            }
+            #expect(cached === first)
             var answered: NSImage?
             store.load(IconRequest(entry: entry("/Volumes/Slow/other.jpg", extension: "jpg"))) { answered = $0 }
             #expect(answered === first)
@@ -439,21 +446,21 @@ private func entry(
 
     // Told macOS is short of memory, the store lets go of its oldest half of icons, the newest kept; when very short,
     // of every icon.
-    @Test func memoryPressureLetsGoOfTheOldestHalfOrEveryIcon() throws {
-        try withTemporaryDirectory { directory in
+    @Test func memoryPressureLetsGoOfTheOldestHalfOrEveryIcon() async throws {
+        try await withTemporaryDirectory { directory in
             let source = TypeIconSource()
             let pressure = MemoryPressure()
             let store = FileIconStore(
                 source: source, samples: IconSamples(root: directory.appending("samples")), pressure: pressure)
             let kinds = (0..<8).map { "kind\($0)" }
-            for kind in kinds { _ = store.lookup(IconRequest(entry: entry("/a/file.\(kind)", extension: kind))) }
+            for kind in kinds { _ = await fetch(store, IconRequest(entry: entry("/a/file.\(kind)", extension: kind))) }
             #expect(store.cachedCount == 8)
 
             pressure.tell(.warning)
             #expect(store.cachedCount == 4)
-            _ = store.lookup(IconRequest(entry: entry("/a/file.kind7", extension: "kind7")))
+            _ = await fetch(store, IconRequest(entry: entry("/a/file.kind7", extension: "kind7")))
             #expect(source.types == kinds, "the newest let go")
-            _ = store.lookup(IconRequest(entry: entry("/a/file.kind0", extension: "kind0")))
+            _ = await fetch(store, IconRequest(entry: entry("/a/file.kind0", extension: "kind0")))
             #expect(source.types.last == "kind0", "the oldest not let go")
 
             pressure.tell(.critical)

@@ -9,7 +9,8 @@ enum IconThumbnails {
     /// Quick Look's pictures, but for a RAW a sidecar beside it turns, made by ImageIO turned.
     static let store = ThumbnailStore(
         provider: FileThumbnailService(
-            renderer: SidecarTurnedRenderer(), version: { SidecarTurnedRenderer.version(ofPath: $0) }),
+            renderer: SidecarTurnedRenderer(),
+            versionFromStat: { SidecarTurnedRenderer.version(ofPath: $0, stat: $1) }),
         queue: ThumbnailLoadQueue(maxConcurrent: ThumbnailLoadQueue.iconLoads),
         memoryLimit: ThumbnailStore.iconMemoryLimit(physicalMemory: ProcessInfo.processInfo.physicalMemory))
 }
@@ -66,6 +67,53 @@ final class IconNameLabel: PictureLabel {
             x: inset + max(0, (room - indent - text) / 2),
             y: CGFloat(layout.labelPaddingVertical) + (CGFloat(layout.labelLineHeight) - TagDotsView.diameter) / 2,
             width: tagDots.dotsWidth, height: TagDotsView.diameter)
+    }
+
+    override func pictureCacheKey(
+        width: Int, height: Int, scale: CGFloat, appearance: String, spaceHash: Int
+    ) -> LabelPictureKey? {
+        guard marks.isEmpty, let font else { return nil }
+        return LabelPictureKey(
+            kind: .iconName, width: width, height: height, scaleBits: Double(scale).bitPattern,
+            appearance: appearance, spaceHash: spaceHash, font: font,
+            textColor: LabelColorStamp(textColor ?? .labelColor),
+            pillColor: pillColor.map(LabelColorStamp.init),
+            alignment: NSTextAlignment.center.rawValue,
+            firstLineIndentBits: Double(firstLineIndent).bitPattern,
+            lines: lines.map(StoredName.init))
+    }
+
+    override func drawDirectly(in context: CGContext) -> Bool {
+        guard marks.isEmpty else { return false }
+        let layout = DesignTokens.iconGrid
+        if let pillColor {
+            let radius = CGFloat(layout.labelRadius)
+            let path = CGPath(roundedRect: bounds, cornerWidth: radius, cornerHeight: radius, transform: nil)
+            context.setFillColor(pillColor.cgColor)
+            context.addPath(path)
+            context.fillPath()
+        }
+        guard let font else { return true }
+        let color = textColor ?? .labelColor
+        let lineHeight = CGFloat(layout.labelLineHeight)
+        let glyphHeight = font.ascender - font.descender
+        let halfLeading = (lineHeight - glyphHeight) / 2
+        let inset = CGFloat(layout.labelPaddingHorizontal)
+        let width = max(0, bounds.width - inset * 2)
+        var shown = Array(lines.prefix(IconLabel.lineCount))
+        if lines.count > IconLabel.lineCount, !shown.isEmpty {
+            shown[shown.count - 1] = lines[(IconLabel.lineCount - 1)...].joined()
+        }
+        for (number, line) in shown.enumerated() {
+            let top = CGFloat(layout.labelPaddingVertical) + CGFloat(number) * lineHeight + halfLeading
+            let indent = number == 0 ? firstLineIndent : 0
+            let lineX = inset + indent
+            let lineRoom = max(0, width - indent)
+            LabelPictures.drawCoreTextLine(
+                line, in: context, x: lineX, baselineY: top + font.ascender, maxWidth: lineRoom,
+                font: font, color: color, alignment: .center, truncateTail: true)
+        }
+        return true
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -313,6 +361,8 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         badge.setAccessibilityIdentifier("icons.item.badge")
         badge.isHidden = true
         thumbnail.isHidden = true
+        iconView.quantizeRenderSize = true
+        iconView.drawsOffMainThread = true
         pill.source = label
         dropMarker.source = label
         // The markers are in the item only while they show (`keep(in:)`). The preview and the tag dots are in every
@@ -360,7 +410,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         if changed {
             iconRequest?.cancel()
             iconRequest = nil
-            iconView.image = nil
         }
         loadThumbnail(entry, key: key, pane: pane)
         applyLook(pane: pane, entry: entry, key: key)
@@ -419,7 +468,8 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         let wait = unknown ? pane.iconWait : 0
         let atOnce = Flag(true)
         thumbnailRequest = store.load(
-            path: entry.path, kind: kind, size: pane.thumbnailPixelSize, listing: pane.listing
+            path: entry.path, kind: kind, size: pane.thumbnailPixelSize, shownIn: pane.thumbnailScreenSpace,
+            listing: pane.listing
         ) { [weak self] picture in
             guard let self, self.key == key else { return }
             if let picture {

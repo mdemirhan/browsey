@@ -9,6 +9,7 @@ import os
 @testable import BrowseyAppKit
 
 @MainActor
+@Suite(.serialized)
 struct LighterItemsTests {
     private static let icon: NSImage = {
         let image = NSImage(size: NSSize(width: 64, height: 64))
@@ -176,6 +177,59 @@ struct LighterItemsTests {
         #expect(p1 !== p3)
         #expect(p3.width > p1.width)
         #expect(IconPictures.count == 2)
+        IconPictures.forget()
+    }
+
+    // Off-thread icon rasterization coalesces concurrent views requesting the same icon, shows a cached placeholder
+    // immediately while rasterizing, and reuses another cached size as a stand-in when resized.
+    @Test func offThreadIconRasterizationCoalescesAndReusesStandIn() async throws {
+        IconPictures.forget()
+        let placeholder = NSImage(size: NSSize(width: 32, height: 32))
+        placeholder.lockFocus()
+        NSColor.systemGray.setFill()
+        NSRect(x: 0, y: 0, width: 32, height: 32).fill()
+        placeholder.unlockFocus()
+
+        // Prime the placeholder in the cache at 32pt so the async view can display it immediately.
+        let primer = IconPictureView(frame: NSRect(x: 0, y: 0, width: 32, height: 32))
+        primer.image = placeholder
+        let placeholderPicture = try #require(primer.picture)
+
+        let one = IconPictureView(frame: NSRect(x: 0, y: 0, width: 32, height: 32))
+        let two = IconPictureView(frame: NSRect(x: 0, y: 0, width: 32, height: 32))
+        one.drawsOffMainThread = true
+        two.drawsOffMainThread = true
+        one.setImage(Self.icon, placeholder: placeholder)
+        two.setImage(Self.icon, placeholder: placeholder)
+        // Before the background lane delivers, both views show the cached placeholder immediately.
+        #expect(one.picture === placeholderPicture)
+        #expect(two.picture === placeholderPicture)
+
+        #expect(
+            await waitUntil { one.picture != nil && one.picture !== placeholderPicture && two.picture === one.picture })
+        let smallPicture = try #require(one.picture)
+
+        // Resizing to a larger size keeps the smaller cached drawing visible as a scaled stand-in until the larger
+        // rasterization completes.
+        one.setFrameSize(NSSize(width: 64, height: 64))
+        #expect(one.picture === smallPicture)
+        #expect(await waitUntil { one.picture != nil && one.picture !== smallPicture })
+        #expect(try #require(one.picture).width > smallPicture.width)
+
+        // Real IconServices type icon rasterizes cleanly off the main thread as well, and NativeIconPixels shares the
+        // same rasterization owner without racing.
+        let pdfIcon = try #require(WorkspaceIconSource().typeIcon(forExtension: "pdf"))
+        let systemView = IconPictureView(frame: NSRect(x: 0, y: 0, width: 32, height: 32))
+        systemView.drawsOffMainThread = true
+        systemView.setImage(pdfIcon, placeholder: placeholder)
+        let nativeBitmap = NativeIconPixels.image(pdfIcon, side: 64)
+        #expect(nativeBitmap.representations.first is NSBitmapImageRep)
+        #expect(await waitUntil { systemView.picture != nil && systemView.picture !== placeholderPicture })
+        #expect(try #require(systemView.picture).width > 0)
+        // Snapshot drawing via draw(_:) renders using the immutable raster without touching the shared source NSImage.
+        let snapshot = systemView.bitmapImageRepForCachingDisplay(in: systemView.bounds)
+        #expect(snapshot != nil)
+        if let snapshot { systemView.cacheDisplay(in: systemView.bounds, to: snapshot) }
         IconPictures.forget()
     }
 

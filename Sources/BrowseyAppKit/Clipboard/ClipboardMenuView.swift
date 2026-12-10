@@ -717,14 +717,14 @@ final class ClipboardMenuItemRow: NSView {
         let entry = ClipboardIcons.iconEntry(item.entry)
         let request = IconRequest(entry: entry)
         switch iconStore.lookup(request) {
-        case .image(let image): icon.image = image
+        case .image(let image): icon.image = NativeIconPixels.image(image)
         case .none: icon.image = nil
         case .missing:
             icon.image = nil
             let path = item.path
             iconRequest = iconStore.load(request) { [weak self] image in
                 guard let self, self.toolTip.map({ samePath($0, path) }) == true else { return }
-                self.icon.image = image
+                self.icon.image = image.map(NativeIconPixels.image)
             }
         }
     }

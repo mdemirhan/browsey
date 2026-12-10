@@ -119,12 +119,26 @@ public final class FileIconStore {
         if let slot = cache.read(key) {
             return slot.map(IconLookup.image) ?? .none
         }
-        return drawnAtOnce(request, key).map(IconLookup.image) ?? .missing
+        return .missing
+    }
+
+    /// A cached generic icon suitable as an immediate stand-in while the entry's own icon loads off the main thread.
+    /// Never blocks or triggers a fetch.
+    public func cachedPlaceholder(for entry: IconEntry) -> NSImage? {
+        let kind: GenericIconKind =
+            switch entry.kind {
+            case .directory, .symlinkDirectory, .aliasDirectory:
+                entry.isEmptyFolder ? .emptyFolder : .folder
+            case .file, .symlinkFile, .alias, .bundle, .other:
+                .file
+            }
+        if case .image(let image) = lookup(.generic(kind)) { return image }
+        return nil
     }
 
     /// Calls `completion` with the icon (nil when macOS has none): at once when it is cached, otherwise when
-    /// it arrives, unless the handle is cancelled first. `deferLoad` waits a moment before asking for an icon
-    /// that is not known yet. Requests for the same icon that overlap share one fetch.
+    /// it arrives off the main thread, unless the handle is cancelled first. `deferLoad` waits a moment before asking
+    /// for an icon that is not known yet. Requests for the same icon that overlap share one fetch.
     @discardableResult
     public func load(
         _ request: IconRequest, deferLoad: Bool = false, completion: @escaping @MainActor (NSImage?) -> Void
@@ -133,10 +147,6 @@ public final class FileIconStore {
         let key = Key(request.cacheKey)
         if let slot = cache.read(key) {
             completion(slot)
-            return LoadHandle()
-        }
-        if let image = drawnAtOnce(request, key) {
-            completion(image)
             return LoadHandle()
         }
         let sleep = self.sleep
@@ -243,16 +253,6 @@ public final class FileIconStore {
         }
     }
 
-    /// The icon files share by their extension depends on their type alone, which macOS draws at once: it is drawn
-    /// now and kept, so the first item of a kind shows it in its first frame, not an empty space.
-    private func drawnAtOnce(_ request: IconRequest, _ key: Key) -> NSImage? {
-        guard let fileExtension = IconCacheKey.fileExtension(ofKey: request.cacheKey),
-            let image = source.typeIcon(forExtension: fileExtension)
-        else { return nil }
-        cache.write(image, for: key)
-        return image
-    }
-
     private func fetch(_ request: IconRequest, _ key: Key) -> Task<NSImage?, Never> {
         if let running = pending[key] {
             return running.task
@@ -290,6 +290,13 @@ public final class FileIconStore {
             case linkedFolder(String)
         }
         let drawing = await BlockingWork.run { () -> Drawing in
+            // Files keyed by extension use their type icon without touching the file on disk; running here keeps
+            // IconServices / LaunchServices IPC off the main thread during fast scrolls through diverse folders.
+            if let fileExtension = IconCacheKey.fileExtension(ofKey: request.cacheKey),
+                let image = source.typeIcon(forExtension: fileExtension)
+            {
+                return .drawn(image)
+            }
             // macOS draws an alias file as a plain document: Finder draws it by its original's kind, with the arrow a
             // symbolic link has, which a link of ours to an item of that kind is drawn with. One whose original can't
             // be found keeps the plain one.

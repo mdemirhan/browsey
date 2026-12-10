@@ -14,17 +14,10 @@ enum NativeIconPixels {
     static func image(_ icon: NSImage) -> NSImage { image(icon, side: side) }
 
     static func image(_ icon: NSImage, side: Int) -> NSImage {
-        guard
-            let rep = NSBitmapImageRep(
-                bitmapDataPlanes: nil, pixelsWide: side, pixelsHigh: side, bitsPerSample: 8, samplesPerPixel: 4,
-                hasAlpha: true, isPlanar: false, colorSpaceName: .deviceRGB, bytesPerRow: 0, bitsPerPixel: 0),
-            let context = NSGraphicsContext(bitmapImageRep: rep)
-        else { return icon }
+        guard let cg = IconPictures.rasterizeSync(icon, side: side) else { return icon }
+        let rep = NSBitmapImageRep(cgImage: cg)
         let size = NSSize(width: side, height: side)
-        NSGraphicsContext.saveGraphicsState()
-        NSGraphicsContext.current = context
-        icon.draw(in: NSRect(origin: .zero, size: size), from: .zero, operation: .sourceOver, fraction: 1)
-        NSGraphicsContext.restoreGraphicsState()
+        rep.size = size
         let image = NSImage(size: size)
         image.addRepresentation(rep)
         return image
@@ -170,7 +163,7 @@ final class InfoIconView: NSView {
         for kind in [back, front] where stackImages[kind] == nil {
             store.load(.generic(kind)) { [weak self] loaded in
                 guard let self, let loaded else { return }
-                self.stackImages[kind] = loaded
+                self.stackImages[kind] = NativeIconPixels.image(loaded, side: self.pixelSide)
                 self.needsDisplay = true
             }
         }

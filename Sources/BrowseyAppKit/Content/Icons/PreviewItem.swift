@@ -505,6 +505,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         ratingMark.isHidden = true
         tagBackdrop.isHidden = true
         iconView.quantizeRenderSize = true
+        iconView.drawsOffMainThread = true
         iconView.isHidden = true
         ring.isHidden = true
         clipboardBadge.isHidden = true
@@ -542,7 +543,6 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         if changed {
             iconRequest?.cancel()
             iconRequest = nil
-            iconView.image = nil
         }
         look = pane.itemLook(for: entry, key: key, at: index)
         loadThumbnail(entry, key: key, pane: pane)

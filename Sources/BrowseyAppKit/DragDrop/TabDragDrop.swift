@@ -151,7 +151,7 @@ final class TabDragDrop {
                 guard let link = links[DiskPath(paths[image.index])],
                     case .image(let icon) = icons.lookup(IconRequest(entry: link.iconEntry))
                 else { continue }
-                thumbnails[image.index] = icon
+                thumbnails[image.index] = NativeIconPixels.image(icon, side: 128)
             }
         }
         Self.ownDrag = OwnDrag(

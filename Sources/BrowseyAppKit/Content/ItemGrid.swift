@@ -326,23 +326,30 @@ enum LayerActions {
 /// The icon of an item, as macOS draws it, from the window's icon store.
 @MainActor
 enum GridIcons {
-    /// Shows the icon of `entry` in `view`, now when it is cached; the returned handle takes the request back.
+    /// Shows the icon of `entry` in `view`, now when it is cached; otherwise shows the store's cached generic
+    /// placeholder while the real icon loads off the main thread. The returned handle takes the request back.
     static func show(
         _ entry: DirectoryEntry, in view: IconPictureView, host: any ContentPaneHost, isCurrent: @escaping () -> Bool
     ) -> LoadHandle? {
-        view.image = nil
-        guard let store = host.iconStore else { return nil }
-        let request = IconRequest(entry: entry.iconEntry)
+        guard let store = host.iconStore else {
+            view.setImage(nil, placeholder: nil)
+            return nil
+        }
+        let iconEntry = entry.iconEntry
+        let request = IconRequest(entry: iconEntry)
+        let placeholder = store.cachedPlaceholder(for: iconEntry)
         switch store.lookup(request) {
         case .image(let image):
-            view.image = image
+            view.setImage(image, placeholder: placeholder)
             return nil
         case .none:
+            view.setImage(nil, placeholder: nil)
             return nil
         case .missing:
-            return store.load(request) { image in
-                guard isCurrent() else { return }
-                view.image = image
+            view.setImage(nil, placeholder: placeholder)
+            return store.load(request) { [weak view] image in
+                guard isCurrent(), let view else { return }
+                view.setImage(image, placeholder: image == nil ? nil : placeholder)
             }
         }
     }

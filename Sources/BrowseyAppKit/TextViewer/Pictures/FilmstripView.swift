@@ -829,7 +829,15 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             // Cut looks taken out already, as in the other views.
             let mark = clipboardMark(item.path)
             let fraction = mark == .cut ? CGFloat(ClipboardLayout.Mark.cutIconAlpha) : 1
-            picture.draw(
+            let drawable: NSImage =
+                if previews[item.path] == nil,
+                    let cg = IconPictures.rasterizeSync(picture, side: 128, appearance: effectiveAppearance)
+                {
+                    NSImage(cgImage: cg, size: drawn.size)
+                } else {
+                    picture
+                }
+            drawable.draw(
                 in: drawn, from: .zero, operation: .sourceOver, fraction: fraction, respectFlipped: true, hints: nil)
             if index == current {
                 let ring = NSBezierPath(roundedRect: place.insetBy(dx: 1, dy: 1), xRadius: 5, yRadius: 5)

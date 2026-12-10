@@ -1,4 +1,131 @@
 import AppKit
+import BrowseyFoundation
+import CoreText
+
+/// Resolved concrete color components for label bitmap cache keys, computed inside the active `NSAppearance`.
+struct LabelColorStamp: Hashable {
+    var count: UInt8
+    var c0: UInt
+    var c1: UInt
+    var c2: UInt
+    var c3: UInt
+    var spaceHash: Int
+
+    init(_ color: NSColor) {
+        let cg = color.cgColor
+        let comps = cg.components ?? []
+        count = UInt8(min(comps.count, 4))
+        c0 = comps.count > 0 ? comps[0].bitPattern : 0
+        c1 = comps.count > 1 ? comps[1].bitPattern : 0
+        c2 = comps.count > 2 ? comps[2].bitPattern : 0
+        c3 = comps.count > 3 ? comps[3].bitPattern : 0
+        spaceHash = cg.colorSpace.map { Int(CFHash($0)) } ?? 0
+    }
+}
+
+/// Complete, byte-exact cache key for a rendered `PictureLabel` bitmap.
+struct LabelPictureKey: Hashable {
+    enum Kind: UInt8, Hashable {
+        case rowText
+        case compactName
+        case listName
+        case iconName
+    }
+
+    var kind: Kind
+    var width: Int
+    var height: Int
+    var scaleBits: UInt64
+    var appearance: String
+    var spaceHash: Int
+    var font: NSFont
+    var textColor: LabelColorStamp
+    var pillColor: LabelColorStamp?
+    var alignment: Int
+    var firstLineIndentBits: UInt64
+    var lines: [StoredName]
+}
+
+/// Bounded LRU cache of rendered label bitmaps (`CGImage`), sized from physical memory and relieved under
+/// `MemoryPressure` so scrolling back or recycling cells across dense folders reuses bitmaps in O(1) without
+/// re-rasterizing glyphs.
+@MainActor
+enum LabelPictures {
+    nonisolated static let memoryLimit = MemoryBudget.share(
+        of: ProcessInfo.processInfo.physicalMemory, divisor: 512, floor: 24 * MemoryBudget.megabyte,
+        cap: 64 * MemoryBudget.megabyte)
+
+    @MainActor
+    final class Store {
+        var cache = CostLimitedCache<LabelPictureKey, CGImage>(
+            costLimit: LabelPictures.memoryLimit, freeLimit: 0
+        ) { $0.bytesPerRow * $0.height }
+
+        init(pressure: MemoryPressure = .shared) {
+            pressure.subscribe(self) { [weak self] level in self?.cache.relieve(level) }
+        }
+    }
+
+    private static let store = Store()
+
+    static var count: Int { store.cache.count }
+
+    static func read(_ key: LabelPictureKey) -> CGImage? {
+        store.cache.read(key)
+    }
+
+    static func write(_ image: CGImage, for key: LabelPictureKey) {
+        store.cache.write(image, for: key)
+    }
+
+    /// Clears all cached label bitmaps (for tests).
+    static func forget() {
+        store.cache.removeAll()
+    }
+
+    /// Draws a single unmarked line of `text` directly with Core Text into a flipped `CGContext` (where `y` grows
+    /// downward), optionally tail-truncating to `maxWidth` and aligning horizontally inside `[minX, minX + maxWidth]`.
+    static func drawCoreTextLine(
+        _ text: String, in context: CGContext, x: CGFloat, baselineY: CGFloat, maxWidth: CGFloat,
+        font: NSFont, color: NSColor, alignment: NSTextAlignment = .left, truncateTail: Bool = false
+    ) {
+        guard !text.isEmpty, maxWidth > 0 else { return }
+        let attrs: [CFString: Any] = [
+            kCTFontAttributeName: font as CTFont,
+            kCTForegroundColorAttributeName: color.cgColor,
+        ]
+        guard let attrStr = CFAttributedStringCreate(nil, text as CFString, attrs as CFDictionary) else { return }
+        var line = CTLineCreateWithAttributedString(attrStr)
+        var lineWidth = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+        if truncateTail, lineWidth > maxWidth + 0.01 {
+            if let ellAttr = CFAttributedStringCreate(nil, ShortenedName.ellipsis as CFString, attrs as CFDictionary) {
+                let token = CTLineCreateWithAttributedString(ellAttr)
+                if let truncated = CTLineCreateTruncatedLine(line, Double(maxWidth), .end, token) {
+                    line = truncated
+                    lineWidth = CGFloat(CTLineGetTypographicBounds(line, nil, nil, nil))
+                }
+            }
+        }
+        let visibleWidth = max(0, lineWidth - CGFloat(CTLineGetTrailingWhitespaceWidth(line)))
+        let drawX: CGFloat
+        switch alignment {
+        case .center:
+            drawX = x + max(0, (maxWidth - visibleWidth) / 2)
+        case .right:
+            drawX = x + max(0, maxWidth - lineWidth)
+        default:
+            drawX = x
+        }
+        context.saveGState()
+        context.clip(
+            to: CGRect(
+                x: x, y: baselineY - font.ascender - 2, width: maxWidth, height: font.ascender - font.descender + 4))
+        context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+        context.textPosition = CGPoint(x: drawX, y: baselineY)
+        CTLineDraw(line, context)
+        context.restoreGState()
+    }
+}
 
 /// A line of text drawn whole into a picture given to the view's layer (`updateLayer`), again only when what it shows,
 /// its size, the screen's scale or the appearance changes. A text field coming into sight in a scroll was drawn by AppKit
@@ -114,23 +241,56 @@ class PictureLabel: NSView {
             width: pixels(rect.width, .up), height: pixels(rect.height, .up))
     }
 
+    /// Subclasses opt into `LabelPictures` caching by returning a complete key (called inside the view's
+    /// `effectiveAppearance` so dynamic semantic colors resolve accurately).
+    func pictureCacheKey(
+        width: Int, height: Int, scale: CGFloat, appearance: String, spaceHash: Int
+    ) -> LabelPictureKey? {
+        nil
+    }
+
+    /// Optional fast path drawing directly into a flipped `CGContext` (avoiding `NSGraphicsContext` setup). Return
+    /// `true` if drawn, or `false` to fall back to `draw(bounds)` via `NSGraphicsContext`.
+    func drawDirectly(in context: CGContext) -> Bool {
+        false
+    }
+
     /// What `draw(_:)` draws over the whole view, as a picture of `scale` pixels a point, in the view's appearance; nil
     /// when the view has no size. The view is to be whole pixels high and wide, so the picture is its size exactly.
     func picture(scale: CGFloat) -> CGImage? {
         let width = Int((bounds.width * scale).rounded(.up))
         let height = Int((bounds.height * scale).rounded(.up))
         guard width > 0, height > 0,
-            let space = window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB),
-            let context = CGContext(
-                data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
-                bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+            let space = window?.colorSpace?.cgColorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)
         else { return nil }
-        context.translateBy(x: 0, y: CGFloat(height))
-        context.scaleBy(x: scale, y: -scale)
-        NSGraphicsContext.saveGraphicsState()
-        defer { NSGraphicsContext.restoreGraphicsState() }
-        NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
-        effectiveAppearance.performAsCurrentDrawingAppearance { draw(bounds) }
-        return context.makeImage()
+        let appearanceName = effectiveAppearance.name.rawValue
+        let spaceHash = Int(CFHash(space))
+        var result: CGImage?
+        effectiveAppearance.performAsCurrentDrawingAppearance {
+            let cacheKey = pictureCacheKey(
+                width: width, height: height, scale: scale, appearance: appearanceName, spaceHash: spaceHash)
+            if let cacheKey, let cached = LabelPictures.read(cacheKey) {
+                result = cached
+                return
+            }
+            guard
+                let context = CGContext(
+                    data: nil, width: width, height: height, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                    bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)
+            else { return }
+            context.translateBy(x: 0, y: CGFloat(height))
+            context.scaleBy(x: scale, y: -scale)
+            if !drawDirectly(in: context) {
+                NSGraphicsContext.saveGraphicsState()
+                defer { NSGraphicsContext.restoreGraphicsState() }
+                NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: true)
+                draw(bounds)
+            }
+            if let image = context.makeImage() {
+                if let cacheKey { LabelPictures.write(image, for: cacheKey) }
+                result = image
+            }
+        }
+        return result
     }
 }

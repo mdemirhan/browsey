@@ -116,6 +116,7 @@ final class PreviewsViewController: IconViewController {
         let resized = next.size != metrics.size || next.layout != metrics.layout
         metrics = next
         placesCache = nil
+        pendingLateShapeIndices = IndexSet()
         collection.collectionViewLayout?.invalidateLayout()
         // The previews on screen keep their pictures, drawn at each size on the way, and are asked for at the new one
         // once the slider or the pinch rests, rather than made again at every step.
@@ -234,6 +235,7 @@ final class PreviewsViewController: IconViewController {
         entriesVersion += 1
         placesCache = nil
         unplacedShapes = IndexSet()
+        pendingLateShapeIndices = IndexSet()
         let cache = PreviewFactsCache.shared
         cache.makeRoom(for: entries.count)
         var slots: [String: Int] = [:]
@@ -431,14 +433,62 @@ final class PreviewsViewController: IconViewController {
         if !unplacedShapes.isEmpty { placeShapesSoon() }
     }
 
+    /// Item indices whose late shapes arrived while actively scrolling; resolved against authoritative `aspects` once
+    /// scrolling rests so an older deferred shape can never overwrite a newer one.
+    private var pendingLateShapeIndices = IndexSet()
+    private var lateShapesFlushScheduled = false
+
+    /// Whether the pane scrolled within `scrollRest` seconds and should defer layout-invalidating shape passes until
+    /// scrolling pauses.
+    private var isScrollThrottlingShapes: Bool {
+        lastScrolled > 0 && ProcessInfo.processInfo.systemUptime - lastScrolled < Self.scrollRest
+    }
+
     /// Shapes that came for pictures already shown: each changes its own row alone, the pictures after it in the row
     /// sliding left where it is narrower than its place, or is drawn whole inside its place where it is wider.
     private func settleLate(_ late: [(Int, Double)]) {
-        guard !late.isEmpty, let cached = placesCache, cached.key.entries == entriesVersion else { return }
+        guard !late.isEmpty else { return }
+        if isScrollThrottlingShapes {
+            for (index, _) in late { pendingLateShapeIndices.insert(index) }
+            scheduleLateShapesFlush()
+            return
+        }
+        var merged = pendingLateShapeIndices
+        pendingLateShapeIndices = IndexSet()
+        for (index, _) in late { merged.insert(index) }
+        applySettleLate(indices: merged)
+    }
+
+    private func scheduleLateShapesFlush() {
+        guard !lateShapesFlushScheduled, !pendingLateShapeIndices.isEmpty else { return }
+        lateShapesFlushScheduled = true
+        let now = ProcessInfo.processInfo.systemUptime
+        let wait = max(0, Self.scrollRest - (now - lastScrolled))
+        DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.lateShapesFlushScheduled = false
+                guard !self.pendingLateShapeIndices.isEmpty else { return }
+                if self.isScrollThrottlingShapes {
+                    self.scheduleLateShapesFlush()
+                    return
+                }
+                let indices = self.pendingLateShapeIndices
+                self.pendingLateShapeIndices = IndexSet()
+                self.applySettleLate(indices: indices)
+            }
+        }
+    }
+
+    private func applySettleLate(indices: IndexSet) {
+        guard !indices.isEmpty, let cached = placesCache, cached.key.entries == entriesVersion else { return }
         var places = cached.places
         placesCache = nil
         var changed = IndexSet()
-        for (index, aspect) in late { changed.insert(integersIn: places.settleLate(index, aspect: aspect)) }
+        for index in indices {
+            guard aspects.indices.contains(index), let aspect = aspects[index] else { continue }
+            changed.insert(integersIn: places.settleLate(index, aspect: aspect))
+        }
         placesCache = (cached.key, places)
         guard !changed.isEmpty else { return }
         let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || view.window == nil
@@ -527,6 +577,10 @@ final class PreviewsViewController: IconViewController {
         // as soon as they settle; those further away as when nothing waits, so a folder being read doesn't lay itself
         // out ten times a second for rows no one sees.
         if isSettling {
+            if isScrollThrottlingShapes {
+                placeShapesSoon()
+                return
+            }
             let near = unplacedShapes.intersection(IndexSet(integersIn: itemsNearTheScreen))
             if !near.isEmpty { placeShapes(near) }
             placeFarShapesLater()
@@ -560,14 +614,20 @@ final class PreviewsViewController: IconViewController {
             return
         }
         nearShapesWait = true
-        // At most once in `nearShapesEvery`: the files in view are told of as soon as they are read, which while the
-        // pane scrolls into files not read yet is many times a second.
+        // At most once in `nearShapesEvery`, and deferred until scrolling rests when actively flicking so
+        // `gridLayout.invalidateLayout()` never spikes mid-scroll frames.
         let now = ProcessInfo.processInfo.systemUptime
-        let wait = max(0, lastNearShapes + Self.nearShapesEvery - now)
+        let throttleWait = max(0, lastNearShapes + Self.nearShapesEvery - now)
+        let scrollWait = isScrollThrottlingShapes ? max(0, Self.scrollRest - (now - lastScrolled)) : 0
+        let wait = max(throttleWait, scrollWait)
         DispatchQueue.main.asyncAfter(deadline: .now() + wait) { [weak self] in
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.nearShapesWait = false
+                if self.isScrollThrottlingShapes {
+                    self.placeShapesSoon()
+                    return
+                }
                 self.lastNearShapes = ProcessInfo.processInfo.systemUptime
                 self.placeShapes(self.unplacedShapes.intersection(IndexSet(integersIn: self.itemsNearTheScreen)))
                 self.placeFarShapesLater()
@@ -1065,7 +1125,7 @@ final class PreviewsViewController: IconViewController {
     /// without converting them on the main thread: worked out with the size, and again when the screen changes. Each
     /// pane asks with its own, so two windows on screens of other spaces each get pictures made for theirs, and a
     /// pane's screen of another space asks for its pictures again, from the disk cache, keeping each meanwhile.
-    var thumbnailScreenSpace: ScreenColorSpace {
+    override var thumbnailScreenSpace: ScreenColorSpace {
         _ = thumbnailPixelSize
         return spaceInUse ?? screenSpace
     }
@@ -1107,10 +1167,23 @@ final class PreviewsViewController: IconViewController {
         DispatchQueue.main.asyncAfter(deadline: .now() + Self.sizeRest, execute: work)
     }
 
+    /// Compares freshly resolved screen space and backing scale against the cached rendering properties on appearance
+    /// so a detached or hidden Previews pane that missed a screen notification refreshes when shown again.
+    override func refreshScreenIfChanged() {
+        guard view.window != nil else { return }
+        let currentSpace = screenSpace
+        let currentPixels = pixelSizeForThePane
+        if (spaceInUse != nil && spaceInUse != currentSpace)
+            || (pixelSizeInUse != nil && pixelSizeInUse != currentPixels)
+        {
+            screenChanged()
+        }
+    }
+
     /// The window moved to a screen with other pixels, or the previews' size rested at another: those on screen are
     /// asked for again at it, each keeping its picture until a sharper one comes, and the others as they come into
     /// view.
-    func screenChanged() {
+    override func screenChanged() {
         pixelSizeInUse = nil
         spaceInUse = nil
         forEachVisibleIndex { item, index in
@@ -1375,6 +1448,7 @@ final class PreviewsViewController: IconViewController {
         entriesVersion += 1
         placesCache = nil
         unplacedShapes = IndexSet()
+        pendingLateShapeIndices = IndexSet()
         guard super.apply(change) else {
             aspects = aspectsBefore
             waiting = waitingBefore
@@ -1538,18 +1612,5 @@ final class PreviewsViewController: IconViewController {
                 MainActor.assumeIsolated { self?.scrolled() }
             }
         ]
-        // The window's screen: its scale, or another screen altogether.
-        for name in [NSWindow.didChangeBackingPropertiesNotification, NSWindow.didChangeScreenNotification] {
-            observers.append(
-                center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
-                    let changed = (note.object as? NSWindow).map(ObjectIdentifier.init)
-                    MainActor.assumeIsolated {
-                        guard let self, self.isViewLoaded, let window = self.view.window,
-                            changed == ObjectIdentifier(window)
-                        else { return }
-                        self.screenChanged()
-                    }
-                })
-        }
     }
 }

@@ -948,5 +948,41 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { previews.thumbnailPixelSize > before })
             await harness.close()
         }
+
+        // A Previews pane that disappears and reappears on a different display (scale or colour space) without
+        // receiving a screen notification refreshes both its pixel size and colour space on viewDidAppear.
+        @Test func reappearingOnDifferentScreenRefreshesSpaceAndScaleWithoutNotification() async throws {
+            let srgb = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.sRGB)))
+            let adobe = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.adobeRGB1998)))
+            defer {
+                PreviewsViewController.screenForTests = nil
+                PreviewsViewController.screenSpaceForTests = nil
+            }
+            PreviewsViewController.screenForTests = (scale: 1, longestSide: 10_000)
+            PreviewsViewController.screenSpaceForTests = srgb
+            let harness = try ExplorerHarness.windowless()
+            let (_, probe, previews) = try await openPictures(harness, ["a.png"], width: 3000, height: 2000)
+            let item = try #require(probe.previewItems["a.png"])
+            let beforeSize = previews.thumbnailPixelSize
+            #expect(
+                await waitUntil {
+                    item.picture.image?.cgImage(forProposedRect: nil, context: nil, hints: nil)?.colorSpace?.name
+                        == CGColorSpace.sRGB
+                })
+
+            previews.viewDidDisappear()
+            PreviewsViewController.screenForTests = (scale: 3, longestSide: 10_000)
+            PreviewsViewController.screenSpaceForTests = adobe
+            // No notification posted and no manual screenChanged(): viewDidAppear must detect the fresh display values.
+            previews.viewDidAppear()
+
+            #expect(previews.thumbnailPixelSize > beforeSize + 256)
+            #expect(
+                await waitUntil {
+                    item.picture.image?.cgImage(forProposedRect: nil, context: nil, hints: nil)?.colorSpace?.name
+                        == CGColorSpace.adobeRGB1998
+                })
+            await harness.close()
+        }
     }
 }

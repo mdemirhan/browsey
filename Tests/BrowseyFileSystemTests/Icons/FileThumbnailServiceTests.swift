@@ -492,6 +492,40 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
         #expect(QuickLookThumbnailRenderer.eightBitImage(kept) === kept)
     }
 
+    // When a screen color space is requested, Quick Look normalizes thumbnails off the main thread into that display's
+    // color space and Core Animation's native 32-bit little-endian BGRA layout.
+    @Test func quickLookNormalizesIntoRequestedScreenColorSpaceAndNativeBGRA() async throws {
+        let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let p3 = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        try await withTemporaryDirectory { directory in
+            let file = directory.appending("photo.jpg")
+            try Self.writeJPEG(width: 200, height: 150, to: file)
+            let renderer = QuickLookThumbnailRenderer()
+            for target in [srgb, p3] {
+                let picture = try #require(
+                    await renderer.renderThumbnail(path: file.path, size: 128, shownIn: ScreenColorSpace(target)))
+                let cg = try #require(picture.image.cgImage(forProposedRect: nil, context: nil, hints: nil))
+                #expect(cg.bitsPerComponent == 8 && cg.bitsPerPixel == 32)
+                #expect(cg.bitmapInfo.contains(.byteOrder32Little))
+                #expect(cg.alphaInfo == .premultipliedFirst || cg.alphaInfo == .noneSkipFirst)
+                #expect(cg.colorSpace.map { CFEqual($0, target) } == true)
+            }
+            // Combined probe service returns the same version, handles unchanged checks, and skips directories.
+            let service = FileThumbnailService(
+                renderer: renderer,
+                versionFromStat: { _, info in FileThumbnailService.fileVersion(of: info) })
+            let first = await service.response(
+                path: file.path, size: 128, knownVersion: nil, shownIn: ScreenColorSpace(p3))
+            #expect(first.version != nil && !first.unchanged && first.picture != nil)
+            let second = await service.response(
+                path: file.path, size: 128, knownVersion: first.version, shownIn: ScreenColorSpace(p3))
+            #expect(second.version == first.version && second.unchanged && second.picture == nil)
+            let folder = await service.response(
+                path: directory.path, size: 128, knownVersion: nil, shownIn: ScreenColorSpace(p3))
+            #expect(folder.picture == nil)
+        }
+    }
+
     // A search cancelled part way asks for nothing more and gives nothing, and the request it stopped teaches nothing;
     // the same file searched again is found.
     @Test func aSearchCancelledStopsAfterTheRequestUnderWay() async throws {
@@ -664,6 +698,41 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
         let opaque = ThumbnailPicture(image: full.image, isOpaque: true)
         #expect(opaque.drawnPart().image === opaque.image)
     }
+
+    // Normalizing a thumbnail into a display colour space preserves the source image's alpha channel even when almost
+    // every pixel is opaque (e.g. a 1px transparent corner that a downsampled opacity probe would overlook).
+    @Test func displaySpaceNormalizationPreservesFineAlpha() throws {
+        let srgb = try #require(CGColorSpace(name: CGColorSpace.sRGB))
+        let p3 = try #require(CGColorSpace(name: CGColorSpace.displayP3))
+        let context = try #require(
+            CGContext(
+                data: nil, width: 128, height: 128, bitsPerComponent: 8, bytesPerRow: 0,
+                space: srgb, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+        context.setFillColor(CGColor(colorSpace: srgb, components: [0.2, 0.6, 0.9, 1])!)
+        context.fill(CGRect(x: 0, y: 0, width: 128, height: 128))
+        // Leave a single transparent corner pixel at bottom-left (Core Graphics origin).
+        context.clear(CGRect(x: 0, y: 0, width: 1, height: 1))
+        let source = try #require(context.makeImage())
+
+        let normalized = try #require(QuickLookThumbnailRenderer.drawn(source, in: p3))
+        #expect(normalized.colorSpace?.name == CGColorSpace.displayP3)
+        #expect(normalized.alphaInfo == .premultipliedFirst)
+
+        // Read back the bottom-left pixel (row height-1 in top-down BGRA) and verify alpha remained 0.
+        let bytesPerRow = normalized.width * 4
+        var pixels = [UInt8](repeating: 255, count: bytesPerRow * normalized.height)
+        let readback = try #require(
+            CGContext(
+                data: &pixels, width: normalized.width, height: normalized.height, bitsPerComponent: 8,
+                bytesPerRow: bytesPerRow, space: p3,
+                bitmapInfo: CGBitmapInfo.byteOrder32Little.rawValue | CGImageAlphaInfo.premultipliedFirst.rawValue))
+        readback.clear(CGRect(x: 0, y: 0, width: normalized.width, height: normalized.height))
+        readback.draw(normalized, in: CGRect(x: 0, y: 0, width: normalized.width, height: normalized.height))
+        let cornerAlpha = pixels[(normalized.height - 1) * bytesPerRow + 3]
+        let centerAlpha = pixels[(normalized.height / 2) * bytesPerRow + (normalized.width / 2) * 4 + 3]
+        #expect(cornerAlpha == 0)
+        #expect(centerAlpha == 255)
+    }
 }
 
 @MainActor @Suite struct ThumbnailLoadQueueTests {
@@ -687,6 +756,54 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
         await pollUntil { queue.activeCount == 0 && queue.queuedCount == 0 }
         #expect(ran.count == 1 && stopped.count == 1)
         #expect(queue.activeCount == 0 && queue.queuedCount == 0)
+    }
+
+    // Immediate jobs run FIFO ahead of prefetched jobs, promoting an ahead job moves it to the immediate queue in O(1),
+    // and mass cancellation of thousands of queued jobs stays O(N) total.
+    @Test func indexedQueuePreservesPriorityOrderAndScalesLinearlyOnCancel() async {
+        let queue = ThumbnailLoadQueue(maxConcurrent: 2)
+        let blocker = Gate()
+        var order: [String] = []
+        _ = queue.add(ahead: false) {
+            order.append("block1")
+            await blocker.wait()
+        }
+        _ = queue.add(ahead: false) {
+            order.append("block2")
+            await blocker.wait()
+        }
+        let a1 = queue.add(ahead: true) { order.append("ahead1") }
+        let a2 = queue.add(ahead: true) { order.append("ahead2") }
+        _ = queue.add(ahead: false) { order.append("now1") }
+        let dropped = queue.add(ahead: false) { order.append("dropped") }
+        #expect(queue.remove(dropped))
+        #expect(!queue.remove(dropped))
+        queue.wantNow(a2)
+        #expect(queue.queuedCount == 3 && queue.queuedAheadCount == 1)
+        _ = a1
+        blocker.open()
+        await pollUntil { queue.activeCount == 0 && queue.queuedCount == 0 }
+        #expect(order == ["block1", "block2", "now1", "ahead2", "ahead1"])
+
+        // Mass enqueue + reverse cancel of 4,000 jobs stays fast (O(1) per remove).
+        let gate2 = Gate()
+        let hold = queue.add(ahead: false) { await gate2.wait() }
+        let hold2 = queue.add(ahead: false) { await gate2.wait() }
+        let (_, seconds) = CPUTime.measureThread {
+            var ids: [Int] = []
+            ids.reserveCapacity(4000)
+            for i in 0..<4000 {
+                ids.append(queue.add(ahead: i % 2 == 0) {})
+            }
+            for id in ids.reversed() {
+                _ = queue.remove(id)
+            }
+        }
+        #expect(seconds < 0.1, "4,000 enqueue+remove took \(seconds)s")
+        #expect(queue.queuedCount == 0 && queue.queuedAheadCount == 0)
+        _ = (hold, hold2)
+        gate2.open()
+        await pollUntil { queue.activeCount == 0 && queue.queuedCount == 0 }
     }
 }
 

@@ -1,6 +1,7 @@
 import BrowseyFoundation
 // The turns sidecars give RAWs, for the pictures made of them: a RAW turned in Lightroom shows turned
 import CoreGraphics
+import Darwin
 import Foundation
 import os
 
@@ -39,7 +40,7 @@ public final class SidecarTurns: Sendable {
 /// The pictures of the views that read no facts (the Icons view's, the filmstrip's, the Info panel's): Quick Look's,
 /// as ever, but for a RAW a sidecar beside it turns, which Quick Look doesn't know of: that one is made by ImageIO,
 /// turned (`XMPLookup.turn`).
-public struct SidecarTurnedRenderer: ThumbnailRendering {
+public struct SidecarTurnedRenderer: PreprobedThumbnailRendering {
     private let base: any ThumbnailRendering
     private let turned: PicturePreviewRenderer
     private let turn: @Sendable (String) -> UInt8?
@@ -68,10 +69,39 @@ public struct SidecarTurnedRenderer: ThumbnailRendering {
         return await self.turned.renderThumbnail(path: path, size: size, shownIn: screen)
     }
 
+    func renderThumbnail(
+        path: String, size: Int, shownIn screen: ScreenColorSpace?, probe: ThumbnailFileProbe
+    ) async -> ThumbnailPicture? {
+        let turn = self.turn
+        if !PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) {
+            if let preprobed = base as? any PreprobedThumbnailRendering {
+                return await preprobed.renderThumbnail(path: path, size: size, shownIn: screen, probe: probe)
+            }
+            return await base.renderThumbnail(path: path, size: size, shownIn: screen)
+        }
+        guard let turned = await BlockingWork.runUnlessCancelled({ turn(path) }) else { return nil }
+        guard turned != nil else {
+            if let preprobed = base as? any PreprobedThumbnailRendering {
+                return await preprobed.renderThumbnail(path: path, size: size, shownIn: screen, probe: probe)
+            }
+            return await base.renderThumbnail(path: path, size: size, shownIn: screen)
+        }
+        return await self.turned.renderThumbnail(path: path, size: size, shownIn: screen)
+    }
+
     /// The version of a file's picture: its own, and for a RAW a sidecar turns, the turn, so a new turn makes its
     /// picture again and a sidecar rewritten with the same turn doesn't.
     public static func version(ofPath path: String) -> String? {
         guard let version = FileThumbnailService.fileVersion(ofPath: path) else { return nil }
+        return appendingTurn(to: version, path: path)
+    }
+
+    /// Same as `version(ofPath:)`, reusing an already-completed `stat` to avoid a second syscall.
+    public static func version(ofPath path: String, stat info: stat) -> String? {
+        appendingTurn(to: FileThumbnailService.fileVersion(of: info), path: path)
+    }
+
+    private static func appendingTurn(to version: String, path: String) -> String {
         guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())),
             let turn = XMPLookup.turn(ofPicture: path)
         else { return version }

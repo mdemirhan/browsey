@@ -130,7 +130,7 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         let url: URL
         let source: PreviewDiskCache.Source?
         switch found {
-        case .quickLook: return await quickLook.renderThumbnail(path: path, size: size)
+        case .quickLook: return await quickLook.renderThumbnail(path: path, size: size, shownIn: screen)
         case .kept(let picture): return picture
         case .read(let read, let made): (url, source) = (read, made)
         }
@@ -149,7 +149,7 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         // Quick Look doesn't know a sidecar's turn: a picture ImageIO can't make isn't turned.
         guard let made else {
             guard !Task.isCancelled else { return nil }
-            return await quickLook.renderThumbnail(path: path, size: size)
+            return await quickLook.renderThumbnail(path: path, size: size, shownIn: screen)
         }
         if let cache, let bucket, let source, let target = Self.fileSystemPath(url) {
             cache.write(made.kept, of: source, path: target, bucket: bucket)

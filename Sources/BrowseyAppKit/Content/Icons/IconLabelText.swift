@@ -1,20 +1,22 @@
 // The name under an icon or a two-line filmstrip caption: wrapped on two lines, line 2 shortened in the middle like
-// Finder does, measured with TextKit and Core Text in the label's font and width.
+// Finder does, measured and wrapped purely with Core Text (`CTTypesetter` / `CTLine`) so line fitting is fast and safe
+// to pre-warm off the main thread.
 import AppKit
 import BrowseyFoundation
+import CoreText
 
 /// The text of two-line names (Icons view and two-line Viewer filmstrip captions): line 1 wraps naturally and stays
 /// fixed, and the remainder is shortened in the middle via `TextShortening` when it does not fit on line 2.
 @MainActor
 enum IconLabelText {
     /// Exact UTF-16 split offsets in the original name when line 2 was shortened in the middle.
-    struct Split: Equatable {
+    struct Split: Equatable, Sendable {
         var headUTF16: Int
         var tailUTF16: Int
     }
 
     /// The explicit lines fitted for a name (at most two), plus the exact UTF-16 split offsets when shortened.
-    struct Fitted: Equatable {
+    struct Fitted: Equatable, Sendable {
         var lines: [String]
         var split: Split?
 
@@ -39,7 +41,7 @@ enum IconLabelText {
     }
 
     /// Byte-exact cache key for two-line fitting (`StoredName` distinguishes NFC and NFD spellings).
-    struct FitKey: Hashable {
+    struct FitKey: Hashable, Sendable {
         var fontSize: Double
         var textWidth: Double
         var firstLineIndent: Double
@@ -47,55 +49,30 @@ enum IconLabelText {
     }
 
     /// Byte-exact cache key for single-line width measurements.
-    struct WidthKey: Hashable {
+    struct WidthKey: Hashable, Sendable {
         var fontSize: Double
         var name: StoredName
     }
 
+    /// Pre-warmed result computed off the main thread for one item's label.
+    struct PrewarmedEntry: Sendable {
+        var fitKey: FitKey
+        var fitted: Fitted
+        var widthKey: WidthKey
+        var width: Double
+    }
+
     /// The label's font: the system font at `layout.labelFontSize`.
     static func font(_ layout: IconGridLayout) -> NSFont {
-        ThemeFonts.sans(layout.labelFontSize)
+        font(size: layout.labelFontSize)
     }
 
-    /// A wrapping engine per font size, kept: making one for each name would be slow.
-    @MainActor
-    private final class Wrapper {
-        let storage = NSTextStorage()
-        let manager = NSLayoutManager()
-        let container = NSTextContainer(size: NSSize(width: 0, height: CGFloat.greatestFiniteMagnitude))
-        let font: NSFont
+    private static var fonts: [Double: NSFont] = [:]
 
-        init(fontSize: Double) {
-            font = ThemeFonts.sans(fontSize)
-            container.lineFragmentPadding = 0
-            container.lineBreakMode = .byWordWrapping
-            manager.addTextContainer(container)
-            storage.addLayoutManager(manager)
-        }
-
-        /// The ranges (UTF-16) of the lines the text wraps into at `width`.
-        func lines(_ text: String, width: Double, firstLineIndent: CGFloat = 0) -> [NSRange] {
-            container.size = NSSize(width: max(1, width), height: CGFloat.greatestFiniteMagnitude)
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.firstLineHeadIndent = firstLineIndent
-            storage.setAttributedString(
-                NSAttributedString(string: text, attributes: [.font: font, .paragraphStyle: paragraph]))
-            manager.ensureLayout(for: container)
-            var ranges: [NSRange] = []
-            let glyphs = manager.glyphRange(for: container)
-            manager.enumerateLineFragments(forGlyphRange: glyphs) { _, _, _, range, _ in
-                ranges.append(self.manager.characterRange(forGlyphRange: range, actualGlyphRange: nil))
-            }
-            return ranges
-        }
-    }
-
-    private static var wrappers: [Double: Wrapper] = [:]
-
-    private static func wrapper(fontSize: Double) -> Wrapper {
-        if let made = wrappers[fontSize] { return made }
-        let made = Wrapper(fontSize: fontSize)
-        wrappers[fontSize] = made
+    private static func font(size: Double) -> NSFont {
+        if let cached = fonts[size] { return cached }
+        let made = ThemeFonts.sans(size)
+        fonts[size] = made
         return made
     }
 
@@ -130,11 +107,27 @@ enum IconLabelText {
         remembered.forget()
     }
 
+    /// Whether `name` at `(fontSize, textWidth, firstLineIndent = 0)` is already in the fitted cache.
+    static func isFitted(name: String, layout: IconGridLayout) -> Bool {
+        let key = FitKey(
+            fontSize: layout.labelFontSize, textWidth: layout.labelTextWidth, firstLineIndent: 0,
+            name: StoredName(name))
+        return remembered.fitted.peek(key) != nil
+    }
+
+    /// Stores a batch of off-thread pre-warmed entries into the main-actor LRU caches.
+    static func storePrewarmed(_ batch: [PrewarmedEntry]) {
+        for entry in batch {
+            remembered.fitted.write(entry.fitted, for: entry.fitKey)
+            remembered.widths.write(entry.width, for: entry.widthKey)
+        }
+    }
+
     /// The width `text` takes on one line.
     static func width(_ text: String, layout: IconGridLayout) -> Double {
         let key = WidthKey(fontSize: layout.labelFontSize, name: StoredName(text))
         if let cached = remembered.widths.read(key) { return cached }
-        let result = TextShortening.width(text, font: wrapper(fontSize: layout.labelFontSize).font)
+        let result = TextShortening.width(text, font: font(size: layout.labelFontSize))
         remembered.widths.write(result, for: key)
         return result
     }
@@ -153,8 +146,10 @@ enum IconLabelText {
         let key = FitKey(
             fontSize: fontSize, textWidth: textWidth, firstLineIndent: Double(firstLineIndent), name: StoredName(name))
         if let cached = remembered.fitted.read(key) { return cached }
-        let result = fitLinesNow(
-            name: name, fontSize: fontSize, textWidth: textWidth, firstLineIndent: firstLineIndent)
+        let font = font(size: fontSize)
+        let result = fitLinesCore(
+            name: name, font: font, textWidth: textWidth, firstLineIndent: firstLineIndent,
+            ellipsisWidth: TextShortening.ellipsisWidth(for: font))
         remembered.fitted.write(result, for: key)
         return result
     }
@@ -164,35 +159,87 @@ enum IconLabelText {
         fitLines(name: name, layout: layout, firstLineIndent: firstLineIndent).joinedText
     }
 
-    private static func fitLinesNow(
-        name: String, fontSize: Double, textWidth: Double, firstLineIndent: CGFloat
-    ) -> Fitted {
-        let engine = wrapper(fontSize: fontSize)
-        let wrapped = engine.lines(name, width: textWidth, firstLineIndent: firstLineIndent)
-        let string = name as NSString
-        if wrapped.count <= IconLabel.lineCount {
-            return Fitted(lines: wrapped.map { string.substring(with: $0) }, split: nil)
+    /// Pure Core Text batch pre-warmer safe to execute on background threads. Checks `isCancelled` between names so
+    /// cancellation stops immediately even inside Dispatch workers.
+    nonisolated static func prewarmBatch(
+        names: [String], fontSize: Double, textWidth: Double, isCancelled: @Sendable () -> Bool = { false }
+    ) -> [PrewarmedEntry] {
+        let font = NSFont.systemFont(ofSize: CGFloat(fontSize), weight: .regular)
+        let ellipsisW = TextShortening.measureWidthUncached(ShortenedName.ellipsis, font: font)
+        var out: [PrewarmedEntry] = []
+        out.reserveCapacity(names.count)
+        for name in names {
+            if isCancelled() || Task.isCancelled { break }
+            let fitted = fitLinesCore(
+                name: name, font: font, textWidth: textWidth, firstLineIndent: 0, ellipsisWidth: ellipsisW)
+            let joined = fitted.joinedText
+            let width = TextShortening.measureWidthUncached(joined, font: font)
+            out.append(
+                PrewarmedEntry(
+                    fitKey: FitKey(
+                        fontSize: fontSize, textWidth: textWidth, firstLineIndent: 0, name: StoredName(name)),
+                    fitted: fitted,
+                    widthKey: WidthKey(fontSize: fontSize, name: StoredName(joined)),
+                    width: width))
         }
-        let firstLength = wrapped[0].location + wrapped[0].length
-        let firstLine = string.substring(to: firstLength)
+        return out
+    }
+
+    /// Pure Core Text two-line fitter using `CTTypesetter` for line 1 and line 2 break checks and `TextShortening` for
+    /// balanced middle truncation on line 2 when needed. Safe to invoke on any thread.
+    nonisolated static func fitLinesCore(
+        name: String, font: NSFont, textWidth: Double, firstLineIndent: CGFloat, ellipsisWidth: Double? = nil
+    ) -> Fitted {
+        let ns = name as NSString
+        let total = ns.length
+        guard total > 0 else { return Fitted(lines: [], split: nil) }
+
+        let attr = NSAttributedString(string: name, attributes: [.font: font])
+        let typesetter = CTTypesetterCreateWithAttributedString(attr as CFAttributedString)
+        let line1Width = max(1, textWidth - Double(firstLineIndent))
+        let count1 = max(1, CTTypesetterSuggestLineBreak(typesetter, 0, line1Width))
+        if count1 >= total {
+            return Fitted(lines: [name], split: nil)
+        }
+
+        let line2Width = max(1, textWidth)
+        let count2 = max(1, CTTypesetterSuggestLineBreak(typesetter, count1, line2Width))
+        if count1 + count2 >= total {
+            let line1 = ns.substring(with: NSRange(location: 0, length: count1))
+            let line2 = ns.substring(with: NSRange(location: count1, length: total - count1))
+            // Keep hard-newline parity: if line 2 ends with a hard newline, flatten so it stays on 2 lines.
+            if line2.last?.isNewline != true {
+                return Fitted(lines: [line1, line2], split: nil)
+            }
+        }
+
+        let firstLine = ns.substring(to: count1)
         // Flatten any embedded line breaks in the remainder 1-for-1 in UTF-16 units so line 2 cannot break into a
         // third line and all UTF-16 highlight offsets stay aligned.
-        let remainder = ShortenedName.singleLine(string.substring(from: firstLength))
-
-        // Shorten the remainder for line 2 with balanced middle truncation; if TextKit's line wrapper disagrees with
-        // Core Text at the width edge, fall back directly to TextKit's one-line acceptance check so line 2 never wraps.
-        var chosen = TextShortening.shortenSplit(remainder, maxWidth: max(0, textWidth), font: engine.font)
-        if engine.lines(chosen.text, width: textWidth).count > 1 {
+        let remainder = ShortenedName.singleLine(ns.substring(from: count1))
+        let maxW = max(0, textWidth)
+        var (chosen, _) = TextShortening.shortenSplitUncached(
+            remainder, maxWidth: maxW, font: font, ellipsisWidth: ellipsisWidth)
+        if !fitsOnOneLine(chosen.text, font: font, width: line2Width) {
             chosen = ShortenedName.shortenSplit(
                 remainder,
-                maxWidth: max(0, textWidth),
-                measure: { TextShortening.width($0, font: engine.font) },
-                fits: { engine.lines($0.text, width: textWidth).count <= 1 })
+                maxWidth: maxW,
+                measure: { TextShortening.measureWidthUncached($0, font: font) },
+                fits: { fitsOnOneLine($0.text, font: font, width: line2Width) })
         }
         let split: Split? =
             chosen.wasShortened
-            ? Split(headUTF16: firstLength + chosen.headUTF16, tailUTF16: firstLength + chosen.tailUTF16)
+            ? Split(headUTF16: count1 + chosen.headUTF16, tailUTF16: count1 + chosen.tailUTF16)
             : nil
         return Fitted(lines: [firstLine, chosen.text], split: split)
+    }
+
+    private nonisolated static func fitsOnOneLine(_ text: String, font: NSFont, width: Double) -> Bool {
+        let ns = text as NSString
+        let total = ns.length
+        guard total > 0 else { return true }
+        let attr = NSAttributedString(string: text, attributes: [.font: font])
+        let typesetter = CTTypesetterCreateWithAttributedString(attr as CFAttributedString)
+        return CTTypesetterSuggestLineBreak(typesetter, 0, width) >= total
     }
 }

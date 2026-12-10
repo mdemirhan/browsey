@@ -402,6 +402,12 @@ enum MarkedName {
             } else {
                 x = bounds.minX
             }
+            if let context = NSGraphicsContext.current?.cgContext {
+                LabelPictures.drawCoreTextLine(
+                    shown, in: context, x: x, baselineY: y + font.ascender,
+                    maxWidth: max(0, bounds.width - (x - bounds.minX)), font: font, color: color)
+                return
+            }
             let attributes: [NSAttributedString.Key: Any] = [
                 .font: font, .foregroundColor: color, .paragraphStyle: clippingParagraph,
             ]

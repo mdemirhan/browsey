@@ -3,6 +3,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import os
 
 /// The Icon view: large icons that read left to right and scroll down, in columns that share the pane's width. Files show
 /// the Quick Look preview of their content where there is one.
@@ -21,6 +22,28 @@ class IconViewController: ItemGridPane {
     /// Where the previews of the files' content come from, and the pixels they are asked for at.
     var thumbnailStore: ThumbnailStore { IconThumbnails.store }
     var thumbnailPixelSize: Int { ThumbnailStore.pixelSize(forIconSize: layout.iconSize) }
+    /// A screen's colour space, in place of the window's own: a test's.
+    static var iconScreenSpaceForTests: ScreenColorSpace?
+    /// The colour space of the window's screen, so Quick Look thumbnails are normalized off the main thread before Core
+    /// Animation commits them.
+    var thumbnailScreenSpace: ScreenColorSpace { Self.iconScreenSpaceForTests ?? ScreenColorSpace.of(view.window) }
+    /// The screen colour space last used for this pane's thumbnails, so moving between displays refreshes them.
+    private var lastThumbnailScreenSpace: ScreenColorSpace?
+    private var screenObservers: [any NSObjectProtocol] = []
+
+    /// Refreshes visible thumbnails and prefetches when the window moves to a screen with a different color space,
+    /// keeping existing pictures visible while replacements arrive.
+    func screenChanged() {
+        let current = thumbnailScreenSpace
+        guard lastThumbnailScreenSpace != current else { return }
+        lastThumbnailScreenSpace = current
+        for handle in aheadOfScreen.values { handle.cancel() }
+        aheadOfScreen = [:]
+        forEachVisibleIndex { item, index in
+            (item as? ThumbnailItem)?.loadThumbnail(entries[index], key: keys[index], pane: self)
+        }
+        if asksForThePageAhead { askForThePageAhead() }
+    }
 
     /// Whether the item shows a preview of its file, or its icon: a file's, of a kind whose previews are shown.
     func showsPreview(of entry: DirectoryEntry) -> Bool {
@@ -73,9 +96,8 @@ class IconViewController: ItemGridPane {
     /// moved: the rows coming into view no longer wait for theirs ("What the folder on screen needs is read for it,
     /// ahead of the scroll"). Those no longer that near are taken back if they have not started.
     override func itemsOnScreenChanged() {
-        lastMoved = ContinuousClock.now
-        // Fitting that stopped while the tab was out of sight goes on.
-        if fitWork == nil, fitNext < namesToFitAhead { fitNextNames(after: 0.25) }
+        // Pre-warming that waited while the tab was out of sight starts once visible.
+        if fitPending { startPrewarmIfVisible() }
         guard asksForThePageAhead else { return }
         let top = Double(scroll.contentView.bounds.origin.y)
         if top != lastTopAhead { aheadGoesUp = top < lastTopAhead }
@@ -103,11 +125,12 @@ class IconViewController: ItemGridPane {
         for (path, handle) in aheadOfScreen where !paths.contains(path) { handle.cancel() }
         aheadOfScreen = aheadOfScreen.filter { paths.contains($0.key) }
         let size = thumbnailPixelSize
+        let space = thumbnailScreenSpace
         for index in wanted where aheadOfScreen[keys[index]] == nil {
             let entry = entries[index]
             guard showsPreview(of: entry) else { continue }
             aheadOfScreen[keys[index]] = thumbnailStore.prefetch(
-                path: entry.path, kind: entry.iconEntry.kind, size: size, listing: listing)
+                path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing)
         }
     }
 
@@ -124,33 +147,50 @@ class IconViewController: ItemGridPane {
 
     // MARK: Names fitted ahead
 
-    /// The next item whose name is fitted ahead, and the turn of the main thread that fits the next few.
-    private var fitNext = 0
-    private var fitWork: DispatchWorkItem?
-    /// When the items on screen last changed: a scroll, a reload.
-    private var lastMoved = ContinuousClock.now
-    /// How many times in a row the fitting found its tab out of sight.
-    private var fitLooksWhileHidden = 0
+    /// Off-thread Core Text pre-warming task, its cancellation flag (visible inside Dispatch workers), and whether
+    /// pre-warming still has work to do when the tab is visible.
+    private var fitTask: Task<Void, Never>?
+    private var fitCancelled: OSAllocatedUnfairLock<Bool>?
+    private var fitPending = false
 
-    /// Fits the names of the folder's items under their icons while the main thread is idle, so that the items a first
-    /// scroll brings in find theirs ready (`IconLabelText` keeps them): fitting a name is most of what an item costs
-    /// as it comes on screen, and a first flick through ten thousand items took a third longer than a second one. It
-    /// starts once the folder is drawn, takes 2 ms at most at a time, and waits while the folder scrolls, when the
-    /// items coming in fit their own, and while its tab is out of sight. It reads nothing, so it is within "nothing is
-    /// read for what isn't shown". A name is fitted as an item without tag dots fits it, as most are.
-    private func fitNamesAhead() {
-        fitWork?.cancel()
-        fitNext = 0
-        fitLooksWhileHidden = 0
-        fitNextNames(after: 0.25)
+    private func cancelFitNamesAhead() {
+        fitCancelled?.withLock { $0 = true }
+        fitCancelled = nil
+        fitTask?.cancel()
+        fitTask = nil
     }
 
-    private func fitNextNames(after delay: TimeInterval) {
-        let work = DispatchWorkItem { [weak self] in
-            MainActor.assumeIsolated { self?.fitSomeNames() }
+    /// Fits the names of the folder's items under their icons off the main thread using pure Core Text so that items a
+    /// first scroll brings in find theirs ready (`IconLabelText` keeps them). Only runs while the tab is visible,
+    /// cancels immediately on folder change, zoom, or hide, and reads nothing from disk.
+    private func fitNamesAhead() {
+        cancelFitNamesAhead()
+        fitPending = namesToFitAhead > 0
+        startPrewarmIfVisible()
+    }
+
+    /// Checks freshly resolved window screen properties on appearance in case the pane missed a screen notification
+    /// while detached or hidden.
+    func refreshScreenIfChanged() {
+        guard view.window != nil else { return }
+        let current = thumbnailScreenSpace
+        if let last = lastThumbnailScreenSpace, last != current {
+            screenChanged()
+        } else {
+            lastThumbnailScreenSpace = current
         }
-        fitWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        refreshScreenIfChanged()
+        if fitPending { startPrewarmIfVisible() }
+    }
+
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        if fitTask != nil { fitPending = true }
+        cancelFitNamesAhead()
     }
 
     /// Whether the pane fits its names ahead: the Previews view shows a few items a screen, at a label width that
@@ -161,34 +201,71 @@ class IconViewController: ItemGridPane {
     /// pushes out more than the oldest half of the names it keeps, those of other folders seen before.
     private var namesToFitAhead: Int { fitsNamesAhead ? min(entries.count, IconLabel.fittedLabelCacheMax / 2) : 0 }
 
-    private func fitSomeNames() {
-        fitWork = nil
-        guard fitNext < namesToFitAhead else { return }
-        // Only while the tab shows: a tab out of sight looks again each second for half a minute, then waits for its
-        // items to change again (`itemsOnScreenChanged`), as when it comes back.
-        guard view.window?.isVisible == true, !view.isHiddenOrHasHiddenAncestor else {
-            fitLooksWhileHidden += 1
-            if fitLooksWhileHidden < 30 { fitNextNames(after: 1) }
-            return
-        }
-        fitLooksWhileHidden = 0
-        let now = ContinuousClock.now
-        guard now - lastMoved > .milliseconds(250) else {
-            fitNextNames(after: 0.25)
-            return
-        }
+    private func startPrewarmIfVisible() {
+        let limit = namesToFitAhead
+        guard limit > 0, view.window?.isVisible == true, !view.isHiddenOrHasHiddenAncestor else { return }
+        fitPending = false
+        cancelFitNamesAhead()
         let layout = self.layout
-        while fitNext < namesToFitAhead, ContinuousClock.now - now < .milliseconds(2) {
-            let entry = entries[fitNext]
-            fitNext += 1
-            let fitted = IconLabelText.fitLines(name: entry.name, layout: layout)
-            _ = IconLabelText.width(fitted.joinedText, layout: layout)
+        let fontSize = layout.labelFontSize
+        let textWidth = layout.labelTextWidth
+        let total = entries.count
+        let clip = scroll.contentView.bounds
+        let visibleStart =
+            clip.height > 0 ? items(in: clip, viewport: clip.size).lowerBound : 0
+        let start = min(max(0, visibleStart), total)
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        fitCancelled = cancelled
+        let batchSize = 300
+        let maxInspectPerTick = 1200
+        fitTask = Task { [weak self] in
+            var scanned = 0
+            var queued = 0
+            while queued < limit, scanned < total, !Task.isCancelled, !cancelled.withLock({ $0 }) {
+                guard let self, self.entries.count == total else { return }
+                var slice: [String] = []
+                slice.reserveCapacity(min(batchSize, limit - queued))
+                var inspected = 0
+                while slice.count < batchSize, queued + slice.count < limit, scanned < total,
+                    inspected < maxInspectPerTick
+                {
+                    let index = (start + scanned) % total
+                    scanned += 1
+                    inspected += 1
+                    let name = self.entries[index].name
+                    if !IconLabelText.isFitted(name: name, layout: layout) {
+                        slice.append(name)
+                    }
+                }
+                if slice.isEmpty {
+                    await Task.yield()
+                    continue
+                }
+                queued += slice.count
+                let toPrewarm = slice
+                guard
+                    let prewarmed = await BlockingWork.runUnlessCancelled(
+                        qos: .utility,
+                        {
+                            IconLabelText.prewarmBatch(
+                                names: toPrewarm, fontSize: fontSize, textWidth: textWidth,
+                                isCancelled: { cancelled.withLock { $0 } })
+                        })
+                else { return }
+                guard !Task.isCancelled, !cancelled.withLock({ $0 }), self.entries.count == total else { return }
+                IconLabelText.storePrewarmed(prewarmed)
+            }
+            if let self, !Task.isCancelled, !cancelled.withLock({ $0 }) {
+                self.fitTask = nil
+                self.fitCancelled = nil
+            }
         }
-        if fitNext < namesToFitAhead { fitNextNames(after: 0.001) }
     }
 
     isolated deinit {
-        fitWork?.cancel()
+        for observer in screenObservers { NotificationCenter.default.removeObserver(observer) }
+        fitCancelled?.withLock { $0 = true }
+        fitTask?.cancel()
         aheadWait?.cancel()
         for handle in aheadOfScreen.values { handle.cancel() }
     }
@@ -200,6 +277,21 @@ class IconViewController: ItemGridPane {
         scroll.hasVerticalScroller = true
         scroll.hasHorizontalScroller = false
         collection.wantsLayer = true
+        let center = NotificationCenter.default
+        let names: [Notification.Name] = [
+            NSWindow.didChangeScreenNotification,
+            NSWindow.didChangeScreenProfileNotification,
+            NSWindow.didChangeBackingPropertiesNotification,
+        ]
+        screenObservers = names.map { name in
+            center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let changedWindow = note.object as? NSWindow
+                MainActor.assumeIsolated {
+                    guard let self, let window = self.view.window, changedWindow === window else { return }
+                    self.screenChanged()
+                }
+            }
+        }
     }
 
     /// The grid at the icon size saved.

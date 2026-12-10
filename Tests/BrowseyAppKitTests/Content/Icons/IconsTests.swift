@@ -418,5 +418,60 @@ extension ExplorerWindowlessTests {
             #expect(tab.preferences.iconSize == 64 && bar.sizeLabel.isHidden)
             await harness.close()
         }
+
+        // Moving an Icons view window to a screen with a different colour space reloads visible thumbnails in the new
+        // display space while ignoring screen notifications from unrelated windows.
+        @Test func screenColorSpaceChangeRefreshesIconThumbnails() async throws {
+            let srgb = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.sRGB)))
+            let adobe = ScreenColorSpace(try #require(CGColorSpace(name: CGColorSpace.adobeRGB1998)))
+            defer { IconViewController.iconScreenSpaceForTests = nil }
+            IconViewController.iconScreenSpaceForTests = srgb
+
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe) = try await harness.openGrid(.viewAsIcons)
+            let icons = try #require(probe.icons)
+            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let file = folder.appendingPathComponent("swatch.png")
+            let context = try #require(
+                CGContext(
+                    data: nil, width: 128, height: 128, bitsPerComponent: 8, bytesPerRow: 0,
+                    space: srgb.space, bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue))
+            context.setFillColor(CGColor(colorSpace: srgb.space, components: [0.8, 0.2, 0.2, 1])!)
+            context.fill(CGRect(x: 0, y: 0, width: 128, height: 128))
+            let cg = try #require(context.makeImage())
+            let rep = NSBitmapImageRep(cgImage: cg)
+            let data = try #require(rep.representation(using: .png, properties: [:]))
+            try data.write(to: file)
+
+            tab.services.directoryService.cache.clear()
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { probe.iconItems["swatch.png"] != nil })
+            let item = try #require(probe.iconItems["swatch.png"])
+            #expect(
+                await waitUntil {
+                    guard let image = item.thumbnail.image,
+                        let shown = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+                    else { return false }
+                    return shown.colorSpace?.name == CGColorSpace.sRGB
+                })
+
+            // Moving to an Adobe RGB display refreshes the thumbnail into Adobe RGB.
+            IconViewController.iconScreenSpaceForTests = adobe
+            // Unrelated window notification does not refresh.
+            NotificationCenter.default.post(name: NSWindow.didChangeScreenProfileNotification, object: NSWindow())
+            let stillSrgb = item.thumbnail.image?.cgImage(forProposedRect: nil, context: nil, hints: nil)
+            #expect(stillSrgb?.colorSpace?.name == CGColorSpace.sRGB)
+
+            NotificationCenter.default.post(name: NSWindow.didChangeScreenProfileNotification, object: tab.window)
+            #expect(
+                await waitUntil {
+                    guard let image = item.thumbnail.image,
+                        let shown = image.cgImage(forProposedRect: nil, context: nil, hints: nil)
+                    else { return false }
+                    return shown.colorSpace?.name == CGColorSpace.adobeRGB1998
+                })
+            _ = icons
+            await harness.close()
+        }
     }
 }

@@ -55,6 +55,26 @@ class RowTextLabel: PictureLabel {
         didSet { if alignment != oldValue { needsDisplay = true } }
     }
 
+    override func pictureCacheKey(
+        width: Int, height: Int, scale: CGFloat, appearance: String, spaceHash: Int
+    ) -> LabelPictureKey? {
+        guard let font else { return nil }
+        return LabelPictureKey(
+            kind: .rowText, width: width, height: height, scaleBits: Double(scale).bitPattern,
+            appearance: appearance, spaceHash: spaceHash, font: font,
+            textColor: LabelColorStamp(textColor ?? .labelColor), pillColor: nil,
+            alignment: alignment.rawValue, firstLineIndentBits: 0, lines: [StoredName(stringValue)])
+    }
+
+    override func drawDirectly(in context: CGContext) -> Bool {
+        guard let font else { return true }
+        let y = (bounds.height - lineHeight) / 2
+        LabelPictures.drawCoreTextLine(
+            stringValue, in: context, x: 0, baselineY: y + font.ascender, maxWidth: bounds.width,
+            font: font, color: textColor ?? .labelColor, alignment: alignment, truncateTail: true)
+        return true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let font else { return }
         let paragraph = NSMutableParagraphStyle()
@@ -95,6 +115,30 @@ final class NameLabel: RowTextLabel {
         MarkedName.nameWidth(stringValue, marks: marks, font: font)
     }
 
+    override func pictureCacheKey(
+        width: Int, height: Int, scale: CGFloat, appearance: String, spaceHash: Int
+    ) -> LabelPictureKey? {
+        guard marks.isEmpty, let font else { return nil }
+        return LabelPictureKey(
+            kind: .listName, width: width, height: height, scaleBits: Double(scale).bitPattern,
+            appearance: appearance, spaceHash: spaceHash, font: font,
+            textColor: LabelColorStamp(textColor ?? .labelColor), pillColor: nil,
+            alignment: NSTextAlignment.left.rawValue, firstLineIndentBits: 0, lines: [StoredName(stringValue)])
+    }
+
+    override func drawDirectly(in context: CGContext) -> Bool {
+        guard marks.isEmpty else { return false }
+        let font = font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let color = textColor ?? .labelColor
+        let single = ShortenedName.singleLine(stringValue)
+        let shown = TextShortening.shorten(single, maxWidth: Double(bounds.width), font: font)
+        let y = (bounds.height - lineHeight) / 2
+        LabelPictures.drawCoreTextLine(
+            shown, in: context, x: 0, baselineY: y + font.ascender, maxWidth: bounds.width,
+            font: font, color: color)
+        return true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let font = font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let color = textColor ?? .labelColor
@@ -130,6 +174,16 @@ enum FolderColumnText {
 
 /// The folder of a search result; it holds the whole label, and draws what fits.
 final class FolderColumnLabel: RowTextLabel {
+    override func pictureCacheKey(
+        width: Int, height: Int, scale: CGFloat, appearance: String, spaceHash: Int
+    ) -> LabelPictureKey? {
+        nil
+    }
+
+    override func drawDirectly(in context: CGContext) -> Bool {
+        false
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         guard let font else { return }
         let fit = FolderColumnText.fit(stringValue, width: bounds.width, font: font)
@@ -186,6 +240,16 @@ final class TagsLabel: RowTextLabel {
     override func measureTextWidth() -> CGFloat {
         guard let font else { return 0 }
         return Self.text(tags, font: font, color: textColor ?? .labelColor).size().width
+    }
+
+    override func pictureCacheKey(
+        width: Int, height: Int, scale: CGFloat, appearance: String, spaceHash: Int
+    ) -> LabelPictureKey? {
+        nil
+    }
+
+    override func drawDirectly(in context: CGContext) -> Bool {
+        false
     }
 
     override func draw(_ dirtyRect: NSRect) {

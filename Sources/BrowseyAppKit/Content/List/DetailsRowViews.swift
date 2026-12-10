@@ -79,6 +79,7 @@ final class NameCellView: NSView, TextStyleSource {
 
     init() {
         super.init(frame: .zero)
+        iconView.drawsOffMainThread = true
         addSubview(iconView)
         addSubview(label)
         addSubview(markGlyph)
@@ -340,16 +341,23 @@ final class DetailsBarView: NSView, NSViewToolTipOwner {
     private func showIcon(for entry: DirectoryEntry, key: DiskPath, host: any ContentPaneHost) {
         iconRequest?.cancel()
         iconRequest = nil
-        nameCell.iconView.image = nil
-        guard let store = host.iconStore else { return }
-        let request = IconRequest(entry: entry.iconEntry)
+        guard let store = host.iconStore else {
+            nameCell.iconView.setImage(nil, placeholder: nil)
+            return
+        }
+        let iconEntry = entry.iconEntry
+        let request = IconRequest(entry: iconEntry)
+        let placeholder = store.cachedPlaceholder(for: iconEntry)
         switch store.lookup(request) {
-        case .image(let image): nameCell.iconView.image = image
-        case .none: break
+        case .image(let image):
+            nameCell.iconView.setImage(image, placeholder: placeholder)
+        case .none:
+            nameCell.iconView.setImage(nil, placeholder: nil)
         case .missing:
+            nameCell.iconView.setImage(nil, placeholder: placeholder)
             iconRequest = store.load(request) { [weak self] image in
                 guard let self, self.key == key else { return }
-                self.nameCell.iconView.image = image
+                self.nameCell.iconView.setImage(image, placeholder: image == nil ? nil : placeholder)
             }
         }
     }

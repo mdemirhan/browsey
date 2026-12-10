@@ -2,6 +2,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import os
 
 /// The Compact List: each column is filled top to bottom, then the next one to the right; the list scrolls sideways,
 /// and the wheel's up and down scroll it sideways too.
@@ -11,6 +12,16 @@ final class CompactListViewController: ItemGridPane {
     let nameFont = ThemeFonts.sans(DesignTokens.flowList.fontSize)
     /// The widths of names measured in the list's font.
     private let nameWidths = NameWidths()
+    /// Off-thread Core Text pre-warming task, its cancellation flag (visible inside Dispatch workers), and whether
+    /// pre-warming still has work to do when the tab is visible.
+    private var prewarmTask: Task<Void, Never>?
+    private var prewarmCancelled: OSAllocatedUnfairLock<Bool>?
+    private var prewarmPending = false
+
+    isolated deinit {
+        prewarmCancelled?.withLock { $0 = true }
+        prewarmTask?.cancel()
+    }
 
     override var navigationViewMode: ExplorerViewMode { .list }
     override var itemIdentifier: NSUserInterfaceItemIdentifier { CompactListItem.identifier }
@@ -32,7 +43,114 @@ final class CompactListViewController: ItemGridPane {
         guard width != layout.itemWidth else { return false }
         layout.itemWidth = width
         collection.collectionViewLayout?.invalidateLayout()
+        prewarmNamesAhead()
         return true
+    }
+
+    override func reload(scrollToTop: Bool) {
+        super.reload(scrollToTop: scrollToTop)
+        prewarmNamesAhead()
+    }
+
+    override func apply(_ change: ListChange) -> Bool {
+        guard super.apply(change) else { return false }
+        prewarmNamesAhead()
+        return true
+    }
+
+    override func itemsOnScreenChanged() {
+        super.itemsOnScreenChanged()
+        if prewarmPending { startPrewarmIfVisible() }
+    }
+
+    override func viewDidAppear() {
+        super.viewDidAppear()
+        if prewarmPending { startPrewarmIfVisible() }
+    }
+
+    override func viewDidDisappear() {
+        super.viewDidDisappear()
+        if prewarmTask != nil { prewarmPending = true }
+        cancelPrewarm()
+    }
+
+    /// Maximum label text width inside a full-width column cell (no tag dots or clipboard glyph).
+    private var maxLabelWidth: Double {
+        let left = Double(style.borderWidth + style.paddingInline)
+        return max(0, layout.itemWidth - (2 * left + Double(layout.iconSize + layout.iconGap)))
+    }
+
+    private func cancelPrewarm() {
+        prewarmCancelled?.withLock { $0 = true }
+        prewarmCancelled = nil
+        prewarmTask?.cancel()
+        prewarmTask = nil
+    }
+
+    private func prewarmNamesAhead() {
+        cancelPrewarm()
+        prewarmPending = !entries.isEmpty
+        startPrewarmIfVisible()
+    }
+
+    private func startPrewarmIfVisible() {
+        let limit = min(entries.count, TextShortening.cacheCapacity / 2)
+        guard limit > 0, view.window?.isVisible == true, !view.isHiddenOrHasHiddenAncestor else { return }
+        prewarmPending = false
+        cancelPrewarm()
+        let font = nameFont
+        let fontSize = Double(font.pointSize)
+        let targetWidth = maxLabelWidth
+        let total = entries.count
+        let clip = scroll.contentView.bounds
+        let visibleStart = clip.width > 0 ? items(in: clip, viewport: clip.size).lowerBound : 0
+        let start = min(max(0, visibleStart), total)
+        let cancelled = OSAllocatedUnfairLock(initialState: false)
+        prewarmCancelled = cancelled
+        let batchSize = 300
+        let maxInspectPerTick = 1200
+        prewarmTask = Task { [weak self] in
+            var scanned = 0
+            var queued = 0
+            while queued < limit, scanned < total, !Task.isCancelled, !cancelled.withLock({ $0 }) {
+                guard let self, self.entries.count == total else { return }
+                var slice: [String] = []
+                slice.reserveCapacity(min(batchSize, limit - queued))
+                var inspected = 0
+                while slice.count < batchSize, queued + slice.count < limit, scanned < total,
+                    inspected < maxInspectPerTick
+                {
+                    let index = (start + scanned) % total
+                    scanned += 1
+                    inspected += 1
+                    let name = self.entries[index].name
+                    if !TextShortening.isPrepared(name, maxWidth: targetWidth, font: font) {
+                        slice.append(name)
+                    }
+                }
+                if slice.isEmpty {
+                    await Task.yield()
+                    continue
+                }
+                queued += slice.count
+                let toPrewarm = slice
+                guard
+                    let prewarmed = await BlockingWork.runUnlessCancelled(
+                        qos: .utility,
+                        {
+                            TextShortening.prewarmBatch(
+                                names: toPrewarm, fontSize: fontSize, maxWidth: targetWidth,
+                                isCancelled: { cancelled.withLock { $0 } })
+                        })
+                else { return }
+                guard !Task.isCancelled, !cancelled.withLock({ $0 }), self.entries.count == total else { return }
+                TextShortening.storePrewarmed(prewarmed, font: font)
+            }
+            if let self, !Task.isCancelled, !cancelled.withLock({ $0 }) {
+                self.prewarmTask = nil
+                self.prewarmCancelled = nil
+            }
+        }
     }
 
     override func configure(_ item: NSCollectionViewItem, entry: DirectoryEntry, index: Int) {

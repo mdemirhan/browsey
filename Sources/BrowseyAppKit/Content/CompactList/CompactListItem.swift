@@ -20,6 +20,30 @@ final class CompactNameLabel: PictureLabel {
         MarkedName.nameWidth(stringValue, marks: marks, font: font)
     }
 
+    override func pictureCacheKey(
+        width: Int, height: Int, scale: CGFloat, appearance: String, spaceHash: Int
+    ) -> LabelPictureKey? {
+        guard marks.isEmpty, let font else { return nil }
+        return LabelPictureKey(
+            kind: .compactName, width: width, height: height, scaleBits: Double(scale).bitPattern,
+            appearance: appearance, spaceHash: spaceHash, font: font,
+            textColor: LabelColorStamp(textColor ?? .labelColor), pillColor: nil,
+            alignment: NSTextAlignment.left.rawValue, firstLineIndentBits: 0, lines: [StoredName(stringValue)])
+    }
+
+    override func drawDirectly(in context: CGContext) -> Bool {
+        guard marks.isEmpty else { return false }
+        let font = font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
+        let color = textColor ?? .labelColor
+        let single = ShortenedName.singleLine(stringValue)
+        let shown = TextShortening.shorten(single, maxWidth: Double(bounds.width), font: font)
+        let y = (bounds.height - lineHeight) / 2
+        LabelPictures.drawCoreTextLine(
+            shown, in: context, x: 0, baselineY: y + font.ascender, maxWidth: bounds.width,
+            font: font, color: color)
+        return true
+    }
+
     override func draw(_ dirtyRect: NSRect) {
         let font = font ?? NSFont.systemFont(ofSize: NSFont.systemFontSize)
         let color = textColor ?? .labelColor
@@ -137,6 +161,7 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
         root.setAccessibilityIdentifier("compactList.item")
         root.setAccessibilityRole(.cell)
         iconView.setAccessibilityIdentifier("compactList.item.icon")
+        iconView.drawsOffMainThread = true
         label.setAccessibilityIdentifier("compactList.item.name")
         selectedMarker.source = label
         dropMarker.source = label
