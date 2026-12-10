@@ -174,6 +174,11 @@ final class ViewerTablePreview: NSView, NSTableViewDataSource, NSTableViewDelega
         // whose notice would otherwise keep the columns in view of none, or ask for the rows of the text before.
         columnsInView = nil
         defer { columnsInView = nil }
+        // Each column added lays the table out and tells whoever watches its frame, at a cost that grows with every
+        // watcher in the app: a minute for a thousand columns in a process full of views. Told once at the end, as turning it on again does
+        // when the frame has changed meanwhile.
+        tableView.postsFrameChangedNotifications = false
+        defer { tableView.postsFrameChangedNotifications = true }
         for column in tableView.tableColumns { tableView.removeTableColumn(column) }
         guard let table else { return }
         let count = table.rows.count

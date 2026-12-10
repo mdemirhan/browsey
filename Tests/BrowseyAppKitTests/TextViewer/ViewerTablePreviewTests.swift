@@ -352,4 +352,45 @@ struct ViewerTablePreviewTests {
         #expect(view.tableView.tableColumns.count == 1001)
         #expect(seconds < 0.5)
     }
+
+    // Making the columns tells whoever watches the table's frame a few times, not once for each column: every notice
+    // costs in proportion to all the app's watchers, and a thousand of them took a minute in a process full of views.
+    @Test func makingColumnsTellsTheTablesWatchersAFewTimes() throws {
+        let table = table(columns: 1000, rows: 200)
+        let view = ViewerTablePreview(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        view.applyLook(theme: TextViewerTheme.light[0], textSize: 13)
+        let notices = Notices()
+        let token = NotificationCenter.default.addObserver(
+            forName: NSView.frameDidChangeNotification, object: view.tableView, queue: nil
+        ) { _ in notices.count += 1 }
+        defer { NotificationCenter.default.removeObserver(token) }
+        view.show(table, keepingPlace: false)
+        #expect(view.tableView.tableColumns.count == 1001)
+        #expect(notices.count < 10, "\(notices.count) notices")
+        #expect(view.titles.header.frame.width >= view.tableView.frame.width)
+    }
+
+    // A new text size makes the columns again with the rows as they were, so only the notice at the end tells the
+    // titles the table's new width.
+    @Test func aNewTextSizeTellsTheTitlesTheNewWidth() throws {
+        let table = table(columns: 1000, rows: 200)
+        let view = ViewerTablePreview(frame: NSRect(x: 0, y: 0, width: 800, height: 600))
+        view.applyLook(theme: TextViewerTheme.light[0], textSize: 13)
+        view.show(table, keepingPlace: false)
+        let before = view.tableView.frame.width
+        let notices = Notices()
+        let token = NotificationCenter.default.addObserver(
+            forName: NSView.frameDidChangeNotification, object: view.tableView, queue: nil
+        ) { _ in notices.count += 1 }
+        defer { NotificationCenter.default.removeObserver(token) }
+        view.applyLook(theme: TextViewerTheme.light[0], textSize: 18)
+        #expect(view.tableView.frame.width > before)
+        #expect(notices.count < 10, "\(notices.count) notices")
+        #expect(view.titles.header.frame.width >= view.tableView.frame.width)
+    }
+}
+
+/// The notices a test's observer counted, on the main thread.
+private final class Notices: @unchecked Sendable {
+    var count = 0
 }
