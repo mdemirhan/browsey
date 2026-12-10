@@ -61,13 +61,21 @@ public enum IconLookup {
 /// A request that can be taken back before it answers.
 public struct LoadHandle {
     private let action: @MainActor () -> Void
+    private let ahead: (@MainActor (Bool) -> Void)?
 
-    init(_ action: @escaping @MainActor () -> Void = {}) {
+    init(_ action: @escaping @MainActor () -> Void = {}, ahead: (@MainActor (Bool) -> Void)? = nil) {
         self.action = action
+        self.ahead = ahead
     }
 
     @MainActor public func cancel() {
         action()
+    }
+
+    /// Says whether the request is wanted only ahead of need (its item made but off screen) or now, for a request
+    /// whose place in line can change: a preview's. Others ignore it.
+    @MainActor public func setAhead(_ isAhead: Bool) {
+        ahead?(isAhead)
     }
 }
 

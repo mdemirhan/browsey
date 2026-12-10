@@ -80,6 +80,35 @@ class IconViewController: ItemGridPane {
     /// What shows when the pointer rests on an item: its whole name, for one shortened in the middle.
     func toolTip(for entry: DirectoryEntry) -> String { entry.name }
 
+    // MARK: Previews on screen first
+
+    /// The items on screen, whose previews are wanted now: those made off screen (AppKit makes a page or so either
+    /// side as it scrolls) are wanted only ahead of need, behind them, so a page landed on after a few Page Downs isn't
+    /// held up by the one above it. Nil while the pane has no size yet: every item's is wanted now.
+    private var itemsOnScreen: Range<Int>? {
+        let clip = scroll.contentView.bounds
+        guard view.window != nil, clip.width > 0, clip.height > 0 else { return nil }
+        return items(in: clip, viewport: clip.size)
+    }
+    /// The items on screen when their requests were last placed in line.
+    private var lastItemsOnScreen: Range<Int>?
+
+    /// Whether the item's preview is wanted now, as it is made: on screen.
+    func wantsPreviewNow(of key: DiskPath) -> Bool {
+        guard let onScreen = itemsOnScreen, let index = index(of: key) else { return true }
+        return onScreen.contains(index)
+    }
+
+    /// The items made move their previews in line as they come on screen or leave it.
+    private func placePreviewsInLine() {
+        let onScreen = itemsOnScreen
+        guard onScreen != lastItemsOnScreen else { return }
+        lastItemsOnScreen = onScreen
+        forEachVisibleIndex { item, index in
+            (item as? ThumbnailItem)?.previewWanted(now: onScreen?.contains(index) ?? true)
+        }
+    }
+
     // MARK: Previews ahead
 
     /// Whether the pane asks for the previews of the page past the items made: the Previews view asks for its own
@@ -96,6 +125,8 @@ class IconViewController: ItemGridPane {
     /// moved: the rows coming into view no longer wait for theirs ("What the folder on screen needs is read for it,
     /// ahead of the scroll"). Those no longer that near are taken back if they have not started.
     override func itemsOnScreenChanged() {
+        lastMoved = ContinuousClock.now
+        placePreviewsInLine()
         // Pre-warming that waited while the tab was out of sight starts once visible.
         if fitPending { startPrewarmIfVisible() }
         guard asksForThePageAhead else { return }
@@ -152,6 +183,16 @@ class IconViewController: ItemGridPane {
     private var fitTask: Task<Void, Never>?
     private var fitCancelled: OSAllocatedUnfairLock<Bool>?
     private var fitPending = false
+    /// When the items on screen last changed: a scroll, a reload. Pre-warming waits for `fitQuiet` after it, so it
+    /// takes no time from the items coming in and their previews while the folder scrolls.
+    private var lastMoved = ContinuousClock.now
+    private static let fitQuiet = Duration.milliseconds(250)
+
+    /// How long pre-warming waits yet before its next batch: none once the folder has been still for `fitQuiet`.
+    private var fitWait: Duration {
+        let still = ContinuousClock.now - lastMoved
+        return still < Self.fitQuiet ? Self.fitQuiet - still : .zero
+    }
 
     private func cancelFitNamesAhead() {
         fitCancelled?.withLock { $0 = true }
@@ -161,8 +202,9 @@ class IconViewController: ItemGridPane {
     }
 
     /// Fits the names of the folder's items under their icons off the main thread using pure Core Text so that items a
-    /// first scroll brings in find theirs ready (`IconLabelText` keeps them). Only runs while the tab is visible,
-    /// cancels immediately on folder change, zoom, or hide, and reads nothing from disk.
+    /// first scroll brings in find theirs ready (`IconLabelText` keeps them). Only runs while the tab is visible and
+    /// the folder has been still for a quarter of a second, cancels immediately on folder change, zoom, or hide, and
+    /// reads nothing from disk.
     private func fitNamesAhead() {
         cancelFitNamesAhead()
         fitPending = namesToFitAhead > 0
@@ -221,7 +263,11 @@ class IconViewController: ItemGridPane {
         fitTask = Task { [weak self] in
             var scanned = 0
             while scanned < limit, !Task.isCancelled, !cancelled.withLock({ $0 }) {
-                guard let self, self.entries.count == total else { return }
+                // Waits while the folder scrolls, as Page Down after Page Down does.
+                while !Task.isCancelled, let wait = self?.fitWait, wait > .zero {
+                    try? await Task.sleep(for: wait)
+                }
+                guard let self, !Task.isCancelled, self.entries.count == total else { return }
                 var slice: [String] = []
                 slice.reserveCapacity(min(batchSize, limit - scanned))
                 var inspected = 0

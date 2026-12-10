@@ -1212,6 +1212,49 @@ private func request(
         #expect(provider.calls.count == 4)
     }
 
+    // A preview wanted now whose item leaves the screen, still made (the page above after a Page Down), waits behind
+    // those on screen, and moves up again once back on screen. A load shared with a prefetch of the page ahead goes
+    // behind once the request wanted now is taken back.
+    @Test func aPreviewOffScreenWaitsBehindThoseOnScreen() async {
+        let provider = ScriptedProvider()
+        let queue = ThumbnailLoadQueue(maxConcurrent: 1)
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
+        let listing = Listing()
+        let done = ThumbnailResponse(version: "1", unchanged: false, picture: picture())
+        _ = store.load(path: "/busy.png", kind: .file, size: 256, listing: listing) { _ in }
+        await pollUntil { provider.calls.count == 1 }
+        let above = store.load(path: "/above.png", kind: .file, size: 256, listing: listing) { _ in }
+        _ = store.load(path: "/shown.png", kind: .file, size: 256, listing: listing) { _ in }
+        #expect(queue.queuedCount == 2 && queue.queuedAheadCount == 0)
+        above.setAhead(true)
+        #expect(queue.queuedCount == 2 && queue.queuedAheadCount == 1)
+        provider.release(done)
+        await pollUntil { provider.calls.count == 2 }
+        #expect(provider.calls.last?.path == "/shown.png")
+        // Back on screen: wanted now again, before one asked for after it.
+        above.setAhead(false)
+        _ = store.load(path: "/next.png", kind: .file, size: 256, listing: listing) { _ in }
+        #expect(queue.queuedAheadCount == 0)
+        provider.release(done)
+        await pollUntil { provider.calls.count == 3 }
+        #expect(provider.calls.last?.path == "/above.png")
+        provider.release(done)
+        await pollUntil { provider.calls.count == 4 }
+        #expect(provider.calls.last?.path == "/next.png")
+
+        // The page ahead asked for, then its item made on screen and reused for another file.
+        store.prefetch(path: "/near.png", kind: .file, size: 256, listing: listing)
+        let item = store.load(path: "/near.png", kind: .file, size: 256, listing: listing) { _ in }
+        #expect(queue.queuedCount == 1 && queue.queuedAheadCount == 0)
+        item.cancel()
+        #expect(queue.queuedCount == 1 && queue.queuedAheadCount == 1)
+        provider.release(done)
+        await pollUntil { provider.calls.count == 5 }
+        provider.release(done)
+        await idle(queue)
+        #expect(provider.calls.map(\.path) == ["/busy.png", "/shown.png", "/above.png", "/next.png", "/near.png"])
+    }
+
     // The most recently used previews stay within the budget, however many are asked for: those first asked for go.
     @Test func keepsTheMostRecentlyUsedWithinTheBudget() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1:1", unchanged: false, picture: picture()) }

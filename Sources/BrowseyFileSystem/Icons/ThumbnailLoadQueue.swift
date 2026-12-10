@@ -217,6 +217,15 @@ public final class ThumbnailLoadQueue {
         startQueued()
     }
 
+    /// A job wanted now is wanted only ahead of need (its item went off screen, still made): if it has not started, it
+    /// goes behind every job wanted now, after the others ahead. One started goes on.
+    func wantLater(_ id: Int) {
+        guard let node = nodesByID[id], !node.isAhead else { return }
+        nowQueue.remove(node)
+        node.isAhead = true
+        aheadQueue.append(node)
+    }
+
     public func removeAll() {
         nowQueue.removeAll()
         aheadQueue.removeAll()

@@ -62,6 +62,8 @@ The name, the look, the accent, dates and sizes, what is read in the background,
 
 - **What the folder on screen needs is read for it, ahead of the scroll.**
   While a folder or search results are on screen, what their view shows as it is scrolled may be read and prepared ahead, off the main thread and at low priority: the details the view shows (dates, sizes, tags, Date Last Opened), previews, icons and the layout of names, for the whole folder or for the screens around the one shown.
+  In the Icons and Previews views the previews of the items on screen are asked of Quick Look first: an item made just off screen (AppKit makes a page or so either side as it scrolls) waits behind them with the page ahead, and moves up as it comes on screen, so the page a run of Page Downs lands on isn't held up by the pages passed.
+  The Icons view lays out the folder's names ahead only once it has been still for a quarter of a second, never while it scrolls.
   Reading ahead stops when the folder is left, or its tab or window is hidden, and what was read is kept only while it may be shown again.
   A field the view doesn't show (a column hidden, an order or groups not chosen) is read only once something asks for it: an order or groups by it read it for every item, only while chosen, and only the one field.
   What the folder read gives with each item (a file's size, its dates and permissions) is kept, in every view, whatever the order.

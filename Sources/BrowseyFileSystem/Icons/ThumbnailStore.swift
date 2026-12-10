@@ -113,13 +113,17 @@ public final class ThumbnailStore {
     private final class Waiter {
         let completion: @MainActor (ThumbnailPicture?) -> Void
         var cancelled = false
+        /// Whether its request is wanted only ahead of need: the load it waits for is wanted now while any of its
+        /// waiters is.
+        var isAhead: Bool
         /// The request it made, when the load it waits for is another listing's: once that load answers, the file is
         /// checked for this one.
         var recheck: (kind: IconEntryKind, size: Int, space: ScreenColorSpace?, listing: AnyObject, ahead: Bool)?
         /// That check, once asked for.
         var followUp: LoadHandle?
 
-        init(_ completion: @escaping @MainActor (ThumbnailPicture?) -> Void) {
+        init(ahead: Bool, _ completion: @escaping @MainActor (ThumbnailPicture?) -> Void) {
+            self.isAhead = ahead
             self.completion = completion
         }
     }
@@ -387,15 +391,17 @@ public final class ThumbnailStore {
     /// at least `standInAtLeast` pixels: the Info panel's large icon takes no stand-in under 128, which scaled up
     /// shows soft. `screen` is the colour space of the screen the picture is drawn on, which it is made in (nil: none
     /// in particular): one kept that was made for another screen is given at once too, as one of a smaller size is, and
-    /// made again for this one.
+    /// made again for this one. `ahead` asks for it ahead of need, behind every preview wanted now, as for an item made
+    /// but off screen; the handle's `setAhead` moves it as the item comes on screen or leaves it.
     @discardableResult
     public func load(
         path: String, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize,
         shownIn screen: ScreenColorSpace? = nil,
-        listing: AnyObject, standInAtLeast: Int = 0, completion: @escaping @MainActor (ThumbnailPicture?) -> Void
+        listing: AnyObject, standInAtLeast: Int = 0, ahead: Bool = false,
+        completion: @escaping @MainActor (ThumbnailPicture?) -> Void
     ) -> LoadHandle {
         load(
-            path: path, kind: kind, size: size, space: screen, listing: listing, ahead: false,
+            path: path, kind: kind, size: size, space: screen, listing: listing, ahead: ahead,
             standInAtLeast: standInAtLeast, completion: completion)
     }
 
@@ -444,14 +450,11 @@ public final class ThumbnailStore {
         // and so is one there was none of at a larger size.
         let knownVersion = cached.flatMap { $0.covers(size, in: space) ? $0.version : nil }
         let wanted = cached?.picture != nil && cached?.space == space ? max(size, cached?.size ?? 0) : size
-        let waiter = Waiter(completion)
+        let waiter = Waiter(ahead: ahead, completion)
         let loads = pending[key]?.lazy.compactMap(\.load)
         if let running = loads?.first(where: { $0.serves(size: wanted, space: space, listing: listing) }) {
             running.waiters.append(waiter)
-            if !ahead, running.isAhead {
-                running.isAhead = false
-                queue.wantNow(running.job)
-            }
+            placeInLine(running)
             return handle(waiter, of: running)
         }
         // The folder was read again while the file's preview was being made (a download adding files to it, a step
@@ -460,10 +463,7 @@ public final class ThumbnailStore {
         if let other = loads?.first(where: { $0.showsMeanwhile(size: wanted, space: space) }) {
             waiter.recheck = (kind, size, space, listing, ahead)
             other.waiters.append(waiter)
-            if !ahead, other.isAhead {
-                other.isAhead = false
-                queue.wantNow(other.job)
-            }
+            placeInLine(other)
             return handle(waiter, of: other)
         }
         let provider = self.provider
@@ -543,22 +543,58 @@ public final class ThumbnailStore {
     /// started (a picture it makes all the same is kept). One that started is told only once the main loop turns:
     /// a pane that shows its items again (the folder read again, the pane resized) takes every request back and
     /// makes it again at once, and the load under way then goes on for the new one.
+    /// Its `setAhead` moves the load in the queue: wanted now while any of its waiters is, ahead of need otherwise.
     private func handle(_ waiter: Waiter, of load: PendingLoad) -> LoadHandle {
-        LoadHandle { [weak self, weak load] in
-            waiter.cancelled = true
-            waiter.followUp?.cancel()
-            waiter.followUp = nil
-            guard let self, let load, !load.isRemoved, load.waiters.allSatisfy(\.cancelled) else { return }
-            if self.queue.remove(load.job) {
-                load.isRemoved = true
-                return
-            }
-            DispatchQueue.main.async { [weak self, weak load] in
-                MainActor.assumeIsolated {
-                    guard let self, let load, !load.isRemoved, load.waiters.allSatisfy(\.cancelled) else { return }
-                    self.queue.stop(load.job)
-                    load.isRemoved = true
+        LoadHandle(
+            { [weak self, weak load] in
+                waiter.cancelled = true
+                waiter.followUp?.cancel()
+                waiter.followUp = nil
+                guard let self, let load, !load.isRemoved else { return }
+                guard load.waiters.allSatisfy(\.cancelled) else {
+                    // Others still wait: those left may all be wanted only ahead of need.
+                    self.placeInLine(load)
+                    return
                 }
+                self.takeBack(load)
+            },
+            ahead: { [weak self, weak load] isAhead in
+                guard !waiter.cancelled, waiter.isAhead != isAhead else { return }
+                waiter.isAhead = isAhead
+                waiter.recheck?.ahead = isAhead
+                waiter.followUp?.setAhead(isAhead)
+                guard let self, let load, !load.isRemoved else { return }
+                self.placeInLine(load)
+            })
+    }
+
+    /// Moves a load not taken back to its place in the queue: among those wanted now while any request still waiting
+    /// for it is wanted now, behind them once every one is wanted only ahead of need. One started goes on either way.
+    private func placeInLine(_ load: PendingLoad) {
+        guard !load.isRemoved else { return }
+        let waiting = load.waiters.lazy.filter { !$0.cancelled }
+        guard !waiting.isEmpty else { return }
+        let wantedNow = waiting.contains { !$0.isAhead }
+        if wantedNow, load.isAhead {
+            load.isAhead = false
+            queue.wantNow(load.job)
+        } else if !wantedNow, !load.isAhead {
+            load.isAhead = true
+            queue.wantLater(load.job)
+        }
+    }
+
+    /// Takes back a load no one waits for: out of the queue, or told to stop once the main loop turns.
+    private func takeBack(_ load: PendingLoad) {
+        if queue.remove(load.job) {
+            load.isRemoved = true
+            return
+        }
+        DispatchQueue.main.async { [weak self, weak load] in
+            MainActor.assumeIsolated {
+                guard let self, let load, !load.isRemoved, load.waiters.allSatisfy(\.cancelled) else { return }
+                self.queue.stop(load.job)
+                load.isRemoved = true
             }
         }
     }

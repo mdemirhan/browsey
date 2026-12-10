@@ -436,6 +436,10 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
 
     private var labelTextWidth = 0.0
 
+    func previewWanted(now: Bool) {
+        thumbnailRequest?.setAhead(!now)
+    }
+
     /// Asks for the file's preview. The answer the store has at once is shown at once; when it has none yet, the
     /// picture this item drew of the same file stays until the new one comes, and the pane's `iconWait` passes with
     /// nothing drawn before the icon shows, so a preview that comes quickly isn't drawn over the icon a moment after it.
@@ -469,7 +473,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         let atOnce = Flag(true)
         thumbnailRequest = store.load(
             path: entry.path, kind: kind, size: pane.thumbnailPixelSize, shownIn: pane.thumbnailScreenSpace,
-            listing: pane.listing
+            listing: pane.listing, ahead: !pane.wantsPreviewNow(of: key)
         ) { [weak self] picture in
             guard let self, self.key == key else { return }
             if let picture {
