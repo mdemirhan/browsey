@@ -1479,7 +1479,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { viewer.pictures.main.drawn != nil })
             try #require(tab.window).layoutIfNeeded()
 
-            // Synthesized ⌥Z toggles 50% and back to Fit on the picture.
+            // Synthesized ⌥Z toggles 50% and back to Fit on the picture, including on Dvorak where Z is keyCode 44.
             let optionZ = try #require(
                 NSEvent.keyEvent(
                     with: .keyDown, location: .zero, modifierFlags: [.option], timestamp: 0,
@@ -1490,24 +1490,47 @@ extension ExplorerWindowlessTests {
             #expect(tab.viewerPagesKey(optionZ))
             #expect(image.fits)
 
-            // Switch to a text file in Edit mode: ⌥Z is yielded to the text view rather than taken by the viewer.
+            let dvorakOptionZ = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.option], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "Ω",
+                    charactersIgnoringModifiers: "z", isARepeat: false, keyCode: 44))
+            #expect(tab.viewerPagesKey(dvorakOptionZ))
+            #expect(abs(image.scale - 0.5) < 0.001)
+            #expect(tab.viewerPagesKey(dvorakOptionZ))
+            #expect(image.fits)
+
+            // Switch to a text file in Edit mode: ⌥Z (including a dead-key event) is yielded to the text view.
             tab.activePane.content.select(paths: [real(harness, "note.txt")])
             #expect(await waitUntil { viewer.isText })
             #expect(viewer.runBarCommand(.viewerEditing))
             #expect(await waitUntil { viewer.isEditing })
             #expect(!tab.viewerPagesKey(optionZ))
+            let deadOptionZ = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.option], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "",
+                    charactersIgnoringModifiers: "z", isARepeat: false, keyCode: 6))
+            #expect(!tab.viewerPagesKey(deadOptionZ))
 
-            // Close Viewer: plain typing in the list still filters normally.
+            // Close Viewer: plain D and ⇧D type into the file list's filter rather than triggering face zoom.
             #expect(viewer.runBarCommand(.closeViewer))
             #expect(await waitUntil { tab.activePane.viewer == nil })
             tab.focusPane(tab.activePane)
-            let plainA = try #require(
+            let plainD = try #require(
                 NSEvent.keyEvent(
                     with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0,
-                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "a",
-                    charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0))
-            tab.window?.sendEvent(plainA)
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "d",
+                    charactersIgnoringModifiers: "d", isARepeat: false, keyCode: 2))
+            let shiftD = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: [.shift], timestamp: 0,
+                    windowNumber: tab.window?.windowNumber ?? 0, context: nil, characters: "D",
+                    charactersIgnoringModifiers: "D", isARepeat: false, keyCode: 2))
+            tab.window?.sendEvent(plainD)
+            tab.window?.sendEvent(shiftD)
             #expect(tab.activePane.content.listFilter.isActive)
+            #expect(tab.activePane.content.listFilter.query == "dD")
         }
     }
 }

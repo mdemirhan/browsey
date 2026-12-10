@@ -1484,7 +1484,9 @@ extension HelpContent {
             group: .search, .command(.advancedSearch),
             "Open the search in a larger box that lists every condition to click"),
         HelpShortcutItem(group: .search, .command(.clearSearchConditions), "Take every condition out of the search"),
-        HelpShortcutItem(group: .search, .command(.revealInFolder), "Show the selected result in its folder"),
+        HelpShortcutItem(
+            group: .search, .command(.revealInFolder),
+            "Show the selected search result or viewed file in its folder"),
         HelpShortcutItem(group: .search, .command(.refreshOrApplySearchSort), "Run the search again"),
         HelpShortcutItem(group: .search, .fixed("Esc"), "Close the results"),
         HelpShortcutItem(group: .navigation, .command(.toggleFolderTree), "Show or hide the folder tree"),

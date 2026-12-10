@@ -97,12 +97,12 @@ final class ContentKeyboard {
         case 80: (key, code) = ("F19", "F19")
         case 90: (key, code) = ("F20", "F20")
         default:
-            if let position = positionCodes[event.keyCode] {
-                code = position
-            } else if key.utf16.count == 1, let scalar = key.unicodeScalars.first, scalar.isASCII,
+            if key.utf16.count == 1, let scalar = key.unicodeScalars.first, scalar.isASCII,
                 scalar.properties.isAlphabetic
             {
                 code = "Key" + key.uppercased()
+            } else if let position = positionCodes[event.keyCode] {
+                code = position
             }
         }
         return ShortcutKeyEvent(

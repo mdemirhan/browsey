@@ -430,7 +430,7 @@
             "shortcut": "Cmd+Option+F",
             "description": "Open the search in a larger box that lists every condition to click"
           },
-          {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"},
+          {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"},
           {"group": "search", "shortcut": "Cmd+R", "description": "Run the search again"},
           {"group": "search", "shortcut": "Esc", "description": "Close the results"},
           {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"},
@@ -883,7 +883,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -1935,7 +1935,7 @@
             "shortcut": "Cmd+Option+F",
             "description": "Open the search in a larger box that lists every condition to click"
           },
-          {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"},
+          {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"},
           {"group": "search", "shortcut": "Cmd+R", "description": "Run the search again"},
           {"group": "search", "shortcut": "Esc", "description": "Close the results"},
           {"group": "navigation", "shortcut": "Ctrl+Cmd+S", "description": "Show or hide the folder tree"},
@@ -2365,7 +2365,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -3419,7 +3419,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -4486,7 +4486,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -5543,7 +5543,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -6432,7 +6432,7 @@
               "shortcut": "Ctrl+Option+C",
               "description": "Copy the selected items into the other pane’s folder"
             },
-            {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+            {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
           ],
           "$insert": [
             [
@@ -7603,7 +7603,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -8667,7 +8667,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -9768,7 +9768,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -10812,7 +10812,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -11929,7 +11929,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -12992,7 +12992,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -14073,7 +14073,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -15149,7 +15149,7 @@
                   "shortcut": "Cmd+Left",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -16197,7 +16197,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [
@@ -17376,7 +17376,7 @@
                   "shortcut": "Cmd+F",
                   "description": "Search the folder you are in, and the folders inside it"
                 },
-                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected result in its folder"}
+                {"group": "search", "shortcut": "Cmd+Shift+R", "description": "Show the selected search result or viewed file in its folder"}
               ],
               "topic": "search",
               "rows": [

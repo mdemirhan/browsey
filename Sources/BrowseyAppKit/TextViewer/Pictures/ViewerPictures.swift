@@ -585,8 +585,8 @@ final class ViewerPictures {
 
     // MARK: Faces, the focus point and Sync Pictures
 
-    /// What ⇧Z and ⇧A walk through: the faces (Zoom to Next Face, ⌥⇧Z back) or the areas the camera focused on (Zoom
-    /// to Focus Point).
+    /// What D (⇧Z) and ⇧A walk through: the faces (Zoom to Next Face, ⇧D back) or the areas the camera focused on
+    /// (Zoom to Focus Point).
     enum SpotKind: Equatable, Sendable {
         case faces
         case focus
@@ -654,10 +654,10 @@ final class ViewerPictures {
         return isComparing ? candidate : main
     }
 
-    /// ⇧Z and ⌥⇧Z: a step on through the faces, or back (`zoomToSpot`).
+    /// D (⇧Z) and ⇧D: a step on through the faces, or back (`zoomToSpot`).
     func zoomToFace(by step: Int) { zoomToSpot(.faces, by: step) }
 
-    /// ⇧Z and ⌥⇧Z, and ⇧A: a step on through the faces, or back, centered on their eyes, or through the areas the
+    /// D (⇧Z) and ⇧D, and ⇧A: a step on through the faces, or back, centered on their eyes, or through the areas the
     /// camera focused on, centered on each, round from the last to the first and back (the owner, 2026-12-04). Zoomed
     /// in already, at that zoom; fitted, at the zoom last chosen in the pane, else 100%
     /// (`ViewerImageView.zoomTarget`), as Z zooms. The guide goes to its own spot at the walk's step; in Compare and
@@ -707,13 +707,13 @@ final class ViewerPictures {
         }
     }
 
-    /// ⇧Z, ⌥⇧Z or ⇧A pressed before the picture they act on was drawn (just stepped to): their steps, run once it is
+    /// D (⇧Z), ⇧D or ⇧A pressed before the picture they act on was drawn (just stepped to): their steps, run once it is
     /// (`runSpotPressedEarly`), rather than a beep for a picture a moment from showing. Let go when another picture is
     /// the one acted on by then.
     private var spotPressedEarly: (kind: SpotKind, steps: Int, guide: ObjectIdentifier, path: String?)?
 
-    /// `slot` drawn for the first time: the presses of ⇧Z or ⇧A made for it before, run now, if it is still the picture
-    /// they act on and shows the same file.
+    /// `slot` drawn for the first time: the presses of D (⇧Z), ⇧D or ⇧A made for it before, run now, if it is still
+    /// the picture they act on and shows the same file.
     private func runSpotPressedEarly(_ slot: PictureSlot?) {
         guard let pressed = spotPressedEarly, let slot, pressed.guide == ObjectIdentifier(slot) else { return }
         spotPressedEarly = nil
@@ -723,7 +723,7 @@ final class ViewerPictures {
         zoomToSpot(pressed.kind, by: pressed.steps)
     }
 
-    /// The steps of ⇧Z, ⌥⇧Z or ⇧A pressed since the spots were last gone to, and the guide and the kind they were
+    /// The steps of D (⇧Z), ⇧D or ⇧A pressed since the spots were last gone to, and the guide and the kind they were
     /// pressed for.
     private var facePresses = 0
     private var facePressesGuide: ObjectIdentifier?

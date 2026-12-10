@@ -352,4 +352,22 @@ import Testing
         router.resetEnabled()
         #expect(router.validateMenuItem(goBack))
     }
+
+    // ⌘R, ⇧⌘R and ⌥⌘R each reach their own menu item (Refresh, Reveal in Folder, Show Original) through AppKit's
+    // key-equivalent dispatch when all three are enabled.
+    @Test func dispatchesCommandRShiftCommandRAndOptionCommandRToDistinctCommands() throws {
+        let (built, router, _) = make()
+        let explorer = FakeExplorerWindow(id: 1)
+        routeTo(router, explorer)
+        router.focusedWindow = { explorer.window }
+
+        let cmdR = try systemKeyEvent(15, [.maskCommand])
+        let shiftCmdR = try systemKeyEvent(15, [.maskCommand, .maskShift])
+        let optionCmdR = try systemKeyEvent(15, [.maskCommand, .maskAlternate])
+
+        #expect(built.menu.performKeyEquivalent(with: cmdR))
+        #expect(built.menu.performKeyEquivalent(with: shiftCmdR))
+        #expect(built.menu.performKeyEquivalent(with: optionCmdR))
+        #expect(explorer.performed == [.refreshOrApplySearchSort, .revealInFolder, .showOriginal])
+    }
 }
