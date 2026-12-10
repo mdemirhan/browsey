@@ -71,22 +71,27 @@ public enum PermissionText {
     /// The mode as its code ("755"). The letters (rwxr-xr-x) say the same thing at three times the
     /// width, so views show the code and keep the letters for the tooltip.
     public static func mode(_ permissionMode: Int?) -> String {
-        split(permissionMode)?.octal ?? "Unavailable"
+        octal(permissionMode) ?? "Unavailable"
+    }
+
+    /// The octal code alone ("755"), without constructing the nine-character symbolic tooltip string.
+    public static func octal(_ permissionMode: Int?) -> String? {
+        guard let permissionMode, permissionMode >= 0 else { return nil }
+        let digits = String(permissionMode & 0o777, radix: 8)
+        return String(repeating: "0", count: max(0, 3 - digits.count)) + digits
     }
 
     /// Exposes the symbolic/octal split so views can choose whether they want one combined string or
     /// separate parts.
     public static func split(_ permissionMode: Int?) -> PermissionParts? {
-        guard let permissionMode, permissionMode >= 0 else { return nil }
+        guard let permissionMode, let octalText = octal(permissionMode) else { return nil }
         let normalized = permissionMode & 0o777
         let groups: [[Int]] = [[0o400, 0o200, 0o100], [0o040, 0o020, 0o010], [0o004, 0o002, 0o001]]
         let symbols = ["r", "w", "x"]
         let symbolic = groups.map { group in
             group.enumerated().map { index, bit in normalized & bit != 0 ? symbols[index] : "-" }.joined()
         }.joined()
-        let octal = String(normalized, radix: 8)
-        return PermissionParts(
-            symbolic: symbolic, octal: String(repeating: "0", count: max(0, 3 - octal.count)) + octal)
+        return PermissionParts(symbolic: symbolic, octal: octalText)
     }
 
     /// The owner's access, said to be the owner's ("Owner: Read & Write"): the person looking may not be the owner.

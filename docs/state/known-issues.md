@@ -120,7 +120,7 @@ not fixed yet.
 - **A read that never answers keeps a thread.**
   Listings, details, item lookups and the viewer's reads and saves of a file go to the disk out of Swift's shared pool (`BlockingWork`, `Listing/DirectoryService.swift`), so a disk that hangs for good no longer stops the app's other work.
   Each read it holds still keeps a thread, and only so many run at once (32 or more of those asked for now, 16 of those that may wait, the details and tags of rows), the rest waiting without one: that many reads held at once hold up the reads of their kind that come after them, other folders' too, until the disk gives up, but never an eject, a file operation or anything else the app runs on a dispatch queue.
-  A preview read for a row scrolled past while it waits its turn is passed over, never begun (`BlockingWork.runUnlessCancelled`); the details and tags of rows are not, as nothing stops their reads when rows go off screen.
+  A preview read for a row scrolled past while it waits its turn is passed over, never begun (`BlockingWork.runUnlessCancelled`). Disjoint viewport reads of rows' details and tags are cancelled the same way while still waiting their turn; disk calls already in progress, and reads also needed by the selection or another consumer, still finish.
 - **A tab added unread with the Info panel open asks for its item.**
   Merge All Windows and the tabs brought back at launch wait unread until they are shown;
   with the Info panel open, each still asks the disk for its folder's details as it is added.

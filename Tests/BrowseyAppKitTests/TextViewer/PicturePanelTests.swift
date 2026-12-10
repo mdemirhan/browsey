@@ -251,6 +251,16 @@ struct PicturePanelTests {
         #expect(pending.count == 3 && !pending[2].cancelled)
         notice.hide()
         #expect(notice.isHidden && pending[2].cancelled)
+
+        // Detaching from a window hides the notice and cancels its timer so reattaching never leaves it stuck visible.
+        let window = NSWindow(
+            contentRect: NSRect(x: 0, y: 0, width: 300, height: 200), styleMask: [.titled], backing: .buffered,
+            defer: false)
+        window.contentView?.addSubview(notice)
+        notice.show("Face 1 of 2")
+        #expect(!notice.isHidden && pending.count == 4 && !pending[3].cancelled)
+        notice.removeFromSuperview()
+        #expect(notice.isHidden && pending[3].cancelled)
     }
 }
 

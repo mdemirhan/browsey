@@ -380,6 +380,7 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
     private static let iconLimits = QuickLookLimits()
     /// Cached `(showsPicture, isImage)` per lowercased file extension for non-dynamic UTTypes, avoiding per-file
     /// `resolvingSymlinksInPath()` and `URL.resourceValues(.contentTypeKey)` syscalls on regular files.
+    private static let maxExtensionKinds = 512
     private static let extensionKinds = OSAllocatedUnfairLock(
         initialState: [String: (showsPicture: Bool, isImage: Bool)?]())
 
@@ -434,7 +435,7 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
     /// regular files and falling back to URL resource lookup for symlinks, extensionless files, or unknown extensions.
     static func probe(path: String, info: stat, isSymlink: Bool) -> ThumbnailFileProbe? {
         guard (info.st_mode & S_IFMT) != S_IFDIR else { return nil }
-        let url = DiskPath(path).fileURL()
+        let url = DiskPath(path).url(isDirectory: false)
         let inCloudOnly = info.st_flags & UInt32(SF_DATALESS) != 0
         let kind: (showsPicture: Bool, isImage: Bool)
         if !isSymlink, let cached = cachedPictureKind(forPath: path) {
@@ -456,7 +457,10 @@ public struct QuickLookThumbnailRenderer: PreprobedThumbnailRendering {
         } else {
             resolved = nil
         }
-        extensionKinds.withLock { $0[ext] = resolved }
+        extensionKinds.withLock {
+            if $0.count >= maxExtensionKinds { $0.removeAll(keepingCapacity: true) }
+            $0[ext] = resolved
+        }
         return resolved
     }
 

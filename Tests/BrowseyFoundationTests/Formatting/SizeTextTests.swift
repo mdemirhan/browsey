@@ -59,6 +59,10 @@ struct SizeTextTests {
     @Test func splitsPermissionModesIntoSymbolicAndOctalParts() {
         #expect(PermissionText.split(0o644) == PermissionParts(symbolic: "rw-r--r--", octal: "644"))
         #expect(PermissionText.split(nil) == nil)
+        #expect(PermissionText.octal(0o755) == "755")
+        #expect(PermissionText.octal(0o7) == "007")
+        #expect(PermissionText.octal(nil) == nil)
+        #expect(PermissionText.octal(-1) == nil)
     }
 
     @Test func describesTheOwnersAccess() {

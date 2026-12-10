@@ -96,8 +96,9 @@ enum ListCellText {
         case .category:
             return ListCellContent(text: FileCategory.of(kind: entry.kind, fileExtension: entry.fileExtension).title)
         case .permissions:
-            let full = permissions(entry: entry, metadata: metadata)
-            return includeTooltips ? full : ListCellContent(text: full.text)
+            if includeTooltips { return permissions(entry: entry, metadata: metadata) }
+            let mode = metadata.map(\.permissionMode) ?? entry.permissionMode
+            return ListCellContent(text: PermissionText.octal(mode) ?? "")
         case .modified:
             let value = modifiedAt(entry, metadata)
             return includeTooltips ? date(value, now: now) : ListCellContent(text: dateText(value, now: now))

@@ -472,8 +472,7 @@ final class PictureNoticeView: PictureHUD {
     override func viewWillMove(toWindow newWindow: NSWindow?) {
         super.viewWillMove(toWindow: newWindow)
         if window != nil, newWindow == nil {
-            timer?.cancel()
-            timer = nil
+            hide()
         }
     }
 
