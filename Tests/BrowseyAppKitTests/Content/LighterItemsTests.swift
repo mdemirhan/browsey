@@ -233,6 +233,29 @@ struct LighterItemsTests {
         IconPictures.forget()
     }
 
+    // Synchronous and off-thread icon rasterization carry the exact NSAppearance object rather than reducing it to
+    // ordinary Aqua or Dark Aqua or reconstructing from its name.
+    @Test func rasterizeSyncPreservesExactAppearance() throws {
+        IconPictures.forget()
+        defer { IconPictures.forget() }
+        let appearanceSensitive = NSImage(size: NSSize(width: 32, height: 32), flipped: false) { rect in
+            let name = NSAppearance.currentDrawing().name
+            let color: NSColor = name == .vibrantDark ? .systemRed : .systemBlue
+            color.setFill()
+            rect.fill()
+            return true
+        }
+        appearanceSensitive.cacheMode = .never
+        let dark = try #require(NSAppearance(named: .darkAqua))
+        let vibrantDark = try #require(NSAppearance(named: .vibrantDark))
+        let darkCG = try #require(IconPictures.rasterizeSync(appearanceSensitive, side: 32, appearance: dark))
+        let vibrantCG = try #require(IconPictures.rasterizeSync(appearanceSensitive, side: 32, appearance: vibrantDark))
+        let darkPixel = try #require(NSBitmapImageRep(cgImage: darkCG).colorAt(x: 16, y: 16))
+        let vibrantPixel = try #require(NSBitmapImageRep(cgImage: vibrantCG).colorAt(x: 16, y: 16))
+        #expect(darkPixel.blueComponent > darkPixel.redComponent)
+        #expect(vibrantPixel.redComponent > vibrantPixel.blueComponent)
+    }
+
     // Told macOS is short of memory, the drawings let go of their oldest half of bytes, or of every one when very short.
     @Test func memoryPressureLetsGoOfTheOldestHalfOrEveryDrawing() throws {
         let pressure = MemoryPressure()

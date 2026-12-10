@@ -239,7 +239,7 @@ final class IconPictureView: PassThroughView {
         cancelPendingDraw()
         pendingKey = wanted
         pendingCancel = IconPictures.request(
-            of: target, key: wanted, scale: scale, appearanceName: effectiveAppearance.name
+            of: target, key: wanted, scale: scale, appearance: effectiveAppearance
         ) { [weak self, weak target] drawn in
             guard let self, let target, !self.isHidden, self.pendingKey == wanted else { return }
             self.pendingKey = nil
@@ -263,6 +263,12 @@ final class IconPictureView: PassThroughView {
 /// Transfers an immutable cached `NSImage` to a per-image-serialized background rasterization lane.
 private struct UncheckedImageBox: @unchecked Sendable {
     let image: NSImage
+}
+
+/// Transfers an immutable `NSAppearance` to a background rasterization lane so composite and high-contrast
+/// appearances draw with the exact appearance object rather than reconstructing from a name.
+private struct UncheckedAppearanceBox: @unchecked Sendable {
+    let appearance: NSAppearance
 }
 
 /// Transfers a rasterized `CGImage` back to the main actor.
@@ -358,14 +364,14 @@ enum IconPictures {
 
     static func picture(of image: NSImage, key: Key, scale: CGFloat, appearance: NSAppearance) -> Drawn? {
         if let kept = cachedPicture(of: image, key: key) { return kept }
-        let appearanceName = appearance.bestMatch(from: [.aqua, .darkAqua]) ?? .aqua
         let box = UncheckedImageBox(image: image)
+        let appearanceBox = UncheckedAppearanceBox(appearance: appearance)
         let imageSize = image.size
         guard
             let picture = lane(for: ObjectIdentifier(image)).sync(execute: {
                 drawOffMainThread(
                     box, size: imageSize, width: key.width, height: key.height, scale: scale,
-                    appearanceName: appearanceName)
+                    appearance: appearanceBox)
             })
         else { return nil }
         let drawn = Drawn(key: key, picture: picture, image: image)
@@ -387,7 +393,7 @@ enum IconPictures {
     /// same `key`. Cancelling the returned closure detaches the caller and skips rasterization if no waiters remain
     /// before the lane starts the job.
     static func request(
-        of image: NSImage, key: Key, scale: CGFloat, appearanceName: NSAppearance.Name,
+        of image: NSImage, key: Key, scale: CGFloat, appearance: NSAppearance,
         completion: @escaping @MainActor (Drawn?) -> Void
     ) -> () -> Void {
         nextWaiterID += 1
@@ -399,13 +405,14 @@ enum IconPictures {
             let cancelled = OSAllocatedUnfairLock(initialState: false)
             pending[key] = PendingDraw(image: image, waiters: [waiterID: completion], cancelled: cancelled)
             let box = UncheckedImageBox(image: image)
+            let appearanceBox = UncheckedAppearanceBox(appearance: appearance)
             let imageSize = image.size
             let startGeneration = generation
             lane(for: ObjectIdentifier(image)).async {
                 guard !cancelled.withLock({ $0 }) else { return }
                 let picture = drawOffMainThread(
                     box, size: imageSize, width: key.width, height: key.height, scale: scale,
-                    appearanceName: appearanceName)
+                    appearance: appearanceBox)
                 let resultBox = UncheckedCGImageBox(image: picture)
                 DispatchQueue.main.async {
                     MainActor.assumeIsolated {
@@ -472,7 +479,7 @@ enum IconPictures {
 
     private nonisolated static func drawOffMainThread(
         _ box: UncheckedImageBox, size: NSSize, width: Int, height: Int, scale: CGFloat,
-        appearanceName: NSAppearance.Name
+        appearance: UncheckedAppearanceBox
     ) -> CGImage? {
         guard size.width > 0, size.height > 0,
             let space = CGColorSpace(name: CGColorSpace.displayP3),
@@ -484,16 +491,11 @@ enum IconPictures {
         let rect = fitted(size, in: points)
         context.scaleBy(x: scale, y: scale)
         context.interpolationQuality = .high
-        let render = {
+        appearance.appearance.performAsCurrentDrawingAppearance {
             NSGraphicsContext.saveGraphicsState()
             defer { NSGraphicsContext.restoreGraphicsState() }
             NSGraphicsContext.current = NSGraphicsContext(cgContext: context, flipped: false)
             box.image.draw(in: rect, from: .zero, operation: .sourceOver, fraction: 1)
-        }
-        if let appearance = NSAppearance(named: appearanceName) {
-            appearance.performAsCurrentDrawingAppearance(render)
-        } else {
-            render()
         }
         return context.makeImage()
     }

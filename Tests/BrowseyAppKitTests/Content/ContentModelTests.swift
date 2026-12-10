@@ -526,6 +526,33 @@ struct ContentModelTests {
         #expect(sidebar.tree.index(ofItem: targetID) == rowBefore + 2)
         sidebar.tree.outline.mouseUp(with: up)
         #expect(openedPaths == ["/Users/demo/Folder-06"])
+
+        // Control-clicking an unfocused sidebar while a deferred branch insertion above the clicked row is queued
+        // resolves the context menu for the clicked row before focus changes flush the insertion and shift rows.
+        window.makeFirstResponder(nil)
+        sidebar.recheckFocus()
+        sidebar.tree.scrollTop = 0
+        sidebar.view.layoutSubtreeIfNeeded()
+        let ctrlTargetID = TreeItemID.filesystem("/Users/demo/Folder-03")
+        let ctrlRowBefore = try #require(sidebar.tree.index(ofItem: ctrlTargetID))
+        let ctrlRect = sidebar.tree.outline.rect(ofRow: ctrlRowBefore)
+        let ctrlPoint = sidebar.tree.outline.convert(NSPoint(x: ctrlRect.midX, y: ctrlRect.midY), to: nil)
+        var menuPaths: [String] = []
+        sidebar.contextMenuProvider = { request in
+            menuPaths.append(request.item.path ?? "")
+            return nil
+        }
+        scrolling = true
+        branchChildren = ["Aa0", "Aa1", "AaFirst", "AaSecond"] + baseFolders
+        await sidebar.model.refreshBranches()
+        #expect(sidebar.tree.index(ofItem: ctrlTargetID) == ctrlRowBefore)
+        let ctrlDown = try #require(
+            NSEvent.mouseEvent(
+                with: .leftMouseDown, location: ctrlPoint, modifierFlags: [.control], timestamp: 0.1,
+                windowNumber: window.windowNumber, context: nil, eventNumber: 3, clickCount: 1, pressure: 1))
+        sidebar.tree.outline.mouseDown(with: ctrlDown)
+        #expect(menuPaths == ["/Users/demo/Folder-03"])
+        #expect(sidebar.tree.index(ofItem: ctrlTargetID) == ctrlRowBefore + 2)
     }
 
     // Details Kind cells show fixed system kinds and already-cached extension kinds on frame 0 without touching disk or

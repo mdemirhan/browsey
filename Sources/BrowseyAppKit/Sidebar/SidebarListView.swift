@@ -101,10 +101,15 @@ final class SidebarOutlineView: NSOutlineView, @MainActor NSViewContentSelection
         // insertion and shift rows under the pointer before the clicked item is anchored.
         let point = convert(event.locationInWindow, from: nil)
         let index = row(at: point)
-        // Control-click opens the context menu and changes nothing else.
+        // Control-click opens the context menu for the row under the pointer before focus changes can flush a deferred
+        // branch update and shift rows.
         if event.modifierFlags.contains(.control) {
+            let state: SidebarRowState? =
+                if index >= 0, case .item(let hit)? = list.row(at: index) { hit } else { nil }
             window?.makeFirstResponder(self)
-            rightMouseDown(with: event)
+            if let state, let menu = list.delegate?.sidebarList(list, menuFor: state, event: event) {
+                NSMenu.popUpContextMenu(menu, with: event, for: self)
+            }
             return
         }
         pressedItemID = nil

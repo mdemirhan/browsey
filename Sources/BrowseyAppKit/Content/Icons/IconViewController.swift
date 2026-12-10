@@ -220,15 +220,12 @@ class IconViewController: ItemGridPane {
         let maxInspectPerTick = 1200
         fitTask = Task { [weak self] in
             var scanned = 0
-            var queued = 0
-            while queued < limit, scanned < total, !Task.isCancelled, !cancelled.withLock({ $0 }) {
+            while scanned < limit, !Task.isCancelled, !cancelled.withLock({ $0 }) {
                 guard let self, self.entries.count == total else { return }
                 var slice: [String] = []
-                slice.reserveCapacity(min(batchSize, limit - queued))
+                slice.reserveCapacity(min(batchSize, limit - scanned))
                 var inspected = 0
-                while slice.count < batchSize, queued + slice.count < limit, scanned < total,
-                    inspected < maxInspectPerTick
-                {
+                while slice.count < batchSize, scanned < limit, inspected < maxInspectPerTick {
                     let index = (start + scanned) % total
                     scanned += 1
                     inspected += 1
@@ -238,10 +235,9 @@ class IconViewController: ItemGridPane {
                     }
                 }
                 if slice.isEmpty {
-                    await Task.yield()
+                    if scanned < limit { await Task.yield() }
                     continue
                 }
-                queued += slice.count
                 let toPrewarm = slice
                 guard
                     let prewarmed = await BlockingWork.runUnlessCancelled(
