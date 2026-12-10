@@ -3,8 +3,6 @@ docs/decisions.md	Nothing carries over from File Trail on a Mac
 site/build.ts	the app was called File Trail until 3.0
 site/build.ts	Number(major) < 3 ? "File Trail" : "Browsey"
 docs/plans/viewer-focus-and-scores.md	claude/imageio-features-file-trail-bac47d
-README.md	Browsey (formerly File Trail) is
-site/pages/index.html	Browsey (formerly File Trail) is
 CLAUDE.md	and on the app's old name, File Trail, anywhere but its history
 docs/decisions.md	Filetrail, Inc. holds the FILETRAIL trademark
 docs/behavior/app.md	It was called File Trail until 2.3.1
