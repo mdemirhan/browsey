@@ -322,6 +322,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         collection.reloadData()
         let size = gridLayout.collectionViewContentSize
         if collection.frame.size != size { collection.setFrameSize(size) }
+        let originBefore = scroll.contentView.bounds.origin
         suppressScrollNotifications = true
         if scrollToTop {
             scroll.contentView.scroll(to: .zero)
@@ -341,6 +342,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
             deferPlaceItemsInReveal = false
         }
         suppressScrollNotifications = false
+        if scroll.contentView.bounds.origin != originBefore { renameField?.hideError() }
         // Only what is on screen is made now: AppKit kept the larger area a scroll had prepared, and going back into a
         // folder after scrolling made 600 items where the screen showed 230. The clip view is already at its final
         // scroll offset so only one viewport of items is created.

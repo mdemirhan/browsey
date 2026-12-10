@@ -155,6 +155,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   A new icon size or column width keeps the item at the top left (Icons) or the column at the left (Compact List) in place.
   The selection's lead stays in view if it was in view just before the step;
   one out of view is left there.
+  A lead scrolled out of view also stays where it is through later layout changes (such as resizing the window or opening and closing the filter bar) and quiet list updates.
 
 ## A folder's own view
 

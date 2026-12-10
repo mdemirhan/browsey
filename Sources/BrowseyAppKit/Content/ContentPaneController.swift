@@ -184,7 +184,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Listed tag colors for the sparse subset of items whose listing carried a Finder label, so tag completion can
     /// diff visible tag colors without constructing the full `rowsByPath` dictionary for an entire large folder.
     private var listedTagColors: [DiskPath: [FinderTagColor]] = [:]
-    /// How many times `requestTags` triggered a pane refresh, and the paths of the last one, for a test.
     /// Called when a tag read discovers changed tags or colors and asks the pane to refresh those paths.
     var onTagRefresh: ((Set<DiskPath>) -> Void)?
     private(set) var entries: [DirectoryEntry] = []
