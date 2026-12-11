@@ -425,4 +425,107 @@ struct NativeWindowsGUITests {
         await app.closeAll()
     }
 
+    @Test func keepsTheOpenedTabSelectedWhenAnItemArrivesBeforeTheStartupWindowShows() async throws {
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
+        defer { folder.remove() }
+        let sub = folder.appending("Sub").path
+        let app = launch(folder.appending("app-state.json").path)
+        var selectedWhenFocused: [(focused: ObjectIdentifier, selected: ObjectIdentifier?, arranging: Bool)] = []
+        app.windows.onTabFocused = { tab in
+            selectedWhenFocused.append(
+                (
+                    ObjectIdentifier(tab),
+                    tab.group?.selected.map(ObjectIdentifier.init),
+                    tab.group?.isArranging == true,
+                ))
+        }
+        app.windows.openStartupWindows(folder: folder.path)
+        let first = try #require(app.frontTab)
+        let group = try #require(first.group)
+        #expect(!group.isMaterialized)
+
+        #expect(app.windows.openFromOtherApp(OpenRequest(path: sub, kind: .folder)))
+        try #require(group.tabs.count == 2)
+        let opened = try #require(group.tabs.last)
+        #expect(opened !== first)
+        #expect(group.selected === opened)
+
+        // Drive key callbacks at the exact point in `materialize` where the active window has been ordered front
+        // before `first` joins its native tab group: the test runner is inactive, so AppKit doesn't emit them itself.
+        var checkedDuringAssembly = false
+        group.onMaterializeOrderedFront = { [weak group, weak first, weak opened] in
+            guard let group, let first, let opened else { return }
+            checkedDuringAssembly = true
+            #expect(group.isMaterialized)
+            #expect(group.isArranging)
+            #expect(group.selected === opened)
+            group.tabBecameKey(opened)
+            group.tabBecameKey(first)
+            #expect(group.selected === opened)
+        }
+
+        #expect(await waitUntil { opened.window?.isVisible == true && opened.shownFolderPath == sub })
+        #expect(checkedDuringAssembly)
+        #expect(group.isMaterialized)
+        #expect(!group.isArranging)
+        #expect(group.selected === opened)
+        #expect(opened.window?.tabGroup?.selectedWindow === opened.window)
+        #expect(first.window?.tabGroup?.selectedWindow === opened.window)
+        // Only the active tab's focus callback ran during assembly, and it saw the active tab as selected.
+        let duringAssembly = selectedWhenFocused.filter(\.arranging)
+        #expect(!duringAssembly.isEmpty)
+        for entry in duringAssembly {
+            #expect(entry.focused == ObjectIdentifier(opened))
+            #expect(entry.selected == ObjectIdentifier(opened))
+        }
+        await app.closeAll()
+    }
+
+    @Test func selectsAnOpenedItemTabInTheNativeTabGroupIncludingFromMinimized() async throws {
+        let folder = try NativeApp.folders(prefix: "browsey-windows-gui")
+        defer { folder.remove() }
+        let sub = folder.appending("Sub").path
+        let app = launch(folder.appending("app-state.json").path)
+        app.windows.openStartupWindows(folder: folder.path)
+        let first = try #require(app.frontTab)
+        #expect(await waitUntil { first.window?.isVisible == true && first.loaded && !first.isNavigating })
+        let group = try #require(first.group)
+
+        #expect(app.windows.openFromOtherApp(OpenRequest(path: sub, kind: .folder)))
+        try #require(group.tabs.count == 2)
+        let opened = group.tabs[1]
+        #expect(opened !== first)
+        #expect(group.selected === opened)
+        #expect(first.window?.tabGroup?.selectedWindow === opened.window)
+        #expect(await waitUntil { opened.shownFolderPath == sub && !opened.isNavigating })
+
+        var deminiaturized = false
+        let observer = NotificationCenter.default.addObserver(
+            forName: NSWindow.didDeminiaturizeNotification, object: opened.window, queue: .main
+        ) { _ in
+            MainActor.assumeIsolated { deminiaturized = true }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        opened.window?.miniaturize(nil)
+        #expect(await waitUntil { group.isMinimized })
+        #expect(app.windows.openFromOtherApp(OpenRequest(path: folder.path, kind: .folder)))
+        try #require(group.tabs.count == 3)
+        let latest = group.tabs[2]
+        #expect(latest !== opened)
+        #expect(latest !== first)
+        #expect(
+            await waitUntil {
+                deminiaturized
+                    && group.tabs.allSatisfy { $0.window?.isMiniaturized == false }
+                    && latest.shownFolderPath == folder.path
+                    && !latest.isNavigating
+            })
+        #expect(group.selected === latest)
+        let nativeGroup = try #require(first.window?.tabGroup)
+        #expect(nativeGroup.windows.contains { $0 === latest.window })
+        #expect(nativeGroup.selectedWindow === latest.window)
+        await app.closeAll()
+    }
+
 }

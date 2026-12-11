@@ -68,7 +68,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
 
     /// The tab in front.
     var selected: MainWindowController? {
-        if isMaterialized, let native = tabs.first?.window?.tabGroup?.selectedWindow,
+        if isMaterialized, !isArranging, let native = tabs.first?.window?.tabGroup?.selectedWindow,
             let tab = tabs.first(where: { $0.window === native })
         {
             return tab
@@ -200,11 +200,16 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         host?.openRequestsWaiting(in: self)
     }
 
+    /// Called right after the active window is ordered front in `materialize`, before the other tabs join its native
+    /// group (test seam: checks `selected` and `tabBecameKey` while arranging, even when the test runner isn't active).
+    var onMaterializeOrderedFront: (() -> Void)?
+
     /// Puts the tabs into one native tab group and shows it, the first time. False when it was shown already.
     private func materialize(makeKey: Bool) -> Bool {
         guard !isMaterialized, !isDestroyed, let active = selected, let activeWindow = active.window else {
             return false
         }
+        lastSelected = active
         isMaterialized = true
         isArranging = true
         defer { isArranging = false }
@@ -213,6 +218,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         let zoomedAlready = pendingZoom && activeWindow.isZoomed
         for tab in tabs where !(zoomedAlready && tab === active) { tab.window?.setFrame(normalFrame, display: false) }
         if makeKey { activeWindow.makeKeyAndOrderFront(nil) } else { activeWindow.orderFront(nil) }
+        onMaterializeOrderedFront?()
         let index = tabs.firstIndex { $0 === active } ?? 0
         var anchor = activeWindow
         for tab in tabs[..<index].reversed() {
@@ -450,7 +456,10 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func select(_ tab: MainWindowController) {
         guard !refusesFront(tab) else { return }
         lastSelected = tab
-        if isMaterialized { tab.window?.makeKeyAndOrderFront(nil) }
+        if isMaterialized, let window = tab.window {
+            if tabs.count > 1 { window.tabGroup?.selectedWindow = window }
+            window.makeKeyAndOrderFront(nil)
+        }
         tabCameToFront(tab)
     }
 
@@ -642,6 +651,8 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     }
 
     func tabBecameKey(_ tab: MainWindowController) {
+        // Ignore transient key callbacks on sibling tabs while assembling or closing the tab group.
+        guard !isArranging || tab === lastSelected else { return }
         let changed = lastSelected !== tab
         lastSelected = tab
         tabCameToFront(tab)

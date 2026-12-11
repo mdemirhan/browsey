@@ -109,6 +109,8 @@ final class FakeWindow: ExplorerWindowLike {
     var normal = WindowBounds(x: 100, y: 80, width: 900, height: 600)
     /// How many times it was told items opened from another app are waiting for it.
     var openRequestsTold = 0
+    /// Called inside `openRequestsWaiting` so a test can observe window state when requests arrive.
+    var onOpenRequestsWaiting: (() -> Void)?
     var focused = 0
     /// What it says when Merge All Windows asks for its tabs; left out, the tabs it last saved.
     var answer: WindowTabsAnswer?
@@ -166,7 +168,10 @@ final class FakeWindow: ExplorerWindowLike {
         maximized = true
     }
 
-    func openRequestsWaiting() { openRequestsTold += 1 }
+    func openRequestsWaiting() {
+        openRequestsTold += 1
+        onOpenRequestsWaiting?()
+    }
 
     var mergeAnswer: WindowTabsAnswer { answer ?? WindowTabsAnswer(tabs: savedTabs(), busy: false) }
 }

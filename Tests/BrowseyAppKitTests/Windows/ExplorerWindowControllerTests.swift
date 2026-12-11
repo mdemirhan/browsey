@@ -262,8 +262,12 @@ import Testing
         let window = try #require(setup.windows.first)
         window.visible = true
         window.minimized = true
+        // Restored before requests are handed over so a new tab isn't attached to a minimized group.
+        var minimizedWhenRequestsArrived: Bool?
+        window.onOpenRequestsWaiting = { [weak window] in minimizedWhenRequestsArrived = window?.minimized }
         #expect(setup.controller.openFromOtherApp(image))
         #expect(setup.windows.count == 1)
+        #expect(minimizedWhenRequestsArrived == false)
         #expect(!window.minimized)
         #expect(window.focused == 1)
     }

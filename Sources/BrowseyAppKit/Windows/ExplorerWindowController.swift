@@ -306,8 +306,8 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
     public func openFromOtherApp(_ request: OpenRequest) -> Bool {
         if shuttingDown { return true }
         guard let entry = openWindows().first else { return false }
-        addOpenRequest(request, to: entry)
         if entry.window.isMinimized { entry.window.restore() }
+        addOpenRequest(request, to: entry)
         if entry.window.isVisible { entry.window.focus() }
         return true
     }
