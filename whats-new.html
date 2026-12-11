@@ -43,8 +43,34 @@
     <div class="page-body">
       <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li class="current"><a href="whats-new.html" aria-current="page">What's New</a><ul class="toc"><li><a href="#browsey-3">Browsey 3</a></li><li><a href="#file-trail-2">File Trail 2</a></li><li><a href="#file-trail-1">File Trail 1</a></li><li><a href="#before-1-0">Before 1.0</a></li></ul></li></ul></nav>
       <article class="prose">
-        <section class="series"><h2 id="browsey-3">Browsey 3</h2><div class="series-overview"><p>Browsey 3 is File Trail under a new name, and the start of its next chapter. 3.0 brought a guide to every part of the app on the web, the Viewer as a view of its own, and the tools for choosing the best of a shoot: ratings from other apps, Compare, focus checks and RAWs shown with their saved edits. 3.1 lets files go back and forth between Browsey and Finder by copy and paste, and shows HTML, SVG, CSV and JSON files in a Preview, as it does Markdown.</p>
-</div><section class="release"><h3 id="v3.1.1">Browsey 3.1.1 <span class="release-day">December 9, 2026</span></h3><p>This release makes every zoom in the Viewer go back to fit, shows what Live Text found, opens the right-click menu from the keyboard, and shows RAWs with their Capture One and Lightroom edits more faithfully.</p>
+        <section class="series"><h2 id="browsey-3">Browsey 3</h2><div class="series-overview"><p>Browsey 3 is File Trail under a new name, and the start of its next chapter. 3.0 brought a guide to every part of the app on the web, the Viewer as a view of its own, and the tools for choosing the best of a shoot: ratings from other apps, Compare, focus checks and RAWs shown with their saved edits. 3.1 lets files go back and forth between Browsey and Finder by copy and paste, and shows HTML, SVG, CSV and JSON files in a Preview, as it does Markdown. 3.2 lets Go To find files as well as folders, tags with all seven of Finder's colors on Finder's keys, and makes large folders scroll and filter more smoothly.</p>
+</div><section class="release"><h3 id="v3.2.0">Browsey 3.2.0 <span class="release-day">December 11, 2026</span></h3><p><em>New to Browsey? <a href="whats-new.html#v3.0.0">3.0's notes</a> show everything it does.</em></p>
+<p>This release lets Go To find files as well as folders, tags with all seven of Finder's colors on Finder's own keys, gives the Viewer quicker keys for faces and 50%, and makes large folders scroll and filter more smoothly.</p>
+<h4 id="v3.2.0-finding-and-moving-around">Finding and moving around</h4>
+<ul>
+<li><strong>Go To a file, not only a folder.</strong> File ▸ Go To, until now Go to Folder, takes the path of a file too: it opens the file's folder, scrolls to the file and selects it. Paths pasted from the Terminal work as they are, in quotes or with a backslash before each space, here and in Move To, Extract To and the path bar. Start with <code>./</code> to type a path from the folder you are in. <a href="finding-files.html#go-to">Go To →</a></li>
+<li><strong>Keys for commands you reach for often.</strong> File ▸ Reveal in Folder is now ⇧⌘R, to go from a search result or the file in the Viewer to its folder. Show Original is ⌥⌘R, and ⌃⌘↓ opens the selected folder in a new tab. Copy to Other Pane and Move to Other Pane now have ⌃⌥C and ⌃⌥M, so a laptop needs no Fn; F5 and F6 still work.</li>
+<li><strong>Long names shortened as Finder does.</strong> A name too long for its place now loses its middle, so you see how it starts and how it ends, in every view, the filmstrip and the menus.</li>
+</ul>
+<h4 id="v3.2.0-tags">Tags</h4>
+<ul>
+<li><strong>All seven of Finder's colors, on Finder's keys.</strong> ⌃1 to ⌃7 put Red, Orange, Yellow, Green, Blue, Purple and Gray on the selection, as in Finder, and ⌃0 takes every tag off. These were ⌥1 to ⌥5 and ⌥0; tag keys you set yourself in Settings → Shortcuts → Tags stay as you set them. <a href="photos.html#culling">Sort a shoot with tag keys →</a></li>
+</ul>
+<h4 id="v3.2.0-the-viewer">The Viewer</h4>
+<ul>
+<li><strong>Faces with one key.</strong> D zooms to the next face's eyes, or the next subject in a picture with no face, and ⇧D to the one before; ⇧Z still goes to the next, while ⌥⇧Z no longer goes back. A small notice at the bottom right says which face or subject it is, &quot;Face 2 of 3&quot;, in place of the dashed box drawn round a subject before.</li>
+<li><strong>50% with one key.</strong> ⌥Z zooms to 50%, and back to fit, as ⌃Z does for 100%. <a href="photos.html#check-a-shot-with-one-key">Check a shot →</a></li>
+</ul>
+<h4 id="v3.2.0-faster-in-large-folders">Faster in large folders</h4>
+<ul>
+<li><strong>Smoother scrolling and filtering.</strong> Folders of thousands of files scroll more smoothly in every view, their kinds and tags filling in as you go, and typing to filter them keeps up with every key. In the views that show previews, those of what is on screen come first, even after paging down quickly.</li>
+</ul>
+<h4 id="v3.2.0-fixes">Fixes</h4>
+<ul>
+<li><strong>Option keys on other keyboard layouts.</strong> On Dvorak and other layouts, a key such as ⌥Z now runs the command with that letter, not the one whose key sits in the same place on a US keyboard. Keys you set on such a layout in 3.1.1 keep working.</li>
+</ul>
+</section>
+<section class="release"><h3 id="v3.1.1">Browsey 3.1.1 <span class="release-day">December 9, 2026</span></h3><p>This release makes every zoom in the Viewer go back to fit, shows what Live Text found, opens the right-click menu from the keyboard, and shows RAWs with their Capture One and Lightroom edits more faithfully.</p>
 <ul>
 <li><strong>Every zoom goes back to fit.</strong> Zoom to 25%, 50%, 100% and 200% in the Viewer's ⋯ menu now take you back to fit when you choose them again, as Z does, for pictures, PDFs and documents alike. ⌃Z goes to 100% and back.</li>
 <li><strong>Zoom by your screen's own pixels.</strong> On a Retina display, Settings → Previews ▸ Use actual screen pixels for zoom makes 100% show each pixel of the photo on one pixel of the screen, as Capture One and Lightroom do, for judging sharpness. Left off, 100% matches Preview. <a href="photos.html#check-a-shot-with-one-key">Check a shot →</a></li>
