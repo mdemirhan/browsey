@@ -437,14 +437,17 @@ final class SavedViewsPane: NSView, NSTableViewDataSource, NSTableViewDelegate, 
         let alert = NSAlert()
         if selected.count == 1 {
             alert.messageText = "Remove \u{201C}\(selected[0].name)\u{201D}?"
+            let views = users.count == 1 ? "The window view" : "The window views"
             alert.informativeText =
-                "It is used by \(quoted(users.map(\.name))). "
-                + "\(users.count == 1 ? "Its" : "Their") tabs will open as new tabs."
+                "\(views) \(quoted(users.map(\.name))) \(users.count == 1 ? "uses" : "use") it. "
+                + "\(users.count == 1 ? "That window view\u{2019}s" : "Their") tabs will open as new tabs."
         } else {
             alert.messageText = "Remove \(FormatLocale.count(selected.count)) \(kind.words)?"
+            let views = users.count == 1 ? "the window view" : "the window views"
             alert.informativeText =
-                "\(quoted(used.map(\.name))) \(used.count == 1 ? "is" : "are") used by \(quoted(users.map(\.name))). "
-                + "\(users.count == 1 ? "Its" : "Their") tabs will open as new tabs."
+                "\(quoted(used.map(\.name))) \(used.count == 1 ? "is" : "are") used by "
+                + "\(views) \(quoted(users.map(\.name))). "
+                + "\(users.count == 1 ? "That window view\u{2019}s" : "Their") tabs will open as new tabs."
         }
         alert.addButton(withTitle: "Remove")
         alert.addButton(withTitle: "Cancel")

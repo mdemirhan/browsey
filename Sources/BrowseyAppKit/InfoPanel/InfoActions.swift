@@ -76,7 +76,7 @@ final class InfoActions {
             notice(
                 ActionNoticeText.openFailureTitle(app.name),
                 ActionNoticeText.openFailureMessage(
-                    count: paths.count, appName: app.name, detail: result.error ?? "\(app.name) didn’t answer."))
+                    paths: paths, appName: app.name, detail: result.error ?? "\(app.name) didn’t answer."))
         }
     }
 

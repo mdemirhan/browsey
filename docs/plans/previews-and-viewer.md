@@ -113,7 +113,7 @@ The same keys for every file: a tool that doesn't apply is dimmed in the ⋯ men
 - **Setting: RAW files show Embedded, then RAW (default), Embedded only, or RAW only.**
 - **The two files on either side are made ahead**, both kinds, so ← and → never wait; a step cancels what is being made for a file left behind.
 - **Zoom renders the RAW at 100%** for the part shown, rather than enlarging the embedded JPEG.
-- A camera macOS doesn't know: its embedded JPEG is read from the file's own structure where ImageIO refuses it; the RAW badge says "Not supported by macOS". LibRaw waits.
+- A camera macOS doesn't know: its embedded JPEG is read from the file's own structure where ImageIO refuses it; the RAW badge says "Embedded JPEG · RAW unsupported". LibRaw waits.
 
 ### Tools
 

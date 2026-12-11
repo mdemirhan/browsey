@@ -295,10 +295,10 @@ extension ExplorerWindowlessTests {
             var alert = try #require(ask("q-1", .destinationCreated))
             #expect(
                 alert.titleLabel.stringValue
-                    == "\u{201C}report.txt\u{201D} appeared in \u{201C}Folder\u{201D} while pasting")
+                    == "\u{201C}report.txt\u{201D} appeared in \u{201C}Folder\u{201D} during the paste")
             #expect(
                 alert.messageLabel?.stringValue
-                    == "Another app created it after this started. Choose what to do with your item.")
+                    == "Another app created it after the paste started. Choose what to do with your item.")
             #expect(alert.buttons.map(\.title) == ["Replace", "Skip", "Keep Both"])
             #expect(alert.buttons[0].isDestructive)
             #expect(alert.defaultButton?.title == "Keep Both")
@@ -307,7 +307,7 @@ extension ExplorerWindowlessTests {
             let accessory = try #require(ui.runtimeConflicts.accessory)
             #expect(accessory.cards.map(\.label.stringValue) == ["In \u{201C}Folder\u{201D} now", "Being pasted"])
             #expect(accessory.cards.map(\.facts.stringValue) == ["1.5 KB", "1.5 KB"])
-            #expect(accessory.checkboxLabel.stringValue == "Do the same for similar changes while pasting")
+            #expect(accessory.checkboxLabel.stringValue == "Do the same for similar changes during the paste")
             #expect(window.tab.folderChangesHeld)
             #expect(CopyPasteDialogs.isOpen(in: window.tab.window))
             #expect(window.tab.dragDrop.isBlocked)
@@ -344,7 +344,7 @@ extension ExplorerWindowlessTests {
             #expect(alert.defaultButton?.title == "Skip")
             #expect(
                 ui.runtimeConflicts.accessory?.checkboxLabel.stringValue
-                    == "Do the same for other items that can\u{2019}t be moved to the Trash while pasting")
+                    == "Do the same for other items that can\u{2019}t be moved to the Trash during the paste")
             // The operation goes on: the question goes.
             ui.handle(.progress(WriteOperationEvent(operationId: "copy-op-1", action: .paste, status: .running)))
             #expect(alert.window == nil)

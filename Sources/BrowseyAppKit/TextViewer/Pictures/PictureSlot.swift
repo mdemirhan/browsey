@@ -19,15 +19,17 @@ enum PictureBadge: Equatable {
         case .raw(.nothing): "RAW"
         case .raw(.edits(let app)): "RAW · Edits (\(app.shortName))"
         case .raw(.auto): "RAW · Auto"
-        case .unsupported: "Not supported by macOS"
+        case .unsupported: "Embedded JPEG · RAW unsupported"
         }
     }
 
-    /// What the badge's tooltip says: whose edits are applied, or that Core Image adjusted it; nil for the rest.
+    /// What the badge's tooltip says: whose edits are applied, that Core Image adjusted it, or why the embedded JPEG
+    /// shows; nil for the rest.
     var tooltip: String? {
         switch self {
         case .raw(.edits(let app)): "Rendered with the edits saved in \(app.name)"
         case .raw(.auto): "Rendered with Auto-Adjust"
+        case .unsupported: "macOS can’t render this camera’s RAW files, so the JPEG inside the file shows."
         default: nil
         }
     }

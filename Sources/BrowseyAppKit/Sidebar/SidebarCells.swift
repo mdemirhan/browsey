@@ -362,7 +362,8 @@ final class SidebarItemCell: NSTableCellView {
         if item.folded, item.trail != nil {
             chevron.toolTip = "Unfold: bring back the folders that were open here"
             chevron.setAccessibilityLabel("Unfold Folder")
-            box.toolTip = "\(item.path ?? item.label)\nFolded: unfold it to bring back the folders that were open in it"
+            box.toolTip =
+                "\(item.path ?? item.label)\nFolded. Unfold this folder to bring back the folders that were open in it."
         }
         // What a click on a "N more" does, for assistive apps.
         box.setAccessibilityCustomActions(

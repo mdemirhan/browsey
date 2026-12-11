@@ -337,7 +337,8 @@ struct UndoExecutionTests {
             #expect(said.map(\.mode) == [nil, .copy, .copy])
             #expect(
                 said.dropFirst().map(\.error) == [
-                    "Not made: \u{201C}IMG_1.JPG\u{201D} didn\u{2019}t go.", "Not made: nothing went in.",
+                    "This copy wasn\u{2019}t made, because \u{201C}IMG_1.JPG\u{201D} wasn\u{2019}t moved.",
+                    "This copy wasn\u{2019}t made, because nothing was moved into the folder.",
                 ])
             #expect(t.snapshot() == before)
             await t.shutDown()
@@ -860,7 +861,9 @@ struct UndoExecutionTests {
                             picturePaths: ["\(root)/IMG_2.ARW"]),
                     ]))
             #expect(items(renamed).map(\.status) == [.failed, .completed, .skipped, .completed])
-            #expect(items(renamed)[2].error == "Not made: \u{201C}IMG_1.ARW\u{201D} wasn\u{2019}t renamed.")
+            #expect(
+                items(renamed)[2].error
+                    == "This copy wasn\u{2019}t made, because \u{201C}IMG_1.ARW\u{201D} wasn\u{2019}t renamed.")
             #expect(!UndoDisk.exists("\(root)/Trip.xmp") && UndoDisk.exists("\(root)/IMG_1.ARW"))
             #expect(UndoDisk.exists("\(root)/Walk.xmp") && UndoDisk.exists("\(root)/Walk.ARW"))
             #expect(try await t.undo().status == .completed)

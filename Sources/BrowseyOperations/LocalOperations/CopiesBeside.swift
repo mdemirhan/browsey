@@ -116,11 +116,15 @@ extension LocalOperations {
             let names = pictures.map { "\u{201C}\(NodePath.basename($0))\u{201D}" }.joined(separator: ", ")
             switch self {
             case .rename:
-                if pictures.isEmpty { return "Not made: nothing was renamed." }
-                return "Not made: \(names) \(pictures.count == 1 ? "wasn\u{2019}t" : "weren\u{2019}t") renamed."
+                if pictures.isEmpty { return "This copy wasn\u{2019}t made, because nothing was renamed." }
+                return
+                    "This copy wasn\u{2019}t made, because \(names) \(pictures.count == 1 ? "wasn\u{2019}t" : "weren\u{2019}t") renamed."
             case .move:
-                if pictures.isEmpty { return "Not made: nothing went in." }
-                return "Not made: \(names) didn\u{2019}t go."
+                if pictures.isEmpty {
+                    return "This copy wasn\u{2019}t made, because nothing was moved into the folder."
+                }
+                return
+                    "This copy wasn\u{2019}t made, because \(names) \(pictures.count == 1 ? "wasn\u{2019}t" : "weren\u{2019}t") moved."
             }
         }
     }

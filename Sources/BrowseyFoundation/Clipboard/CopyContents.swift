@@ -178,7 +178,7 @@ public enum CopyContents {
 
     public static let notAnImageMessage = "It couldn\u{2019}t be opened as an image."
     public static let unknownEncodingMessage =
-        "Its text isn\u{2019}t UTF-8 or UTF-16, the only kinds that can be copied."
+        "The file\u{2019}s text isn\u{2019}t UTF-8 or UTF-16. Only text in those can be copied."
     public static func unreadableMessage(_ name: String, _ reason: String) -> String {
         "Browsey couldn\u{2019}t read \u{201C}\(name)\u{201D}. \(reason)"
     }

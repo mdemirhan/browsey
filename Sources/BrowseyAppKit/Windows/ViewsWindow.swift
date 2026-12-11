@@ -387,7 +387,7 @@ final class ViewsWindowController: NSWindowController, NSWindowDelegate, NSOutli
         alert.informativeText =
             (count == 1
                 ? "This folder will use the window\u{2019}s view again."
-                : "These folders will look as the window shows any folder.") + " This can\u{2019}t be undone."
+                : "These folders will use the window\u{2019}s view again.") + " This can\u{2019}t be undone."
         alert.addButton(withTitle: count == 1 ? "Remove" : "Remove All")
         alert.addButton(withTitle: "Cancel")
         alert.buttons.first?.hasDestructiveAction = true

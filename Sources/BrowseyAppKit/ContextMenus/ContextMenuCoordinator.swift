@@ -805,7 +805,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         notices.show(
             title: ActionNoticeText.openFailureTitle(name),
             message: ActionNoticeText.openFailureMessage(
-                count: paths.count, appName: name, detail: result.error ?? "\(name) didn’t answer."),
+                paths: paths, appName: name, detail: result.error ?? "\(name) didn’t answer."),
             in: tab.window)
     }
 
@@ -835,7 +835,7 @@ final class ContextMenuCoordinator: ContextMenuResponder {
         guard !result.ok else { return }
         notices.show(
             title: ActionNoticeText.finderFailureTitle,
-            message: ActionNoticeText.finderFailureMessage(count: paths.count, detail: result.error),
+            message: ActionNoticeText.finderFailureMessage(paths: paths, detail: result.error),
             in: tab.window)
     }
 

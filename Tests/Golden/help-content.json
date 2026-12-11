@@ -189,7 +189,7 @@
             "shortcut": "Space",
             "description": "Show the selected file in the Viewer, over a strip of the folder"
           },
-          {"group": "reading", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
+          {"group": "reading", "shortcut": "Cmd+S", "description": "Save the edits to the file the Viewer shows in this pane"},
           {
             "group": "reading",
             "shortcut": "Right",
@@ -208,12 +208,12 @@
           {
             "group": "photos",
             "shortcut": "Ctrl+Z",
-            "description": "Show the picture, PDF or document in the viewer at 100%, or fit it again"
+            "description": "Show the picture, PDF or document in the Viewer at 100%, or fit it again"
           },
           {
             "group": "photos",
             "shortcut": "Option+Z",
-            "description": "Show the picture, PDF or document in the viewer at 50%, or fit it again"
+            "description": "Show the picture, PDF or document in the Viewer at 50%, or fit it again"
           },
           {
             "group": "photos",
@@ -233,12 +233,12 @@
           {
             "group": "photos",
             "shortcut": "J",
-            "description": "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"
+            "description": "Show a RAW’s embedded JPEG or the RAW rendered, in the Viewer"
           },
           {
             "group": "photos",
             "shortcut": "H",
-            "description": "Show or hide the histogram over the picture in the viewer"
+            "description": "Show or hide the histogram over the picture in the Viewer"
           },
           {
             "group": "photos",
@@ -255,7 +255,7 @@
           {
             "group": "photos",
             "shortcut": "I",
-            "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+            "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
           },
           {
             "group": "photos",
@@ -270,17 +270,17 @@
           {
             "group": "photos",
             "shortcut": "C",
-            "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+            "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
           },
           {
             "group": "photos",
             "shortcut": "S",
-            "description": "Make Compare’s candidate the select, and the picture after it the candidate"
+            "description": "In Compare, make the Candidate the Select and bring in the next picture"
           },
           {
             "group": "photos",
             "shortcut": "Shift+S",
-            "description": "Swap Compare’s select and candidate, left and right"
+            "description": "Swap the Select and the Candidate in Compare, left for right"
           },
           {
             "group": "photos",
@@ -300,17 +300,17 @@
           {
             "group": "photos",
             "shortcut": "F",
-            "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+            "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
           },
           {
             "group": "photos",
             "shortcut": "R",
-            "description": "Turn the picture in the viewer a quarter right, on screen only"
+            "description": "Turn the picture in the Viewer a quarter right, on screen only"
           },
           {
             "group": "photos",
             "shortcut": "Shift+R",
-            "description": "Turn the picture in the viewer a quarter left, on screen only"
+            "description": "Turn the picture in the Viewer a quarter left, on screen only"
           },
           {
             "group": "renaming",
@@ -372,7 +372,7 @@
           {
             "group": "files",
             "shortcut": "Cmd+A",
-            "description": "Select everything in the list; in the Viewer, what is in front"
+            "description": "Select everything in the list, or everything in the file the Viewer shows"
           },
           {"group": "files", "shortcut": "Cmd+Option+A", "description": "Select nothing in the list"},
           {"group": "files", "shortcut": "Cmd+Option+C", "description": "Copy the selected items’ paths as text"},
@@ -456,7 +456,7 @@
           },
           {"group": "views", "shortcut": "Cmd+2", "description": "View as a list, with columns"},
           {"group": "views", "shortcut": "Cmd+3", "description": "View as a compact list of names"},
-          {"group": "views", "shortcut": "Cmd+4", "description": "View as large previews in square places of one size"},
+          {"group": "views", "shortcut": "Cmd+4", "description": "View as large previews in squares of one size"},
           {
             "group": "views",
             "shortcut": "Cmd+5",
@@ -495,7 +495,7 @@
           {
             "group": "views",
             "shortcut": "Cmd+J",
-            "description": "Choose what the folder’s view keeps, and its folders inside"
+            "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
           },
           {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"},
           {"group": "navigation", "shortcut": "Cmd+M", "description": "Minimize the window into the Dock"},
@@ -990,7 +990,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -1006,12 +1006,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -1353,7 +1353,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -1471,7 +1471,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -1695,7 +1695,7 @@
             "shortcut": "Space",
             "description": "Show the selected file in the Viewer, over a strip of the folder"
           },
-          {"group": "reading", "shortcut": "Cmd+S", "description": "Save the file the viewer shows, in its pane"},
+          {"group": "reading", "shortcut": "Cmd+S", "description": "Save the edits to the file the Viewer shows in this pane"},
           {
             "group": "reading",
             "shortcut": "Right",
@@ -1714,12 +1714,12 @@
           {
             "group": "photos",
             "shortcut": "Ctrl+Z",
-            "description": "Show the picture, PDF or document in the viewer at 100%, or fit it again"
+            "description": "Show the picture, PDF or document in the Viewer at 100%, or fit it again"
           },
           {
             "group": "photos",
             "shortcut": "Option+Z",
-            "description": "Show the picture, PDF or document in the viewer at 50%, or fit it again"
+            "description": "Show the picture, PDF or document in the Viewer at 50%, or fit it again"
           },
           {
             "group": "photos",
@@ -1739,12 +1739,12 @@
           {
             "group": "photos",
             "shortcut": "J",
-            "description": "Show a RAW’s embedded JPEG or the RAW rendered, in the viewer"
+            "description": "Show a RAW’s embedded JPEG or the RAW rendered, in the Viewer"
           },
           {
             "group": "photos",
             "shortcut": "H",
-            "description": "Show or hide the histogram over the picture in the viewer"
+            "description": "Show or hide the histogram over the picture in the Viewer"
           },
           {
             "group": "photos",
@@ -1761,7 +1761,7 @@
           {
             "group": "photos",
             "shortcut": "I",
-            "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+            "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
           },
           {
             "group": "photos",
@@ -1776,17 +1776,17 @@
           {
             "group": "photos",
             "shortcut": "C",
-            "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+            "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
           },
           {
             "group": "photos",
             "shortcut": "S",
-            "description": "Make Compare’s candidate the select, and the picture after it the candidate"
+            "description": "In Compare, make the Candidate the Select and bring in the next picture"
           },
           {
             "group": "photos",
             "shortcut": "Shift+S",
-            "description": "Swap Compare’s select and candidate, left and right"
+            "description": "Swap the Select and the Candidate in Compare, left for right"
           },
           {
             "group": "photos",
@@ -1806,17 +1806,17 @@
           {
             "group": "photos",
             "shortcut": "F",
-            "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+            "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
           },
           {
             "group": "photos",
             "shortcut": "R",
-            "description": "Turn the picture in the viewer a quarter right, on screen only"
+            "description": "Turn the picture in the Viewer a quarter right, on screen only"
           },
           {
             "group": "photos",
             "shortcut": "Shift+R",
-            "description": "Turn the picture in the viewer a quarter left, on screen only"
+            "description": "Turn the picture in the Viewer a quarter left, on screen only"
           },
           {
             "group": "renaming",
@@ -1877,7 +1877,7 @@
           {
             "group": "files",
             "shortcut": "Cmd+A",
-            "description": "Select everything in the list; in the Viewer, what is in front"
+            "description": "Select everything in the list, or everything in the file the Viewer shows"
           },
           {"group": "files", "shortcut": "Cmd+Option+A", "description": "Select nothing in the list"},
           {"group": "files", "shortcut": "Cmd+Option+C", "description": "Copy the selected items’ paths as text"},
@@ -1956,7 +1956,7 @@
           },
           {"group": "views", "shortcut": "Cmd+2", "description": "View as a list, with columns"},
           {"group": "views", "shortcut": "Cmd+3", "description": "View as a compact list of names"},
-          {"group": "views", "shortcut": "Cmd+4", "description": "View as large previews in square places of one size"},
+          {"group": "views", "shortcut": "Cmd+4", "description": "View as large previews in squares of one size"},
           {
             "group": "views",
             "shortcut": "Cmd+5",
@@ -1995,7 +1995,7 @@
           {
             "group": "views",
             "shortcut": "Cmd+J",
-            "description": "Choose what the folder’s view keeps, and its folders inside"
+            "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
           },
           {"group": "navigation", "shortcut": "Ctrl+Cmd+F", "description": "Enter or leave full screen"},
           {"group": "navigation", "shortcut": "Cmd+M", "description": "Minimize the window into the Dock"},
@@ -2477,7 +2477,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -2493,12 +2493,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -2835,7 +2835,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -2943,7 +2943,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -3052,7 +3052,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -3526,7 +3526,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -3542,12 +3542,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -3879,7 +3879,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -3997,7 +3997,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -4592,7 +4592,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -4608,12 +4608,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -4950,7 +4950,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -5068,7 +5068,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -5176,7 +5176,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -5650,7 +5650,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -5666,12 +5666,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -6012,7 +6012,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -6124,7 +6124,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -6451,7 +6451,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -6777,7 +6777,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -6793,12 +6793,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -7048,7 +7048,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -7117,7 +7117,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -7710,7 +7710,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -7726,12 +7726,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -8058,7 +8058,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -8166,7 +8166,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -8291,7 +8291,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -8774,7 +8774,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -8790,12 +8790,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -9127,7 +9127,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -9249,7 +9249,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -9407,7 +9407,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -9875,7 +9875,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -9891,12 +9891,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -10223,7 +10223,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -10325,7 +10325,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -10446,7 +10446,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -10923,7 +10923,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -10939,12 +10939,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -11281,7 +11281,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -11399,7 +11399,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -11544,7 +11544,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -12036,7 +12036,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -12052,12 +12052,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -12375,7 +12375,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -12473,7 +12473,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -13099,7 +13099,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -13115,12 +13115,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -13451,7 +13451,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -13570,7 +13570,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -13695,7 +13695,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -14179,7 +14179,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -14195,12 +14195,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -14527,7 +14527,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -14645,7 +14645,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -14791,7 +14791,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -15256,7 +15256,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -15272,12 +15272,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -15613,7 +15613,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -15741,7 +15741,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -16304,7 +16304,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -16320,12 +16320,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -16666,7 +16666,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -16784,7 +16784,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",
@@ -16956,7 +16956,7 @@
               {
                 "group": "photos",
                 "shortcut": "Shift+R",
-                "description": "Turn the picture in the viewer a quarter left, on screen only"
+                "description": "Turn the picture in the Viewer a quarter left, on screen only"
               },
               {
                 "group": "renaming",
@@ -17477,7 +17477,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+J",
-                  "description": "Choose what the folder’s view keeps, and its folders inside"
+                  "description": "Choose what this folder’s view keeps, and whether folders inside it use it too"
                 }
               ],
               "topic": "views",
@@ -17493,12 +17493,12 @@
                 {
                   "group": "photos",
                   "shortcut": "C",
-                  "description": "Compare the picture shown with the folder’s others, side by side in the viewer"
+                  "description": "Compare the picture shown with the folder’s others, side by side in the Viewer"
                 },
                 {
                   "group": "photos",
                   "shortcut": "F",
-                  "description": "Show or hide the folder’s files in a strip under the file shown in the viewer"
+                  "description": "Show or hide the folder’s files in a strip under the file shown in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -17828,7 +17828,7 @@
                 {
                   "group": "photos",
                   "shortcut": "I",
-                  "description": "Show or hide the camera, lens, exposure and time over the picture in the viewer"
+                  "description": "Show or hide the camera, lens, exposure and time over the picture in the Viewer"
                 }
               ],
               "topic": "photos",
@@ -17951,7 +17951,7 @@
                 {
                   "group": "views",
                   "shortcut": "Cmd+4",
-                  "description": "View as large previews in square places of one size"
+                  "description": "View as large previews in squares of one size"
                 },
                 {
                   "group": "views",

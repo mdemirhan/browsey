@@ -366,7 +366,9 @@ struct CopiesBesideTests {
 
             #expect(kept.step == nil)
             #expect(kept.item.status == .skipped)
-            #expect(kept.item.error == "Not made: \u{201C}IMG_1.JPG\u{201D} wasn\u{2019}t renamed.")
+            #expect(
+                kept.item.error
+                    == "This copy wasn\u{2019}t made, because \u{201C}IMG_1.JPG\u{201D} wasn\u{2019}t renamed.")
             #expect(!Files.exists(destination))
             #expect(Files.read(source) == Array("sidecar".utf8))
         }

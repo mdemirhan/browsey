@@ -397,19 +397,16 @@ extension MainWindowController {
         let name = NodePath.basename(item)
         if let pictures = pane.content.sidecars.picturesOf[DiskPath(item)], !pictures.isEmpty {
             notifications?.toasts.push(
-                .info, title: "\u{201C}\(name)\u{201D} Is Shown With Its Picture",
-                message: "\u{201C}\(name)\u{201D} is folded with its picture. View \u{25B8} Sidecar Files shows it."
-            )
+                .info, title: "Folded into its picture",
+                message: "View \u{25B8} Sidecar Files \u{25B8} Show as Files")
         } else if !pane.includeHidden, await isHiddenItem(item) {
             guard activePane === pane else { return }
             notifications?.toasts.push(
-                .info, title: "\u{201C}\(name)\u{201D} Is Hidden",
-                message: "\u{201C}\(name)\u{201D} is hidden. View \u{25B8} Hidden Files shows it.")
+                .info, title: "\u{201C}\(name)\u{201D} is hidden", message: hiddenFilesHint)
         } else {
             guard activePane === pane else { return }
             notifications?.toasts.push(
-                .info, title: "\u{201C}\(name)\u{201D} Isn\u{2019}t Shown",
-                message: "\u{201C}\(name)\u{201D} could not be found in this folder.")
+                .info, title: "\u{201C}\(name)\u{201D} isn\u{2019}t in this folder")
         }
         pane.content.focusList()
     }

@@ -81,11 +81,11 @@ public enum FolderTreeOption: String, CaseIterable, Sendable, Hashable {
     public var summary: String {
         switch self {
         case .foldsLeftFolders:
-            "Open folders you haven’t used for two moves fold into one row, with a shortcut to where you last "
-                + "were. Click to bring them back."
+            "An open folder folds into one row once you’ve opened two other folders. The row has a shortcut to "
+                + "where you last were. Click the row to bring them back."
         case .shortensLongFolders:
             "In a folder with many subfolders that you’re passing through, only the ones near your path show. "
-                + "The rest are behind a row such as “12 more”; click it to show them."
+                + "The rest are behind a row such as “12 more”. Click that row to show them."
         case .pinsParents:
             "As you scroll, the folders above the top rows stay in view, so you know which branch you’re in."
         case .showsBackButton:

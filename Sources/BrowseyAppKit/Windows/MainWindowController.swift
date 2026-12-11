@@ -1159,7 +1159,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 self?.showNotice(
                     title: ActionNoticeText.openFailureTitle(editor.appName),
                     message: ActionNoticeText.openFailureMessage(
-                        count: paths.count, appName: editor.appName,
+                        paths: paths, appName: editor.appName,
                         detail: result.error ?? "\(editor.appName) didn’t answer."))
             }
         case .steps(let steps):
@@ -1868,6 +1868,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The keys of the size commands, which the status bar's slider names.
     var sizeShortcuts: ShortcutDisplay {
         ShortcutDisplay(shortcuts: ShortcutCommands.resolve(preferences.shortcutOverrides))
+    }
+
+    /// A notification's hint for an item hidden while hidden files are off: Hidden Files' key and what it does, or
+    /// the menu item where it has no key.
+    var hiddenFilesHint: String {
+        sizeShortcuts.label(.toggleHiddenFiles).map { "\($0) shows hidden files" } ?? "View \u{25B8} Hidden Files"
     }
 
     func refreshColumns() {

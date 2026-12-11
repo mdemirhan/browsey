@@ -200,8 +200,7 @@ public enum WriteEndNotices {
         }
         if write.status == .partial, isExpectedPlannedSkip(write) {
             return WriteEndToast(
-                kind: .info, title: plannedSkipTitle(write.action, completed: write.completedItemCount),
-                message: plannedSkipMessage(write))
+                kind: .info, title: plannedSkipTitle(write), message: plannedSkipMessage(write))
         }
         return nil
     }
@@ -233,33 +232,39 @@ public enum WriteEndNotices {
         return count <= 1 ? name : "\(name) and \(FormatLocale.count(count - 1)) more"
     }
 
-    static func plannedSkipTitle(_ action: WriteOperationAction, completed: Int) -> String {
-        let some = completed > 0
-        switch action {
-        case .moveTo: return some ? "Move finished with skipped items" : "Nothing moved"
-        case .duplicate: return some ? "Duplicate finished with skipped items" : "Nothing duplicated"
-        case .copyTo: return some ? "Copy finished with skipped items" : "Nothing copied"
-        default: return some ? "Paste finished with skipped items" : "Nothing pasted"
+    /// What was skipped, which is what the notice is about, as its title: the line under it can be cut short. With
+    /// nothing done, the title says so and the line says what was skipped.
+    static func plannedSkipTitle(_ write: WriteEndSummary) -> String {
+        if write.completedItemCount > 0, let skipped = skippedSentence(write) { return skipped }
+        switch write.action {
+        case .moveTo: return "Nothing moved"
+        case .duplicate: return "Nothing duplicated"
+        case .copyTo: return "Nothing copied"
+        default: return "Nothing pasted"
         }
     }
 
+    /// What was done, under the title; with nothing done, what was skipped.
     static func plannedSkipMessage(_ write: WriteEndSummary) -> String? {
-        var sentences: [String] = []
         if let moved = write.movedItemCount, moved > 0, moved < write.completedItemCount {
             // A paste of both says what it did of each.
             let copied = write.completedItemCount - moved
-            sentences.append("Moved \(ReviewCount.format(moved)), copied \(ReviewCount.format(copied)).")
-        } else if write.completedItemCount > 0 {
+            return "Moved \(ReviewCount.format(moved)), copied \(ReviewCount.format(copied))."
+        }
+        if write.completedItemCount > 0 {
             let verb =
                 write.action == .duplicate
                 ? "Duplicated"
                 : write.action == .moveTo || write.movedItemCount == write.completedItemCount ? "Moved" : "Copied"
-            sentences.append("\(verb) \(ReviewCount.pluralize(write.completedItemCount, "item")).")
+            return "\(verb) \(ReviewCount.pluralize(write.completedItemCount, "item"))."
         }
-        if write.skippedItemCount > 0 {
-            let exists = write.skippedItemCount == 1 ? "exists" : "exist"
-            sentences.append("Skipped \(ReviewCount.pluralize(write.skippedItemCount, "item")) that already \(exists).")
-        }
-        return sentences.isEmpty ? nil : sentences.joined(separator: " ")
+        return skippedSentence(write).map { $0 + "." }
+    }
+
+    /// "Skipped 2 items that already exist", or nil with none skipped.
+    private static func skippedSentence(_ write: WriteEndSummary) -> String? {
+        guard write.skippedItemCount > 0 else { return nil }
+        let exists = write.skippedItemCount == 1 ? "exists" : "exist"
+        return "Skipped \(ReviewCount.pluralize(write.skippedItemCount, "item")) that already \(exists)"
     }
 }

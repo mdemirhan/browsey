@@ -124,7 +124,8 @@ extension ExplorerWindowlessTests {
             #expect(PictureLoader.shared.versions(of: d)?.embedded == nil)
         }
 
-        // A RAW macOS can't render shows its embedded JPEG, the badge saying "Not supported by macOS"; J is dimmed.
+        // A RAW macOS can't render shows its embedded JPEG, the badge saying "Embedded JPEG · RAW unsupported"; J is
+        // dimmed.
         @Test func aRawMacOSCantRenderShowsItsEmbeddedJPEG() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -139,7 +140,7 @@ extension ExplorerWindowlessTests {
             #expect(isRed(shownColor(slot)))
             #expect(
                 identified("textViewer.badge", in: viewer.view).first.map { ($0 as? NSTextField)?.stringValue }
-                    == "Not supported by macOS")
+                    == "Embedded JPEG · RAW unsupported")
             #expect(!viewer.pictureCommandApplies(.viewerRawPreview))
         }
 

@@ -258,10 +258,10 @@ extension ClipboardTexts {
         mode == .cut ? "Copy Instead of Moving" : "Move Instead of Copying"
     }
 
-    /// Put Back's row: "Put Back the 7 Items You Gathered".
+    /// Put Back's row: "Put Back the 7 Items You Added".
     public static func putBackTitle(_ count: Int) -> String {
         count == 1
-            ? "Put Back the Item You Gathered" : "Put Back the \(FormatLocale.count(count)) Items You Gathered"
+            ? "Put Back the Item You Added" : "Put Back the \(FormatLocale.count(count)) Items You Added"
     }
 
     /// A row as VoiceOver and the tests read it.
@@ -350,11 +350,11 @@ extension ClipboardTexts {
         guard clashes.count > 1 else {
             let other = PathText.leafName(ClipboardRules.parentPath(clashes.first?.otherPath ?? ""))
             return
-                "It\u{2019}s from \u{201C}\(other)\u{201D}. Keep Both pastes this one under another name; Use This One takes the other off the clipboard."
+                "The other one is from \u{201C}\(other)\u{201D}. Keep Both pastes this one under another name. Use This One takes the other off the clipboard."
         }
         let names = quotedNames(clashes.map(\.path))
         return
-            "\(names). Keep Both pastes the ones added under other names; Use These takes the others off the clipboard."
+            "They are \(names). Keep Both pastes the ones you added under other names. Use These takes the others off the clipboard."
     }
 
     public static func clashUseTitle(_ clashes: [ClipboardNameClash]) -> String {
@@ -375,23 +375,25 @@ extension ClipboardTexts {
     public static let putBackButton = "Put Back"
 
     /// The toast when files copied in another app replaced a clipboard built with Add, which Put Back brings back: "3
-    /// items copied in another app replaced the 7 you gathered".
+    /// copied in another app replaced the 7 you added", short enough for one line beside Put Back.
     public static func takenInMessage(count taken: Int, replaced: Int) -> String {
-        let gathered = replaced == 1 ? "the item you gathered" : "the \(FormatLocale.count(replaced)) you gathered"
-        return "\(count(taken)) copied in another app replaced \(gathered)"
+        let added = replaced == 1 ? "the item you added" : "the \(FormatLocale.count(replaced)) you added"
+        let copied = taken == 1 ? "1 item" : FormatLocale.count(taken)
+        return "\(copied) copied in another app replaced \(added)"
     }
 
     /// The clipboard button's tooltip while a clipboard can be put back, under what it holds.
     public static func putBackTooltip(_ count: Int) -> String {
         count == 1
-            ? "Put back the item you gathered"
-            : "Put back the \(FormatLocale.count(count)) items you gathered"
+            ? "Put back the item you added"
+            : "Put back the \(FormatLocale.count(count)) items you added"
     }
 
     /// The note under the list's header once something other than files was copied after the list was last on the
     /// system's clipboard, and its tooltip, which says why.
     public static let onlyHereNote = "Pastes in Browsey only"
-    public static let onlyHereNoteTooltip = "You copied something after these."
+    public static let onlyHereNoteTooltip =
+        "Something other than files was copied after these items, so other apps paste that instead."
 
     /// The list's row that puts the list on the system's clipboard again, and its tooltip.
     public static let copyAgainTitle = "Copy Again for Other Apps"

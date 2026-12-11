@@ -973,7 +973,10 @@ final class TabViewOptionsSheet: SavedViewSheet {
 
     private func refreshSearchResults(_ pane: TabViewDraft.Pane) {
         if let line = searchPage.arrangedSubviews.first as? NSTextField {
-            Self.set(line, "How \(Self.paneWords(shownGroup)) shows search results, kept all together or not at all.")
+            Self.set(
+                line,
+                "How \(Self.paneWords(shownGroup)) shows search results. The tab view keeps all of these settings or none of them."
+            )
         }
         let state: NSControl.StateValue = pane.keepsSearchResults ? .on : .off
         if searchResultsBox.state != state { searchResultsBox.state = state }

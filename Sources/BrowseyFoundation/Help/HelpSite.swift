@@ -62,12 +62,13 @@ public enum WelcomeText {
             detail: "Start typing in any folder to narrow it. {focusFileSearch} searches every folder inside it."),
         Item(
             symbol: "rectangle.split.2x1", title: "Two panes",
-            detail: "{toggleTwoPanes} splits a tab in two. {copyToOtherPane} copies the selection across, "
-                + "{moveToOtherPane} moves it."),
+            detail: "{toggleTwoPanes} splits a tab into two panes. {copyToOtherPane} copies the selected items "
+                + "to the other pane, and {moveToOtherPane} moves them."),
         Item(
             symbol: "scissors", title: "Cut and paste files",
-            detail: "{cut} and {paste} move files. {addToCopied} and {addToCut} gather them "
-                + "from several folders first. Files paste between Browsey and Finder both ways."),
+            detail: "Cut files with {cut}, then paste them with {paste} to move them. {addToCopied} and "
+                + "{addToCut} gather files from several folders first. Files paste between Browsey and Finder "
+                + "both ways."),
         Item(
             symbol: "eye", title: "Look inside",
             detail: "{viewFile} shows a file in the pane: photos, code, PDFs and more. "

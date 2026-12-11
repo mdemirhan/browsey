@@ -561,7 +561,7 @@ public enum CopyPasteReview {
                     "Replaces the existing folder \u{201C}\(leafName(node.destinationPath))\u{201D} and everything in it"
             }
             return node.sourceKind == .directory
-                ? "Replaces the existing folder; everything in it is also in yours"
+                ? "Replaces the existing folder. Everything in it is also in yours"
                 : "Replaces the existing empty folder \u{201C}\(leafName(node.destinationPath))\u{201D}"
         }
         let existing = node.destinationFingerprint

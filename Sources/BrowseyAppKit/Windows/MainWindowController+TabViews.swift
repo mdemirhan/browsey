@@ -27,7 +27,8 @@ extension MainWindowController {
             guard let self else { return }
             lastTabViewID = view.id
             if replaced.count > 0, preferences.notificationsEnabled {
-                showNotice(title: WindowNotice.tabViewFoldersGone(panes: replaced.count).title, message: "")
+                let notice = WindowNotice.tabViewFoldersGone(panes: replaced.count)
+                showNotice(title: notice.title, message: notice.message ?? "")
             }
         }
     }

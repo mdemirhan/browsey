@@ -262,7 +262,7 @@ private final class UndoFixture {
     @Test func givesTheQuestionTheNamesItLists() {
         let names = ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "f.txt"]
         let question = WindowWriteActions.undoQuestion(.nameTaken(names: names), .undo, .trash)
-        #expect(question.title == "6 items have names that other items have taken where they would go back.")
+        #expect(question.title == "Other items now have the names 6 items would go back to.")
         #expect(question.list == ["a.txt", "b.txt", "c.txt", "d.txt", "e.txt", "and 1 more"])
         let one = UndoQuestion.ChangedItem(name: "x", putBack: false, replaced: false)
         #expect(WindowWriteActions.undoQuestion(.changed(items: [one]), .undo, .duplicate).list.isEmpty)

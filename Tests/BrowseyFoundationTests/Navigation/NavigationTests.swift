@@ -112,11 +112,11 @@ struct OpenItemsTests {
         #expect(OpenItems.limitTitle(action: .open) == "Too Many Items to Open")
         #expect(
             OpenItems.limitMessage(action: .open, selected: 6, limit: 5)
-                == "Browsey opens up to 5 items at a time, and 6 are selected. Select fewer, or raise the limit in Settings → Files."
+                == "Browsey opens up to 5 items at a time, and 6 are selected. Select fewer, or raise “Open or edit at most” in Settings → Files."
         )
         #expect(
             OpenItems.limitMessage(action: .edit, selected: 3, limit: 1)
-                == "Browsey edits up to 1 item at a time, and 3 are selected. Select fewer, or raise the limit in Settings → Files."
+                == "Browsey edits up to 1 item at a time, and 3 are selected. Select fewer, or raise “Open or edit at most” in Settings → Files."
         )
     }
 

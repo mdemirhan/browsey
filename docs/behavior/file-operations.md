@@ -91,7 +91,7 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
     A package's date is its outer folder's, which stays as it was when something deeper inside changes, so a virtual machine or a Photos library changed in place would look "Not newer".
     Such a package is left as it is, with "Package · not compared", and a move leaves the source package where it was;
     Replace can still be chosen on its row.
-  - **A clash of kinds is left as well**, and the result says Replace Older left it, as what Add Missing leaves says Add Missing left it, not "you chose Skip".
+  - **A clash of kinds is left as well**, and the result says "Left out: the one there is as new or newer (Replace Older)", as what Add Missing leaves says "Left out: an item of that name is there (Add Missing)", not "you chose Skip".
   - It decides per file, inside merged folders too, and goes through Replace's own checks;
     a choice made for one row wins.
     What it replaces inside merged folders is undone as any Replace is.
@@ -252,12 +252,12 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
     A folder and an item inside it keep the folder;
     two of one name are kept as Keep Both, nothing asked;
     their marks don't flash;
-    a list built with Add is kept for Put Back, and the toast says so ("3 items copied in another app replaced the 7 you gathered", with Put Back).
+    a list built with Add is kept for Put Back, and the toast says so ("3 copied in another app replaced the 7 you added", with Put Back).
     What Browsey copied before a quit is taken in after a relaunch as copies, never as a cut.
     Files that aren't there are not taken in.
-  - **Text, a picture or nothing copied leaves the list**: ⌘V still pastes it, and its list then says "Pastes in Browsey only" (its tooltip "You copied something after these."), with Copy Again for Other Apps above Clear Clipboard (its tooltip "Finder and other apps will paste these items."), which writes the list again.
+  - **Text, a picture or nothing copied leaves the list**: ⌘V still pastes it, and its list then says "Pastes in Browsey only" (its tooltip "Something other than files was copied after these items, so other apps paste that instead."), with Copy Again for Other Apps above Clear Clipboard (its tooltip "Finder and other apps will paste these items."), which writes the list again.
     Not "Copy to System Pasteboard", a developer's word that says there are two clipboards.
-  - **While Put Back is there, the clipboard button has the system's badge** (`NSToolbarItem.badge`, its dot), and its tooltip says how ("Put back the 7 items you gathered"; the button in the list reads "Put Back the 7 Items You Gathered").
+  - **While Put Back is there, the clipboard button has the system's badge** (`NSToolbarItem.badge`, its dot), and its tooltip says how ("Put back the 7 items you added"; the button in the list reads "Put Back the 7 Items You Added").
     macOS draws it outside the toolbar's glass, in its own red, right beside other buttons in a toolbar of any order.
     Put Back's row in the list has the same red dot at its end, so the dot on the button is found there.
     Put Back clears both: the batch came back, though the list it replaced can still be put back in turn from the footer, without a dot.

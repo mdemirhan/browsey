@@ -216,7 +216,7 @@ import Testing
         }
         // Settings says so under them.
         #expect(
-            ShortcutSettingsText.hint(.viewerZoom)?.contains("list still filters") == true)
+            ShortcutSettingsText.hint(.viewerZoom)?.contains("In the list, the letter filters") == true)
         #expect(ShortcutSettingsText.hint(.nextViewerFile) != nil)
         // ⌥← and ⌥→ are free for the file's own sideways movement, and for the tag keys.
         #expect(resolved.viewerCommand(pressed: "Option+Right") == nil)

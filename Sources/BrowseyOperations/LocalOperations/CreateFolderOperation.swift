@@ -50,7 +50,9 @@ extension WriteCoordinator {
                     LocalOperations.describeWriteError(error, missing: NodePath.basename(parentDirectoryPath)))
             }
             if !parentStats.isDirectory {
-                throw WriteCoordinatorError("Folder destination must be an existing directory.")
+                throw WriteCoordinatorError(
+                    "\u{201C}\(NodePath.basename(parentDirectoryPath))\u{201D} isn\u{2019}t a folder, so nothing can be made in it."
+                )
             }
             if LocalOperations.lstatOrNull(fileSystem, destinationPath) != nil {
                 if nextFreeName {

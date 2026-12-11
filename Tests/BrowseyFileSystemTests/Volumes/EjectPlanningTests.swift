@@ -70,7 +70,7 @@ private func volume(_ name: String, isLocal: Bool = true, canEject: Bool = true,
         #expect(notice.title == "Do you want to eject \u{201C}Photos\u{201D} only, or all 2 volumes on its disk?")
         #expect(
             notice.message
-                == "The disk also holds \u{201C}Video\u{201D}. Eject All lets you disconnect it; Eject leaves the others mounted."
+                == "The disk also holds \u{201C}Video\u{201D}. Eject All lets you disconnect the disk. Eject leaves the others mounted."
         )
         #expect(
             EjectPlanning.describeWhichVolumesQuestion(name: "A", otherNames: ["B", "C", "D", "E"]).message

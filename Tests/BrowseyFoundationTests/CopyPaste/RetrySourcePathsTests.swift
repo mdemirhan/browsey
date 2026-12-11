@@ -44,11 +44,11 @@ import Testing
             text.sections.first?.rows.map(\.path) == ["b.txt", "Work.sparsebundle", "Notes", "c.txt", "e.txt", "d.txt"])
         #expect(
             text.sections.first?.rows.map(\.detail) == [
-                "Already there, as new or newer \u{B7} Replace Older left it",
-                "Already there, a package, not compared \u{B7} Replace Older left it",
-                "Already there, a different kind of item \u{B7} Replace Older left it",
+                "Left out: the one there is as new or newer (Replace Older)",
+                "Left out: the one there is a package, which isn\u{2019}t compared (Replace Older)",
+                "Left out: the one there is a different kind of item (Replace Older)",
                 "Already existed \u{B7} you chose Skip",
-                "Already there \u{B7} Add Missing left it",
+                "Left out: an item of that name is there (Add Missing)",
                 "Skipped after it changed during the paste",
             ])
         #expect(text.retryLabel == nil)

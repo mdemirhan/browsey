@@ -151,7 +151,7 @@ final class SettingsPageView: NSView {
             \.notificationsEnabled)
         toggle(
             behavior, "Mark copied and cut items",
-            "They keep a mark in the tree and the list while they are on the clipboard.",
+            "Items on the clipboard show a mark in the tree and the list.",
             \.markClipboardItems)
         toggle(
             behavior, "Calculate folder sizes automatically",
@@ -163,15 +163,15 @@ final class SettingsPageView: NSView {
             \.showAvailableSpace)
         toggle(
             behavior, "Close the Viewer when opening another folder",
-            "The folder opens in the view you saved for it, if any, otherwise in the view you used before the Viewer. "
-                + "This includes new tabs and windows. When you go to a file, as with Follow or Open in Other Pane, "
-                + "the Viewer stays.",
+            "A folder opened in this pane, a new tab or a new window shows in the view saved for it, or else in the "
+                + "view you used before the Viewer. The Viewer stays open when you go to a file with Follow or Open "
+                + "in Other Pane.",
             \.leavesViewerInAnotherFolder)
         popup(
             behavior, "Use more memory, disk and processor for speed",
-            "More: more pictures made ahead in the viewer, camera RAWs rendered ahead, the picture shown made at full "
-                + "size for zooming in, more previews and recent folders kept in memory, and up to 2 GB of previews on "
-                + "disk instead of 1 GB.",
+            "With More, the Viewer prepares more pictures and renders camera RAWs before you reach them. The picture "
+                + "shown is made at full size for zooming in. More previews and recent folders stay in memory, and up "
+                + "to 2 GB of previews are kept on disk instead of 1 GB.",
             label: "Use more memory, disk and processor for speed",
             options: MemoryForSpeed.allCases.map { ($0, $0.label) }, \.memoryForSpeed)
     }
@@ -196,18 +196,18 @@ final class SettingsPageView: NSView {
         let viewer = section("Viewer")
         toggle(
             viewer, "Use actual screen pixels for zoom",
-            "On a Retina display, picture zoom matches Capture One and Lightroom (one photo pixel per physical pixel "
-                + "at 100%). When off, zoom matches macOS Preview, showing a closer view at the same percentage.",
+            "On a Retina display, 100% shows one photo pixel on each screen pixel. When this is off, 100% shows each "
+                + "photo pixel as 2×2 screen pixels.",
             \.viewerZoomPhysicalPixels)
         // The format on the pictures comes above the longer list of the kinds of the icon previews.
         let pictures = section("Preview Grid and Preview Rows")
         toggle(
             pictures, "Show the format on pictures",
-            "RAW, JPG or HEIC at a picture’s top left, in folders with pictures of more than one format. The name in "
-                + "a caption shows it already.",
+            "Each picture shows RAW, JPG or HEIC at its top left, in folders with pictures in more than one format. "
+                + "A caption with the file’s name shows the format already.",
             \.previewFormatBadges)
         let restore = SystemButton(title: "Restore Defaults", theme: theme)
-        restore.setAccessibilityLabel("Show the previews of every kind")
+        restore.setAccessibilityLabel("Restore Defaults")
         restore.target = self
         restore.action = #selector(restorePreviewKinds(_:))
         let kinds = section(
@@ -258,7 +258,8 @@ final class SettingsPageView: NSView {
         onRefresh { grid.update($0) }
         popup(
             opening, "Open disk images and archives in",
-            "Where a mounted disk image opens, and where an extracted archive opens when it goes to a folder not on screen.",
+            "Where a disk image opens once it is mounted. Also where an archive’s folder opens when it is extracted "
+                + "to a folder that isn’t on screen.",
             label: "Open disk images and archives in",
             options: [(DiskImageOpensIn.window, "New Window"), (.tab, "New Tab")], \.diskImageOpensIn)
         let limit = SettingsNumberField(

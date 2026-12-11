@@ -96,7 +96,7 @@ struct BatchRenameRecoveryTests {
             #expect(try String(contentsOfFile: "\(folder)/1.jpg", encoding: .utf8) == "1.jpg")
             #expect(
                 report.notices == [
-                    "A rename of several items was cut short when Browsey stopped. “2.jpg” is back under its old name; “3.jpg” is back under its old name."
+                    "A rename of several items was cut short when Browsey stopped. “2.jpg” is back under its old name. “3.jpg” is back under its old name."
                 ])
             #expect(reopened.entries().isEmpty)
         }

@@ -29,10 +29,12 @@ public enum ContentStateText {
     /// The filter bar's filters leave nothing of a folder.
     public static func filtersMatchNothing(folder: String) -> String { "Nothing in “\(folder)” matches the filters" }
     /// `hideKey`: Hide Filters' key as Settings → Shortcuts has it ("⇧⌘F"), nil with none.
+    /// Hiding the bar shows every item and keeps its filters for when it is shown again.
     public static func filtersHide(_ hidden: Int, hideKey: String?) -> String {
-        let shown =
-            hidden == 1 ? "item is hidden. Clear Filters shows it" : "items are hidden. Clear Filters shows them"
-        return "\(FormatLocale.count(hidden)) \(shown), or \(hideKey ?? "Hide Filters") hides the bar."
+        let (counted, them) = hidden == 1 ? ("item is hidden", "it") : ("items are hidden", "them")
+        let hide = hideKey.map { "press \($0)" } ?? "choose View ▸ Hide Filters"
+        return "\(FormatLocale.count(hidden)) \(counted). Click Clear Filters to show \(them), or \(hide) to hide the "
+            + "filter bar, which shows \(them) and keeps the filters for later."
     }
     public static let searchSubfolders = "Search Subfolders"
 }

@@ -607,13 +607,13 @@ final class FolderViewPopover {
         let reset = button("Reset", enabled: view?.isOwnSaved == true && !cleared) { [weak pane] in
             pane?.clearFolderViewOnScreen()
         }
-        reset.toolTip = "Unchecks everything; Save removes this folder\u{2019}s view."
+        reset.toolTip = "Unchecks every setting. Click Save to remove this folder\u{2019}s view."
         reset.setAccessibilityIdentifier("folderViewPopover.reset")
         let manage = button("All Folder Views\u{2026}") { [weak self, weak tab] in
             self?.dismiss()
             tab?.performFolderViewCommand(.manageFolderViews)
         }
-        manage.toolTip = "Every folder with a view of its own, in Folder Views"
+        manage.toolTip = "List every folder with a view of its own in the Folder Views window"
         let revert = button("Revert", enabled: changed) { [weak pane] in pane?.revertFolderView() }
         revert.setAccessibilityIdentifier("folderViewPopover.revert")
         let save = button("Save", primary: true, enabled: changed) { [weak pane] in pane?.updateFolderView() }

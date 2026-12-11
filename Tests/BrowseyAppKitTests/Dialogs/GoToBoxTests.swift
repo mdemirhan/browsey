@@ -686,7 +686,9 @@ extension ExplorerWindowlessTests {
             DialogKeys.type(hidden, into: box1)
             DialogKeys.press(36, "\r", in: tab.window)
             #expect(await waitUntil { tab.goToBox == nil && samePath(tab.folderPath, alpha) })
-            #expect(tab.notifications?.toasts.entries.last?.title == "\u{201C}.secret\u{201D} Is Hidden")
+            #expect(tab.notifications?.toasts.entries.last?.title == "\u{201C}.secret\u{201D} is hidden")
+            // The hint names Hidden Files' key and what it does.
+            #expect(tab.notifications?.toasts.entries.last?.message?.hasSuffix(" shows hidden files") == true)
 
             tab.content.setFilter("zzz")
             #expect(await waitUntil { tab.content.entries.isEmpty })

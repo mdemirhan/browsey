@@ -79,7 +79,7 @@ public enum EjectPlanning {
             title:
                 "Do you want to eject \u{201C}\(name)\u{201D} only, or all \(FormatLocale.count(total)) volumes on its disk?",
             message:
-                "The disk also holds \(listNames(otherNames)). Eject All lets you disconnect it; Eject leaves the others mounted."
+                "The disk also holds \(listNames(otherNames)). Eject All lets you disconnect the disk. Eject leaves the others mounted."
         )
     }
 

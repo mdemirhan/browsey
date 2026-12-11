@@ -80,7 +80,7 @@ public struct UndoQuestionText: Equatable, Sendable {
             let one = names.count == 1 ? names[0] : nil
             return UndoQuestionText(
                 title: one.map { "An item named \u{201C}\($0)\u{201D} is already where it would go back." }
-                    ?? "\(FormatLocale.count(names.count)) items have names that other items have taken where they would go back.",
+                    ?? "Other items now have the names \(FormatLocale.count(names.count)) items would go back to.",
                 message: one != nil
                     ? "\(verb) puts it back with a number added to its name."
                     : "\(verb) puts them back with a number added to their names.",
@@ -112,12 +112,12 @@ public struct UndoQuestionText: Equatable, Sendable {
             return one.map {
                 text(
                     "\u{201C}\($0)\u{201D} was changed after it replaced the old one.",
-                    "Undoing moves it to the Trash, along with your changes, and puts the old \u{201C}\($0)\u{201D} back."
+                    "Undoing moves it to the Trash, along with your changes. Then the old \u{201C}\($0)\u{201D} goes back."
                 )
             }
                 ?? text(
                     "\(FormatLocale.count(count)) items were changed after they replaced the old ones.",
-                    "Undoing moves them to the Trash, along with your changes, and puts the old ones back.")
+                    "Undoing moves them to the Trash, along with your changes. Then the old ones go back.")
         }
         let made = items.allSatisfy { !$0.putBack && !$0.replaced }
         if made && action == .duplicate {
@@ -151,8 +151,8 @@ public struct UndoQuestionText: Equatable, Sendable {
         }
         if made && action == .newFolderWithSelection, let one {
             return text(
-                "Something else was put in \u{201C}\(one)\u{201D} since.",
-                "Undoing New Folder with Selection moves the items back out, then the folder to the Trash, along with what else is in it."
+                "Other items were put in \u{201C}\(one)\u{201D} after it was made.",
+                "Undoing New Folder with Selection moves the items back out. Then the folder goes to the Trash, along with what else is in it."
             )
         }
         return one.map {

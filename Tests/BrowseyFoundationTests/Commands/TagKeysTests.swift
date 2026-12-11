@@ -329,8 +329,8 @@ struct TagKeysTests {
             #expect(HelpContent.line(of: command) != nil, "\(command)")
         }
         #expect(
-            HelpContent.line(of: .viewerTagKey2) == "Add the second tag key’s tag to what the Viewer’s keys act on")
-        #expect(HelpContent.line(of: .viewerRemoveAllTags) == "Take every tag off what the Viewer’s keys act on")
+            HelpContent.line(of: .viewerTagKey2) == "Add the second tag key’s tag to the items selected in the Viewer")
+        #expect(HelpContent.line(of: .viewerRemoveAllTags) == "Take every tag off the items selected in the Viewer")
         var bindings = ShortcutCommands.defaultBindings
         bindings[.tagKey1] = ["Option+1"]
         let display = ShortcutDisplay(
@@ -352,8 +352,8 @@ struct TagKeysTests {
         let rows = HelpContent.topic(.photos).sections.flatMap(\.rows)
         let row = rows.first { $0.label == "Tag keys" }
         #expect(row?.description.hasPrefix("{tagKey1} to {tagKey7} put a tag on") == true)
-        #expect(row?.description.contains("Settings → Shortcuts → Tags changes them") == true)
-        #expect(row?.description.contains("a key for the viewer alone") == true)
+        #expect(row?.description.contains("Settings → Shortcuts → Tags chooses the tags and their keys") == true)
+        #expect(row?.description.contains("a key for the Viewer alone") == true)
     }
 }
 

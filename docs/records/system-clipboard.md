@@ -142,7 +142,7 @@ So the clipboard list says so, and offers to copy it again (the owner, 2026-12-0
 - **Only in that state**: when what Browsey last wrote, or last took in from another app, is no longer on the clipboard, and something other than files took its place.
   Files copied in another app never bring it: they replace Browsey's list, and the two agree again.
   Never seen by someone who copies nothing else.
-- **A note under the header: "Pastes in Browsey only"**, with the reason in its tooltip: "You copied something after these."
+- **A note under the header: "Pastes in Browsey only"**, with the reason in its tooltip: "Something other than files was copied after these items, so other apps paste that instead."
   It says what is true of the items, not what happened; the header's "Paste with ⌘V" already says how.
 - **A row above Clear Clipboard: "Copy Again for Other Apps"** (the owner's wording), an ordinary row of the list, reached with the arrows as the others are; Put Back the 7 Items Before sits below it when there is one.
   Its tooltip: "Finder and other apps will paste these items."

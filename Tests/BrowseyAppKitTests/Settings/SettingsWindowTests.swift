@@ -330,7 +330,7 @@ import Testing
         Kit.click(try Kit.control("Text", SettingsSwitch.self, in: controller))
         #expect(recorder.saved["iconPreviewKindsOff"] == .array([.string("sourceCode")]))
         let restore = try #require(
-            Kit.button("Show the previews of every kind", in: controller.settingsView) as? SystemButton)
+            Kit.button("Restore Defaults", in: controller.settingsView) as? SystemButton)
         Kit.click(restore)
         #expect(recorder.saved["iconPreviewKindsOff"] == .array([]))
         #expect(allOn())

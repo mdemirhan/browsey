@@ -1237,8 +1237,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if barHidden {
             _ = NotificationOverlay.push(
                 .info, title: "Filters hidden to show “\(entry.name)”",
-                message: filterBarKey.map { "Show Filters (\($0)) brings them back." }
-                    ?? "View ▸ Show Filters brings them back.",
+                message: filterBarKey.map { "\($0) shows them" } ?? "View ▸ Show Filters shows them",
                 in: view.window)
         }
     }

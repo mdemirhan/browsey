@@ -67,8 +67,7 @@ extension MainWindowController {
         else {
             // Hidden while hidden items aren't shown: what is selected couldn't be seen.
             notifications?.toasts.push(
-                .info, title: "The Original Is Hidden",
-                message: "\u{201C}\(name)\u{201D} is hidden. View \u{25B8} Hidden Files shows it.")
+                .info, title: "The original is hidden", message: hiddenFilesHint)
             content.focusList()
             return
         }

@@ -26,6 +26,16 @@ public enum CopyLikeVerb: String, Equatable, Sendable {
         }
     }
 
+    /// "the paste", as in "after the paste started".
+    public var noun: String {
+        switch self {
+        case .paste: "the paste"
+        case .copy: "the copy"
+        case .move: "the move"
+        case .duplicate: "the duplicate"
+        }
+    }
+
     /// What the card of the item on its way is called.
     public var being: String {
         switch self {
@@ -115,14 +125,14 @@ public struct RuntimeConflictText: Equatable, Sendable {
         }
         primary = answer(primaryChoice)
         secondary = choices.filter { $0 != primaryChoice }.map(answer)
-        let described = Self.describe(conflict, name: name, folder: folder, verbing: verbing)
+        let described = Self.describe(conflict, name: name, folder: folder, during: verb.noun)
         title = described.title
         message = described.message
         stopLabel = "Stop \(verbing.prefix(1).uppercased())\(verbing.dropFirst())"
         checkboxLabel =
             trashUnavailable
-            ? "Do the same for other items that can\u{2019}t be moved to the Trash while \(verbing)"
-            : "Do the same for similar changes while \(verbing)"
+            ? "Do the same for other items that can\u{2019}t be moved to the Trash during \(verb.noun)"
+            : "Do the same for similar changes during \(verb.noun)"
         cards = [
             RuntimeConflictCard(
                 label: "In \u{201C}\(folder)\u{201D} now", name: name,
@@ -134,7 +144,7 @@ public struct RuntimeConflictText: Equatable, Sendable {
     }
 
     /// The title and message by reason.
-    private static func describe(_ conflict: RuntimeConflictInput, name: String, folder: String, verbing: String)
+    private static func describe(_ conflict: RuntimeConflictInput, name: String, folder: String, during noun: String)
         -> (title: String, message: String)
     {
         let sourceName = CopyPasteReview.leafName(conflict.sourcePath)
@@ -142,28 +152,28 @@ public struct RuntimeConflictText: Equatable, Sendable {
         switch conflict.reason {
         case .destinationCreated:
             return (
-                "\u{201C}\(name)\u{201D} appeared in \u{201C}\(folder)\u{201D} while \(verbing)",
-                "Another app created it after this started. Choose what to do with your item."
+                "\u{201C}\(name)\u{201D} appeared in \u{201C}\(folder)\u{201D} during \(noun)",
+                "Another app created it after \(noun) started. Choose what to do with your item."
             )
         case .destinationChanged:
             return (
-                "\u{201C}\(name)\u{201D} in \u{201C}\(folder)\u{201D} changed while \(verbing)",
-                "It changed after this started, so it\u{2019}s not replaced without asking."
+                "\u{201C}\(name)\u{201D} in \u{201C}\(folder)\u{201D} changed during \(noun)",
+                "It changed after \(noun) started, so it\u{2019}s not replaced without asking."
             )
         case .destinationDeleted:
             return (
                 "\u{201C}\(name)\u{201D} is no longer in \u{201C}\(folder)\u{201D}",
-                "It was removed after this started, so there\u{2019}s nothing to replace or merge with. Choose whether to go on with your item."
+                "It was removed after \(noun) started, so there\u{2019}s nothing to replace or merge with. Choose whether to go on with your item."
             )
         case .sourceChanged:
             return (
-                "\u{201C}\(sourceName)\u{201D} changed while \(verbing)",
-                "It changed after this started. Choose whether to use it now."
+                "\u{201C}\(sourceName)\u{201D} changed during \(noun)",
+                "It changed after \(noun) started. Choose whether to use it now."
             )
         case .sourceDeleted:
             return (
                 "\u{201C}\(sourceName)\u{201D} is no longer available",
-                "It was moved or deleted after this started, so it can only be skipped."
+                "It was moved or deleted after \(noun) started, so it can only be skipped."
             )
         case .trashUnavailable:
             let what = isFolder ? "folder" : "item"

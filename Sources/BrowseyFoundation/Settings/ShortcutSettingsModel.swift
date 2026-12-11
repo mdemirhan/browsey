@@ -70,14 +70,15 @@ public enum ShortcutKeyQuery: Equatable, Sendable {
 /// The texts of Settings › Shortcuts.
 public enum ShortcutSettingsText {
     public static let intro =
-        "Click a key, or Key 1 or Key 2, then press the new keys. Esc cancels, and ⌫ removes the key."
+        "Click a shortcut or an empty Key 1 or Key 2, then press the new keys. Esc cancels. ⌫ removes the shortcut."
     public static let standardGroupNote =
         "These are the same in every Mac app or shared with text fields, so they can’t be changed."
     public static let tagsGroupNote =
-        "Choose a tag for each tag key, then give it a key for the whole app, a key for the viewer, or both. In the app "
-        + "a key needs ⌥, ⌃ or ⌘, as plain letters start the filter; in the viewer a letter on its own is enough while "
-        + "the viewer has the keyboard. A tag key puts its tag on the items that don’t have it; Remove All Tags takes "
-        + "every tag off. The tags listed are those in use on this Mac and the seven colors."
+        "Choose a tag for each tag key. Then give the tag key a shortcut for the whole app, one for the Viewer, or "
+        + "both. A shortcut for the whole app needs ⌥, ⌃ or ⌘, as a plain letter typed in the list starts the filter. "
+        + "In the Viewer, a letter on its own works while the Viewer has the keyboard. A tag key puts its tag on the "
+        + "items that don’t have it. Remove All Tags takes every tag off. The tags listed are the ones in use on this "
+        + "Mac, and the seven colors."
     /// Before the keys of a row that has a key of the viewer's too: those that act everywhere, and the viewer's.
     public static let appKeysCaption = "App"
     public static let viewerKeysCaption = "Viewer"
@@ -106,11 +107,12 @@ public enum ShortcutSettingsText {
         case .closePane: "Closes the tab when it has one pane."
         case .closeTab: "Closes the tab with both its panes."
         case .duplicatePane: "Opens a copy of this pane beside it, in place of the other pane if there is one."
-        case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrows for its caret."
+        case .nextViewerFile, .previousViewerFile: "Text being edited keeps the arrow keys for its insertion point."
         case .viewerExtendSelectionRight, .viewerExtendSelectionLeft:
-            "Over pictures, cards and several shown; the Viewer shows what is selected. Text and PDFs keep the keys."
+            "Works over pictures, file cards and several items shown. The Viewer shows every item selected. Text and PDFs "
+                + "keep these keys."
         case .compare:
-            "From the list, the pictures selected. The viewer’s key is its only while it has the keyboard."
+            "Compares the pictures selected. The Viewer keys work only while the Viewer has the keyboard."
         case .viewerZoom, .viewerZoomActual, .viewerZoomToFace, .viewerZoomToPreviousFace, .viewerRawPreview,
             .viewerUseSavedEdits, .viewerAutoAdjust, .viewerHistogram,
             .viewerExposureWarnings, .viewerInfo,
@@ -120,7 +122,7 @@ public enum ShortcutSettingsText {
             .viewerZoom200, .viewerFocusPeaking, .viewerSyncPictures,
             .viewerFocusPoint, .viewerZoomToFocusPoint, .viewerScores, .viewerZoomTool, .viewerSelectArea,
             .viewerLiveText:
-            "A letter on its own is the viewer’s only while it has the keyboard; the list still filters by it."
+            "A letter on its own works only while the Viewer has the keyboard. In the list, the letter filters."
         default: nil
         }
     }

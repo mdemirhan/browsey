@@ -204,20 +204,22 @@ struct SystemClipboardTextsTests {
     @Test func takenInMessage() {
         #expect(
             ClipboardTexts.takenInMessage(count: 3, replaced: 7)
-                == "3 items copied in another app replaced the 7 you gathered")
+                == "3 copied in another app replaced the 7 you added")
         #expect(
             ClipboardTexts.takenInMessage(count: 1, replaced: 1)
-                == "1 item copied in another app replaced the item you gathered")
+                == "1 item copied in another app replaced the item you added")
     }
 
     @Test func putBackTooltip() {
-        #expect(ClipboardTexts.putBackTooltip(7) == "Put back the 7 items you gathered")
-        #expect(ClipboardTexts.putBackTooltip(1) == "Put back the item you gathered")
+        #expect(ClipboardTexts.putBackTooltip(7) == "Put back the 7 items you added")
+        #expect(ClipboardTexts.putBackTooltip(1) == "Put back the item you added")
     }
 
     @Test func listWords() {
         #expect(ClipboardTexts.onlyHereNote == "Pastes in Browsey only")
-        #expect(ClipboardTexts.onlyHereNoteTooltip == "You copied something after these.")
+        #expect(
+            ClipboardTexts.onlyHereNoteTooltip
+                == "Something other than files was copied after these items, so other apps paste that instead.")
         #expect(ClipboardTexts.copyAgainTitle == "Copy Again for Other Apps")
         #expect(ClipboardTexts.copyAgainTooltip == "Finder and other apps will paste these items.")
     }

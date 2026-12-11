@@ -171,13 +171,13 @@ extension ExplorerWindowlessTests {
             await bridged.open("Gamma")
             tab.perform(.pasteSelection)
             #expect(await waitUntil { bridged.window.exists("Gamma/f.txt") })
-            let title = "1 item copied in another app replaced the 2 you gathered"
+            let title = "1 item copied in another app replaced the 2 you added"
             #expect(await bridged.toast(title))
             #expect(tab.services.clipboard.previous == gathered)
             bridged.window.harness.layout(tab)
             let button = try #require(tab.explorerToolbar.clipboardButton)
             #expect(tab.explorerToolbar.item(.clipboard)?.badge != nil)
-            #expect(button.tooltip == "f.txt copied\nPut back the 2 items you gathered")
+            #expect(button.tooltip == "f.txt copied\nPut back the 2 items you added")
 
             let entry = try #require(tab.notifications?.toasts.entries.first { $0.title == title })
             tab.notifications?.toasts.performAction(entry.id)

@@ -21,12 +21,12 @@ public struct ArchiveError: CodedError, Equatable, Sendable {
             case .unreadable:
                 "\u{201C}\(name)\u{201D} can\u{2019}t be read. It may be damaged, or of a kind Browsey can\u{2019}t extract."
             case .needsPassword:
-                "\u{201C}\(name)\u{201D} is protected with a password. Browsey can\u{2019}t open protected archives yet; Archive Utility can."
+                "\u{201C}\(name)\u{201D} is protected with a password. Browsey can\u{2019}t open archives protected with a password yet. Archive Utility can open it."
             case .empty:
                 "\u{201C}\(name)\u{201D} holds nothing to extract."
             // Mostly a folder or a disk that refuses the mark on what is put in it: another folder may take it.
             case .notQuarantined:
-                "\u{201C}\(name)\u{201D} wasn\u{2019}t extracted. Its items couldn\u{2019}t be marked as downloaded from the internet, as the archive is, so macOS couldn\u{2019}t check them before they open. Try extracting it into another folder, such as one on your Mac\u{2019}s own disk."
+                "\u{201C}\(name)\u{201D} wasn\u{2019}t extracted. The archive is marked as downloaded from the internet, and its items couldn\u{2019}t be given the same mark. Without it, macOS couldn\u{2019}t check them before they open. Try extracting it into another folder, such as one on your Mac\u{2019}s own disk."
             }
     }
 }

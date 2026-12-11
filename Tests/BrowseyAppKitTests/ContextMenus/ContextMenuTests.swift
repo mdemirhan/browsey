@@ -509,7 +509,7 @@ extension ExplorerWindowlessTests {
             #expect(notices.shown[0].title == "Too Many Items to Open")
             #expect(
                 notices.shown[0].message
-                    == "Browsey opens up to 1 item at a time, and 2 are selected. Select fewer, or raise the limit in Settings → Files."
+                    == "Browsey opens up to 1 item at a time, and 2 are selected. Select fewer, or raise “Open or edit at most” in Settings → Files."
             )
             #expect(notices.shown[1].title == "Too Many Items to Edit")
             #expect(spy.all.isEmpty)
@@ -623,7 +623,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.frontAlert?.titleLabel.stringValue == "Couldn’t Open in \(editor.appName)")
             #expect(
                 tab.frontAlert?.messageLabel?.stringValue
-                    == "Browsey couldn’t open it in \(editor.appName). The editor is gone.")
+                    == "Browsey couldn’t open “note.txt” in \(editor.appName). The editor is gone.")
             tab.dialogs.last?.dismiss()
             #expect(await waitUntil { tab.frontAlert == nil })
 
@@ -632,7 +632,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert != nil })
             #expect(
                 tab.frontAlert?.messageLabel?.stringValue
-                    == "Browsey couldn’t open them in \(editor.appName). The editor is gone.")
+                    == "Browsey couldn’t open these 2 items in \(editor.appName). The editor is gone.")
             tab.dialogs.last?.dismiss()
             await harness.close()
         }

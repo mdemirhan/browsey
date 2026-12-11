@@ -229,16 +229,16 @@ public struct CopyPasteResultText: Equatable, Sendable {
             section(undoing ? "Left as it is" : "Skipped", outcome.skipped, .muted) { item in
                 if undoing { return item.error ?? "Left as it is" }
                 if renaming { return item.error ?? "Its new name was taken" }
-                if item.skippedAsNotNewer { return "Already there, as new or newer \u{B7} Replace Older left it" }
+                if item.skippedAsNotNewer { return "Left out: the one there is as new or newer (Replace Older)" }
                 if item.skippedAsPackageNotCompared {
-                    return "Already there, a package, not compared \u{B7} Replace Older left it"
+                    return "Left out: the one there is a package, which isn\u{2019}t compared (Replace Older)"
                 }
                 // Left by the answer for all conflicts, not by a Skip of the row's own: the person chose none.
                 if item.skippedAsDifferentKind {
-                    return "Already there, a different kind of item \u{B7} Replace Older left it"
+                    return "Left out: the one there is a different kind of item (Replace Older)"
                 }
                 // The person chose Add Missing, not Skip.
-                if item.leftByAddMissing { return "Already there \u{B7} Add Missing left it" }
+                if item.leftByAddMissing { return "Left out: an item of that name is there (Add Missing)" }
                 return item.skippedAfterChange
                     ? "Skipped after it changed during \(actionName)" : "Already existed \u{B7} you chose Skip"
             },

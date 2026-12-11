@@ -8025,7 +8025,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when Browsey stopped. “a.txt” is back under its old name; “b.txt” is back under its old name."
+            "A rename of several items was cut short when Browsey stopped. “a.txt” is back under its old name. “b.txt” is back under its old name."
           ]
         },
         "run": null,
@@ -10697,7 +10697,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when Browsey stopped. “x” is back under its old name; “y” is back under its old name."
+            "A rename of several items was cut short when Browsey stopped. “x” is back under its old name. “y” is back under its old name."
           ]
         },
         "run": null,
@@ -11000,7 +11000,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when Browsey stopped. “x” is back under its old name; “y” is back under its old name; “z” is back under its old name."
+            "A rename of several items was cut short when Browsey stopped. “x” is back under its old name. “y” is back under its old name. “z” is back under its old name."
           ]
         },
         "run": null,
@@ -11310,7 +11310,7 @@
           "journal": [],
           "log": [],
           "notices": [
-            "A rename of several items was cut short when Browsey stopped. “y” is named “z”; “z” is named “x”."
+            "A rename of several items was cut short when Browsey stopped. “y” is named “z”. “z” is named “x”."
           ]
         },
         "run": null,

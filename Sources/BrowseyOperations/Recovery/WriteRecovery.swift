@@ -154,7 +154,7 @@ private func putBackRenamedItems(
 }
 
 /// `describePutBack`: "A rename of several items was cut short when Browsey stopped. “a.txt” is back under its
-/// old name; “b.txt” is named “c.txt”."
+/// old name. “b.txt” is named “c.txt”."
 func describePutBack(_ restored: [BatchRenameRecovery.Restored]) -> String {
     let said = restored.prefix(3).map { item in
         sameText(item.path, item.originalPath)
@@ -162,9 +162,9 @@ func describePutBack(_ restored: [BatchRenameRecovery.Restored]) -> String {
             : "\u{201C}\(basenameOf(item.originalPath))\u{201D} is named \u{201C}\(basenameOf(item.path))\u{201D}"
     }
     let more = restored.count - said.count
-    let rest =
-        more > 0 ? "; and \(FormatLocale.count(more)) more \(more == 1 ? "item was" : "items were") put back" : ""
-    return "A rename of several items was cut short when Browsey stopped. \(said.joined(separator: "; "))\(rest)."
+    let rest = more > 0 ? ["\(FormatLocale.count(more)) more \(more == 1 ? "item was" : "items were") put back"] : []
+    let sentences = (said + rest).map { $0 + "." }.joined(separator: " ")
+    return "A rename of several items was cut short when Browsey stopped. \(sentences)"
 }
 
 /// What putting back a rename of several needs of the recovery's file system: looking items up and exclusive renames.
@@ -272,7 +272,7 @@ private func recoverReplaces(
             // is cleared up quietly once the disk is back.
             if entry.moved && !retry {
                 report.notices.append(
-                    "\u{201C}\(name)\u{201D} was being moved onto \u{201C}\(diskName(entry.stagingPath))\u{201D}, which isn\u{2019}t connected. Connect it and Browsey puts \u{201C}\(name)\u{201D} in place; until then it is under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D} there."
+                    "\u{201C}\(name)\u{201D} was being moved onto \u{201C}\(diskName(entry.stagingPath))\u{201D}, which isn\u{2019}t connected. Connect \u{201C}\(diskName(entry.stagingPath))\u{201D}, and Browsey puts \u{201C}\(name)\u{201D} in place. Until then, \u{201C}\(name)\u{201D} is on \u{201C}\(diskName(entry.stagingPath))\u{201D} under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D}."
                 )
             }
             continue

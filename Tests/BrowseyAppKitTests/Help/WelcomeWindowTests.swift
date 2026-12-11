@@ -67,8 +67,8 @@ import Testing
         #expect(
             items.map(\.detail) == [
                 "Start typing in any folder to narrow it. ⌘F searches every folder inside it.",
-                "⌘\\ splits a tab in two. ⌃⌥C copies the selection across, ⌃⌥M moves it.",
-                "⌘X and ⌘V move files. ⌃⌘C and ⌃⌘X gather them from several folders first. Files paste between Browsey and Finder both ways.",
+                "⌘\\ splits a tab into two panes. ⌃⌥C copies the selected items to the other pane, and ⌃⌥M moves them.",
+                "Cut files with ⌘X, then paste them with ⌘V to move them. ⌃⌘C and ⌃⌘X gather files from several folders first. Files paste between Browsey and Finder both ways.",
                 "Space shows a file in the pane: photos, code, PDFs and more. ⇧⌘P finds any command by name.",
             ])
         // Every line fits: the window is as high as what it shows.
@@ -91,7 +91,7 @@ import Testing
         let (pages, _) = PageWindowsTests.make(preferences)
         pages.openWelcome()
         let welcome = try #require(pages.welcomeWindow)
-        #expect(welcome.welcomeView.items[1].detail.contains("F7 copies the selection across"))
+        #expect(welcome.welcomeView.items[1].detail.contains("F7 copies the selected items to the other pane"))
         welcome.close()
     }
 

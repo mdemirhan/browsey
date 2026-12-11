@@ -341,8 +341,7 @@ struct ClipboardTextsTests {
         #expect(
             WriteEndNotices.toast(skippedOnly)
                 == WriteEndToast(
-                    kind: .info, title: "Paste finished with skipped items",
-                    message: "Copied 1 item. Skipped 1 item that already exists."))
+                    kind: .info, title: "Skipped 1 item that already exists", message: "Copied 1 item."))
         // Dropped from another app into the folder on screen: in sight there.
         #expect(
             WriteEndNotices.toast(

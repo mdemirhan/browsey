@@ -34,8 +34,8 @@ struct UndoQuestionTests {
                 "“a.txt” was changed after it was copied. | Undoing the copy moves it to the Trash, along with your changes. The original isn’t affected.",
                 "2 copies were changed after they were copied. | Undoing the copy moves them to the Trash, along with your changes. The originals aren’t affected.",
                 "“untitled folder” isn’t empty anymore. | Undoing New Folder moves it to the Trash, along with what you put in it.",
-                "“a.txt” was changed after it replaced the old one. | Undoing moves it to the Trash, along with your changes, and puts the old “a.txt” back.",
-                "2 items were changed after they replaced the old ones. | Undoing moves them to the Trash, along with your changes, and puts the old ones back.",
+                "“a.txt” was changed after it replaced the old one. | Undoing moves it to the Trash, along with your changes. Then the old “a.txt” goes back.",
+                "2 items were changed after they replaced the old ones. | Undoing moves them to the Trash, along with your changes. Then the old ones go back.",
                 "“a.txt” was changed after it was put back. | Redo moves it to the Trash again, along with your changes.",
                 "2 items were changed after they were put back. | Undo moves them to the Trash again, along with your changes.",
                 "2 items were changed after this was done. | Undo moves them to the Trash, along with your changes.",
@@ -50,7 +50,7 @@ struct UndoQuestionTests {
         #expect(
             UndoQuestionText.of(.nameTaken(names: ["a", "b"]), direction: .undo, action: .trash)
                 == UndoQuestionText(
-                    title: "2 items have names that other items have taken where they would go back.",
+                    title: "Other items now have the names 2 items would go back to.",
                     message: "Undo puts them back with a number added to their names.", confirmLabel: "Keep Both",
                     confirmIsDefault: true))
     }

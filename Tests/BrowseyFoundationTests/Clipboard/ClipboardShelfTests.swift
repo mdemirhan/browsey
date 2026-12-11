@@ -516,14 +516,14 @@ struct ClipboardShelfTests {
         #expect(ClipboardTexts.moveItemsHereTitle(count: 7) == "Move 7 Items Here")
         #expect(ClipboardTexts.switchModeTitle(from: .cut) == "Copy Instead of Moving")
         #expect(ClipboardTexts.switchModeTitle(from: .copy) == "Move Instead of Copying")
-        #expect(ClipboardTexts.putBackTitle(7) == "Put Back the 7 Items You Gathered")
+        #expect(ClipboardTexts.putBackTitle(7) == "Put Back the 7 Items You Added")
         #expect(ClipboardTexts.sectionTitle(.cut, count: 4) == "Cut \u{B7} 4")
     }
 
     @Test func theNameQuestionNamesTheOtherItemsFolder() {
         let one = [ClipboardNameClash(path: "/web/README.md", otherPath: "/api/README.md")]
         #expect(ClipboardTexts.clashTitle(one) == "Another item named \u{201C}README.md\u{201D} is on the clipboard")
-        #expect(ClipboardTexts.clashMessage(one).hasPrefix("It\u{2019}s from \u{201C}api\u{201D}."))
+        #expect(ClipboardTexts.clashMessage(one).hasPrefix("The other one is from \u{201C}api\u{201D}."))
         #expect(ClipboardTexts.clashUseTitle(one) == "Use This One")
         #expect(ClipboardTexts.clashDontAddTitle(one) == "Don\u{2019}t Add")
         let two = one + [ClipboardNameClash(path: "/web/index.ts", otherPath: "/api/index.ts")]
@@ -622,19 +622,22 @@ struct ClipboardShelfEndNoticeTests {
             items: [], movedItemCount: moved)
     }
 
-    /// A paste of both says how many it moved and how many it copied.
+    /// A paste of both says how many it moved and how many it copied, under a title saying what was skipped.
     @Test func aPasteOfBothSaysWhatItDidOfEach() {
+        #expect(WriteEndNotices.plannedSkipMessage(write(completed: 3, moved: 2)) == "Moved 2, copied 1.")
+        #expect(WriteEndNotices.plannedSkipMessage(write(completed: 2, moved: 2)) == "Moved 2 items.")
+        #expect(WriteEndNotices.plannedSkipMessage(write(completed: 2, moved: 0)) == "Copied 2 items.")
+        #expect(WriteEndNotices.plannedSkipMessage(write(completed: 2, moved: nil)) == "Copied 2 items.")
         #expect(
-            WriteEndNotices.plannedSkipMessage(write(completed: 3, moved: 2))
-                == "Moved 2, copied 1. Skipped 1 item that already exists.")
+            WriteEndNotices.plannedSkipTitle(write(completed: 2, moved: 0, skipped: 2))
+                == "Skipped 2 items that already exist")
+    }
+
+    /// With nothing done, the title says so and the line under it says what was skipped.
+    @Test func nothingDoneSaysWhatWasSkipped() {
+        #expect(WriteEndNotices.plannedSkipTitle(write(completed: 0, moved: nil)) == "Nothing pasted")
         #expect(
-            WriteEndNotices.plannedSkipMessage(write(completed: 2, moved: 2))
-                == "Moved 2 items. Skipped 1 item that already exists.")
-        #expect(
-            WriteEndNotices.plannedSkipMessage(write(completed: 2, moved: 0))
-                == "Copied 2 items. Skipped 1 item that already exists.")
-        #expect(
-            WriteEndNotices.plannedSkipMessage(write(completed: 2, moved: nil))
-                == "Copied 2 items. Skipped 1 item that already exists.")
+            WriteEndNotices.plannedSkipMessage(write(completed: 0, moved: nil))
+                == "Skipped 1 item that already exists.")
     }
 }

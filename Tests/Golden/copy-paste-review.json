@@ -11068,7 +11068,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],
@@ -11158,7 +11158,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],
@@ -11912,7 +11912,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],
@@ -12198,7 +12198,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],
@@ -15783,7 +15783,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],
@@ -15843,7 +15843,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],
@@ -15873,7 +15873,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],
@@ -17032,7 +17032,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],
@@ -17160,7 +17160,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],
@@ -17693,7 +17693,7 @@
               "relativePath": "f",
               "choice": "overwrite",
               "choices": ["merge", "keep_both", "overwrite", "skip"],
-              "detail": "Replaces the existing folder; everything in it is also in yours",
+              "detail": "Replaces the existing folder. Everything in it is also in yours",
               "tone": "danger"
             }
           ],

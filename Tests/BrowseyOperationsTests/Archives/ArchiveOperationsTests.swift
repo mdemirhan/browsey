@@ -348,7 +348,7 @@ import Testing
             let t = UndoTest(root: root, trashDir: trashDir)
             let end = try await Self.extract(t, [zip])
             #expect(end.status == .failed)
-            #expect(end.result?.error?.contains("couldn\u{2019}t be marked as downloaded") == true)
+            #expect(end.result?.error?.contains("couldn\u{2019}t be given the same mark") == true)
             #expect(try Self.names(root) == ["Photos.zip"])
             await t.shutDown()
         }

@@ -146,7 +146,7 @@ import Testing
         for folder in [folders.out, refusing] {
             let error = #expect(throws: ArchiveError.self) { try Self.extract(folders.archive, into: folder) }
             #expect(error?.reason == .notQuarantined, "\(folder)")
-            #expect(error?.message.contains("couldn\u{2019}t be marked as downloaded") == true)
+            #expect(error?.message.contains("couldn\u{2019}t be given the same mark") == true)
         }
         #expect(try Self.names(refusing).isEmpty)
         // Without a quarantine on the archive, nothing is asked of the items.

@@ -328,7 +328,7 @@ public struct ConvertImagesSheet: Equatable, Sendable {
     /// What the new images are named and made from, said under the notes whatever the format and wherever they go
     /// (the Location choices say where).
     public static let whereTheyGo =
-        "Each new image keeps its original\u{2019}s name, with the new extension; a name already taken is numbered. "
+        "Each new image keeps its original\u{2019}s name, with the new extension. A name already taken gets a number. "
         + "Edits kept in sidecar files (.xmp) aren\u{2019}t applied."
 
     /// What the format does to these pictures, then where the new images go.

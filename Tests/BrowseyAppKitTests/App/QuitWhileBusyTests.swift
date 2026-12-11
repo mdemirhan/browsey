@@ -19,7 +19,7 @@ import Testing
         #expect(copy?.message == "A copy is still in progress.")
         #expect(
             copy?.detail
-                == "If you quit now, it stops after the current item. Items already copied stay where they are; a folder still being copied isn’t left half copied."
+                == "If you quit now, it stops after the current item. Items already copied stay where they are. A folder still being copied isn’t left half copied."
         )
         let move = QuitWhileBusy.describe(.move)
         #expect(move?.message == "A move is still in progress.")
@@ -53,7 +53,7 @@ import Testing
         #expect(question?.message == "Items are still being renamed.")
         #expect(
             question?.detail
-                == "If you close the window now, it stops after the current item. Items already renamed keep their new names; the rest keep their old ones."
+                == "If you close the window now, it stops after the current item. Items already renamed keep their new names. The rest keep their old ones."
         )
     }
 
@@ -76,7 +76,7 @@ import Testing
         #expect(question?.message == "A copy is still in progress.")
         #expect(
             question?.detail
-                == "If you close the window now, it stops after the current item. Items already copied stay where they are; a folder still being copied isn’t left half copied."
+                == "If you close the window now, it stops after the current item. Items already copied stay where they are. A folder still being copied isn’t left half copied."
         )
         #expect(QuitWhileBusy.describe(.rename, trigger: .close) == nil)
     }

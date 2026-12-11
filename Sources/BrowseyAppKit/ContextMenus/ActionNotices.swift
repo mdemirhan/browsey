@@ -18,7 +18,7 @@ enum ActionNoticeText {
     static func openItemLimit(_ action: String, selected: Int, limit: Int) -> String {
         let verb = action == "Open" ? "opens" : "edits"
         return
-            "Browsey \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. Select fewer, or raise the limit in Settings → Files."
+            "Browsey \(verb) up to \(FormatLocale.count(limit)) item\(limit == 1 ? "" : "s") at a time, and \(FormatLocale.count(selected)) are selected. Select fewer, or raise “Open or edit at most” in Settings → Files."
     }
 
     static func alwaysOpenWithTitle(appName: String) -> String {
@@ -35,17 +35,22 @@ enum ActionNoticeText {
 
     static func openFailureTitle(_ appName: String) -> String { "Couldn’t Open in \(appName)" }
 
-    static func openFailureMessage(count: Int, appName: String, detail: String) -> String {
-        "Browsey couldn’t open \(count == 1 ? "it" : "them") in \(appName). \(detail)"
+    static func openFailureMessage(paths: [String], appName: String, detail: String) -> String {
+        "Browsey couldn’t open \(named(paths)) in \(appName). \(detail)"
+    }
+
+    /// “report.pdf”, or “these 3 items” where there are several: the alert's title names no item.
+    private static func named(_ paths: [String]) -> String {
+        paths.count == 1 ? "“\(NodePath.basename(paths[0]))”" : "these \(FormatLocale.count(paths.count)) items"
     }
 
     static let terminalFailureTitle = "Couldn’t Open Terminal"
     static let terminalFailureMessage =
-        "Browsey couldn’t open the terminal app in this folder. Choose another in Settings → Files."
+        "Browsey couldn’t open the terminal app in this folder. Choose another app for Terminal in Settings → Files."
     static let finderFailureTitle = "Couldn’t Show in Finder"
 
-    static func finderFailureMessage(count: Int, detail: String?) -> String {
-        "Finder couldn’t show \(count == 1 ? "it" : "them"). \(detail ?? "Finder didn’t answer.")"
+    static func finderFailureMessage(paths: [String], detail: String?) -> String {
+        "Finder couldn’t show \(named(paths)). \(detail ?? "Finder didn’t answer.")"
     }
 
     /// After an open in macOS: an item macOS didn't open is only logged, whichever control asked.

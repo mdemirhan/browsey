@@ -80,13 +80,20 @@ enum WindowNotice: Equatable {
         switch self {
         case .tabLimit: "A window can have up to \(AppPreferenceLimits.openTabsLimit) tabs"
         case .tabViewFoldersGone(let panes):
-            panes == 1
-                ? "The tab view\u{2019}s folder is gone: the pane shows the nearest folder above it"
-                : "The tab view\u{2019}s folders are gone: the panes show the nearest folders above them"
+            panes == 1 ? "The tab view\u{2019}s folder is gone" : "The tab view\u{2019}s folders are gone"
         case .notMergedForUnsavedFiles(let windows):
             windows == 1
                 ? "A window with unsaved changes wasn\u{2019}t merged"
                 : "\(FormatLocale.count(windows)) windows with unsaved changes weren\u{2019}t merged"
+        }
+    }
+
+    /// The line under the title, where the notice has one.
+    var message: String? {
+        switch self {
+        case .tabViewFoldersGone(let panes):
+            panes == 1 ? "Showing the folder above it" : "Showing folders above them"
+        case .tabLimit, .notMergedForUnsavedFiles: nil
         }
     }
 }
@@ -115,7 +122,9 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     var mountDiskImage: (String) async -> DiskImageOpenResponse = { _ in DiskImageOpenResponse(status: .failed) }
     /// Shows a notice in a window: by default a notification, or a beep when none can show.
     var showNotice: (WindowNotice, NSWindow?) -> Void = { notice, window in
-        if !NotificationOverlay.push(.info, title: notice.title, in: window) { NSSound.beep() }
+        if !NotificationOverlay.push(.info, title: notice.title, message: notice.message, in: window) {
+            NSSound.beep()
+        }
     }
     /// A beep: a window view's window doesn't replace one while something is open in it.
     var beep: () -> Void = { NSSound.beep() }

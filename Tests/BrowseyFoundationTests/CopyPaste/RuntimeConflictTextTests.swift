@@ -23,10 +23,10 @@ struct RuntimeConflictTextTests {
     @Test(arguments: [
         (
             RuntimeConflictReason.destinationChanged,
-            "\u{201C}report.txt\u{201D} in \u{201C}Folder\u{201D} changed while pasting"
+            "\u{201C}report.txt\u{201D} in \u{201C}Folder\u{201D} changed during the paste"
         ),
         (.destinationDeleted, "\u{201C}report.txt\u{201D} is no longer in \u{201C}Folder\u{201D}"),
-        (.sourceChanged, "\u{201C}new.txt\u{201D} changed while pasting"),
+        (.sourceChanged, "\u{201C}new.txt\u{201D} changed during the paste"),
         (.sourceDeleted, "\u{201C}new.txt\u{201D} is no longer available"),
     ])
     func saysWhatChangedInItsTitle(reason: RuntimeConflictReason, title: String) {
@@ -36,9 +36,9 @@ struct RuntimeConflictTextTests {
     // The verb runs through the title, the Stop button, the checkbox and the card of the item on its way.
     @Test func speaksOfAMoveAsAMove() {
         let move = text(.destinationCreated, verb: .move)
-        #expect(move.title == "\u{201C}report.txt\u{201D} appeared in \u{201C}Folder\u{201D} while moving")
+        #expect(move.title == "\u{201C}report.txt\u{201D} appeared in \u{201C}Folder\u{201D} during the move")
         #expect(move.stopLabel == "Stop Moving")
-        #expect(move.checkboxLabel == "Do the same for similar changes while moving")
+        #expect(move.checkboxLabel == "Do the same for similar changes during the move")
         #expect(move.cards.map(\.label) == ["In \u{201C}Folder\u{201D} now", "Being moved"])
     }
 

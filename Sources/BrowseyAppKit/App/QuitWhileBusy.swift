@@ -69,7 +69,7 @@ public enum QuitWhileBusy {
         case .copy:
             return (
                 "A copy is still in progress.",
-                "\(stops) Items already copied stay where they are; a folder still being copied isn\u{2019}t left half copied."
+                "\(stops) Items already copied stay where they are. A folder still being copied isn\u{2019}t left half copied."
             )
         case .move:
             // A folder moved to another disk is copied whole, then its original removed: stopped during the
@@ -92,12 +92,12 @@ public enum QuitWhileBusy {
         case .batchRename:
             return (
                 "Items are still being renamed.",
-                "\(stops) Items already renamed keep their new names; the rest keep their old ones."
+                "\(stops) Items already renamed keep their new names. The rest keep their old ones."
             )
         case .convertImages:
             return (
                 "Images are still being converted.",
-                "\(stops) The images already converted stay; the rest aren\u{2019}t converted."
+                "\(stops) The images already converted stay. The rest aren\u{2019}t converted."
             )
         case .makeAlias:
             return ("Aliases are still being made.", "\(stops) The aliases already made stay.")
@@ -118,7 +118,7 @@ public enum QuitWhileBusy {
                 ? ("A zip is still being made.", "\(now), and no zip is left.")
                 : (
                     "An archive is still being extracted.",
-                    "\(now). Archives already extracted stay; nothing of the one being extracted is left."
+                    "\(now). Archives already extracted stay. Nothing of the one being extracted is left."
                 )
         case .rename, .newFolder, .newFile:
             return nil

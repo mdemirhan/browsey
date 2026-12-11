@@ -101,7 +101,7 @@ struct OtherDiskRecoveryTests {
             #expect(journal.entries().map(\.disk) == Array(repeating: "the-disk-there-before", count: 3))
             #expect(
                 atStart.notices == [
-                    "“a.txt” was being moved onto “stick”, which isn’t connected. Connect it and Browsey puts “a.txt” in place; until then it is under the hidden name “.a.txt.browsey-0123abcd” there."
+                    "“a.txt” was being moved onto “stick”, which isn’t connected. Connect “stick”, and Browsey puts “a.txt” in place. Until then, “a.txt” is on “stick” under the hidden name “.a.txt.browsey-0123abcd”."
                 ])
             #expect(later == RecoveryReport())
             #expect(Disk.list(folder) == ["keep.txt"])
