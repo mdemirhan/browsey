@@ -269,9 +269,11 @@ final class TabDragDrop {
     func session(for info: any NSDraggingInfo) -> DragSession? {
         if let own = Self.ownDrag, info.draggingSource is FileDragSource, own.windowNumber == tab?.window?.windowNumber
         {
+            tab?.userInteracted()
             external = nil
             return own.session
         }
+        tab?.userInteracted()
         let sequence = info.draggingSequenceNumber
         if let external, external.sequence == sequence { return external.session }
         let read = DragPasteboard.draggedIn(DragPasteboard.read(info.draggingPasteboard))

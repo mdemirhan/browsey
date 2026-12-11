@@ -375,8 +375,10 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         // Settings reads and writes the app's preferences, not a window's: it asks the channel for no window.
         pages.loadPreferences = { [weak channel] in channel?.preferences(for: nil) ?? store.preferences() }
         pages.updatePreferences = { [weak channel] change in channel?.update(from: nil) { $0.apply(change) } }
+        let trash = TrashFolders()
+        windows.setResolvedTrashHome(trash.home)
         let folderWatches = FolderWatches(
-            .app(cache: directoryService.cache) { [weak windows] windowID, change in
+            .app(cache: directoryService.cache, trash: trash) { [weak windows] windowID, change in
                 windows?.folderChanged(windowID: windowID, change)
             })
         self.folderWatches = folderWatches
@@ -455,6 +457,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             // What was just copied reaches the system's clipboard, so other apps paste it after the quit; waited for
             // up to 3 s, a write of tens of thousands of files taking seconds.
             await self?.explorerWindows?.clipboard.system?.settled(within: .seconds(3))
+            self?.explorerWindows?.watchVisibility.stopAll()
             self?.folderWatches?.stopAll()
             // No search goes on walking the disk while the app quits.
             SearchRuntime.shared.close()

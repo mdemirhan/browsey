@@ -30,7 +30,7 @@ Reading the details of 20,000 selected files took under 0.9 s once, in a debug b
 
 | Item | Decision | Why |
 |---|---|---|
-| Folder watcher | Latency is 0.25 s. It keeps running while the window is hidden or covered. | The longer latency nearly halves the cost under extreme activity, and the first change still arrives at once. Stopping while hidden would save little and force a full read on each return. |
+| Folder watcher | Latency is 0.25 s, nested paths are filtered in raw UTF-8 bytes without string allocation, and watches pause after 1.5 s when a window is hidden, minimized, or fully occluded (except unified Trash, or while a visible floating Info panel describes that window). | Raw byte filtering removes nested allocation overhead while active; pausing stops hidden-window reloads and idle wake-ups, and resuming reconciles once the new stream is live so in-place edits are never missed. |
 | Info panel re-reads | Left as is: with the panel open, every outside change re-reads its item. | One extra read per settled change, at most a few a second. With nothing selected it has to re-read anyway. |
 | Details during search | Left as is: details of selected files are read during search too, rather than after it ends. | The worst case is a second, once, and waiting would leave the selection's total unknown until the search ends. |
 | Date groups | Grouped by a date, the folder on screen is grouped again on the system's day-changed notification, which also comes after a wake or a clock change. No timer of the app's own; nothing at all while no pane groups by a date. | The groups move on only at midnight. |

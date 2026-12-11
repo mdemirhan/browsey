@@ -32,6 +32,20 @@ final class InfoPopOut: NSObject, NSWindowDelegate {
     }
 
     private var activationObserver: NSObjectProtocol?
+    private var ownerObservers: [UUID: (MainWindowController?, MainWindowController?) -> Void] = [:]
+
+    /// Notifies when `owner` changes (from old tab to new tab), returning a removal closure.
+    func observeOwnerChanged(_ body: @escaping (MainWindowController?, MainWindowController?) -> Void) -> () -> Void {
+        let id = UUID()
+        ownerObservers[id] = body
+        return { [weak self] in self?.ownerObservers.removeValue(forKey: id) }
+    }
+
+    private func notifyOwnerChanged(from previous: MainWindowController?, to current: MainWindowController?) {
+        for observer in ownerObservers.values {
+            observer(previous, current)
+        }
+    }
 
     /// The app came to the front from another (⌘Tab, the Dock, a click on one of its windows): the window comes up
     /// with the explorer window it describes, rather than stay behind it or behind another app's windows. Between the
@@ -81,6 +95,7 @@ final class InfoPopOut: NSObject, NSWindowDelegate {
         owner = nil
         wiredBy = nil
         window?.orderOut(nil)
+        notifyOwnerChanged(from: tab, to: nil)
     }
 
     func follow(_ tab: MainWindowController) {
@@ -89,6 +104,7 @@ final class InfoPopOut: NSObject, NSWindowDelegate {
         owner = tab
         previous?.infoController?.update()
         tab.infoController?.update()
+        notifyOwnerChanged(from: previous, to: tab)
     }
 
     /// On screen, in front of the app's windows; with `focus`, with the keyboard.

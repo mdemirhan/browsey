@@ -112,8 +112,19 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     private var nextGroupNumber = 1_000_000
     private var reconcileScheduled = false
 
-    /// The one folder watch of the app: each window watches its front tab's folder.
-    var folderWatches: FolderWatches?
+    /// The one folder watch of the app: each window watches its front tab's folder while visible.
+    var folderWatches: FolderWatches? {
+        didSet {
+            folderWatches?.onStreamReconciled = { [weak self] windowID, path in
+                self?.watchVisibility.markReconciled(watchID: windowID, path: DiskPath(path))
+            }
+        }
+    }
+    /// Per-window-group pause/resume policy for folder watches when windows are off-screen or occluded.
+    let watchVisibility: WindowWatchVisibility
+    /// Injectable visibility check for tests. When nil, defaults to on-screen visibility when `presentsWindows` is
+    /// true, and always visible in headless tests (`presentsWindows == false`).
+    var isGroupVisibleForWatching: ((ExplorerTabGroup) -> Bool)?
     /// Something the menu shows changed: which windows are open, which is in front, whether they are on screen.
     var onWindowsChanged: () -> Void = {}
     /// What a tab says the menu should show.
@@ -140,15 +151,58 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     var defersWindows = false
 
     /// Where a tab with nowhere else to go opens.
-    var home = DiskPath.home.string
+    var home = DiskPath.home.string {
+        didSet {
+            if DiskPath(home) != DiskPath(oldValue) {
+                cachedTrashHome = nil
+                trashResolveGeneration &+= 1
+                trashResolveInFlightGeneration = nil
+                resolveTrashHomeInBackground()
+            }
+        }
+    }
+    /// Cached real and spelled paths of `home`'s Trash so `syncWatches` never calls `realpath` on the main actor.
+    private var cachedTrashHome: (real: DiskPath, spelled: DiskPath)?
+    private var trashResolveGeneration: UInt64 = 0
+    private var trashResolveInFlightGeneration: UInt64?
+
+    var isTrashHomeResolved: Bool { cachedTrashHome != nil }
+
+    /// Supplies the already-resolved Trash home path (e.g. shared from `AppDelegate`'s `TrashFolders`) so pausing
+    /// never needs a main-actor `realpath` call.
+    func setResolvedTrashHome(_ realPath: String) {
+        cachedTrashHome = (real: DiskPath(realPath), spelled: DiskPath(NodePath.join(home, ".Trash")))
+        trashResolveInFlightGeneration = nil
+    }
+
+    private func resolveTrashHomeInBackground() {
+        guard cachedTrashHome == nil, trashResolveInFlightGeneration != trashResolveGeneration else { return }
+        let homePath = home
+        let generation = trashResolveGeneration
+        trashResolveInFlightGeneration = generation
+        Task { [weak self] in
+            let real = await BlockingWork.run(qos: .utility) { TrashFolders(homePath: homePath).home }
+            guard let self, self.trashResolveGeneration == generation else { return }
+            self.cachedTrashHome = (real: DiskPath(real), spelled: DiskPath(NodePath.join(homePath, ".Trash")))
+            self.trashResolveInFlightGeneration = nil
+            for group in self.liveGroups where self.watchVisibility.isPaused(ObjectIdentifier(group)) {
+                self.syncWatches(for: group)
+            }
+        }
+    }
     /// Which disk a path is on: `/Volumes/<name>`, or `/`.
     var volumeRoot: (String) -> String = { ExplorerTabs.volumeRootPath($0) }
     private var observers: [any NSObjectProtocol] = []
+    private var stopInfoOwnerObserver: (() -> Void)?
     private var volumesToken: SidebarVolumes.Token?
     private var mountedDiskPaths: Set<String> = []
 
-    init(store: AppStateStore, quit: QuitCoordinator) {
+    init(
+        store: AppStateStore, quit: QuitCoordinator,
+        watchScheduler: any FolderWatchScheduler = DispatchFolderWatchScheduler()
+    ) {
         self.store = store
+        self.watchVisibility = WindowWatchVisibility(scheduler: watchScheduler)
         // The app's own tab commands open tabs; macOS doesn't make windows into tabs by itself.
         NSWindow.allowsAutomaticWindowTabbing = false
         var host = ExplorerWindowController<ExplorerTabGroup>.Host(
@@ -157,6 +211,12 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
             workArea: { ScreenGeometry.workArea(for: $0) })
         host.windowsChanged = { [unowned self] in onWindowsChanged() }
         controller = ExplorerWindowController(host: host, quit: quit)
+        watchVisibility.onPauseStateChanged = { [weak self] groupID, _ in
+            guard let self,
+                let group = self.groups.first(where: { ObjectIdentifier($0) == groupID && !$0.isDestroyed })
+            else { return }
+            self.syncWatches(for: group)
+        }
         // Copy or Cut in one window is told to the others: their marks and buttons follow; a window opened later finds
         // it there.
         clipboard.sendToOtherWindows = { [unowned self] senderID, _ in
@@ -172,6 +232,30 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
             ) { [weak self] _ in
                 MainActor.assumeIsolated { self?.lookAtSystemClipboard() }
             })
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSApplication.didHideNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.allGroupsVisibilityChanged() }
+            })
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSApplication.didUnhideNotification, object: nil, queue: .main
+            ) { [weak self] _ in
+                MainActor.assumeIsolated { self?.allGroupsVisibilityChanged() }
+            })
+        observers.append(
+            NotificationCenter.default.addObserver(
+                forName: NSWindow.didChangeOcclusionStateNotification, object: nil, queue: .main
+            ) { [weak self] notification in
+                let window = notification.object as? NSWindow
+                MainActor.assumeIsolated { self?.windowOcclusionChanged(window) }
+            })
+        stopInfoOwnerObserver = InfoPopOut.shared.observeOwnerChanged { [weak self] previous, current in
+            guard let self else { return }
+            if let group = previous?.group { self.groupVisibilityChanged(group) }
+            if let group = current?.group, group !== previous?.group { self.groupVisibilityChanged(group) }
+        }
         observers.append(
             NotificationCenter.default.addObserver(
                 forName: NSMenu.didBeginTrackingNotification, object: nil, queue: .main
@@ -197,6 +281,15 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
                     for group in self?.groups ?? [] { group.startupDiskNameChanged() }
                 }
             })
+    }
+
+    isolated deinit {
+        watchVisibility.stopAll()
+        stopInfoOwnerObserver?()
+        for observer in observers {
+            NotificationCenter.default.removeObserver(observer)
+            NSWorkspace.shared.notificationCenter.removeObserver(observer)
+        }
     }
 
     // MARK: Tabs that follow the disk
@@ -482,6 +575,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     // MARK: What the windows tell it
 
     func groupClosed(_ group: ExplorerTabGroup) {
+        watchVisibility.groupGone(ObjectIdentifier(group))
         groups.removeAll { $0 === group }
         // An operation it ran goes on in the window in front, or stops.
         onExplorerWindowClosed(group)
@@ -491,40 +585,150 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     func tabGone(_ tab: MainWindowController) {
         // The Info panel in a window of its own goes with the tab it describes, until another tab takes it.
         InfoPopOut.shared.ownerGone(tab)
-        for pane in tab.panes { folderWatches?.watch(windowID: pane.watchID, path: nil) }
+        for pane in tab.panes {
+            folderWatches?.watch(windowID: pane.watchID, path: nil)
+            watchVisibility.paneGone(watchID: pane.watchID)
+        }
         FolderSizeService.shared.forget(windowID: tab.windowID)
     }
 
-    /// The tab got the keyboard: a change its folder's watch could not see is looked for.
+    /// The tab got the keyboard: a paused watch resumes with full reconciliation; otherwise a change its watch
+    /// could not see is looked for.
     func tabFocused(_ tab: MainWindowController) {
         onTabFocused(tab)
         // The Info panel in a window of its own describes the tab in front.
         InfoPopOut.shared.follow(tab)
-        for pane in tab.panes { folderWatches?.checkForMissedChanges(windowID: pane.watchID) }
+        let resumed = tab.group.map { ensureWatchingIfPaused(for: $0) } ?? false
+        if !resumed {
+            for pane in tab.panes { folderWatches?.checkForMissedChanges(windowID: pane.watchID) }
+        }
         tabNavigated(tab)
     }
 
-    /// Only the folder of a window's front tab is watched; a tab in the background reads its folder again when it
-    /// comes back.
+    /// Only the folder of a visible window's front tab is watched; a tab in the background or in a paused hidden
+    /// window reads its folder again when it comes back.
     func tabNavigated(_ tab: MainWindowController) {
-        if let group = tab.group, let watches = folderWatches {
-            let front = group.selected
-            for other in group.tabs {
-                for pane in other.panes {
-                    // A pane that let go of its folder shows nothing that could change.
-                    let path = other === front && pane.loaded ? pane.shownFolderPath : ""
-                    watches.watch(
-                        windowID: pane.watchID, path: path.isEmpty ? nil : path,
-                        listedModifiedTime: pane.listedModifiedTime)
-                }
-                // A second pane closed since stops being watched.
-                if let closed = other.closedPaneWatchID {
-                    watches.watch(windowID: closed, path: nil)
-                    other.closedPaneWatchID = nil
-                }
-            }
+        if let group = tab.group {
+            syncWatches(for: group)
         }
         reportMenuState(tab)
+    }
+
+    /// Reconciles `folderWatches` for every tab and pane in `group` according to selection, loaded state, and pause
+    /// state. Separated from `tabNavigated` so visibility transitions do not spuriously re-report menu state.
+    func syncWatches(for group: ExplorerTabGroup) {
+        guard !group.isDestroyed, let watches = folderWatches else { return }
+        let paused = watchVisibility.isPaused(ObjectIdentifier(group))
+        let front = group.selected
+        let trashPaths = paused ? cachedTrashHome : nil
+        if paused && trashPaths == nil {
+            resolveTrashHomeInBackground()
+        }
+        for other in group.tabs {
+            for pane in other.panes {
+                // A pane that let go of its folder shows nothing that could change.
+                let rawPath = other === front && pane.loaded ? pane.shownFolderPath : ""
+                guard !rawPath.isEmpty else {
+                    watches.watch(windowID: pane.watchID, path: nil)
+                    continue
+                }
+                let diskPath = DiskPath(rawPath)
+                // Exempt unified Trash (which runs independent secondary streams on external disks without per-stream
+                // `onStart` readiness) so resuming cannot race with late volume streams. While Trash resolution is
+                // still running off-main on a freshly changed home path, conservatively keep watching until it lands.
+                let isUnifiedTrash = trashPaths.map { diskPath == $0.real || diskPath == $0.spelled } ?? true
+                if paused && !isUnifiedTrash {
+                    watchVisibility.markPausedPane(watchID: pane.watchID, path: diskPath)
+                    watches.watch(windowID: pane.watchID, path: nil)
+                } else {
+                    let reconcile = watchVisibility.needsReconciliation(watchID: pane.watchID, path: diskPath)
+                    watches.watch(
+                        windowID: pane.watchID, path: rawPath, listedModifiedTime: pane.listedModifiedTime,
+                        reconcileOnStart: reconcile)
+                }
+            }
+            // A second pane closed since stops being watched.
+            if let closed = other.closedPaneWatchID {
+                watches.watch(windowID: closed, path: nil)
+                watchVisibility.paneGone(watchID: closed)
+                other.closedPaneWatchID = nil
+            }
+        }
+    }
+
+    /// Re-evaluates whether `group`'s folder watches should stay active, wait out the pause grace period, or resume.
+    func groupVisibilityChanged(_ group: ExplorerTabGroup) {
+        guard !group.isDestroyed else { return }
+        let visible = groupIsVisibleForWatching(group)
+        watchVisibility.visibilityChanged(for: ObjectIdentifier(group), visible: visible) { [weak self, weak group] in
+            guard let self, let group, !group.isDestroyed else { return true }
+            return self.groupIsVisibleForWatching(group)
+        }
+    }
+
+    /// O(1) fast check used by interaction hooks before resolving `group.selected`.
+    func isGroupWatchPausedOrPending(_ group: ExplorerTabGroup) -> Bool {
+        !group.isDestroyed && watchVisibility.isPausedOrPending(ObjectIdentifier(group))
+    }
+
+    /// Safety valve: O(1) check called on user interaction (focus, click, scroll, key, drag-enter) so a paused watch
+    /// immediately resumes and reconciles even if an OS occlusion notification was missed.
+    @discardableResult
+    func ensureWatchingIfPaused(for group: ExplorerTabGroup) -> Bool {
+        guard !group.isDestroyed else { return false }
+        let groupID = ObjectIdentifier(group)
+        guard watchVisibility.isPausedOrPending(groupID) else { return false }
+        return watchVisibility.resumeIfNeeded(groupID)
+    }
+
+    /// Manual refresh (⌘R): ensures a paused watch restarts immediately while keeping every paused pane's
+    /// post-`onStart` reconciliation obligation intact until the replacement stream confirms it is live.
+    func resumeWatchesForManualRefresh(in tab: MainWindowController) {
+        guard let group = tab.group, !group.isDestroyed else { return }
+        let resumed = watchVisibility.resumeIfNeeded(ObjectIdentifier(group))
+        if !resumed {
+            syncWatches(for: group)
+        }
+    }
+
+    private func allGroupsVisibilityChanged() {
+        for group in liveGroups {
+            groupVisibilityChanged(group)
+        }
+    }
+
+    private func windowOcclusionChanged(_ window: NSWindow?) {
+        if let tabWindow = window as? ExplorerTabWindow, let group = tabWindow.explorerTab?.group {
+            groupVisibilityChanged(group)
+        } else if window is InfoPopOutWindow || window == nil {
+            allGroupsVisibilityChanged()
+        }
+    }
+
+    private func groupIsVisibleForWatching(_ group: ExplorerTabGroup) -> Bool {
+        if let custom = isGroupVisibleForWatching {
+            return custom(group)
+        }
+        guard presentsWindows else { return true }
+        return Self.isGroupVisibleOnScreen(group)
+    }
+
+    /// Whether `group` or a visible floating Info panel describing its front tab can currently be seen on screen.
+    static func isGroupVisibleOnScreen(_ group: ExplorerTabGroup) -> Bool {
+        guard group.isMaterialized, !group.isDestroyed else { return true }
+        if NSApp.isHidden { return false }
+        if let window = group.selected?.window,
+            window.isVisible, !window.isMiniaturized, window.occlusionState.contains(.visible)
+        {
+            return true
+        }
+        if let owner = InfoPopOut.shared.owner, owner === group.selected,
+            let infoWindow = InfoPopOut.shared.window,
+            infoWindow.isVisible, !infoWindow.isMiniaturized, infoWindow.occlusionState.contains(.visible)
+        {
+            return true
+        }
+        return false
     }
 
     func reportMenuState(_ tab: MainWindowController) {
@@ -534,9 +738,10 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     /// A folder a window watches changed.
     func folderChanged(windowID: Int, _ change: FolderChange) {
         // Only the folder on screen matters: one left behind may still be telling of a change.
+        let changedFolder = DiskPath(change.path)
         for tab in allTabs {
             guard let pane = tab.panes.first(where: { $0.watchID == windowID }) else { continue }
-            if change.path == pane.folderPath { pane.reload(changedPaths: change.changedPaths) }
+            if changedFolder == DiskPath(pane.folderPath) { pane.reload(changedPaths: change.changedPaths) }
             return
         }
     }
@@ -599,6 +804,11 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
             controller.absorb(group)
             group.finishAbsorbed()
         }
+        // Finalize watch visibility and streams for surviving and newly adopted groups after ownership settles.
+        for group in liveGroups {
+            groupVisibilityChanged(group)
+            syncWatches(for: group)
+        }
     }
 
     /// A window keeps at most its tab limit (`openTabsLimit`): tabs the system dropped on a full one leave it again,
@@ -627,8 +837,9 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         return sentBack
     }
 
-    private func adopt(_ tabs: [MainWindowController]) {
-        guard let first = tabs.first, let source = first.group else { return }
+    @discardableResult
+    func adopt(_ tabs: [MainWindowController]) -> ExplorerTabGroup? {
+        guard let first = tabs.first, let source = first.group else { return nil }
         nextGroupNumber += 1
         let id = controller.host.newWindowID()
         // The panels of the window it came from, and none of its closed tabs.
@@ -640,5 +851,8 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         groups.append(group)
         controller.adopt(group, id: id, from: source.windowID)
         group.start(adopting: tabs)
+        groupVisibilityChanged(group)
+        syncWatches(for: group)
+        return group
     }
 }

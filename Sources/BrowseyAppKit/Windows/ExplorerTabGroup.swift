@@ -149,20 +149,24 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func show() {
         guard host?.presentsWindows != false else { return }
         if !materialize(makeKey: true) { selected?.window?.makeKeyAndOrderFront(nil) }
+        host?.groupVisibilityChanged(self)
     }
 
     func showInactive() {
         guard host?.presentsWindows != false else { return }
         if !materialize(makeKey: false) { selected?.window?.orderFront(nil) }
+        host?.groupVisibilityChanged(self)
     }
 
     func focus() {
         guard host?.presentsWindows != false else { return }
         if !materialize(makeKey: true) { selected?.window?.makeKeyAndOrderFront(nil) }
+        host?.groupVisibilityChanged(self)
     }
 
     func restore() {
         selected?.window?.deminiaturize(nil)
+        host?.groupVisibilityChanged(self)
     }
 
     func maximize() {
@@ -702,6 +706,20 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     func tabVisibilityChanged(_ tab: MainWindowController) {
         guard tab === selected else { return }
         events.visibilityChanged()
+        host?.groupVisibilityChanged(self)
+    }
+
+    /// Safety valve: direct user interaction on the front tab resumes a paused watch immediately.
+    /// Checks the group's O(1) pause state first so active-window scroll/drag events skip tab lookup.
+    func tabUserInteracted(_ tab: MainWindowController) {
+        guard host?.isGroupWatchPausedOrPending(self) == true, tab === selected else { return }
+        host?.ensureWatchingIfPaused(for: self)
+    }
+
+    /// Manual refresh (⌘R): resumes any paused watch without duplicating the reload on `tab`'s active pane.
+    func tabManualRefresh(_ tab: MainWindowController) {
+        guard tab === selected else { return }
+        host?.resumeWatchesForManualRefresh(in: tab)
     }
 
     /// The tab bar now holds `native`, in its order (tabs dragged in, out or along by the system).
@@ -767,6 +785,9 @@ final class ExplorerTabGroup: ExplorerWindowLike {
             return
         }
         lastSelected = tab
+        if InfoPopOut.shared.owner?.group === self {
+            InfoPopOut.shared.follow(tab)
+        }
         tabCameToFront(tab)
         saveSession()
         host?.tabNavigated(tab)

@@ -141,6 +141,12 @@ final class ExplorerTabWindow: NSWindow {
     /// The app's own menus and tooltips see the window's events first, whether they come
     /// from the system or are sent to the window directly.
     override func sendEvent(_ event: NSEvent) {
+        switch event.type {
+        case .leftMouseDown, .rightMouseDown, .otherMouseDown, .scrollWheel, .keyDown:
+            explorerTab?.userInteracted()
+        default:
+            break
+        }
         if firstClickGate.keepsBack(event, in: self) { return }
         if WindowEventRouting.intercept(event, in: self) { return }
         if WindowOverlayView.existing(in: self)?.forward(event) == true { return }
@@ -1901,8 +1907,15 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         if window.tab.accessoryView !== view { window.tab.accessoryView = view }
     }
 
+    /// Safety valve: called on direct user interaction (click, scroll, key, drag-over) so a paused watch resumes
+    /// immediately even if an OS occlusion notification was missed.
+    func userInteracted() {
+        group?.tabUserInteracted(self)
+    }
+
     /// Refresh: the caches of the listing are let go of, and the folder is read again with the selection kept.
     func refresh() {
+        group?.tabManualRefresh(self)
         services.directoryService.cache.clear()
         readAgain()
         // The tree's way to hear of subfolders added or removed outside the app, for the folder watch

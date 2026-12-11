@@ -413,4 +413,229 @@ struct FolderWatchesTests {
         await drain()
         #expect(harness.changes.count == 1)
     }
+
+    @Test func reconcileOnStartWaitsForStreamReadinessAndInvalidatesEvenWithUnchangedModifiedTime() async {
+        let harness = Harness()
+        harness.holdsStarts = true
+        harness.modifiedTimes["/a"] = 500
+        var order: [String] = []
+        let watches = FolderWatches(
+            FolderWatches.Dependencies(
+                watchFolder: { path, onChange, onFail, onStart in
+                    harness.started += 1
+                    harness.listeners[path] = onChange
+                    harness.failures[path] = onFail
+                    harness.starts[path] = onStart
+                    return {
+                        MainActor.assumeIsolated {
+                            harness.listeners[path] = nil
+                            harness.stopped.append(path)
+                        }
+                    }
+                },
+                readModifiedTime: { path in await MainActor.run { harness.modifiedTimes[path] } },
+                onFolderChanged: { windowID, change in
+                    order.append("notify:\(windowID):\(change.changedPaths == nil ? "nil" : "paths")")
+                    harness.changes.append((windowID, change))
+                },
+                forgetCachedListings: { path, changed in
+                    order.append("forget:\(path):\(changed == nil ? "nil" : "paths")")
+                    harness.forgotten.append((path, changed))
+                },
+                scheduler: harness.scheduler))
+
+        watches.watch(windowID: 1, path: "/a", listedModifiedTime: 500, reconcileOnStart: true)
+        await drain()
+        // Nothing notified before the new stream confirms it is live.
+        #expect(order.isEmpty)
+        #expect(harness.changes.isEmpty)
+
+        // Once the stream starts, cache is evicted before the window is notified, even with identical mtime.
+        harness.run("/a")
+        await drain()
+        #expect(order == ["forget:/a:nil", "notify:1:nil"])
+        #expect(harness.changes.count == 1)
+        #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: nil))
+        watches.stopAll()
+    }
+
+    @Test func ignoresStaleCallbacksFromSupersededStreamGeneration() async {
+        let harness = Harness()
+        var starts: [@MainActor () -> Void] = []
+        var changes: [@MainActor (String?) -> Void] = []
+        var fails: [@MainActor () -> Void] = []
+        let watches = FolderWatches(
+            FolderWatches.Dependencies(
+                watchFolder: { _, onChange, onFail, onStart in
+                    starts.append(onStart)
+                    changes.append(onChange)
+                    fails.append(onFail)
+                    return {}
+                },
+                readModifiedTime: { _ in 100 },
+                onFolderChanged: { windowID, change in harness.changes.append((windowID, change)) },
+                forgetCachedListings: { path, changed in harness.forgotten.append((path, changed)) },
+                scheduler: harness.scheduler))
+
+        watches.watch(windowID: 1, path: "/a", listedModifiedTime: 100, reconcileOnStart: true)
+        // Restarting increments the stream generation while reusing the Watch object.
+        watches.restartWatches(of: "/a")
+        harness.scheduler.advance(by: FolderWatches.settleMilliseconds)
+        await drain()
+        harness.changes.removeAll()
+
+        // Stale callbacks from generation 1 must be ignored.
+        starts[0]()
+        changes[0]("stale.txt")
+        fails[0]()
+        harness.scheduler.advance(by: FolderWatches.settleMilliseconds)
+        await drain()
+        #expect(harness.changes.isEmpty)
+
+        // Generation 2's onStart still reconciles cleanly.
+        starts[1]()
+        await drain()
+        #expect(harness.changes.count == 1)
+        #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: nil))
+        watches.stopAll()
+    }
+
+    @Test func failedReconcileOnStartRefreshesNowAndStillReconcilesAfterSuccessfulRetry() async {
+        let harness = Harness()
+        harness.holdsStarts = true
+        harness.modifiedTimes["/a"] = 100
+        harness.unwatchable.insert("/a")
+
+        harness.watches.watch(windowID: 1, path: "/a", listedModifiedTime: 100, reconcileOnStart: true)
+        await drain()
+        // Immediate fallback refresh ran because the stream could not start yet.
+        #expect(harness.changes.count == 1)
+        #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: nil))
+        harness.changes.removeAll()
+
+        // Once watchable again, retrying starts the stream and still reconciles when `onStart` fires.
+        harness.unwatchable.remove("/a")
+        harness.watches.checkForMissedChanges(windowID: 1)
+        await drain()
+        #expect(harness.changes.isEmpty)
+
+        harness.run("/a")
+        await drain()
+        #expect(harness.changes.count == 1)
+        #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: nil))
+        harness.watches.stopAll()
+    }
+
+    @Test func onFailBeforeStartPreservesReconcileOnStartAcrossRetry() async {
+        let harness = Harness()
+        harness.holdsStarts = true
+        harness.modifiedTimes["/a"] = 100
+
+        harness.watches.watch(windowID: 1, path: "/a", listedModifiedTime: 100, reconcileOnStart: true)
+        harness.fail("/a")
+        harness.scheduler.advance(by: FolderWatches.settleMilliseconds)
+        await drain()
+        #expect(harness.changes.count == 1)
+        harness.changes.removeAll()
+
+        // Retry starts a fresh stream; its `onStart` still reconciles because the previous stream never became live.
+        var reconciled: [(Int, String)] = []
+        harness.watches.onStreamReconciled = { reconciled.append(($0, $1)) }
+        harness.watches.watch(windowID: 1, path: "/a", listedModifiedTime: 100, reconcileOnStart: false)
+        harness.run("/a")
+        await drain()
+        #expect(harness.changes.count == 1)
+        #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: nil))
+        #expect(reconciled.count == 1 && reconciled[0].0 == 1 && reconciled[0].1 == "/a")
+        harness.watches.stopAll()
+    }
+
+    @Test func failedWatchRetryViaFocusAndWatchReconcilesAfterDelayedStart() async {
+        // 1. Retry via `checkForMissedChanges` with delayed `onStart` and a change landing during the startup delay.
+        do {
+            let harness = Harness()
+            harness.modifiedTimes["/a"] = 100
+            harness.watches.watch(windowID: 1, path: "/a")
+            await drain()
+
+            harness.fail("/a")
+            harness.scheduler.advance(by: FolderWatches.settleMilliseconds)
+            await drain()
+            harness.changes.removeAll()
+            harness.forgotten.removeAll()
+
+            // Change happens during downtime AND another change happens while the replacement stream is starting.
+            harness.holdsStarts = true
+            harness.modifiedTimes["/a"] = 200
+            harness.watches.checkForMissedChanges(windowID: 1)
+            await drain()
+            // Does not prematurely compare or notify before the replacement stream is live.
+            #expect(harness.changes.isEmpty)
+
+            harness.modifiedTimes["/a"] = 300
+            harness.run("/a")
+            await drain()
+            #expect(harness.watched == ["/a"])
+            #expect(harness.changes.count == 1)
+            #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: nil))
+            #expect(harness.forgotten.contains { $0.path == "/a" && $0.changed == nil })
+
+            // Baseline is now 300, so a subsequent focus check sees no duplicate change.
+            harness.watches.checkForMissedChanges(windowID: 1)
+            await drain()
+            #expect(harness.changes.count == 1)
+            harness.watches.stopAll()
+        }
+
+        // 2. Retry via `watch(windowID:path:)` (e.g. `syncWatches`) with delayed `onStart` and a change during delay.
+        do {
+            let harness = Harness()
+            harness.modifiedTimes["/a"] = 100
+            harness.watches.watch(windowID: 1, path: "/a")
+            await drain()
+
+            harness.fail("/a")
+            harness.scheduler.advance(by: FolderWatches.settleMilliseconds)
+            await drain()
+            harness.changes.removeAll()
+            harness.forgotten.removeAll()
+
+            harness.holdsStarts = true
+            harness.modifiedTimes["/a"] = 200
+            harness.watches.watch(windowID: 1, path: "/a")
+            await drain()
+            #expect(harness.changes.isEmpty)
+
+            harness.modifiedTimes["/a"] = 300
+            harness.run("/a")
+            await drain()
+            #expect(harness.watched == ["/a"])
+            #expect(harness.changes.count == 1)
+            #expect(harness.changes[0].change == FolderChange(path: "/a", changedPaths: nil))
+            #expect(harness.forgotten.contains { $0.path == "/a" && $0.changed == nil })
+            harness.watches.stopAll()
+        }
+
+        // 3. When retry still fails (unwatchable share), `checkForMissedChanges` preserves baseline and catches mtime.
+        do {
+            let harness = Harness()
+            harness.modifiedTimes["/share"] = 100
+            harness.watches.watch(windowID: 1, path: "/share")
+            await drain()
+
+            harness.unwatchable.insert("/share")
+            harness.fail("/share")
+            harness.scheduler.advance(by: FolderWatches.settleMilliseconds)
+            await drain()
+            harness.changes.removeAll()
+
+            harness.modifiedTimes["/share"] = 200
+            harness.watches.checkForMissedChanges(windowID: 1)
+            await drain()
+            #expect(harness.watched.isEmpty)
+            #expect(harness.changes.count == 1)
+            #expect(harness.changes[0].change == FolderChange(path: "/share", changedPaths: nil))
+            harness.watches.stopAll()
+        }
+    }
 }

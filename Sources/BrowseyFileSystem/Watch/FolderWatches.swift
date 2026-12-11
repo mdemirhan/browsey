@@ -100,6 +100,12 @@ public final class FolderWatches {
         var listedModifiedTime: Double?
         // The folder's time isn't read yet: it is once the watch runs.
         var awaitsFirstRead = true
+        // Monotonic per-stream counter so callbacks from a replaced/stopped stream are ignored even if the same
+        // `Watch` instance is restarted (e.g. `restartWatches(of:)` or failed-start retry).
+        var streamGeneration = 0
+        // Set when resuming from a pause: once the new stream is live (`onStart`), force a cache-evicting full
+        // reconciliation so in-place file edits made while paused (which leave directory mtime unchanged) are caught.
+        var reconcileOnStart = false
 
         init(path: DiskPath) { self.path = path }
 
@@ -108,6 +114,11 @@ public final class FolderWatches {
 
     private let dependencies: Dependencies
     private var watches: [Int: Watch] = [:]
+
+    /// Called once a live watch stream completes a `reconcileOnStart` full cache-evicting reconciliation for
+    /// `(windowID, path)`. Callers tracking pause obligations clear the obligation only here, so deselection,
+    /// re-pause, or stream failure before startup never loses the owed reconciliation.
+    public var onStreamReconciled: ((_ windowID: Int, _ path: String) -> Void)?
 
     public init(_ dependencies: Dependencies) {
         self.dependencies = dependencies
@@ -120,11 +131,26 @@ public final class FolderWatches {
     /// before that, seconds before when it came from the cache: once the watch runs the folder's time is read, as it
     /// is anyway, and when it is another the window is told that anything may have changed, and reads the folder
     /// again. One `stat` for each folder opened, and nothing after.
-    public func watch(windowID: Int, path: String?, listedModifiedTime: Double? = nil) {
+    ///
+    /// When `reconcileOnStart` is true (e.g. resuming a paused watch), once the new stream confirms it is live the
+    /// cached listings are evicted and the window is notified with `changedPaths: nil` even if the folder's
+    /// modification time did not change (catching in-place edits to existing direct children).
+    public func watch(
+        windowID: Int, path: String?, listedModifiedTime: Double? = nil, reconcileOnStart: Bool = false
+    ) {
         let path = path.map(DiskPath.init)
         if let path, let current = watches[windowID], current.path == path {
             if current.stop == nil {
-                start(windowID, current)
+                retryStoppedWatch(windowID, current, requestedReconcile: reconcileOnStart)
+            } else if reconcileOnStart {
+                if current.awaitsFirstRead {
+                    current.reconcileOnStart = true
+                } else {
+                    current.changedNames = nil
+                    current.changedNameSet = []
+                    tell(windowID, current)
+                    onStreamReconciled?(windowID, current.path.string)
+                }
             }
             return
         }
@@ -132,10 +158,11 @@ public final class FolderWatches {
         guard let path else { return }
         let watch = Watch(path: path)
         watch.listedModifiedTime = listedModifiedTime
+        watch.reconcileOnStart = reconcileOnStart
         watches[windowID] = watch
         start(windowID, watch)
         // A watch that couldn't start never runs: the time is read now, for when the window comes back to the front.
-        if watch.stop == nil { firstRead(windowID, watch) }
+        if watch.stop == nil { firstRead(windowID, watch, streamRunning: false) }
     }
 
     /// The window came back to the front: a change the watch could not see (on a network share, say) is
@@ -143,9 +170,35 @@ public final class FolderWatches {
     public func checkForMissedChanges(windowID: Int) {
         guard let watch = watches[windowID] else { return }
         if watch.stop == nil {
-            start(windowID, watch)
+            retryStoppedWatch(windowID, watch, requestedReconcile: false)
+            if watch.stop != nil {
+                // The replacement stream reconciles once `onStart` confirms it is live (or already did on
+                // synchronous start), avoiding both a stale mtime overwrite and a pre-readiness comparison gap.
+                return
+            }
         }
         Task { await compareModifiedTime(windowID, watch) }
+    }
+
+    /// Single recovery path for retrying a failed or previously unwatchable stream from either `watch(...)` or
+    /// `checkForMissedChanges(...)`: once the replacement stream confirms `onStart`, force a cache-evicting full
+    /// reconciliation so changes during downtime or async startup cannot be missed.
+    private func retryStoppedWatch(_ windowID: Int, _ watch: Watch, requestedReconcile: Bool) {
+        if requestedReconcile { watch.reconcileOnStart = true }
+        let hadRequestedReconcile = watch.reconcileOnStart
+        watch.reconcileOnStart = true
+        watch.awaitsFirstRead = true
+        start(windowID, watch)
+        if watch.stop == nil {
+            // Still unable to start: restore `reconcileOnStart` so repeated retries while unwatchable don't
+            // spuriously reload, while preserving any existing `modifiedTime` baseline for focus checks.
+            watch.reconcileOnStart = hadRequestedReconcile
+            if hadRequestedReconcile || watch.modifiedTime == nil {
+                firstRead(windowID, watch, streamRunning: false)
+            } else {
+                watch.awaitsFirstRead = false
+            }
+        }
     }
 
     /// What watching `path` covers changed (a disk came or went, with its part of the Trash): the watches of it start
@@ -154,6 +207,7 @@ public final class FolderWatches {
         let path = DiskPath(path)
         for (windowID, watch) in watches where watch.path == path {
             watch.stop?()
+            watch.awaitsFirstRead = true
             start(windowID, watch)
             noteChange(windowID, watch, name: nil)
         }
@@ -171,10 +225,22 @@ public final class FolderWatches {
     // MARK: Inside
 
     /// The watch runs (or never will): the folder's time is read for the first time, and compared with the time its
-    /// listing was read at.
-    private func firstRead(_ windowID: Int, _ watch: Watch) {
+    /// listing was read at (or, when resuming from pause, forces a full cache-evicting reconciliation once the stream
+    /// is live).
+    private func firstRead(_ windowID: Int, _ watch: Watch, streamRunning: Bool) {
         guard watches[windowID] === watch, watch.awaitsFirstRead else { return }
         watch.awaitsFirstRead = false
+        if watch.reconcileOnStart {
+            if streamRunning { watch.reconcileOnStart = false }
+            watch.listedModifiedTime = nil
+            watch.changedNames = nil
+            watch.changedNameSet = []
+            tell(windowID, watch)
+            if streamRunning {
+                onStreamReconciled?(windowID, watch.path.string)
+            }
+            return
+        }
         let listed = watch.listedModifiedTime
         watch.listedModifiedTime = nil
         recordModifiedTime(windowID, watch)
@@ -193,13 +259,15 @@ public final class FolderWatches {
     private func recordModifiedTime(_ windowID: Int, _ watch: Watch) {
         watch.readCount += 1
         let number = watch.readCount
+        let generation = watch.streamGeneration
         let read = dependencies.readModifiedTime
         let path = watch.path.string
-        // `read` is awaited off the main actor; the answer is applied here.
+        // `read` is awaited off the main actor; the answer is applied here only if still the latest read of the
+        // current stream generation so an older slow `stat` cannot overwrite a newer baseline.
         watch.modifiedTimeRead = Task { @MainActor [weak self, weak watch] in
             let modifiedTime = await read(path)
             guard let self, let watch else { return }
-            if self.watches[windowID] === watch {
+            if self.watches[windowID] === watch, watch.readCount == number, watch.streamGeneration == generation {
                 watch.modifiedTime = modifiedTime
             }
             if watch.readCount == number {
@@ -254,14 +322,18 @@ public final class FolderWatches {
     }
 
     private func start(_ windowID: Int, _ watch: Watch) {
+        watch.streamGeneration &+= 1
+        let generation = watch.streamGeneration
         watch.stop = dependencies.watchFolder(
             watch.path.string,
             { [weak self, weak watch] name in
-                guard let self, let watch else { return }
+                guard let self, let watch, self.watches[windowID] === watch, watch.streamGeneration == generation
+                else { return }
                 self.noteChange(windowID, watch, name: name)
             },
             { [weak self, weak watch] in
-                guard let self, let watch else { return }
+                guard let self, let watch, self.watches[windowID] === watch, watch.streamGeneration == generation
+                else { return }
                 // Started again when the window next asks for the folder or comes to the front; meanwhile
                 // it reads the folder again, which may be gone.
                 // The stream is let go of first: FSEvents does not close it by itself.
@@ -270,8 +342,9 @@ public final class FolderWatches {
                 self.noteChange(windowID, watch, name: nil)
             },
             { [weak self, weak watch] in
-                guard let self, let watch else { return }
-                self.firstRead(windowID, watch)
+                guard let self, let watch, self.watches[windowID] === watch, watch.streamGeneration == generation
+                else { return }
+                self.firstRead(windowID, watch, streamRunning: true)
             })
     }
 
