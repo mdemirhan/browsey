@@ -381,6 +381,20 @@ class IconViewController: ItemGridPane {
         (item as? IconItem)?.applyLook(pane: self, entry: entries[index], key: keys[index])
     }
 
+    /// The items at `paths` changed in place while `listing` stayed the same: mark their thumbnails stale before
+    /// reloading their cells so replaced files re-validate against disk without invalidating unrelated items.
+    override func reloadSameOrderRows(paths: Set<DiskPath>) -> [DiskPath: Int]? {
+        thumbnailStore.markChanged(paths)
+        var staleAhead: [LoadHandle] = []
+        for path in paths {
+            if let handle = aheadOfScreen.removeValue(forKey: path) { staleAhead.append(handle) }
+        }
+        let resolvedCold = super.reloadSameOrderRows(paths: paths)
+        if !staleAhead.isEmpty, asksForThePageAhead { askForThePageAhead() }
+        for handle in staleAhead { handle.cancel() }
+        return resolvedCold
+    }
+
     /// The previews of the files are checked again: at once for the items on screen, which keep their picture until a
     /// new one comes, and when the others come into view.
     override func filesChanged(paths: Set<DiskPath>?) {

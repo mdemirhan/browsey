@@ -8,8 +8,6 @@ public enum DirectoryListingDiff {
         public var entries: [T]
         /// Nothing changed: what is on screen stays as it is.
         public var isUnchanged: Bool
-        /// The paths of `entries` that were on screen and are still as they were.
-        public var keptPaths: Set<DiskPath>
         /// The paths of `entries` that came or changed, in order: the rows to draw again.
         public var changedPaths: [String]
     }
@@ -21,20 +19,23 @@ public enum DirectoryListingDiff {
     public static func keepUnchanged<T: Equatable>(
         shown: [T], next: [T], path: (T) -> String
     ) -> Kept<T> {
-        let nextPaths = next.map { DiskPath(path($0)) }
-        if shown == next, zip(shown, nextPaths).allSatisfy({ DiskPath(path($0)) == $1 }) {
-            return Kept(entries: next, isUnchanged: true, keptPaths: Set(nextPaths), changedPaths: [])
+        if shown.count == next.count,
+            zip(shown, next).allSatisfy({ $0 == $1 && DiskPath(path($0)) == DiskPath(path($1)) })
+        {
+            return Kept(entries: next, isUnchanged: true, changedPaths: [])
         }
-        var shownByPath: [DiskPath: T] = [:]
-        for entry in shown {
+        var shownIndexByPath: [DiskPath: Int] = [:]
+        shownIndexByPath.reserveCapacity(shown.count)
+        for (index, entry) in shown.enumerated() {
             let key = DiskPath(path(entry))
-            if shownByPath[key] == nil { shownByPath[key] = entry }
+            if shownIndexByPath[key] == nil { shownIndexByPath[key] = index }
         }
-        var kept: Set<DiskPath> = []
         var changed: [String] = []
-        for (entry, key) in zip(next, nextPaths) {
-            if let before = shownByPath[key], before == entry { kept.insert(key) } else { changed.append(key.string) }
+        for entry in next {
+            let key = DiskPath(path(entry))
+            if let index = shownIndexByPath[key], shown[index] == entry { continue }
+            changed.append(key.string)
         }
-        return Kept(entries: next, isUnchanged: false, keptPaths: kept, changedPaths: changed)
+        return Kept(entries: next, isUnchanged: false, changedPaths: changed)
     }
 }

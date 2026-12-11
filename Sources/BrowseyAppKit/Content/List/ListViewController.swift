@@ -166,6 +166,7 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     /// Weakly: the host (the content pane) holds this pane as its child.
     weak var host: (any ContentPaneHost)? {
         didSet {
+            loadedKeysVersion = 0
             refreshLook()
             keyboard = host.map { ContentKeyboard(host: $0, navigation: self) }
         }
@@ -207,10 +208,16 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     /// Rows by path, made when a selection or a lookup needs it.
     private var rowsCache: [DiskPath: Int]?
     private var linearRowLookupCount = 0
+    /// `host.keysVersion` as last loaded by `readEntries()`; 0 when unversioned or synthesized.
+    private var loadedKeysVersion = 0
+    var hasRowCacheForTests: Bool { rowsCache != nil }
     var rowByPath: [DiskPath: Int] {
         if let rowsCache { return rowsCache }
-        let made = Dictionary(
-            keys.enumerated().map { ($1, tableRow(ofEntry: $0)) }, uniquingKeysWith: { first, _ in first })
+        var made: [DiskPath: Int] = [:]
+        made.reserveCapacity(keys.count)
+        for (index, key) in keys.enumerated() where made[key] == nil {
+            made[key] = tableRow(ofEntry: index)
+        }
         rowsCache = made
         return made
     }
@@ -350,9 +357,18 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         entries = host?.entries ?? []
         keys = host?.entryKeys ?? []
         // One for each entry, whatever the host is.
-        if keys.count != entries.count { keys = entries.map { DiskPath($0.path) } }
+        let synthesized = keys.count != entries.count
+        if synthesized { keys = entries.map { DiskPath($0.path) } }
+        loadedKeysVersion = synthesized ? 0 : (host?.keysVersion ?? 0)
         rowsCache = nil
         linearRowLookupCount = 0
+    }
+
+    func adoptEntries() {
+        guard let host, host.keysVersion != 0, host.keysVersion == loadedKeysVersion,
+            host.entries.count == keys.count
+        else { return }
+        entries = host.entries
     }
 
     private func reload(scrollToTop: Bool, change: RevealKeeper.Change) {
@@ -418,6 +434,29 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
     }
 
     func reloadRows(paths: Set<DiskPath>) {
+        if let host, host.keysVersion != 0 {
+            if host.keysVersion == loadedKeysVersion, host.entries.count == keys.count {
+                entries = host.entries
+                let rows: IndexSet
+                if rowsCache == nil, paths.count <= 2 {
+                    rows = IndexSet(paths.compactMap { row(of: $0) })
+                } else {
+                    let lookup = rowByPath
+                    rows = IndexSet(paths.compactMap { lookup[$0] })
+                }
+                isSyncing = true
+                table.reloadData(forRowIndexes: rows, columnIndexes: IndexSet(integersIn: 0..<table.numberOfColumns))
+                isSyncing = false
+                applySelection()
+                keepInView(.list)
+                updateMinuteHold()
+                requestMetadata()
+                return
+            }
+            // Known version mismatch: membership, order or groups changed, so reconcile the full table.
+            reload(scrollToTop: false, change: .list)
+            return
+        }
         readEntries()
         let asked = asksRowHeights
         makeRows()
@@ -452,8 +491,17 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
             updateMinuteHold()
             return
         }
-        for path in paths {
-            if let row = rowByPath[path], let bar = bar(atRow: row) { bar.refreshCells() }
+        if let rowsCache, paths.count <= 16 {
+            for path in paths {
+                if let row = rowsCache[path], let bar = bar(atRow: row) { bar.refreshCells() }
+            }
+        } else {
+            table.enumerateAvailableRowViews { rowView, row in
+                guard let index = entryIndex(atRow: row), paths.contains(keys[index]),
+                    let detailsRow = rowView as? DetailsRowView
+                else { return }
+                detailsRow.cellView?.bar.refreshCells()
+            }
         }
         updateMinuteHold()
     }
@@ -907,7 +955,8 @@ final class ListViewController: NSViewController, FolderPane, NSTableViewDataSou
         guard let host else { return nil }
         let selected = table.selectedRowIndexes
         guard !selected.isEmpty else { return nil }
-        if let lead = host.selection.leadPath, let row = rowByPath[DiskPath(lead)], selected.contains(row) {
+        if selected.count == 1 { return selected.first }
+        if let lead = host.selection.leadPath, let row = row(of: DiskPath(lead)), selected.contains(row) {
             return row
         }
         return selected.first

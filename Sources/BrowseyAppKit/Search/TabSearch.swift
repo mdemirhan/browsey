@@ -225,20 +225,36 @@ final class TabSearch: NSObject, SearchSessionHost, NSSearchFieldDelegate {
             // Results are no folder: the folder view's symbol goes while they show.
             pane.folderViewChanged()
         }
-        pane.refreshColumns()
         let rootPath = session.rootPath
         let disk = tab.services.startupDisk.name
+        let viewKey = "search:\(rootPath):\(session.committedQuery)"
+        if !opening, change == .status,
+            content.updateSearchStatus(
+                viewKey: viewKey, run: session.runNumber, isRunning: session.isRunning, error: session.error,
+                errorIsQuiet: session.errorIsQuiet, itemsRead: session.itemsRead)
+        {
+            updateSearchHeader(rootPath: rootPath, disk: disk)
+            return
+        }
+        pane.refreshColumns()
+        let (highlight, highlightRevision) = session.highlightIdentity
         content.showSearch(
             ContentSearchDisplay(
-                rootPath: rootPath, viewKey: "search:\(rootPath):\(session.committedQuery)", run: session.runNumber,
+                rootPath: rootPath, viewKey: viewKey, run: session.runNumber,
                 results: session.shownResults, companions: session.resultCompanions, found: session.results,
                 sidecarFolders: session.sidecarFolders,
                 caseSensitive: session.resultsCaseSensitive, sortBy: session.sortBy,
                 sortDirection: session.sortDirection,
-                highlight: session.highlightPattern, isRunning: session.isRunning, error: session.error,
-                errorIsQuiet: session.errorIsQuiet, itemsRead: session.itemsRead, startupDiskName: disk))
+                highlight: highlight, highlightRevision: highlightRevision, isRunning: session.isRunning,
+                error: session.error, errorIsQuiet: session.errorIsQuiet, itemsRead: session.itemsRead,
+                startupDiskName: disk))
         // Results opened start in the mode new views start with; results brought back are given theirs after.
         if opening { content.setViewFilterMode(tab.preferences.listFilterMatch) }
+        updateSearchHeader(rootPath: rootPath, disk: disk)
+    }
+
+    private func updateSearchHeader(rootPath: String, disk: String) {
+        let content = pane.content
         header.show(
             scopes: SearchBarText.scopeOptions(
                 currentPath: pane.shownFolderPath, homePath: Self.homePath, startupDiskName: disk),

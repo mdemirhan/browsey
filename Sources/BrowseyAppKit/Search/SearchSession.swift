@@ -262,16 +262,21 @@ final class SearchSession {
     var errorIsQuiet: Bool { startedLive && patternMode != .text }
 
     /// What a search matched in names, to mark it.
-    var highlightPattern: HighlightPattern? {
-        if let cache = highlightCache, cache.key == highlightKey { return cache.pattern }
+    var highlightPattern: HighlightPattern? { highlightIdentity.pattern }
+
+    /// The highlight matcher and a revision identifying this cached matcher instance across polls.
+    var highlightIdentity: (pattern: HighlightPattern?, revision: Int) {
+        if let cache = highlightCache, cache.key == highlightKey { return (cache.pattern, cache.revision) }
+        highlightRevision += 1
         let pattern = SearchResults.highlightPattern(
             query: SearchQuery(committedQuery).text, patternMode: patternMode, matchScope: matchScope)
-        highlightCache = (highlightKey, pattern)
-        return pattern
+        highlightCache = (highlightKey, highlightRevision, pattern)
+        return (pattern, highlightRevision)
     }
 
     private var highlightKey: String { "\(patternMode.rawValue)\0\(matchScope.rawValue)\0\(committedQuery)" }
-    private var highlightCache: (key: String, pattern: HighlightPattern?)?
+    private var highlightRevision = 0
+    private var highlightCache: (key: String, revision: Int, pattern: HighlightPattern?)?
 
     private func resultsChanged() {
         resultsVersion += 1

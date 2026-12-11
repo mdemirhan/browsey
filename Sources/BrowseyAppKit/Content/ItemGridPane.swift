@@ -31,6 +31,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// Weakly: the host (the content pane) holds this pane as its child.
     weak var host: (any ContentPaneHost)? {
         didSet {
+            loadedKeysVersion = 0
             keyboard = host.map { ContentKeyboard(host: $0, navigation: self) }
             refreshLook()
         }
@@ -58,9 +59,16 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     private var headerViews: [GroupHeaderView] = []
     private var indexCache: [DiskPath: Int]?
     private var linearLookupCount = 0
+    /// `host.keysVersion` as last loaded by `readEntries()`; 0 when unversioned or synthesized.
+    private var loadedKeysVersion = 0
+    var hasIndexCache: Bool { indexCache != nil }
     var indexByPath: [DiskPath: Int] {
         if let indexCache { return indexCache }
-        let made = Dictionary(keys.enumerated().map { ($1, $0) }, uniquingKeysWith: { first, _ in first })
+        var made: [DiskPath: Int] = [:]
+        made.reserveCapacity(keys.count)
+        for (index, key) in keys.enumerated() where made[key] == nil {
+            made[key] = index
+        }
         indexCache = made
         return made
     }
@@ -338,12 +346,21 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         entries = host?.entries ?? []
         keys = host?.entryKeys ?? []
         // One for each entry, whatever the host is.
-        if keys.count != entries.count { keys = entries.map { DiskPath($0.path) } }
+        let synthesized = keys.count != entries.count
+        if synthesized { keys = entries.map { DiskPath($0.path) } }
+        loadedKeysVersion = synthesized ? 0 : (host?.keysVersion ?? 0)
         groups = host?.groups ?? []
         indexCache = nil
         linearLookupCount = 0
         pathsCache = nil
         listing = NSObject()
+    }
+
+    func adoptEntries() {
+        guard let host, host.keysVersion != 0, host.keysVersion == loadedKeysVersion,
+            host.entries.count == keys.count
+        else { return }
+        entries = host.entries
     }
 
     func reload(scrollToTop: Bool) {
@@ -410,11 +427,50 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
 
     func reloadRows(paths: Set<DiskPath>) {
+        _ = reloadSameOrderRows(paths: paths)
+    }
+
+    /// Reloads `paths`, returning resolved indices on the cold same-layout fast path so subclasses do not repeat
+    /// linear lookups or allocate a second dictionary when `indexByPath` is already built.
+    func reloadSameOrderRows(paths: Set<DiskPath>) -> [DiskPath: Int]? {
+        if let host, host.keysVersion != 0 {
+            if host.keysVersion == loadedKeysVersion, host.entries.count == keys.count {
+                entries = host.entries
+                let resolvedCold: [DiskPath: Int]?
+                let indexPaths: Set<IndexPath>
+                if indexCache == nil, paths.count <= 2 {
+                    var found: [DiskPath: Int] = [:]
+                    found.reserveCapacity(paths.count)
+                    var targets = Set<IndexPath>()
+                    for path in paths {
+                        if let index = index(of: path) {
+                            found[path] = index
+                            targets.insert(IndexPath(item: index, section: 0))
+                        }
+                    }
+                    resolvedCold = found
+                    indexPaths = targets
+                } else {
+                    resolvedCold = nil
+                    let lookup = indexByPath
+                    indexPaths = Set(paths.compactMap { lookup[$0] }.map { IndexPath(item: $0, section: 0) })
+                }
+                collection.reloadItems(at: indexPaths)
+                syncSelection()
+                keepInView(.list)
+                return resolvedCold
+            }
+            // Known version mismatch: membership, order or groups changed, so reconcile the full grid.
+            reload(scrollToTop: false)
+            return nil
+        }
         readEntries()
-        let indexPaths = Set(paths.compactMap { indexByPath[$0] }.map { IndexPath(item: $0, section: 0) })
+        let lookup = indexByPath
+        let indexPaths = Set(paths.compactMap { lookup[$0] }.map { IndexPath(item: $0, section: 0) })
         collection.reloadItems(at: indexPaths)
         syncSelection()
         keepInView(.list)
+        return nil
     }
 
     /// Only the Icons and the Previews views draw previews.
@@ -626,7 +682,12 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
 
     var selectedEntries: [DirectoryEntry] {
-        (host?.selection.paths ?? []).compactMap { indexByPath[DiskPath($0)].map { entries[$0] } }
+        let paths = host?.selection.paths ?? []
+        if indexCache == nil, paths.count <= 2 {
+            return paths.compactMap { index(of: DiskPath($0)).map { entries[$0] } }
+        }
+        let lookup = indexByPath
+        return paths.compactMap { lookup[DiskPath($0)].map { entries[$0] } }
     }
 
     /// A scenario's `select` step: these items, in the list's order.

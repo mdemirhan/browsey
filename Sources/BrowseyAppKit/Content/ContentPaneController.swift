@@ -169,14 +169,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     let folderSizes: WindowFolderSizes
     private(set) var mode: ExplorerViewMode
     private(set) var folderPath = ""
+    private var skipNextListedObserver = false
     private(set) var listed: [DirectoryEntry] = [] {
         didSet {
+            guard !skipNextListedObserver else { return }
             sourceVersion &+= 1
             listedHasPictures = nil
             listedTagColors.removeAll(keepingCapacity: true)
-            for entry in listed {
-                if let colors = entry.tagColors {
-                    listedTagColors[DiskPath(entry.path)] = colors
+            if searchDisplay == nil {
+                for entry in listed {
+                    if let colors = entry.tagColors {
+                        listedTagColors[DiskPath(entry.path)] = colors
+                    }
                 }
             }
             // Names and, over search results, the folders they are in: no more than the list holds.
@@ -184,7 +188,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
     }
     /// Listed tag colors for the sparse subset of items whose listing carried a Finder label, so tag completion can
-    /// diff visible tag colors without constructing the full `rowsByPath` dictionary for an entire large folder.
+    /// diff visible tag colors without constructing the full listed path index for an entire large folder.
     private var listedTagColors: [DiskPath: [FinderTagColor]] = [:]
     /// Called when a tag read discovers changed tags or colors and asks the pane to refresh those paths.
     var onTagRefresh: ((Set<DiskPath>) -> Void)?
@@ -353,6 +357,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// byte. Made once with the order, so no row is given one again as it is drawn.
     private(set) var entryKeys: [DiskPath] = []
     private var positionsCache: [DiskPath: Int]?
+    /// Monotonic token incremented whenever `entryKeys` or `groups` changes so panes can preserve their path-to-row
+    /// indices and listing tokens across in-place refreshes.
+    private(set) var keysVersion = 1
     /// The details of the rows asked for. They start over with another folder or other search results.
     private var details = PathReadCache<EntryMetadata>()
     /// Items that changed on disk: they keep what is shown until their details are read again.
@@ -366,24 +373,75 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The Finder tags of the rows on screen. They start over with another folder.
     private var tags = PathReadCache<[FinderTag]>()
     private var windowActive = true
-    /// The listed entries by path, each path byte for byte: two names that differ only in how an accent is encoded
-    /// are two rows. Made when a selection or a lookup needs it (not for every folder opened).
-    private var rowsCache: [DiskPath: DirectoryEntry]?
-    private var rowsByPath: [DiskPath: DirectoryEntry] {
-        if let rowsCache { return rowsCache }
-        let made = Dictionary(listed.map { (DiskPath($0.path), $0) }, uniquingKeysWith: { first, _ in first })
-        rowsCache = made
+    /// Indices into `listed` by path, each path byte for byte: two names that differ only in how an accent is encoded
+    /// are two rows. Made lazily when repeated lookups need it (not for every folder opened).
+    private var listedIndexCache: [DiskPath: Int]?
+    var hasListedIndexCacheForTests: Bool { listedIndexCache != nil }
+    var hasPositionsCacheForTests: Bool { positionsCache != nil }
+    private var linearListedLookupCount = 0
+    /// Whether `entries` shares the exact same backing buffer as `listed`, proving `positionsCache` and
+    /// `listedIndexCache` index the same sequence and may share one dictionary.
+    private var entriesMatchListed = false
+
+    private static func sameBuffer(_ left: [DirectoryEntry], _ right: [DirectoryEntry]) -> Bool {
+        left.count == right.count
+            && left.withUnsafeBufferPointer { kept in
+                right.withUnsafeBufferPointer { kept.baseAddress == $0.baseAddress }
+            }
+    }
+
+    private func invalidateListedIndex() {
+        listedIndexCache = nil
+        linearListedLookupCount = 0
+        entriesMatchListed = false
+    }
+
+    private func bumpKeysVersion() {
+        keysVersion &+= 1
+        if keysVersion == 0 { keysVersion = 1 }
+    }
+
+    private var listedIndexByPath: [DiskPath: Int] {
+        if let listedIndexCache { return listedIndexCache }
+        if entriesMatchListed, let positionsCache {
+            listedIndexCache = positionsCache
+            return positionsCache
+        }
+        var made: [DiskPath: Int] = [:]
+        made.reserveCapacity(listed.count)
+        for (index, entry) in listed.enumerated() {
+            let key = DiskPath(entry.path)
+            if made[key] == nil { made[key] = index }
+        }
+        listedIndexCache = made
         return made
     }
+
+    /// Finds one listed item's index without building a full dictionary on the first couple of lookups for a listing,
+    /// promoting to `listedIndexByPath` once repeated lookups occur on the same stable listing.
+    private func listedIndex(of key: DiskPath) -> Int? {
+        if let listedIndexCache { return listedIndexCache[key] }
+        if entriesMatchListed, let positionsCache {
+            listedIndexCache = positionsCache
+            return positionsCache[key]
+        }
+        linearListedLookupCount += 1
+        if linearListedLookupCount > 2 { return listedIndexByPath[key] }
+        return listed.firstIndex { DiskPath($0.path) == key }
+    }
+
     private var barScaleCache: (listedCount: Int, version: Int, scale: Int64?)?
     /// The order on screen just before a write or a drag took items away. Their sizes are forgotten first, and a size
     /// order puts a folder without one at the end, so where a selected one stood is counted in this order instead.
     /// Used once, by the selection letting go of what left, and dropped when the selection changes.
     private var orderBeforeRemoval: [String]?
+    private var updatingSearchStatus = false
     /// While search results show: what is shown in place of the folder, and the folder as it was, which comes
     /// back when the results are put away.
     private(set) var searchDisplay: ContentSearchDisplay? {
-        didSet { sourceVersion &+= 1 }
+        didSet {
+            if !updatingSearchStatus { sourceVersion &+= 1 }
+        }
     }
     /// Counts the changes to what the filter looks through (the folder's items, the search's results), so a narrowing
     /// filter knows whether what it kept still stands.
@@ -557,8 +615,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let refolds = foldsSidecars != foldedBefore && canRefold
         let previousPaths = entryPaths
         if refolds {
+            invalidateListedIndex()
             listed = foldedListing
-            rowsCache = nil
             reorder()
         }
         // Into a preview view or the Viewer view: the shared sidecars not read yet are read now, which the stars, the
@@ -796,7 +854,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             sameFolder
             ? DirectoryListingDiff.keepUnchanged(shown: listed, next: newEntries, path: \.path) : nil
         let unchanged = kept?.isUnchanged == true
-        let touched = kept.map { Self.filesTouched($0.changedPaths, before: listed, now: newEntries) } ?? []
+        let touched =
+            viewerPane != nil
+            ? kept.map { Self.filesTouched($0.changedPaths, before: listed, now: newEntries) } ?? []
+            : []
         // A folder's own icon can change with nothing else about it: it is drawn again, as the others' can't. So can a
         // symbolic link's, drawn from its original, whose tag or contents may have changed elsewhere: a Refresh draws
         // it again too.
@@ -813,23 +874,59 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let previousPaths = entryPaths
         let previousKeys = entryKeys
         let groupsBefore = groups
+        let versionBefore = keysVersion
+        let entriesMatchListedBefore = entriesMatchListed
         let orderBefore = takeOrderBeforeRemoval()
-        listed = newEntries
-        tagNamesAsked = false
-        rowsCache = nil
-        queuedAdded = [:]
-        reorder()
-        askForTagNames()
+        let canReuseUnchangedOrder =
+            sameFolder && unchanged && !redrawWaited && keepingScroll && memory == nil && paths == nil
+            && entriesMatchListedBefore && groupsBefore.isEmpty
+            && filter.isEmpty && !paneFilters.isFiltering && sortBy != .size && activeGroupBy == .none
+        if canReuseUnchangedOrder {
+            // Adopt the fresh buffer across the unchanged identity projection so the old snapshot is not pinned while
+            // preserving keys, indices, tag summaries and filter-bar state.
+            skipNextListedObserver = true
+            listed = newEntries
+            skipNextListedObserver = false
+            entries = newEntries
+            beforeBarFilters = newEntries
+            entriesMatchListed = true
+            pane?.adoptEntries()
+            tagNamesAsked = false
+            queuedAdded = [:]
+            askForTagNames()
+        } else {
+            let previousListedIndex = sameFolder ? listedIndexCache : nil
+            let previousLinearCount = sameFolder ? linearListedLookupCount : 0
+            invalidateListedIndex()
+            listed = newEntries
+            tagNamesAsked = false
+            queuedAdded = [:]
+            reorder(
+                keepingKeysIfSameAs: sameFolder ? previousKeys : nil,
+                groupsBefore: sameFolder ? groupsBefore : nil)
+            if sameFolder, keysVersion == versionBefore, entriesMatchListedBefore, entriesMatchListed {
+                listedIndexCache = previousListedIndex
+                linearListedLookupCount = previousLinearCount
+            }
+            askForTagNames()
+        }
         // Nil keeps the selection that still exists (a quiet read); a list of paths is the new selection.
         if let memory {
             // Back and Forward restore the exact selection, checked against the listing read now: what is gone drops,
             // and no gap is kept.
-            var restored = memory.selection.sanitized(entryPaths: entryPaths)
+            var restored = memory.selection.sanitized(
+                entryCount: entryKeys.count, contains: { position(of: $0) != nil })
             restored.gapIndex = nil
             setSelection(restored, notify: true)
         } else if let paths {
-            let lookup = paths.isEmpty ? [:] : rowsByPath
-            setSelection(ContentSelection.of(paths.filter { lookup[DiskPath($0)] != nil }), notify: true)
+            let existing: [String]
+            if paths.count <= 2 {
+                existing = paths.filter { listedIndex(of: DiskPath($0)) != nil }
+            } else {
+                let lookup = listedIndexByPath
+                existing = paths.filter { lookup[DiskPath($0)] != nil }
+            }
+            setSelection(ContentSelection.of(existing), notify: true)
         } else {
             // A selected item that changed on disk (another app's tags) and that the bar's filters now hide leaves the
             // selection, as one the filters come to hide does; one selected outside the filter on purpose (renamed,
@@ -843,10 +940,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         closeRenameIfItemLeft()
         // Other groups are another order, whose rows are all drawn again.
+        let sameOrderAndGroups = sameFolder && keysVersion == versionBefore
         let regrouped = groups != groupsBefore
-        if let kept, !unchanged, keepingScroll, inlineRename == nil, previousKeys == entryKeys, !regrouped,
-            !redrawWaited
-        {
+        if let kept, !unchanged, keepingScroll, inlineRename == nil, sameOrderAndGroups, !redrawWaited {
             // The same rows in the same order: only the rows of the items that changed are drawn again.
             let reloaded = Set(kept.changedPaths.lazy.map(DiskPath.init)).union(customIconPaths)
             pane?.reloadRows(paths: reloaded)
@@ -860,7 +956,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let reloaded = Set(kept.changedPaths.lazy.map(DiskPath.init)).union(customIconPaths).subtracting(inserted)
             if !reloaded.isEmpty { pane?.reloadRows(paths: reloaded) }
             filesChanged(changedPaths, besides: reloaded.union(inserted))
-        } else if !unchanged || !keepingScroll || regrouped || redrawWaited {
+        } else if !unchanged || !keepingScroll || regrouped || !sameOrderAndGroups || redrawWaited {
             // Every row drawn again, as a new listing: each preview is checked against its file again.
             // The same folder in another order (a sort, Folders First, hidden files) starts at its top, and the List
             // stays where it was scrolled sideways: the column whose header was clicked stays in view.
@@ -871,6 +967,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if sameFolder, changedPaths == nil { viewerPane?.filesChanged(paths: nil) }
             if let keptLeft, let top = pane?.scrollPosition.top { pane?.scrollPosition = (top, keptLeft) }
         } else {
+            pane?.adoptEntries()
             pane?.refresh(paths: changedSet)
             if !customIconPaths.isEmpty { pane?.reloadRows(paths: customIconPaths) }
             filesChanged(changedPaths, besides: customIconPaths)
@@ -955,15 +1052,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// only as the items are ordered and so would otherwise stay over an empty list (the last folder's Today and
     /// September over a Trash that couldn't be read).
     private func listNothing() {
+        invalidateListedIndex()
         listed = []
         listedWhole = []
+        beforeBarFilters = []
+        lastFiltered = nil
         sidecars = .none
-        rowsCache = nil
         entries = []
         entryPaths = []
         entryKeys = []
         positionsCache = nil
         groups = []
+        bumpKeysVersion()
     }
 
     /// With no folder at all.
@@ -1218,7 +1318,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// that. When the bar's filters hide it they are hidden, kept for when the bar is shown again, and a toast says
     /// so; the typed name (the results' own, over search results) is cleared when it hides the item.
     private func showHidden(_ path: String) {
-        guard position(of: path) == nil, let entry = rowsByPath[DiskPath(path)],
+        guard position(of: path) == nil, let entry = listedEntry(at: path),
             !filter.isEmpty || paneFilters.isFiltering
         else { return }
         var barHidden = false
@@ -1288,7 +1388,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// Whether the bar's filters hide the item at `path` once it has the tags `names`, as a tag key just left it. Search
     /// results aren't filtered by them.
     func filtersHide(_ path: String, withTags names: [String]) -> Bool {
-        guard searchDisplay == nil, paneFilters.isFiltering, let entry = rowsByPath[DiskPath(path)] else {
+        guard searchDisplay == nil, paneFilters.isFiltering, let entry = listedEntry(at: path) else {
             return false
         }
         var facts = filterFacts(entry)
@@ -1535,7 +1635,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         filterMatcher = matcher
     }
 
-    private func reorder() {
+    private func reorder(
+        keepingKeysIfSameAs previousKeys: [DiskPath]? = nil, groupsBefore: [ShownGroup]? = nil
+    ) {
         refreshFilterMatcher()
         // Text that only grew, in the same mode over the same items, finds among what it kept before.
         let narrowing =
@@ -1557,7 +1659,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             beforeBarFilters = []
             orderByValues(searchDisplay)
             applyGroups()
-            keyEntries()
+            entriesMatchListed = Self.sameBuffer(entries, listed)
+            keyEntries(keepingIfSameAs: previousKeys, groupsBefore: groupsBefore)
             barScaleCache = nil
             updateFilterBar()
             return
@@ -1572,17 +1675,24 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         ) { sizes.readySize($0) }
         applyBarFilters()
         applyGroups()
-        keyEntries()
+        entriesMatchListed = Self.sameBuffer(entries, listed)
+        keyEntries(keepingIfSameAs: previousKeys, groupsBefore: groupsBefore)
         barScaleCache = nil
         updateFilterBar()
     }
 
     /// The entries were put in order: each one's path is kept as its bytes, once, for the rows and the selection to
-    /// be found by.
-    private func keyEntries() {
-        entryKeys = entries.map { DiskPath($0.path) }
-        entryPaths = entryKeys.map(\.string)
+    /// be found by. When membership, order and groups are identical to the previous layout, the existing keys, index
+    /// cache and version token stay valid.
+    private func keyEntries(keepingIfSameAs previousKeys: [DiskPath]? = nil, groupsBefore: [ShownGroup]? = nil) {
+        let nextKeys = entries.map { DiskPath($0.path) }
+        if let previousKeys, let groupsBefore, nextKeys == previousKeys, groups == groupsBefore {
+            return
+        }
+        entryKeys = nextKeys
+        entryPaths = nextKeys.map(\.string)
         positionsCache = nil
+        bumpKeysVersion()
     }
 
     /// Search results ordered by a date, the size, the kind or the tags: by the values read for them, in the order's direction,
@@ -1625,7 +1735,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The results' order or groups need values not read yet: they are read, and those no longer needed go.
     private func readSearchValues() {
-        searchValues.need(searchFieldsNeeded, paths: listed.map(\.path))
+        let needed = searchFieldsNeeded
+        searchValues.need(needed, paths: needed.isEmpty ? [] : listed.map(\.path))
     }
 
     /// Values came in (their read ended, or has gone on a while): the results are ordered and grouped again with
@@ -1635,8 +1746,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let before = entryPaths
         let keysBefore = entryKeys
         let groupsBefore = groups
-        reorder()
-        guard entryKeys != keysBefore || groups != groupsBefore else { return }
+        let versionBefore = keysVersion
+        reorder(keepingKeysIfSameAs: keysBefore, groupsBefore: groupsBefore)
+        guard keysVersion != versionBefore else {
+            pane?.adoptEntries()
+            return
+        }
         resanitizeSelection(previousPaths: before)
         reloadPane(scrollToTop: false)
         pane?.syncSelection()
@@ -1993,15 +2108,30 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The selected items' own entries: each found by its path's bytes, so of two names that differ only in how an
     /// accent is encoded, the one selected is the one a command acts on.
-    var selectedEntries: [DirectoryEntry] { selection.paths.compactMap { rowsByPath[DiskPath($0)] } }
+    var selectedEntries: [DirectoryEntry] {
+        if selection.paths.count <= 2 {
+            return selection.paths.compactMap { listedIndex(of: DiskPath($0)).map { listed[$0] } }
+        }
+        let index = listedIndexByPath
+        return selection.paths.compactMap { index[DiskPath($0)].map { listed[$0] } }
+    }
 
     /// The listed entry at `path`, shown or left out by the filter.
-    func listedEntry(at path: String) -> DirectoryEntry? { rowsByPath[DiskPath(path)] }
+    func listedEntry(at path: String) -> DirectoryEntry? {
+        listedIndex(of: DiskPath(path)).map { listed[$0] }
+    }
 
     func position(of path: String?) -> Int? {
         guard let path else { return nil }
-        let asked = DiskPath(path)
+        return position(of: DiskPath(path))
+    }
+
+    private func position(of asked: DiskPath) -> Int? {
         if let positionsCache { return positionsCache[asked] }
+        if entriesMatchListed, let listedIndexCache {
+            positionsCache = listedIndexCache
+            return listedIndexCache[asked]
+        }
         var made: [DiskPath: Int] = [:]
         made.reserveCapacity(entryKeys.count)
         for (index, key) in entryKeys.enumerated() where made[key] == nil { made[key] = index }
@@ -2018,10 +2148,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     private func sanitizedSelection(previousPaths: [String], keepingHidden: Bool) -> ContentSelection? {
         guard !selection.isEmpty || selection.gapIndex != nil else { return nil }
-        if keepingHidden, let lead = selection.leadPath, position(of: lead) == nil, rowsByPath[DiskPath(lead)] != nil {
+        if keepingHidden, let lead = selection.leadPath, position(of: lead) == nil,
+            listedIndex(of: DiskPath(lead)) != nil
+        {
             return nil
         }
-        return selection.sanitized(entryPaths: entryPaths, previousPaths: previousPaths)
+        return selection.sanitized(
+            entryCount: entryKeys.count, contains: { position(of: $0) != nil }, previousPaths: previousPaths)
     }
 
     private func setSelection(_ next: ContentSelection, notify: Bool) {
@@ -2087,7 +2220,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// it was selected already.
     func select(paths: [String], leadingWithFirstListed: Bool = false, revealing: Bool = false) {
         applyPendingFilter()
-        let existing = paths.filter { rowsByPath[DiskPath($0)] != nil }
+        let existing: [String]
+        if paths.count <= 2 {
+            existing = paths.filter { listedIndex(of: DiskPath($0)) != nil }
+        } else {
+            let lookup = listedIndexByPath
+            existing = paths.filter { lookup[DiskPath($0)] != nil }
+        }
         var selecting = ContentSelection.of(existing)
         // Every one a filter hides is shown, not only the lead: one left hidden would stay selected unseen, and be
         // deleted or moved with the others.
@@ -2107,7 +2246,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// the items a viewer stepped through, its last file leading, or those a double-click's first click narrowed.
     func restoreSelection(_ selection: ContentSelection, lead: String?) {
         applyPendingFilter()
-        var next = selection.sanitized(entryPaths: entryPaths)
+        var next = selection.sanitized(entryCount: entryKeys.count, contains: { position(of: $0) != nil })
         if let lead, next.paths.contains(where: { DiskPath($0) == DiskPath(lead) }) { next.leadPath = lead }
         for path in next.paths where position(of: path) == nil { showHidden(path) }
         setSelection(next, notify: true)
@@ -2172,7 +2311,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func beginRename(path: String) -> Bool {
         applyPendingFilter()
         let key = DiskPath(path)
-        guard rowsByPath[key] != nil else { return false }
+        guard listedIndex(of: key) != nil else { return false }
         showHidden(path)
         Self.renameSessions += 1
         inlineRename = InlineRenameState(key: key, error: nil, refusalCount: 0, sessionID: Self.renameSessions)
@@ -2213,13 +2352,33 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// A rename field whose item has left the list (another folder opened, the item removed) closes; a refusal it was
     /// showing is said in a dialog so it is not lost.
     private func closeRenameIfItemLeft() {
-        guard let rename = inlineRename, rowsByPath[rename.key] == nil else { return }
+        guard let rename = inlineRename, listedIndex(of: rename.key) == nil else { return }
         let refusal = rename.error
         endRename()
         onRenameLost?(rename.path, refusal)
     }
 
     // MARK: Search results
+
+    /// Updates only the search status fields when the displayed list and run have not changed, avoiding a full
+    /// remap, reorder and context rebuild on status-only notifications such as search completion or stop.
+    func updateSearchStatus(
+        viewKey: String, run: Int, isRunning: Bool, error: String?, errorIsQuiet: Bool, itemsRead: Int
+    ) -> Bool {
+        guard var current = searchDisplay, NameKeys.Exact(current.viewKey) == NameKeys.Exact(viewKey),
+            current.run == run
+        else { return false }
+        current.isRunning = isRunning
+        current.error = error
+        current.errorIsQuiet = errorIsQuiet
+        current.itemsRead = itemsRead
+        updatingSearchStatus = true
+        searchDisplay = current
+        updatingSearchStatus = false
+        refreshState()
+        updateStatus()
+        return true
+    }
 
     /// Shows search results in place of the folder, or shows them again as they changed. The folder is kept
     /// as it was, to come back when they are put away. A new query or root starts the list at the top and drops the
@@ -2252,12 +2411,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             startDetailsOver()
         }
         searchDisplay = display
-        search = ContentSearchContext(
-            display: display, requestSort: { [weak self] key in self?.onSearchSort?(key) },
-            setSort: { [weak self] key, direction in self?.onSearchSortSet?(key, direction) })
+        if newList || runAgain || search?.matches(display) != true {
+            search = ContentSearchContext(
+                display: display, requestSort: { [weak self] key in self?.onSearchSort?(key) },
+                setSort: { [weak self] key, direction in self?.onSearchSortSet?(key, direction) })
+        }
         settle(.loaded)
         let previousKeys = entryKeys
         let groupsBefore = groups
+        let versionBefore = keysVersion
         // The results whole and their sidecars, paired by folder as a folder's listing is, with those of their
         // pictures the walk found; without the sidecars while the results' own choice folds them.
         listedWhole = display.results.map(SearchResults.entry)
@@ -2280,9 +2442,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             : Self.picturesTouched(
                 by: runAgain ? nil : [], before: sidecarsBefore, now: sidecars,
                 among: runAgain ? nil : resultsPairing.repaired)
+        invalidateListedIndex()
         listed = foldedListing
-        rowsCache = nil
-        reorder()
+        reorder(
+            keepingKeysIfSameAs: newList ? nil : previousKeys,
+            groupsBefore: newList ? nil : groupsBefore)
         readSearchValues()
         // Run again, the results with no time and size (links) are read again too: nothing would tell they changed.
         var readAgain = picturesTouched
@@ -2292,10 +2456,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             }
         }
         // The views see the results' columns and order.
-        if newList || previousKeys != entryKeys || groups != groupsBefore {
-            selection = selection.sanitized(entryPaths: entryPaths)
+        if newList || keysVersion != versionBefore {
+            selection = selection.sanitized(entryCount: entryKeys.count, contains: { position(of: $0) != nil })
             reloadPane(scrollToTop: newList)
         } else {
+            pane?.adoptEntries()
             pane?.refreshLook()
             if !readAgain.isEmpty { pane?.reloadRows(paths: readAgain) }
         }
@@ -2325,13 +2490,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Narrowed again by what was read of them, the folder's own read under the results having made them anew.
         narrowSharedSidecars()
         // As the pane shows sidecars now, which may have been chosen while the results showed.
+        invalidateListedIndex()
         listed = kept == nil ? [] : foldedListing
         settle(kept?.loadState ?? .idle)
         hiddenItemCount = kept?.hiddenItemCount ?? 0
         startDetailsOver(keeping: kept?.details)
-        rowsCache = nil
         reorder()
-        selection = selection.sanitized(entryPaths: entryPaths)
+        selection = selection.sanitized(entryCount: entryKeys.count, contains: { position(of: $0) != nil })
         reloadPane(scrollToTop: false)
         if let scroll = kept?.scroll { pane?.scrollPosition = scroll }
         pane?.syncSelection()
@@ -2438,7 +2603,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // double-click acts on them all.
         if let narrowed = narrowedFrom, narrowed.path == DiskPath(entry.path), !newTab {
             narrowedFrom = nil
-            let kept = narrowed.selection.paths.compactMap { rowsByPath[DiskPath($0)] }
+            let kept: [DirectoryEntry]
+            if narrowed.selection.paths.count <= 2 {
+                kept = narrowed.selection.paths.compactMap { listedIndex(of: DiskPath($0)).map { listed[$0] } }
+            } else {
+                let lookup = listedIndexByPath
+                kept = narrowed.selection.paths.compactMap { lookup[DiskPath($0)].map { listed[$0] } }
+            }
             if kept.count > 1 {
                 entries = kept
                 restoreSelection(narrowed.selection, lead: entry.path)
@@ -3002,18 +3173,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         var listedKinds: [DiskPath: BrowseyFileSystem.EntryKind] = [:]
         if searchDisplay == nil {
             // A row asked for by its path alone (read again after it changed) is found among the folder's rows.
-            var rows: [DiskPath: DirectoryEntry]?
             for path in paths {
                 let key = DiskPath(path)
                 if let queued = queuedAdded.removeValue(forKey: key) {
                     listedAdded.updateValue(queued.addedMs, forKey: key)
                     listedKinds[key] = queued.kind
-                } else {
-                    if rows == nil { rows = rowsByPath }
-                    if let row = rows?[key] {
-                        listedAdded.updateValue(row.addedMs, forKey: key)
-                        listedKinds[key] = row.kind
-                    }
+                } else if let row = listedIndex(of: key).map({ listed[$0] }) {
+                    listedAdded.updateValue(row.addedMs, forKey: key)
+                    listedKinds[key] = row.kind
                 }
             }
         }
@@ -3261,7 +3428,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private func selectedHidden(among changed: Set<DiskPath>?) -> Bool {
         selection.paths.contains { path in
             let key = DiskPath(path)
-            return position(of: path) == nil && rowsByPath[key] != nil && changed.map { $0.contains(key) } ?? true
+            return position(of: path) == nil && listedIndex(of: key) != nil && changed.map { $0.contains(key) } ?? true
         }
     }
 
@@ -3271,15 +3438,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         barScaleCache = nil
         if sortBy == .size || (groupBy == .size && searchDisplay == nil), !listed.isEmpty {
             // The list is ordered, and grouped, again as each folder size arrives.
-            let before = entryKeys
+            let keysBefore = entryKeys
             let groupsBefore = groups
-            reorder()
-            if entryKeys != before || groups != groupsBefore {
+            let versionBefore = keysVersion
+            reorder(keepingKeysIfSameAs: keysBefore, groupsBefore: groupsBefore)
+            if keysVersion != versionBefore {
                 reloadPane(scrollToTop: false)
                 pane?.syncSelection()
                 updateStatus()
                 return
             }
+            pane?.adoptEntries()
         }
         pane?.refresh(paths: nil)
         updateStatus()
@@ -3378,14 +3547,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The selection's size: known once every item's is. Only the List reads the details of what is on screen: a
     /// selected file whose size no read gave yet, in another view or off screen, is read for the status text.
     private func selectionSize() -> SelectionSize {
-        let items = selectedEntries.map { SelectionItem(path: $0.path, isFolderSizeEligible: $0.isFolderSizeEligible) }
+        let selected = selectedEntries
+        let items = selected.map { SelectionItem(path: $0.path, isFolderSizeEligible: $0.isFolderSizeEligible) }
         var unread: [String] = []
         let summary = SelectionSizing.summarize(
             items,
-            fileSize: { [weak self] path in
+            fileSizeAt: { [weak self] index, item in
                 guard let self else { return nil }
-                let size = self.details[path]?.sizeBytes ?? self.rowsByPath[DiskPath(path)]?.sizeBytes
-                if size == nil { unread.append(path) }
+                let size = self.details[item.path]?.sizeBytes ?? selected[index].sizeBytes
+                if size == nil { unread.append(item.path) }
                 return size
             },
             folderSize: { [folderSizes] in folderSizes.entryNow($0) })
@@ -3586,10 +3756,11 @@ extension ContentPaneController {
                 sidecars = refolded
                 if foldsInView {
                     lastFiltered = nil
+                    invalidateListedIndex()
                     listed = foldedListing
-                    rowsCache = nil
                     reorder()
-                    selection = selection.sanitized(entryPaths: entryPaths)
+                    selection = selection.sanitized(
+                        entryCount: entryKeys.count, contains: { position(of: $0) != nil })
                     reloadPane(scrollToTop: false)
                     pane?.syncSelection()
                 }

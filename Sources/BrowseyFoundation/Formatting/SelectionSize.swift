@@ -87,19 +87,27 @@ public enum SelectionSizing {
         fileSize: (String) -> Int64?,
         folderSize: (String) -> FolderSizeEntry
     ) -> SelectionSize {
+        summarize(items, fileSizeAt: { _, item in fileSize(item.path) }, folderSize: folderSize)
+    }
+
+    public static func summarize(
+        _ items: [SelectionItem],
+        fileSizeAt: (Int, SelectionItem) -> Int64?,
+        folderSize: (String) -> FolderSizeEntry
+    ) -> SelectionSize {
         var folderPaths: [String] = []
         var folderEntries: [FolderSizeEntry] = []
         var fileBytes: Int64 = 0
         var filesKnown = true
         var fileCount = 0
-        for item in items {
+        for (index, item) in items.enumerated() {
             if item.isFolderSizeEligible {
                 folderPaths.append(item.path)
                 folderEntries.append(folderSize(item.path))
                 continue
             }
             fileCount += 1
-            if let size = fileSize(item.path) {
+            if let size = fileSizeAt(index, item) {
                 fileBytes += size
             } else {
                 filesKnown = false

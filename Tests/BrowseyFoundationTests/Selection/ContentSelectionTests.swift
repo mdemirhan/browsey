@@ -177,4 +177,39 @@ struct ContentSelectionTests {
                     paths: ["/demo/alpha", "/demo/gamma"], anchorPath: "/demo/gamma", leadPath: "/demo/gamma"))
         #expect(ContentSelection.marquee(entryPaths: entries, picked: [], lead: nil) == .empty)
     }
+
+    @Test func sanitizedPredicateMatchesArrayAndShortCircuitsEmptySelection() {
+        var probes = 0
+        let empty = ContentSelection.empty.sanitized(
+            entryCount: entries.count,
+            contains: { _ in
+                probes += 1
+                return true
+            },
+            previousPaths: entries)
+        #expect(empty == .empty && probes == 0)
+
+        let gap = ContentSelection(gapIndex: 10).sanitized(
+            entryCount: 3,
+            contains: { _ in
+                probes += 1
+                return true
+            },
+            previousPaths: entries)
+        #expect(gap == ContentSelection(gapIndex: 3) && probes == 0)
+
+        let available = Set(entries.dropLast().map(DiskPath.init))
+        let selection = ContentSelection(
+            paths: ["/demo/alpha", "/demo/delta", "/demo/gamma"], anchorPath: "/demo/delta", leadPath: "/demo/delta")
+        let viaArray = selection.sanitized(entryPaths: Array(entries.dropLast()), previousPaths: entries)
+        let viaPredicate = selection.sanitized(
+            entryCount: entries.count - 1, contains: { available.contains($0) }, previousPaths: entries)
+        #expect(viaPredicate == viaArray)
+
+        let allGone = ContentSelection.single("/demo/delta")
+        let gapViaArray = allGone.sanitized(entryPaths: Array(entries.dropLast()), previousPaths: entries)
+        let gapViaPredicate = allGone.sanitized(
+            entryCount: entries.count - 1, contains: { available.contains($0) }, previousPaths: entries)
+        #expect(gapViaPredicate == gapViaArray)
+    }
 }

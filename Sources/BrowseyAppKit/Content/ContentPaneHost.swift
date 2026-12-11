@@ -74,6 +74,8 @@ protocol ContentPaneHost: AnyObject {
     /// The same paths as the disk spells them, one for each of `entries`: a view finds its rows by these and tells
     /// one item from another by them, byte for byte, without making one as it draws.
     var entryKeys: [DiskPath] { get }
+    /// Monotonic token incremented whenever `entryKeys` or `groups` changes; 0 for hosts that do not track it.
+    var keysVersion: Int { get }
     func position(of path: String?) -> Int?
     var sortBy: SortByPreference { get }
     var sortDirection: SortDirectionPreference { get }
@@ -211,6 +213,7 @@ protocol ContentPaneHost: AnyObject {
 }
 
 extension ContentPaneHost {
+    var keysVersion: Int { 0 }
     var groups: [ShownGroup] { [] }
     var revealCount: Int { 0 }
     var clipboardMarks: ClipboardMarks? { nil }
@@ -244,6 +247,9 @@ protocol FolderPane: NSViewController {
     func repaint(paths: Set<DiskPath>)
     /// The entries at these paths changed, and no row moved: only their rows are drawn again.
     func reloadRows(paths: Set<DiskPath>)
+    /// Adopts the host's updated entries array when membership, order and groups are unchanged so the previous listing
+    /// buffer is not kept alive unnecessarily.
+    func adoptEntries()
     /// Items came and went, the others in the order they were: only they are put in and taken out. False when the view
     /// can't (groups, a list it holds that doesn't match), and then nothing changed.
     func apply(_ change: ListChange) -> Bool
@@ -291,6 +297,7 @@ extension FolderPane {
     func refresh(paths: Set<DiskPath>?) { reload(scrollToTop: false) }
     func repaint(paths: Set<DiskPath>) { refresh(paths: paths) }
     func reloadRows(paths: Set<DiskPath>) { reload(scrollToTop: false) }
+    func adoptEntries() {}
     func apply(_ change: ListChange) -> Bool { false }
     func filesChanged(paths: Set<DiskPath>?) {}
     func syncSelection() {}

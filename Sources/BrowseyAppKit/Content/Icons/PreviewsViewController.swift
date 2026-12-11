@@ -527,15 +527,35 @@ final class PreviewsViewController: IconViewController {
     }
 
     /// The facts of these files were read: their shapes are taken in, and the places laid out again where one changed.
-    private func factsRead(_ read: [DiskPath]) {
+    private func factsRead(_ read: [DiskPath], knownIndices: [DiskPath: Int]? = nil) {
         takeEntriesIfNeeded()
-        let listed = indexByPath
+        var resolved = knownIndices
+        let listed: [DiskPath: Int]? =
+            if resolved != nil {
+                nil
+            } else if !hasIndexCache, read.count <= 2 {
+                nil
+            } else {
+                indexByPath
+            }
         let cache = PreviewFactsCache.shared
         var changed = IndexSet()
         var late: [(Int, Double)] = []
         var known = IndexSet()
         for key in read {
-            guard let index = listed[key], aspects.indices.contains(index) else { continue }
+            let foundIndex: Int?
+            if let index = resolved?[key] {
+                foundIndex = index
+            } else if let listed {
+                foundIndex = listed[key]
+            } else {
+                foundIndex = index(of: key)
+                if let foundIndex {
+                    if resolved == nil { resolved = [:] }
+                    resolved?[key] = foundIndex
+                }
+            }
+            guard let index = foundIndex, aspects.indices.contains(index) else { continue }
             guard let aspect = (cache.facts(of: key, factsStamp(entries[index], key: key)) ?? nil)?.aspect else {
                 known.insert(index)
                 continue
@@ -553,7 +573,7 @@ final class PreviewsViewController: IconViewController {
         }
         settleLate(late)
         shapesKnown(changed)
-        takeTurns(read)
+        takeTurns(read, knownIndices: resolved)
         // The rows waiting for these, whose shapes change nothing, may show now.
         if !known.isEmpty { shapesSettled(known) }
         // The details shown come with the facts, and the stars: only the items in view whose details or rating these
@@ -716,13 +736,21 @@ final class PreviewsViewController: IconViewController {
     /// with nothing to read them again, the turn being kept in `PreviewThumbnails.sidecarTurns`.
     private var turnsTaken: [DiskPath: PreviewFactsCache.Stamp] = [:]
 
-    private func takeTurns(_ read: [DiskPath]) {
-        let listed = indexByPath
+    private func takeTurns(_ read: [DiskPath], knownIndices: [DiskPath: Int]? = nil) {
+        let listed: [DiskPath: Int]? =
+            if knownIndices != nil {
+                nil
+            } else if !hasIndexCache, read.count <= 2 {
+                nil
+            } else {
+                indexByPath
+            }
         let cache = PreviewFactsCache.shared
         var turned = Set<DiskPath>()
         var waited = Set<DiskPath>()
         for key in read {
-            guard let index = listed[key], entries.indices.contains(index) else { continue }
+            let foundIndex = knownIndices?[key] ?? listed?[key] ?? index(of: key)
+            guard let index = foundIndex, entries.indices.contains(index) else { continue }
             let entry = entries[index]
             let sidecars = host?.sidecarFiles(for: key) ?? []
             guard isPicture(entry) else { continue }
@@ -743,6 +771,10 @@ final class PreviewsViewController: IconViewController {
         }
         if !turned.isEmpty { filesChanged(paths: turned) }
         guard !waited.isEmpty else { return }
+        if !prefetchesWaitingForTurn.isDisjoint(with: waited) {
+            prefetchesWaitingForTurn.subtract(waited)
+            prefetchSoon()
+        }
         forEachVisibleIndex { item, index in
             let key = self.keys[index]
             guard waited.contains(key) else { return }
@@ -777,7 +809,8 @@ final class PreviewsViewController: IconViewController {
     /// The facts of the folder's pictures and PDFs, read for the files in view first and then for the rest of the
     /// folder, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll"); the files
     /// coming into view are read first as the pane scrolls.
-    private lazy var factsReading = PreviewFactsReading(read: Self.factsReader(), disk: PreviewThumbnails.factsDisk)
+    private lazy var factsReading = PreviewFactsReading(
+        read: Self.factsReader(), disk: PreviewThumbnails.factsDisk)
 
     /// What reads a file's facts: its header and its sidecars, or a test's stand-in.
     static func factsReader() -> @Sendable (String, [String]) -> PreviewFacts.Found {
@@ -1276,12 +1309,17 @@ final class PreviewsViewController: IconViewController {
         let paths = Set(wanted.lazy.map { self.keys[$0] })
         for (path, handle) in prefetched where !paths.contains(path) { handle.cancel() }
         prefetched = prefetched.filter { paths.contains($0.key) }
+        prefetchesWaitingForTurn.removeAll(keepingCapacity: true)
         let size = thumbnailPixelSize
         let space = thumbnailScreenSpace
         for index in wanted where prefetched[keys[index]] == nil {
             let entry = entries[index]
-            guard !previewWaitsForTurn(entry, key: keys[index]) else { continue }
-            prefetched[keys[index]] = thumbnailStore.prefetch(
+            let key = keys[index]
+            guard !previewWaitsForTurn(entry, key: key) else {
+                prefetchesWaitingForTurn.insert(key)
+                continue
+            }
+            prefetched[key] = thumbnailStore.prefetch(
                 path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing)
         }
         for handle in outdated.values { handle.cancel() }
@@ -1349,11 +1387,15 @@ final class PreviewsViewController: IconViewController {
             outdated[path] = handle
         }
         prefetched = [:]
+        prefetchesWaitingForTurn.removeAll()
         prefetchSoon()
     }
 
     /// The requests made before the folder was last read, until the next page is asked for again.
     private var outdated: [DiskPath: LoadHandle] = [:]
+    /// Offscreen items skipped by `prefetchNextPages` while waiting for their sidecar turn facts; when those facts
+    /// settle with an unchanged turn, one coalesced prefetch pass re-checks the window.
+    private var prefetchesWaitingForTurn = Set<DiskPath>()
 
     /// Takes back every preview asked for ahead of need: the pane shows other items, or other sizes of them.
     private func dropPrefetches() {
@@ -1361,6 +1403,7 @@ final class PreviewsViewController: IconViewController {
         prefetched = [:]
         for handle in outdated.values { handle.cancel() }
         outdated = [:]
+        prefetchesWaitingForTurn.removeAll()
     }
 
     isolated deinit {
@@ -1535,14 +1578,23 @@ final class PreviewsViewController: IconViewController {
 
     /// The same files in the same order, some of them changed: those whose facts are no longer known are read again,
     /// before the rest.
-    override func reloadRows(paths: Set<DiskPath>) {
-        super.reloadRows(paths: paths)
-        let listed = indexByPath
+    override func reloadSameOrderRows(paths: Set<DiskPath>) -> [DiskPath: Int]? {
+        let coldIndices = super.reloadSameOrderRows(paths: paths)
+        var renewedPrefetch = false
+        for path in paths {
+            if let handle = prefetched.removeValue(forKey: path) {
+                outdated[path]?.cancel()
+                outdated[path] = handle
+                renewedPrefetch = true
+            }
+        }
+        if renewedPrefetch { prefetchSoon() }
+        let listed: [DiskPath: Int]? = coldIndices == nil ? indexByPath : nil
         let cache = PreviewFactsCache.shared
         var wanted: [PreviewFactsReading.Wanted] = []
         var known: [DiskPath] = []
         for key in paths {
-            guard let index = listed[key], entries.indices.contains(index) else { continue }
+            guard let index = coldIndices?[key] ?? listed?[key], entries.indices.contains(index) else { continue }
             let entry = entries[index]
             guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
             let read = factsWanted(entry, key: key)
@@ -1560,8 +1612,9 @@ final class PreviewsViewController: IconViewController {
                 wanted.append(read)
             }
         }
-        if !known.isEmpty { factsRead(known) }
+        if !known.isEmpty { factsRead(known, knownIndices: coldIndices) }
         factsReading.add(wanted)
+        return coldIndices
     }
 
     override func columnsChanged() {

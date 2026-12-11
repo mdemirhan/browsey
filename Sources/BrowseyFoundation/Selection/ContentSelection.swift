@@ -50,25 +50,43 @@ public struct ContentSelection: Equatable, Sendable, Codable {
     /// visible entries change (navigation, sorting, filtering, search). `previousPaths`, the list the selection was
     /// made in, lets a selection whose items have all gone keep their place (`gapIndex`).
     public func sanitized(entryPaths: [String], previousPaths: [String] = []) -> ContentSelection {
-        let available = Set(entryPaths.lazy.map(DiskPath.init))
-        let nextPaths = paths.filter { available.contains(DiskPath($0)) }
-        if nextPaths.isEmpty {
-            let gap = paths.isEmpty ? gapIndex : Self.gapIndex(of: self, available: available, previous: previousPaths)
-            guard let gap else { return .empty }
-            return ContentSelection(gapIndex: min(gap, entryPaths.count))
+        if paths.isEmpty {
+            guard let gapIndex else { return .empty }
+            return ContentSelection(gapIndex: min(gapIndex, entryPaths.count))
         }
-        let lead = leadPath.flatMap { available.contains(DiskPath($0)) ? $0 : nil } ?? nextPaths.last
-        let anchor = anchorPath.flatMap { available.contains(DiskPath($0)) ? $0 : nil } ?? lead
+        let available = Set(entryPaths.lazy.map(DiskPath.init))
+        return sanitized(
+            entryCount: entryPaths.count, contains: { available.contains($0) }, previousPaths: previousPaths)
+    }
+
+    /// Cleans the selection against a caller-provided membership check (such as an existing path index) so small
+    /// selections need not build a set of every path in a large folder.
+    public func sanitized(
+        entryCount: Int, contains: (DiskPath) -> Bool, previousPaths: [String] = []
+    ) -> ContentSelection {
+        if paths.isEmpty {
+            guard let gapIndex else { return .empty }
+            return ContentSelection(gapIndex: min(gapIndex, entryCount))
+        }
+        let nextPaths = paths.filter { contains(DiskPath($0)) }
+        if nextPaths.isEmpty {
+            guard let gap = Self.gapIndex(of: self, contains: contains, previous: previousPaths) else { return .empty }
+            return ContentSelection(gapIndex: min(gap, entryCount))
+        }
+        let lead = leadPath.flatMap { contains(DiskPath($0)) ? $0 : nil } ?? nextPaths.last
+        let anchor = anchorPath.flatMap { contains(DiskPath($0)) ? $0 : nil } ?? lead
         return ContentSelection(paths: nextPaths, anchorPath: anchor, leadPath: lead)
     }
 
     /// Where the lead item stood among the items that are still there.
-    private static func gapIndex(of selection: ContentSelection, available: Set<DiskPath>, previous: [String]) -> Int? {
+    private static func gapIndex(
+        of selection: ContentSelection, contains: (DiskPath) -> Bool, previous: [String]
+    ) -> Int? {
         guard let lead = (selection.leadPath ?? selection.paths.first).map(DiskPath.init),
             let leadIndex = previous.firstIndex(where: { DiskPath($0) == lead })
         else { return nil }
         var count = 0
-        for index in 0..<leadIndex where available.contains(DiskPath(previous[index])) { count += 1 }
+        for index in 0..<leadIndex where contains(DiskPath(previous[index])) { count += 1 }
         return count
     }
 

@@ -27,6 +27,9 @@ struct ContentSearchDisplay {
     var sortDirection: SortDirectionPreference
     /// What the search matched in names, to mark.
     var highlight: HighlightPattern?
+    /// Identifies the cached `highlight` matcher across polls of the same search so the view's display context can keep
+    /// its cached folder labels and name marks when only new results arrive. Nil for uncached callers, which rebuild.
+    var highlightRevision: Int?
     var isRunning: Bool
     var error: String?
     var errorIsQuiet: Bool
@@ -49,6 +52,7 @@ final class ContentSearchContext {
     /// The order was set from outside (a scenario's sort step).
     let setSort: (SearchResultsSortByPreference, SortDirectionPreference) -> Void
     private let startupDiskName: String
+    private let highlightRevision: Int?
     private var folderLabels: [DiskPath: String] = [:]
     private var matches: [StoredName: [HighlightRange]] = [:]
 
@@ -60,9 +64,19 @@ final class ContentSearchContext {
         rootPath = display.rootPath
         startupDiskName = display.startupDiskName
         highlight = display.highlight
+        highlightRevision = display.highlightRevision
         sortBy = display.sortBy
         sortDirection = display.sortDirection
         self.requestSort = requestSort
+    }
+
+    /// Whether this context's cached folder labels and highlight marks still match `display`.
+    func matches(_ display: ContentSearchDisplay) -> Bool {
+        guard let revision = highlightRevision, revision == display.highlightRevision else { return false }
+        return DiskPath(rootPath) == DiskPath(display.rootPath)
+            && startupDiskName == display.startupDiskName
+            && sortBy == display.sortBy
+            && sortDirection == display.sortDirection
     }
 
     /// "src › views", or the root's name for a result right in it. `path` is the result's, as its row spells it.

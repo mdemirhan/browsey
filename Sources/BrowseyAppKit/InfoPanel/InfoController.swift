@@ -298,7 +298,10 @@ final class InfoController {
     /// The item the views show for the target.
     var resolved: InfoPreview.Resolved? {
         guard let path = targetPath else { return nil }
-        let listed = content.listedEntry(at: path)
+        // A folder is never inside its own ordinary listing (though an ancestor search can return it as a result).
+        let listed =
+            content.searchDisplay == nil && DiskPath(path) == DiskPath(content.folderPath)
+            ? nil : content.listedEntry(at: path)
         let found = listed.map { [infoEntry($0)] } ?? []
         // What the list knows of it already (its size, dates and mode, from the folder's read) shows at once, so the
         // panel comes up whole and its values fill in where they are as the rest is read.
