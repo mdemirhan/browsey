@@ -421,14 +421,20 @@ public enum TagNameList {
         names.isEmpty ? nil : names.joined(separator: "\n")
     }
 
+    /// The names A to Z, as an order, groups and the filter bar read them: items with the same tags sit together,
+    /// whatever order the tags were put on in. Names the order holds equal keep their text's order.
+    public static func sortedNames(_ names: [String], order: NameOrder) -> [String] {
+        guard names.count > 1 else { return names }
+        return names.sorted { left, right in
+            let compared = order.compare(left, right)
+            return compared != 0 ? compared < 0 : NameOrder.compareText(left, right) < 0
+        }
+    }
+
     /// The names A to Z as one text, as an order and groups by tags read them: items with the same tags sit together,
     /// whatever order the tags were put on in. Names the order holds equal keep their text's order.
     public static func sorted(_ names: [String], order: NameOrder) -> String? {
-        joined(
-            names.sorted { left, right in
-                let compared = order.compare(left, right)
-                return compared != 0 ? compared < 0 : NameOrder.compareText(left, right) < 0
-            })
+        joined(sortedNames(names, order: order))
     }
 
     /// The first name, for the group of the item: of `sorted`, the first A to Z.

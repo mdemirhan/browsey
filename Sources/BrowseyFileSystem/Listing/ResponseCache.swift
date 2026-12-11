@@ -38,13 +38,14 @@ public struct TreeKey: Sendable, Hashable {
     }
 }
 
-/// A cache whose entries all live as long, oldest first: inserting sweeps the expired ones and any beyond
-/// the cap. Re-inserting a key moves it to the newest position.
+/// A cache whose entries all live as long, oldest first: lookups and stores sweep expired entries from the head,
+/// and storing sweeps any beyond the cap. Re-inserting a key moves it to the newest position.
 struct TTLCache<Key: Hashable, Value> {
     private struct Slot {
         var expiresAt: Double
         var value: Value
         var sequence: Int
+        var loadOrdinal: Int
     }
 
     private var slots: [Key: Slot] = [:]
@@ -62,26 +63,16 @@ struct TTLCache<Key: Hashable, Value> {
 
     var count: Int { slots.count }
 
-    func value(for key: Key, now: Double) -> Value? {
-        guard let slot = slots[key], slot.expiresAt > now else { return nil }
-        return slot.value
-    }
-
-    /// Stores the entries, read at `readAt`, then sweeps once at `now`: from the oldest, those expired go,
-    /// and any while there are too many. The sweep stops at the first one kept.
-    mutating func store(_ entries: some Sequence<(Key, Value)>, readAt: Double, now: Double) {
-        for (key, value) in entries {
-            nextSequence += 1
-            slots[key] = Slot(expiresAt: readAt + ttl, value: value, sequence: nextSequence)
-            order.append((nextSequence, key))
-        }
+    /// Sweeps expired entries from the oldest end of `order` (and, when `enforceCap`, any beyond `maxEntries`),
+    /// stopping at the first entry kept.
+    mutating func sweepExpired(now: Double, enforceCap: Bool = false) {
         while head < order.count {
             let (sequence, key) = order[head]
             guard let slot = slots[key], slot.sequence == sequence else {
                 head += 1
                 continue
             }
-            if slot.expiresAt > now && slots.count <= maxEntries { break }
+            if slot.expiresAt > now && (!enforceCap || slots.count <= maxEntries) { break }
             slots[key] = nil
             head += 1
         }
@@ -89,6 +80,39 @@ struct TTLCache<Key: Hashable, Value> {
             order.removeFirst(head)
             head = 0
         }
+    }
+
+    /// Returns the fresh value for `key`, removing the slot if it has already expired.
+    mutating func value(for key: Key, now: Double) -> Value? {
+        guard let slot = slots[key] else { return nil }
+        guard slot.expiresAt > now else {
+            slots[key] = nil
+            return nil
+        }
+        return slot.value
+    }
+
+    /// Stores the entries read at `readAt` (from load `loadOrdinal`), rejecting entries already expired at `now` and
+    /// preventing an older load from overwriting a fresher cached entry for the same key, then sweeps once at `now`.
+    mutating func store(
+        _ entries: some Sequence<(Key, Value)>, readAt: Double, loadOrdinal: Int, now: Double
+    ) {
+        let expiresAt = readAt + ttl
+        if expiresAt > now {
+            for (key, value) in entries {
+                if let existing = slots[key], existing.expiresAt > now,
+                    existing.expiresAt > expiresAt
+                        || (existing.expiresAt == expiresAt && existing.loadOrdinal > loadOrdinal)
+                {
+                    continue
+                }
+                nextSequence += 1
+                slots[key] = Slot(
+                    expiresAt: expiresAt, value: value, sequence: nextSequence, loadOrdinal: loadOrdinal)
+                order.append((nextSequence, key))
+            }
+        }
+        sweepExpired(now: now, enforceCap: true)
     }
 
     mutating func removeAll() {
@@ -122,6 +146,9 @@ public final class ResponseCache: @unchecked Sendable {
         /// Counts the clears and the folders forgotten. A load notes it when it begins, and keeps what it read only
         /// where nothing it read was cleared or forgotten since: where the stamp below is no later than its own.
         var generation = 0
+        /// Strictly increasing ordinal assigned when a load begins, breaking ties between overlapping loads started at
+        /// the same clock timestamp so an earlier load never overwrites a later load's answer.
+        var nextLoadOrdinal = 0
         /// The generation of the last `clear`, which drops everything.
         var clearedAt = 0
         /// For each folder forgotten while loads were under way, the generation it was forgotten at: its listings.
@@ -137,10 +164,11 @@ public final class ResponseCache: @unchecked Sendable {
         var tree: TTLCache<TreeKey, TreeChildren>
         var metadata: TTLCache<DiskPath, EntryMetadata>
 
-        /// A load begins: its generation.
-        mutating func beginLoad() -> Int {
+        /// A load begins: its invalidation generation and start-order ordinal.
+        mutating func beginLoad() -> (generation: Int, ordinal: Int) {
             loading[generation, default: 0] += 1
-            return generation
+            nextLoadOrdinal += 1
+            return (generation, nextLoadOrdinal)
         }
 
         /// The load begun at `begun` has ended, kept or not: the stamps no load still under way can need go.
@@ -204,23 +232,25 @@ public final class ResponseCache: @unchecked Sendable {
         _ key: ListingKey, load: () async throws -> DirectorySnapshot
     ) async rethrows -> DirectorySnapshot {
         let now = clock()
-        let (cached, begun) = withState { state -> (DirectorySnapshot?, Int) in
-            if let cached = state.directory.value(for: key, now: now) { return (cached, 0) }
+        let (cached, loadInfo) = withState { state -> (DirectorySnapshot?, (generation: Int, ordinal: Int)?) in
+            state.directory.sweepExpired(now: now)
+            if let cached = state.directory.value(for: key, now: now) { return (cached, nil) }
             return (nil, state.beginLoad())
         }
         if let cached { return cached }
+        let begun = loadInfo!
         let value: DirectorySnapshot
         do {
             value = try await load()
         } catch {
-            withState { $0.endLoad(begun) }
+            withState { $0.endLoad(begun.generation) }
             throw error
         }
         withState { state in
-            if state.keepsListing(of: key.path, begunAt: begun) {
-                state.directory.store([(key, value)], readAt: now, now: clock())
+            if state.keepsListing(of: key.path, begunAt: begun.generation) {
+                state.directory.store([(key, value)], readAt: now, loadOrdinal: begun.ordinal, now: clock())
             }
-            state.endLoad(begun)
+            state.endLoad(begun.generation)
         }
         return value
     }
@@ -229,23 +259,25 @@ public final class ResponseCache: @unchecked Sendable {
         _ key: TreeKey, load: () async throws -> TreeChildren
     ) async rethrows -> TreeChildren {
         let now = clock()
-        let (cached, begun) = withState { state -> (TreeChildren?, Int) in
-            if let cached = state.tree.value(for: key, now: now) { return (cached, 0) }
+        let (cached, loadInfo) = withState { state -> (TreeChildren?, (generation: Int, ordinal: Int)?) in
+            state.tree.sweepExpired(now: now)
+            if let cached = state.tree.value(for: key, now: now) { return (cached, nil) }
             return (nil, state.beginLoad())
         }
         if let cached { return cached }
+        let begun = loadInfo!
         let value: TreeChildren
         do {
             value = try await load()
         } catch {
-            withState { $0.endLoad(begun) }
+            withState { $0.endLoad(begun.generation) }
             throw error
         }
         withState { state in
-            if state.keepsListing(of: key.path, begunAt: begun) {
-                state.tree.store([(key, value)], readAt: now, now: clock())
+            if state.keepsListing(of: key.path, begunAt: begun.generation) {
+                state.tree.store([(key, value)], readAt: now, loadOrdinal: begun.ordinal, now: clock())
             }
-            state.endLoad(begun)
+            state.endLoad(begun.generation)
         }
         return value
     }
@@ -259,7 +291,8 @@ public final class ResponseCache: @unchecked Sendable {
         let keys = paths.map(DiskPath.init)
         var found: [DiskPath: EntryMetadata] = [:]
         var missing: [String] = []
-        let begun = withState { state -> Int? in
+        let begun = withState { state -> (generation: Int, ordinal: Int)? in
+            state.metadata.sweepExpired(now: now)
             for key in keys {
                 if let cached = state.metadata.value(for: key, now: now) {
                     found[key] = cached
@@ -274,7 +307,7 @@ public final class ResponseCache: @unchecked Sendable {
             do {
                 items = try await load(missing).map { (DiskPath($0.path), $0) }
             } catch {
-                withState { $0.endLoad(begun) }
+                withState { $0.endLoad(begun.generation) }
                 throw error
             }
             for (key, item) in items {
@@ -282,15 +315,15 @@ public final class ResponseCache: @unchecked Sendable {
             }
             // Swept once for the whole batch: scrolling a large folder asks for one after another.
             withState { state in
-                if state.clearedAt > begun {
+                if state.clearedAt > begun.generation {
                     // Cleared since: nothing read is kept.
                 } else if state.detailsForgotten.isEmpty && state.contentsForgotten.isEmpty {
-                    state.metadata.store(items, readAt: now, now: clock())
+                    state.metadata.store(items, readAt: now, loadOrdinal: begun.ordinal, now: clock())
                 } else {
-                    let kept = items.filter { state.keepsDetails(of: $0.0, begunAt: begun) }
-                    state.metadata.store(kept, readAt: now, now: clock())
+                    let kept = items.filter { state.keepsDetails(of: $0.0, begunAt: begun.generation) }
+                    state.metadata.store(kept, readAt: now, loadOrdinal: begun.ordinal, now: clock())
                 }
-                state.endLoad(begun)
+                state.endLoad(begun.generation)
             }
         }
         return keys.compactMap { found[$0] }
@@ -305,6 +338,16 @@ public final class ResponseCache: @unchecked Sendable {
             state.tree.removeAll()
             state.metadata.removeAll()
         }
+    }
+
+    /// Drops transient cached responses when macOS signals memory pressure.
+    public func relieve(_ level: MemoryPressureLevel) {
+        clear()
+    }
+
+    /// Signs the cache up with `pressure` so transient snapshots are dropped when memory is short.
+    @MainActor public func relievesMemoryPressure(_ pressure: MemoryPressure = .shared) {
+        pressure.subscribe(self) { [weak self] level in self?.relieve(level) }
     }
 
     /// After a change made outside the app to the folder at `folderPath`: its listings are read again, and

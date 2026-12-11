@@ -45,7 +45,7 @@ public enum BlockingWork {
     static func runUnlessCancelled<T: Sendable, Failure: Error>(
         in lane: Lane, qos: DispatchQoS.QoSClass, _ work: @escaping @Sendable () throws(Failure) -> T
     ) async throws(Failure) -> T? {
-        let ticket = Ticket<Result<T, Failure>?>()
+        let ticket = Ticket(work)
         let result: Result<T, Failure>? = await withTaskCancellationHandler {
             await withCheckedContinuation { continuation in
                 guard ticket.wait(continuation) else {
@@ -53,7 +53,7 @@ public enum BlockingWork {
                     return
                 }
                 lane.run(qos: qos, skip: { ticket.isCancelled() }) {
-                    guard let waiting = ticket.begin() else { return }
+                    guard let (waiting, work) = ticket.begin() else { return }
                     waiting.resume(returning: Result { () throws(Failure) -> T in try work() })
                 }
             }
@@ -63,41 +63,51 @@ public enum BlockingWork {
         return try result?.get()
     }
 
-    /// A piece of work's place in line: waiting for its turn (holding its caller's continuation), begun, or cancelled.
-    /// Exactly one of beginning and cancelling takes the continuation.
-    private final class Ticket<Answer: Sendable>: Sendable {
+    /// A piece of work's place in line: waiting for its turn (holding its caller's continuation and work closure),
+    /// begun, or cancelled. Exactly one of beginning and cancelling takes the continuation and work; cancelling
+    /// releases the work closure outside the lock so queued lane closures never retain cancelled captures.
+    private final class Ticket<T: Sendable, Failure: Error>: Sendable {
+        typealias Answer = Result<T, Failure>?
+        typealias Work = @Sendable () throws(Failure) -> T
+
         private enum State {
-            case waiting(CheckedContinuation<Answer, Never>?)
+            case waiting(CheckedContinuation<Answer, Never>?, Work?)
             case begun
             case cancelled
         }
-        private let state = OSAllocatedUnfairLock<State>(uncheckedState: .waiting(nil))
+        private let state: OSAllocatedUnfairLock<State>
+
+        init(_ work: @escaping Work) {
+            state = OSAllocatedUnfairLock(uncheckedState: .waiting(nil, work))
+        }
 
         /// Holds the caller's continuation until the work begins; false when it was cancelled already.
         func wait(_ continuation: CheckedContinuation<Answer, Never>) -> Bool {
             state.withLock { state in
-                guard case .waiting = state else { return false }
-                state = .waiting(continuation)
+                guard case .waiting(_, let work) = state else { return false }
+                state = .waiting(continuation, work)
                 return true
             }
         }
 
-        /// The work's turn came: the caller's continuation, unless it was cancelled first.
-        func begin() -> CheckedContinuation<Answer, Never>? {
+        /// The work's turn came: the caller's continuation and work, unless it was cancelled first.
+        func begin() -> (CheckedContinuation<Answer, Never>, Work)? {
             state.withLock { state in
-                guard case .waiting(let continuation) = state else { return nil }
+                guard case .waiting(let continuation?, let work?) = state else { return nil }
                 state = .begun
-                return continuation
+                return (continuation, work)
             }
         }
 
         /// Cancelled: the caller's continuation, when the work hasn't begun and the caller waits.
         func cancel() -> CheckedContinuation<Answer, Never>? {
-            state.withLock { state in
-                guard case .waiting(let continuation) = state else { return nil }
+            let (continuation, droppedWork): (CheckedContinuation<Answer, Never>?, Work?) = state.withLock { state in
+                guard case .waiting(let continuation, let work) = state else { return (nil, nil) }
                 state = .cancelled
-                return continuation
+                return (continuation, work)
             }
+            _ = droppedWork
+            return continuation
         }
 
         /// Whether it was cancelled before it began: the lane passes it over without a thread.

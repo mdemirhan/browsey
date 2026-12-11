@@ -219,7 +219,7 @@ extension ExplorerWindowlessTests {
             #expect(names(tab).isEmpty)
         }
 
-        @Test func theFolderIsReadWithItsTagsWhileTheBarShows() async throws {
+        @Test func theFolderReadsItsTagsOnlyWhenTagsMenuOpensOrATagFilterIsActive() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let path = try desk(harness)
@@ -229,12 +229,281 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entries.count == 4 })
             #expect(tab.content.listed.allSatisfy { $0.tagNames == nil })
 
+            // Showing the bar alone does not read every item's xattrs, and unread tags do not fabricate "No Tags".
             tab.perform(.toggleFilterBar)
+            #expect(!tab.content.wantsTagNames)
+            #expect(tab.content.tagsUnread)
+            #expect(tab.content.filterMenuRows(.tags).isEmpty)
+
+            // Opening the Tags menu reads them once and populates the real tag counts.
+            tab.content.tagsMenuOpening()
+            #expect(tab.content.wantsTagNames)
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            #expect(!tab.content.tagsUnread)
             #expect(rows(tab, .tags) == ["Work": 1, "Red": 1, "No Tags": 2])
+
+            // Closing the menu without choosing a tag ends transient demand while keeping the loaded tags in place.
+            tab.content.tagsMenuClosed()
+            #expect(!tab.content.wantsTagNames)
+            #expect(rows(tab, .tags) == ["Work": 1, "Red": 1, "No Tags": 2])
+
+            // Choosing a tag filter keeps tag-name demand active even with the menu closed.
             tab.content.toggleFilterValue(FilterValue.tag("Red").id, in: .tags)
+            #expect(tab.content.wantsTagNames)
             // Projects, untagged, goes as a file without Red does.
             #expect(names(tab) == ["notes.md"])
+        }
+
+        // Opening Tags enriches the listing without redrawing or reloading any row, closing Tags and refreshing with
+        // one genuinely changed file reloads only that one row (not every `names -> nil` entry), demand stays scoped
+        // to the folder, and active chosen tags show with unknown counts while unread.
+        @Test func openingClosingTagsAndRefreshingReloadsOnlyVisuallyChangedRow() async throws {
+            final class SpyPane: NSViewController, FolderPane {
+                weak var host: (any ContentPaneHost)?
+                var focusView: NSView { view }
+                var scrollPosition: (top: Double, left: Double) = (0, 0)
+                var dragView: NSView { view }
+                var itemsBackground: PictureBackground { .window }
+                var reloadRowsLog: [Set<DiskPath>] = []
+                var filesChangedLog: [Set<DiskPath>?] = []
+                var adoptCount = 0
+                var fullReloadCount = 0
+                override func loadView() { view = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 200)) }
+                func reload(scrollToTop: Bool) { fullReloadCount += 1 }
+                func adoptEntries() { adoptCount += 1 }
+                func reloadRows(paths: Set<DiskPath>) { reloadRowsLog.append(paths) }
+                func filesChanged(paths: Set<DiskPath>?) { filesChangedLog.append(paths) }
+                func refresh(paths: Set<DiskPath>?) {}
+                func syncRename() {}
+                func showNothingMatches(_ shown: Bool) {}
+                func showPaneState(_ shown: Bool) {}
+                func clipboardMarksChanged() {}
+                func flashClipboardMarks() {}
+                func dragPlacements(for paths: [String]) -> [DiskPath: FileDragPlacement] { [:] }
+            }
+
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            let spy = SpyPane()
+            tab.content.setPaneForTests(spy)
+
+            tab.perform(.toggleFilterBar)
+            spy.reloadRowsLog.removeAll()
+            spy.filesChangedLog.removeAll()
+            spy.adoptCount = 0
+            spy.fullReloadCount = 0
+
+            // Open Tags (`nil -> names`): adopts entries with zero row reloads and zero thumbnail invalidations.
+            tab.content.tagsMenuOpening()
+            #expect(tab.content.wantsTagNames(forFolder: path))
+            #expect(!tab.content.wantsTagNames(forFolder: path + "/Projects"))
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            #expect(spy.fullReloadCount == 0)
+            #expect(spy.reloadRowsLog.isEmpty)
+            #expect(spy.filesChangedLog.isEmpty)
+            #expect(spy.adoptCount >= 1)
+
+            // Close Tags and deliver an ordinary relist (`names -> nil`) where only `notes.md` actually changed.
+            tab.content.tagsMenuClosed()
+            spy.reloadRowsLog.removeAll()
+            spy.filesChangedLog.removeAll()
+            let notesPath = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path)
+            var refreshed = tab.content.listed
+            for index in refreshed.indices {
+                refreshed[index].tagNames = nil
+                if refreshed[index].path == notesPath {
+                    refreshed[index].modifiedMs = (refreshed[index].modifiedMs ?? 0) + 1_000
+                }
+            }
+            tab.content.show(
+                folder: tab.content.folderPath, entries: refreshed, selecting: nil, keepingScroll: true,
+                changedPaths: [notesPath])
+            #expect(spy.fullReloadCount == 0)
+            #expect(spy.reloadRowsLog == [[DiskPath(notesPath)]])
+            #expect(spy.filesChangedLog.isEmpty)
+
+            // Navigating to another folder with a restored tag filter does not fabricate "No Tags" while unread.
+            tab.content.toggleFilterValue(FilterValue.tag("Red").id, in: .tags)
+            var unreadEntry = try #require(tab.content.listed.first)
+            unreadEntry.path = path + "/Projects/item.txt"
+            unreadEntry.name = "item.txt"
+            unreadEntry.tagNames = nil
+            tab.content.show(folder: path + "/Projects", entries: [unreadEntry], selecting: nil, keepingScroll: false)
+            #expect(tab.content.tagsUnread)
+            let unreadRows = tab.content.filterMenuRows(.tags)
+            #expect(unreadRows.count == 1)
+            #expect(unreadRows[0].isChosen && !unreadRows[0].countKnown && !unreadRows[0].isMissing)
+        }
+
+        // Choosing No Tags, hiding the bar so the folder relists without tag names, selecting a tagged file, and
+        // showing the bar again defers the Tags filter until names arrive and then drops the newly hidden selection
+        // so file commands (such as Duplicate) cannot target the hidden file.
+        @Test func resolvedTagFilterDropsNewlyHiddenSelectionAndCommandTargets() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let notesPath = path + "/notes.md"
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: notesPath)
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+
+            tab.perform(.toggleFilterBar)
+            tab.content.tagsMenuOpening()
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
+            tab.content.tagsMenuClosed()
+            #expect(!names(tab).contains("notes.md"))
+
+            // Hide the bar and relist without tag names.
+            tab.perform(.toggleFilterBar)
+            tab.services.directoryService.cache.clear()
+            tab.activePane.reload(changedPaths: [])
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames == nil } })
+
+            // Select the tagged file while the bar is hidden, then show the bar again.
+            let actualNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path)
+            tab.content.select(paths: [actualNotes])
+            #expect(tab.content.selection.paths == [actualNotes])
+            #expect(tab.selectedPaths == [actualNotes])
+            #expect(tab.canPerform(.duplicateSelection))
+
+            tab.perform(.toggleFilterBar)
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            #expect(!names(tab).contains("notes.md"))
+            #expect(tab.content.selection.paths.isEmpty)
+            #expect(tab.selectedPaths.isEmpty)
+            #expect(!tab.canPerform(.duplicateSelection))
+        }
+
+        // Mixed selection when a deferred Tags filter resolves: a path deliberately selected outside another filter
+        // beforehand survives as the lead and command target, while a path that was visible until tags arrived drops.
+        @Test func resolvedTagFilterReconcilesMixedSelectionPerPath() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path + "/notes.md")
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+
+            // Activate Extension = md and Tags = No Tags, then deliver an unread listing of the same folder so the
+            // Extension filter hides the PNG while the Tags filter is deferred waiting for tag names.
+            tab.perform(.toggleFilterBar)
+            tab.content.toggleFilterValue(FilterValue.fileExtension("md").id, in: .fileExtension)
+            tab.content.toggleFilterValue(FilterValue.noTags.id, in: .tags)
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+
+            let actualNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path)
+            let actualShot = try #require(tab.content.listed.first { $0.name == "Screenshot 09.12.png" }?.path)
+            var unreadEntries = tab.content.listed
+            for index in unreadEntries.indices { unreadEntries[index].tagNames = nil }
+            tab.content.show(
+                folder: tab.content.folderPath, entries: unreadEntries, selecting: [actualShot, actualNotes],
+                keepingScroll: true, changedPaths: [])
+            // `actualNotes` is visible (Tags deferred); `actualShot` is deliberately selected outside Extension = md.
+            #expect(tab.content.entries.map(\.path) == [actualNotes])
+            #expect(tab.content.selection.paths == [actualShot, actualNotes])
+
+            // Enriched listing arrives: `actualNotes` is newly hidden by No Tags and drops; `actualShot` survives.
+            var enriched = unreadEntries
+            for index in enriched.indices {
+                enriched[index].tagNames = enriched[index].path == actualNotes ? ["Red"] : []
+            }
+            tab.content.show(
+                folder: tab.content.folderPath, entries: enriched, selecting: nil, keepingScroll: true,
+                changedPaths: [])
+            #expect(tab.content.entries.isEmpty)
+            #expect(tab.content.selection.paths == [actualShot])
+            #expect(tab.content.selection.leadPath == actualShot)
+            #expect(tab.selectedPaths == [actualShot])
+            #expect(tab.canPerform(.duplicateSelection))
+        }
+
+        // A folder-watch refresh while search results are showing updates the kept folder without tag names; closing
+        // search requests tag names again so an active Tags filter re-applies automatically.
+        @Test func closingSearchAfterBackgroundRefreshRestoresActiveTagFilter() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path + "/notes.md")
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+
+            tab.perform(.toggleFilterBar)
+            tab.content.tagsMenuOpening()
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            tab.content.toggleFilterValue(FilterValue.tag("Red").id, in: .tags)
+            tab.content.tagsMenuClosed()
+            #expect(names(tab) == ["notes.md"])
+            var unreadUnderlying = tab.content.listed
+            for index in unreadUnderlying.indices { unreadUnderlying[index].tagNames = nil }
+
+            // Enter search mode, then deliver a folder refresh underneath search (which reads without tag names).
+            let engine = FakeSearchEngine()
+            engine.finds = { _ in (["notes.md", "Screenshot 09.12.png"], false, false) }
+            let pane = tab.activePane
+            pane.search.session.engine = engine
+            pane.search.session.submit("s")
+            #expect(await waitUntil { pane.search.session.isSearchMode && tab.content.entries.count == 2 })
+
+            tab.services.directoryService.cache.clear()
+            tab.content.show(
+                folder: tab.content.folderPath, entries: unreadUnderlying, selecting: nil, keepingScroll: true,
+                changedPaths: [])
+
+            // Close search: tag names are requested automatically and the Red filter re-applies.
+            pane.search.session.clearCommittedSearch()
+            #expect(await waitUntil { !pane.search.session.isSearchMode })
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            #expect(names(tab) == ["notes.md"])
+        }
+
+        // Clicking an open filter-group button a second time closes the popover, notifies close cleanup, and catches
+        // up bar titles deferred while the popover was open.
+        @Test func secondClickOnOpenFilterGroupCatchesUpBarTitlesAndClosesDemand() async throws {
+            let window = NSWindow(
+                contentRect: NSRect(x: -10_000, y: -10_000, width: 700, height: 120),
+                styleMask: [.borderless], backing: .buffered, defer: false)
+            window.orderBack(nil)
+            defer { window.orderOut(nil) }
+
+            let bar = ListFilterBarView(frame: NSRect(x: 0, y: 0, width: 700, height: ListFilterBarView.height))
+            window.contentView?.addSubview(bar)
+            var state = FilterBarState()
+            state.filters = PaneFilters(isShown: true)
+            let redID = FilterValue.tag("Red").id
+            state.title = { $0 == redID ? "Red" : nil }
+            bar.menuRows = { _ in
+                [
+                    FilterMenuRow(
+                        value: .tag("Red"), count: 1, isChosen: state.filters.isChosen(redID, in: .tags),
+                        isMissing: false)
+                ]
+            }
+            var closedGroups: [FilterGroup] = []
+            bar.onCloseGroup = { closedGroups.append($0) }
+            bar.onToggleValue = { group, id in
+                state.filters.toggle(id, in: group)
+                bar.show(true, state: state, theme: AppearanceModel.shared.theme)
+            }
+            bar.show(true, state: state, theme: AppearanceModel.shared.theme)
+            bar.layoutSubtreeIfNeeded()
+
+            let tagsButton = try #require(bar.groupButtons[.tags])
+            bar.open(.tags, from: tagsButton)
+            #expect(bar.choices?.isShown == true)
+            // Choose "Red" while the popover stays open (button title is deferred while open).
+            #expect(bar.choices?.choose(title: "Red") == true)
+            #expect(tagsButton.title == "Tags")
+
+            // Clicking the same button again closes the popover and catches up the deferred title.
+            bar.open(.tags, from: tagsButton)
+            bar.layoutSubtreeIfNeeded()
+            #expect(bar.choices == nil)
+            #expect(closedGroups == [.tags])
+            #expect(tagsButton.title == "Red")
         }
 
         @Test func duplicateTabKeepsTheBarAndANewTabStartsWithout() async throws {

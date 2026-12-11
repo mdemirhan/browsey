@@ -952,8 +952,8 @@ final class BrowserPane {
         let hidden = includeHidden
         let first = order.foldersFirst
         let groupRead = order.groupBy.listingRead
-        // Every item's tags, only while the filter bar needs them for its Tags menu and filter.
-        let tagNames = content.wantsTagNames
+        // Every item's tags, only while the filter bar's Tags menu is open for this folder or a tag filter is active.
+        let tagNames = content.wantsTagNames(forFolder: path)
         let read = await Result {
             try await service.snapshot(
                 path: path, includeHidden: hidden, sortBy: key, sortDirection: direction, foldersFirst: first,

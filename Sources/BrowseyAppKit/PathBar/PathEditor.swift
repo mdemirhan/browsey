@@ -215,19 +215,32 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
         guard editing else { return }
         editing = false
         debounce?.cancel()
+        suggestionTask?.cancel()
+        suggestionTask = nil
         requestToken += 1
         hideSuggestions()
         state = PathSuggestionState(draft: currentPath)
     }
 
+    isolated deinit {
+        debounce?.cancel()
+        suggestionTask?.cancel()
+    }
+
     // MARK: Suggestions
+
+    private var suggestionTask: Task<Void, Never>?
 
     private func scheduleRequest(_ input: String) {
         debounce?.cancel()
+        suggestionTask?.cancel()
+        suggestionTask = nil
+        requestToken += 1
         debounce = timers.schedule(after: InfoMetrics.suggestionDebounce) { [weak self] in self?.request(input) }
     }
 
     private func request(_ input: String) {
+        suggestionTask?.cancel()
         requestToken += 1
         let token = requestToken
         let parsed = PathText2.parseTypedPath(input)
@@ -235,16 +248,22 @@ final class PathEditorView: NSView, NSTextFieldDelegate, TextStyleSource {
         let fallbackExpanded = parsed.unescapedFallback.map {
             PathText2.expandHome($0, homePath: homePath)
         }
-        Task { @MainActor [weak self] in
-            guard let self else { return }
-            var rows = await self.requestSuggestions(expanded)
+        let requestSuggestions = self.requestSuggestions
+        suggestionTask = Task { @MainActor [weak self] in
+            var rows = await requestSuggestions(expanded)
+            guard !Task.isCancelled else { return }
             if rows.isEmpty, let fallbackExpanded,
-                await BlockingWork.run({ MainWindowController.shouldTryUnescapedCompletions(for: expanded) })
+                await BlockingWork.runUnlessCancelled({
+                    MainWindowController.shouldTryUnescapedCompletions(for: expanded)
+                }) == true
             {
-                let fallbackRows = await self.requestSuggestions(fallbackExpanded)
+                guard !Task.isCancelled else { return }
+                let fallbackRows = await requestSuggestions(fallbackExpanded)
                 if !fallbackRows.isEmpty { rows = fallbackRows }
             }
-            guard self.editing, self.requestToken == token, self.state.draft == input else { return }
+            guard !Task.isCancelled, let self, self.editing, self.requestToken == token, self.state.draft == input
+            else { return }
+            self.suggestionTask = nil
             self.state.receive(rows)
             self.listFocused = false
             self.showSuggestions()

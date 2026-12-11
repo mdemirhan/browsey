@@ -83,9 +83,9 @@ public final class DirectoryService: Sendable {
     public func values(of paths: [String], field: ItemValueField) async -> [ItemValue] {
         let fileSystem = fileSystem
         let kinds = kinds
-        return await BlockingWork.run(qos: .utility) {
+        return await BlockingWork.runUnlessCancelled(qos: .utility) {
             ExplorerListing.values(paths, field: field, fileSystem, kinds: kinds)
-        }
+        } ?? []
     }
 
     /// Details of items in one folder, in the order asked; a folder's size is deferred. The folder is named as
@@ -160,10 +160,12 @@ public final class DirectoryService: Sendable {
         let fileSystem = fileSystem
         let trash = trash
         let order = order
-        return try await BlockingWork.run {
+        let suggestions = try await BlockingWork.runUnlessCancelled {
             try ExplorerListing.pathSuggestions(
                 inputPath: inputPath, includeHidden: includeHidden, includeFiles: includeFiles,
                 preserveWhitespace: preserveWhitespace, limit: limit, trash: trash, fileSystem, order: order)
         }
+        guard let suggestions else { throw CancellationError() }
+        return suggestions
     }
 }

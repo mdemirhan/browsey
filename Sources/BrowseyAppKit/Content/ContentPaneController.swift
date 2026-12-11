@@ -530,7 +530,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         bar.onSetName = { [weak self] index, name in self?.setNameFilter(at: index, to: name) }
         bar.onRemoveAllNames = { [weak self] in self?.removeAllNameFilters() }
         bar.menuRows = { [weak self] group in self?.filterMenuRows(group) ?? [] }
+        bar.isGroupLoading = { [weak self] group in group == .tags && self?.tagsUnread == true }
         bar.onOpenGroup = { [weak self] group in if group == .tags { self?.tagsMenuOpening() } }
+        bar.onCloseGroup = { [weak self] group in if group == .tags { self?.tagsMenuClosed() } }
         bar.tagKeyLabels = { [weak self] in self?.tagKeyLabels() ?? [:] }
         container.stateView.onSearchSubfolders = onSearchSubfolders
         shell.onMovedToWindow = { [weak self] window in self?.observeWindow(window) }
@@ -835,6 +837,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if !sameFolder {
             listFilter.clear()
             typedNameEnded()
+            tagsMenuOpenedFolder = nil
             startDetailsOver()
             forgetDatesTakenWanted()
             if !ratingsWaiting.isEmpty || !ratingsKept.isEmpty { forgetRatingsWaiting() }
@@ -849,10 +852,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         folderPath = path
         settle(.loaded)
-        // The same listing read again as it was keeps what is on screen as it is.
+        let wasWaitingForTags =
+            sameFolder && paneFilters.isFiltering && !paneFilters.chosenIDs(.tags).isEmpty && tagsUnread
+        // The same listing read again as it was keeps what is on screen as it is. Adding or dropping `tagNames` alone
+        // (when the Tags menu opens or closes) leaves every row visually identical, so `changedPaths` excludes those.
         let kept =
             sameFolder
-            ? DirectoryListingDiff.keepUnchanged(shown: listed, next: newEntries, path: \.path) : nil
+            ? DirectoryListingDiff.keepUnchanged(
+                shown: listed, next: newEntries, path: \.path, visuallyEqual: Self.visuallyEqual) : nil
         let unchanged = kept?.isUnchanged == true
         let touched =
             viewerPane != nil
@@ -930,24 +937,48 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         } else {
             // A selected item that changed on disk (another app's tags) and that the bar's filters now hide leaves the
             // selection, as one the filters come to hide does; one selected outside the filter on purpose (renamed,
-            // pasted) and unchanged stays.
-            let changedOutOfSight =
-                sameFolder && paneFilters.isFiltering
-                && selectedHidden(among: changedPaths.map { Set($0.map(DiskPath.init)) })
-            resanitizeSelection(
-                previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths,
-                keepingHidden: !changedOutOfSight)
+            // pasted) and unchanged stays. When a deferred Tags filter resolves once tag names arrive, reconcile
+            // per path so newly hidden selections drop while selections deliberately outside another filter remain.
+            if wasWaitingForTags, !tagsUnread, paneFilters.isFiltering, !selection.isEmpty {
+                let previouslyShown = Set(previousKeys)
+                let changedSetForSelection = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
+                let next = selection.sanitized(
+                    entryCount: entryKeys.count,
+                    contains: { key in
+                        if position(of: key) != nil { return true }
+                        guard listedIndex(of: key) != nil else { return false }
+                        if previouslyShown.contains(key) { return false }
+                        if let changedSetForSelection { return !changedSetForSelection.contains(key) }
+                        return false
+                    },
+                    previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths)
+                setSelection(next, notify: true)
+            } else {
+                let changedOutOfSight =
+                    sameFolder && paneFilters.isFiltering
+                    && selectedHidden(among: changedPaths.map { Set($0.map(DiskPath.init)) })
+                resanitizeSelection(
+                    previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths,
+                    keepingHidden: !changedOutOfSight)
+            }
         }
         closeRenameIfItemLeft()
         // Other groups are another order, whose rows are all drawn again.
         let sameOrderAndGroups = sameFolder && keysVersion == versionBefore
         let regrouped = groups != groupsBefore
         if let kept, !unchanged, keepingScroll, inlineRename == nil, sameOrderAndGroups, !redrawWaited {
-            // The same rows in the same order: only the rows of the items that changed are drawn again.
+            // The same rows in the same order: only the rows of the items that changed visually are drawn again.
+            // Adding or dropping `tagNames` alone leaves every row visually unchanged, so adopting the fresh buffer
+            // avoids a full-folder reload and thumbnail invalidation when opening or closing the Tags menu.
             let reloaded = Set(kept.changedPaths.lazy.map(DiskPath.init)).union(customIconPaths)
-            pane?.reloadRows(paths: reloaded)
+            if reloaded.isEmpty {
+                pane?.adoptEntries()
+            } else {
+                pane?.reloadRows(paths: reloaded)
+            }
             filesChanged(changedPaths, besides: reloaded)
-        } else if let kept, !unchanged, keepingScroll, inlineRename == nil, !regrouped, groups.isEmpty, !redrawWaited,
+        } else if let kept, !unchanged, keepingScroll, inlineRename == nil, !regrouped, groups.isEmpty,
+            !redrawWaited,
             let change = ListChange.between(previousKeys, entryKeys), pane?.apply(change) == true
         {
             // Items came or went, the others in the order they were: only they are put in and taken out, and the rows
@@ -987,6 +1018,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         refreshState()
         updateStatus()
         if listed.isEmpty, !includeHidden, !folderPath.isEmpty { loadHiddenCount() }
+    }
+
+    /// Whether two entries for the same path draw identically in list, icon and preview rows, ignoring availability
+    /// transitions of `tagNames` (`nil <-> non-nil`, used only by the filter bar) when every other field matches.
+    private static func visuallyEqual(_ left: DirectoryEntry, _ right: DirectoryEntry) -> Bool {
+        if left == right { return true }
+        if (left.tagNames == nil) != (right.tagNames == nil) {
+            var normalized = left
+            normalized.tagNames = right.tagNames
+            return normalized == right
+        }
+        return false
     }
 
     /// The items a change on disk named (nil: any) may have new content though their entries are as they were: their
@@ -1077,6 +1120,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         cancelAllViewportTags()
         durableTagPaths.removeAll()
         tags.startOver()
+        tagsMenuOpenedFolder = nil
         listFilter.clear()
         typedNameEnded()
         hiddenItemCount = 0
@@ -1199,20 +1243,36 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onNeedsTagNames: (() -> Void)?
     /// A read for the tags was asked for this listing: asked once, until the next listing comes.
     private var tagNamesAsked = false
-    /// The bar's Tags menu was opened since the bar was last shown: its values need the items' tags.
-    private var tagsMenuOpened = false
+    /// The folder whose Tags menu popover is open now; nil when closed, so navigating or refreshing another folder
+    /// without an active tag filter does not read xattrs for every item.
+    private var tagsMenuOpenedFolder: DiskPath?
 
-    /// The folder's items' tags are needed: the bar was shown on purpose (not only by typing), a tag is chosen, or
-    /// its Tags menu was opened. Typing alone never reads them, as it opens the bar at every first letter.
-    var wantsTagNames: Bool {
+    /// Whether the folder at `path` needs its items' tag names read: only while the bar is shown and either its Tags
+    /// menu is open for that folder or a tag filter is chosen.
+    func wantsTagNames(forFolder path: String) -> Bool {
         searchDisplay == nil && paneFilters.isShown
-            && (!barOpenedByTyping || tagsMenuOpened || !paneFilters.chosenIDs(.tags).isEmpty)
+            && (tagsMenuOpenedFolder == DiskPath(path) || !paneFilters.chosenIDs(.tags).isEmpty)
+    }
+
+    /// Whether the current folder's items' tags are needed.
+    var wantsTagNames: Bool { wantsTagNames(forFolder: folderPath) }
+
+    /// Whether the current folder has items whose tag names have not yet been read.
+    var tagsUnread: Bool {
+        searchDisplay == nil && listed.contains(where: { $0.tagNames == nil })
     }
 
     /// The bar's Tags menu opens: the folder is read with its items' tags if it wasn't.
     func tagsMenuOpening() {
-        tagsMenuOpened = true
+        tagsMenuOpenedFolder = folderPath.isEmpty ? nil : DiskPath(folderPath)
         askForTagNames()
+    }
+
+    /// The bar's Tags menu closed: transient demand ends (already-loaded tag names stay on `listed` until the folder
+    /// changes, while active tag filters keep `wantsTagNames` true on their own).
+    func tagsMenuClosed() {
+        tagsMenuOpenedFolder = nil
+        tagNamesAsked = false
     }
 
     /// Whether View ▸ Add Name to Filters can act: a name is typed in a folder.
@@ -1257,7 +1317,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         paneFilters.isShown = shown
         if !shown {
             listFilter.clear()
-            tagsMenuOpened = false
+            tagsMenuOpenedFolder = nil
         }
         // Shown again, what its filters hide leaves the selection, so nothing out of sight is acted on.
         filterChanged(shown ? .keptWhereShown(previousPaths: previous) : .kept(previousPaths: previous))
@@ -1398,6 +1458,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// The rows of one of the bar's menus, counted over the folder as the typed name leaves it.
     func filterMenuRows(_ group: FilterGroup) -> [FilterMenuRow] {
+        // While the folder's tag names are still unread, do not fabricate "No Tags" counts from unread entries:
+        // show only already-chosen tags (with unknown counts) or empty while the popover reads "Reading tags…".
+        if group == .tags, tagsUnread {
+            var chosen = paneFilters.menu(
+                .tags, items: [], counted: nil, titles: chosenTitles, cache: foldedNames, listing: [])
+            for index in chosen.indices {
+                chosen[index].countKnown = false
+                chosen[index].isMissing = false
+            }
+            return chosen
+        }
         let groups = groupsRead(adding: group)
         let dates = dateGroups(for: groups)
         // Every item of the folder gives its values, so a name typed changes the counts and not the menu.
@@ -1490,7 +1561,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// While the bar is on screen, the folder's items need their tags for its Tags menu and filter: a listing read
     /// without them is read again, once.
     private func askForTagNames() {
-        guard wantsTagNames, !tagNamesAsked, let first = listed.first, first.tagNames == nil else { return }
+        guard wantsTagNames, !tagNamesAsked, tagsUnread else { return }
         tagNamesAsked = true
         onNeedsTagNames?()
     }
@@ -1893,6 +1964,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if !ratingChosen, !ratingsWaiting.isEmpty || !ratingsKept.isEmpty { forgetRatingsWaiting() }
         guard paneFilters.isFiltering else { return }
         var filters = paneFilters
+        if !filters.chosenIDs(.tags).isEmpty, searchDisplay == nil, tagsUnread {
+            // Hold the Tags filter off while tag names have not yet been read instead of treating unread entries as
+            // untagged; once the tag-enriched listing arrives, the filter runs and drops newly hidden selections.
+            filters.chosen[.tags] = nil
+        }
         if !filters.chosenIDs(.rating).isEmpty, searchDisplay == nil {
             // A picture whose rating was never read holds the Rating filter off: the list stays as it was until every
             // one is read, then changes once (`ratingsRead`).
@@ -2492,6 +2568,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // As the pane shows sidecars now, which may have been chosen while the results showed.
         invalidateListedIndex()
         listed = kept == nil ? [] : foldedListing
+        tagNamesAsked = false
         settle(kept?.loadState ?? .idle)
         hiddenItemCount = kept?.hiddenItemCount ?? 0
         startDetailsOver(keeping: kept?.details)
@@ -2502,6 +2579,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         pane?.syncSelection()
         refreshState()
         updateStatus()
+        askForTagNames()
     }
 
     /// The results bar's filter field: every change selects one result, the first whose name starts with the text,

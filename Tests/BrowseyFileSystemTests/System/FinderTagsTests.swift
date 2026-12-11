@@ -183,8 +183,30 @@ import Testing
                 _ = value.withUnsafeBytes { setxattr(path, name, $0.baseAddress, value.count, 0, 0) }
             }
             #expect(listxattr(path, nil, 0, 0) > 1024)
+            #expect(ExtendedAttributes.contains(Array(FinderTags.attribute.utf8), in: path) == nil)
             try FinderTags.write([FinderTag(name: "Red", color: .red)], to: path)
             #expect(try FinderTags.read(path) == [FinderTag(name: "Red", color: .red)])
+        }
+    }
+
+    // Combined tag reads return colors in Finder order while a listing sorts names A to Z without a second read.
+    @Test func combinedTagReadPreservesColorOrderWhileSortingNames() throws {
+        try withFile { path in
+            let folder = (path as NSString).deletingLastPathComponent
+            try FinderTags.write(
+                [FinderTag(name: "Zeta", color: .blue), FinderTag(name: "Alpha", color: .red)], to: path)
+            let both = NativeFileSystem().tags(path)
+            #expect(both.colors == [.blue, .red])
+            #expect(both.names == ["Zeta", "Alpha"])
+
+            let snapshot = try ExplorerListing.snapshot(
+                path: folder, includeHidden: false, sortBy: .name, sortDirection: .ascending, foldersFirst: true,
+                groupRead: .tags, tagNames: true, NativeFileSystem(), kinds: KindLabeler(describer: nil),
+                order: NameOrder(localeIdentifier: "en_US"))
+            let entry = try #require(snapshot.entries.first { $0.name == "a.txt" })
+            #expect(entry.tagColors == [.blue, .red])
+            #expect(entry.tagNames == ["Alpha", "Zeta"])
+            #expect(entry.firstTag == "Alpha")
         }
     }
 

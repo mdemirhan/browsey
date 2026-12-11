@@ -2170,7 +2170,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     func setLanguage(_ id: String) {
         guard let chosen = TextLanguage.with(id: id) else { return }
         language = chosen
-        coloring.setLanguage(chosen)
+        coloring.setLanguage(chosen, lineStarts: coloring.lineStarts)
         if isText && !isEditing { showBody(previewBody.flatMap { showsPreview ? $0 : nil } ?? .text) }
         refreshChrome()
     }

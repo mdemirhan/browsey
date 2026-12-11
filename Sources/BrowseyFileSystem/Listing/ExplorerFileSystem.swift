@@ -87,6 +87,8 @@ public protocol ExplorerFileSystem: Sendable {
     func tagColors(_ path: String) -> [FinderTagColor]
     /// The names of an item's tags in their order; none for one without tags or that can't be read.
     func tagNames(_ path: String) -> [String]
+    /// Both colors and names of an item's tags in one read when a listing needs both.
+    func tags(_ path: String) -> (colors: [FinderTagColor], names: [String])
     /// When the item at `path` (a link itself) was put in its folder, in milliseconds since 1970; nil when the disk
     /// doesn't keep it or the item can't be read.
     func addedMs(_ path: String) -> Int64?
@@ -111,6 +113,9 @@ public protocol ExplorerFileSystem: Sendable {
 extension ExplorerFileSystem {
     public func tagColors(_ path: String) -> [FinderTagColor] { FinderTags.colors(path) }
     public func tagNames(_ path: String) -> [String] { FinderTags.shown(path).map(\.name) }
+    public func tags(_ path: String) -> (colors: [FinderTagColor], names: [String]) {
+        (tagColors(path), tagNames(path))
+    }
     public func addedMs(_ path: String) -> Int64? { FileTimes.addedMs(path) }
     public func lastOpenedMs(_ path: String) -> Int64? { FileTimes.lastOpenedMs(path) }
     /// Whatever `lastOpenedMs` is: a stand-in for the disk that answers it itself is asked item by item.
@@ -125,6 +130,11 @@ public struct NativeFileSystem: ExplorerFileSystem {
     public init() {}
 
     public func lastOpenedReader() -> @Sendable (String) -> Int64? { FileTimes.lastOpenedReader() }
+
+    public func tags(_ path: String) -> (colors: [FinderTagColor], names: [String]) {
+        let shown = FinderTags.shown(path)
+        return (FinderTags.colors(of: shown), shown.map(\.name))
+    }
 
     public func readDirectory(_ path: String) throws -> [DirectoryRecord] {
         var listing = BrowseyDirListing()

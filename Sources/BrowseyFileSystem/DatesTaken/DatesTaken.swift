@@ -10,10 +10,7 @@ public enum DatesTaken {
     /// may stop answering, so it runs as `BlockingWork`. The photos are read a few at a time, and a date read before
     /// for the same version of a file (a folder sorted by Date Taken) is not read again.
     public static func read(_ paths: [String]) async -> [String?] {
-        await BlockingWork.run {
-            readAhead(paths)
-            return paths.map { knownLocal($0) ?? nil }
-        }
+        await BlockingWork.run { readLocals(paths) }
     }
 
     /// The date an order or groups by Date Taken go by, in milliseconds since 1970: when the photo was taken, as its
@@ -28,23 +25,140 @@ public enum DatesTaken {
     /// once for each version of it (`Version`): a folder sorted or grouped by Date Taken is listed again at every change
     /// in it, as each tag a cull puts on, and its photos' dates are then known without opening them again.
     public static func takenMilliseconds(_ path: String) -> Int64? {
-        (knownLocal(path) ?? nil).flatMap(milliseconds(local:))
+        var calendar: Calendar?
+        return takenMilliseconds(path, timeZone: .current, calendar: &calendar)
+    }
+
+    /// `takenMilliseconds` interpreted in `timeZone`, reusing `calendar` across a batch when a conversion is needed.
+    static func takenMilliseconds(_ path: String, timeZone: TimeZone) -> Int64? {
+        var calendar: Calendar?
+        return takenMilliseconds(path, timeZone: timeZone, calendar: &calendar)
+    }
+
+    private static func isPicturePath(_ path: String) -> Bool {
+        PreviewFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture
+    }
+
+    private static func calendar(for timeZone: TimeZone, cached: inout Calendar?) -> Calendar {
+        if let cached { return cached }
+        var made = Calendar(identifier: .gregorian)
+        made.timeZone = timeZone
+        cached = made
+        return made
+    }
+
+    /// When the photo at `path` was taken, in milliseconds since 1970 in `timeZone`. Warm hits in the same zone need
+    /// no calendar work at all; a zone change converts the kept local string outside the lock and updates the entry
+    /// only if the same file version is still kept.
+    private static func takenMilliseconds(_ path: String, timeZone: TimeZone, calendar cached: inout Calendar?)
+        -> Int64?
+    {
+        guard isPicturePath(path) else { return nil }
+        var info = stat()
+        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        let version = Version(info)
+        let key = DiskPath(path)
+        if let known = knownDates.withLock({ $0.read(key) }), known.version == version {
+            guard let local = known.local else { return nil }
+            if known.timeZone == timeZone { return known.milliseconds }
+            let ms = milliseconds(local: local, calendar: calendar(for: timeZone, cached: &cached))
+            knownDates.withLock { cache in
+                if var current = cache.read(key), current.version == version {
+                    current.milliseconds = ms
+                    current.timeZone = timeZone
+                    _ = cache.write(current, for: key)
+                }
+            }
+            return ms
+        }
+        let local = taken(fromExif: exif(DiskPath(path).url(isDirectory: false)))?.local
+        let ms = local.flatMap { milliseconds(local: $0, calendar: calendar(for: timeZone, cached: &cached)) }
+        knownDates.withLock {
+            _ = $0.write(Known(version: version, local: local, milliseconds: ms, timeZone: timeZone), for: key)
+        }
+        return ms
     }
 
     /// The date the photo at `path` was taken as the camera wrote it (`Known.local`), read once for each version of
     /// the file; nil when it isn't a photo or can't be looked at, and nil inside when it has no date. A file whose data
     /// is in iCloud only is not read: reading its header would download it.
     private static func knownLocal(_ path: String) -> String?? {
-        guard PreviewFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture else { return nil }
+        guard isPicturePath(path) else { return nil }
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
         let version = Version(info)
-        if let known = knownDates.withLock({ $0.read(path) }), known.version == version {
+        let key = DiskPath(path)
+        if let known = knownDates.withLock({ $0.read(key) }), known.version == version {
             return .some(known.local)
         }
         let local = taken(fromExif: exif(DiskPath(path).url(isDirectory: false)))?.local
-        knownDates.withLock { _ = $0.write(Known(version: version, local: local), for: path) }
+        knownDates.withLock { cache in
+            if let current = cache.read(key), current.version == version {
+                // Keep a same-version entry written concurrently (for example with converted milliseconds).
+                return
+            }
+            _ = cache.write(Known(version: version, local: local, milliseconds: nil, timeZone: nil), for: key)
+        }
         return .some(local)
+    }
+
+    /// Reads the local EXIF dates of `paths` (the photos among them) in one widened pass, skipping calendar work.
+    private static func readLocals(_ paths: [String]) -> [String?] {
+        let photoIndices = paths.indices.filter { isPicturePath(paths[$0]) }
+        var results = [String?](repeating: nil, count: paths.count)
+        guard !photoIndices.isEmpty else { return results }
+        if photoIndices.count == 1 {
+            let index = photoIndices[0]
+            results[index] = knownLocal(paths[index]) ?? nil
+            return results
+        }
+        let collected = OSAllocatedUnfairLock(initialState: [[(Int, String?)]]())
+        BlockingWork.widened(to: min(readAheadAtOnce, photoIndices.count), qos: .userInitiated) { worker, workers in
+            var localResults: [(Int, String?)] = []
+            localResults.reserveCapacity(photoIndices.count / workers + 1)
+            for position in stride(from: worker, to: photoIndices.count, by: workers) {
+                let index = photoIndices[position]
+                localResults.append((index, knownLocal(paths[index]) ?? nil))
+            }
+            let batch = localResults
+            collected.withLock { $0.append(batch) }
+        }
+        for batch in collected.withLock({ $0 }) {
+            for (index, value) in batch { results[index] = value }
+        }
+        return results
+    }
+
+    /// Reads the dates taken of `paths` (the photos among them) in one widened pass, returning milliseconds per path
+    /// in the same order: a listing or search value pass uses the answers directly without a second stat or cache hit.
+    static func readMilliseconds(
+        _ paths: [String], timeZone: TimeZone = .current, qos: DispatchQoS.QoSClass = .userInitiated
+    ) -> [Int64?] {
+        let photoIndices = paths.indices.filter { isPicturePath(paths[$0]) }
+        var results = [Int64?](repeating: nil, count: paths.count)
+        guard !photoIndices.isEmpty else { return results }
+        if photoIndices.count == 1 {
+            let index = photoIndices[0]
+            var cached: Calendar?
+            results[index] = takenMilliseconds(paths[index], timeZone: timeZone, calendar: &cached)
+            return results
+        }
+        let collected = OSAllocatedUnfairLock(initialState: [[(Int, Int64?)]]())
+        BlockingWork.widened(to: min(readAheadAtOnce, photoIndices.count), qos: qos) { worker, workers in
+            var cached: Calendar?
+            var localResults: [(Int, Int64?)] = []
+            localResults.reserveCapacity(photoIndices.count / workers + 1)
+            for position in stride(from: worker, to: photoIndices.count, by: workers) {
+                let index = photoIndices[position]
+                localResults.append((index, takenMilliseconds(paths[index], timeZone: timeZone, calendar: &cached)))
+            }
+            let batch = localResults
+            collected.withLock { $0.append(batch) }
+        }
+        for batch in collected.withLock({ $0 }) {
+            for (index, value) in batch { results[index] = value }
+        }
+        return results
     }
 
     /// Reads the dates taken of `paths` (the photos among them) a few at a time, into those kept, so a listing sorted or
@@ -53,13 +167,9 @@ public enum DatesTaken {
     /// `BlockingWork`, whose places the threads beyond the caller's are counted against (`widened`), so a disk that
     /// stops answering holds no more threads than the lane allows.
     public static func readAhead(_ paths: [String]) {
-        let photos = paths.filter {
-            PreviewFacts.kind(ofExtension: String(NodePath.extname($0).dropFirst())) == .picture
-        }
+        let photos = paths.filter(isPicturePath)
         guard photos.count > 1 else { return }
-        BlockingWork.widened(to: min(readAheadAtOnce, photos.count)) { worker, workers in
-            for index in stride(from: worker, to: photos.count, by: workers) { _ = takenMilliseconds(photos[index]) }
-        }
+        _ = readMilliseconds(photos)
     }
 
     /// How many photos' headers are read at once ahead of a listing.
@@ -81,19 +191,24 @@ public enum DatesTaken {
         }
     }
 
-    /// The date taken a version of a file has, kept as the camera wrote it, so it is counted on this Mac's clock as it
-    /// is when asked.
+    /// The date taken a version of a file has, kept as the camera wrote it alongside the milliseconds last computed
+    /// for a concrete time zone, so repeated listings in the same zone need no calendar conversion.
     struct Known {
         var version: Version
         var local: String?
+        var milliseconds: Int64?
+        var timeZone: TimeZone?
     }
 
-    /// The dates taken read, by path, the most recently asked kept: about 450 bytes each with the path and the cache's
-    /// own bookkeeping, so some 45 MB when full. Half go when macOS is short of memory (`relievesMemoryPressure`).
-    private static let knownDates = OSAllocatedUnfairLock(uncheckedState: LRUCache<String, Known>(capacity: 100_000))
+    /// The dates taken read, by exact path, the most recently asked kept: about 450 bytes each with the path and the
+    /// cache's own bookkeeping, so some 45 MB when full. Half go when macOS is short of memory (`relievesMemoryPressure`).
+    private static let knownDates = OSAllocatedUnfairLock(uncheckedState: LRUCache<DiskPath, Known>(capacity: 100_000))
 
     /// Whether a date is kept for `path`, for a test.
-    static func isKnown(_ path: String) -> Bool { knownDates.withLock { $0.contains(path) } }
+    static func isKnown(_ path: String) -> Bool { knownDates.withLock { $0.contains(DiskPath(path)) } }
+
+    /// The cached entry for `path`, for a test.
+    static func knownEntry(_ path: String) -> Known? { knownDates.withLock { $0.read(DiskPath(path)) } }
 
     /// Lets go of the oldest half of the dates kept, however short memory is: they are no pictures, and each one gone
     /// costs only a header read when its folder is sorted by Date Taken again.
@@ -127,10 +242,18 @@ public enum DatesTaken {
     /// it showed it where it was taken, never moved into this Mac's zone: 15:00 abroad reads 15:00 here (the owner,
     /// 2026-11-29), and the Info panel says the offset the camera wrote beside it.
     public static func milliseconds(local: String) -> Int64? {
+        milliseconds(local: local, timeZone: .current)
+    }
+
+    static func milliseconds(local: String, timeZone: TimeZone) -> Int64? {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return milliseconds(local: local, calendar: calendar)
+    }
+
+    private static func milliseconds(local: String, calendar: Calendar) -> Int64? {
         let parts = local.split { $0 == "-" || $0 == "T" || $0 == ":" }.compactMap { Int($0) }
         guard parts.count == 6 else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = .current
         // A date no clock shows (the 13th month, 25 o'clock, 31 February) is no date, rather than rolled into another.
         guard (1...12).contains(parts[1]), (1...31).contains(parts[2]), (0...23).contains(parts[3]),
             (0...59).contains(parts[4]), (0...60).contains(parts[5])

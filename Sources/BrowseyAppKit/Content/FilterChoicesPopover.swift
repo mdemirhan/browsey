@@ -17,6 +17,8 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     let view: FilterChoicesView
     /// The rows as they are now, counted again after each choice.
     private let rows: () -> [FilterMenuRow]
+    /// Whether this menu's values are still being read from disk.
+    private let isLoading: () -> Bool
     private let onToggle: (String) -> Void
     private let onClearGroup: () -> Void
     /// The tag keys' keys by tag (`FinderTag.key`), for Tags.
@@ -30,11 +32,12 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
 
     /// `keys`: the tag keys' keys by tag, shown on Tags' rows; the other menus have none.
     init(
-        group: FilterGroup, rows: @escaping () -> [FilterMenuRow], onToggle: @escaping (String) -> Void,
-        onClearGroup: @escaping () -> Void, keys: [String: String] = [:]
+        group: FilterGroup, rows: @escaping () -> [FilterMenuRow], isLoading: @escaping () -> Bool = { false },
+        onToggle: @escaping (String) -> Void, onClearGroup: @escaping () -> Void, keys: [String: String] = [:]
     ) {
         self.group = group
         self.rows = rows
+        self.isLoading = isLoading
         self.onToggle = onToggle
         self.onClearGroup = onClearGroup
         self.keys = keys
@@ -76,16 +79,23 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
 
     /// The rows counted again, narrowed by what the field holds; the value `id` stays highlighted.
     func refresh(keeping id: String?) {
+        let hadFilter = view.hasFilter
         let all = rows()
+        let loading = isLoading()
         let typed = view.filter.stringValue
         let matcher = typed.isEmpty ? nil : NameMatcher(typed, mode: .contains)
         let shown = matcher.map { matcher in all.filter { matcher.matches($0.value.title) } } ?? all
         view.show(
-            shown, filtering: all.count >= Self.filterFrom, anyChosen: all.contains(where: \.isChosen), keeping: id)
+            shown, filtering: all.count >= Self.filterFrom, anyChosen: all.contains(where: \.isChosen),
+            loading: loading, keeping: id)
         // As tall as every row needs, whatever the field leaves: it doesn't jump while typing.
         let size = view.fittingSize(listed: all.count + (all.contains(where: \.isMissing) ? 1 : 0))
         popover.contentSize = size
-        if !popover.isShown { view.frame.size = size }
+        if !popover.isShown {
+            view.frame.size = size
+        } else if !hadFilter, view.hasFilter, view.window?.firstResponder === view {
+            view.window?.makeFirstResponder(view.filter)
+        }
     }
 
     /// What the field holds changed: the first value left is highlighted, for Return to take, as in Tags….
@@ -205,7 +215,7 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
 
     /// Shows `rows`, the value `id` highlighted. When that value has left the list (a value chosen elsewhere, taken
     /// off), the one now in its place is, so the keyboard carries on from there.
-    func show(_ rows: [FilterMenuRow], filtering: Bool, anyChosen: Bool, keeping id: String?) {
+    func show(_ rows: [FilterMenuRow], filtering: Bool, anyChosen: Bool, loading: Bool = false, keeping id: String?) {
         let previous = table.selectedRow
         hasFilter = filtering
         filter.isHidden = !filtering
@@ -214,7 +224,10 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         if !missing.isEmpty { made += [.heading("Not in This Folder")] + missing.map { .value($0) } }
         items = made
         empty.stringValue =
-            filter.stringValue.isEmpty ? "Nothing here has any \(title.stringValue.lowercased())" : "Nothing matches"
+            loading
+            ? "Reading \(title.stringValue.lowercased())…"
+            : (filter.stringValue.isEmpty
+                ? "Nothing here has any \(title.stringValue.lowercased())" : "Nothing matches")
         empty.isHidden = !rows.isEmpty
         clear.isEnabled = anyChosen
         table.reloadData()

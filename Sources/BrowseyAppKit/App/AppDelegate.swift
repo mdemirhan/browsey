@@ -382,6 +382,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         self.folderWatches = folderWatches
         windows.folderWatches = folderWatches
         DatesTaken.relievesMemoryPressure()
+        directoryService.cache.relievesMemoryPressure()
         let iconStore = FileIconStore()
         // The icons nearly every folder shows are drawn while the first window opens.
         iconStore.preloadGenericIcons()

@@ -240,4 +240,58 @@ import Testing
         try photoDated("    :  :     :  :  ", at: spaces)
         #expect(await DatesTaken.read([zeros.path, spaces.path]) == [nil, nil])
     }
+
+    // Milliseconds cached for one time zone recompute when the zone changes, and a local-only read preserves the
+    // cached milliseconds on the same file version.
+    @Test func cachedMillisecondsRecomputeAcrossTimeZonesAndSurviveLocalRead() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let shot = root.appending("shot.jpg")
+        try photoDated("2021:07:04 09:15:30", at: shot)
+        let utc = try #require(TimeZone(secondsFromGMT: 0))
+        let tokyo = try #require(TimeZone(secondsFromGMT: 9 * 3600))
+        let utcMs = try #require(DatesTaken.takenMilliseconds(shot.path, timeZone: utc))
+        #expect(DatesTaken.knownEntry(shot.path)?.timeZone == utc)
+        #expect(DatesTaken.knownEntry(shot.path)?.milliseconds == utcMs)
+
+        let tokyoMs = try #require(DatesTaken.takenMilliseconds(shot.path, timeZone: tokyo))
+        #expect(utcMs - tokyoMs == 9 * 3600 * 1000)
+        #expect(DatesTaken.knownEntry(shot.path)?.timeZone == tokyo)
+        #expect(DatesTaken.knownEntry(shot.path)?.milliseconds == tokyoMs)
+
+        // Local-only read preserves the cached zone and milliseconds for the same version.
+        #expect(await DatesTaken.read([shot.path]) == ["2021-07-04T09:15:30"])
+        #expect(DatesTaken.knownEntry(shot.path)?.timeZone == tokyo)
+        #expect(DatesTaken.knownEntry(shot.path)?.milliseconds == tokyoMs)
+
+        // Batch readMilliseconds matches per-path conversion in the requested zone.
+        #expect(DatesTaken.readMilliseconds([shot.path], timeZone: utc) == [utcMs])
+    }
+
+    // Search values for Date Taken skip file-system stat calls on dated photos and fall back lazily for undated items.
+    @Test func itemValuesDateTakenStatsOnlyWhenPhotoHasNoExifDate() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let taken = root.appending("taken.jpg")
+        let undated = root.appending("undated.jpg")
+        let note = root.appending("notes.txt")
+        try write(DatesTakenFixtures.taken, taken)
+        try write(DatesTakenFixtures.undated, undated)
+        try write(Data("hello".utf8), note)
+
+        let native = NativeFileSystem()
+        let fake = FakeFileSystem()
+        fake.statHandler = { try native.stat($0) }
+        fake.lstatHandler = { try native.lstat($0) }
+
+        let values = ExplorerListing.values(
+            [taken.path, undated.path, note.path], field: .dateTaken, fake, kinds: KindLabeler(describer: nil))
+        #expect(values[0].number == DatesTaken.takenMilliseconds(taken.path))
+        #expect(values[1].number == (try native.stat(undated.path).birthtimeMs))
+        #expect(values[2].number == (try native.stat(note.path).birthtimeMs))
+        // The dated photo never needed the fallback stat; only the undated photo and text file did.
+        #expect(!fake.lookedUp.contains(taken.path))
+        #expect(fake.lookedUp.contains(undated.path))
+        #expect(fake.lookedUp.contains(note.path))
+    }
 }

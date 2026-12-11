@@ -32,6 +32,7 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
     private var colored = IndexSet()
     private var buffer: [UInt16] = []
     private var generation = 0
+    private var lexTask: Task<Void, Never>?
     /// While the whole text is set: `textReplaced()` follows.
     var ignoresEdits = false
     /// Called when the lines or their count changed, once the edit that changed them has ended: the line numbers are
@@ -69,6 +70,10 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         textView.enclosingScrollView?.contentView.postsBoundsChangedNotifications = true
     }
 
+    isolated deinit {
+        lexTask?.cancel()
+    }
+
     var colorsOn: Bool {
         if case .plain = language.grammar { return false }
         return (textView?.textStorage?.length ?? 0) <= colorLimit
@@ -88,6 +93,8 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
     /// lines changed are left for the edit's end (`textChanged`), the colors only counted as gone.
     func textReplaced(lineStarts known: [Int]? = nil, coloringNow: Bool = true) {
         generation += 1
+        lexTask?.cancel()
+        lexTask = nil
         if coloringNow {
             // Colored whole from here: what an edit left to do is done.
             afterEdit = nil
@@ -118,10 +125,11 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
             if coloringNow { colorVisible() }
             return
         }
-        Task.detached(priority: .userInitiated) {
-            let states = Self.states(units, starts: starts, lexer: lexer)
+        lexTask = Task.detached(priority: .userInitiated) { [weak self] in
+            guard let states = Self.states(units, starts: starts, lexer: lexer, checkCancellation: true) else { return }
             await MainActor.run { [weak self] in
-                guard let self, self.generation == generation else { return }
+                guard let self, self.generation == generation, !Task.isCancelled else { return }
+                self.lexTask = nil
                 self.states = states
                 self.colorVisible()
             }
@@ -153,19 +161,46 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         }
     }
 
+    /// Lines or UTF-16 units lexed between cooperative cancellation checks during background state computation.
+    private nonisolated static let cancelCheckLines = 256
+    private nonisolated static let cancelCheckUnits = 32_768
+
     nonisolated static func states(_ units: [UInt16], starts: [Int], lexer: SyntaxLexer) -> [LexState] {
+        states(units, starts: starts, lexer: lexer, checkCancellation: false) ?? []
+    }
+
+    /// Computes the lexer state at the start of every line; returns nil if cancelled between logical lines.
+    /// The final line's end state is never used by a following line and is skipped.
+    nonisolated static func states(
+        _ units: [UInt16], starts: [Int], lexer: SyntaxLexer, checkCancellation: Bool
+    ) -> [LexState]? {
+        if checkCancellation, Task.isCancelled { return nil }
         var states = [LexState]()
         states.reserveCapacity(starts.count)
         var state = LexState.normal
-        units.withUnsafeBufferPointer { all in
+        var linesSinceCheck = 0
+        var unitsSinceCheck = 0
+        let cancelled = units.withUnsafeBufferPointer { all -> Bool in
             for (index, start) in starts.enumerated() {
+                if checkCancellation, linesSinceCheck >= cancelCheckLines || unitsSinceCheck >= cancelCheckUnits {
+                    if Task.isCancelled { return true }
+                    linesSinceCheck = 0
+                    unitsSinceCheck = 0
+                }
                 states.append(state)
-                var end = index + 1 < starts.count ? starts[index + 1] - 1 : units.count
+                if index + 1 >= starts.count { break }
+                var end = starts[index + 1] - 1
                 if end > start && all[end - 1] == 13 { end -= 1 }
-                state = lexer.endState(UnsafeBufferPointer(rebasing: all[start..<max(start, end)]), from: state)
+                let length = max(0, end - start)
+                state = lexer.endState(UnsafeBufferPointer(rebasing: all[start..<(start + length)]), from: state)
+                if checkCancellation {
+                    linesSinceCheck += 1
+                    unitsSinceCheck += length
+                }
             }
+            return false
         }
-        return states
+        return cancelled ? nil : states
     }
 
     /// The line `location` is on.
@@ -284,10 +319,10 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         var index = first
         let length = text.length
         while index < lineStarts.count {
-            let range = lineRange(index, length: length)
-            let end = endState(range, text: text, from: states[index])
             colored.remove(index)
             if index + 1 >= lineStarts.count { break }
+            let range = lineRange(index, length: length)
+            let end = endState(range, text: text, from: states[index])
             if index >= last && states[index + 1] == end { break }
             states[index + 1] = end
             index += 1

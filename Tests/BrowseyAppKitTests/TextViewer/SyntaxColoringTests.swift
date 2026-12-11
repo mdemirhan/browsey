@@ -382,6 +382,47 @@ struct SyntaxColoringTests {
         #expect(read.lineStarts == SyntaxColoring.lineStarts(of: Array(shown.utf16)))
         #expect(read.lineStarts?.count == 4)
     }
+
+    // Background lexing cancels promptly between lines, skips end-state work on the final line, and rapid language
+    // switches publish only the latest language while preserving existing line starts.
+    @Test func backgroundLexCancelsSkipsFinalLineAndReusesLineStartsOnLanguageSwitch() async throws {
+        let swiftLexer = SyntaxLexer(language: TextLanguage.detect(fileName: "a.swift"))
+        // Single giant line without a trailing newline: final line needs no endState work.
+        let oneLine = Array(String(repeating: "let x = 1; ", count: 40_000).utf16)
+        #expect(SyntaxColoring.states(oneLine, starts: [0], lexer: swiftLexer) == [.normal])
+        // Same giant line with a trailing newline: two lines, both starting normal.
+        let withNewline = oneLine + [10]
+        #expect(
+            SyntaxColoring.states(withNewline, starts: [0, oneLine.count + 1], lexer: swiftLexer) == [.normal, .normal])
+
+        // Cancelled task returns nil immediately at entry even when line 0 is huge and followed by a newline.
+        let cancelledGiant = await Task {
+            withUnsafeCurrentTask { $0?.cancel() }
+            return SyntaxColoring.states(
+                withNewline, starts: [0, oneLine.count + 1], lexer: swiftLexer, checkCancellation: true)
+        }.value
+        #expect(cancelledGiant == nil)
+
+        // Rapid language switches on a >256 KB text preserve lineStarts and publish states from the final language
+        // (Python enters `.string` on line 1 for a triple-quoted string, whereas JSON stays `.normal`).
+        let body = (0..<12_000).map { "value \($0) = hello world \($0)" }.joined(separator: "\n")
+        let largeText = "\"\"\"\n\(body)\n\"\"\""
+        let (view, coloring) = colored(largeText)
+        let originalStarts = coloring.lineStarts
+        let json = try #require(TextLanguage.with(id: "json"))
+        let python = try #require(TextLanguage.with(id: "python"))
+        let plain = try #require(TextLanguage.with(id: "plain"))
+        coloring.setLanguage(json, lineStarts: coloring.lineStarts)
+        coloring.setLanguage(python, lineStarts: coloring.lineStarts)
+        #expect(coloring.lineStarts == originalStarts)
+        #expect(await waitUntil(timeout: .seconds(15)) { coloring.states.count == originalStarts.count })
+        #expect(coloring.language.id == "python")
+        #expect(coloring.states[1].mode == .string)
+        coloring.setLanguage(plain, lineStarts: coloring.lineStarts)
+        #expect(coloring.lineStarts == originalStarts)
+        #expect(coloring.states.isEmpty)
+        _ = view
+    }
 }
 
 /// What a text view's colors are checked against: the same text colored anew, every line of it.

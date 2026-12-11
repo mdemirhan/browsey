@@ -54,9 +54,11 @@ extension ExplorerListing {
             let reader = fileSystem.lastOpenedReader()
             return paths.map { .number(reader($0)) }
         case .dateTaken:
-            return paths.map { path in
+            let taken = DatesTaken.readMilliseconds(paths, qos: .utility)
+            return zip(paths, taken).map { path, ms in
+                if let ms { return .number(ms) }
                 let created = ((try? fileSystem.stat(path)) ?? (try? fileSystem.lstat(path)))?.birthtimeMs
-                return .number(DatesTaken.milliseconds(of: path, createdMs: created))
+                return .number(created)
             }
         case .tags:
             return paths.map { .text(TagNameList.sorted(fileSystem.tagNames($0), order: .current)) }

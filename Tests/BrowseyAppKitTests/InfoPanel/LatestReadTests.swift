@@ -37,16 +37,18 @@ struct LatestReadTests {
     @Test func aLateAnswerIsDropped() async {
         let read = LatestRead<String, String>()
         let gate = DispatchSemaphore(value: 0)
+        let started = Count()
         let seen = Count()
         var answers: [String] = []
         read.ask(
             "slow", after: 0,
             read: { cancel in
+                started.add("slow")
                 gate.wait()
                 seen.add(cancel.isCancelled ? "cancelled" : "running")
                 return "slow"
             }, answered: { answers.append($0) })
-        #expect(await waitUntil { !read.isWaiting })
+        #expect(await waitUntil { started.items == ["slow"] })
         read.ask("fast", after: 0, read: { _ in "fast" }, answered: { answers.append($0) })
         #expect(await waitUntil { answers == ["fast"] })
         gate.signal()
@@ -69,5 +71,22 @@ struct LatestReadTests {
         read.stop()
         try? await Task.sleep(for: .milliseconds(100))
         #expect(answers.isEmpty && started.items.isEmpty && !read.isAsking)
+    }
+
+    // Optional values that legitimately complete with nil are still delivered, and a re-entrant ask inside `answered`
+    // is not cleared by the finishing request.
+    @Test func deliversNilOptionalValueAndPreservesReentrantAsk() async {
+        let read = LatestRead<String, String?>()
+        var answers: [String?] = []
+        read.ask(
+            "first", after: 0, read: { _ in nil },
+            answered: { value in
+                answers.append(value)
+                read.ask("second", after: 0, read: { _ in "done" }, answered: { answers.append($0) })
+            })
+        #expect(await waitUntil { answers.count == 2 })
+        #expect(answers[0] == nil)
+        #expect(answers[1] == "done")
+        #expect(!read.isAsking)
     }
 }

@@ -14,4 +14,32 @@ enum ExtendedAttributes {
             return Set(names.split(separator: 0).map { String(decoding: $0, as: UTF8.self) })
         }
     }
+
+    /// Whether the item's attributes include `attribute` (its UTF-8 bytes), scanned in place without allocating names:
+    /// false when the list was read and doesn't name it (or the disk doesn't support extended attributes), true when
+    /// named, nil when the list couldn't be read at once (too long or an error) so the caller should ask directly.
+    static func contains(_ attribute: [UInt8], in path: String) -> Bool? {
+        withUnsafeTemporaryAllocation(byteCount: 1024, alignment: 1) { buffer in
+            let length = listxattr(path, buffer.baseAddress, buffer.count, 0)
+            if length < 0 { return errno == ENOTSUP ? false : nil }
+            guard length > 0 else { return false }
+            let bytes = UnsafeRawBufferPointer(rebasing: buffer[..<length])
+            let targetCount = attribute.count
+            var start = 0
+            while start < length {
+                var end = start
+                while end < length && bytes[end] != 0 { end += 1 }
+                if end - start == targetCount {
+                    var matched = true
+                    for offset in 0..<targetCount where bytes[start + offset] != attribute[offset] {
+                        matched = false
+                        break
+                    }
+                    if matched { return true }
+                }
+                start = end + 1
+            }
+            return false
+        }
+    }
 }

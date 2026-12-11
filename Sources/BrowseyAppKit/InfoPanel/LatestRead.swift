@@ -16,6 +16,7 @@ final class LatestRead<Key: Equatable & Sendable, Value: Sendable> {
     private var request = 0
     private var timer: DispatchWorkItem?
     private var running: ReadCancel?
+    private var task: Task<Void, Never>?
 
     /// Whether an ask waits for its read to start.
     var isWaiting: Bool { timer != nil }
@@ -31,15 +32,25 @@ final class LatestRead<Key: Equatable & Sendable, Value: Sendable> {
         _ key: Key, after delay: Double = InfoMetrics.fetchDelay, qos: DispatchQoS.QoSClass = .userInitiated,
         read: @escaping @Sendable (ReadCancel) -> Value, answered: @escaping @MainActor (Value) -> Void
     ) {
-        askAsync(
-            key, after: delay, read: { cancel in await BlockingWork.run(qos: qos) { read(cancel) } }, answered: answered
-        )
+        askOptionalAsync(
+            key, after: delay,
+            read: { cancel in await BlockingWork.runUnlessCancelled(qos: qos) { read(cancel) } },
+            answered: answered)
     }
 
     /// `ask` for a read that is already asynchronous (macOS's answer of the apps a file opens with).
     func askAsync(
         _ key: Key, after delay: Double = InfoMetrics.fetchDelay,
         read: @escaping @Sendable (ReadCancel) async -> Value, answered: @escaping @MainActor (Value) -> Void
+    ) {
+        askOptionalAsync(key, after: delay, read: { cancel in .some(await read(cancel)) }, answered: answered)
+    }
+
+    /// `read` returns `.none` when skipped before starting (task cancelled while waiting its turn) and `.some(value)`
+    /// when completed, preserving legitimate `nil` values when `Value` is itself optional.
+    private func askOptionalAsync(
+        _ key: Key, after delay: Double,
+        read: @escaping @Sendable (ReadCancel) async -> Value?, answered: @escaping @MainActor (Value) -> Void
     ) {
         stop()
         asked = key
@@ -51,12 +62,14 @@ final class LatestRead<Key: Equatable & Sendable, Value: Sendable> {
                 self.timer = nil
                 let cancel = ReadCancel()
                 self.running = cancel
-                Task { @MainActor [weak self] in
-                    let value = await read(cancel)
+                self.task = Task { @MainActor [weak self] in
+                    let outcome = await read(cancel)
                     self?.readsEnded += 1
-                    guard let self, self.request == current, !cancel.isCancelled else { return }
+                    guard let self, self.request == current else { return }
+                    self.task = nil
                     self.running = nil
                     self.asked = nil
+                    guard case .some(let value) = outcome, !cancel.isCancelled else { return }
                     answered(value)
                 }
             }
@@ -72,11 +85,14 @@ final class LatestRead<Key: Equatable & Sendable, Value: Sendable> {
         timer = nil
         running?.cancel()
         running = nil
+        task?.cancel()
+        task = nil
         asked = nil
     }
 
     isolated deinit {
         timer?.cancel()
         running?.cancel()
+        task?.cancel()
     }
 }

@@ -227,4 +227,43 @@ struct BlockingWorkTests {
         }
         #expect(await BlockingWork.run(qos: .utility) { 3 } == 3)
     }
+
+    // Cancelling work waiting in a blocked lane releases objects captured by its closure immediately while the lane
+    // remains saturated.
+    @Test func cancelledWorkReleasesCapturedObjectsWhileLaneRemainsBlocked() async {
+        final class Token: Sendable {}
+        let lane = BlockingWork.Lane(limit: 1)
+        let release = DispatchSemaphore(value: 0)
+        let begun = OSAllocatedUnfairLock(initialState: false)
+        let holding = Task {
+            await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () -> Int in
+                begun.withLock { $0 = true }
+                release.wait()
+                return 1
+            }
+        }
+        #expect(await reached { begun.withLock { $0 } })
+
+        weak var weakToken: Token?
+        let waitingTask: Task<Int?, Never> = {
+            let token = Token()
+            weakToken = token
+            return Task {
+                await BlockingWork.runUnlessCancelled(in: lane, qos: .utility) { () -> Int in
+                    _ = token
+                    return 2
+                }
+            }
+        }()
+        #expect(await reached { lane.counts.waiting == 1 })
+        waitingTask.cancel()
+        #expect(await waitingTask.value == nil)
+        // Released while the lane is still blocked.
+        #expect(weakToken == nil)
+        #expect(lane.counts.running == 1)
+
+        release.signal()
+        #expect(await holding.value == 1)
+        #expect(await reached { lane.counts == (0, 0) })
+    }
 }

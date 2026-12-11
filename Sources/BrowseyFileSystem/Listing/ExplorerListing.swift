@@ -304,12 +304,25 @@ enum ExplorerListing {
         // The groups' values are read as an order's are: the dates and sizes from the item's look, which the folder
         // read gives, Date Last Opened and the tags with one more look at each item; the tags once for both.
         let groupNeedsStats = groupRead == .modified || groupRead == .created || groupRead == .size
-        // The photos' dates read ahead, several at once, so the loop below finds each known.
+        func isVisible(_ record: DirectoryRecord, in folderPath: String) -> Bool {
+            if !includeHidden && isHidden(record) { return false }
+            if trash?.isAlwaysHidden(record.name, in: folderPath) == true { return false }
+            return true
+        }
+        // The photos' dates read ahead, several at once, in visible order so the loop below uses them directly
+        // without a second stat or cache lookup.
+        let takenDates: [Int64?]
         if readsDateTaken {
-            DatesTaken.readAhead(
-                folders.flatMap { folder in
-                    folder.records.lazy.filter { includeHidden || !isHidden($0) }.map { join(folder.path, $0.name) }
-                })
+            var visiblePaths: [String] = []
+            visiblePaths.reserveCapacity(recordCount)
+            for folder in folders {
+                for record in folder.records where isVisible(record, in: folder.path) {
+                    visiblePaths.append(join(folder.path, record.name))
+                }
+            }
+            takenDates = DatesTaken.readMilliseconds(visiblePaths)
+        } else {
+            takenDates = []
         }
         var types = PackageTypes()
         for folder in folders {
@@ -318,9 +331,8 @@ enum ExplorerListing {
             // has one. Other disks keep the flags with the file and list no such files.
             let appleDouble = Self.appleDoubleNames(folder.records)
             for record in folder.records {
+                guard isVisible(record, in: folder.path) else { continue }
                 let hidden = isHidden(record)
-                if !includeHidden && hidden { continue }
-                if trash?.isAlwaysHidden(record.name, in: folder.path) == true { continue }
                 let entryPath = join(folder.path, record.name)
                 var kind = classify(record, path: entryPath, fileSystem, types: &types)
                 if kind == .file, !appleDouble.isEmpty,
@@ -354,31 +366,42 @@ enum ExplorerListing {
                     entry.tagColor = record.tagColor
                     if record.isEmptyFolder { entry.isEmptyFolder = true }
                 }
-                // Only an item with a label can have a colored tag, so the others cost nothing.
-                if record.tagColor != nil, tagsLeft > 0 {
+                // Only an item with a label can have a colored tag, so the others cost nothing. When both colors and
+                // names are needed, read them once; names are ordered A to Z after colors are taken in Finder order.
+                let wantsColors = record.tagColor != nil && tagsLeft > 0
+                let wantsNames = sortBy == .tags || groupRead == .tags || readsTagNames
+                let sortedTagNames: [String]?
+                if wantsColors && wantsNames {
+                    let both = fileSystem.tags(entryPath)
+                    entry.tagColors = both.colors
+                    tagsLeft -= 1
+                    sortedTagNames = TagNameList.sortedNames(both.names, order: order)
+                } else if wantsColors {
                     entry.tagColors = fileSystem.tagColors(entryPath)
                     tagsLeft -= 1
+                    sortedTagNames = nil
+                } else if wantsNames {
+                    sortedTagNames = TagNameList.sortedNames(fileSystem.tagNames(entryPath), order: order)
+                } else {
+                    sortedTagNames = nil
                 }
-                // Not in the folder read: one look at each item, only while sorted or grouped by them or the filter bar
-                // shows; its names A to Z, so items with the same tags sit together whatever order they were put on in.
-                let names =
-                    sortBy == .tags || groupRead == .tags || readsTagNames
-                    ? TagNameList.sorted(fileSystem.tagNames(entryPath), order: order) : nil
                 // Not in the folder read either: a photo's header is read, only while sorted or grouped by it; what
                 // isn't one goes by its creation date, which the folder read gives.
                 var taken: Int64?
                 if readsDateTaken {
-                    let created =
-                        (record.type == .symlink ? nil : record.lstat)?.birthtimeMs
-                        ?? (stats ?? bestEffortStats(record, path: entryPath, fileSystem))?.birthtimeMs
-                    taken = DatesTaken.milliseconds(of: entryPath, createdMs: created)
+                    if let photoTaken = takenDates[entries.count] {
+                        taken = photoTaken
+                    } else {
+                        taken =
+                            (record.type == .symlink ? nil : record.lstat)?.birthtimeMs
+                            ?? (stats ?? bestEffortStats(record, path: entryPath, fileSystem))?.birthtimeMs
+                    }
                     entry.dateTakenMs = taken
                 }
                 // Not in the folder read: one look at each item, only while sorted or grouped by it, once for both.
                 let opened = sortBy == .lastOpened || groupRead == .lastOpened ? lastOpened?(entryPath) : nil
                 if readsTagNames {
-                    entry.tagNames =
-                        names?.split(separator: "\n", omittingEmptySubsequences: false).map(String.init) ?? []
+                    entry.tagNames = sortedTagNames ?? []
                 }
                 switch groupRead {
                 case .modified: entry.groupTimeMs = stats?.mtimeMs
@@ -387,7 +410,7 @@ enum ExplorerListing {
                 case .lastOpened: entry.groupTimeMs = opened
                 case .dateTaken: entry.groupTimeMs = taken
                 case .size: entry.sizeBytes = listedSize(record, kind: kind, stats: stats, path: entryPath, fileSystem)
-                case .tags: entry.firstTag = TagNameList.first(of: names)
+                case .tags: entry.firstTag = sortedTagNames?.first
                 case .kind: entry.kindLabel = kinds.label(for: kind, fileExtension: fileExtension, path: entryPath)
                 case .none: break
                 }
@@ -413,7 +436,7 @@ enum ExplorerListing {
                 case .category:
                     categories.append(FileCategory.of(kind: kind, fileExtension: fileExtension))
                 case .tags:
-                    tagNames.append(names)
+                    tagNames.append(sortedTagNames.flatMap(TagNameList.joined))
                 case .name:
                     break
                 }

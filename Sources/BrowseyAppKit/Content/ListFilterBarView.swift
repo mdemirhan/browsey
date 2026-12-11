@@ -85,8 +85,12 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     var onRemoveAllNames: () -> Void = {}
     /// The rows of a menu, counted for the folder on screen.
     var menuRows: (FilterGroup) -> [FilterMenuRow] = { _ in [] }
+    /// Whether a menu's values are still being read from disk.
+    var isGroupLoading: (FilterGroup) -> Bool = { _ in false }
     /// A menu's popover is opening (the Tags menu has the folder's tags read, if they weren't).
     var onOpenGroup: (FilterGroup) -> Void = { _ in }
+    /// A menu's popover closed.
+    var onCloseGroup: (FilterGroup) -> Void = { _ in }
     /// The tag keys' keys by tag (`FinderTag.key`), which Tags shows on its rows.
     var tagKeyLabels: () -> [String: String] = { [:] }
     /// Hide Filters' key as Settings → Shortcuts has it, for the ✕'s tooltip; nil with none.
@@ -166,7 +170,11 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
             isShowingFilter = false
             nothingMatches = false
             isHidden = true
-            choices?.close()
+            if let previous = choices {
+                choices = nil
+                previous.close()
+                onCloseGroup(previous.group)
+            }
             shownState = state
             return
         }
@@ -371,16 +379,26 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     /// the same button closes it.
     func open(_ group: FilterGroup, from anchor: NSView) {
         let wasOpen = choices?.group == group && choices?.isShown == true
-        choices?.close()
-        guard !wasOpen else { return }
+        if let previous = choices {
+            choices = nil
+            previous.close()
+            onCloseGroup(previous.group)
+        }
+        guard !wasOpen else {
+            catchUp()
+            highlight()
+            return
+        }
         let popover = FilterChoicesPopover(
             group: group, rows: { [weak self] in self?.menuRows(group) ?? [] },
+            isLoading: { [weak self] in self?.isGroupLoading(group) ?? false },
             onToggle: { [weak self] id in self?.onToggleValue(group, id) },
             onClearGroup: { [weak self] in self?.onClearGroup(group) },
             keys: group == .tags ? tagKeyLabels() : [:])
         popover.onClose = { [weak self, weak popover] in
             guard let self, self.choices === popover else { return }
             self.choices = nil
+            self.onCloseGroup(group)
             self.catchUp()
             self.highlight()
         }

@@ -1,3 +1,4 @@
+import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
@@ -445,6 +446,113 @@ extension ResponseCacheTests {
         await gate.release()
         #expect(await (try? pending.value) == nil)
         #expect(cache.notedForLoads.forgotten == 0 && cache.notedForLoads.loading == 0)
+    }
+
+    // A slow load whose answer is already expired when it returns is not cached, and reads sweep expired head entries.
+    @Test func rejectsAlreadyExpiredStoreAndSweepsExpiredHeadOnRead() async {
+        let clock = Clock()
+        let cache = ResponseCache(clock: { clock.now })
+        let slow = await cache.directorySnapshot(ListingKey(path: "/slow")) {
+            clock.advance(3_001)
+            return snapshot("expired on arrival")
+        }
+        #expect(slow.path == "expired on arrival")
+        #expect(cache.sizes.directorySnapshots == 0)
+
+        _ = await cache.directorySnapshot(ListingKey(path: "/old")) { snapshot("old") }
+        #expect(cache.sizes.directorySnapshots == 1)
+        clock.advance(3_001)
+        struct Failed: Error {}
+        let failed: DirectorySnapshot? = try? await cache.directorySnapshot(ListingKey(path: "/next")) {
+            throw Failed()
+        }
+        #expect(failed == nil)
+        #expect(cache.sizes.directorySnapshots == 0)
+    }
+
+    // Overlapping loads completing in reverse order never overwrite a later-started load's fresher answer, even with
+    // equal clock timestamps, across both directory snapshots and metadata batches.
+    @Test func slowerEarlierLoadDoesNotOverwriteFresherAnswer() async {
+        let clock = Clock()
+        let cache = ResponseCache(clock: { clock.now })
+        let key = ListingKey(path: "/dir")
+        let firstGate = Gate()
+        let secondGate = Gate()
+
+        let earlier = Task {
+            await cache.directorySnapshot(key) {
+                await firstGate.wait()
+                return snapshot("earlier")
+            }
+        }
+        while !(await firstGate.isWaiting) { await Task.yield() }
+        // Equal timestamp tie-breaker: second load starts after first at the same clock value.
+        let later = Task {
+            await cache.directorySnapshot(key) {
+                await secondGate.wait()
+                return snapshot("later")
+            }
+        }
+        while !(await secondGate.isWaiting) { await Task.yield() }
+
+        await secondGate.release()
+        #expect(await later.value.path == "later")
+        await firstGate.release()
+        #expect(await earlier.value.path == "earlier")
+
+        let cached = await cache.directorySnapshot(key) { snapshot("reloaded") }
+        #expect(cached.path == "later")
+
+        // Same invariant for overlapping metadata batches with distinct timestamps.
+        let mFirst = Gate()
+        let mSecond = Gate()
+        let olderMeta = Task {
+            await cache.metadata(for: ["/dir/a"]) { _ in
+                await mFirst.wait()
+                return [
+                    EntryMetadata(
+                        path: "/dir/a", kindLabel: "Old", createdAt: nil, modifiedAt: nil, sizeBytes: 1,
+                        sizeStatus: .ready, permissionMode: nil)
+                ]
+            }
+        }
+        while !(await mFirst.isWaiting) { await Task.yield() }
+        clock.advance(500)
+        let newerMeta = Task {
+            await cache.metadata(for: ["/dir/a"]) { _ in
+                await mSecond.wait()
+                return [
+                    EntryMetadata(
+                        path: "/dir/a", kindLabel: "New", createdAt: nil, modifiedAt: nil, sizeBytes: 2,
+                        sizeStatus: .ready, permissionMode: nil)
+                ]
+            }
+        }
+        while !(await mSecond.isWaiting) { await Task.yield() }
+        await mSecond.release()
+        #expect(await newerMeta.value.first?.kindLabel == "New")
+        await mFirst.release()
+        #expect(await olderMeta.value.first?.kindLabel == "Old")
+        let metaCached = await cache.metadata(for: ["/dir/a"]) { _ in [] }
+        #expect(metaCached.first?.kindLabel == "New")
+    }
+
+    // Memory pressure clears cached responses and prevents in-flight loads from repopulating the cache.
+    @Test func memoryPressureClearsCacheAndDropsInFlightLoads() async {
+        let cache = ResponseCache()
+        let pressure = await MemoryPressure()
+        await cache.relievesMemoryPressure(pressure)
+        _ = await cache.directorySnapshot(ListingKey(path: "/kept")) { snapshot("kept") }
+        let gate = Gate()
+        let inFlight = await heldListing(cache, "/loading", gate)
+        #expect(cache.sizes.directorySnapshots == 1)
+
+        await pressure.tell(.warning)
+        #expect(cache.sizes.directorySnapshots == 0)
+
+        await gate.release()
+        _ = await inFlight.value
+        #expect(cache.sizes.directorySnapshots == 0)
     }
 }
 

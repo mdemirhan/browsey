@@ -80,6 +80,10 @@ public struct FinderTagFailure: Sendable, Equatable {
 /// when tried. The attribute is read and written as it is, which is what leaves other apps' tags as they were.
 public enum FinderTags {
     static let attribute = "com.apple.metadata:_kMDItemUserTags"
+    private static let attributeBytes = Array(attribute.utf8)
+    private static let permissionFolders: [[UInt8]] = [
+        Array("Desktop".utf8), Array("Documents".utf8), Array("Downloads".utf8),
+    ]
 
     public static func read(_ path: String) throws -> [FinderTag] {
         // Asking for one attribute costs over ten times what listing an item's attributes does (getxattr 15 µs,
@@ -113,7 +117,7 @@ public enum FinderTags {
     /// Whether the item's attributes include its tags: false only when its list of attributes was read and doesn't name
     /// them; a list too long to read at once, or one that can't be read, leaves the tags to be asked for.
     static func mayHaveTags(_ path: String) -> Bool {
-        ExtendedAttributes.names(path)?.contains(attribute) ?? true
+        ExtendedAttributes.contains(attributeBytes, in: path) ?? true
     }
 
     /// A list longer than `firstRead`: its size, then the list.
@@ -152,13 +156,18 @@ public enum FinderTags {
     /// Downloads. Reading even a folder's own tags counts, so drawing their tag colors in the home folder asked for
     /// permission at every start of an app not yet allowed, though nothing was opened.
     public static func asksPermission(_ path: String, homePath: String = DiskPath.home.string) -> Bool {
-        var path = path
-        while path.count > 1, path.hasSuffix("/") { path.removeLast() }
-        var home = homePath
-        while home.count > 1, home.hasSuffix("/") { home.removeLast() }
-        guard path.utf8.count > home.utf8.count + 1, path.utf8.starts(with: (home + "/").utf8) else { return false }
-        let name = String(decoding: path.utf8.dropFirst(home.utf8.count + 1), as: UTF8.self)
-        return ["Desktop", "Documents", "Downloads"].contains { name.utf8.elementsEqual($0.utf8) }
+        var pathSlice = path.utf8[...]
+        while pathSlice.count > 1, pathSlice.last == UInt8(ascii: "/") { pathSlice = pathSlice.dropLast() }
+        var homeSlice = homePath.utf8[...]
+        while homeSlice.count > 1, homeSlice.last == UInt8(ascii: "/") { homeSlice = homeSlice.dropLast() }
+        let homeCount = homeSlice.count
+        guard pathSlice.count > homeCount + 1 else { return false }
+        let sepIndex = pathSlice.index(pathSlice.startIndex, offsetBy: homeCount)
+        guard pathSlice[..<sepIndex].elementsEqual(homeSlice), pathSlice[sepIndex] == UInt8(ascii: "/") else {
+            return false
+        }
+        let nameSlice = pathSlice[pathSlice.index(after: sepIndex)...]
+        return permissionFolders.contains { nameSlice.elementsEqual($0) }
     }
 
     /// Writes an item's tags. The item's label, which `labelNumber` and older apps read, goes with them: the last
