@@ -20,7 +20,11 @@
         "sortBy": "name",
         "sortDirection": "asc",
         "favoritesPlacement": "separate",
-        "notificationsEnabled": false
+        "notificationsEnabled": false,
+        "folderTree": {
+          "foldsLeftFolders": false,
+          "shortensLongFolders": false
+        }
       }
     },
     {

@@ -20,20 +20,16 @@
         "sortBy": "name",
         "sortDirection": "asc",
         "favoritesPlacement": "separate",
-        "notificationsEnabled": false
+        "notificationsEnabled": false,
+        "folderTree": {
+          "foldsLeftFolders": true,
+          "shortensLongFolders": true
+        }
       }
     },
     {
       "step": "rootTree",
       "path": "/Users/Shared/Lighthouse"
-    },
-    {
-      "step": "command",
-      "id": "toggleTreeFolding"
-    },
-    {
-      "step": "command",
-      "id": "toggleTreeShortening"
     },
     {
       "step": "open",
