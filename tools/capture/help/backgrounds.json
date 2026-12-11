@@ -1,6 +1,6 @@
 {
   "name": "backgrounds",
-  "description": "Preview Rows on the window's background, a neutral grey and black",
+  "description": "A portrait photo in the Viewer on the window's background, a neutral grey and black",
   "setup": [
     "hideRaw"
   ],
@@ -21,9 +21,10 @@
         "sortDirection": "asc",
         "favoritesPlacement": "separate",
         "notificationsEnabled": false,
-        "previewPointSizes": {
-          "grid": 180,
-          "rows": 180
+        "viewerFilmstrip": {
+          "size": 64,
+          "caption": "none",
+          "side": "bottom"
         }
       }
     },
@@ -40,8 +41,14 @@
       "ms": 300
     },
     {
+      "step": "select",
+      "names": [
+        "Cape Point.jpg"
+      ]
+    },
+    {
       "step": "command",
-      "id": "viewAsPreviewRows"
+      "id": "viewAsViewer"
     },
     {
       "step": "wait",
