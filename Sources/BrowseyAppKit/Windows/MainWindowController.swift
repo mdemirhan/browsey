@@ -1581,6 +1581,10 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             guard let service = self?.services.directoryService else { return paths.map { _ in .number(nil) } }
             return await service.values(of: paths, field: field)
         }
+        content.loaders.filterDates = { [weak self] items, field, timeZone, cancel in
+            guard let service = self?.services.directoryService else { return nil }
+            return await service.filterDates(for: items, field: field, timeZone: timeZone, cancel: cancel)
+        }
         content.onActivate = { [weak self, weak pane] entries, newTab in
             guard let self, let pane else { return }
             self.activate(pane)
@@ -1917,6 +1921,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     func refresh() {
         group?.tabManualRefresh(self)
         services.directoryService.cache.clear()
+        activePane.content.invalidateSlowFilterDatesForRefresh()
         readAgain()
         // The tree's way to hear of subfolders added or removed outside the app, for the folder watch
         // leaves it alone.

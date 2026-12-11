@@ -1,6 +1,6 @@
 {
   "name": "ratings-filter",
-  "description": "Preview Grid of photos with their star ratings, and the Filter Bar's Rating menu open on ★★★ or More",
+  "description": "Preview Grid of photos with their star ratings, and the Filter Bar's Rating menu open on ★★★★★ and ★★★★",
   "setup": [
     "hideRaw",
     "ratings"
@@ -71,7 +71,12 @@
     {
       "step": "click",
       "element": "filter choices row",
-      "text": "★★★ or More"
+      "text": "★★★★★"
+    },
+    {
+      "step": "click",
+      "element": "filter choices row",
+      "text": "★★★★"
     },
     {
       "step": "wait",

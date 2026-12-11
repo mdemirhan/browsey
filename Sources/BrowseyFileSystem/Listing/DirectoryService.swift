@@ -88,6 +88,17 @@ public final class DirectoryService: Sendable {
         } ?? []
     }
 
+    /// Reads a slow filter-bar date field (`dateTaken` or `lastOpened`) off the main thread, honouring `cancel` mid-run.
+    @concurrent
+    public func filterDates(
+        for items: [FilterDateItem], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel
+    ) async -> [Int64?]? {
+        let fileSystem = fileSystem
+        return await BlockingWork.runUnlessCancelled(qos: .utility) {
+            ExplorerListing.filterDates(items, field: field, timeZone: timeZone, cancel: cancel, fileSystem)
+        } ?? nil
+    }
+
     /// Details of items in one folder, in the order asked; a folder's size is deferred. The folder is named as
     /// asked, not resolved, and only the items not kept are checked to be in it. `listedAdded` has the Date Added the
     /// folder read gave each item that came from a listing (`DirectoryEntry.addedMs`), which is shown as it is; an

@@ -134,14 +134,25 @@ public enum DatesTaken {
     static func readMilliseconds(
         _ paths: [String], timeZone: TimeZone = .current, qos: DispatchQoS.QoSClass = .userInitiated
     ) -> [Int64?] {
+        readMillisecondsIfNotCancelled(paths, timeZone: timeZone, qos: qos, cancel: nil) ?? []
+    }
+
+    /// Reads the dates taken of `paths` (the photos among them) in one widened pass, stopping early and returning nil
+    /// when `cancel` is tripped so unvisited slots are never published as known nils.
+    public static func readMillisecondsIfNotCancelled(
+        _ paths: [String], timeZone: TimeZone = .current, qos: DispatchQoS.QoSClass = .userInitiated,
+        cancel: ReadCancel?
+    ) -> [Int64?]? {
+        if cancel?.isCancelled == true { return nil }
         let photoIndices = paths.indices.filter { isPicturePath(paths[$0]) }
         var results = [Int64?](repeating: nil, count: paths.count)
         guard !photoIndices.isEmpty else { return results }
         if photoIndices.count == 1 {
+            if cancel?.isCancelled == true { return nil }
             let index = photoIndices[0]
             var cached: Calendar?
             results[index] = takenMilliseconds(paths[index], timeZone: timeZone, calendar: &cached)
-            return results
+            return cancel?.isCancelled == true ? nil : results
         }
         let collected = OSAllocatedUnfairLock(initialState: [[(Int, Int64?)]]())
         BlockingWork.widened(to: min(readAheadAtOnce, photoIndices.count), qos: qos) { worker, workers in
@@ -149,12 +160,15 @@ public enum DatesTaken {
             var localResults: [(Int, Int64?)] = []
             localResults.reserveCapacity(photoIndices.count / workers + 1)
             for position in stride(from: worker, to: photoIndices.count, by: workers) {
+                if cancel?.isCancelled == true { return }
                 let index = photoIndices[position]
                 localResults.append((index, takenMilliseconds(paths[index], timeZone: timeZone, calendar: &cached)))
             }
+            if cancel?.isCancelled == true { return }
             let batch = localResults
             collected.withLock { $0.append(batch) }
         }
+        if cancel?.isCancelled == true { return nil }
         for batch in collected.withLock({ $0 }) {
             for (index, value) in batch { results[index] = value }
         }

@@ -54,16 +54,19 @@ How names are ordered and matched, what search and the filters find, batch renam
     its funnel is in the accent while the bar's filters narrow the list, and it says Show Filters or Hide Filters.
   - **Every button that opens something looks the same**: a symbol, a title while there is room, no arrow, as an up-down arrow on one, a down arrow on another and none on the rest would read as three kinds of control.
     A menu with something chosen is highlighted, and names it ("● Green", "Pictures", "Tags · 2").
-  - **Tags, Category, Date and Extension open popovers that stay open** while values are chosen, each value with a ✓, a tag's dot and how many items choosing it would leave, as a menu that closed after each choice would make several tags a trip each.
+  - **Tags, Rating, Category, Date and Extension open popovers that stay open** while values are chosen, each value with a ✓, a tag's dot and how many items choosing it would leave, as a menu that closed after each choice would make several tags a trip each.
     A long list has a field to narrow it, and each has a Clear of its own, a link as the bar's Clear is.
     They look and work as Tags… does, so they can be worked from the keyboard: ↓ and ↑ move a highlight while the field (in a short list without one, the list) has the keyboard, Return chooses or takes off the value highlighted and nothing with none, typing highlights the first value left, and Esc empties the field, then closes.
     The names button's menu ends with Remove All Names, which takes every name off and leaves the name typed and the menus' values.
     While one is open the bar's buttons keep their titles and places, so the popover doesn't move under the pointer;
     they catch up as it closes.
   - **The menus list what the whole folder has**, and a name typed changes their counts, never which values they list, as filters are about the folder, not about what typing left.
-    A value chosen that no item here has stays listed, under "Not in This Folder", with 0.
+    A value chosen that no item here has stays listed, under "Not in This Folder", with 0;
+    a date period chosen in another folder at a different granularity that matches items here shows under "Selected" with its live count.
+    Rating lists exact single ratings, highest to lowest (`★★★★★` down to `★`, `Unrated`, `Rejected`), so counts partition the folder's pictures cleanly and any combination can be chosen;
+    saved 3.0.0 threshold ratings (`rating:N`) expand once into the matching exact stars so restored views show the same pictures.
     Category uses the categories ("Kind is what the system calls an item; Category is the app's own broad group" in [views.md](views.md)), Folders first;
-    Date, Date Modified in Group By's groups;
+    Date adapts dynamically to the folder's date span (Hours on a single day with more than one clock hour, Days up to 14 days, Weeks up to 62 days, Months up to 18 calendar months, and Years beyond that), matches chosen periods by calendar interval across folders, and offers a pane-scoped picker inside the Date popover for all five date fields (Date Modified, Date Created, Date Last Opened, Date Added, Date Taken — defaulting to Date Modified; Date Last Opened and Date Taken read lazily off the main thread only when the Date popover is open or a date choice is active, and cancel when no longer needed);
     Extension, the extensions in lowercase.
     Values in a menu are either, the menus and the names all.
   - **Clear is always there**, a link, dimmed with nothing to clear, so nothing moves when the first value is chosen;

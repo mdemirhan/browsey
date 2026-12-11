@@ -50,7 +50,9 @@ struct XMPFactsSpeedTests {
                 rating: FilterValue.ratings(ratings[index % ratings.count]))
         }
         var filters = PaneFilters(isShown: true)
-        filters.toggle(FilterValue.rating(atLeast: 3).id, in: .rating)
+        filters.toggle(FilterValue.rating(stars: 3).id, in: .rating)
+        filters.toggle(FilterValue.rating(stars: 4).id, in: .rating)
+        filters.toggle(FilterValue.rating(stars: 5).id, in: .rating)
         let (kept, seconds) = CPUTime.measureThread { filters.filter(items, facts: { $0 }) }
         #expect(kept.count == 20_000 / 7 * 3 + min(3, max(0, 20_000 % 7 - 3)))
         #expect(seconds < 0.25, "\(seconds) s to filter 20,000 pictures by rating")

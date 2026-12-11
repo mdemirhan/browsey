@@ -25,7 +25,74 @@ public enum ItemValue: Sendable, Hashable {
     }
 }
 
+/// Minimal listing facts needed to resolve a slow date filter field (`lastOpened` or `dateTaken`) for one item.
+public struct FilterDateItem: Sendable, Hashable {
+    public var path: String
+    public var isSymlink: Bool
+    public var createdMs: Int64?
+
+    public init(path: String, isSymlink: Bool, createdMs: Int64?) {
+        self.path = path
+        self.isSymlink = isSymlink
+        self.createdMs = createdMs
+    }
+}
+
 extension ExplorerListing {
+    /// Reads a slow date field (`dateTaken` or `lastOpened`) for `items`, checking `cancel` between steps and
+    /// returning nil if cancelled so partial results are never published as known nils.
+    static func filterDates(
+        _ items: [FilterDateItem], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel,
+        _ fileSystem: any ExplorerFileSystem
+    ) -> [Int64?]? {
+        if cancel.isCancelled { return nil }
+        switch field {
+        case .lastOpened:
+            let reader = fileSystem.lastOpenedReader()
+            var out: [Int64?] = []
+            out.reserveCapacity(items.count)
+            for item in items {
+                if cancel.isCancelled { return nil }
+                out.append(reader(item.path))
+            }
+            return cancel.isCancelled ? nil : out
+        case .dateTaken:
+            let paths = items.map(\.path)
+            guard
+                let taken = DatesTaken.readMillisecondsIfNotCancelled(
+                    paths, timeZone: timeZone, qos: .utility, cancel: cancel)
+            else { return nil }
+            var out: [Int64?] = []
+            out.reserveCapacity(items.count)
+            for (item, photoMs) in zip(items, taken) {
+                if cancel.isCancelled { return nil }
+                if let photoMs {
+                    out.append(photoMs)
+                } else if let created = item.createdMs {
+                    out.append(created)
+                } else if item.isSymlink {
+                    let fallback = ((try? fileSystem.stat(item.path)) ?? (try? fileSystem.lstat(item.path)))?
+                        .birthtimeMs
+                    out.append(fallback)
+                } else {
+                    out.append(nil)
+                }
+            }
+            return cancel.isCancelled ? nil : out
+        case .modified, .created:
+            var out: [Int64?] = []
+            out.reserveCapacity(items.count)
+            for item in items {
+                if cancel.isCancelled { return nil }
+                let stats = (try? fileSystem.stat(item.path)) ?? (try? fileSystem.lstat(item.path))
+                out.append(field == .modified ? stats?.mtimeMs : stats?.birthtimeMs)
+            }
+            return cancel.isCancelled ? nil : out
+        case .added:
+            return items.map(\.createdMs)
+        }
+    }
+
     /// The value of `field` for each of `paths`, in their order. Only what the field needs is read: one look at each
     /// item for its times or size (a link's are what it leads to, as its columns show; its own when it leads nowhere),
     /// Date Added and Date Last Opened from their own attributes, the tags from theirs. A folder has no size of its

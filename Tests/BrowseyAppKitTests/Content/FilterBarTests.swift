@@ -146,12 +146,12 @@ extension ExplorerWindowlessTests {
                 isShown: true, names: [NameFilter(text: "edit", mode: .contains)],
                 chosen: [
                     .tags: [FilterValue.tag("Green").id], .category: [FilterValue.category(.pictures).id],
-                    .fileExtension: [FilterValue.fileExtension("cr3").id], .rating: [FilterValue.rating(atLeast: 3).id],
+                    .fileExtension: [FilterValue.fileExtension("cr3").id], .rating: [FilterValue.rating(stars: 3).id],
                 ])
             let titles = [
                 FilterValue.tag("Green").id: "Green", FilterValue.category(.pictures).id: "Pictures",
                 FilterValue.fileExtension("cr3").id: "cr3",
-                FilterValue.rating(atLeast: 3).id: FilterValue.rating(atLeast: 3).title,
+                FilterValue.rating(stars: 3).id: FilterValue.rating(stars: 3).title,
             ]
             state.title = { titles[$0] }
             bar.show(true, state: state, theme: AppearanceModel.shared.theme)

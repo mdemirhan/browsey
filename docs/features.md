@@ -130,7 +130,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   **Fuzzy** keeps names containing your letters in order with matches highlighted;
   **Contains** keeps names that have exactly what you typed, as one run of letters.
   Backspace edits what you typed, Space still opens the Viewer and `⇧Space` types a space (if you remove Space's shortcut in Settings → Shortcuts, Space types a space), `Esc` restores the full list, and `⌘F` turns your typed filter into a subfolder search.
-- **The Filter Bar (`⇧⌘F`, or the toolbar funnel)** narrows by tags, rating (where the folder has pictures: "★★★ or More", Unrated, Rejected), category, date, and extension — multiple selections per menu, each showing the live count of items it would leave — plus saved name filters (including exclusions).
+- **The Filter Bar (`⇧⌘F`, or the toolbar funnel)** narrows by tags, exact star ratings (where the folder has pictures: `★★★★★` down to `★`, Unrated, Rejected), category, dynamic span-aware dates (adapting from years down to months, weeks, days, or hours, across Date Modified, Date Created, Date Last Opened, Date Added, or Date Taken), and extension — multiple selections per menu, each showing the live count of items it would leave — plus saved name filters (including exclusions).
   Active filter choices follow you across folders, persist across quits, and are captured by tab views;
   hiding the bar pauses filtering while remembering your selections for when you open it again.
 

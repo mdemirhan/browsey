@@ -3,11 +3,12 @@ import BrowseyFileSystem
 import BrowseyFoundation
 
 /// One of the filter bar's menus, as a popover that stays open while values are chosen: each value with a ✓ when
-/// chosen, a tag's dot, its title and how many items choosing it would leave, those chosen that no item here has
-/// under "Not in This Folder". A click, or Return on the highlighted row, chooses or takes off a value and the counts
-/// follow; Esc or a click outside closes it. A long list has a field to narrow it. Tags shows each tag's tag key. It
-/// works and looks as Tags… does: ↓ and ↑ move a highlight, the field (or, in a short list, the list) keeping the
-/// keyboard.
+/// chosen, a tag's dot, its title and how many items choosing it would leave, those chosen at another granularity
+/// matching items here under "Selected", and those matching none under "Not in This Folder". A click, or Return on the
+/// highlighted row, chooses or takes off a value and the counts follow; Esc or a click outside closes it. A long list
+/// has a field to narrow it. Date includes a field picker at its top for all five date fields. Tags shows each tag's
+/// tag key. It works and looks as Tags… does: ↓ and ↑ move a highlight, the field (or, in a short list, the list)
+/// keeping the keyboard.
 @MainActor
 final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     let group: FilterGroup
@@ -21,6 +22,9 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     private let isLoading: () -> Bool
     private let onToggle: (String) -> Void
     private let onClearGroup: () -> Void
+    /// For Date: the active date field (nil when a saved unknown field is suspended) and callback when changed.
+    private let dateField: (() -> DateFilterField?)?
+    private let onChooseDateField: ((DateFilterField) -> Void)?
     /// The tag keys' keys by tag (`FinderTag.key`), for Tags.
     let keys: [String: String]
     var onClose: () -> Void = {}
@@ -33,7 +37,8 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     /// `keys`: the tag keys' keys by tag, shown on Tags' rows; the other menus have none.
     init(
         group: FilterGroup, rows: @escaping () -> [FilterMenuRow], isLoading: @escaping () -> Bool = { false },
-        onToggle: @escaping (String) -> Void, onClearGroup: @escaping () -> Void, keys: [String: String] = [:]
+        onToggle: @escaping (String) -> Void, onClearGroup: @escaping () -> Void, keys: [String: String] = [:],
+        dateField: (() -> DateFilterField?)? = nil, onChooseDateField: ((DateFilterField) -> Void)? = nil
     ) {
         self.group = group
         self.rows = rows
@@ -41,7 +46,11 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         self.onToggle = onToggle
         self.onClearGroup = onClearGroup
         self.keys = keys
-        view = FilterChoicesView(title: group.title)
+        self.dateField = dateField
+        self.onChooseDateField = onChooseDateField
+        view = FilterChoicesView(
+            title: group.title, showsDateFieldPicker: group == .date && dateField != nil,
+            loadingWord: group == .date ? "dates" : group.title.lowercased())
         super.init()
         view.owner = self
         let controller = NSViewController()
@@ -60,7 +69,7 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         // A window that isn't on screen (a windowless test) shows nothing.
         guard anchor.window?.isVisible == true else { return }
         popover.show(relativeTo: anchor.bounds, of: anchor, preferredEdge: .maxY)
-        // The field has the keyboard, as in Tags…; a short list without one has it itself.
+        // The field has the keyboard, as in Tags…; a short list without one has it itself (never the date picker).
         view.window?.makeFirstResponder(view.hasFilter ? view.filter : view)
     }
 
@@ -80,21 +89,33 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     /// The rows counted again, narrowed by what the field holds; the value `id` stays highlighted.
     func refresh(keeping id: String?) {
         let hadFilter = view.hasFilter
+        let responderBefore = view.window?.firstResponder
+        let filterOwnedFocus =
+            responderBefore === view.filter
+            || (responderBefore as? NSTextView)?.delegate as AnyObject? === view.filter
+        let listOwnedFocus = responderBefore === view
+        if let dateField { view.selectDateField(dateField()) }
         let all = rows()
         let loading = isLoading()
         let typed = view.filter.stringValue
+        // Keep the search control visible while it still contains text so typed text never filters behind a hidden field.
+        let filtering = all.count >= Self.filterFrom || !typed.isEmpty
         let matcher = typed.isEmpty ? nil : NameMatcher(typed, mode: .contains)
         let shown = matcher.map { matcher in all.filter { matcher.matches($0.value.title) } } ?? all
         view.show(
-            shown, filtering: all.count >= Self.filterFrom, anyChosen: all.contains(where: \.isChosen),
+            shown, filtering: filtering, anyChosen: all.contains(where: \.isChosen),
             loading: loading, keeping: id)
-        // As tall as every row needs, whatever the field leaves: it doesn't jump while typing.
-        let size = view.fittingSize(listed: all.count + (all.contains(where: \.isMissing) ? 1 : 0))
+        // As tall as every row (and any section headings) needs, whatever the field leaves: it doesn't jump while typing.
+        let extraHeadings =
+            (all.contains { $0.section == .selected } ? 1 : 0) + (all.contains { $0.section == .missing } ? 1 : 0)
+        let size = view.fittingSize(listed: all.count + extraHeadings, loading: loading)
         popover.contentSize = size
         if !popover.isShown {
             view.frame.size = size
-        } else if !hadFilter, view.hasFilter, view.window?.firstResponder === view {
+        } else if !hadFilter, view.hasFilter, listOwnedFocus {
             view.window?.makeFirstResponder(view.filter)
+        } else if hadFilter, !view.hasFilter, filterOwnedFocus {
+            view.window?.makeFirstResponder(view)
         }
     }
 
@@ -114,6 +135,16 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         refresh(keeping: view.highlighted?.value.id)
     }
 
+    /// Switches the Date menu's field, resetting any search text and highlight before refreshing. Always forwards to
+    /// the controller so choosing Date Modified clears a suspended unfamiliar saved field.
+    func chooseDateField(_ field: DateFilterField) {
+        guard let onChooseDateField else { return }
+        if dateField?() == field { return }
+        view.filter.stringValue = ""
+        onChooseDateField(field)
+        refresh(keeping: nil)
+    }
+
     /// The tag key's key of a value of Tags, for its row.
     func key(of value: FilterValue) -> String? {
         guard group == .tags, value.id.hasPrefix("tag:") else { return nil }
@@ -126,22 +157,34 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         choose(row)
         return true
     }
+
+    /// Chooses the value with exact `id`, as a click on its row does; false when there is none (scripted runs/tests).
+    func choose(id: String) -> Bool {
+        guard let row = rows().first(where: { $0.value.id == id }) else { return false }
+        choose(row)
+        return true
+    }
 }
 
-/// The popover's content: its title, the field (for a long list), the values and, at the foot, Clear for this menu
-/// and how the keys work, laid out as Tags… is.
+/// The popover's content: its title, optional Date field picker, optional search field, optional loading status, the
+/// values and, at the foot, Clear for this menu and how the keys work, laid out as Tags… is.
 final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate {
     weak var owner: FilterChoicesPopover?
     private let title: NSTextField
+    let dateFieldPicker = NSPopUpButton(frame: .zero, pullsDown: false)
     let filter = NSSearchField()
+    let loadingLabel = NSTextField(labelWithString: "")
     let table = NSTableView()
     private let scroll = NSScrollView()
     let clear = LinkButton(title: "Clear", fontSize: DesignTokens.typeScale.callout)
     private let hint = NSTextField(labelWithString: "↑↓ Move  ↩ Apply")
     private let empty = NSTextField(labelWithString: "Nothing here has any")
-    /// The rows, with "Not in This Folder" as a row of its own before those missing.
+    /// The rows, with optional "Selected" and "Not in This Folder" headings.
     private(set) var items: [Item] = []
     private(set) var hasFilter = false
+    private(set) var showsLoadingStatus = false
+    let showsDateFieldPicker: Bool
+    private let loadingWord: String
 
     enum Item {
         case value(FilterMenuRow)
@@ -154,19 +197,45 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
 
     static let inset = TagsPopoverView.inset
     static let titleHeight = TagsPopoverView.titleHeight
+    static let pickerHeight: CGFloat = 22
+    static let loadingHeight: CGFloat = 16
     static let filterHeight = TagsPopoverView.filterHeight
     static let footHeight = TagsPopoverView.footHeight
 
-    init(title text: String) {
+    init(title text: String, showsDateFieldPicker: Bool = false, loadingWord: String? = nil) {
         title = NSTextField(labelWithString: text)
+        self.showsDateFieldPicker = showsDateFieldPicker
+        self.loadingWord = loadingWord ?? text.lowercased()
         super.init(frame: NSRect(x: 0, y: 0, width: FilterChoicesPopover.width, height: 200))
         title.font = .systemFont(ofSize: NSFont.systemFontSize, weight: .semibold)
         title.alignment = .center
+
+        dateFieldPicker.controlSize = .small
+        dateFieldPicker.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        dateFieldPicker.autoenablesItems = false
+        dateFieldPicker.isHidden = !showsDateFieldPicker
+        for field in DateFilterField.allCases {
+            dateFieldPicker.addItem(withTitle: field.title)
+            dateFieldPicker.lastItem?.representedObject = field.rawValue
+        }
+        dateFieldPicker.target = self
+        dateFieldPicker.action = #selector(dateFieldPicked)
+        dateFieldPicker.setAccessibilityIdentifier("filterChoices.dateField")
+        dateFieldPicker.setAccessibilityLabel("Date field")
+
         filter.placeholderString = "Filter \(text)"
         empty.stringValue = "Nothing here has any \(text.lowercased())"
         filter.delegate = self
         filter.sendsSearchStringImmediately = true
         filter.setAccessibilityIdentifier("filterChoices.filter")
+
+        loadingLabel.font = .systemFont(ofSize: NSFont.smallSystemFontSize)
+        loadingLabel.textColor = .secondaryLabelColor
+        loadingLabel.alignment = .center
+        loadingLabel.stringValue = "Reading \(self.loadingWord)\u{2026}"
+        loadingLabel.isHidden = true
+        loadingLabel.setAccessibilityIdentifier("filterChoices.loading")
+
         let column = NSTableColumn(identifier: NSUserInterfaceItemIdentifier("value"))
         table.addTableColumn(column)
         table.headerView = nil
@@ -196,7 +265,9 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         hint.lineBreakMode = .byTruncatingHead
         empty.textColor = .secondaryLabelColor
         empty.alignment = .center
-        for subview in [title, filter, scroll, clear, hint, empty] { addSubview(subview) }
+        for subview in [title, dateFieldPicker, filter, loadingLabel, scroll, clear, hint, empty] as [NSView] {
+            addSubview(subview)
+        }
         setAccessibilityIdentifier("filterChoices")
     }
 
@@ -204,12 +275,32 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
 
     override var isFlipped: Bool { true }
 
+    func selectDateField(_ field: DateFilterField?) {
+        guard showsDateFieldPicker else { return }
+        if let field, let index = DateFilterField.allCases.firstIndex(of: field) {
+            if dateFieldPicker.numberOfItems > DateFilterField.allCases.count {
+                dateFieldPicker.removeItem(at: DateFilterField.allCases.count)
+            }
+            if dateFieldPicker.indexOfSelectedItem != index { dateFieldPicker.selectItem(at: index) }
+        } else {
+            if dateFieldPicker.numberOfItems == DateFilterField.allCases.count {
+                dateFieldPicker.addItem(withTitle: "Unavailable")
+                dateFieldPicker.lastItem?.isEnabled = false
+                dateFieldPicker.lastItem?.representedObject = nil
+            }
+            dateFieldPicker.selectItem(at: DateFilterField.allCases.count)
+        }
+    }
+
     /// The size for `listed` rows (headings among them), up to as many as Tags… shows.
-    func fittingSize(listed: Int) -> NSSize {
-        let rows = max(1, min(TagsPopover.mostRowsShown, listed))
+    func fittingSize(listed: Int, loading: Bool = false) -> NSSize {
+        let rows = max(loading && listed == 0 ? 0 : 1, min(TagsPopover.mostRowsShown, listed))
         return NSSize(
             width: FilterChoicesPopover.width,
-            height: Self.inset + Self.titleHeight + 8 + (hasFilter ? Self.filterHeight + 8 : 0)
+            height: Self.inset + Self.titleHeight + 8
+                + (showsDateFieldPicker ? Self.pickerHeight + 8 : 0)
+                + (hasFilter ? Self.filterHeight + 8 : 0)
+                + (loading ? Self.loadingHeight + 6 : 0)
                 + CGFloat(rows) * FilterChoicesPopover.rowHeight + 8 + Self.footHeight + 4)
     }
 
@@ -219,16 +310,20 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         let previous = table.selectedRow
         hasFilter = filtering
         filter.isHidden = !filtering
-        var made: [Item] = rows.filter { !$0.isMissing }.map { .value($0) }
-        let missing = rows.filter(\.isMissing)
+        showsLoadingStatus = loading
+        loadingLabel.isHidden = !loading
+
+        var made: [Item] = rows.filter { $0.section == .offered }.map { .value($0) }
+        let selected = rows.filter { $0.section == .selected }
+        if !selected.isEmpty { made += [.heading("Selected")] + selected.map { .value($0) } }
+        let missing = rows.filter { $0.section == .missing }
         if !missing.isEmpty { made += [.heading("Not in This Folder")] + missing.map { .value($0) } }
         items = made
+
         empty.stringValue =
-            loading
-            ? "Reading \(title.stringValue.lowercased())…"
-            : (filter.stringValue.isEmpty
-                ? "Nothing here has any \(title.stringValue.lowercased())" : "Nothing matches")
-        empty.isHidden = !rows.isEmpty
+            filter.stringValue.isEmpty
+            ? "Nothing here has any \(title.stringValue.lowercased())" : "Nothing matches"
+        empty.isHidden = loading || !rows.isEmpty
         clear.isEnabled = anyChosen
         table.reloadData()
         if let id, let index = items.firstIndex(where: { $0.row?.value.id == id }) {
@@ -266,9 +361,17 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         var y = inset
         title.frame = NSRect(x: inset, y: y, width: width, height: Self.titleHeight)
         y += Self.titleHeight + 8
+        if showsDateFieldPicker {
+            dateFieldPicker.frame = NSRect(x: inset, y: y, width: width, height: Self.pickerHeight)
+            y += Self.pickerHeight + 8
+        }
         if hasFilter {
             filter.frame = NSRect(x: inset, y: y, width: width, height: Self.filterHeight)
             y += Self.filterHeight + 8
+        }
+        if showsLoadingStatus {
+            loadingLabel.frame = NSRect(x: inset, y: y, width: width, height: Self.loadingHeight)
+            y += Self.loadingHeight + 6
         }
         let listHeight = max(0, bounds.height - y - 8 - Self.footHeight - 4)
         scroll.frame = NSRect(x: inset - 4, y: y, width: width + 8, height: listHeight)
@@ -318,6 +421,13 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
     }
 
     @objc private func clearPressed() { owner?.clearGroup() }
+
+    @objc private func dateFieldPicked() {
+        guard let raw = dateFieldPicker.selectedItem?.representedObject as? String,
+            let field = DateFilterField(rawValue: raw)
+        else { return }
+        owner?.chooseDateField(field)
+    }
 
     // MARK: The keyboard
 

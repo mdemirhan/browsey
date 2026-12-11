@@ -6,7 +6,8 @@ public enum StatusSummary {
     /// many of the items are pictures with their sidecars folded into them, said after the count while nothing is
     /// selected ("7 items · 6 with sidecars"). The size comes after it (`folderSlot`, `selectionSlot`).
     public static func content(
-        itemCount: Int, shownCount: Int? = nil, selectedCount: Int, withSidecars: Int = 0, readingRatings: Bool = false
+        itemCount: Int, shownCount: Int? = nil, selectedCount: Int, withSidecars: Int = 0, readingRatings: Bool = false,
+        readingDates: Bool = false
     ) -> String {
         var parts = [
             selectedCount == 0
@@ -14,8 +15,14 @@ public enum StatusSummary {
                 : "\(FormatLocale.count(selectedCount)) of \(FormatLocale.count(itemCount)) selected"
         ]
         if selectedCount == 0, withSidecars > 0 { parts.append(SidecarNames.statusCount(withSidecars)) }
-        // The Rating filter chosen and the pictures' ratings not all read: the list waits for them.
-        if readingRatings { parts.append("Reading ratings\u{2026}") }
+        // A Rating or slow Date filter chosen whose items aren't all read yet: the list waits for them.
+        if readingRatings && readingDates {
+            parts.append("Reading ratings and dates\u{2026}")
+        } else if readingRatings {
+            parts.append("Reading ratings\u{2026}")
+        } else if readingDates {
+            parts.append("Reading dates\u{2026}")
+        }
         return parts.joined(separator: " · ")
     }
 

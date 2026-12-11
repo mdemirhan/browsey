@@ -53,7 +53,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   Date Added (what Downloads is most often sorted by) comes with the folder's read, at no cost;
   disks that don't keep it (FAT, exFAT, most shares) leave it empty.
   The Info panel shows it under Dates, though Finder's Get Info leaves it out, as it is the date Downloads is most often sorted by and costs nothing to read.
-  Date Last Opened is read for the rows on screen, and for every item only while the folder is sorted by it;
+  Date Last Opened is read for the rows on screen, and for every item only while the folder is sorted or grouped by it or filtered by it in the Filter Bar;
   the home folder's Desktop, Documents and Downloads show none of their own, as reading it there asks for permission.
 - **The List has a Tags column, and sorts by tags**, in a folder's List and in search results'.
   Hidden until shown;

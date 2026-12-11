@@ -100,6 +100,15 @@ struct StateFilesFrom300Tests {
         Expected(
             path: ["preferences", "searchSkipGitIgnored"], kind: .vanished,
             reason: "not a 3.0.0 setting: a name its golden's input gave, kept as zoomPercent is"),
+        Expected(
+            path: ["**", "filters", "chosen", "rating"], kind: .changed,
+            reads: .array([.string("rating:exact-5"), .string("rating:exact-4")]),
+            reason: "Rating filters now match exact stars: 3.0.0's threshold rating:4 (★★★★ or More) expands once "
+                + "to ★★★★★ and ★★★★ so restored views show the same pictures"),
+        Expected(
+            path: ["**", "filters", "chosen", "rating", "*"], kind: .changed,
+            reads: .string("rating:exact-5"),
+            reason: "Rating filters now match exact stars: 3.0.0's rating:5 migrates to rating:exact-5"),
     ]
 
     /// Every difference between `wrote` and `reads`, from `path` down: objects key by key, lists item by item.

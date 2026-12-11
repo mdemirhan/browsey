@@ -294,10 +294,9 @@ extension PaneFiltersTests {
                 .summary == "shown, 1 name, 1 date")
     }
 
-    // The Rating menu: a picture with stars is in every "or More" up to its own, so a value chosen keeps the pictures
-    // of at least its stars; Unrated and Rejected keep their own; folders and other files have no rating and go while
-    // a rating is chosen. The menu lists what the pictures here have, in order, counted.
-    @Test func theRatingMenuKeepsAtLeastItsStars() {
+    // The Rating menu: each picture maps to one exact rating (★★★★★ down to ★, Unrated, Rejected) so counts partition
+    // the eligible pictures cleanly; folders and other files have no rating and go while a rating is chosen.
+    @Test func theRatingMenuKeepsExactRatingsInHighestToLowestOrder() {
         func picture(_ name: String, _ rating: XMPRating?) -> FilterFacts {
             var facts = Self.item(name)
             facts.rating = FilterValue.ratings(rating)
@@ -309,31 +308,39 @@ extension PaneFiltersTests {
             Self.item("notes.md", category: .text),
         ]
         var filters = PaneFilters(isShown: true)
-        let rows = filters.menu(.rating, items: shoot)
+        let rows = filters.menu(.rating, items: shoot, listing: FilterValue.ratingChoices)
         #expect(
             rows.map(\.value.title) == [
-                "Unrated", "\u{2605} or More", "\u{2605}\u{2605} or More", "\u{2605}\u{2605}\u{2605} or More",
-                "\u{2605}\u{2605}\u{2605}\u{2605} or More", "\u{2605}\u{2605}\u{2605}\u{2605}\u{2605}", "Rejected",
+                "\u{2605}\u{2605}\u{2605}\u{2605}\u{2605}", "\u{2605}\u{2605}\u{2605}\u{2605}",
+                "\u{2605}\u{2605}\u{2605}", "\u{2605}\u{2605}", "\u{2605}", "Unrated", "Rejected",
             ])
-        #expect(rows.map(\.count) == [1, 3, 2, 2, 1, 1, 1])
+        #expect(rows.map(\.count) == [1, 0, 1, 0, 1, 1, 1])
         func kept() -> [String] { filters.filter(shoot, facts: { $0 }).map(\.name) }
-        filters.toggle(FilterValue.rating(atLeast: 3).id, in: .rating)
-        #expect(kept() == ["a.ARW", "b.ARW"])
-        // A second value in the menu is OR: Rejected too.
+        // Exact single-star selection isolates only 1-star pictures.
+        filters.toggle(FilterValue.rating(stars: 1).id, in: .rating)
+        #expect(kept() == ["c.ARW"])
+        // Multiple values in the menu are OR: 1-star or 3-star or Rejected.
+        filters.toggle(FilterValue.rating(stars: 3).id, in: .rating)
         filters.toggle(FilterValue.rejected.id, in: .rating)
-        #expect(kept() == ["a.ARW", "b.ARW", "e.ARW"])
+        #expect(kept() == ["b.ARW", "c.ARW", "e.ARW"])
         filters.clear()
         filters.toggle(FilterValue.unrated.id, in: .rating)
         #expect(kept() == ["d.ARW"])
-        // Saved and read back, the choice keeps; a value of another menu's under Rating doesn't.
-        filters.toggle("tag:red", in: .rating)
+        // Saved and read back, the choice keeps; a value of another menu's under Rating doesn't; legacy thresholds
+        // expand once into exact ratings and malformed rating IDs such as rating:0 are dropped.
         let saved = PaneFilters.sanitize(
             .object([
                 "isShown": .bool(true),
-                "chosen": .object(["rating": .array([.string("rating:none"), .string("tag:red")])]),
+                "chosen": .object([
+                    "rating": .array([
+                        .string("rating:none"), .string("tag:red"), .string("rating:0"), .string("rating:4"),
+                    ])
+                ]),
             ]))
-        #expect(saved?.chosenIDs(.rating) == ["rating:none"])
-        #expect(PaneFilters(isShown: true, chosen: [.rating: ["rating:3"]]).summary == "shown, 1 rating")
+        #expect(saved?.chosenIDs(.rating) == ["rating:none", "rating:exact-5", "rating:exact-4"])
+        #expect(
+            PaneFilters(isShown: true, chosen: [.rating: [FilterValue.rating(stars: 3).id]]).summary
+                == "shown, 1 rating")
     }
 
     // The Rating menu lists its choices whatever the pictures' ratings, as the Tags menu lists its tags, in their
@@ -344,10 +351,10 @@ extension PaneFiltersTests {
         let rows = PaneFilters().menu(.rating, items: [unread], listing: FilterValue.ratingChoices)
         #expect(
             rows.map(\.value.title) == [
-                "Unrated", "★ or More", "★★ or More", "★★★ or More", "★★★★ or More", "★★★★★", "Rejected",
+                "★★★★★", "★★★★", "★★★", "★★", "★", "Unrated", "Rejected",
             ])
         #expect(rows.allSatisfy { $0.count == 0 && !$0.isMissing && $0.countKnown })
-        #expect(PaneFilters.fallbackTitle("rating:3") == "★★★ or More")
+        #expect(PaneFilters.fallbackTitle("rating:exact-3") == "★★★")
         #expect(PaneFilters.fallbackTitle("rating:none") == "Unrated")
         #expect(PaneFilters.fallbackTitle("rating:rejected") == "Rejected")
         #expect(PaneFilters.fallbackTitle("kind:pdf") == "Pdf")

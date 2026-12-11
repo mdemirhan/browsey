@@ -41,25 +41,31 @@ extension ExplorerWindowlessTests {
             tab.content.entries.map(\.name).filter { $0.hasSuffix(".jpg") || $0.hasSuffix(".txt") }
         }
 
-        // Chosen, "★★ or More" keeps the pictures of two stars and more, once their ratings are read, and the status
-        // bar says nothing of reading after; with Rejected too, the rejected picture shows as well; Unrated keeps the
-        // picture with none. The note, which has no rating, goes while a rating is chosen.
-        @Test func aRatingChosenKeepsThePicturesOfAtLeastItsStars() async throws {
+        // Chosen, exact ratings isolate each star level and combine with OR: ★★ alone shows only the 2-star picture,
+        // adding ★★★★★ adds the 5-star picture, adding Rejected adds the rejected picture, and Unrated keeps the
+        // unrated picture. The note, which has no rating, goes while a rating is chosen.
+        @Test func aRatingChosenKeepsExactStarsAndCombinesWithOr() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open(try shoot(harness))
             tab.perform(.toggleFilterBar)
-            tab.content.toggleFilterValue(FilterValue.rating(atLeast: 2).id, in: .rating)
-            #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg"] })
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 2).id, in: .rating)
+            #expect(await waitUntil { pictures(tab) == ["b.jpg"] })
             #expect(!tab.content.readingRatings)
             #expect(!tab.content.contentShell.pathBarRow.statusLine.text.contains("Reading ratings"))
-            // The menu's counts, read: one each of five and two stars, one unrated, one rejected.
-            let rows = Dictionary(
-                uniqueKeysWithValues: tab.content.filterMenuRows(.rating).map { ($0.value.title, $0.count) })
-            #expect(rows["Unrated"] == 1 && rows["Rejected"] == 1 && rows["\u{2605}\u{2605} or More"] == 2)
+            // The menu's counts, read: exact counts in highest-to-lowest order.
+            let menuRows = tab.content.filterMenuRows(.rating)
+            #expect(menuRows.map(\.value.title) == ["★★★★★", "★★★★", "★★★", "★★", "★", "Unrated", "Rejected"])
+            let rows = Dictionary(uniqueKeysWithValues: menuRows.map { ($0.value.title, $0.count) })
+            #expect(
+                rows["★★★★★"] == 1 && rows["★★★★"] == 0 && rows["★★★"] == 0 && rows["★★"] == 1 && rows["★"] == 0
+                    && rows["Unrated"] == 1 && rows["Rejected"] == 1)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 5).id, in: .rating)
+            #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg"] })
             tab.content.toggleFilterValue(FilterValue.rejected.id, in: .rating)
             #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg", "d.jpg"] })
-            tab.content.toggleFilterValue(FilterValue.rating(atLeast: 2).id, in: .rating)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 2).id, in: .rating)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 5).id, in: .rating)
             tab.content.toggleFilterValue(FilterValue.rejected.id, in: .rating)
             tab.content.toggleFilterValue(FilterValue.unrated.id, in: .rating)
             #expect(await waitUntil { pictures(tab) == ["c.jpg"] })
@@ -77,7 +83,8 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open(try shoot(harness))
             tab.perform(.toggleFilterBar)
-            tab.content.toggleFilterValue(FilterValue.rating(atLeast: 2).id, in: .rating)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 2).id, in: .rating)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 5).id, in: .rating)
             #expect(await waitUntil { pictures(tab) == ["a.jpg", "b.jpg"] && !tab.content.readingRatings })
             #expect(cache.capacity == 2)
             // Nothing more is read: the list stays as it is.
@@ -107,7 +114,8 @@ extension ExplorerWindowlessTests {
             let folder = try shoot(harness)
             let tab = try await harness.open(folder)
             tab.perform(.toggleFilterBar)
-            tab.content.toggleFilterValue(FilterValue.rating(atLeast: 2).id, in: .rating)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 2).id, in: .rating)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 5).id, in: .rating)
             #expect(await waitUntil { pictures(tab) == ["a.jpg"] && !tab.content.readingRatings })
             #expect(await waitUntil { tab.content.ratingsLeftToRead == 0 })
             #expect(tab.content.entries.first?.tagNames == nil)
@@ -140,7 +148,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleFilterBar)
             tab.content.setFilter("a")
             #expect(await waitUntil { pictures(tab) == ["a.jpg"] }, "\(pictures(tab))")
-            tab.content.toggleFilterValue(FilterValue.rating(atLeast: 2).id, in: .rating)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 5).id, in: .rating)
             #expect(await waitUntil { pictures(tab) == ["a.jpg"] && !tab.content.readingRatings })
             #expect(
                 await waitUntil {
@@ -155,7 +163,8 @@ extension ExplorerWindowlessTests {
             let folder = try shoot(harness)
             let tab = try await harness.open(folder)
             tab.perform(.toggleFilterBar)
-            tab.content.toggleFilterValue(FilterValue.rating(atLeast: 3).id, in: .rating)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 4).id, in: .rating)
+            tab.content.toggleFilterValue(FilterValue.rating(stars: 5).id, in: .rating)
             #expect(await waitUntil { pictures(tab) == ["a.jpg"] })
             let changed = URL(fileURLWithPath: folder).appendingPathComponent("b.xmp")
             try sidecar(changed, rating: 4)

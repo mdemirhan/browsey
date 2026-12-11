@@ -79,6 +79,7 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     var onHide: () -> Void = {}
     var onToggleValue: (FilterGroup, String) -> Void = { _, _ in }
     var onClearGroup: (FilterGroup) -> Void = { _ in }
+    var onChooseDateField: (DateFilterField) -> Void = { _ in }
     /// A name filter changed, or was removed (nil).
     var onSetName: (Int, NameFilter?) -> Void = { _, _ in }
     /// Remove All Names: every name filter goes, nothing else.
@@ -195,6 +196,16 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         catchUp()
     }
 
+    /// Closes the open menu popover, if any, ending its transient demand and catching up button titles.
+    func closePopover() {
+        guard let previous = choices else { return }
+        choices = nil
+        previous.close()
+        onCloseGroup(previous.group)
+        catchUp()
+        highlight()
+    }
+
     /// The buttons say what `state` holds, and the bar is laid out again.
     private func catchUp() {
         shownState = state
@@ -264,7 +275,9 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
             switch (ids.count, stage.values) {
             case (0, _): return Look(title: stage.titles ? Self.shortTitle(group) : "", image: symbol)
             case (1, true):
-                return Look(title: shownState.title(ids[0]) ?? PaneFilters.fallbackTitle(ids[0]), image: dots ?? symbol)
+                return Look(
+                    title: shownState.title(ids[0]) ?? PaneFilters.fallbackTitle(ids[0], dateField: filters.dateField),
+                    image: dots ?? symbol)
             case (_, true): return Look(title: "\(Self.shortTitle(group)) · \(ids.count)", image: symbol)
             default: return Look(title: "\(ids.count)", image: symbol)
             }
@@ -323,15 +336,20 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         for group in FilterGroup.allCases {
             guard let button = groupButtons[group] else { continue }
             apply(look(.group(group), stage), to: button)
-            button.toolTip = summary(group, in: filters)
+            let tip = summary(group, in: filters)
+            button.toolTip = tip
+            button.setAccessibilityHelp(tip)
         }
         highlight()
     }
 
-    /// "Tags: Green, Red", or the group's title with nothing chosen.
+    /// "Tags: Green, Red", or the group's title with nothing chosen; Date names a non-default field ("Date Taken").
     private func summary(_ group: FilterGroup, in filters: PaneFilters) -> String {
-        let chosen = filters.chosenIDs(group).map { state.title($0) ?? PaneFilters.fallbackTitle($0) }
-        return chosen.isEmpty ? group.title : "\(group.title): " + chosen.joined(separator: ", ")
+        let prefix = group == .date && filters.dateField != .modified ? filters.dateField.title : group.title
+        let chosen = filters.chosenIDs(group).map {
+            state.title($0) ?? PaneFilters.fallbackTitle($0, dateField: filters.dateField)
+        }
+        return chosen.isEmpty ? prefix : "\(prefix): " + chosen.joined(separator: ", ")
     }
 
     override func applyColors() {
@@ -394,7 +412,13 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
             isLoading: { [weak self] in self?.isGroupLoading(group) ?? false },
             onToggle: { [weak self] id in self?.onToggleValue(group, id) },
             onClearGroup: { [weak self] in self?.onClearGroup(group) },
-            keys: group == .tags ? tagKeyLabels() : [:])
+            keys: group == .tags ? tagKeyLabels() : [:],
+            dateField: group == .date
+                ? { [weak self] in
+                    guard let filters = self?.state.filters else { return .modified }
+                    return filters.unknownDateField == nil ? filters.dateField : nil
+                } : nil,
+            onChooseDateField: group == .date ? { [weak self] field in self?.onChooseDateField(field) } : nil)
         popover.onClose = { [weak self, weak popover] in
             guard let self, self.choices === popover else { return }
             self.choices = nil
@@ -406,6 +430,12 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         highlight()
         onOpenGroup(group)
         popover.show(from: anchor)
+        // A windowless or off-screen anchor never showed the popover: end transient demand immediately.
+        if !popover.isShown {
+            choices = nil
+            onCloseGroup(group)
+            highlight()
+        }
     }
 
     /// A menu under `button`, as the toolbar's buttons show theirs.

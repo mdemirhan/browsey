@@ -294,4 +294,80 @@ import Testing
         #expect(fake.lookedUp.contains(undated.path))
         #expect(fake.lookedUp.contains(note.path))
     }
+
+    // Cooperative cancellation stops DatesTaken and filterDates without publishing partial results as known nils.
+    @Test func filterDatesAndDatesTakenRespectCancellationAndFallbacks() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let taken = root.appending("taken.jpg")
+        let undated = root.appending("undated.jpg")
+        let note = root.appending("notes.txt")
+        try write(DatesTakenFixtures.taken, taken)
+        try write(DatesTakenFixtures.undated, undated)
+        try write(Data("hello".utf8), note)
+
+        let cancelled = ReadCancel()
+        cancelled.cancel()
+        #expect(
+            DatesTaken.readMillisecondsIfNotCancelled(
+                [taken.path, undated.path], timeZone: .current, cancel: cancelled) == nil)
+
+        let items = [
+            FilterDateItem(path: taken.path, isSymlink: false, createdMs: 111),
+            FilterDateItem(path: undated.path, isSymlink: false, createdMs: 222),
+            FilterDateItem(path: note.path, isSymlink: false, createdMs: 333),
+        ]
+        let native = NativeFileSystem()
+        #expect(
+            ExplorerListing.filterDates(items, field: .dateTaken, timeZone: .current, cancel: cancelled, native) == nil)
+        #expect(
+            ExplorerListing.filterDates(items, field: .lastOpened, timeZone: .current, cancel: cancelled, native) == nil
+        )
+
+        // Uncancelled Date Taken uses EXIF for dated photo and provided createdMs for undated/non-photo without extra stat.
+        let active = ReadCancel()
+        let fake = FakeFileSystem()
+        let result = try #require(
+            ExplorerListing.filterDates(items, field: .dateTaken, timeZone: .current, cancel: active, fake))
+        #expect(result[0] == DatesTaken.takenMilliseconds(taken.path))
+        #expect(result[1] == 222)
+        #expect(result[2] == 333)
+        #expect(fake.lookedUp.isEmpty)
+
+        // Mid-batch cancellation stops symlink stat iteration before reaching later items and returns nil.
+        let midCancel = ReadCancel()
+        let midFake = FakeFileSystem()
+        midFake.statHandler = { path in
+            midCancel.cancel()
+            return try native.stat(path)
+        }
+        let symlinkItems = [
+            FilterDateItem(path: taken.path, isSymlink: true, createdMs: nil),
+            FilterDateItem(path: undated.path, isSymlink: true, createdMs: nil),
+            FilterDateItem(path: note.path, isSymlink: true, createdMs: nil),
+        ]
+        #expect(
+            ExplorerListing.filterDates(symlinkItems, field: .modified, timeZone: .current, cancel: midCancel, midFake)
+                == nil)
+        #expect(midFake.lookedUp == [taken.path])
+
+        // Symlink .modified / .created resolution follows target first, falling back to lstat for broken symlinks.
+        let liveLink = root.appending("live-link.jpg")
+        let brokenLink = root.appending("broken-link.jpg")
+        try FileManager.default.createSymbolicLink(atPath: liveLink.path, withDestinationPath: taken.path)
+        try FileManager.default.createSymbolicLink(
+            atPath: brokenLink.path, withDestinationPath: root.appending("missing.jpg").path)
+        let targetStat = try native.stat(taken.path)
+        let brokenLstat = try native.lstat(brokenLink.path)
+        let linkItems = [
+            FilterDateItem(path: liveLink.path, isSymlink: true, createdMs: nil),
+            FilterDateItem(path: brokenLink.path, isSymlink: true, createdMs: nil),
+        ]
+        let resolvedMod = try #require(
+            ExplorerListing.filterDates(linkItems, field: .modified, timeZone: .current, cancel: ReadCancel(), native))
+        #expect(resolvedMod == [targetStat.mtimeMs, brokenLstat.mtimeMs])
+        let resolvedCreated = try #require(
+            ExplorerListing.filterDates(linkItems, field: .created, timeZone: .current, cancel: ReadCancel(), native))
+        #expect(resolvedCreated == [targetStat.birthtimeMs, brokenLstat.birthtimeMs])
+    }
 }

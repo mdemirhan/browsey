@@ -134,6 +134,20 @@ public struct DirectorySnapshot: Sendable, Hashable, Codable {
     /// The folder's modification time, taken before its entries were read (`FolderModifiedTime`): a change made since
     /// shows as another time, however long the listing was kept. Nil when it couldn't be read.
     public var modifiedTime: Double? = nil
+    /// The time zone identifier used to convert `DirectoryEntry.dateTakenMs` when this snapshot read Date Taken; nil
+    /// when Date Taken was not read for this snapshot.
+    public var dateTakenTimeZoneID: String? = nil
+
+    public init(
+        path: String, parentPath: String?, entries: [DirectoryEntry], modifiedTime: Double? = nil,
+        dateTakenTimeZoneID: String? = nil
+    ) {
+        self.path = path
+        self.parentPath = parentPath
+        self.entries = entries
+        self.modifiedTime = modifiedTime
+        self.dateTakenTimeZoneID = dateTakenTimeZoneID
+    }
 }
 
 /// A folder's modification time as its watch compares it: milliseconds, with those of the folders listed along with

@@ -312,6 +312,7 @@ enum ExplorerListing {
         // The photos' dates read ahead, several at once, in visible order so the loop below uses them directly
         // without a second stat or cache lookup.
         let takenDates: [Int64?]
+        let takenTimeZoneID: String?
         if readsDateTaken {
             var visiblePaths: [String] = []
             visiblePaths.reserveCapacity(recordCount)
@@ -320,8 +321,11 @@ enum ExplorerListing {
                     visiblePaths.append(join(folder.path, record.name))
                 }
             }
-            takenDates = DatesTaken.readMilliseconds(visiblePaths)
+            let zone = TimeZone.current
+            takenTimeZoneID = zone.identifier
+            takenDates = DatesTaken.readMilliseconds(visiblePaths, timeZone: zone)
         } else {
+            takenTimeZoneID = nil
             takenDates = []
         }
         var types = PackageTypes()
@@ -470,7 +474,8 @@ enum ExplorerListing {
         return DirectorySnapshot(
             path: directoryPath, parentPath: DiskPath(directoryPath) == DiskPath(parent) ? nil : parent,
             entries: sorted,
-            modifiedTime: modifiedTime)
+            modifiedTime: modifiedTime,
+            dateTakenTimeZoneID: takenTimeZoneID)
     }
 
     /// The size a listing gives an item: a file's, a link to a folder's own (see readEntrySize); nil for a folder,

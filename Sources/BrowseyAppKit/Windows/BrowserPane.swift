@@ -804,7 +804,8 @@ final class BrowserPane {
             defer { isTakingInOutsideChange = false }
             content.show(
                 folder: path, entries: snapshot.entries, sidecars: sidecars(of: snapshot.entries), selecting: nil,
-                keepingScroll: true, changedPaths: changedPaths)
+                keepingScroll: true, changedPaths: changedPaths,
+                dateTakenTimeZoneID: snapshot.dateTakenTimeZoneID)
             writeEndShown(in: path)
             tab.paneChanged(.folder, in: self)
         case .failure(let error):
@@ -1017,7 +1018,7 @@ final class BrowserPane {
 
     /// What the folder just shown takes from the view the pane was started with, besides what `content.show` restored.
     private func showCarried(_ carried: TabViewState, folderWasRead: Bool) {
-        content.setPaneFilters(carried.paneFilters ?? PaneFilters())
+        content.setPaneFilters(carried.paneFilters ?? PaneFilters(), keepingHiddenSelection: true)
         content.setFilter(carried.listFilterQuery, mode: carried.listFilterMode)
         // Something selected outside the filter shows the whole list again.
         if let lead = content.selection.leadPath.map(DiskPath.init), !content.filter.isEmpty,
@@ -1321,13 +1322,14 @@ final class BrowserPane {
         let window = tab.window
         let sidebarKeyboard = drivesSidebar && sidebar.isFocused && !isFirstFolder ? window?.firstResponder : nil
         switch read {
-        case .success:
+        case .success(let snapshot):
             // The rows of a folder read again keep the details they have, and not only when it is read in place:
             // nothing is said to have changed (hidden files shown, a new sort).
             content.show(
                 folder: shownPath, entries: entries, sidecars: sidecars(of: entries),
                 selecting: keepingSelection ? nil : [],
-                keepingScroll: keepingSelection, changedPaths: [], restoring: memory)
+                keepingScroll: keepingSelection, changedPaths: [], restoring: memory,
+                dateTakenTimeZoneID: snapshot.dateTakenTimeZoneID)
             // Before the window draws, so the folder underneath does not flash by. The folder is what they lie over: the
             // tree and the path bar show it.
             if bringsResultsBack { searchStore?.session.showCachedResults() }

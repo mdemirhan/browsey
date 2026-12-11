@@ -181,8 +181,11 @@ extension ExplorerWindowlessTests {
             tab.content.show(
                 folder: tab.folderPath, entries: snapshot, selecting: nil, keepingScroll: true, changedPaths: [])
             tab.perform(.toggleFilterBar)
-            let yesterday = try #require(tab.content.filterMenuRows(.date).first { $0.value.title == "Yesterday" })
-            tab.content.toggleFilterValue(yesterday.value.id, in: .date)
+            // Dynamic day buckets show concrete dates ("Yesterday · Jun 10") while legacy saved "date:yesterday" rolls
+            // forward across midnight when the exact same snapshot is delivered again.
+            let dayRows = tab.content.filterMenuRows(.date)
+            #expect(dayRows.contains { $0.value.title.hasPrefix("Yesterday") })
+            tab.content.toggleFilterValue(DateFilterPeriod.legacy("yesterday").id, in: .date)
             #expect(tab.content.entryKeys == [DiskPath(snapshot[0].path)])
             #expect(list.keys == tab.content.entryKeys)
 

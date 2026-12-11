@@ -204,7 +204,8 @@ extension ExplorerWindowlessTests {
             #expect(rows(tab, .category) == ["Folders": 1, "Pictures": 2, "Text": 1])
             #expect(tab.content.filterMenuRows(.fileExtension).map(\.value.title) == ["md", "png"])
             // The folder is counted as every item is.
-            #expect(rows(tab, .date) == ["Today": 4])
+            let dateRows = tab.content.filterMenuRows(.date)
+            #expect(dateRows.count == 1 && dateRows[0].value.title.hasPrefix("Today · ") && dateRows[0].count == 4)
 
             // A name typed changes the counts, not which values are listed.
             type("scr", tab.content)
