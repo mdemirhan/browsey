@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sidebar and folder tree · Browsey Help</title>
+  <meta name="description" content="Favorites and your disks, a folder tree you expand in place, and four options that keep it short: fold the folders you've left, shorten long folders, pin the parent folders and keep a button back to your folder.">
+  <meta name="color-scheme" content="light dark">
+  <link rel="canonical" href="https://browsey.app/sidebar.html">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Sidebar and folder tree · Browsey Help">
+  <meta property="og:description" content="Favorites and your disks, a folder tree you expand in place, and four options that keep it short: fold the folders you've left, shorten long folders, pin the parent folders and keep a button back to your folder.">
+  <meta property="og:url" content="https://browsey.app/sidebar.html">
+  <meta property="og:image" content="https://browsey.app/img/two-panes.webp">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css?v=0f8f9ea1b9">
+  <script src="site.js?v=0f8f9ea1b9" defer></script>
+</head>
+<body class="layout-guide">
+  <a class="skip" href="#content">Skip to content</a>
+  <header class="site-header">
+    <div class="header-inner">
+      <a class="brand" href="./"><img src="icon.svg" alt="" width="28" height="28"><span>Browsey</span></a>
+      <button class="menu-button" type="button" aria-expanded="false" aria-controls="site-nav" aria-label="Menu">
+        <svg viewBox="0 0 20 20" width="20" height="20" aria-hidden="true"><path d="M3 6h14M3 10h14M3 14h14" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+      </button>
+      <nav class="site-nav" id="site-nav" aria-label="Site">
+        <a href="./#guides" aria-current="page">Guides</a><a href="features.html">All Features</a><a href="whats-new.html">What's New</a>
+        <form class="search" role="search" hidden>
+          <input type="search" placeholder="Search the guide" aria-label="Search the guide" autocomplete="off" spellcheck="false" aria-controls="search-results" aria-expanded="false">
+          <div class="search-results" id="search-results" role="listbox" hidden></div>
+        </form>
+        <a class="download" href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="content">
+    <div class="page-head">
+      <h1>Sidebar and folder tree</h1>
+      <p class="lead">Favorites and your disks, a folder tree you expand in place, and four options that keep it short: fold the folders you've left, shorten long folders, pin the parent folders and keep a button back to your folder.</p>
+    </div>
+    <div class="page-body">
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li class="current"><a href="sidebar.html" aria-current="page">Sidebar & Tree</a><ul class="toc"><li><a href="#favorites-and-locations">Favorites and Locations</a></li><li><a href="#the-folder-tree">The folder tree</a></li><li><a href="#filter-the-tree">Filter the tree</a></li><li><a href="#keep-it-tidy">Keep the tree tidy</a></li></ul></li><li><a href="copy-and-move.html">Copying & Moving</a></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
+      <article class="prose">
+        <h2 id="favorites-and-locations">Favorites and Locations</h2>
+<p>The left pane starts with your Favorites, then Locations: Home, your disks, disk images and servers, and the Trash.</p>
+<ul>
+  <li><strong>Add a folder to Favorites</strong> with <kbd>⌃⌘T</kbd> (File ▸ Add to Favorites).</li>
+  <li><strong>Reorder Favorites</strong> by dragging them.</li>
+  <li><strong>Give a favorite its own icon:</strong> right-click it, choose Change Icon…, and search the system's symbols by name.</li>
+  <li><strong>Eject</strong> a disk, disk image or server with the Eject button beside it.</li>
+  <li><strong>Favorites in Their Own Section</strong> (View ▸ Folder Tree) puts Favorites and Locations in a section of their own above the tree. It's off at first, and they are listed at the top of the tree.</li>
+</ul>
+
+<h2 id="the-folder-tree">The folder tree</h2>
+<p>The tree shows the folders inside each other, so you can look into a folder without leaving the one you're in.</p>
+<ul>
+  <li><strong>A click on a folder</strong> opens it in the pane. A double-click also expands or collapses it in the tree. Turn on View ▸ Folder Tree ▸ Expand Folders with a Single Click to have one click do both.</li>
+  <li><strong>With the keyboard:</strong> <kbd>Tab</kbd> moves the keyboard between the tree and the panes. <kbd>↑</kbd> and <kbd>↓</kbd> go to the folder above or below and open it, <kbd>→</kbd> expands a folder and <kbd>←</kbd> collapses it.</li>
+  <li><strong>Start the tree at a folder.</strong> Select a folder and choose Go ▸ Use as Tree Root: the tree then shows only that folder and what's inside it. A click on Home or a disk in Locations starts the tree there too, and <kbd>⇧⌘H</kbd> (Go ▸ Home) starts it at your home folder again. The bar above the tree names the folder it starts at.</li>
+  <li><strong>Hide the tree</strong> with <kbd>⌃⌘S</kbd> (View ▸ Hide Folder Tree), and show it again the same way.</li>
+</ul>
+
+<h2 id="filter-the-tree">Filter the tree</h2>
+<p>Click in the tree and type part of a folder's name. The tree shows only the folders whose names match, each with the folders above it, and the path to the folder you're in. The best match is selected; nothing opens until you press <kbd>Space</kbd>, <kbd>Return</kbd> or <kbd>→</kbd>. <kbd>Esc</kbd> ends the filter. The bar above the tree sets how letters match: <a href="finding-files.html#fuzzy-or-contains">Fuzzy or Contains</a>.</p>
+
+<h2 id="keep-it-tidy">Keep the tree tidy</h2>
+<p>As you go from folder to folder, the folders you opened stay expanded and the tree grows long. Four options keep it short. Fold Folders You’ve Left and Shorten Long Folders are on at first, and the other two are off. Turn each on or off in View ▸ Folder Tree, or in the options bar at the bottom of the tree.</p>
+<table>
+  <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Fold Folders You’ve Left</strong></td><td>A folder you haven't used while you opened two other folders folds into a single row. The row shows where you were inside it, and a click takes you back there.</td></tr>
+    <tr><td><strong>Shorten Long Folders</strong></td><td>A folder with more than 9 subfolders shows only the two on each side of the way to the folder you're in. The rest are behind a row above and a row below, such as “3 more”: click one to show them.</td></tr>
+    <tr><td><strong>Pin Parent Folders While Scrolling</strong></td><td>As you scroll, the folders that hold the rows at the top stay pinned at the top, so you always see where you are.</td></tr>
+    <tr><td><strong>Button Back to Your Folder</strong></td><td>When the folder you're in scrolls out of sight, a button appears that scrolls back to it.</td></tr>
+  </tbody>
+</table>
+<p>Here, the same three folders were opened one after the other, with Fold Folders You’ve Left off and on:</p>
+<figure class="beforeafter" style="--position: 50%"><div class="beforeafter-frame"><div class="beforeafter-before"><img src="img/tree-plain.webp" alt="The folder tree with app, design and photos all still expanded after opening them" width="1000" height="663" loading="lazy" decoding="async"></div><div class="beforeafter-after"><img src="img/tree-folded.webp" alt="The folder tree with the folders left behind folded into single rows" width="1000" height="663" loading="lazy" decoding="async"></div><span class="beforeafter-label left">Off</span><span class="beforeafter-label right">Folded</span><div class="beforeafter-divider" aria-hidden="true"><span></span></div><input type="range" min="0" max="100" value="50" aria-label="Folding folders you left: drag to compare Off and Folded"></div></figure>
+<p>And a folder of twelve monthly folders, with Shorten Long Folders off and on:</p>
+<figure class="beforeafter" style="--position: 50%"><div class="beforeafter-frame"><div class="beforeafter-before"><img src="img/tree-long.webp" alt="The folder tree listing all twelve monthly folders inside Archive" width="1000" height="874" loading="lazy" decoding="async"></div><div class="beforeafter-after"><img src="img/tree-shortened.webp" alt="The folder tree listing only the two monthly folders on each side of the one open, the rest behind rows reading 3 more and 4 more" width="1000" height="874" loading="lazy" decoding="async"></div><span class="beforeafter-label left">Off</span><span class="beforeafter-label right">Shortened</span><div class="beforeafter-divider" aria-hidden="true"><span></span></div><input type="range" min="0" max="100" value="50" aria-label="Shortening a long folder: drag to compare Off and Shortened"></div></figure>
+<p>The folders above the one you're in never fold, and the folder you're in lists all its subfolders. Nothing folds or moves while your pointer or keyboard is in the tree, so rows never jump under the cursor: the tree tidies once you leave it.</p>
+
+        <a class="next-page" href="copy-and-move.html"><span>Next</span>Copying & Moving →</a>
+      </article>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <p><img src="icon.svg" alt="" width="20" height="20"> Browsey is a fast, native file browser and professional photo viewer for macOS 26 and Apple silicon. Free and open source under the MIT License.</p>
+      <ul>
+        <li><a href="https://github.com/mdemirhan/browsey/releases/latest/download/Browsey-arm64.dmg">Download</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey">Source on GitHub</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/issues">Report an issue</a></li>
+        <li><a href="https://github.com/mdemirhan/browsey/blob/main/docs/privacy.md">Privacy</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <dialog class="lightbox" aria-label="Screenshot">
+    <form method="dialog"><button class="lightbox-close" aria-label="Close">×</button></form>
+    <img alt="">
+    <p class="lightbox-caption"></p>
+  </dialog>
+</body>
+</html>

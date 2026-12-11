@@ -41,7 +41,7 @@
       <p class="lead">Copy between two panes with one key, cut and paste files for real, gather files from many folders into one paste, and undo any of it.</p>
     </div>
     <div class="page-body">
-      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li class="current"><a href="copy-and-move.html" aria-current="page">Copying & Moving</a><ul class="toc"><li><a href="#between-two-panes">Between two panes</a></li><li><a href="#cut-copy-and-paste">Cut, copy and paste</a></li><li><a href="#gather">Gather files from many folders</a></li><li><a href="#with-other-apps">With Finder and other apps</a></li><li><a href="#when-names-collide">When names collide</a></li><li><a href="#undo-and-what-keeps-your-files-safe">Undo, and what keeps your files safe</a></li><li><a href="#everyday-file-commands">Everyday file commands</a></li></ul></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
+      <nav class="sidebar" aria-label="Guides"><button class="sidebar-toggle" type="button" aria-expanded="false">All guides</button><ul class="guide-list"><li><a href="getting-started.html">Getting Started</a></li><li><a href="finding-files.html">Finding Files</a></li><li><a href="sidebar.html">Sidebar & Tree</a></li><li class="current"><a href="copy-and-move.html" aria-current="page">Copying & Moving</a><ul class="toc"><li><a href="#between-two-panes">Between two panes</a></li><li><a href="#cut-copy-and-paste">Cut, copy and paste</a></li><li><a href="#gather">Gather files from many folders</a></li><li><a href="#with-other-apps">With Finder and other apps</a></li><li><a href="#when-names-collide">When names collide</a></li><li><a href="#undo-and-what-keeps-your-files-safe">Undo, and what keeps your files safe</a></li><li><a href="#everyday-file-commands">Everyday file commands</a></li></ul></li><li><a href="tabs.html">Tabs & Panes</a></li><li><a href="views.html">Views</a></li><li><a href="photos.html">Photos</a></li><li><a href="culling.html">Culling a Shoot</a></li><li><a href="reading.html">Reading Files</a></li><li><a href="renaming.html">Rename & Convert</a></li><li><a href="sizes.html">Sizes & Info</a></li><li><a href="keys.html">Keys & Settings</a></li><li><a href="features.html">All Features</a></li><li><a href="whats-new.html">What's New</a></li></ul></nav>
       <article class="prose">
         <h2 id="between-two-panes">Between two panes</h2>
 <p>The quickest way to copy or move files is to have both folders on screen. Press <kbd>⌘\</kbd> to split the tab, open the destination in one pane and the files in the other, then:</p>
@@ -59,7 +59,7 @@
 <figure class="clip" id="clip-1" aria-label="Copying three photos to the other pane"><div class="clip-frames"><div class="clip-frame current" data-caption="The photos on the left, the Portfolio folder on the right."><img src="img/clip-copy-1.webp" alt="Two panes: the photos folder in List view on the left, the Portfolio folder in Preview Rows on the right" width="1000" height="629" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="Select the photos to copy."><img src="img/clip-copy-2.webp" alt="Three photos selected in the left pane" width="1000" height="629" loading="lazy" decoding="async"></div><div class="clip-frame" data-caption="⌃⌥C (or F5) copies them into the other pane's folder."><img src="img/clip-copy-3.webp" alt="The three photos now also in the Portfolio folder on the right" width="1000" height="629" loading="lazy" decoding="async"></div></div><div class="clip-controls"><button type="button" class="clip-play" aria-label="Play">▶</button><div class="clip-dots"><button type="button" class="clip-dot" aria-label="Step 1 of 3" aria-current="step"></button><button type="button" class="clip-dot" aria-label="Step 2 of 3"></button><button type="button" class="clip-dot" aria-label="Step 3 of 3"></button></div></div><figcaption class="clip-caption" aria-live="polite">The photos on the left, the Portfolio folder on the right.</figcaption></figure>
 
 <h2 id="cut-copy-and-paste">Cut, copy and paste</h2>
-<p><kbd>⌘C</kbd> copies, <kbd>⌘X</kbd> cuts and <kbd>⌘V</kbd> pastes, as you'd expect for text. Cut items are marked with scissors until you paste them, and the Clipboard button in the toolbar lists what's waiting.</p>
+<p><kbd>⌘C</kbd> copies files and <kbd>⌘X</kbd> cuts them. <kbd>⌘V</kbd> pastes them: copied files are copied, cut files are moved. Cut items are marked with scissors until you paste them, and the Clipboard button in the toolbar lists what's waiting.</p>
 <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/cut-paste.webp" alt="Four JavaScript files cut with Command-X, marked with scissors, and the toolbar's clipboard popover listing them" width="1000" height="663" loading="lazy" decoding="async"></button><figcaption>Cut files stay marked, and the Clipboard button lists them.</figcaption></figure>
 
 <aside class="note"><p><strong>Works with the Mac's clipboard.</strong> Files you copy or cut in Browsey paste in Finder and other apps, and files copied there paste here. Browsey also knows what was cut and lets you gather files from many folders, which the Mac's clipboard can't. <a href="#with-other-apps">More on Finder and other apps</a></p></aside>
@@ -67,7 +67,7 @@
 <h2 id="gather">Gather files from many folders</h2>
 <p>Collect files from all over the disk, then paste them in one go:</p>
 <ol class="steps">
-  <li><strong>Start the batch</strong> Select files in the first folder and press <kbd>⌘C</kbd> to copy or <kbd>⌘X</kbd> to cut, as usual.</li>
+  <li><strong>Start the batch</strong> Select files in the first folder and press <kbd>⌘C</kbd> to copy or <kbd>⌘X</kbd> to cut.</li>
   <li><strong>Add more</strong> In the next folder, press <kbd>⌃⌘C</kbd> (<em>Add to Copied Items</em>) or <kbd>⌃⌘X</kbd> (<em>Add to Cut Items</em>), in as many folders as you like.</li>
   <li><strong>Paste once</strong> Go to the destination and press <kbd>⌘V</kbd>. Everything arrives in one step that a single <kbd>⌘Z</kbd> undoes.</li>
 </ol>
@@ -87,13 +87,13 @@
 </table>
 
 <h3 id="copying-out">Copying out of Browsey</h3>
-<p><kbd>⌘C</kbd>, <kbd>⌘X</kbd> and the Adds put your files on the Mac's clipboard too: the whole batch, when you gathered it from several folders. Pasted into a text field, they give their names.</p>
-<p>Finder has no cut for files, so files you cut here are copied when you press <kbd>⌘V</kbd> in Finder. Press <kbd>⌥⌘V</kbd> there to move them, as Finder users do; they then leave Browsey's clipboard.</p>
-<p>When you take an item off the list, rename a file that's on it, paste or clear, other apps see the change as well, so Finder never pastes files that have moved. Browsey does this only while nothing else has been copied: it never writes over something you copied since.</p>
+<p><kbd>⌘C</kbd>, <kbd>⌘X</kbd>, Add to Copied Items and Add to Cut Items also put your files on the Mac's clipboard, including all of them when you gathered them from several folders. Pasted into a text field, they paste as their names.</p>
+<p>Finder has no cut for files, so files you cut here are copied when you press <kbd>⌘V</kbd> in Finder. To move them, press <kbd>⌥⌘V</kbd> in Finder. Browsey then takes them off its clipboard.</p>
+<p>When you take an item off the Clipboard list, rename a file on it, paste, or clear the clipboard, Browsey updates the Mac's clipboard too, so Finder never pastes files that have since moved. It does this only if nothing else has been copied since, so it never replaces something you copied later.</p>
 
 <h3 id="copying-in">Copying into Browsey</h3>
-<p>Files copied in Finder, or any other app, take the place of what's on Browsey's clipboard, as a <kbd>⌘C</kbd> here would. They come in as copies: <kbd>⌘V</kbd> copies them and <kbd>⌥⌘V</kbd> (<em>Move Items Here</em>) moves them, as in Finder. The Adds work on top of them, so you can copy a file in Finder and add more from Browsey with <kbd>⌃⌘C</kbd>.</p>
-<p>Browsey catches up when you switch to it, open a menu or the Clipboard button, or paste, so nothing changes behind your back while you work in another app. Files still on the clipboard after Browsey is quit and opened again come back as copies, never as a cut.</p>
+<p>Files copied in Finder, or any other app, replace what's on Browsey's clipboard. They come in as copies: <kbd>⌘V</kbd> copies them and <kbd>⌥⌘V</kbd> (<em>Move Items Here</em>) moves them. Add to Copied Items and Add to Cut Items add to them, so you can copy a file in Finder and add more in Browsey with <kbd>⌃⌘C</kbd>.</p>
+<p>Browsey reads the Mac's clipboard when you switch to it, open a menu or the Clipboard button, or paste, so its clipboard doesn't change while you work in another app. Files still on the clipboard after Browsey is quit and opened again come back as copies, never as a cut.</p>
 
 <h3 id="text-in-between">Text and pictures in between</h3>
 <p>Copying text or a picture, here or anywhere else, never takes your files off Browsey's clipboard: <kbd>⌘V</kbd> in Browsey still pastes them. Other apps paste what you copied last, so the Clipboard button's list says <em>Pastes in Browsey only</em>. Choose <strong>Copy Again for Other Apps</strong> in the list to hand your files back to them.</p>
@@ -101,7 +101,7 @@
 <p>To save the text or picture as a file instead, use <strong>Paste as File</strong> (<kbd>⇧⌘V</kbd>). With no files on the clipboard, <kbd>⌘V</kbd> reminds you of it.</p>
 
 <h3 id="put-back">Put Back</h3>
-<p>A batch you gathered with the Adds is never lost to a new copy, in Browsey or another app. A red dot on the Clipboard button says it can come back; open the list and choose <strong>Put Back</strong>, marked with the same dot. The dot goes once the batch is back, and at your next Copy or Cut, Clear Clipboard, or a quit.</p>
+<p>A batch you gathered with Add to Copied Items or Add to Cut Items is never lost to a new copy, in Browsey or another app. A red dot on the Clipboard button says it can come back; open the list and choose <strong>Put Back</strong>, marked with the same dot. The dot goes away when you put the batch back, copy or cut again, clear the clipboard, or quit Browsey.</p>
 <figure class="shot"><button class="zoom" type="button" aria-label="Show larger"><img src="img/clip-put-back.webp" alt="The toolbar's Clipboard button with a red dot, and its list showing two files copied in Finder and the row Put Back the 4 Items You Gathered with the same red dot" width="1000" height="663" loading="lazy" decoding="async"></button><figcaption>Files copied in Finder replaced four gathered photos: the dot shows they can be put back.</figcaption></figure>
 
 <h3 id="more-ways-across">More ways across</h3>
@@ -125,7 +125,7 @@
     <tr><td><strong>Keep Both</strong></td><td>The new item is pasted under a different name.</td></tr>
     <tr><td><strong>Merge</strong></td><td>For folders: what's in the new folder joins what's in the old one.</td></tr>
     <tr><td><strong>Add Missing</strong></td><td>Copies only what the destination doesn't have yet.</td></tr>
-    <tr><td><strong>Replace Older</strong></td><td>Merges folders and replaces only files newer than the ones there. Ideal for updating a backup.</td></tr>
+    <tr><td><strong>Replace Older</strong></td><td>Merges folders, and replaces a file only when the one you're pasting is newer. Ideal for updating a backup.</td></tr>
     <tr><td><strong>Replace</strong></td><td>The new item takes the old one's place, and the old one goes to the Trash.</td></tr>
   </tbody>
 </table>
