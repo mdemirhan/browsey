@@ -240,6 +240,25 @@ extension ClipboardRules {
         }
         let absorbed = Set(report.absorbed.map(ExactKey.init))
         picks.removeAll { absorbed.contains(ExactKey($0.path)) }
+        // A child whose planned absorption fell through (its parent was left off or replaced) was skipped during clash
+        // checks: if a newly added unmarked item now holds its name, mark the surviving child to rename on paste so
+        // this Add never introduces two unmarked items of one name while leaving pre-existing clipboard state alone.
+        if insideAdded.count != absorbed.count && !addedKeys.isEmpty {
+            let unabsorbed = insideAdded.subtracting(absorbed)
+            var claimed = Set<NameKeys.Exact>()
+            for pick in picks where !pick.renamedIfShared && addedKeys.contains(ExactKey(pick.path)) {
+                claimed.insert(sharedNameKey(pick.path))
+            }
+            if !claimed.isEmpty {
+                for index in picks.indices
+                where !picks[index].renamedIfShared
+                    && unabsorbed.contains(ExactKey(picks[index].path))
+                    && claimed.contains(sharedNameKey(picks[index].path))
+                {
+                    picks[index].renamedIfShared = true
+                }
+            }
+        }
         // An item that came off (replaced by another of its name, or absorbed into a folder) neither switched nor
         // stayed on the clipboard.
         if !report.switched.isEmpty || !report.alreadyThere.isEmpty {

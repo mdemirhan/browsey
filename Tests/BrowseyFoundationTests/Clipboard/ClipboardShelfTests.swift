@@ -262,16 +262,64 @@ struct ClipboardShelfTests {
     }
 
     /// An item inside a folder being added keeps its place if that folder is replaced by another in the same Add, even
-    /// when its own leaf name matches the clashing folder's name.
+    /// when its own leaf name matches the clashing folder's name; the incoming winner keeps the name and the surviving
+    /// child is marked to rename on paste.
     @Test func useThisOneLeavesAnAbsorbedChildOfTheSameNameWhenItsFolderIsReplaced() {
         let copied = ClipboardRules.set(.copy, ["/a/Photos/Photos"], capturedAt: Self.t1)
         let (next, report) = ClipboardRules.applyAdd(
             ClipboardRules.planAdd(copied, .copy, ["/a/Photos", "/b/Photos"]), to: copied, answer: .useThisOne,
             stamp: Self.t2)
         #expect(next.sourcePaths == ["/a/Photos/Photos", "/b/Photos"])
+        #expect(next.renamedIfSharedPaths == ["/a/Photos/Photos"])
+        #expect(ClipboardRules.isPastedUnderAnotherName(next, "/a/Photos/Photos"))
+        #expect(!ClipboardRules.isPastedUnderAnotherName(next, "/b/Photos"))
         #expect(report.added == ["/b/Photos"])
         #expect(report.replacedOnClipboard.isEmpty)
         #expect(report.absorbed.isEmpty)
+    }
+
+    /// When Don't Add leaves a folder off, a child inside it that stayed on the clipboard is marked to rename on paste
+    /// if another item added in the same Add now claims its name, while an unabsorbed child that is still the sole
+    /// unmarked owner of its name keeps it.
+    @Test func anUnabsorbedChildMarksToRenameOnlyWhenAnotherUnmarkedItemClaimsItsName() {
+        let copied = ClipboardRules.set(.copy, ["/x/Photos", "/a/Photos/note.txt"], capturedAt: Self.t1)
+        let (next, report) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(copied, .copy, ["/a/Photos", "/y/note.txt"]), to: copied, answer: .dontAdd,
+            stamp: Self.t2)
+        #expect(next.sourcePaths == ["/x/Photos", "/a/Photos/note.txt", "/y/note.txt"])
+        #expect(next.renamedIfSharedPaths == ["/a/Photos/note.txt"])
+        #expect(ClipboardRules.isPastedUnderAnotherName(next, "/a/Photos/note.txt"))
+        #expect(!ClipboardRules.isPastedUnderAnotherName(next, "/y/note.txt"))
+        #expect(report.leftOff == ["/a/Photos"])
+        #expect(report.added == ["/y/note.txt"])
+        #expect(report.absorbed.isEmpty)
+
+        // When the unabsorbed child is already the sole unmarked owner beside an earlier Keep Both item, ownership
+        // stays as it was.
+        let withDuplicate = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(copied, .copy, ["/z/note.txt"]), to: copied, answer: .keepBoth, stamp: Self.t2
+        ).clipboard
+        let (kept, _) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(withDuplicate, .copy, ["/a/Photos"]), to: withDuplicate, answer: .dontAdd,
+            stamp: Self.t3)
+        #expect(kept.renamedIfSharedPaths == ["/z/note.txt"])
+        #expect(!ClipboardRules.isPastedUnderAnotherName(kept, "/a/Photos/note.txt"))
+
+        // A declined Add leaves pre-existing unmarked duplicates on the clipboard untouched.
+        let preexisting = ClipboardRules.set(.copy, ["/a/Photos/Photos", "/b/Photos"], capturedAt: Self.t1)
+        let (declined, declinedReport) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(preexisting, .copy, ["/a/Photos"]), to: preexisting, answer: .dontAdd,
+            stamp: Self.t2)
+        #expect(declined == preexisting)
+        #expect(declinedReport.leftOff == ["/a/Photos"])
+        #expect(declinedReport.added.isEmpty)
+
+        // Adding another unrelated item alongside the declined folder also leaves pre-existing clashes untouched.
+        let (withOther, _) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(preexisting, .copy, ["/a/Photos", "/c/other.txt"]), to: preexisting,
+            answer: .dontAdd, stamp: Self.t2)
+        #expect(withOther.sourcePaths == ["/a/Photos/Photos", "/b/Photos", "/c/other.txt"])
+        #expect(withOther.renamedIfSharedPaths.isEmpty)
     }
 
     @Test func dontAddLeavesOffOnlyTheItemsWhoseNamesClash() {
