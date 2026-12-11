@@ -690,14 +690,16 @@ public final class FolderSizeJobs {
     }
 
     /// The sizes known of `paths`, answered from what is stored: nothing is measured, and no job is made, so
-    /// asking about every folder on screen costs one lookup each.
+    /// asking about every folder on screen costs one lookup each (and consecutive siblings reuse their parent).
     public func probeMany(_ paths: [String]) -> [FolderSizeProbe] {
-        paths.compactMap { path in
-            guard let stats = cache.get(path) else { return nil }
-            return FolderSizeProbe(
-                path: path, sizeBytes: stats.sizeBytes, diskBytes: stats.diskBytes, fileCount: stats.fileCount,
-                folderCount: stats.folderCount, partial: stats.partial)
+        var probes: [FolderSizeProbe] = []
+        cache.forEachPresent(in: paths) { path, stats in
+            probes.append(
+                FolderSizeProbe(
+                    path: path, sizeBytes: stats.sizeBytes, diskBytes: stats.diskBytes, fileCount: stats.fileCount,
+                    folderCount: stats.folderCount, partial: stats.partial))
         }
+        return probes
     }
 
     public func getStatus(jobId: String) -> FolderSizeJob {
