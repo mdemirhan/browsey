@@ -9,7 +9,7 @@
     {
       "step": "window",
       "width": 1000,
-      "height": 900
+      "height": 625
     },
     {
       "step": "prefs",
@@ -23,7 +23,9 @@
         "folderTree": {
           "foldsLeftFolders": false,
           "shortensLongFolders": false
-        }
+        },
+        "favoritesExpanded": false,
+        "locationsExpanded": false
       }
     },
     {
