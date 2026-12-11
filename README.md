@@ -29,7 +29,7 @@
 ## Why switch to Browsey
 
 - **Search that always finds it.** Results appear as you type, from the folder you're in or the whole disk, with nothing to wait for and nothing quietly left out. Narrow by kind, size, date or tag in the same box. [Finding files →](https://browsey.app/finding-files.html#search)
-- **Cut and paste that really moves files.** <kbd>⌘X</kbd> and <kbd>⌘V</kbd> move files as they do text, and you can gather files from several folders and paste them all at once. Anything you do, <kbd>⌘Z</kbd> takes back. [Copying and moving →](https://browsey.app/copy-and-move.html)
+- **Cut and paste that really moves files.** Cut files with <kbd>⌘X</kbd> and paste them with <kbd>⌘V</kbd> to move them. You can gather files from several folders and paste them all at once. Anything you do, <kbd>⌘Z</kbd> takes back. [Copying and moving →](https://browsey.app/copy-and-move.html)
 - **Two folders at once, without losing your place.** Split any tab into two panes and copy across with one key, while a real folder tree keeps you oriented in deep projects. [Tabs, panes and windows →](https://browsey.app/tabs.html)
 - **Every folder the way you like it.** Your photos as large previews sorted by the date taken, your downloads grouped by date added, your code in a list, remembered for each folder and the folders inside it, with nothing written into your folders. [Views and photos →](https://browsey.app/views.html#a-view-for-each-folder)
 - **Cull a shoot right where it is.** Flip through RAW files at full speed, check focus and exposure with one key, compare shots side by side and tag your picks, with no catalog to import into first. [Viewing and culling photos →](https://browsey.app/photos.html)
@@ -108,10 +108,10 @@
 
 ## Coming from Finder?
 
-Finder's keys, Quick Look, tabs, Finder tags, drag and drop and the sidebar all work the way you expect. Three differences are worth knowing on day one:
+Finder's keys, Quick Look, tabs, Finder tags, drag and drop and the sidebar all work as in Finder. Three differences are worth knowing on day one:
 
 - <kbd>Space</kbd> opens the file in Browsey's own viewer, right in the pane. Quick Look is on <kbd>⌘Y</kbd>, and you can give it <kbd>Space</kbd> in Settings if you prefer.
-- <kbd>⌘X</kbd> really cuts, and you can gather files from several folders before you paste. Files you copy in Browsey paste in Finder and other apps, and files copied there paste here.
+- <kbd>⌘X</kbd> cuts files and <kbd>⌘V</kbd> moves them, and you can gather files from several folders before you paste. Files you copy in Browsey paste in Finder and other apps, and files copied there paste here.
 - Typing in a folder filters it to the names with those letters, rather than jumping to one. <kbd>Esc</kbd> shows everything again.
 
 [More on what's the same and what's different →](https://browsey.app/getting-started.html#coming-from-finder)

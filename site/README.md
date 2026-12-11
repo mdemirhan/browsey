@@ -70,3 +70,12 @@ A `.app` address opens only over HTTPS, so the site is reached once GitHub has i
 
 The pages are for the people who use the app, as the release notes are: what they can do and how, in plain words, with the keys.
 Each fact is checked against the app or `docs/features.md`; where a page and the app differ, the app is right and the page is changed.
+
+Clear and precise over short or clever (the owner, 2026-12-11). This holds for the pages, `docs/features.md` (the All Features page) and the README alike:
+
+- **Say what happens, not what it is like.** No comparison that adds nothing: not "as for text", "as you'd expect", "as usual", "as in a list", "as in every view", "like Photos". Comparing with Finder is kept only where it tells a Finder user something that differs, as in the "Coming from Finder" tables.
+- **Name the thing.** Each "it" and "its" has one clear referent; a command is called by its name in the menus (Add to Copied Items, not "the Adds"), and no shorthand of our own ("the lead", "a place", "the select" without saying what it is, "Selecting is looking").
+- **Name the key and the result.** "Cut files with ⌘X, then paste them with ⌘V to move them", not "⌘X cuts and ⌘V moves".
+- **One thing per sentence.** No chains of clauses joined by semicolons or dashes, and no clauses turned around ("folded, each picture found takes its sidecars").
+- **No words from the code.** Not Vision, stack, mode or unassigned; say what the person sees.
+- **Defaults as they are.** Where a setting changes the behavior, say what happens out of the box and name the setting by its label in Settings.

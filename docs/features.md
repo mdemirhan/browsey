@@ -23,17 +23,17 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **A real folder tree** beside the file list: expand any folder's disclosure triangle to look inside without leaving where you are, or root the tree to a single folder while you work inside it.
   `⇧⌘H` returns to Home.
-- **Type to filter the tree**, as in the file list: the folders whose names match, Fuzzy or Contains (each tab keeps its choice), each with the folders above it, and the way to the folder you're in.
-  It looks behind "N more" too, but never inside folded rows; nothing opens until you press Space, Return or `→`, and `Esc` ends it where you are.
+- **Type to filter the tree**: it shows the folders whose names match (Fuzzy or Contains; each tab keeps its choice), each with the folders above it, and the path to the folder you're in.
+  It also searches the folders behind "N more", but not inside folded rows. Nothing opens until you press Space, Return or `→`, and `Esc` ends the filter and leaves you in the folder on screen.
 - **Folder tree options**, toggled independently from the bar at the tree's foot, View ▸ Folder Tree, or the toolbar:
-  - Fold branches you have left into a single row with a shortcut back to where you were.
+  - Fold branches you have left into a single row with a link back to where you were.
   - Shorten folders with many subfolders to the ones near your current path.
   - Keep parent folders pinned at the top as you scroll.
   - Show a pointer back to the current folder when it scrolls out of sight.
   - Expand a folder with a single click.
   - Show Favorites and Locations in their own section above the tree, or at its top.
   - A click or keyboard step in the tree waits to fold or shorten anything until your pointer or keyboard leaves the tree, so rows never jump under the cursor.
-- **Favorites** above the tree, reordered by dragging, each with an icon of your choice from the system's symbols (right-click ▸ *Change Icon…*, found by a word for it).
+- **Favorites** above the tree, reordered by dragging, each with an icon of your choice from the system's symbols (right-click ▸ *Change Icon…*, searchable by name).
 - **Locations**: Home, Macintosh HD, external disks and disk images with an Eject button, mounted servers, and the Trash.
 
 ### Jumping and history
@@ -74,7 +74,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 ### Saved views and session restore
 
 - **Tab views**: save any chosen parts of a tab under a name — for example, two panes with List on the left and Preview Grid on the right, with or without their folders — and apply it to any tab from Layout or `⌥⌘1` to `⌥⌘5`.
-  A tab view can also preserve the settings of every view (not only the active one), each view's on its own, and how search results display; a pane can start in the Viewer, closing to the view you choose.
+  A tab view can also preserve the settings of every view (not only the active one; each view can be included or left out separately) and how search results display. A pane can start in the Viewer; closing the Viewer then shows the view you choose.
   Unchecked attributes stay as the target tab already has them.
   Any tab view can be set as the default for new tabs.
 - **Window views**: save a multi-tab window where each tab opens with a tab view, optionally keeping window size and panels.
@@ -99,7 +99,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Structured conditions** typed directly in the search field, tinted as you type, alongside a filename or on their own (`kind:pdf size:>10mb modified:week`):
   - **Kind & type**: `kind:pdf` (matching the Kind column), `category:code` (broad Category groups), `ext:docx`, `ext:none` (no extension).
   - **Size & dates**: `size:>10mb`, `modified:7d`, `created:`, `added:`, `opened:`.
-    A bare size matches to its last digit (`1mb` covers 1 MB up to 2 MB), `>=` and `<=` are inclusive (`size:>=1mb`, `modified:>=2026-03`), `7d` means within the last seven days, and `>7d` means older than seven days.
+    A size without `>` or `<` matches a range set by its last digit (`1mb` covers 1 MB up to 2 MB), `>=` and `<=` are inclusive (`size:>=1mb`, `modified:>=2026-03`), `7d` means within the last seven days, and `>7d` means older than seven days.
   - **Tags & attributes**: `tag:red`, `color:red` (tag color regardless of name), `owner:me` (or username/UID), `perm:755` (numeric or symbolic with `?` wildcards like `?5?` or `???r-x???`), `from:github.com` (download origin).
   - **State flags**: `is:` and `not:` accept `file`, `folder`, `alias`, `link`, `hidden`, `locked`, `readonly`, `executable`, `empty`, `tagged`, `cloud` (not downloaded from iCloud or another cloud provider — matching never triggers a download), `downloaded`, and `broken` (broken symlink or alias).
   - **Directory pruning**: `skip:node_modules` excludes matching folders case-insensitively anywhere in the tree.
@@ -128,8 +128,8 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **Type to filter** right in any file list — no field to click first.
   **Fuzzy** keeps names containing your letters in order with matches highlighted;
-  **Contains** matches substrings side by side.
-  Backspace edits what you typed, Space still opens the Viewer and `⇧Space` types a space (Space types directly if unassigned in Settings), `Esc` restores the full list, and `⌘F` turns your typed filter into a subfolder search.
+  **Contains** keeps names that have exactly what you typed, as one run of letters.
+  Backspace edits what you typed, Space still opens the Viewer and `⇧Space` types a space (if you remove Space's shortcut in Settings → Shortcuts, Space types a space), `Esc` restores the full list, and `⌘F` turns your typed filter into a subfolder search.
 - **The Filter Bar (`⇧⌘F`, or the toolbar funnel)** narrows by tags, rating (where the folder has pictures: "★★★ or More", Unrated, Rejected), category, date, and extension — multiple selections per menu, each showing the live count of items it would leave — plus saved name filters (including exclusions).
   Active filter choices follow you across folders, persist across quits, and are captured by tab views;
   hiding the bar pauses filtering while remembering your selections for when you open it again.
@@ -141,23 +141,23 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **True cut, copy, and paste** (`⌘X`, `⌘C`, `⌘V`) across tabs and windows.
   Cut and copied items stay visually marked, and a toolbar button counts and lists them.
 - **Gather across multiple folders**: *Add to Copied Items* (`⌃⌘C`) and *Add to Cut Items* (`⌃⌘X`) append to the clipboard instead of replacing it.
-  One `⌘V` copies the copied items and moves the cut ones together in a single Undo step;
+  A single `⌘V` copies the copied items and moves the cut ones, as one Undo step;
   *Move Items Here* (`⌥⌘V`) moves everything on the clipboard regardless of how it was added.
-  The clipboard popover (the toolbar's Clipboard button) separates cuts from copies and switches any item's mode with a click.
-  Name collisions are resolved as you add the second item (keep both under a distinct paste name, replace with the new item, or skip adding it), and a gathered clipboard replaced by a normal Copy or Cut can be restored.
+  The clipboard popover (the toolbar's Clipboard button) separates cuts from copies and switches any item between cut and copied with a click.
+  When you add an item with the same name as one already gathered, you choose right away: keep both (the new one pastes under a different name), replace the earlier one, or don't add it. A gathered clipboard replaced by a normal Copy or Cut can be restored.
 - **Clipboard hygiene**: a paste that moves items clears everything it pasted (copies included), leaving only skipped or failed items so you can retry.
   Items renamed or moved inside Browsey stay tracked on the clipboard;
   items deleted or moved externally come off with a notice.
 - **Works with the Mac's clipboard**: files you copy or cut in Browsey paste in Finder, Mail and any other app, and files copied there paste in Browsey with `⌘V` (`⌥⌘V` moves them, as in Finder).
-  Finder has no cut for files, so it pastes files cut in Browsey as copies, and its `⌥⌘V` moves them.
-  Taking items off the list, renaming them, pasting or clearing updates what other apps paste too, but never over something copied since.
-  Copying text or a picture never takes your files off Browsey's clipboard; its popover then says they paste in Browsey only and offers *Copy Again for Other Apps*.
+  Finder can't cut files, so files cut in Browsey paste in Finder as copies. Press `⌥⌘V` in Finder to move them instead.
+  When you remove items from the Clipboard list, rename them, paste or clear the clipboard, Browsey also updates what other apps paste, unless something else has been copied since.
+  Copying text or a picture never takes your files off Browsey's clipboard; the Clipboard popover then says they paste only in Browsey and offers *Copy Again for Other Apps*.
   A gathered batch replaced by a copy, in Browsey or another app, can be put back, and a red dot on the Clipboard button and on the list's *Put Back* row shows while it can.
-  Browsey looks at the Mac's clipboard when you switch to it, open a menu or paste, never in the background, and in a way that doesn't make macOS ask for permission.
+  Browsey looks at the Mac's clipboard when you switch to Browsey, open a menu or paste, never in the background, and in a way that doesn't make macOS ask for permission.
 
 ### Paste as File and Copy Contents
 
-- **Paste as File (`⇧⌘V`)** saves an image or text copied in another app (such as a screenshot or snippet) as a new file in the folder on screen and opens its name for editing. Pressing `⌘V` with an image or text and no files on the clipboard says so, with Paste as File's key.
+- **Paste as File (`⇧⌘V`)** saves an image or text copied in another app (such as a screenshot or snippet) as a new file in the folder on screen and opens its name for editing. If you press `⌘V` when the clipboard holds an image or text but no files, Browsey says so and shows the key for Paste as File.
 - **Paste as File into a specific folder**: right-click a single folder in the file list, a folder tree row, or a Favorite and choose *Paste Image as File into Folder* or *Paste Text as File into Folder* (under *Paste into Folder*; omitted in search results, the Trash, aliases, and packages).
   If that folder is not shown in a pane, the window stays where it is and a toast reports where the file was saved with a *Show* button;
   `⇧⌘V` always writes into the folder on screen regardless of selection.
@@ -167,22 +167,22 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 ### Conflicts, safety and Undo
 
-- **Clear conflict resolution**: before overwriting anything, choose per item (*Skip*, *Keep Both*, *Replace*, or *Merge* for folders) or for all conflicts (*Skip*, *Add Missing*, which copies only items the destination lacks, *Keep All*, *Replace Older*, or *Replace*).
+- **Clear conflict resolution**: before overwriting anything, choose per item (*Skip*, *Keep Both*, *Replace*, or *Merge* for folders) or for all conflicts (*Skip*, *Add Missing* (which copies only items the destination lacks), *Keep All*, *Replace Older*, or *Replace*).
   Every replaced item goes to the Trash rather than being destroyed.
-- **Replace Older**: updates a backup cleanly by merging matching folders and replacing only files newer than the destination's.
+- **Replace Older**: updates a backup cleanly by merging matching folders and replacing a file only when the one being copied is newer.
   Offered on APFS, HFS+, exFAT, and SMB (omitted on FAT, whose timestamps can drift by an hour).
 - **Safe writes**: cross-disk moves verify each copy and sync to disk before removing the original, and a Replace interrupted by a quit or crash resumes cleanly on next launch.
 - **Undo and Redo (`⌘Z`, `⇧⌘Z`)** cover renames, moves, copies, folder merges, tags, Move to Trash, New Folder, New Folder with Selection, Compress, Extract, Convert Images, and Paste as File, one step at a time.
   An optional toolbar button lists the undo stack.
-  An irreversible step (such as Empty Trash or a cross-disk move) never truncates the stack: Undo notifies you once why that step cannot be undone, then continues to earlier operations.
+  A step that can't be undone (such as Empty Trash or a move to another disk) doesn't block Undo: Undo says once why that step can't be undone, then goes on to earlier ones.
 
 ### Everyday file actions
 
 - **Standard Finder commands**: *Move To* (`⇧⌘M`, with a fuzzy folder picker), *Duplicate* (`⌘D`), *New Folder* (`⇧⌘N`), *New Folder with Selection* (`⌃⌘N`), *Move to Trash* (`⌘⌫`), *Delete Immediately…* (`⌥⌘⌫`, for items in the Trash, always asking first), and *Empty Trash…* (`⇧⌘⌫`).
-- **Create missing destinations on the fly**: typing a nonexistent path in *Move To* or *Extract To* creates the folder after a second Return, undone separately from the move.
-- **New File and Templates**: create an empty text file or start from any file in your Templates folder (right-click a file or choose File ▸ New File ▸ *Save as Template*, or open File ▸ New File ▸ Open Templates Folder);
+- **Create missing destinations on the fly**: typing a nonexistent path in *Move To* or *Extract To* creates the folder when you press Return a second time; creating the folder is its own Undo step, separate from the move.
+- **New File and Templates**: create an empty text file or start from any file in your Templates folder (to add a template, right-click a file and choose *Save as Template*, also in File ▸ New File; File ▸ New File ▸ Open Templates Folder shows the folder);
   the new file opens inline for naming.
-- **Drag and drop** inside Browsey and with Finder or other apps in both directions, following Finder's rules: `⌥` copies, `⌘` moves, and hovering over a folder springs it open. Dropping on an alias or a symbolic link of a folder puts the items in its original, such as the Applications link beside an app on a disk image.
+- **Drag and drop** inside Browsey and with Finder or other apps in both directions, following Finder's rules: `⌥` copies, `⌘` moves, and hovering over a folder springs it open. Dropping items on an alias or symbolic link to a folder puts them in the folder it points to, such as the Applications link beside an app on a disk image.
 
 ## Renaming
 
@@ -199,7 +199,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Opening an archive extracts it in place and reveals the output without launching another app.
   Single-item archives extract that item directly;
   multi-item archives extract into a folder named after the archive.
-- **Encodings and security**: non-UTF-8 zip filenames (such as Windows zips from Japanese, Chinese, Korean, or Western European systems) are decoded automatically, internet quarantine attributes are preserved on everything extracted, and password-protected archives notify you and name Archive Utility.
+- **Encodings and security**: non-UTF-8 zip filenames (such as Windows zips from Japanese, Chinese, Korean, or Western European systems) are decoded automatically, internet quarantine attributes are preserved on everything extracted, and for a password-protected archive, Browsey says it can't open it and that Archive Utility can.
 - **Convert Images**: batch-convert selected images to JPEG, HEIC, PNG, TIFF, or AVIF, at Actual Size or scaled down (longest side, percentage, or custom width and height — never upscaled), with options to keep or strip metadata and GPS location.
   Converted copies are saved beside the originals or into another folder you choose (numbered if needed), never modifying the originals;
   transparent images converted to JPEG receive a white background, and animated images export their first frame.
@@ -222,7 +222,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Viewer (`⌘6`)** shows the selected file large over a filmstrip of the folder, as a sixth view: see [The Viewer](#the-viewer).
 - **Continuous sizing**: adjust icon size, Compact List column width, or preview scale per pane with the status bar slider or `⌘+`, `⌘−`, and `⌘0`.
 - **Per-folder views (`⌘J`)**: give any folder its own view, sort order, grouping, and each view's own options, each kept on its own (the icon size, the List's columns, the Compact List's width, each preview view's size, captions, background and sidecars, and the Viewer's Several Shown captions, filmstrip, background, sidecars, Read or Edit, picture tools, pointer tool and RAW files) — for itself or for all subfolders inside it — without writing hidden files into your folders.
-  Each view's options show a view at a time under its icon, with a check on each view the folder keeps and a dash on one it keeps some of; each line of a preview view's or the Viewer's options has a checkbox of its own, so a folder can keep just the Viewer's background, just its picture tools or just how RAW files show; a folder that opens in the Viewer says which view it closes to (Icons where it says none), and closing its Viewer is no change to save; ⌘6 and Space switch the pane to the Viewer without changing the folder's view.
+  Each View's Options shows one view at a time, picked by its icon. A check on a view's icon means the folder keeps all of that view's options, and a dash means it keeps some. Each line of a preview view's or the Viewer's options has its own checkbox, so a folder can keep, for example, just the Viewer's background, its picture tools or how RAW files show. A folder that opens in the Viewer says which view closing the Viewer goes to (Icons if none is set), and closing the Viewer doesn't count as an unsaved change. ⌘6 and Space switch the pane to the Viewer without changing the folder's view.
   Edits preview immediately and save only when you choose Save (or Layout ▸ Update Folder View).
   A small status-bar icon indicates when a folder has a custom view and opens its options;
   Layout ▸ Manage Folder Views… lists, opens, and clears saved folder views.
@@ -235,30 +235,30 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **Preview Grid (`⌘4`) and Preview Rows (`⌘5`)** let you browse pictures at any size from 64 to 512 pt via the slider, `⌘+` / `⌘−`, or trackpad pinch.
   **Preview Grid** places each item in a uniform square with captions for fast picking;
-  **Preview Rows** keeps every picture uncropped in its natural aspect ratio, filling edge-to-edge rows like Photos.
+  **Preview Rows** keeps every picture uncropped in its natural aspect ratio, filling edge-to-edge rows.
   Each mode remembers its own size, captions, background, and sidecar preference.
 - **Captions and badges**: show None, Name, or Details (exposure settings `1/250 s · f/8 · ISO 100` for photos, or size and page count for PDFs), placed under or overlaid at the foot of each thumbnail; Preview Grid starts with the name below each picture, Preview Rows with the name on top of it.
-  With *Show the format on pictures* turned on in Settings → Previews (off at first), folders of pictures in more than one format show each one's format (RAW, JPG, HEIC); Finder tags appear as colored dots.
+  With *Show the format on pictures* turned on in Settings → Previews (off at first), in a folder with pictures in more than one format, each picture shows its format (RAW, JPG, HEIC); Finder tags appear as colored dots.
 - **Fast loading and disk cache**: each tile displays the picture's average color immediately and fades the image in over it.
   Photos and camera RAWs (via their embedded JPEG) are read directly and cached on disk (1 GB by default, or up to 2 GB with *Use more memory, disk and processor for speed* set to More in Settings → General), so revisited folders appear instantly even after relaunch.
   Documents, videos, and cloud-only files display Quick Look previews.
 - **Background Behind Pictures** (View menu, status-bar options, toolbar view menu): choose Window, Neutral Gray (18% gray), or Black per preview mode;
   the Viewer has its own.
-- **Sidecar Files** (View menu, status-bar options, toolbar view menu): in Preview Grid, Preview Rows and the Viewer's filmstrip, each with its own choice (Show as Files at first in Preview Grid and Rows, Fold into Pictures in the Viewer), display editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files or fold them into their paired photos.
+- **Sidecar Files** (View menu, status-bar options, toolbar view menu): show editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files, or fold them into their paired photos. Preview Grid, Preview Rows and the Viewer's filmstrip each have their own choice (Show as Files at first in Preview Grid and Rows, Fold into Pictures in the Viewer).
   Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, moved to the Trash, or dragged out to Finder or another app.
-  A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them gives it a copy, and moving one to the Trash leaves the sidecar with the other.
-  Search results have their own choice: folded, each picture found takes its sidecars, found by the search's walk though it didn't match them.
+  A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them takes a copy of the sidecar with it, and moving one to the Trash leaves the sidecar with the other.
+  Search results have their own Sidecar Files choice. When sidecars are folded, each picture found brings its sidecars with it, even though they didn't match the search.
 - **Ratings from Lightroom, Capture One, Bridge and others**: the stars and rejections written in a photo's XMP (its sidecar or its own) show at each picture's bottom left in Preview Grid and Rows, in the viewer's bar, Compare's captions and the info over a picture; labels, keywords, title, caption, creator and copyright are in the Info panel's Rating & Keywords. They are read, never written.
-- **Several at once**: select several items and the Viewer shows them side by side, up to twelve, laid out in balanced rows so the smallest picture is as large as it can be; past twelve, the last place says "and N more…" and turns the page. Pictures are drawn, PDFs, documents and movies show their preview, folders and apps their icon. The arrows and a click choose the lead, `⌫` or a place's ✕ takes one out of the selection (the rest slide to fill the room), and the tag keys, `⌘⌫` and the menus act on everything selected, as in a list. The zoom (`⌘+`, `⌘−`, `⌘0`, `⌘9`, `Z`) zooms them together with Sync Pictures on, and Exposure Warnings, Focus Peaking, the focus point, Scores and `J` show on every picture.
-- **Sync Pictures (`L`)**: on at first, zooming or moving one picture shown together zooms or moves the others too, in Compare and with several shown; off, each moves alone. Option does the other way for one click or drag.
-- **Zoom to Next Face or Subject (`D` or `⇧Z`) and Previous (`⇧D`)**: the eyes of each face in turn, round and round, at the zoom the picture has (fitted, the zoom last chosen in the pane), found on the Mac by Vision, showing a brief floating notice at the bottom right and "Face 1 of 3" in the status bar while zoomed; a picture with no face goes to its subjects instead, the largest first, showing "Subject 1 of 2 · no faces" the same way. In Compare and with several shown, with Sync Pictures on, every picture goes round its own faces in step, one press at a time.
+- **Several at once**: select several items and the Viewer shows them side by side, up to twelve, laid out in balanced rows so the smallest picture is as large as it can be; past twelve, the last place says "and N more…" and turns the page. Pictures are drawn, PDFs, documents and movies show their preview, folders and apps their icon. The arrows and a click choose the current picture, `⌫` or the ✕ on a picture takes one out of the selection (the rest slide to fill the room), and the tag keys, `⌘⌫` and the menus act on everything selected. The zoom (`⌘+`, `⌘−`, `⌘0`, `⌘9`, `Z`) zooms them together with Sync Pictures on, and Exposure Warnings, Focus Peaking, the focus point, Scores and `J` apply to every picture.
+- **Sync Pictures (`L`)**: when pictures are shown together, in Compare or with several selected, zooming or moving one zooms or moves the others too. It is on at first; turn it off to move each picture alone. Holding `⌥` does the opposite for one click or drag.
+- **Zoom to Next Face or Subject (`D` or `⇧Z`) and Previous (`⇧D`)**: the eyes of each face in turn, round and round, at the picture's current zoom (a fitted picture zooms to the zoom last chosen in the pane, 100% at first), found on your Mac by macOS's image analysis, showing a brief floating notice at the bottom right and "Face 1 of 3" in the status bar while zoomed; a picture with no face goes to its subjects instead, the largest first, showing "Subject 1 of 2 · no faces" the same way. In Compare and with several shown, with Sync Pictures on, every picture goes round its own faces in step, one press at a time.
 - **Focus Peaking (`⌃P`)**: the edges in focus marked in green over the picture, at any zoom.
 - **Focus Point (`A`)**: yellow brackets where the camera focused, as Sony's ARWs and JPEGs, Canon's CR2s and JPEGs and iPhones record it (read from the file's header, never its pixels); the status bar says when a file records none, or comes from a camera whose point isn't read (Nikon, Fuji, Canon's CR3). **Zoom to Focus Point (`⇧A`)** zooms there at the zoom `Z` uses, every picture to its own in Compare and with several shown; with none, a notification says which of the two it is. `D` / `⇧Z` and `⇧A` pressed just after stepping wait for the picture to show, then zoom.
-- **Scores (`Q`)**: how sharp a picture is where it matters (across the eyes of its largest face, else where the camera focused), its faces with their quality and the ones with an eye closed in orange, and its quality as Vision rates it, worked out on the Mac for the pictures on screen only, once each, four at a time: a panel at the top right, one line on each picture with several shown, and "Sharper" on the sharper of Compare's two.
-- **Pointer tools, one at a time**: what a click on a picture does. With none, a click only selects and a double-click zooms. The **Zoom Tool** zooms with a single click, as `Z` does. **Select Area (`M`)** draws an area on the picture, with its size in the picture's own pixels shown beside it, to move and resize by its handles; `⌘C` (or Copy Selected Area in its right-click menu) copies that part of the file at its full resolution, not the screen's, turned as it shows; a double-click inside the area, `Z` or Zoom to Area zooms so it fills the pane, and that zoom becomes the one `Z` goes to afterwards; `⌘A` makes the whole picture the area, choosing Select Area first. **Live Text** selects the text in the picture. Each pane keeps its pointer tool, and Folder View Options and Tab View Options have a Pointer Tool line.
-- **Live Text (`T`)**: the text in the picture shown is found on the Mac, every line outlined, to select with a drag, or all of it with ⌘A, and copy with ⌘C or Copy Selected Text at the top of its right-click menu; its dates, addresses, phone numbers and links are clicked for their actions. While on, an accent banner under the Viewer's header shows whether Live Text is scanning, found text (with a one-click Copy All Text link) or found none, with a close button to turn it off even if its toolbar button is hidden. Nothing leaves the Mac: no Look Up, no Translate. One picture shown alone, not over several or in Compare; nothing is analyzed while it is off.
-- **Other apps' sidecars**: RawTherapee's rank and label, the app a Photos, DxO, ON1, Capture One or Camera Raw file says edited a picture, and a drone movie's place from its flight log.
-- **RAWs turned in Lightroom or Bridge show turned** everywhere: the turn their sidecar records takes the place of the camera's, in the previews, the viewer, the Icons view and the filmstrip, and in the images Convert Images makes from them.
+- **Scores (`Q`)**: how sharp a picture is where it matters (across the eyes of its largest face, else where the camera focused), its faces with their quality and the ones with an eye closed in orange, and its overall quality as macOS rates it. Scores are worked out on your Mac, only for the pictures on screen, each once and four at a time. They show as a panel at the top right, one line on each picture with several shown, and "Sharper" on the sharper of Compare's two.
+- **Pointer tools, one at a time**: what a click on a picture does. With none, a click only selects and a double-click zooms. The **Zoom Tool** zooms with a single click, as `Z` does. **Select Area (`M`)** draws an area on the picture, with its size in the picture's own pixels shown beside it, to move and resize by its handles; `⌘C` (or Copy Selected Area in its right-click menu) copies that part at the file's full resolution, rotated as shown; a double-click inside the area, `Z` or Zoom to Area zooms so it fills the pane, and that zoom becomes the one `Z` goes to afterwards; `⌘A` switches to Select Area and selects the whole picture. **Live Text** selects the text in the picture. Each pane keeps its pointer tool, and Folder View Options and Tab View Options have a Pointer Tool line.
+- **Live Text (`T`)**: the text in the picture shown is found on the Mac, every line outlined, to select with a drag, or all of it with ⌘A, and copy with ⌘C or Copy Selected Text at the top of its right-click menu; click a date, address, phone number or link in it for what you can do with it. While on, an accent banner under the Viewer's header shows whether Live Text is scanning, found text (with a one-click Copy All Text link) or found none, with a close button to turn it off even if its toolbar button is hidden. Nothing leaves the Mac: no Look Up, no Translate. It works on a single picture, not with several shown or in Compare; nothing is analyzed while it is off.
+- **Other apps' sidecars** are read too: RawTherapee's rating and color label show with the other ratings, and the Info panel names the app that edited a picture (from a Photos, DxO, ON1, Capture One or Camera Raw sidecar) and where a drone movie was shot (from its flight log).
+- **RAWs rotated in Lightroom or Bridge show rotated** everywhere: the rotation their sidecar records replaces the camera's, in the previews, the viewer, the Icons view and the filmstrip, and in the images Convert Images makes from them.
 
 ### Grouping, sorting and tags
 
@@ -269,37 +269,37 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Finder tags**: shown as colored dots, by name in the Tags column, in tooltips, and in the Info panel.
   Assign tag colors from the File or right-click menu, or open **Tags…** to apply or remove any named tag on your Mac (with mixed-state dashes across multi-selections).
 - **Tag keys**: `⌃1` to `⌃7` put Red, Orange, Yellow, Green, Blue, Purple and Gray on the selection from the start, and `⌃0` removes all tags; change the seven tags and their keys in Settings → Shortcuts → Tags, where *Tags…* and *Remove All Tags* take their keys too.
-  Pressing a tag key adds that tag to any selected item that lacks it (never un-tagging) in one Undo step, in every view, the Viewer's too however many items it shows.
+  Pressing a tag key adds that tag to any selected item that lacks it (never un-tagging) in one Undo step, in every view, including the Viewer, with one item shown or several.
   *Remove All Tags* in the File menu clears tags the same way with its own shortcut.
-  Each tag key and *Remove All Tags* can also take a viewer-only key on the same row, a plain letter too, and *Show Next File After a Tag Key* advances automatically after each press.
+  Each tag key and *Remove All Tags* can also have a second key that works only in the Viewer, which may be a plain letter, and *Show Next File After a Tag Key* advances automatically after each press.
 
 ## The Viewer
 
 ### A sixth view
 
-- **The Viewer (`⌘6`, View ▸ as Viewer, or the toolbar's view control)** is a way of showing a folder, as Icons and List are: the selected file large, the folder's items in a filmstrip under it, and one selection, the same in every view.
+- **The Viewer (`⌘6`, View ▸ as Viewer, or the toolbar's view control)** is a way of showing a folder: the selected file large, the folder's items in a filmstrip under it, and one selection, the same in every view.
   Switch to another view (`⌘1`–`⌘5`) and the selection is still there; a folder, a tab view or a window view can keep the Viewer, so a shoot's folder opens in it.
   It works over search results too.
-- **`Space` opens it, as `⌘6` does**: `Space` (Open in Viewer), and Return or a double-click set to Show in Viewer, switch to the Viewer as `⌘6` and the toolbar do, each coming up in one go with the file already drawn; `Esc` goes back to the view you were in. Whichever way it came, it's the pane's view: Remember View, a folder's Keep box and Save Tab View keep it, and a new tab, window or pane opened from it starts in it, on the same file.
+- **`Space` opens it**: `Space` (Open in Viewer), and Return or a double-click when set to Show in Viewer, switch the pane to the Viewer with the file already drawn; `Esc` goes back to the view you were in. However you open it, the Viewer is the pane's view: Remember View, a folder's Keep box and Save Tab View keep it, and a new tab, window or pane opened from it starts in it, on the same file.
   Quick Look stays on `⌘Y` (or give `Space` to Quick Look in Settings → Shortcuts).
-- **Selecting is looking**: `→` and `←` select the next and previous item, of any kind, folders too, as in every view; `⇧→` and `⇧←` extend the selection, over text being read too; with several selected, they show together and the arrows move among them ("3 of 12 selected"). With nothing selected the Viewer says so, and `→` shows the first item.
-  `Esc` goes back a step at a time (a find bar, Edit, Compare, then the view before: the folder's own view where it has one, otherwise the view the pane was in, or Icons), and Back and Forward go between folders, as in every view. `⌘W` closes the pane, as in every view.
-- **`⌘A` selects what is in front**: with one file shown, all of its text, a PDF's, a document's, the text Live Text found in a picture, or the whole picture as Select Area's area, ready for `⌘C`; with several shown together, or nothing selected, every item in the filmstrip. Over a movie, a sound or a folder's card there is nothing to select.
-- **The filmstrip is the list**: the same items in the same order, after your filters, hidden files and sidecars, the selection ringed.
-- **Size and names in the filmstrip**: drag its inner edge (its top, at the bottom) to make its pictures bigger or smaller, the size shown in the status bar as you drag, and show each item's name below it: View ▸ Captions ▸ Filmstrip ▸ None (at first), One Line or Two Lines, also in the status bar's options and the toolbar's view menu, the selection's names on the accent as in Preview Grid; hover over a picture for its full name. Each pane keeps its own, and a folder's view or a tab view can keep them too.
-  Click, `⌘`-click and `⇧`-click select as in a list (a click on one of several selected selects it alone); folders are in it too, and a folder selected shows a card with how many items it holds and Open, which goes inside, staying in the Viewer.
-  A double-click in the filmstrip opens what a list's double-click opens (a folder goes in, an app launches, an installer, a disk image, an archive or a script opens); on a picture or any other file the Viewer shows, it does what Settings → Files → Opening Files says for Preview Grid and Rows: nothing under Show in Viewer (as at first, the file being shown already), or open it in its app under Open with Its App, `⌥`-double-click doing the other once. Return on any card does what its button does. Items cut or copied show their mark in the filmstrip, as in a list.
+- **Selecting shows the item**: `→` and `←` select the next and previous item of any kind, including folders; `⇧→` and `⇧←` extend the selection, even while a text file is shown; with several selected, they show together and the arrows move among them ("3 of 12 selected"). With nothing selected the Viewer says so, and `→` shows the first item.
+  `Esc` goes back a step at a time (a find bar, Edit, Compare, then the view before: the folder's own view where it has one, otherwise the view the pane was in, or Icons), and Back and Forward go between folders. `⌘W` closes the pane.
+- **`⌘A`**: with one file shown, it selects all of its text, a PDF's, a document's, the text Live Text found in a picture, or the whole picture as Select Area's area, ready for `⌘C`; with several shown together, or nothing selected, every item in the filmstrip. Over a movie, a sound or a folder's card there is nothing to select.
+- **The filmstrip** shows the list's items in the list's order, with your filters and your hidden-file and sidecar settings applied, and the selection ringed.
+- **Size and names in the filmstrip**: drag the filmstrip's inner edge (its top edge when it's at the bottom) to make its pictures bigger or smaller, the size shown in the status bar as you drag, and show each item's name below it: View ▸ Captions ▸ Filmstrip ▸ None (at first), One Line or Two Lines, also in the status bar's options and the toolbar's view menu, selected items' names on the accent color; hover over a picture for its full name. Each pane keeps its own, and a folder's view or a tab view can keep them too.
+  Click, `⌘`-click and `⇧`-click select (a click on one of several selected selects it alone); folders are in it too, and a selected folder shows a card with its item count and an Open button, which goes into the folder and stays in the Viewer.
+  A double-click in the filmstrip opens what a list's double-click opens (a folder goes in, an app launches, an installer, a disk image, an archive or a script opens); on a picture or any other file the Viewer shows, it follows the Preview Grid and Rows setting in Settings → Files → Opening Files: with Show in Viewer (the default) it does nothing, since the file is already shown; with Open with Its App it opens the file in its app. `⌥`-double-click does the other action once. Return on any card does what its button does. Items cut or copied show their mark in the filmstrip.
 - **The filmstrip at the bottom or on the right**: run it down the Viewer's right side rather than along the bottom, which leaves a wide photo more of its height and puts names under the pictures without making the strip any wider: At Bottom (at first) or On Right under Filmstrip in the status bar's options and the toolbar's view menu, Filmstrip at Bottom and Filmstrip on Right in the Viewer's `⋯` menu and the command palette. Its left edge then sizes it. Each pane keeps its own, and a folder's view or a tab view keeps it on its Filmstrip line.
-- **The Viewer stays with its folder, or goes with you**: going to another folder by any way (the tree, the path bar, a folder's card, Return on a folder, Enclosing Folder, Back and Forward, a favorite) leaves the Viewer, the folder showing in the view the pane had before it, or in the folder's own saved view, which may be the Viewer; following the other pane, Open in Other Pane and a link to a file keep it. To keep the Viewer as you go from folder to folder instead, turn off Settings → General ▸ Leave the Viewer when going to another folder: it then goes on into every folder, except one whose own saved view is another, which shows that view (`⌘6` or `Space` brings the Viewer back there). `Esc` in the Viewer shows the folder's view, with the keyboard in the list or in the folder tree (where a filter typed ends first). Search results keep their Viewer to themselves: a folder opened from results in the Viewer shows in its own view, as from results in any other view, Back brings the results back in the Viewer, and clearing the search brings the folder back in the view it had before the search. Reveal in Folder over search results opens the result's folder in the view you were in, leaving the view search results show in as it was.
-- **Commands act on the selection, as in a list**: Rename (in a dialog), Duplicate, tags, Move to Trash, Copy, Share, Get Info; Paste and New Folder go into the folder shown; Sort By, Hidden Files and folder views work; Reveal in Folder (`⇧⌘R`) goes back to the view before with the item selected.
+- **The Viewer closes in another folder, or goes with you**: going to another folder in any way (the tree, the path bar, a folder's card, Return on a folder, Enclosing Folder, Back and Forward, a favorite) leaves the Viewer. The new folder shows in its own saved view if it has one (which may be the Viewer), or else in the view the pane had before the Viewer. Following the other pane, Open in Other Pane and a link to a file stay in the Viewer. To keep the Viewer as you go from folder to folder instead, turn off Settings → General ▸ Close the Viewer when opening another folder: it then goes on into every folder, except one whose own saved view is another, which shows that view (`⌘6` or `Space` brings the Viewer back there). `Esc` in the Viewer shows the folder's view, with the keyboard where it was, in the list or the folder tree (if you typed a filter in the tree, `Esc` ends that first). Search results remember their Viewer separately: a folder opened from results in the Viewer shows in its own view, Back brings the results back in the Viewer, and clearing the search brings the folder back in the view it had before the search. Reveal in Folder on a search result opens its folder in the view you were in, without changing the view search results use.
+- **Commands act on the selection**: Rename (in a dialog), Duplicate, tags, Move to Trash, Copy, Share, Get Info; Paste and New Folder go into the folder shown; Sort By, Hidden Files and folder views work; Reveal in Folder (`⇧⌘R`) goes back to the view before with the item selected.
   With several shown, and in Compare, they act on everything selected.
-- **The status bar is every view's**: the selection's count and size on the right; on the left, what the item on screen is (a picture's size and zoom, a PDF's page, a text's line and format).
-- **Right-click menus are the list's**: on the filmstrip, for what is selected (or the item right-clicked, selected first), and the folder's menu on its empty part; on the large area, for the file shown, with Rotate and Compare's moves above them, and Copy Selected Text, Rows or Area at the top over what is selected in the file shown, the file's own Copy named Copy File beside it, and the folder's menu where no item shows. Quick Look and Share start from the item's place in the filmstrip.
-- **`⌘C` copies what is selected in the file shown, or the file**: the text selected in a text, a page, a PDF, a document or a picture (Live Text), a table's or a JSON tree's rows, or a picture's area; with nothing selected, the file itself, as over a picture.
+- **The status bar**: the selection's count and size on the right; on the left, what the item on screen is (a picture's size and zoom, a PDF's page, a text's line and format).
+- **Right-click menus are the list's**: on the filmstrip, for what is selected (or the item right-clicked, selected first), and the folder's menu on its empty part; on the large area, for the file shown, with Rotate and Compare's commands above them, and Copy Selected Text, Rows or Area at the top over what is selected in the file shown, the file's own Copy named Copy File beside it, and the folder's menu where no item shows. Quick Look and Share open from the item's thumbnail in the filmstrip.
+- **`⌘C` copies what is selected in the file shown, or the file**: the text selected in a text, a page, a PDF, a document or a picture (Live Text), a table's or a JSON tree's rows, or a picture's area; with nothing selected, the file itself.
 - **Drag and drop**: drag from the filmstrip to move or copy what is selected; drop files on the Viewer to put them in the folder shown, or on a folder in the filmstrip or a folder's card to put them in that folder.
-- **Filters in the Viewer**: the Filter Bar (`⇧⌘F`) narrows the filmstrip as it narrows a list, and a name typed in another view shows in the bar, with an ✕ to clear it and + to keep it as a filter.
-  Letters in the Viewer are its tools, so typing doesn't filter there.
-- **Its own captions, background and sidecars**: View ▸ Captions (under several items shown together, headed "Several Shown": none, the name, or the name with the details, under each or over its foot; names under at first), Background Behind Pictures (Window, Neutral Gray, Black) and Sidecar Files (folded into their pictures at first) are the Viewer's own, kept with each pane, by a folder's view (the Viewer's options in Folder View Options, in any view, which keeps the filmstrip, Read or Edit, the picture tools, the pointer tool and how RAW files show too, each line on its own) and by a tab view (the Viewer's options in Tab View Options). The status bar's options button has them too, as in Preview Grid and Rows. The folder view's symbol stays at the right of the status bar in the Viewer, with its dot when a change made there waits for Save.
+- **Filters in the Viewer**: the Filter Bar (`⇧⌘F`) narrows the filmstrip too, and a name typed in another view shows in the bar, with an ✕ to clear it and + to keep it as a filter.
+  Letter keys in the Viewer are tool shortcuts, so typing doesn't filter there.
+- **Its own captions, background and sidecars**: View ▸ Captions (under several items shown together, headed "Several Shown": none, the name, or the name with the details, under each or over its foot; names under at first), Background Behind Pictures (Window, Neutral Gray, Black) and Sidecar Files (folded into their pictures at first) are the Viewer's own, kept with each pane, by a folder's view (the Viewer's options in Folder View Options, in any view, which keeps the filmstrip, Read or Edit, the picture tools, the pointer tool and how RAW files show too, each line on its own) and by a tab view (the Viewer's options in Tab View Options). The status bar's options button has them too. The folder view's symbol stays at the right of the status bar in the Viewer, with its dot when a change made there waits for Save.
 
 ### Two panes: Follow and Open in Other Pane
 
@@ -315,30 +315,30 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 </p>
 
 - **Syntax-highlighted code and in-place editing**: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks.
-  Switch between Read and Edit — the bar's button, Return and `Esc` alike, the next file opening the way you left the last (`⌘S` saves, in the background, so a slow or stalled network share never freezes the app; the bar says *Saving…* while it takes long), with smooth arrow-key scrolling in Read mode, `⌘↑` and `⌘↓` to the top and the end, and prompts before discarding unsaved edits.
-  Editing keeps your place: Return keeps the line's indent and carries a list on (`-`, `*`, `+`, `•`, numbers counting up and `- [ ]` checkboxes, in Markdown, plain text, logs, reStructuredText, AsciiDoc, Org and Typst, and `>` quotes in Markdown, plain text and logs).
+  Switch between Read and Edit with the bar's button, Return or `Esc`; the next file opens in the same mode. `⌘S` saves in the background, so a slow or stalled network share never freezes the app (the bar says *Saving…* while it takes long). Read mode scrolls smoothly with the arrow keys, `⌘↑` and `⌘↓` go to the top and the end, and Browsey asks before discarding unsaved edits.
+  Editing keeps your place: Return keeps the line's indent and continues a list (`-`, `*`, `+`, `•`, numbers counting up and `- [ ]` checkboxes, in Markdown, plain text, logs, reStructuredText, AsciiDoc, Org and Typst, and `>` quotes in Markdown, plain text and logs).
   Return on an empty item ends the list, or takes a nested one a level out.
-  In code (and CSS, YAML and TOML), Return after `{`, `[` or `(` (or `:` in Python and YAML) goes a level deeper, between a bracket and its closer puts the closer on its own line, and a closing bracket typed alone on a line lines up with the line that opened it, never for a bracket in a string or comment.
+  In code (and CSS, YAML and TOML), Return after `{`, `[` or `(` (or `:` in Python and YAML) goes a level deeper, between a bracket and its closer puts the closer on its own line, and a closing bracket typed alone on a line lines up with the line that opened it; brackets inside strings and comments are left alone.
   Tab and `⇧Tab` indent and outdent the selected lines or nest a list item, and Tab types spaces in a file indented with spaces.
   Backspace takes back a level of those spaces, or the list marker just before the caret.
   `⌥Return` and `⌥Tab` type a plain line break and tab.
   Files are read as UTF-8, UTF-16 or UTF-32 by their byte-order mark, and older Western files as Windows Latin 1, saved back the same way.
-- **Rendered Markdown**: links jump directly to local files (selected in the Viewer) and heading anchors, folders, or web pages in your browser.
+- **Rendered Markdown**: links go to headings, local files (selected in the Viewer) and folders; web links open in your browser.
   Scroll with arrows, Space, or page keys;
   press Return to jump into Edit mode at your reading line, and `Esc` to go back to reading at the same spot.
-  Source or Preview chosen in the bar is the pane's: the next Markdown file opens the same way, kept with the pane in a saved tab.
+  The Source or Preview choice belongs to the pane: the next Markdown file opens the same way, kept with the pane in a saved tab.
   Local images render inline;
   remote web images are never fetched for privacy and display their alt description instead.
   Even a very large Markdown file is laid out in the background, so the window never waits for it.
-- **HTML, SVG, CSV and JSON previews**: these open as their Preview too, with Source a click away and the same Source or Preview choice as Markdown.
+- **HTML, SVG, CSV and JSON previews**: these also open in Preview, with Source a click away and the same Source or Preview choice as Markdown.
   An HTML page shows as a browser draws it, with its own style sheets, pictures and fonts from beside it, but nothing is fetched from the web and none of its scripts run; links open local files in the app and web pages in your browser.
   An SVG drawing is fitted to the pane on the background behind pictures and zooms like a picture (`⌘+`, `⌘−`, `⌘0` for its own size, `⌘9` to fit).
   CSV and TSV files are tables, the first row as the columns' titles, numbers aligned right; semicolon-separated files from European spreadsheets are recognized, and Copy copies the selected rows as tab-separated text. `⌥→` and `⌥←` scroll a wide table a column sideways, and a table of hundreds of columns scrolls as smoothly as a narrow one.
   JSON (and JSONC, JSON5 and JSON Lines) is a tree that keeps the file's order, with `⌥→` and `⌥←` to open and close items, and Copy copies the selected rows as JSON with their names; JSON that can't be read says the line and column where it goes wrong.
-  In a table or a tree, `⌃D` / `⌃U`, Page Up / Page Down, Home and End move the selected row, as in the file list; with nothing selected they scroll.
+  In a table or a tree, `⌃D` / `⌃U`, Page Up / Page Down, Home and End move the selected row; with nothing selected they scroll.
   Return edits the source, and `Esc` shows the edits in the Preview before they are saved; `⌘F` finds in the page, the table's cells or the tree's names and values.
-- **PDFs, Office documents, presentations and media**: keyboard-ready immediately on open, with smooth scrolling, `↑`/`↓` for presentation slides, `⌥←`/`⌥→` for panning wide pages or seeking five seconds in audio/video, `Space` to play/pause media (muting one movie or sound keeps the next ones muted while the Viewer is open), Go to Page (`⌥⌘G`), zoom (`⌘+`, `⌘−`, `⌘0`), and Zoom to Fit (`⌘9`, carried across stepped files).
-  `⌘F` searches with highlighted matches in text, PDFs, Word, Excel, OpenDocument, RTF (rendered formatted), and the Markdown, HTML, CSV and JSON previews, and text can be selected and copied from PDFs and Word files; a spreadsheet is shown to look at, as a Keynote document is.
+- **PDFs, Office documents, presentations and media**: keyboard-ready immediately on open, with smooth scrolling, `↑`/`↓` for presentation slides, `⌥←`/`⌥→` for panning wide pages or seeking five seconds in audio/video, `Space` to play/pause media (muting one movie or sound keeps the next ones muted while the Viewer is open), Go to Page (`⌥⌘G`), zoom (`⌘+`, `⌘−`, `⌘0`), and Zoom to Fit (`⌘9`, kept as you step to the next file).
+  `⌘F` searches with highlighted matches in text, PDFs, Word, Excel, OpenDocument, RTF (rendered formatted), and the Markdown, HTML, CSV and JSON previews, and text can be selected and copied from PDFs and Word files; spreadsheets and Keynote documents can be read but not selected or copied from.
 - **Action cards for non-previewable items**: apps, installers, disk images, archives, web links, and aliases show their icon, metadata, key detail (app version, URL, or alias target), and a primary action button (*Open*, *Mount*, *Extract*, *Show Original*).
   `⌘O` opens the selected file in its default app.
 - **Double-click behavior**: double-clicking a picture in Preview Grid or Rows opens it in the Viewer;
@@ -358,21 +358,21 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Saved edits and Auto-Adjust for RAWs**: under RAW Files in the Picture menu, *Use Saved Edits* renders a RAW with the edits Lightroom, Camera Raw or Capture One saved for it (a Capture One session's settings file first, else an XMP sidecar or a DNG's own settings), an estimate of its look in that app: exposure, white balance, tone, curves, color, texture and clarity, sharpening and noise reduction, vignette, but no crop, straightening or local adjustments.
   *Auto-Adjust* renders a RAW with no saved edits applied with Core Image's automatic adjustment.
   Both are off at first, each pane's own, kept by tab views and folder views; the badge says *RAW · Edits* with whose edits in short (*LR* for Lightroom, *ACR* for Camera Raw in Photoshop or Bridge, *C1* for Capture One, by the app the XMP names as having saved them), or *RAW · Auto*, and the picture changes once, from its embedded JPEG to the adjusted RAW.
-  Each has a button on the viewer's bar, after the picture tools, on the bar at first: untick it in Show in Toolbar to take it off (right-click the bar, or ⋯ ▸ Toolbar).
+  Each has a button on the viewer's bar, after the picture tools, shown at first; to remove it, untick it under Show in Toolbar (right-click the bar, or ⋯ ▸ Toolbar).
 - **Single-key photography tools** (all customizable in Settings → Shortcuts → Viewer):
-  - `Z`: toggle between fit and the zoom last chosen in the pane (100% until another is chosen), or the area drawn with Select Area, at the place last zoomed to (the middle at first); double-click a point to zoom there (Shift-double-click for 100%) and drag to pan; hold the mouse on the photo for a loupe at that zoom that follows the pointer and springs back when let go; `⌃Z` (100%), `⌥Z` (50%), and the 25% and 200% zoom presets in `⋯` and Settings → Shortcuts toggle between that percentage and fit across pictures, PDFs, and documents. In **Settings → Previews ▸ Use actual screen pixels for zoom**, turn it on for Capture One / Lightroom scaling on Retina displays (one photo pixel per physical screen pixel at 100%), or leave it off to match macOS Preview.
+  - `Z`: toggle between fit and the zoom last chosen in the pane (100% until another is chosen), or the area drawn with Select Area, at the place last zoomed to (the middle at first); double-click a point to zoom there (Shift-double-click for 100%) and drag to pan; hold the mouse on the photo for a loupe at that zoom that follows the pointer and springs back when let go; `⌃Z` (100%), `⌥Z` (50%), and the 25% and 200% zoom presets in `⋯` and Settings → Shortcuts toggle between that percentage and fit across pictures, PDFs, and documents. In **Settings → Previews ▸ Use actual screen pixels for zoom**, turn it on to make 100% show one photo pixel on each screen pixel of a Retina display; when it's off, 100% shows each photo pixel as 2×2 screen pixels.
   - **Navigator**: when zoomed past the pane, a top-left overview shows the full frame with the visible region outlined — drag the box or click anywhere in it to jump (can be hidden from the Picture menu); with several pictures shown, every zoomed picture has one, all the same size.
   - `H`: RGB histogram with shadow and highlight clipping percentages.
   - `E`: exposure warnings highlighting blown highlights in red and blocked shadows in blue.
   - `I`: overlay with filename, camera, lens, focal length, exposure, capture time, and tags.
-  - `R` / `⇧R`: rotate right or left on screen without modifying the file; their buttons are Show in Toolbar's to tick, off the bar at first.
-  - `C`: side-by-side **Compare** pinning your select on the left while stepping candidates on the right, zoomed and moved together with Sync Pictures on;
+  - `R` / `⇧R`: rotate right or left on screen without modifying the file; their buttons are hidden at first; tick them under Show in Toolbar.
+  - `C`: side-by-side **Compare** keeps your pick (the "select") on the left while you step through candidates on the right, zoomed and moved together with Sync Pictures on;
     the filmstrip marks the select with an "S".
     With several pictures selected, the candidate steps through them; from one, through the folder.
     From any other view, `⌃⌘Y` (View ▸ Compare) switches to the Viewer in Compare.
-    `S` makes the candidate the new select and moves on to the next shot, stopping with the last shot the candidate, and `⇧S` swaps the two, so a burst is culled to its best in one pass.
+    `S` makes the candidate the new select and moves on to the next shot (at the last shot, it stays there as the candidate), and `⇧S` swaps the two, so a burst is culled to its best in one pass.
   - `L`: **Sync Pictures** (above).
-- **Filmstrip, culling and HDR**: a filmstrip runs along the bottom, or down the right side, for jumping directly to any shot (`F` hides or shows it), `⌘⌫` moves what is selected to the Trash and advances to the next, HDR images render with display headroom, and backdrops follow Window, Neutral Gray, or Black, the viewer's bars and status bar turning dark over gray and black so the photo isn't framed in glare.
+- **Filmstrip, culling and HDR**: a filmstrip runs along the bottom, or down the right side, for jumping directly to any shot (`F` hides or shows it). `⌘⌫` moves what is selected to the Trash and shows the next. HDR images render with display headroom. The background can be Window, Neutral Gray or Black; over gray and black, the viewer's bars and status bar turn dark so the photo isn't framed in glare.
   Each pane remembers its active viewer tools with its tab, and new panes inherit the last used set.
 
 ## Sizes and information
@@ -381,8 +381,8 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Where a size isn't known, the status bar offers *Calculate size* in its place; a measured size has a refresh button beside it, which turns into a small stop ring while it is measured again, the size staying in place.
   Sorted by Size in List view, each row displays a proportional bar.
   Manual size requests queue ahead of automatic reads without canceling each other, and measured sizes update across all open windows.
-- **Available space**: the status bar says how much room is left on a disk at its top folder and when it is selected, or in every folder with *Show available space in every folder* in Settings → General.
-- **Honest measurements**: folders that change mid-read are skipped, unreadable folders count as empty (matching Finder), external edits wait until you click Calculate Size or refresh, and queued folders display "Waiting…".
+- **Available space**: the status bar says how much room is left on a disk at its top folder with nothing selected, or when the disk itself is selected, or in every folder with *Show available space in every folder* in Settings → General.
+- **Honest measurements**: folders that change mid-read are skipped, unreadable folders count as empty (matching Finder), changes made by other apps aren't measured until you click Calculate Size or refresh, and queued folders display "Waiting…".
 - **Zero browsing overhead**: nothing is measured automatically while you browse so large folders open instantaneously.
   When the Info panel is visible, selected folders inside your Home directory, and apps anywhere, measure automatically (*Calculate folder sizes automatically* in Settings → General).
 - **Activity indicator**: a progress ring at the end of the toolbar title fills during copies, moves, deletes, or size calculations, and spins while a disk image is being opened (with `+N` when additional tasks run or wait).
@@ -406,7 +406,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Full keyboard navigation**: `Tab` switches between tree and panes, `⌘↑` goes up a folder, `⌘↓` opens the selection, `⌃D` / `⌃U` move the selection half a page, and `⌃↩` opens the context menu beside the selected item in every view, the sidebar, and the Viewer.
 - **Command Palette (`⇧⌘P`)**: lists every command with its menu location, active shortcut, and a short description, ranking recently used commands first.
 - **Two custom shortcuts per command**: assign up to two shortcuts to any command in Settings → Shortcuts, with conflict warnings before reassigning an existing key.
-  A key needs `⌘`, `⌃` or `⌥` with it, so `⌥` and a letter is enough for any command.
+  A shortcut must use `⌘`, `⌃` or `⌥`, and `⌥` with a letter is enough.
   Search the page by name, or click the keyboard button and press keys to see which command has them, or that they're free.
   Only core system shortcuts (`⌘C`, `⌘V`, `⌘Z`, `⌘Q`, and the like) stay fixed.
 - **The guide and the Quick Reference**: Help ▸ Browsey Help opens the guide on the web, with screenshots of each part of the app, and the first launch points to it; the built-in Quick Reference (Help ▸ Quick Reference) has a short line for each thing in the app, the keys you set, and links to the guide's sections, and filters as you type.
@@ -417,7 +417,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 ## Looks and settings
 
 - **Light, Dark, and Accent Color**: follow macOS or lock Light or Dark mode, using Finder's native Dark Mode palette and either your System Settings accent or a custom color.
-- **Customizable toolbar**: choose View ▸ Customize Toolbar (or right-click the toolbar) to drag controls in, reorder them, or remove them just as in Finder.
+- **Customizable toolbar**: choose View ▸ Customize Toolbar (or right-click the toolbar) to drag controls in, reorder them, or remove them.
 - **Middle-truncating menus**: long names in menus truncate in the middle so menus stay compact and readable.
 - **Settings** has four pages: General, Previews, Files and Shortcuts.
 - **Everyday preferences**: choose your preferred text editor and terminal app, prioritize apps in Open With, configure double-click (Open with Its App or Show in Viewer) and Return (Rename or Show in Viewer) separately for the file views and the preview views, choose whether mounted disk images and extracted archives open in a new tab or window, limit how many items Open and Edit act on at once, and turn session restore, notifications and the marks on copied and cut items on or off.
