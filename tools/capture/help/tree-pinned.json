@@ -1,0 +1,68 @@
+{
+  "name": "tree-pinned",
+  "description": "The folder tree scrolled down into Archive's twelve monthly folders, Lighthouse and Archive pinned at the top and a button back to app/src/components, the folder on screen",
+  "setup": [
+    "longFolders"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1000,
+      "height": 625
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "details",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false,
+        "folderTree": {
+          "foldsLeftFolders": false,
+          "shortensLongFolders": false,
+          "pinsParents": true,
+          "showsBackButton": true
+        }
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "Archive/2024-06"
+    },
+    {
+      "step": "wait",
+      "ms": 500
+    },
+    {
+      "step": "open",
+      "path": "app/src/components"
+    },
+    {
+      "step": "wait",
+      "ms": 1000
+    },
+    {
+      "step": "scrollTree",
+      "top": 338
+    },
+    {
+      "step": "wait",
+      "ms": 1500
+    },
+    {
+      "step": "treeState"
+    },
+    {
+      "step": "windowShot",
+      "name": "tree-pinned"
+    }
+  ]
+}
