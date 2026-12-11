@@ -10,8 +10,6 @@ struct FilterBarState {
     var shown = 0
     var total = 0
     var filters = PaneFilters()
-    /// The command Space runs while a name is typed, when ⇧Space types the spaces: the bar says so.
-    var spaceCommand: String?
     /// The title of a value chosen, for a menu's button.
     var title: (String) -> String? = { _ in nil }
     /// The menus the items here offer: Rating only where there are pictures. A menu with something chosen shows all
@@ -36,8 +34,6 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     private let symbol = NSImageView()
     private let value = PaneBannerBar.titleLabel(id: "listFilter.value")
     private let count = PaneBannerBar.detailLabel(id: "listFilter.count")
-    /// "⇧Space types a space", while Space runs a command of its own.
-    private let spaceHint = ListLabel()
     /// How a name typed matches, Fuzzy or Contains: a menu of the two.
     let modes = PaneBannerBar.button("listFilter.mode")
     /// Add to Filters: the name typed becomes one of the bar's filters.
@@ -67,7 +63,6 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     private(set) var nothingMatches = false
     /// Whether the bar is on screen.
     private(set) var isShowingFilter = false
-    private var wantsSpaceHint = false
 
     enum OverflowItem: Equatable {
         case names
@@ -116,10 +111,6 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         isHidden = true
         symbol.image = Self.symbol("magnifyingglass", "Filter names")
         symbol.imageScaling = .scaleProportionallyDown
-        spaceHint.font = ThemeFonts.sans(DesignTokens.typeScale.small)
-        spaceHint.stringValue = Self.spaceHintText
-        spaceHint.setAccessibilityIdentifier("listFilter.spaceHint")
-        spaceHint.isHidden = true
         modes.toolTip = "How the name typed matches"
         modes.setAccessibilityLabel("Match names by")
         modes.target = self
@@ -153,7 +144,7 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
             button.action = #selector(openedGroup(_:))
             groupButtons[group] = button
         }
-        for view in [symbol, value, count, spaceHint, modes, clearName, add, names] as [NSView] { addSubview(view) }
+        for view in [symbol, value, count, modes, clearName, add, names] as [NSView] { addSubview(view) }
         for group in FilterGroup.allCases { if let button = groupButtons[group] { addSubview(button) } }
         for view in [overflow, clear, close] as [NSView] { addSubview(view) }
         setAccessibilityElement(true)
@@ -164,11 +155,6 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
-
-    static let spaceHintText = ShortcutLabels.format("Shift+Space") + " types a space"
-
-    /// Whether the bar says how a space is typed.
-    var showsSpaceHint: Bool { !spaceHint.isHidden }
 
     // MARK: Showing
 
@@ -210,8 +196,6 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         modes.title = state.mode.label
         add.isHidden = !typed
         clearName.isHidden = !typed || !state.typedIsReadOnly
-        wantsSpaceHint = typed && !state.typedIsReadOnly && state.spaceCommand != nil
-        spaceHint.toolTip = state.spaceCommand.map { "Space: \($0). \(Self.spaceHintText) into the filter." }
         applyColors()
         needsLayout = true
     }
@@ -349,7 +333,6 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         symbol.contentTintColor = NSColor(nothingMatches ? palette.dangerText : palette.textSecondary)
         value.textColor = NSColor(shownState.query.isEmpty ? palette.textSecondary : palette.textPrimary)
         count.textColor = NSColor(nothingMatches ? palette.dangerText : palette.textSecondary)
-        spaceHint.textColor = NSColor(palette.textSecondary)
         add.contentTintColor = NSColor(theme.accent.solid)
         close.contentTintColor = NSColor(palette.textSecondary)
         clearName.contentTintColor = NSColor(palette.textSecondary)
@@ -706,7 +689,6 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         if typed && readOnly { tail += gap + iconSide }
         if typed { tail += gap + iconSide }
         let valueWidth = max(0, min(value.textWidth, right - x - tail))
-        spaceHint.isHidden = !wantsSpaceHint || right - x - tail - valueWidth < spaceHint.textWidth + gap
         // A name too narrow for even a few of its letters isn't drawn at all; where nothing is typed into the bar (the
         // Viewer view), neither its field's place nor its symbol shows until a name typed in a list does.
         let typingPlace = !readOnly || typed
@@ -717,10 +699,6 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         if countShown {
             place(count, x: x + gap, width: count.textWidth, height: count.lineHeight)
             x += gap + count.textWidth
-        }
-        if !spaceHint.isHidden {
-            place(spaceHint, x: x + gap, width: spaceHint.textWidth, height: spaceHint.lineHeight)
-            x += gap + spaceHint.textWidth
         }
         if modesShown {
             place(modes, x: x + gap, width: modesWidth, height: controlHeight)

@@ -1928,22 +1928,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         state.filters = paneFilters
         // Rating where there are pictures, in a folder: the bar's menus never apply to search results.
         if !(searchDisplay == nil && offersRating) { state.offered.remove(.rating) }
-        state.spaceCommand = spaceCommandOverFilter
         state.typedIsReadOnly = mode == .viewer
         let titles = chosenTitles
         state.title = { titles[$0] }
         container.filterBar.show(filterBarShows, state: state, theme: theme)
         container.layoutFilterBar()
-    }
-
-    /// The name of the command Space runs while a filter is typed, when ⇧Space is left to type the spaces
-    /// (`ContentKeys`); nil while Space types them itself.
-    private var spaceCommandOverFilter: String? {
-        let keys = shortcuts
-        guard let command = keys.command(pressed: "Space"), keys.command(pressed: "Shift+Space") == nil else {
-            return nil
-        }
-        return ShortcutCommands.definition(command).label
     }
 
     private func refreshState() {

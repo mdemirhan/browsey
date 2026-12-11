@@ -295,7 +295,7 @@ The plan they were built from, with the reasons for each and what was dropped, i
 - **The button back to your folder is at the tree's right edge**, at most half its width, past where most names end.
 - **Typing in the tree filters it** (the mock is `docs/mocks/tree-filter.html`).
   Typing with the keyboard in the tree starts it, as in the file list.
-  A bar across the top of the tree shows it, the list's filter bar with the name typed alone (no Add to Filters, no menus of filters, and no "⇧Space types a space", for want of room): the text typed (no caret), how many rows match of those it looked through, a menu of Fuzzy and Contains, and a ✕ that ends it;
+  A bar across the top of the tree shows it, the list's filter bar with the name typed alone (no Add to Filters and no menus of filters, for want of room): the text typed (no caret), how many rows match of those it looked through, a menu of Fuzzy and Contains, and a ✕ that ends it;
   red while nothing matches.
   It takes the place of the Folders label, or in the integrated layout sits over the list.
   ⌫ takes a letter back, ⌥⌫ a word, ⇧Space types a space.

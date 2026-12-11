@@ -80,10 +80,9 @@ How names are ordered and matched, what search and the filters find, batch renam
   Once one is typed, in a folder or over search results, Space runs the command Settings → Shortcuts gives it, as without a filter (Open in Viewer, or Quick Look), and the filter stays, so the file found opens without ending the filter first;
   ⇧Space types the space, unless a command was given ⇧Space.
   A space is rarely needed, as Fuzzy finds the letters in order with anything between them.
-  While Space has a command and ⇧Space has none, the filter bar says "⇧Space types a space" in the secondary color before Fuzzy and Contains, its tooltip naming Space's command, where it fits beside the symbol, the count and some of the text;
-  it gives way first when the pane is narrow.
-  Over search results the filter is in the results bar's field, not the bar, and Help says it.
-  With Space given to no command, Space types the space and the bar says nothing of it.
+  The filter bar doesn't say so; the guide's Finding Files page does.
+  Over search results the filter is in the results bar's field, not the bar.
+  With Space given to no command, Space types the space.
   The arrows always move the selection;
   the filter has no caret.
   ⌥⌫ takes the filter's last word back.
@@ -108,7 +107,7 @@ How names are ordered and matched, what search and the filters find, batch renam
   The plan is [plans/viewer-as-a-view.md](../plans/viewer-as-a-view.md).
   Nothing is typed in the Viewer view, whose letters are its tools ("The Viewer is a sixth view of the folder" in [views.md](views.md)).
   Entering it with a name typed in another view, the bar opens if it was hidden and shows the name as an item, read-only, with an ✕ that clears it as Esc does in a list;
-  Fuzzy and Contains and "⇧Space types a space" are left out.
+  Fuzzy and Contains are left out.
   The name stays a typed name: not one of the bar's filters, ending with its folder, and back in another view it is the text typed again, to go on typing or take back with ⌫.
   Add Name to Filters (View menu, the + beside it) moves it into the bar's filters, as in a list;
   Clear and hiding the bar do what they do everywhere;

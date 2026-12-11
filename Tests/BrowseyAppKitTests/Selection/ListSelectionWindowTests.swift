@@ -227,29 +227,18 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.filter == "my d")
             #expect(list.rowNames == ["my doc.txt"])
             #expect(fake.presented == 0)
-            let bar = tab.content.container.filterBar
-            bar.frame.size.width = 900
-            bar.layoutSubtreeIfNeeded()
-            #expect(bar.showsSpaceHint)
-            // Too narrow for it, the hint gives way to the text.
-            bar.frame.size.width = 260
-            bar.layoutSubtreeIfNeeded()
-            #expect(!bar.showsSpaceHint)
             list.key("Space")
             #expect(tab.activePane.viewer?.path == path(tab, "my doc.txt"))
             #expect(tab.content.filter == "my d")
             #expect(await tab.closeViewer(in: tab.activePane))
             #expect(tab.content.filter == "my d")
             tab.content.focusList()
-            // Space taken off in Settings types a space itself, and the bar no longer speaks of ⇧Space.
+            // Space taken off in Settings types a space itself.
             let keys = tab.content.shortcutsProvider
             let unassigned: ShortcutOverrides = ["viewFile": ["Cmd+Shift+E"]]
             tab.content.shortcutsProvider = { ShortcutCommands.resolve(unassigned) }
             list.key("Space")
             #expect(tab.content.filter == "my d ")
-            bar.frame.size.width = 900
-            bar.layoutSubtreeIfNeeded()
-            #expect(!bar.showsSpaceHint)
             list.key("Backspace")
             tab.content.shortcutsProvider = keys
             #expect(!identified("list.header", in: tab.content.container).isEmpty)
