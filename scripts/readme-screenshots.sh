@@ -86,6 +86,9 @@ mkdir "$project/mobile/screens"
 cp -p "$project/design/screens/home.png" "$project/design/screens/map.png" "$project/mobile/screens/"
 touch -r "$project/design/screens" "$project/mobile/screens"
 touch -r "$project/mobile/README.md" "$project/mobile"
+# The pictures show a Swift app where the fixture has a React one: Swift files get a preview of their code in Icons
+# view, where .jsx and .js files would show their editor's icon (tools/capture/readme/swift-app.py).
+python3 tools/capture/readme/swift-app.py "$project"
 mkdir -p "$out"
 # The fixture's text files are placeholders; the scenes that show a file's text get real ones, each file and its
 # folder keeping their dates.

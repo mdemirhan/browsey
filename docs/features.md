@@ -109,7 +109,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   **Advanced Search… (`⌥⌘F`)** opens a larger sheet that explains how the query reads and lets you click conditions in.
 
 <p align="center">
-  <img src="screenshots/advanced-search.png" alt="The Advanced Search sheet showing a multi-condition query (ext:jsx,js modified:30d skip:node_modules) with syntax tinting, a plain-English breakdown, and clickable condition chips" width="900">
+  <img src="screenshots/advanced-search.png" alt="The Advanced Search sheet showing a multi-condition query (ext:swift,json modified:30d skip:fixtures) with syntax tinting, a plain-English breakdown, and clickable condition chips" width="900">
 </p>
 
 - **Cheap-first evaluation**: metadata not present in a directory listing is read only for items that passed earlier checks, cheapest first, without ever opening file contents.

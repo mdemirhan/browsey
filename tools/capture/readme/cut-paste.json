@@ -49,10 +49,10 @@
     {
       "step": "select",
       "names": [
-        "TripCard.jsx",
-        "TripList.jsx",
-        "TripMap.jsx",
-        "TripTimeline.jsx"
+        "TripCard.swift",
+        "TripList.swift",
+        "TripMap.swift",
+        "TripTimeline.swift"
       ]
     },
     {

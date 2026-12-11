@@ -45,7 +45,7 @@
     },
     {
       "step": "type",
-      "text": "ext:jsx,js modified:30d skip:node_modules"
+      "text": "ext:swift,json modified:30d skip:fixtures"
     },
     {
       "step": "wait",
