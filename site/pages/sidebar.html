@@ -1,0 +1,50 @@
+<!--
+title: Sidebar and folder tree
+description: Favorites and your disks, a folder tree you expand in place, and four options that keep it short: fold the folders you've left, shorten long folders, pin the parent folders and keep a button back to your folder.
+nav: 3.5
+navTitle: Sidebar & Tree
+-->
+<h2>Favorites and Locations</h2>
+<p>The left pane starts with your Favorites, then Locations: Home, your disks, disk images and servers, and the Trash.</p>
+<ul>
+  <li><strong>Add a folder to Favorites</strong> with <kbd>⌃⌘T</kbd> (File ▸ Add to Favorites).</li>
+  <li><strong>Reorder Favorites</strong> by dragging them.</li>
+  <li><strong>Give a favorite its own icon:</strong> right-click it, choose Change Icon…, and search the system's symbols by name.</li>
+  <li><strong>Eject</strong> a disk, disk image or server with the Eject button beside it.</li>
+  <li><strong>Favorites in Their Own Section</strong> (View ▸ Folder Tree) puts Favorites and Locations in a section of their own above the tree. It's off at first, and they are listed at the top of the tree.</li>
+</ul>
+
+<h2>The folder tree</h2>
+<p>The tree shows the folders inside each other, so you can look into a folder without leaving the one you're in.</p>
+<ul>
+  <li><strong>A click on a folder</strong> opens it in the pane. A double-click also expands or collapses it in the tree. Turn on View ▸ Folder Tree ▸ Expand Folders with a Single Click to have one click do both.</li>
+  <li><strong>With the keyboard:</strong> <kbd>Tab</kbd> moves the keyboard between the tree and the panes. <kbd>↑</kbd> and <kbd>↓</kbd> go to the folder above or below and open it, <kbd>→</kbd> expands a folder and <kbd>←</kbd> collapses it.</li>
+  <li><strong>Start the tree at a folder.</strong> Select a folder and choose Go ▸ Use as Tree Root: the tree then shows only that folder and what's inside it. A click on Home or a disk in Locations starts the tree there too, and <kbd>⇧⌘H</kbd> (Go ▸ Home) starts it at your home folder again. The bar above the tree names the folder it starts at.</li>
+  <li><strong>Hide the tree</strong> with <kbd>⌃⌘S</kbd> (View ▸ Hide Folder Tree), and show it again the same way.</li>
+</ul>
+
+<h2 id="filter-the-tree">Filter the tree</h2>
+<p>Click in the tree and type part of a folder's name. The tree shows only the folders whose names match, each with the folders above it, and the path to the folder you're in. The best match is selected; nothing opens until you press <kbd>Space</kbd>, <kbd>Return</kbd> or <kbd>→</kbd>. <kbd>Esc</kbd> ends the filter. The bar above the tree sets how letters match: <a href="finding-files.html#fuzzy-or-contains">Fuzzy or Contains</a>.</p>
+
+<h2 id="keep-it-tidy">Keep the tree tidy</h2>
+<p>As you go from folder to folder, the folders you opened stay expanded and the tree grows long. Four options keep it short. They are off at first: turn them on in View ▸ Folder Tree, or in the options bar at the bottom of the tree.</p>
+<table>
+  <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Fold Folders You’ve Left</strong></td><td>A folder you haven't used while you opened two other folders folds into a single row. The row shows where you were inside it, and a click takes you back there.</td></tr>
+    <tr><td><strong>Shorten Long Folders</strong></td><td>A folder with more than 9 subfolders shows only the two on each side of the way to the folder you're in. The rest are behind a row above and a row below, such as “3 more”: click one to show them.</td></tr>
+    <tr><td><strong>Pin Parent Folders While Scrolling</strong></td><td>As you scroll, the folders that hold the rows at the top stay pinned at the top, so you always see where you are.</td></tr>
+    <tr><td><strong>Button Back to Your Folder</strong></td><td>When the folder you're in scrolls out of sight, a button appears that scrolls back to it.</td></tr>
+  </tbody>
+</table>
+<p>Here, the same three folders were opened one after the other, with Fold Folders You’ve Left off and on:</p>
+<beforeafter label="Folding folders you left">
+  <shot name="tree-plain" tab="Off" alt="The folder tree with app, design and photos all still expanded after opening them"></shot>
+  <shot name="tree-folded" tab="Folded" alt="The folder tree with the folders left behind folded into single rows"></shot>
+</beforeafter>
+<p>And a folder of twelve monthly folders, with Shorten Long Folders off and on:</p>
+<beforeafter label="Shortening a long folder">
+  <shot name="tree-long" tab="Off" alt="The folder tree listing all twelve monthly folders inside Archive"></shot>
+  <shot name="tree-shortened" tab="Shortened" alt="The folder tree listing only the two monthly folders on each side of the one open, the rest behind rows reading 3 more and 4 more"></shot>
+</beforeafter>
+<p>The folders above the one you're in never fold, and the folder you're in lists all its subfolders. Nothing folds or moves while your pointer or keyboard is in the tree, so rows never jump under the cursor: the tree tidies once you leave it.</p>

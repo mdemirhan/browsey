@@ -52,12 +52,17 @@
       Jump to a folder with Go To, type to filter, narrow with the Filter Bar, and find any file in moments, with results as you type.
     </td>
     <td width="33%" valign="top">
+      <a href="https://browsey.app/sidebar.html"><img src="docs/screenshots/folder-tree.png" alt="Sidebar and folder tree"></a><br>
+      <a href="https://browsey.app/sidebar.html"><strong>Sidebar and folder tree</strong></a><br>
+      Favorites and your disks, a folder tree you expand in place, and options that fold, shorten and pin it as you go.
+    </td>
+  </tr>
+  <tr>
+    <td width="33%" valign="top">
       <a href="https://browsey.app/copy-and-move.html"><img src="docs/screenshots/cut-paste.png" alt="Copying and moving"></a><br>
       <a href="https://browsey.app/copy-and-move.html"><strong>Copying and moving</strong></a><br>
       Copy between two panes with one key, cut and paste for real, gather files from many folders, and undo anything.
     </td>
-  </tr>
-  <tr>
     <td width="33%" valign="top">
       <a href="https://browsey.app/tabs.html"><img src="docs/screenshots/tab-view.png" alt="Tabs, panes and windows"></a><br>
       <a href="https://browsey.app/tabs.html"><strong>Tabs, panes and windows</strong></a><br>
@@ -68,13 +73,13 @@
       <a href="https://browsey.app/views.html"><strong>Views and photos</strong></a><br>
       Six views, captions and backgrounds for pictures, sidecar files folded away, and a view each folder keeps.
     </td>
+  </tr>
+  <tr>
     <td width="33%" valign="top">
       <a href="https://browsey.app/photos.html"><img src="docs/screenshots/picture-compare.png" alt="Viewing and culling photos"></a><br>
       <a href="https://browsey.app/photos.html"><strong>Viewing and culling photos</strong></a><br>
       Check focus and exposure with one key, compare shots side by side, and sort a shoot with tag keys.
     </td>
-  </tr>
-  <tr>
     <td width="33%" valign="top">
       <a href="https://browsey.app/culling.html"><img src="docs/screenshots/picture-viewer.png" alt="Culling a shoot"></a><br>
       <a href="https://browsey.app/culling.html"><strong>Culling a shoot</strong></a><br>
@@ -85,13 +90,13 @@
       <a href="https://browsey.app/reading.html"><strong>Reading and editing files</strong></a><br>
       Code, Markdown, PDFs, Office files and media right in the pane, with a quick edit when you need one.
     </td>
+  </tr>
+  <tr>
     <td width="33%" valign="top">
       <a href="https://browsey.app/renaming.html"><img src="docs/screenshots/batch-rename.png" alt="Renaming, converting and archives"></a><br>
       <a href="https://browsey.app/renaming.html"><strong>Renaming, converting and archives</strong></a><br>
       Rename one file or a whole shoot, convert images, and make and open archives in place.
     </td>
-  </tr>
-  <tr>
     <td width="33%" valign="top">
       <a href="https://browsey.app/sizes.html"><img src="docs/screenshots/folder-sizes.png" alt="Sizes and information"></a><br>
       <a href="https://browsey.app/sizes.html"><strong>Sizes and information</strong></a><br>
@@ -102,7 +107,6 @@
       <a href="https://browsey.app/keys.html"><strong>Keys and settings</strong></a><br>
       Run any command by name, give it the keys you want, and make Browsey work your way.
     </td>
-    <td width="33%" valign="top"></td>
   </tr>
 </table>
 

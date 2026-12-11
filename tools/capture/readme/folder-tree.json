@@ -1,0 +1,75 @@
+{
+  "name": "folder-tree",
+  "description": "The folder tree after visiting app/src/components, photos, design and Archive/2024-06, with Fold Folders You’ve Left and Shorten Long Folders on",
+  "setup": [
+    "longFolders"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1000,
+      "height": 625
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "details",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "command",
+      "id": "toggleTreeFolding"
+    },
+    {
+      "step": "command",
+      "id": "toggleTreeShortening"
+    },
+    {
+      "step": "open",
+      "path": "app/src/components"
+    },
+    {
+      "step": "wait",
+      "ms": 500
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 500
+    },
+    {
+      "step": "open",
+      "path": "design"
+    },
+    {
+      "step": "wait",
+      "ms": 500
+    },
+    {
+      "step": "open",
+      "path": "Archive/2024-06"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "folder-tree"
+    }
+  ]
+}

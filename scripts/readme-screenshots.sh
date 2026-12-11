@@ -14,7 +14,8 @@
 # and lands in docs/screenshots/<name>.png. A scene of the guide's may take several pictures, each windowShot by its
 # own name, so that pictures to compare are of one window. A scene's "setup" list asks for what the project needs
 # beyond the fixture: hideRaw (the empty raw/ folder out of photos), sidecars (XMP sidecars and tags on five photos),
-# gather (two shoots and a Keepers folder to gather into), portfolio (a Portfolio folder of six photos, as two-panes has),
+# gather (two shoots and a Keepers folder to gather into), longFolders (an Archive folder of twelve monthly
+# folders, more than Shorten Long Folders lets a folder show), portfolio (a Portfolio folder of six photos, as two-panes has),
 # guidePhotos (the guide's own photos in photos: an owl with a focus point on its eye and a trail sign, from
 # tools/capture/help/photos), ratings (XMP sidecars rating eight photos, one rejected), rawEdits (a real RAW in photos, the
 # owner's, with its XMP sidecar and the Capture One session settings that hold its edits, copied from
@@ -202,6 +203,14 @@ PY
             cp -p "$project/photos/$name.jpg" "$project/Shoots/Tuesday/"
         done
     fi
+    # The folder tree's pictures need a folder of more than nine subfolders, which Shorten Long Folders shortens.
+    if has longFolders; then
+        touch -r "$project" "$out/project-time"
+        for month in 01 02 03 04 05 06 07 08 09 10 11 12; do
+            mkdir -p "$project/Archive/2024-$month"
+            cp -p "$project/README.md" "$project/Archive/2024-$month/notes.md"
+        done
+    fi
     # The guide's own photos join the others in photos, with camera details and the owl's focus point.
     if has guidePhotos; then
         touch -r "$project/photos" "$out/photos-time"
@@ -253,6 +262,10 @@ PY
     fi
     if has gather; then
         rm -rf "$project/Shoots" "$project/Keepers"
+        touch -r "$out/project-time" "$project"
+    fi
+    if has longFolders; then
+        rm -rf "$project/Archive"
         touch -r "$out/project-time" "$project"
     fi
     if has guidePhotos; then

@@ -1,0 +1,67 @@
+{
+  "name": "tree-shorten",
+  "description": "The folder tree in Archive/2024-06, its twelve monthly folders listed whole and then with Shorten Long Folders on",
+  "setup": [
+    "longFolders"
+  ],
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1000,
+      "height": 625
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "details",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "favoritesPlacement": "separate",
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "Archive/2024-06"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "tree-long"
+    },
+    {
+      "step": "command",
+      "id": "toggleTreeShortening"
+    },
+    {
+      "step": "open",
+      "path": "photos"
+    },
+    {
+      "step": "wait",
+      "ms": 500
+    },
+    {
+      "step": "open",
+      "path": "Archive/2024-06"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "windowShot",
+      "name": "tree-shortened"
+    }
+  ]
+}
