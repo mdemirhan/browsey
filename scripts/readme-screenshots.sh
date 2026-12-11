@@ -11,16 +11,16 @@
 # minutes): the windows have to stay in front. A disk other than the startup disk shows in the
 # sidebar, so eject those first.
 # A README picture is a new scene: tools/capture/readme/<name>.json ends in a windowShot (or marqueeShot) called <name>,
-# and lands in docs/screenshots/<name>.png. A scene of the guide's may take several pictures, each windowShot by its
-# own name, so that pictures to compare are of one window. A scene's "setup" list asks for what the project needs
-# beyond the fixture: hideRaw (the empty raw/ folder out of photos), sidecars (XMP sidecars and tags on five photos),
-# gather (two shoots and a Keepers folder to gather into), longFolders (an Archive folder of twelve monthly
-# folders, more than Shorten Long Folders lets a folder show), fieldGuide (a PDF of text and one small photo in docs), portfolio (a Portfolio folder of six photos, as two-panes has),
-# guidePhotos (the guide's own photos in photos: an owl with a focus point on its eye and a trail sign, from
-# tools/capture/help/photos), ratings (XMP sidecars rating eight photos, one rejected), rawEdits (a real RAW in photos, the
-# owner's, with its XMP sidecar and the Capture One session settings that hold its edits, copied from
-# $cache/guide-raw: tools/capture/help/photos/SOURCES.md). When the UI changes, run this again and every picture is
-# taken again; a
+# and lands in docs/screenshots/<name>.png. A scene of the guide's may take several pictures, each windowShot by its own
+# name, so that pictures to compare are of one window. A scene's "setup" list asks for what the project needs beyond the
+# fixture: hideRaw (the empty raw/ folder out of photos), sidecars (XMP sidecars and tags on five photos), gather (two
+# shoots and a Keepers folder to gather into), longFolders (an Archive folder of twelve monthly folders, more than
+# Shorten Long Folders lets a folder show, ten photos and a note in 2024-06), fieldGuide (a PDF of text and one small
+# photo in docs), portfolio (a Portfolio folder of six photos, as two-panes has), guidePhotos (the guide's own photos in
+# photos: an owl with a focus point on its eye and a trail sign, from tools/capture/help/photos), ratings (XMP sidecars
+# rating eight photos, one rejected), rawEdits (a real RAW in photos, the owner's, with its XMP sidecar and the Capture
+# One session settings that hold its edits, copied from $cache/guide-raw: tools/capture/help/photos/SOURCES.md). When
+# the UI changes, run this again and every picture is taken again; a
 # scene whose step no longer works fails by name. At the end it names any picture README.md, docs/features.md or the
 # guide on the web (site/pages) shows that no scene makes, and any picture in docs/screenshots that none of them shows.
 set -euo pipefail
@@ -209,6 +209,11 @@ PY
         for month in 01 02 03 04 05 06 07 08 09 10 11 12; do
             mkdir -p "$project/Archive/2024-$month"
             cp -p "$project/README.md" "$project/Archive/2024-$month/notes.md"
+        done
+        # The month on screen holds a handful of files, so the pane beside the tree isn't empty.
+        for name in "Alpine lake" "Biwa shore" "Cape Point" "Coast road" "Desert dusk" "Douro valley" "Fjord morning" \
+            "Lake Wanaka" "Milford Sound" "Vik beach"; do
+            cp -p "$project/photos/$name.jpg" "$project/Archive/2024-06/"
         done
     fi
     # The Viewer's PDF picture shows a document of text with one small photo, the field guide in docs.

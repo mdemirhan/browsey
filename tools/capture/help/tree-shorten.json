@@ -9,14 +9,14 @@
     {
       "step": "window",
       "width": 1000,
-      "height": 860
+      "height": 900
     },
     {
       "step": "prefs",
       "prefs": {
         "theme": "light",
         "accent": "#007aff",
-        "viewMode": "details",
+        "viewMode": "icons",
         "sortBy": "name",
         "sortDirection": "asc",
         "notificationsEnabled": false,
@@ -37,6 +37,22 @@
     {
       "step": "wait",
       "ms": 1200
+    },
+    {
+      "step": "command",
+      "id": "increaseSize"
+    },
+    {
+      "step": "command",
+      "id": "increaseSize"
+    },
+    {
+      "step": "command",
+      "id": "increaseSize"
+    },
+    {
+      "step": "wait",
+      "ms": 800
     },
     {
       "step": "windowShot",
