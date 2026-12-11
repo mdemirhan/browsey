@@ -230,8 +230,8 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
 
 The plan they were built from, with the reasons for each and what was dropped, is [records/folder-tree.md](../records/folder-tree.md).
 
-- **Six options, each on or off on its own, the app's**: Fold Folders You've Left, Shorten Long Folders, Pin Parent Folders While Scrolling and Button Back to Your Folder, Expand Folders with a Single Click, and Favorites in Their Own Section, all off at first.
-  Nothing that moves rows by itself is on until it's chosen.
+- **Six options, each on or off on its own, the app's**: Fold Folders You've Left and Shorten Long Folders are on at first;
+  Pin Parent Folders While Scrolling, Button Back to Your Folder, Expand Folders with a Single Click, and Favorites in Their Own Section are off at first.
   They are the app's, not a window's or a tab's, as how the app answers a click is the same everywhere;
   what the tree shows stays the tab's: its root and its open and folded folders, kept as each tab and window is left.
   The options are saved;

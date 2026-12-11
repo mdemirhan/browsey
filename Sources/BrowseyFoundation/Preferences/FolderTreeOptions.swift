@@ -12,7 +12,7 @@ public struct FolderTreeOptions: Codable, Equatable, Sendable {
     /// A button points back to the folder on screen when its row is scrolled out of sight.
     public var showsBackButton = false
 
-    public static let defaults = FolderTreeOptions()
+    public static let defaults = FolderTreeOptions(foldsLeftFolders: true, shortensLongFolders: true)
 
     public init(
         foldsLeftFolders: Bool = false, shortensLongFolders: Bool = false,

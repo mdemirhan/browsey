@@ -103,7 +103,7 @@ struct ApplicationMenuTests {
                 "toggleHiddenFiles": true, "sidecarsAsFiles": true, "sidecarsFolded": false, "toggleInfoPanel": true,
                 "toggleTwoPanes": false,
                 // The folder tree's options, at their defaults.
-                "toggleTreeFolding": false, "toggleTreeShortening": false,
+                "toggleTreeFolding": true, "toggleTreeShortening": true,
                 "toggleTreePinnedParents": false, "toggleTreeBackButton": false,
                 "toggleTreeSingleClickExpand": false, "toggleTreeFavoritesApart": false,
                 "viewAsPreviewGrid": false, "viewAsPreviewRows": false, "viewAsViewer": false,

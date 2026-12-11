@@ -10,8 +10,8 @@ struct FolderTreeRulesTests {
 
     @Test func theDefaultsAreThoseDecided() {
         let options = FolderTreeOptions.defaults
-        #expect(!options.foldsLeftFolders)
-        #expect(!options.shortensLongFolders)
+        #expect(options.foldsLeftFolders)
+        #expect(options.shortensLongFolders)
         #expect(!options.pinsParents)
         #expect(!options.showsBackButton)
         #expect(AppPreferences.defaults().folderTree == .defaults)
@@ -20,9 +20,10 @@ struct FolderTreeRulesTests {
 
     @Test func aSavedRecordKeepsWhatItHasAndTheRestIsTheDefault() throws {
         let node = try JSONNode.parse(
-            Data(#"{"foldsLeftFolders": true, "pinsParents": true, "showsBackButton": 3}"#.utf8))
+            Data(#"{"foldsLeftFolders": false, "pinsParents": true, "showsBackButton": 3}"#.utf8))
         let options = FolderTreeOptions.sanitize(node)
-        #expect(options.foldsLeftFolders)
+        #expect(!options.foldsLeftFolders)
+        #expect(options.shortensLongFolders)
         #expect(options.pinsParents)
         // A value of another type is the default.
         #expect(!options.showsBackButton)
@@ -32,15 +33,17 @@ struct FolderTreeRulesTests {
 
     @Test func theOptionsGoAndComeBackThroughJSON() throws {
         var options = FolderTreeOptions.defaults
-        options.foldsLeftFolders = true
-        options.showsBackButton = false
+        options.foldsLeftFolders = false
+        options.pinsParents = true
         let data = try JSONEncoder().encode(options)
         #expect(try JSONDecoder().decode(FolderTreeOptions.self, from: data) == options)
         // A record with missing or odd values decodes to the defaults for them.
         let partial = try JSONDecoder().decode(
-            FolderTreeOptions.self, from: Data(#"{"shortensLongFolders": true, "pinsParents": "yes"}"#.utf8))
-        #expect(partial.shortensLongFolders)
+            FolderTreeOptions.self, from: Data(#"{"shortensLongFolders": false, "pinsParents": "yes"}"#.utf8))
+        #expect(partial.foldsLeftFolders)
+        #expect(!partial.shortensLongFolders)
         #expect(!partial.pinsParents)
+        #expect(!partial.showsBackButton)
     }
 
     @Test func eachOptionHasItsCommandNameAndAWayToTurnIt() {
@@ -49,11 +52,12 @@ struct FolderTreeRulesTests {
             #expect(!option.title.isEmpty && !option.summary.isEmpty)
             // Each turns its own preference on and off, and no other option.
             let defaults = AppPreferences.defaults()
+            let initial = option.isOn(in: defaults)
             var preferences = defaults
-            option.set(true, in: &preferences)
-            #expect(option.isOn(in: preferences))
-            #expect(FolderTreeOption.allCases.filter { $0.isOn(in: preferences) } == [option])
-            option.set(false, in: &preferences)
+            option.set(!initial, in: &preferences)
+            #expect(option.isOn(in: preferences) == !initial)
+            #expect(FolderTreeOption.allCases.filter { $0.isOn(in: preferences) != $0.isOn(in: defaults) } == [option])
+            option.set(initial, in: &preferences)
             #expect(preferences == defaults)
         }
         // Favorites in Their Own Section is the placement of the favorites.

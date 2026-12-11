@@ -15,6 +15,11 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             let sidebar = tab.sidebarController
+            #expect(sidebar.optionsBar.foldButton.isOn && sidebar.optionsBar.shortenButton.isOn)
+            #expect(sidebar.optionsPanel.toggle(for: .foldsLeftFolders)?.state == .on)
+            #expect(sidebar.optionsPanel.toggle(for: .shortensLongFolders)?.state == .on)
+            #expect(sidebar.optionsPanel.toggle(for: .pinsParents)?.state == .off)
+            #expect(sidebar.optionsPanel.toggle(for: .showsBackButton)?.state == .off)
             let toggle = try #require(sidebar.optionsPanel.toggle(for: .favoritesApart))
             #expect(sidebar.model.placement == .integrated && toggle.state == .off)
             tab.perform(.toggleTreeFavoritesApart)

@@ -13,8 +13,8 @@
           "foldersFirst": true,
           "singleClickExpandTreeItems": false,
           "folderTree": {
-            "foldsLeftFolders": false,
-            "shortensLongFolders": false,
+            "foldsLeftFolders": true,
+            "shortensLongFolders": true,
             "pinsParents": false,
             "showsBackButton": false
           },
@@ -283,8 +283,8 @@
           "foldersFirst": true,
           "singleClickExpandTreeItems": false,
           "folderTree": {
-            "foldsLeftFolders": false,
-            "shortensLongFolders": false,
+            "foldsLeftFolders": true,
+            "shortensLongFolders": true,
             "pinsParents": false,
             "showsBackButton": false
           },

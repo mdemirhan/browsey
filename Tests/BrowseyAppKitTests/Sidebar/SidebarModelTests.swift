@@ -437,6 +437,8 @@ struct SidebarModelTests {
 
     @Test @MainActor func aTripToTheDiskAndBackKeepsHomesOpenFoldersAndReadsThemAgain() async {
         let rig = Rig()
+        // Keep folding off so two moves away don't fold src before checking its visible child.
+        rig.model.options.foldsLeftFolders = false
         await rig.model.folderOpened("/Users/demo/src/app", .other)
         #expect(rig.model.rootPath == "/Users/demo")
         await rig.model.folderOpened("/Applications", .other)
