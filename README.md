@@ -103,7 +103,7 @@
       Measure folders, see where the space went, and read everything a file can tell you.
     </td>
     <td width="33%" valign="top">
-      <a href="https://browsey.app/keys.html"><img src="docs/screenshots/settings-shortcuts.png" alt="Keys and settings"></a><br>
+      <a href="https://browsey.app/keys.html"><img src="docs/screenshots/command-palette.png" alt="Keys and settings"></a><br>
       <a href="https://browsey.app/keys.html"><strong>Keys and settings</strong></a><br>
       Run any command by name, give it the keys you want, and make Browsey work your way.
     </td>
