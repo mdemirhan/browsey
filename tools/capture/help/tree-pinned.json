@@ -19,7 +19,6 @@
         "viewMode": "details",
         "sortBy": "name",
         "sortDirection": "asc",
-        "favoritesPlacement": "separate",
         "notificationsEnabled": false,
         "folderTree": {
           "foldsLeftFolders": false,
@@ -51,7 +50,7 @@
     },
     {
       "step": "scrollTree",
-      "top": 338
+      "top": 448
     },
     {
       "step": "wait",

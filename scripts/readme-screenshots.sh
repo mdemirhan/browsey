@@ -15,7 +15,7 @@
 # own name, so that pictures to compare are of one window. A scene's "setup" list asks for what the project needs
 # beyond the fixture: hideRaw (the empty raw/ folder out of photos), sidecars (XMP sidecars and tags on five photos),
 # gather (two shoots and a Keepers folder to gather into), longFolders (an Archive folder of twelve monthly
-# folders, more than Shorten Long Folders lets a folder show), portfolio (a Portfolio folder of six photos, as two-panes has),
+# folders, more than Shorten Long Folders lets a folder show), fieldGuide (a PDF of text and one small photo in docs), portfolio (a Portfolio folder of six photos, as two-panes has),
 # guidePhotos (the guide's own photos in photos: an owl with a focus point on its eye and a trail sign, from
 # tools/capture/help/photos), ratings (XMP sidecars rating eight photos, one rejected), rawEdits (a real RAW in photos, the
 # owner's, with its XMP sidecar and the Capture One session settings that hold its edits, copied from
@@ -157,7 +157,7 @@ if scene in ("viewer", "tab-view"):
 if scene == "markdown-pane":
     prefs["detailColumnWidths"] = {"name": 200, "modified": 150, "size": 70, "kind": 60}
 # A kind the Mac's own apps name (a Zed.app Document) stays out of these pictures.
-if scene in ("markdown-pane", "folder-view", "two-panes"):
+if scene in ("markdown-pane", "folder-view", "two-panes", "tree-pinned"):
     prefs["detailColumns"] = {"kind": False}
 json.dump({"preferences": prefs}, open(target.replace("visited-folders", "app-state"), "w"))
 PY
@@ -211,6 +211,12 @@ PY
             cp -p "$project/README.md" "$project/Archive/2024-$month/notes.md"
         done
     fi
+    # The Viewer's PDF picture shows a document of text with one small photo, the field guide in docs.
+    if has fieldGuide; then
+        touch -r "$project/docs" "$out/docs-time"
+        build/readme-photos --field-guide "$project/docs/Field guide.pdf" "tools/capture/readme/photos/Cape Point.jpg"
+        touch -r "$project/docs/setup.md" "$project/docs/Field guide.pdf"
+    fi
     # The guide's own photos join the others in photos, with camera details and the owl's focus point.
     if has guidePhotos; then
         touch -r "$project/photos" "$out/photos-time"
@@ -263,6 +269,10 @@ PY
     if has gather; then
         rm -rf "$project/Shoots" "$project/Keepers"
         touch -r "$out/project-time" "$project"
+    fi
+    if has fieldGuide; then
+        rm -f "$project/docs/Field guide.pdf"
+        touch -r "$out/docs-time" "$project/docs"
     fi
     if has longFolders; then
         rm -rf "$project/Archive"

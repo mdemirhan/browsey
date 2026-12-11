@@ -19,7 +19,6 @@
         "viewMode": "details",
         "sortBy": "name",
         "sortDirection": "asc",
-        "favoritesPlacement": "separate",
         "notificationsEnabled": false,
         "folderTree": {
           "foldsLeftFolders": false,

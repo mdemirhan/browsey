@@ -1,6 +1,9 @@
 {
   "name": "viewer-pdf",
-  "description": "The contact sheet PDF open in the viewer, beside the design folder's list",
+  "description": "The field guide, a PDF of text and one small photo, open in the Viewer",
+  "setup": [
+    "fieldGuide"
+  ],
   "root": "/Users/Shared/Lighthouse",
   "steps": [
     {
@@ -16,7 +19,6 @@
         "viewMode": "details",
         "sortBy": "name",
         "sortDirection": "asc",
-        "favoritesPlacement": "separate",
         "notificationsEnabled": false
       }
     },
@@ -26,7 +28,7 @@
     },
     {
       "step": "open",
-      "path": "design"
+      "path": "docs"
     },
     {
       "step": "wait",
@@ -35,7 +37,7 @@
     {
       "step": "select",
       "names": [
-        "Contact sheet.pdf"
+        "Field guide.pdf"
       ]
     },
     {

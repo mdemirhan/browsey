@@ -7,6 +7,8 @@
 // show.
 //
 // Extra modes used by scripts/readme-screenshots.sh for individual scenes:
+//   --field-guide <out.pdf> <photo.jpg>  a two-page guide, mostly text with the photo small beside it, for the
+//                                        Viewer's PDF picture
 //   --burst <dest-folder> <src-folder>   copy every .jpg in <src-folder> into <dest-folder> with consecutive-second EXIF
 //   --tag <tag-name> <file...>           attach a macOS Finder tag to each given file
 //   --place <dest-folder> <src-folder>   copy every .jpg in <src-folder> into <dest-folder> with the camera details,
@@ -383,6 +385,103 @@ func split(
     try data.write(to: out)
 }
 
+/// A short two-page guide, mostly text with one small photo and its caption, for the Viewer's PDF picture.
+func fieldGuide(photo: URL) -> Data {
+    let data = NSMutableData()
+    var box = CGRect(x: 0, y: 0, width: 612, height: 792)
+    guard let consumer = CGDataConsumer(data: data), let pdf = CGContext(consumer: consumer, mediaBox: &box, nil)
+    else { return Data() }
+    let ink = NSColor(white: 0.12, alpha: 1)
+    let grey = NSColor(white: 0.42, alpha: 1)
+    let body = NSMutableParagraphStyle()
+    body.lineSpacing = 3.5
+    body.paragraphSpacing = 9
+    let bodyAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont(name: "Georgia", size: 11) ?? NSFont.systemFont(ofSize: 11), .foregroundColor: ink,
+        .paragraphStyle: body,
+    ]
+    let headAttrs: [NSAttributedString.Key: Any] = [
+        .font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: ink,
+    ]
+    func text(_ paragraphs: [String]) -> NSAttributedString {
+        NSAttributedString(string: paragraphs.joined(separator: "\n"), attributes: bodyAttrs)
+    }
+    func page(_ draw: () -> Void) {
+        pdf.beginPDFPage(nil)
+        pdf.setFillColor(NSColor.white.cgColor)
+        pdf.fill(box)
+        NSGraphicsContext.saveGraphicsState()
+        NSGraphicsContext.current = NSGraphicsContext(cgContext: pdf, flipped: false)
+        draw()
+        NSGraphicsContext.restoreGraphicsState()
+        pdf.endPDFPage()
+    }
+    page {
+        ("Lighthouse Field Guide" as NSString).draw(
+            at: NSPoint(x: 60, y: 718),
+            withAttributes: [.font: NSFont.systemFont(ofSize: 24, weight: .bold), .foregroundColor: ink])
+        ("Planning a coastal walk, from the first map to the last photo" as NSString).draw(
+            at: NSPoint(x: 60, y: 696), withAttributes: [.font: NSFont.systemFont(ofSize: 11.5), .foregroundColor: grey])
+        pdf.setStrokeColor(NSColor(white: 0.85, alpha: 1).cgColor)
+        pdf.setLineWidth(0.75)
+        pdf.move(to: CGPoint(x: 60, y: 684))
+        pdf.addLine(to: CGPoint(x: 552, y: 684))
+        pdf.strokePath()
+        ("Before you go" as NSString).draw(at: NSPoint(x: 60, y: 652), withAttributes: headAttrs)
+        text([
+            "Most coastal paths are easy to follow but hard to leave. Once you are between the cliffs and the sea, "
+                + "the next way out may be an hour ahead, so plan the walk around the tide, the light and the last bus "
+                + "rather than the distance alone.",
+            "Check the tide table for the day and note the two low tides. Sections that run along the shore are only "
+                + "safe for a few hours either side of low water, and the guide marks each of them with a wave symbol.",
+            "Pack for wind even on a warm morning. A light shell, a hat and a spare layer weigh little and turn an "
+                + "exposed headland from an ordeal into the best part of the day.",
+        ]).draw(in: CGRect(x: 60, y: 420, width: 300, height: 222))
+        if let src = CGImageSourceCreateWithURL(photo as CFURL, nil),
+            let cg = CGImageSourceCreateThumbnailAtIndex(
+                src, 0,
+                [
+                    kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 600,
+                    kCGImageSourceCreateThumbnailWithTransform: true,
+                ] as CFDictionary)
+        {
+            let width: CGFloat = 168
+            let height = width * CGFloat(cg.height) / CGFloat(cg.width)
+            let frame = CGRect(x: 384, y: 640 - height, width: width, height: height)
+            pdf.draw(cg, in: frame)
+            ("The headland at Cape Point, an hour from the car park." as NSString).draw(
+                in: CGRect(x: 384, y: frame.minY - 34, width: width, height: 30),
+                withAttributes: [.font: NSFont.systemFont(ofSize: 8.5), .foregroundColor: grey])
+        }
+        ("On the trail" as NSString).draw(at: NSPoint(x: 60, y: 392), withAttributes: headAttrs)
+        text([
+            "Walk the exposed sections early, before the afternoon wind picks up, and save the sheltered valleys for "
+                + "later. Keep to the marked path near the edge: the turf often overhangs the rock, and it gives no "
+                + "warning before it goes.",
+            "Count the stiles and gates as you pass them. Each one is listed in the route notes, which makes it easy "
+                + "to know where you are when the mist comes in and the landmarks disappear.",
+            "If the weather turns, every route in this guide has at least one way inland marked in green. None of "
+                + "them is long, and most end at a road with a bus stop or a farm with a phone.",
+        ]).draw(in: CGRect(x: 60, y: 150, width: 492, height: 232))
+        ("1" as NSString).draw(at: NSPoint(x: 302, y: 48), withAttributes: [.font: NSFont.systemFont(ofSize: 9), .foregroundColor: grey])
+    }
+    page {
+        ("Taking photos" as NSString).draw(at: NSPoint(x: 60, y: 718), withAttributes: headAttrs)
+        text([
+            "The best light on the coast comes in the first and last hour of the day, when the low sun picks out the "
+                + "texture of the rock and the sea turns from grey to blue. Midday light is flat, so use those hours "
+                + "for walking and keep the camera in the bag.",
+            "Shoot more than you think you need. A burst of five frames of a breaking wave costs nothing, and the "
+                + "difference between the best and the worst of them is often the whole picture.",
+            "Back home, sort the day's photos in one pass: mark the keepers, compare the bursts side by side, and "
+                + "move the rest to the Trash before the folder grows into a chore.",
+        ]).draw(in: CGRect(x: 60, y: 470, width: 492, height: 238))
+        ("2" as NSString).draw(at: NSPoint(x: 302, y: 48), withAttributes: [.font: NSFont.systemFont(ofSize: 9), .foregroundColor: grey])
+    }
+    pdf.closePDF()
+    return data as Data
+}
+
 let args = Array(CommandLine.arguments.dropFirst())
 if args.first == "--tag" {
     let tagName = args[1]
@@ -415,6 +514,8 @@ if args.first == "--tag" {
     try split(
         before: URL(fileURLWithPath: rest[0]), after: URL(fileURLWithPath: rest[1]), to: URL(fileURLWithPath: rest[2]),
         labels: labels, stacked: stacked, at: at)
+} else if args.first == "--field-guide" {
+    try fieldGuide(photo: URL(fileURLWithPath: args[2])).write(to: URL(fileURLWithPath: args[1]))
 } else if args.first == "--burst" {
     let dest = URL(fileURLWithPath: args[1])
     let src = URL(fileURLWithPath: args[2])

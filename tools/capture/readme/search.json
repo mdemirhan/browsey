@@ -1,6 +1,6 @@
 {
   "name": "search",
-  "description": "Structured search results for size:>1mb skip:node_modules under Lighthouse",
+  "description": "Search results for trip ext:jsx under Lighthouse: a word and one condition",
   "root": "/Users/Shared/Lighthouse",
   "steps": [
     {
@@ -16,7 +16,6 @@
         "viewMode": "details",
         "sortBy": "name",
         "sortDirection": "asc",
-        "favoritesPlacement": "separate",
         "notificationsEnabled": false
       }
     },
@@ -37,7 +36,7 @@
     },
     {
       "step": "type",
-      "text": "size:>1mb skip:node_modules"
+      "text": "trip ext:jsx"
     },
     {
       "step": "wait",
@@ -51,14 +50,6 @@
     {
       "step": "wait",
       "ms": 1800
-    },
-    {
-      "step": "command",
-      "id": "sortBySize"
-    },
-    {
-      "step": "wait",
-      "ms": 800
     },
     {
       "step": "snapshot",

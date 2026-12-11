@@ -16,7 +16,6 @@
         "viewMode": "details",
         "sortBy": "name",
         "sortDirection": "asc",
-        "favoritesPlacement": "separate",
         "folderTree": {
           "foldsLeftFolders": false,
           "shortensLongFolders": false

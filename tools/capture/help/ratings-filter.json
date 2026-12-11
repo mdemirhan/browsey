@@ -21,7 +21,6 @@
         "viewerBackground": "black",
         "sortBy": "name",
         "sortDirection": "asc",
-        "favoritesPlacement": "separate",
         "notificationsEnabled": false
       }
     },

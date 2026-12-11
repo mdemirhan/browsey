@@ -16,7 +16,6 @@
         "viewMode": "icons",
         "sortBy": "name",
         "sortDirection": "asc",
-        "favoritesPlacement": "separate",
         "notificationsEnabled": false,
         "previewPointSizes": {"grid": 180, "rows": 200}
       }

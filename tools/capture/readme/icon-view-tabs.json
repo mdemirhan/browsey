@@ -16,7 +16,6 @@
         "viewMode": "icons",
         "sortBy": "name",
         "sortDirection": "asc",
-        "favoritesPlacement": "separate",
         "notificationsEnabled": false
       }
     },
