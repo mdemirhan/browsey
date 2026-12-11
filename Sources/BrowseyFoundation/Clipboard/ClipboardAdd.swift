@@ -240,6 +240,13 @@ extension ClipboardRules {
         }
         let absorbed = Set(report.absorbed.map(ExactKey.init))
         picks.removeAll { absorbed.contains(ExactKey($0.path)) }
+        // An item that came off (replaced by another of its name, or absorbed into a folder) neither switched nor
+        // stayed on the clipboard.
+        if !report.switched.isEmpty || !report.alreadyThere.isEmpty {
+            let remaining = Set(picks.map { ExactKey($0.path) })
+            report.switched.removeAll { !remaining.contains(ExactKey($0)) }
+            report.alreadyThere.removeAll { !remaining.contains(ExactKey($0)) }
+        }
         let wasEmpty = !clipboard.hasItems
         let next: CopyPasteClipboard =
             wasEmpty

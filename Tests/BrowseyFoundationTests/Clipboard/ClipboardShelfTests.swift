@@ -236,6 +236,31 @@ struct ClipboardShelfTests {
         #expect(report.replacedOnClipboard == ["/a/beta.txt", "/a/alpha.txt", "/b/alpha.txt"])
     }
 
+    /// An item already on the clipboard that Use These replaces in the same Add is not also reported as switched or
+    /// already there.
+    @Test func useThisOneOmitsReplacedItemsFromSwitchedAndAlreadyThereReports() {
+        let copied = ClipboardRules.set(.copy, ["/a/x.txt", "/a/y.txt"], capturedAt: Self.t1)
+        let (switchedNext, switchedReport) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(copied, .cut, ["/a/x.txt", "/a/y.txt", "/b/x.txt"]), to: copied,
+            answer: .useThisOne, stamp: Self.t2)
+        #expect(switchedNext.sourcePaths == ["/a/y.txt", "/b/x.txt"])
+        #expect(switchedReport.replacedOnClipboard == ["/a/x.txt"])
+        #expect(switchedReport.switched == ["/a/y.txt"])
+        #expect(
+            ClipboardTexts.addMessage(switchedReport, clipboard: switchedNext)?.contains("\u{201C}x.txt\u{201D} now")
+                != true)
+
+        let (alreadyNext, alreadyReport) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(copied, .copy, ["/a/x.txt", "/a/y.txt", "/b/x.txt"]), to: copied,
+            answer: .useThisOne, stamp: Self.t2)
+        #expect(alreadyNext.sourcePaths == ["/a/y.txt", "/b/x.txt"])
+        #expect(alreadyReport.replacedOnClipboard == ["/a/x.txt"])
+        #expect(alreadyReport.alreadyThere == ["/a/y.txt"])
+        #expect(
+            ClipboardTexts.addMessage(alreadyReport, clipboard: alreadyNext)?.contains("\u{201C}x.txt\u{201D} already")
+                != true)
+    }
+
     /// An item inside a folder being added keeps its place if that folder is replaced by another in the same Add, even
     /// when its own leaf name matches the clashing folder's name.
     @Test func useThisOneLeavesAnAbsorbedChildOfTheSameNameWhenItsFolderIsReplaced() {
