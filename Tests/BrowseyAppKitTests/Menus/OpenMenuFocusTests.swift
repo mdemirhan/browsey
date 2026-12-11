@@ -75,6 +75,11 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             try harness.keepWriteOperations()
             let (tab, _) = try await harness.openList()
+            // The Trash the window reads is its own, so Empty Trash doesn't change with this Mac's Trash while the
+            // menus are compared. A read of the real one still on its way is dropped as older.
+            tab.trashIsEmptyReader = { false }
+            tab.refreshTrashState()
+            #expect(await waitUntil { tab.trashIsEmpty == false })
             let window = try #require(tab.window)
             focus.makeKey(window, main: window)
             let menu = MainMenu(windows: harness.windows)
