@@ -14,6 +14,7 @@
 //   <clip label="…"><shot … caption="…"></shot>…</clip>               pictures played in turn, like a short movie
 // It fails, naming each, on a screenshot no scene makes, a link to a page that isn't there, or an anchor no page has.
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 
@@ -548,7 +549,16 @@ if (problems.length) {
   process.exit(1);
 }
 
-for (const { page, html } of built) writeFileSync(join(out, page.out), html);
+// Each picture's address carries a hash of its source, so a picture taken again under the same name is never paired, in a
+// browser's cache, with the old copy of its other half (a beforeafter, a switcher).
+const shotVersions = new Map(
+  [...usedShots].map(([name, file]) => [name, createHash("sha1").update(readFileSync(file)).digest("hex").slice(0, 10)]),
+);
+const versioned = (html: string) =>
+  html.replace(/\bimg\/([\w-]+)\.webp(?=["')\s])/g, (all, name: string) =>
+    shotVersions.has(name) ? `img/${name}.webp?v=${shotVersions.get(name)}` : all,
+  );
+for (const { page, html } of built) writeFileSync(join(out, page.out), versioned(html));
 writeFileSync(join(out, "search.json"), JSON.stringify(searchIndex));
 
 // The site's own files, the app's icon, and each screenshot a page shows as WebP (made once, again when the PNG changes).

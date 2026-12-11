@@ -1,0 +1,70 @@
+{
+  "name": "tree-filter",
+  "description": "Typing tes in the folder tree: the folders whose names match, the folders above them dimmed, and the way to app/src/components, the folder on screen",
+  "root": "/Users/Shared/Lighthouse",
+  "steps": [
+    {
+      "step": "window",
+      "width": 1000,
+      "height": 625
+    },
+    {
+      "step": "prefs",
+      "prefs": {
+        "theme": "light",
+        "accent": "#007aff",
+        "viewMode": "icons",
+        "sortBy": "name",
+        "sortDirection": "asc",
+        "folderTree": {
+          "foldsLeftFolders": false,
+          "shortensLongFolders": false
+        },
+        "notificationsEnabled": false
+      }
+    },
+    {
+      "step": "rootTree",
+      "path": "/Users/Shared/Lighthouse"
+    },
+    {
+      "step": "open",
+      "path": "app/tests/e2e"
+    },
+    {
+      "step": "wait",
+      "ms": 500
+    },
+    {
+      "step": "open",
+      "path": "app/src/components"
+    },
+    {
+      "step": "wait",
+      "ms": 800
+    },
+    {
+      "step": "command",
+      "id": "focusTreePane"
+    },
+    {
+      "step": "wait",
+      "ms": 300
+    },
+    {
+      "step": "type",
+      "text": "tes"
+    },
+    {
+      "step": "wait",
+      "ms": 1200
+    },
+    {
+      "step": "treeState"
+    },
+    {
+      "step": "windowShot",
+      "name": "tree-filter"
+    }
+  ]
+}
