@@ -400,6 +400,7 @@ func fieldGuide(photo: URL) -> Data {
         .font: NSFont(name: "Georgia", size: 11) ?? NSFont.systemFont(ofSize: 11), .foregroundColor: ink,
         .paragraphStyle: body,
     ]
+    let footAttrs: [NSAttributedString.Key: Any] = [.font: NSFont.systemFont(ofSize: 9), .foregroundColor: grey]
     let headAttrs: [NSAttributedString.Key: Any] = [
         .font: NSFont.systemFont(ofSize: 13, weight: .semibold), .foregroundColor: ink,
     ]
@@ -421,7 +422,8 @@ func fieldGuide(photo: URL) -> Data {
             at: NSPoint(x: 60, y: 718),
             withAttributes: [.font: NSFont.systemFont(ofSize: 24, weight: .bold), .foregroundColor: ink])
         ("Planning a coastal walk, from the first map to the last photo" as NSString).draw(
-            at: NSPoint(x: 60, y: 696), withAttributes: [.font: NSFont.systemFont(ofSize: 11.5), .foregroundColor: grey])
+            at: NSPoint(x: 60, y: 696),
+            withAttributes: [.font: NSFont.systemFont(ofSize: 11.5), .foregroundColor: grey])
         pdf.setStrokeColor(NSColor(white: 0.85, alpha: 1).cgColor)
         pdf.setLineWidth(0.75)
         pdf.move(to: CGPoint(x: 60, y: 684))
@@ -463,7 +465,7 @@ func fieldGuide(photo: URL) -> Data {
             "If the weather turns, every route in this guide has at least one way inland marked in green. None of "
                 + "them is long, and most end at a road with a bus stop or a farm with a phone.",
         ]).draw(in: CGRect(x: 60, y: 150, width: 492, height: 232))
-        ("1" as NSString).draw(at: NSPoint(x: 302, y: 48), withAttributes: [.font: NSFont.systemFont(ofSize: 9), .foregroundColor: grey])
+        ("1" as NSString).draw(at: NSPoint(x: 302, y: 48), withAttributes: footAttrs)
     }
     page {
         ("Taking photos" as NSString).draw(at: NSPoint(x: 60, y: 718), withAttributes: headAttrs)
@@ -476,7 +478,7 @@ func fieldGuide(photo: URL) -> Data {
             "Back home, sort the day's photos in one pass: mark the keepers, compare the bursts side by side, and "
                 + "move the rest to the Trash before the folder grows into a chore.",
         ]).draw(in: CGRect(x: 60, y: 470, width: 492, height: 238))
-        ("2" as NSString).draw(at: NSPoint(x: 302, y: 48), withAttributes: [.font: NSFont.systemFont(ofSize: 9), .foregroundColor: grey])
+        ("2" as NSString).draw(at: NSPoint(x: 302, y: 48), withAttributes: footAttrs)
     }
     pdf.closePDF()
     return data as Data
