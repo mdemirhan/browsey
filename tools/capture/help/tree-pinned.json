@@ -50,7 +50,7 @@
     },
     {
       "step": "scrollTree",
-      "top": 448
+      "top": 396
     },
     {
       "step": "wait",
