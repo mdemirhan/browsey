@@ -75,15 +75,17 @@ public enum FSEventsFolderWatcher {
         guard let resolved = realpath(disk ?? path, nil) else { return nil }
         let streamRoot = String(cString: resolved)
         free(resolved)
-        let root = disk.map { streamRoot + path.dropFirst($0.count) } ?? streamRoot
-
-        let context = Context(root: root, onChange: onChange, onFail: onFail)
+        let root = disk.map { resolvedRoot(path: path, onDisk: $0, resolvedDisk: streamRoot) } ?? streamRoot
+        // Use the caller-visible folder name so `FolderWatches` recognizes events on a symlinked root whose
+        // displayed basename differs from its resolved target's basename.
+        let context = Context(root: root, rootName: DiskPath(path).name, onChange: onChange, onFail: onFail)
         var streamContext = FSEventStreamContext(
             version: 0, info: Unmanaged.passRetained(context).toOpaque(), retain: nil,
             release: releaseContext, copyDescription: nil)
+        // Without `UseCFTypes`, FSEvents hands the callback a raw `char **` array so nested paths outside the
+        // watched folder's direct children can be discarded in place without allocating CFArray/CFString/String.
         let flags = FSEventStreamCreateFlags(
-            kFSEventStreamCreateFlagUseCFTypes | kFSEventStreamCreateFlagFileEvents
-                | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot)
+            kFSEventStreamCreateFlagFileEvents | kFSEventStreamCreateFlagNoDefer | kFSEventStreamCreateFlagWatchRoot)
         guard
             let stream = FSEventStreamCreate(
                 kCFAllocatorDefault, eventCallback, &streamContext, [streamRoot] as CFArray,
@@ -100,6 +102,158 @@ public enum FSEventsFolderWatcher {
         }
         let handle = StreamHandle(stream: stream, context: context)
         return { handle.stop() }
+    }
+
+    /// Rewrites `path` onto `resolvedDisk` when `disk` is a component-delimited byte prefix of `path`.
+    static func resolvedRoot(path: String, onDisk disk: String, resolvedDisk: String) -> String {
+        let pathBytes = Array(path.utf8)
+        let diskBytes = Array(disk.utf8)
+        let slash = UInt8(ascii: "/")
+        guard !diskBytes.isEmpty, pathBytes.count >= diskBytes.count,
+            pathBytes[..<diskBytes.count].elementsEqual(diskBytes)
+        else { return path }
+        if pathBytes.count == diskBytes.count { return resolvedDisk }
+        let diskEndsWithSlash = diskBytes.last == slash
+        guard diskEndsWithSlash || pathBytes[diskBytes.count] == slash else { return path }
+        let suffixStart = diskBytes.count
+        var combined = Array(resolvedDisk.utf8)
+        if combined.last == slash && pathBytes[suffixStart] == slash {
+            combined.append(contentsOf: pathBytes[(suffixStart + 1)...])
+        } else if combined.last != slash && pathBytes[suffixStart] != slash {
+            combined.append(slash)
+            combined.append(contentsOf: pathBytes[suffixStart...])
+        } else {
+            combined.append(contentsOf: pathBytes[suffixStart...])
+        }
+        return String(decoding: combined, as: UTF8.self)
+    }
+
+    /// The outcome of classifying one raw NUL-terminated FSEvents path against a watched folder.
+    enum EventMatch: Equatable {
+        case ignore
+        case name(String)
+        case rescan
+    }
+
+    /// Canonical UTF-8 bytes of a watch root (trailing slashes stripped except for `"/"`).
+    static func normalizedRootBytes(_ root: String) -> [UInt8] {
+        var bytes = Array(root.utf8)
+        let slash = UInt8(ascii: "/")
+        while bytes.count > 1 && bytes.last == slash {
+            bytes.removeLast()
+        }
+        return bytes
+    }
+
+    /// Classifies one NUL-terminated C path against `rootBytes` without allocating on ignored nested paths.
+    /// Never reads past the event string's NUL terminator. Preserves exact UTF-8 byte equality (NFC vs NFD),
+    /// matches root itself (with or without trailing slash) as `rootName`, matches direct children (with or without
+    /// trailing slashes) as their basename, ignores sibling prefix collisions and nested paths, and falls back to
+    /// `.rescan` if a matching direct child's bytes are not valid UTF-8.
+    static func matchEventPath(
+        _ rawPath: UnsafePointer<CChar>, rootBytes: [UInt8], rootName: String
+    ) -> EventMatch {
+        let slash = UInt8(ascii: "/")
+        guard !rootBytes.isEmpty else { return .ignore }
+
+        if rootBytes.count == 1 && rootBytes[0] == slash {
+            guard UInt8(bitPattern: rawPath[0]) == slash else { return .ignore }
+            let first = UInt8(bitPattern: rawPath[1])
+            if first == 0 { return .name(rootName) }
+            if first == slash {
+                var tail = 2
+                while UInt8(bitPattern: rawPath[tail]) == slash { tail += 1 }
+                return UInt8(bitPattern: rawPath[tail]) == 0 ? .name(rootName) : .ignore
+            }
+            var end = 2
+            while true {
+                let b = UInt8(bitPattern: rawPath[end])
+                if b == 0 { break }
+                if b == slash {
+                    var tail = end + 1
+                    while UInt8(bitPattern: rawPath[tail]) == slash { tail += 1 }
+                    if UInt8(bitPattern: rawPath[tail]) != 0 { return .ignore }
+                    break
+                }
+                end += 1
+            }
+            return decodeChildName(rawPath + 1, length: end - 1)
+        }
+
+        // Byte-by-byte prefix compare stopping at NUL or mismatch (never reads past NUL on shorter event strings).
+        for index in 0..<rootBytes.count {
+            let b = UInt8(bitPattern: rawPath[index])
+            if b == 0 || b != rootBytes[index] { return .ignore }
+        }
+        let boundary = UInt8(bitPattern: rawPath[rootBytes.count])
+        if boundary == 0 { return .name(rootName) }
+        guard boundary == slash else { return .ignore }
+
+        let start = rootBytes.count + 1
+        let firstChildByte = UInt8(bitPattern: rawPath[start])
+        if firstChildByte == 0 { return .name(rootName) }
+        if firstChildByte == slash {
+            var tail = start + 1
+            while UInt8(bitPattern: rawPath[tail]) == slash { tail += 1 }
+            return UInt8(bitPattern: rawPath[tail]) == 0 ? .name(rootName) : .ignore
+        }
+        var end = start + 1
+        while true {
+            let b = UInt8(bitPattern: rawPath[end])
+            if b == 0 { break }
+            if b == slash {
+                var tail = end + 1
+                while UInt8(bitPattern: rawPath[tail]) == slash { tail += 1 }
+                if UInt8(bitPattern: rawPath[tail]) != 0 { return .ignore }
+                break
+            }
+            end += 1
+        }
+        return decodeChildName(rawPath + start, length: end - start)
+    }
+
+    private static func decodeChildName(_ start: UnsafePointer<CChar>, length: Int) -> EventMatch {
+        // Use Swift's stdlib UTF-8 validator instead of Foundation's `String(bytes:encoding:.utf8)`, which strips a
+        // leading UTF-8 BOM (U+FEFF) and would corrupt filenames starting with U+FEFF.
+        let result = start.withMemoryRebound(to: UInt8.self, capacity: length) { bytes in
+            String(validating: UnsafeBufferPointer(start: bytes, count: length), as: UTF8.self)
+        }
+        guard let decoded = result else { return .rescan }
+        return .name(decoded)
+    }
+
+    /// Processes one FSEvents callback batch against `rootBytes` and `rootName`.
+    static func classifyBatch(
+        count: Int, rawPaths: UnsafePointer<UnsafePointer<CChar>>, eventFlags: UnsafePointer<FSEventStreamEventFlags>,
+        rootBytes: [UInt8], rootName: String
+    ) -> (names: [String?], failed: Bool) {
+        var names: [String?] = []
+        var failed = false
+        for index in 0..<count {
+            let flags = Int(eventFlags[index])
+            // The folder itself was moved, renamed or removed, or its path changed: the watch is over.
+            if flags & kFSEventStreamEventFlagRootChanged != 0 {
+                failed = true
+                continue
+            }
+            // Events were lost: anything may have changed.
+            if flags
+                & (kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped
+                    | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagEventIdsWrapped) != 0
+            {
+                names.append(nil)
+                continue
+            }
+            switch matchEventPath(rawPaths[index], rootBytes: rootBytes, rootName: rootName) {
+            case .ignore:
+                break
+            case .name(let name):
+                names.append(name)
+            case .rescan:
+                names.append(nil)
+            }
+        }
+        return (names, failed)
     }
 
     /// The stream, stopped once.
@@ -129,15 +283,21 @@ public enum FSEventsFolderWatcher {
     private final class Context: @unchecked Sendable {
         /// The folder watched, as `realpath` spells it, which is how the events spell it: both are the names the
         /// system holds for the items.
-        let root: DiskPath
+        let rootBytes: [UInt8]
+        let rootName: String
         let queue = DispatchQueue(label: "browsey.folder-watch")
         private let onChange: @MainActor (String?) -> Void
         private let onFail: @MainActor () -> Void
         private let lock = NSLock()
         private var stopped = false
 
-        init(root: String, onChange: @escaping @MainActor (String?) -> Void, onFail: @escaping @MainActor () -> Void) {
-            self.root = DiskPath(root)
+        init(
+            root: String, rootName: String, onChange: @escaping @MainActor (String?) -> Void,
+            onFail: @escaping @MainActor () -> Void
+        ) {
+            let diskRoot = DiskPath(root)
+            self.rootBytes = FSEventsFolderWatcher.normalizedRootBytes(diskRoot.string)
+            self.rootName = rootName
             self.onChange = onChange
             self.onFail = onFail
         }
@@ -148,7 +308,7 @@ public enum FSEventsFolderWatcher {
             lock.unlock()
         }
 
-        private var isStopped: Bool {
+        var isStopped: Bool {
             lock.lock()
             defer { lock.unlock() }
             return stopped
@@ -175,35 +335,13 @@ public enum FSEventsFolderWatcher {
     }
 
     private static let eventCallback: FSEventStreamCallback = { _, info, count, eventPaths, eventFlags, _ in
-        guard let info else { return }
+        guard let info, count > 0 else { return }
         let context = Unmanaged<Context>.fromOpaque(info).takeUnretainedValue()
-        let paths = unsafeBitCast(eventPaths, to: NSArray.self)
-        var names: [String?] = []
-        var failed = false
-        for index in 0..<count {
-            let flags = Int(eventFlags[index])
-            // The folder itself was moved, renamed or removed, or its path changed: the watch is over.
-            if flags & kFSEventStreamEventFlagRootChanged != 0 {
-                failed = true
-                continue
-            }
-            // Events were lost: anything may have changed.
-            if flags
-                & (kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped
-                    | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagEventIdsWrapped) != 0
-            {
-                names.append(nil)
-                continue
-            }
-            // Told from the folder's own path byte for byte: a change in a folder beside it whose name differs only in
-            // how an accent is spelled is not this folder's.
-            guard let path = (paths[index] as? String).map(DiskPath.init) else { continue }
-            if path == context.root {
-                names.append(context.root.name)
-            } else if path.parent == context.root {
-                names.append(path.name)
-            }
-        }
+        guard !context.isStopped else { return }
+        let rawPaths = eventPaths.assumingMemoryBound(to: UnsafePointer<CChar>.self)
+        let (names, failed) = classifyBatch(
+            count: count, rawPaths: rawPaths, eventFlags: eventFlags,
+            rootBytes: context.rootBytes, rootName: context.rootName)
         if !names.isEmpty || failed {
             context.deliver(names: names, failed: failed)
         }
