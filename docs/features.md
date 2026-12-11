@@ -25,7 +25,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   `⇧⌘H` returns to Home.
 - **Type to filter the tree**: it shows the folders whose names match (Fuzzy or Contains; each tab keeps its choice), each with the folders above it, and the path to the folder you're in.
   It also searches the folders behind "N more", but not inside folded rows. Nothing opens until you press Space, Return or `→`, and `Esc` ends the filter and leaves you in the folder on screen.
-- **Folder tree options**, toggled independently from the bar at the tree's foot, View ▸ Folder Tree, or the toolbar:
+- **Folder tree options**, toggled independently from the bar at the tree's foot, View ▸ Folder Tree, or the toolbar (the first two are on at first):
   - Fold branches you have left into a single row with a link back to where you were.
   - Shorten folders with many subfolders to the ones near your current path.
   - Keep parent folders pinned at the top as you scroll.
