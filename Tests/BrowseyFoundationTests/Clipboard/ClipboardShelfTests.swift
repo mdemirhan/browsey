@@ -52,6 +52,38 @@ struct ClipboardShelfTests {
         #expect(looking < 1)
     }
 
+    // Adding thousands of items when many clash with what is already on the clipboard: Use These looks up replaced
+    // items by name once instead of scanning the clipboard for every clashing item.
+    @Test func addingManyClashingItemsFinishesAtOnce() {
+        let existing = (0..<1_000).map { "/Users/demo/First/file_\($0).txt" }
+        let added = (0..<2_500).map { "/Users/demo/Second/file_\($0).txt" }
+        let clipboard = ClipboardRules.set(.copy, existing, capturedAt: Self.t1)
+        let plan = ClipboardRules.planAdd(clipboard, .copy, added)
+        #expect(plan.clashes.count == 1_000)
+
+        let ((used, useReport), useSeconds) = CPUTime.measureThread {
+            ClipboardRules.applyAdd(plan, to: clipboard, answer: .useThisOne, stamp: Self.t2)
+        }
+        #expect(used.sourcePaths == added)
+        #expect(useReport.added == added)
+        #expect(useReport.replacedOnClipboard == existing)
+        #expect(useSeconds < 1)
+
+        let ((both, bothReport), bothSeconds) = CPUTime.measureThread {
+            ClipboardRules.applyAdd(plan, to: clipboard, answer: .keepBoth, stamp: Self.t2)
+        }
+        #expect(both.sourcePaths == existing + added)
+        #expect(bothReport.keptBoth.count == 1_000)
+        #expect(bothSeconds < 1)
+
+        let ((skipped, skipReport), skipSeconds) = CPUTime.measureThread {
+            ClipboardRules.applyAdd(plan, to: clipboard, answer: .dontAdd, stamp: Self.t2)
+        }
+        #expect(skipped.sourcePaths == existing + Array(added.dropFirst(1_000)))
+        #expect(skipReport.leftOff.count == 1_000)
+        #expect(skipSeconds < 1)
+    }
+
     // MARK: Adding
 
     @Test func anAddJoinsWhatIsThereAndKeepsItsCapture() {
@@ -170,6 +202,51 @@ struct ClipboardShelfTests {
         #expect(next.sourcePaths == ["/b/notes.txt"])
         #expect(report.added == ["/b/notes.txt"])
         #expect(report.replacedOnClipboard.isEmpty)
+    }
+
+    /// Use These replaces every item of that name already on the clipboard (in order), and when the same Add brings
+    /// several items of that name, only the last one stays and only what was on the clipboard before is reported
+    /// replaced.
+    @Test func useThisOneReplacesMultipleExistingAndEarlierAddedClashes() {
+        let first = ClipboardRules.set(.copy, ["/a/README.md", "/a/keep.txt"], capturedAt: Self.t1)
+        let both = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(first, .copy, ["/b/README.md"]), to: first, answer: .keepBoth, stamp: Self.t2
+        ).clipboard
+        let (next, report) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(both, .cut, ["/c/readme.md", "/d/Readme.md", "/d/new.txt"]), to: both,
+            answer: .useThisOne, stamp: Self.t3)
+        #expect(next.sourcePaths == ["/a/keep.txt", "/d/Readme.md", "/d/new.txt"])
+        #expect(next.renamedIfSharedPaths.isEmpty)
+        #expect(report.added == ["/d/Readme.md", "/d/new.txt"])
+        #expect(report.replacedOnClipboard == ["/a/README.md", "/b/README.md"])
+    }
+
+    /// Use These reports replacements in the order the incoming clashes arrive, and in clipboard order within each
+    /// clashing name, rather than global clipboard order.
+    @Test func useThisOneReportsReplacementsInIncomingClashOrder() {
+        let first = ClipboardRules.set(.copy, ["/a/alpha.txt", "/a/beta.txt", "/a/keep.txt"], capturedAt: Self.t1)
+        let both = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(first, .copy, ["/b/alpha.txt"]), to: first, answer: .keepBoth, stamp: Self.t2
+        ).clipboard
+        let (next, report) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(both, .copy, ["/c/beta.txt", "/c/alpha.txt"]), to: both, answer: .useThisOne,
+            stamp: Self.t3)
+        #expect(next.sourcePaths == ["/a/keep.txt", "/c/beta.txt", "/c/alpha.txt"])
+        #expect(report.added == ["/c/beta.txt", "/c/alpha.txt"])
+        #expect(report.replacedOnClipboard == ["/a/beta.txt", "/a/alpha.txt", "/b/alpha.txt"])
+    }
+
+    /// An item inside a folder being added keeps its place if that folder is replaced by another in the same Add, even
+    /// when its own leaf name matches the clashing folder's name.
+    @Test func useThisOneLeavesAnAbsorbedChildOfTheSameNameWhenItsFolderIsReplaced() {
+        let copied = ClipboardRules.set(.copy, ["/a/Photos/Photos"], capturedAt: Self.t1)
+        let (next, report) = ClipboardRules.applyAdd(
+            ClipboardRules.planAdd(copied, .copy, ["/a/Photos", "/b/Photos"]), to: copied, answer: .useThisOne,
+            stamp: Self.t2)
+        #expect(next.sourcePaths == ["/a/Photos/Photos", "/b/Photos"])
+        #expect(report.added == ["/b/Photos"])
+        #expect(report.replacedOnClipboard.isEmpty)
+        #expect(report.absorbed.isEmpty)
     }
 
     @Test func dontAddLeavesOffOnlyTheItemsWhoseNamesClash() {

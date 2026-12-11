@@ -176,33 +176,63 @@ extension ClipboardRules {
             return pick
         }
         let clashing = Set(plan.clashes.map { ExactKey($0.path) })
+        // Use These may replace thousands of clashing items: index kept picks by name once rather than scanning the
+        // whole clipboard for every clash.
+        let replacingByName = answer == .useThisOne && !clashing.isEmpty
+        var byName: [NameKeys.Exact: [Int]] = [:]
+        var kept: [Bool] = []
+        let initialCount = picks.count
+        if replacingByName {
+            picks.reserveCapacity(initialCount + plan.added.count)
+            kept = Array(repeating: true, count: initialCount)
+            kept.reserveCapacity(initialCount + plan.added.count)
+            for (index, pick) in picks.enumerated() where !insideAdded.contains(ExactKey(pick.path)) {
+                byName[sharedNameKey(pick.path), default: []].append(index)
+            }
+        }
         for path in plan.added {
             var pick = ClipboardPick(
                 path: path, mode: plan.mode, entry: plan.entries[DiskPath(path)], markedAt: stamp)
-            if clashing.contains(ExactKey(path)) {
+            let pathKey = ExactKey(path)
+            var nameKey: NameKeys.Exact?
+            if clashing.contains(pathKey) {
                 switch answer {
                 case .keepBoth:
                     pick.renamedIfShared = true
                     report.keptBoth.append(path)
                 case .useThisOne:
                     let key = sharedNameKey(path)
-                    let isOther = { (pick: ClipboardPick) in
-                        sharedNameKey(pick.path) == key && !insideAdded.contains(ExactKey(pick.path))
+                    nameKey = key
+                    if let others = byName.removeValue(forKey: key) {
+                        for index in others {
+                            kept[index] = false
+                            report.replacedOnClipboard.append(picks[index].path)
+                        }
                     }
-                    let others = picks.filter(isOther)
-                    report.replacedOnClipboard += others.map(\.path)
-                    // An item this same Add put on and now takes off was never on the clipboard to the person.
-                    report.added.removeAll { added in others.contains { JSString.equals($0.path, added) } }
-                    picks.removeAll(where: isOther)
                 case .dontAdd:
                     report.leftOff.append(path)
                     continue
                 }
             }
-            picks.append(pick)
-            report.added.append(path)
+            if replacingByName {
+                let newIndex = picks.count
+                picks.append(pick)
+                kept.append(true)
+                if !insideAdded.contains(pathKey) {
+                    byName[nameKey ?? sharedNameKey(path), default: []].append(newIndex)
+                }
+            } else {
+                picks.append(pick)
+                report.added.append(path)
+            }
         }
-        report.replacedOnClipboard.removeAll { replaced in plan.added.contains { JSString.equals($0, replaced) } }
+        if replacingByName {
+            // An item this same Add put on and later took off was never on the clipboard to the person.
+            report.added = (initialCount..<picks.count).compactMap { kept[$0] ? picks[$0].path : nil }
+            picks = picks.indices.compactMap { kept[$0] ? picks[$0] : nil }
+            let planned = Set(plan.added.map(ExactKey.init))
+            report.replacedOnClipboard.removeAll { planned.contains(ExactKey($0)) }
+        }
         // What is inside a folder now on the clipboard comes off: it goes with the folder.
         let addedKeys = Set(report.added.map(ExactKey.init))
         report.absorbed = plan.absorbed.filter { path in

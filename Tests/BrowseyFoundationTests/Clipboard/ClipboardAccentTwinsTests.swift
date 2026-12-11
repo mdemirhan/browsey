@@ -43,6 +43,24 @@ struct ClipboardAccentTwinsTests {
         #expect(bytes(ClipboardRules.removeItem(switched, composed).sourcePaths) == bytes([decomposed]))
     }
 
+    @Test func useThisOneReplacesAnAccentTwinInTheSameFolderByExactBytes() {
+        let clipboard = ClipboardRules.set(.copy, [composed], capturedAt: Self.t1, entries: known())
+        let plan = ClipboardRules.planAdd(clipboard, .cut, [decomposed], entries: known())
+        let (next, report) = ClipboardRules.applyAdd(plan, to: clipboard, answer: .useThisOne, stamp: Self.t2)
+        #expect(bytes(next.sourcePaths) == bytes([decomposed]))
+        #expect(next.pick(at: decomposed)?.entry == file)
+        #expect(bytes(report.added) == bytes([decomposed]))
+        #expect(bytes(report.replacedOnClipboard) == bytes([composed]))
+
+        let intraPlan = ClipboardRules.planAdd(.empty, .copy, [composed, decomposed], entries: known())
+        let (intraNext, intraReport) = ClipboardRules.applyAdd(
+            intraPlan, to: .empty, answer: .useThisOne, stamp: Self.t2)
+        #expect(bytes(intraNext.sourcePaths) == bytes([decomposed]))
+        #expect(intraNext.pick(at: decomposed)?.entry == file)
+        #expect(bytes(intraReport.added) == bytes([decomposed]))
+        #expect(intraReport.replacedOnClipboard.isEmpty)
+    }
+
     // A paste that moved one of them used that one up: the other stays to be pasted.
     @Test func aPasteThatMovedOneTakesOnlyThatOneOff() {
         let clipboard = ClipboardRules.set(.cut, [composed, decomposed], capturedAt: Self.t1, entries: known())
