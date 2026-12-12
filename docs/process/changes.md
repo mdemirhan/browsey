@@ -9,9 +9,11 @@ What stands over it is in [principles.md](../principles.md); how a review is rep
 - **`/change`, then what is wanted, in the owner's words.**
   Options before the text set what the defaults below would otherwise choose:
   `small` or `large`, `critical`, `design:` and `review:` with the reviewers or `none`, `qa` or `no-qa`, `stop` (don't land), and `away` (as `/away`).
-  A reviewer is `codex` or `gemini` (or `astra` and `neon`), with its effort when it isn't high: `gemini-medium`, `codex-xhigh`;
+  A reviewer is `gemini` or `neon` for the newest Gemini Neon, and `codex`, `chatgpt` or `astra` for the newest GPT Astra, with its effort when it isn't high: `gemini-medium`, `chatgpt-xhigh`;
   several are separated by commas, and `both` is both at high.
   Gemini's effort is part of its model's name (`--model gemini-4-neon-medium`), and Codex's is `--effort`.
+  The review scripts' defaults are the newest of each;
+  when `agy models` or `codex debug models` lists a newer one, it is used and the report says so, and the script's default moves to it in a commit of its own.
   Anything else the owner writes is read as written.
 - **`/change` after a discussion takes what was settled in it as part of the request.**
   The direction agreed is written down before the work starts (in the plan of a large change, in the first message of a small one), with the owner's words quoted where they settled something, so it outlives the conversation.
