@@ -1,8 +1,8 @@
 # Previews asked for once, and shapes kept, in the views that show previews (2026-12-12)
 
-A design for review before anything is built. The owner chose what to do (A to F below); how each is built is open,
-and the reviews are asked to challenge it. This is its second version: the first was reviewed by Gemini 4 Neon High
-and GPT 6.3 Astra High, and "After the first reviews" says what changed.
+A design for review before anything is built. The owner chose what to do (A to F below); how each is built is open.
+This is its third version: the first two were reviewed by Gemini 4 Neon High and GPT 6.3 Astra High, and "After the
+first reviews" and "After the second reviews" say what changed.
 
 ## What the owner saw
 
@@ -67,6 +67,37 @@ Both reviews found the causes read right, and the designs wrong in places. What 
   nothing kept on disk. The disk part of the first version (waiting for a look-up on disk, links, aliases, iCloud,
   encrypted disks, sidecars' stamps) is dropped; it can be added later on top of this one.
 - **F** is new: the caches' old formats are removed, once the owner's clarification of `docs/decisions.md` is in.
+
+## After the second reviews
+
+Both found B answered, and the others right in direction with details wrong, on which they agreed:
+
+- **A:** the sweep after a size change runs once the view has scrolled back to its place. An item stopped as it left
+  the screen and shown again without being configured asks again (`previewWanted(now: true)` restarts a request taken
+  back). The filmstrip is told when a change is only a filter, as the grid is (B's `keepsListing`), rather than
+  guessing from the items' kinds, which would have lost the check of a file deleted and made again under its name;
+  the strip and the Viewer's opening share one listing; a hidden strip takes its requests back.
+- **B:** a tab coming back after its folder went unwatched makes a new listing even when the folder read finds it
+  unchanged, as a file may have come down from iCloud, or a link's original changed, with its time and size the same.
+- **C:** a shape is learned only from a picture checked against the file for this listing: the store's answer says
+  whether the picture is checked or only shown meanwhile (`ThumbnailStore.load`'s completion), and one shown
+  meanwhile teaches nothing; its check, once done, teaches the shape without drawing again. `pictureShapeKnown` lets
+  a preview's shape replace any shape but a header's (today it needs a learned shape to replace one). The reload the
+  controller makes when an edited file moves in the order (`ContentPaneController.show`, `reloadPane`) and a search
+  run again clear the shapes of the files it names, or all of them when it names none.
+- **D:** `settleLate` keeps `aspects` as the shape the place was laid out by; a wider late shape stays in `lateShapes`
+  only, as now. It compares both to say what changed.
+- **E:** `widePlaces` is the list's movies, set by `takeEntries` and moved by `apply`, never cleared: Rows lays a movie
+  out by its known shape, else 16:9, so a movie that loses its shape (edited) is 16:9 again with nothing else to do.
+  The sampled layouts of the size steps (`rowsSize`, `laidOutPerRow`) take it too.
+- **F:** nothing is removed but the cache's own older formats: under its own folder in `~/Library/Caches/` only (never
+  with `BROWSEY_PREVIEWS_CACHE` or in tests), only `Previews` and `Previews-<n>` with `n` below the build's (and the
+  same for `PreviewFacts`), never a newer one, and none written in the last day, which an older build may be using.
+  The facts' size counts the blocks the files take, and a trim also runs after 20 MB of facts written.
+- **Cost:** a shape that changes nothing writes nothing (no copy of the layout's arrays), and the store's lookup for
+  movies stops at once while the store keeps nothing.
+
+The sections below are written as before; where they differ from this list, this list holds.
 
 ## The changes
 
