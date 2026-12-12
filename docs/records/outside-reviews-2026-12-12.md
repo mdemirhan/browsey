@@ -249,6 +249,12 @@ Steps 1 and 2 were measured on 2026-12-12: [previews-at-small-sizes/](previews-a
 
 Step 3 waits for the owner.
 
+Asked for by the owner on 2026-12-12, apart from the decision on sizes:
+- **The preview views' captions fitted once per name and size, not at each draw.**
+  - A filter key spends 12–17% of its time fitting captions in Rows and Grid, against 6–7% in Icons.
+  - The Icons view keeps the names it has fitted (`IconLabelText`). A preview view's caption fits its name again each time it draws (`MarkedName.fitName`, from the caption's `draw`).
+  - It helps at every size, not only the smallest. Measured before and after with `profile-filter-keys.sh` and `scripts/stalls.sh`.
+
 ### Phase 5: tests and tooling
 
 - **A regression test with each fix above**:
