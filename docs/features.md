@@ -130,7 +130,10 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   **Fuzzy** keeps names containing your letters in order with matches highlighted;
   **Contains** keeps names that have exactly what you typed, as one run of letters.
   Backspace edits what you typed, Space still opens the Viewer and `⇧Space` types a space (if you remove Space's shortcut in Settings → Shortcuts, Space types a space), `Esc` restores the full list, and `⌘F` turns your typed filter into a subfolder search.
-- **The Filter Bar (`⇧⌘F`, or the toolbar funnel)** narrows by tags, exact star ratings (where the folder has pictures: `★★★★★` down to `★`, Unrated, Rejected), category, dynamic span-aware dates (adapting from years down to months, weeks, days, or hours, across Date Modified, Date Created, Date Last Opened, Date Added, or Date Taken), and extension — multiple selections per menu, each showing the live count of items it would leave — plus saved name filters (including exclusions).
+- **The Filter Bar (`⇧⌘F`, or the toolbar funnel)** narrows the folder by tags, star ratings, category, date and extension, and by names you add to it (to show or to hide). You can choose several values in each menu, and each value shows how many items choosing it would leave.
+  - **Rating** lists the exact ratings, from `★★★★★` down to `★`, then Unrated and Rejected, where the folder has pictures.
+  - **Date** starts with Today, Yesterday, Previous 7 Days and Previous 30 Days, then lists years, months or days, depending on how many of them the folder's dates fall in. A year opens to its months and a month to its days, by the arrow beside it or the → and ← keys. Uncheck a month inside a checked year to leave it out: "2022 except June".
+  - A picker at the top of the Date menu chooses which date it reads: Date Modified, Date Created, Date Last Opened, Date Added or Date Taken. Each pane keeps its own, and a new tab takes it.
   Active filter choices follow you across folders, persist across quits, and are captured by tab views;
   hiding the bar pauses filtering while remembering your selections for when you open it again.
 
@@ -262,7 +265,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 ### Grouping, sorting and tags
 
-- **Grouping in every view**: group by name, dates (including **Date Taken** by day with item counts), size, kind, category, or tag, with items sorted inside each group and an option to reverse group order.
+- **Grouping in every view**: group by name, dates (including **Date Taken** by day with item counts, and No Date Taken for items without one), size, kind, category, or tag, with items sorted inside each group and an option to reverse group order.
   Search results can group by folder too, and folder views remember grouping.
 - **Sorting**: sort by name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken, size, kind, category, or tags, with optional *Folders First* (also in the toolbar's Sort menu) and hidden files toggled on `⇧⌘.` (or from the toolbar's view menu).
 - **Locale-aware names and dates**: names sort naturally according to your language (`file2` before `file10`), macOS document packages (such as Keynote files) appear as single items, and recent dates read naturally ("24 min ago", "Yesterday, 6:03 PM").

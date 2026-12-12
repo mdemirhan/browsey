@@ -541,7 +541,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         bar.onClearName = { [weak self] in self?.clearFilter() }
         // Of two ways of matching, choosing the other is switching.
         bar.onChooseMode = { [weak self] _ in self?.onToggleFilterMode?() }
-        bar.onToggleValue = { [weak self] group, id in self?.toggleFilterValue(id, in: group) }
+        bar.onToggleValue = { [weak self] group, id in self?.toggleFilterValue(id, in: group) ?? false }
         bar.onClearGroup = { [weak self] group in self?.clearFilterGroup(group) }
         bar.onChooseDateField = { [weak self] field in self?.setFilterDateField(field) }
         bar.onHide = { [weak self] in self?.setFilterBarShown(false) }
@@ -658,7 +658,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             listed = foldedListing
             // Other items now, the sidecars come or gone: the Date filter's dates are worked out for them anew.
             filterListingGeneration &+= 1
-            cachedDateBuckets = nil
+            cachedDateTree = nil
             filterDatesCompletedKey = nil
             reorder()
             reconcileFilterDateDemand()
@@ -927,7 +927,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if !preserveFilterDates {
             filterListingGeneration &+= 1
             listingReads = reads
-            cachedDateBuckets = nil
+            cachedDateTree = nil
             filterDatesCompletedKey = nil
         }
         folderPath = path
@@ -1417,17 +1417,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var filterDatesKeptTimeZone: TimeZone?
     private var filterDatesKept: [DiskPath: KeptFilterDate] = [:]
 
-    private struct CachedDateBuckets {
+    /// The Date menu's tree for the folder's items, worked out once for a listing, a field, a day and a zone, so
+    /// typing and counting never work out the items' days again.
+    private struct CachedDateTree {
         var listingGeneration: Int
         var field: DateFilterField
-        var dayStamp: Int64
+        var today: CivilDay
         var timeZoneID: String
-        var firstWeekday: Int
         var localeID: String
-        var buckets: DateFilterBuckets
+        var tree: DateFilterTree
     }
 
-    private var cachedDateBuckets: CachedDateBuckets?
+    private var cachedDateTree: CachedDateTree?
 
     private func filterDateResolutionKey(
         field: DateFilterField, timeZone: TimeZone
@@ -1486,11 +1487,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         updatePaneFilters {
             paneFilters.setDateField(field)
         }
-        cachedDateBuckets = nil
+        cachedDateTree = nil
         filterDatesCompletedKey = nil
-        if paneFilters.isChosen(DateFilterPeriod.none.id, in: .date) {
-            chosenTitles[DateFilterPeriod.none.id] = field.missingTitle
-        }
         reconcileFilterDateDemand()
         filterChanged(.keptWhereShown(previousPaths: previous))
     }
@@ -1564,7 +1562,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         filterDatesKeptTimeZone = nil
         filterDatesKept.removeAll()
         filterDatesCompletedKey = nil
-        cachedDateBuckets = nil
+        cachedDateTree = nil
         readingDates = false
     }
 
@@ -1612,7 +1610,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             filterDatesKept.removeAll()
         }
         filterDatesCompletedKey = nil
-        cachedDateBuckets = nil
+        cachedDateTree = nil
     }
 
     /// Single source of truth for starting or cancelling slow-date and symlink-date background reads.
@@ -1690,7 +1688,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             }
             self.filterDatesKeptTimeZone = tz
             self.filterDatesCompletedKey = resolutionKey
-            self.cachedDateBuckets = nil
+            self.cachedDateTree = nil
             if self.paneFilters.isFiltering && self.paneFilters.choosesDates {
                 self.filterChanged(.keptWhereShown(previousPaths: self.entryPaths))
             } else {
@@ -1761,14 +1759,26 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         filterChanged(.kept(previousPaths: previous))
     }
 
-    /// A value of one of the bar's menus chosen, or taken off.
-    func toggleFilterValue(_ id: String, in group: FilterGroup) {
+    /// A value of one of the bar's menus chosen, or taken off; a Date period checked or unchecked as its row shows it
+    /// (`PaneFilters.toggleDate`). False when it can't be chosen, the menu holding as many as are kept.
+    @discardableResult
+    func toggleFilterValue(_ id: String, in group: FilterGroup) -> Bool {
         let previous = entryPaths
-        paneFilters.toggle(id, in: group)
-        if paneFilters.isChosen(id, in: group) { chosenTitles[id] = filterValueTitle(id, in: group) }
+        if group == .date {
+            let nowDate = now()
+            let finder = filterDayFinder(nowDate: nowDate)
+            let all = searchDisplay == nil ? listed : beforeBarFilters
+            let tree = datesUnread ? nil : filterDateTree(for: all, nowDate: nowDate, finder: finder)
+            let dates = paneFilters.dateSelection(now: nowDate, finder: finder)
+            guard paneFilters.toggleDate(id, tree: tree, selection: dates) else { return false }
+        } else {
+            guard paneFilters.toggle(id, in: group) else { return false }
+            if paneFilters.isChosen(id, in: group) { chosenTitles[id] = filterValueTitle(id, in: group) }
+        }
         barOpenedByTyping = false
         if group == .date { reconcileFilterDateDemand() }
         filterChanged(.keptWhereShown(previousPaths: previous))
+        return true
     }
 
     /// A menu's Clear: its values all come off.
@@ -1804,7 +1814,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let previous = entryPaths
         barOpenedByTyping = false
         paneFilters = filters
-        cachedDateBuckets = nil
+        cachedDateTree = nil
         filterDatesCompletedKey = nil
         reconcileFilterDateDemand()
         let keepHidden = keepingHiddenSelection || listed.isEmpty
@@ -1821,11 +1831,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         var barHidden = false
         let filters = effectiveBarFilters()
         let groups = Set(filters.chosen.keys)
-        let dateMatcher = filterDateMatcher(for: groups, filters: filters)
+        let dates = filterDateSelection(for: groups, filters: filters)
         if searchDisplay == nil, filters.isFiltering,
             !filters.keeps(
-                filterFacts(entry, groups: groups), matchers: filters.nameMatchers(), dateMatcher: dateMatcher,
-                cache: foldedNames)
+                filterFacts(entry, groups: groups), matchers: filters.nameMatchers(), dates: dates, cache: foldedNames)
         {
             barHidden = true
             paneFilters.isShown = false
@@ -1854,44 +1863,44 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         DateFilter.calendar(timeZone: timeZone ?? currentTimeZone())
     }
 
-    /// Compiled Date filter predicates for a pass, built once when `.date` is active.
-    private func filterDateMatcher(
-        for groups: Set<FilterGroup>, filters: PaneFilters? = nil, nowDate: Date? = nil, calendar: Calendar? = nil
-    ) -> DateFilterMatcher? {
-        let active = filters ?? paneFilters
-        guard groups.contains(.date), active.choosesDates else { return nil }
-        return active.dateMatcher(
-            now: nowDate ?? now(), calendar: calendar ?? filterCalendar(), locale: FormatLocale.current)
+    /// A finder of the items' days for one pass, in the pane's time zone.
+    private func filterDayFinder(timeZone: TimeZone? = nil, nowDate: Date? = nil) -> CivilDayFinder {
+        CivilDayFinder(calendar: filterCalendar(timeZone: timeZone), now: nowDate ?? now())
     }
 
-    /// Cached dynamic span-aware buckets for the current folder's `listed` entries, so typing never rebuilds the span
-    /// or reformats date titles per keystroke.
-    private func filterDateBuckets(
-        for all: [DirectoryEntry], nowDate: Date, calendar: Calendar
-    ) -> DateFilterBuckets {
-        let dayStamp = Int64(calendar.startOfDay(for: nowDate).timeIntervalSince1970)
-        let tzID = calendar.timeZone.identifier
-        let firstWeekday = calendar.firstWeekday
+    /// The chosen dates made ready for a pass, once, when `.date` is read.
+    private func filterDateSelection(
+        for groups: Set<FilterGroup>, filters: PaneFilters? = nil, nowDate: Date? = nil, finder: CivilDayFinder? = nil
+    ) -> DateSelection? {
+        let active = filters ?? paneFilters
+        guard groups.contains(.date), active.choosesDates else { return nil }
+        let nowDate = nowDate ?? now()
+        return active.dateSelection(now: nowDate, finder: finder ?? filterDayFinder(nowDate: nowDate))
+    }
+
+    /// The Date menu's tree for `all`, the folder's items: kept for the listing while the field, the day, the zone and
+    /// the region stay, so typing and counting never work it out again.
+    private func filterDateTree(for all: [DirectoryEntry], nowDate: Date, finder: CivilDayFinder) -> DateFilterTree {
+        let today = finder.day(of: nowDate)
+        let zoneID = finder.calendar.timeZone.identifier
         let localeID = FormatLocale.current.identifier
-        if searchDisplay == nil, let cached = cachedDateBuckets,
-            cached.listingGeneration == filterListingGeneration, cached.field == paneFilters.dateField,
-            cached.dayStamp == dayStamp, cached.timeZoneID == tzID, cached.firstWeekday == firstWeekday,
-            cached.localeID == localeID, cached.buckets.valuesByItem.count == all.count
-        {
-            return cached.buckets
-        }
         let field = paneFilters.dateField
-        let tz = calendar.timeZone
-        let timestamps = all.map { resolvedDateMs(of: $0, field: field, timeZone: tz).ms }
-        let buckets = DateFilterBuckets(
-            timestamps: timestamps, now: nowDate, calendar: calendar, locale: FormatLocale.current,
-            missingTitle: field.missingTitle)
-        if searchDisplay == nil {
-            cachedDateBuckets = CachedDateBuckets(
-                listingGeneration: filterListingGeneration, field: field, dayStamp: dayStamp, timeZoneID: tzID,
-                firstWeekday: firstWeekday, localeID: localeID, buckets: buckets)
+        if searchDisplay == nil, let cached = cachedDateTree, cached.listingGeneration == filterListingGeneration,
+            cached.field == field, cached.today == today, cached.timeZoneID == zoneID, cached.localeID == localeID,
+            cached.tree.itemDays.count == all.count
+        {
+            return cached.tree
         }
-        return buckets
+        let zone = finder.calendar.timeZone
+        let tree = DateFilterTree(
+            timestamps: all.map { resolvedDateMs(of: $0, field: field, timeZone: zone).ms }, now: nowDate,
+            finder: finder, locale: FormatLocale.current)
+        if searchDisplay == nil {
+            cachedDateTree = CachedDateTree(
+                listingGeneration: filterListingGeneration, field: field, today: today, timeZoneID: zoneID,
+                localeID: localeID, tree: tree)
+        }
+        return tree
     }
 
     /// What the bar's filters ask of an entry, from what the folder read gave: its tags (read while the bar shows),
@@ -1938,9 +1947,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         groups.insert(.tags)
         var facts = filterFacts(entry, groups: groups)
         facts.tags = names.isEmpty ? [.noTags] : names.map(FilterValue.tag)
-        let dateMatcher = filterDateMatcher(for: groups, filters: filters)
-        return !filters.keeps(
-            facts, matchers: filters.nameMatchers(), dateMatcher: dateMatcher, cache: foldedNames)
+        let dates = filterDateSelection(for: groups, filters: filters)
+        return !filters.keeps(facts, matchers: filters.nameMatchers(), dates: dates, cache: foldedNames)
     }
 
     /// The rows of one of the bar's menus, counted over the folder as the typed name leaves it.
@@ -1973,16 +1981,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return chosen
         }
         let groups = groupsRead(adding: group)
-        let dateMatcher = filterDateMatcher(for: groups, nowDate: nowDate, calendar: calendar)
+        let finder = filterDayFinder(timeZone: tz, nowDate: nowDate)
+        let dates = filterDateSelection(for: groups, nowDate: nowDate, finder: finder)
         // Every item of the folder gives its values, so a name typed changes the counts and not the menu.
         let typed = searchDisplay == nil && !filter.isEmpty ? NameMatcher(filter, mode: filterMode) : nil
         let all = searchDisplay == nil ? listed : beforeBarFilters
-        let dateBuckets = group == .date ? filterDateBuckets(for: all, nowDate: nowDate, calendar: calendar) : nil
+        let dateTree = group == .date ? filterDateTree(for: all, nowDate: nowDate, finder: finder) : nil
         var rows = paneFilters.menu(
             group, items: all.map { filterFacts($0, groups: groups, timeZone: tz) },
             counted: typed.map { matcher in all.map { matcher.matches($0.name, cache: foldedNames) } },
             titles: chosenTitles, cache: foldedNames, listing: group == .rating ? FilterValue.ratingChoices : [],
-            dateBuckets: dateBuckets, dateMatcher: dateMatcher, now: nowDate, calendar: calendar,
+            dateTree: dateTree, dates: dates, now: nowDate, calendar: calendar,
             locale: FormatLocale.current)
         // Counts that depend on an unread group (Rating, Tags, or a slow Date field) are shown as unknown until ready.
         let counted = typed.map { matcher in all.filter { matcher.matches($0.name, cache: foldedNames) } } ?? all
@@ -1997,23 +2006,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 return row
             }
         }
-        for row in rows where row.isChosen && !row.isMissing {
-            if group == .date, let period = DateFilterPeriod(id: row.value.id) {
-                chosenTitles[row.value.id] = period.title(
-                    now: nowDate, calendar: calendar, locale: FormatLocale.current,
-                    missingTitle: paneFilters.dateField.missingTitle, includeYear: false, includeDateOnHour: true)
-            } else {
-                chosenTitles[row.value.id] = row.value.title
-            }
+        // The titles of what is chosen, for when it is shown elsewhere; a date choice says its own.
+        for row in rows where row.isChosen && !row.isMissing && group != .date {
+            chosenTitles[row.value.id] = row.value.title
         }
         return rows
     }
 
     private func filterValueTitle(_ id: String, in group: FilterGroup) -> String? {
-        if group == .date, let period = DateFilterPeriod(id: id) {
-            return period.title(
-                now: now(), calendar: filterCalendar(), locale: FormatLocale.current,
-                missingTitle: paneFilters.dateField.missingTitle, includeYear: false, includeDateOnHour: true)
+        if group == .date {
+            return PaneFilters.fallbackTitle(
+                id, dateField: paneFilters.dateField, now: now(), calendar: filterCalendar(),
+                locale: FormatLocale.current)
         }
         return filterMenuRows(group).first { $0.value.id == id }?.value.title
     }
@@ -2454,7 +2458,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Midnight: the date groups move on a day, and Date filter labels/predicates follow even when Group By is off.
     func dayChanged() {
-        cachedDateBuckets = nil
+        cachedDateTree = nil
         if activeGroupBy.isDate, !groups.isEmpty {
             regroup()
         }
@@ -2467,7 +2471,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// System time zone changed: re-resolve civil date periods and Date Taken timestamps in the new zone.
     func timeZoneChanged() {
-        cachedDateBuckets = nil
+        cachedDateTree = nil
         filterDatesCompletedKey = nil
         if filterDatesKeptField == .dateTaken {
             filterDatesKept.removeAll()
@@ -2543,11 +2547,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let groups = Set(filters.chosen.keys)
         let nowDate = now()
         let tz = currentTimeZone()
-        let calendar = filterCalendar(timeZone: tz)
-        let dateMatcher = filterDateMatcher(for: groups, filters: filters, nowDate: nowDate, calendar: calendar)
+        let dates = filterDateSelection(
+            for: groups, filters: filters, nowDate: nowDate, finder: filterDayFinder(timeZone: tz, nowDate: nowDate))
         entries = filters.filter(
-            entries, facts: { filterFacts($0, groups: groups, timeZone: tz) }, dateMatcher: dateMatcher,
-            cache: foldedNames)
+            entries, facts: { filterFacts($0, groups: groups, timeZone: tz) }, dates: dates, cache: foldedNames)
     }
 
     // MARK: Ratings
@@ -2688,17 +2691,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if !(searchDisplay == nil && offersRating) { state.offered.remove(.rating) }
         state.typedIsReadOnly = mode == .viewer
         let titles = chosenTitles
-        let dateField = paneFilters.dateField
-        let nowDate = now()
-        let calendar = filterCalendar()
-        state.title = { id in
-            if let period = DateFilterPeriod(id: id) {
-                return period.title(
-                    now: nowDate, calendar: calendar, locale: FormatLocale.current,
-                    missingTitle: dateField.missingTitle, includeYear: false, includeDateOnHour: true)
-            }
-            return titles[id]
-        }
+        state.title = { titles[$0] }
+        state.dateTitles = paneFilters.dateTitles(
+            now: now(), calendar: filterCalendar(), locale: FormatLocale.current, titles: titles)
         container.filterBar.show(filterBarShows, state: state, theme: theme)
         container.layoutFilterBar()
     }
@@ -3150,7 +3145,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         invalidateListedIndex()
         listed = kept == nil ? [] : foldedListing
         filterListingGeneration &+= 1
-        cachedDateBuckets = nil
+        cachedDateTree = nil
         filterDatesCompletedKey = nil
         tagNamesAsked = false
         settle(kept?.loadState ?? .idle)

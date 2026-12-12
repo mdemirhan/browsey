@@ -29,7 +29,7 @@ extension ExplorerWindowlessTests {
 
         private static let opened: Int64 = 1_700_000_000_000
         private static let neverOpened = PaneFilters(
-            isShown: true, chosen: [.date: [DateFilterPeriod.none.id]], dateField: .lastOpened)
+            isShown: true, chosen: [.date: [DateChoice.missing.id]], dateField: .lastOpened)
 
         private func names(_ tab: MainWindowController) -> Set<String> { Set(tab.content.entries.map(\.name)) }
 
@@ -114,7 +114,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(dir.path)
             let reads = recording(tab)
             tab.content.setPaneFilters(
-                PaneFilters(isShown: true, chosen: [.date: [DateFilterPeriod.none.id]], dateField: .dateTaken))
+                PaneFilters(isShown: true, chosen: [.date: [DateChoice.missing.id]], dateField: .dateTaken))
             #expect(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
             #expect(reads.asked[0].contains { DiskPath($0) == DiskPath(link.path) })
 
@@ -220,7 +220,7 @@ extension ExplorerWindowlessTests {
             let second = try folder(harness, "Second", ["b.txt"])
             let tab = try await harness.open(first.path)
             tab.content.setPaneFilters(
-                PaneFilters(isShown: true, chosen: [.date: [DateFilterPeriod.none.id]], dateField: .dateTaken))
+                PaneFilters(isShown: true, chosen: [.date: [DateChoice.missing.id]], dateField: .dateTaken))
             let pane = tab.openSecondPane(at: second.path)
             #expect(await waitUntil { DiskPath(pane.shownFolderPath) == DiskPath(second.path) })
             #expect(pane.content.keptFilters == PaneFilters(dateField: .dateTaken))

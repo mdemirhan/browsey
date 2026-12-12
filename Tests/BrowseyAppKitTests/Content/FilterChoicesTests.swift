@@ -39,9 +39,10 @@ extension ExplorerWindowlessTests {
                     }
             }
 
-            func toggle(_ id: String) {
+            func toggle(_ id: String) -> Bool {
                 toggled.append(id)
                 if chosen.contains(id) { chosen.remove(id) } else { chosen.insert(id) }
+                return true
             }
         }
 
@@ -171,7 +172,7 @@ extension ExplorerWindowlessTests {
             let rows = [FilterValue.tag("Work"), .tag("Green"), .tag("Red"), .noTags].map {
                 FilterMenuRow(value: $0, count: 1, isChosen: false, isMissing: false)
             }
-            let popover = FilterChoicesPopover(group: .tags, rows: { rows }, onToggle: { _ in }, onClearGroup: {})
+            let popover = FilterChoicesPopover(group: .tags, rows: { rows }, onToggle: { _ in true }, onClearGroup: {})
             popover.refresh(keeping: nil)
             let view = popover.view
             #expect(view.table.selectionHighlightStyle == NSTableView.SelectionHighlightStyle.regular)

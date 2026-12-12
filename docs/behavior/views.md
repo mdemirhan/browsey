@@ -38,7 +38,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Each kind as its own group goes against "Each kind as its own group: too many small groups" in [records/group-by.md](../records/group-by.md);
     the broad groups it wanted are Category.
   - **Date Taken groups by day**, in every view, off until chosen: a group for each day by its own date ("Wed, Oct 14", with the year when it isn't this one's), the latest first, its title followed by how many items it holds, as a shoot's photos are counted;
-    the items without a date last.
+    the items without a date taken last, in "No Date Taken".
     A day's groups don't change at midnight, as they are no Today or Yesterday.
   - For search results, dates, sizes and tags are read in the background, only the field needed and only while the results are ordered or grouped by it ("What the folder on screen needs is read for it" in [app.md](app.md)).
     The list is ordered and grouped again when the read ends and at most once a second while it goes on.
@@ -65,12 +65,13 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   The names are read for every item only while the list is sorted by them ("What the folder on screen needs is read for it" in [app.md](app.md)), and for search results as a date is.
   The column's header groups by Tags.
   The dots beside a name say the tags' names as their tooltip, as a tag without a color has no dot.
-- **Date Taken is a group, an order and a List column**.
-  A photo's is when it was taken, from its EXIF (DateTimeOriginal, else DateTimeDigitized), the camera's clock as it showed it, read on this Mac's clock whatever offset the camera wrote (15:00 abroad reads 15:00 here, not moved into this Mac's zone; the Info panel says the offset beside it), read from the file's header with ImageIO's properties and never its pixels;
-  anything else, and a photo without the date, goes by its creation date.
-  A file in iCloud only is not read, so nothing is downloaded for it, and goes by its creation date.
+- **Date Taken is a group, an order and a List column**, and the Date filter's field of that name: when a picture or movie was taken, read from the file, never a date the file system keeps (the owner's decision, 2026-12-12).
+  A picture's is from its EXIF (DateTimeOriginal, else DateTimeDigitized), the camera's clock as it showed it, read on this Mac's clock whatever offset the camera wrote (15:00 abroad reads 15:00 here, not moved into this Mac's zone; the Info panel says the offset beside it), read from the file's header with ImageIO's properties and never its pixels.
+  A movie's is from its own metadata, read with AVFoundation from its header: QuickTime's creation date as the camera's clock, as a picture's, else the movie header's creation time, which is universal time, shown on this Mac's clock.
+  Anything else has none: a folder, a document, a sidecar, and a picture or movie without the date.
+  A file in iCloud only is not read, so nothing is downloaded for it, and has none until it is downloaded and the folder listed again.
   The order and the groups read it for every item of the folder, only while chosen, as the listing is made ("What the folder on screen needs is read for it" in [app.md](app.md));
-  the column, hidden until shown, reads it for the rows on screen off the main thread and fills in as it comes.
+  the column, hidden until shown, reads it for the rows on screen off the main thread and fills in as it comes, and is empty for an item with none.
   It sorts newest first, as the other dates.
 - **Fields and columns are listed in one order**: Name, Date Modified, Date Created, Date Last Opened, Date Added, Date Taken, Size, Kind, Category, Tags, Permissions (search results put Folder after Name; Tags after Kind as Finder has it, and Category between them as Kind's companion), in every menu, the palette, Settings and Help: the order of Finder's column header menu, used everywhere.
   A column shown takes its standard place among those shown;

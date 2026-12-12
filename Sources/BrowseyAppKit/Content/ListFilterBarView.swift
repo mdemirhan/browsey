@@ -12,6 +12,8 @@ struct FilterBarState {
     var filters = PaneFilters()
     /// The title of a value chosen, for a menu's button.
     var title: (String) -> String? = { _ in nil }
+    /// The Date choices as the button and its tip say them (`PaneFilters.dateTitles`).
+    var dateTitles: [String] = []
     /// The menus the items here offer: Rating only where there are pictures. A menu with something chosen shows all
     /// the same, so it can be taken off.
     var offered: Set<FilterGroup> = Set(FilterGroup.allCases)
@@ -77,7 +79,8 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     var onClearName: () -> Void = {}
     var onClear: () -> Void = {}
     var onHide: () -> Void = {}
-    var onToggleValue: (FilterGroup, String) -> Void = { _, _ in }
+    /// A value chosen or taken off; false when it can't be chosen, the menu holding as many as are kept.
+    var onToggleValue: (FilterGroup, String) -> Bool = { _, _ in true }
     var onClearGroup: (FilterGroup) -> Void = { _ in }
     var onChooseDateField: (DateFilterField) -> Void = { _ in }
     /// A name filter changed, or was removed (nil).
@@ -269,17 +272,18 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
                 title: stage.values ? "Names · \(names.count)" : "\(names.count)", image: "symbol:character.textbox")
         case .group(let group):
             let ids = filters.chosenIDs(group)
+            // The Date choices as they are said: a period with what is taken out of it counts once.
+            let titles =
+                group == .date
+                ? shownState.dateTitles
+                : ids.map { shownState.title($0) ?? PaneFilters.fallbackTitle($0, dateField: filters.dateField) }
             let symbol = "symbol:" + (Self.groupSymbols[group] ?? "circle")
-            let dots =
-                group == .tags && stage.values && ids.count == 1 ? shownState.title(ids[0]).map { "dots:" + $0 } : nil
-            switch (ids.count, stage.values) {
+            let dots = group == .tags && stage.values && titles.count == 1 ? "dots:" + titles[0] : nil
+            switch (titles.count, stage.values) {
             case (0, _): return Look(title: stage.titles ? Self.shortTitle(group) : "", image: symbol)
-            case (1, true):
-                return Look(
-                    title: shownState.title(ids[0]) ?? PaneFilters.fallbackTitle(ids[0], dateField: filters.dateField),
-                    image: dots ?? symbol)
-            case (_, true): return Look(title: "\(Self.shortTitle(group)) · \(ids.count)", image: symbol)
-            default: return Look(title: "\(ids.count)", image: symbol)
+            case (1, true): return Look(title: titles[0], image: dots ?? symbol)
+            case (_, true): return Look(title: "\(Self.shortTitle(group)) · \(titles.count)", image: symbol)
+            default: return Look(title: "\(titles.count)", image: symbol)
             }
         }
     }
@@ -346,9 +350,12 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     /// "Tags: Green, Red", or the group's title with nothing chosen; Date names a non-default field ("Date Taken").
     private func summary(_ group: FilterGroup, in filters: PaneFilters) -> String {
         let prefix = group == .date && filters.dateField != .modified ? filters.dateField.title : group.title
-        let chosen = filters.chosenIDs(group).map {
-            state.title($0) ?? PaneFilters.fallbackTitle($0, dateField: filters.dateField)
-        }
+        let chosen =
+            group == .date
+            ? state.dateTitles
+            : filters.chosenIDs(group).map {
+                state.title($0) ?? PaneFilters.fallbackTitle($0, dateField: filters.dateField)
+            }
         return chosen.isEmpty ? prefix : "\(prefix): " + chosen.joined(separator: ", ")
     }
 
@@ -410,7 +417,7 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         let popover = FilterChoicesPopover(
             group: group, rows: { [weak self] in self?.menuRows(group) ?? [] },
             isLoading: { [weak self] in self?.isGroupLoading(group) ?? false },
-            onToggle: { [weak self] id in self?.onToggleValue(group, id) },
+            onToggle: { [weak self] id in self?.onToggleValue(group, id) ?? false },
             onClearGroup: { [weak self] in self?.onClearGroup(group) },
             keys: group == .tags ? tagKeyLabels() : [:],
             dateField: group == .date
@@ -596,8 +603,7 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
     func choose(_ title: String, in button: NSView) -> Bool? {
         guard let group = FilterGroup.allCases.first(where: { groupButtons[$0] === button }) else { return nil }
         guard let row = menuRows(group).first(where: { $0.value.title == title }) else { return false }
-        onToggleValue(group, row.value.id)
-        return true
+        return onToggleValue(group, row.value.id)
     }
 
     /// The color of a tag by its name: a color tag's own, nil for one's own tags (drawn as a ring).

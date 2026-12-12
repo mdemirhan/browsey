@@ -221,6 +221,16 @@ public struct FilterMenuRow: Equatable, Sendable {
     /// The count is every item's: false while some items' values aren't read yet (Rating, Tags, or slow Date fields),
     /// when no count is shown.
     public var countKnown: Bool
+    /// Some, not all, of what the row stands for is chosen: a Date period some of whose days are in.
+    public var isMixed = false
+    /// How deep in the Date menu's tree the row is: 0 at the top.
+    public var depth = 0
+    /// The id of the row it is under in the Date menu's tree; nil at the top.
+    public var parentID: String?
+    /// The row opens to rows under it.
+    public var hasChildren = false
+    /// A line above it, between kinds of rows (the Date menu's Recent spans and calendar, its items without a date).
+    public var separatedAbove = false
 
     /// None of the items here has it: a value chosen in another folder, listed so it can be taken off.
     public var isMissing: Bool {
@@ -287,8 +297,8 @@ public struct PaneFilters: Codable, Equatable, Sendable {
             chosen[.rating] = migrated.isEmpty ? nil : migrated
         }
         if let dateIDs = chosen[.date] {
-            let sanitizedDates = DateFilterPeriod.sanitizeIDs(dateIDs)
-            chosen[.date] = sanitizedDates.isEmpty ? nil : sanitizedDates
+            let kept = Self.keptDateIDs(dateIDs)
+            chosen[.date] = kept.isEmpty ? nil : kept
         }
         var dateField: DateFilterField = .modified
         var unknownDateField: String?
@@ -329,7 +339,15 @@ public struct PaneFilters: Codable, Equatable, Sendable {
     }
     /// A Date choice this build understands is made: choices only a later build understands filter nothing, so
     /// nothing is read for them.
-    public var choosesDates: Bool { chosenIDs(.date).contains { DateFilterPeriod(id: $0) != nil } }
+    public var choosesDates: Bool {
+        chosenIDs(.date).contains { id in
+            switch DateChoice(id: id) {
+            case .period(_, let included)?: included
+            case nil: false
+            default: true
+            }
+        }
+    }
     /// A Rating choice this build understands is made, as for `choosesDates`.
     public var choosesRatings: Bool { chosenIDs(.rating).contains { Self.knownExactRatingIDs.contains($0) } }
     /// Worth saving with the pane: shown, with something chosen to bring back, or with a non-default date field.
@@ -337,6 +355,8 @@ public struct PaneFilters: Codable, Equatable, Sendable {
 
     /// At most this many names, and values in one menu, are read back from a saved file.
     static let savedLimit = 100
+    /// How many values a menu can have chosen, as many as are read back.
+    public static var savedLimitCount: Int { savedLimit }
 
     /// What a tab view keeps of a pane's bar: any record read back, an empty hidden bar included, which a tab view
     /// gives a pane to take its filters off (resetting `dateField` to `.modified`).
@@ -363,6 +383,13 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         "rating:1": 1, "rating:2": 2, "rating:3": 3, "rating:4": 4, "rating:5": 5,
     ]
     private static let knownExactRatingIDs: Set<String> = Set(FilterValue.ratingChoices.map(\.id))
+
+    /// The Date values read back: each kept as it was read, once, one this build doesn't understand included.
+    static func keptDateIDs(_ ids: [String]) -> [String] {
+        var out: [String] = []
+        for id in ids where id.hasPrefix(FilterGroup.date.idPrefix) && !out.contains(id) { out.append(id) }
+        return out
+    }
 
     /// Expands the five 3.x choices `rating:1` to `rating:5`, which meant "N stars or more", once into the exact ratings
     /// they covered (`rating:exact-5` down to `rating:exact-N`); every other choice is kept as it was read, one this
@@ -403,8 +430,6 @@ public struct PaneFilters: Codable, Equatable, Sendable {
             }
             if group == .rating {
                 ids = Array(migrateRatingIDs(ids).prefix(savedLimit))
-            } else if group == .date {
-                ids = Array(DateFilterPeriod.sanitizeIDs(ids).prefix(savedLimit))
             }
             chosen[group] = ids
         }
@@ -427,11 +452,51 @@ public struct PaneFilters: Codable, Equatable, Sendable {
 
     public func isChosen(_ id: String, in group: FilterGroup) -> Bool { chosenIDs(group).contains(id) }
 
-    /// Chooses a value, or takes it off when chosen.
-    public mutating func toggle(_ id: String, in group: FilterGroup) {
+    /// Whether `id` can be chosen in `group` now: at most `savedLimit` values a menu, as many as are read back.
+    public func canChoose(_ id: String, in group: FilterGroup) -> Bool {
+        isChosen(id, in: group) || chosenIDs(group).count < Self.savedLimit
+    }
+
+    /// Chooses a value, or takes it off when chosen; false when it can't be chosen, the menu holding as many as are
+    /// kept (`canChoose`).
+    @discardableResult
+    public mutating func toggle(_ id: String, in group: FilterGroup) -> Bool {
         var ids = chosenIDs(group)
-        if let index = ids.firstIndex(of: id) { ids.remove(at: index) } else { ids.append(id) }
+        if let index = ids.firstIndex(of: id) {
+            ids.remove(at: index)
+        } else {
+            guard ids.count < Self.savedLimit else { return false }
+            ids.append(id)
+        }
         chosen[group] = ids.isEmpty ? nil : ids
+        return true
+    }
+
+    /// The Date menu's row `id` checked or unchecked, as a click does. A calendar period is checked when every day of
+    /// it that holds items in `tree` is in (the period's own days with no `tree`): checking one takes off every rule
+    /// at or under it and puts it in unless what it is part of already does; unchecking one takes them off and puts it
+    /// out (an exception) when what it is part of puts it in. Any other value is chosen or taken off. False when it
+    /// can't be, the menu holding as many as are kept.
+    @discardableResult
+    public mutating func toggleDate(_ id: String, tree: DateFilterTree?, selection: DateSelection) -> Bool {
+        guard case .period(let period, _)? = DateChoice(id: id) else { return toggle(id, in: .date) }
+        let days = tree?.days(in: period) ?? []
+        let isIn =
+            days.isEmpty
+            ? (selection.rules[period] ?? selection.inheritsIncluded(period)) : days.allSatisfy(selection.isIncluded)
+        let inherited = selection.inheritsIncluded(period)
+        var ids = chosenIDs(.date).filter { other in
+            guard case .period(let rule, _)? = DateChoice(id: other) else { return true }
+            return !period.contains(rule)
+        }
+        // In or out as wanted: a rule of its own only where what it is part of says otherwise.
+        let wanted = !isIn
+        if wanted != inherited {
+            guard ids.count < Self.savedLimit else { return false }
+            ids.append(DateChoice.period(period, included: wanted).id)
+        }
+        chosen[.date] = ids.isEmpty ? nil : ids
+        return true
     }
 
     /// Switches the Date menu's field, clearing any preserved unfamiliar field string.
@@ -453,41 +518,38 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         names.compactMap { name in NameMatcher(name.text, mode: name.mode).map { ($0, name.excludes) } }
     }
 
-    /// Compiles the chosen date IDs once for a filtering pass.
-    public func dateMatcher(
-        now: Date = Date(), calendar: Calendar = DateFilter.calendar(), locale: Locale = FormatLocale.current
-    ) -> DateFilterMatcher {
-        DateFilterMatcher(ids: chosenIDs(.date), now: now, calendar: calendar, locale: locale)
+    /// The chosen dates made ready for a pass, in `finder`'s calendar.
+    public func dateSelection(now: Date = Date(), finder: CivilDayFinder? = nil) -> DateSelection {
+        DateSelection(
+            ids: chosenIDs(.date), now: now, finder: finder ?? CivilDayFinder(calendar: DateFilter.calendar(), now: now)
+        )
     }
 
     /// Whether the filters keep an item, all of them or all but `except` (for a menu's counts). Applies whether shown
     /// or not: the caller asks only while they are shown.
     public func keeps(
         _ facts: FilterFacts, except: FilterGroup? = nil, matchers: [(matcher: NameMatcher, excludes: Bool)],
-        dateMatcher: DateFilterMatcher? = nil, cache: FoldedNameCache? = nil
+        dates: DateSelection? = nil, cache: FoldedNameCache? = nil
     ) -> Bool {
         for (matcher, excludes) in matchers where matcher.matches(facts.name, cache: cache) == excludes {
             return false
         }
         // A folder is filtered as every item is: by its tags, its kind (Folders), its date; it has no extension, so a
         // value chosen in Extension hides it.
-        for group in FilterGroup.allCases where group != except && !holds(facts, group, dateMatcher: dateMatcher) {
+        for group in FilterGroup.allCases where group != except && !holds(facts, group, dates: dates) {
             return false
         }
         return true
     }
 
-    private func holds(_ facts: FilterFacts, _ group: FilterGroup, dateMatcher: DateFilterMatcher?) -> Bool {
+    private func holds(_ facts: FilterFacts, _ group: FilterGroup, dates: DateSelection?) -> Bool {
         let ids = chosenIDs(group)
         guard !ids.isEmpty else { return true }
         if group == .date {
             // An unfamiliar date field from a future version suspends date matching rather than running against Modified;
             // so do choices only a later build understands, which nothing here can match.
             guard unknownDateField == nil, choosesDates else { return true }
-            if facts.usesDateMs {
-                if let dateMatcher { return dateMatcher.matches(facts.dateMs) }
-                return self.dateMatcher().matches(facts.dateMs)
-            }
+            if facts.usesDateMs { return (dates ?? dateSelection()).matches(facts.dateMs) }
         }
         if group == .rating {
             let known = ids.filter { Self.knownExactRatingIDs.contains($0) }
@@ -500,38 +562,36 @@ public struct PaneFilters: Codable, Equatable, Sendable {
 
     /// The items the filters keep, in their order.
     public func filter<T>(
-        _ items: [T], facts: (T) -> FilterFacts, dateMatcher: DateFilterMatcher? = nil, cache: FoldedNameCache? = nil
+        _ items: [T], facts: (T) -> FilterFacts, dates: DateSelection? = nil, cache: FoldedNameCache? = nil
     ) -> [T] {
         guard isFiltering else { return items }
         let matchers = nameMatchers()
-        let resolvedDates = dateMatcher ?? (chosenIDs(.date).isEmpty ? nil : self.dateMatcher())
-        return items.filter { keeps(facts($0), matchers: matchers, dateMatcher: resolvedDates, cache: cache) }
+        let resolvedDates = dates ?? (choosesDates ? dateSelection() : nil)
+        return items.filter { keeps(facts($0), matchers: matchers, dates: resolvedDates, cache: cache) }
     }
 
     /// A menu's rows for the items here: every value they have, in its order, with how many items choosing it would
-    /// leave (the other menus and the names applied), then any chosen values outside the folder's buckets (under
-    /// `.selected` when matching items in this folder at another granularity, or `.missing` when matching none).
-    /// The values come from every item, so the menu stays the same while a name is typed; `counted` leaves out of the
-    /// counts the items the name typed hides (nil: every item is counted). Folders are counted as every item is.
-    /// `listing`: values listed though no item has them (the Rating menu's choices).
+    /// leave (the other menus and the names applied), then any chosen values the items here don't have, under "Not in
+    /// This Folder". The values come from every item, so the menu stays the same while a name is typed; `counted`
+    /// leaves out of the counts the items the name typed hides (nil: every item is counted). Folders are counted as
+    /// every item is. `listing`: values listed though no item has them (the Rating menu's choices). The Date menu is
+    /// `dateTree`'s (`dateMenu`).
     public func menu(
         _ group: FilterGroup, items: [FilterFacts], counted: [Bool]? = nil, titles chosenTitles: [String: String] = [:],
         cache: FoldedNameCache? = nil, listing always: [FilterValue] = [],
-        dateBuckets: DateFilterBuckets? = nil, dateMatcher: DateFilterMatcher? = nil,
+        dateTree: DateFilterTree? = nil, dates: DateSelection? = nil,
         now: Date = Date(), calendar: Calendar = DateFilter.calendar(), locale: Locale = FormatLocale.current
     ) -> [FilterMenuRow] {
         let matchers = nameMatchers()
-        let activeDateMatcher =
-            dateMatcher
-            ?? (chosenIDs(.date).isEmpty
-                ? nil
-                : self.dateMatcher(
-                    now: now, calendar: calendar, locale: locale))
+        let finder = dates?.finder ?? CivilDayFinder(calendar: calendar, now: now)
+        let activeDates = dates ?? dateSelection(now: now, finder: finder)
 
         if group == .date, items.contains(where: \.usesDateMs) {
+            let tree =
+                dateTree ?? DateFilterTree(timestamps: items.map(\.dateMs), now: now, finder: finder, locale: locale)
             return dateMenu(
-                items: items, counted: counted, matchers: matchers, titles: chosenTitles, cache: cache,
-                dateBuckets: dateBuckets, dateMatcher: activeDateMatcher, now: now, calendar: calendar, locale: locale)
+                items: items, counted: counted, matchers: matchers, titles: chosenTitles, cache: cache, tree: tree,
+                dates: activeDates, now: now, calendar: calendar, locale: locale)
         }
 
         var counts: [String: Int] = [:]
@@ -540,9 +600,7 @@ public struct PaneFilters: Codable, Equatable, Sendable {
             let itemValues = facts.values(group)
             for value in itemValues where values[value.id] == nil { values[value.id] = value }
             if let counted, index < counted.count, !counted[index] { continue }
-            guard keeps(facts, except: group, matchers: matchers, dateMatcher: activeDateMatcher, cache: cache) else {
-                continue
-            }
+            guard keeps(facts, except: group, matchers: matchers, dates: activeDates, cache: cache) else { continue }
             for value in itemValues { counts[value.id, default: 0] += 1 }
         }
         for value in always where values[value.id] == nil { values[value.id] = value }
@@ -558,8 +616,7 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         for id in ids where values[id] == nil {
             let title =
                 chosenTitles[id]
-                ?? Self.fallbackTitle(
-                    id, dateField: dateField, now: now, calendar: calendar, locale: locale)
+                ?? Self.fallbackTitle(id, dateField: dateField, now: now, calendar: calendar, locale: locale)
             rows.append(
                 FilterMenuRow(
                     value: FilterValue(id: id, title: title, rank: []), count: 0, isChosen: true, section: .missing))
@@ -567,85 +624,216 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         return rows
     }
 
-    /// Date menu built from dynamic span-aware buckets and range-based matching for cross-granularity selections.
+    /// The Date menu: the Recent spans that hold items, the calendar's periods as `tree` lays them out (every row of
+    /// the tree, each with its depth and parent, for the menu to show as far as it is opened), the row of the items
+    /// without the date, then chosen periods coarser than the tree's top level under "Selected" and chosen values no
+    /// item here has under "Not in This Folder". A period is checked when every day of it holding items is in, mixed
+    /// when some are.
     private func dateMenu(
         items: [FilterFacts], counted: [Bool]?, matchers: [(matcher: NameMatcher, excludes: Bool)],
-        titles chosenTitles: [String: String], cache: FoldedNameCache?,
-        dateBuckets: DateFilterBuckets?, dateMatcher: DateFilterMatcher?,
+        titles chosenTitles: [String: String], cache: FoldedNameCache?, tree: DateFilterTree, dates: DateSelection,
         now: Date, calendar: Calendar, locale: Locale
     ) -> [FilterMenuRow] {
-        let buckets =
-            dateBuckets
-            ?? DateFilterBuckets(
-                timestamps: items.map(\.dateMs), now: now, calendar: calendar, locale: locale,
-                missingTitle: dateField.missingTitle)
         let ids = chosenIDs(.date)
-        let extraIDs = ids.filter { buckets.offeredByID[$0] == nil }
-        let extraMatcher =
-            extraIDs.isEmpty
-            ? nil
-            : DateFilterMatcher(ids: extraIDs, now: now, calendar: calendar, locale: locale)
+        var legacyChosen = Set<String>()
+        for id in ids { if case .legacy(let key)? = DateChoice(id: id) { legacyChosen.insert(key) } }
 
-        var offeredCounts: [String: Int] = [:]
-        var extraExistsInFolder = Set<String>()
-        var extraCounts: [String: Int] = [:]
-
+        // How many items each period would leave: the other menus and the names applied.
+        var dayCounts: [CivilDay: Int] = [:]
+        var monthCounts: [Int: Int] = [:]
+        var yearCounts: [Int: Int] = [:]
+        var recentCounts: [RecentPeriod: Int] = [:]
+        var missingCount = 0
+        var legacyHere = Set<String>()
+        var legacyCounts: [String: Int] = [:]
         for (index, facts) in items.enumerated() {
-            if let extraMatcher {
-                for id in extraIDs where extraMatcher.matches(id: id, ms: facts.dateMs) {
-                    extraExistsInFolder.insert(id)
-                }
-            }
+            let legacy = legacyChosen.isEmpty ? nil : dates.legacyKey(facts.dateMs)
+            if let legacy { legacyHere.insert(legacy) }
             if let counted, index < counted.count, !counted[index] { continue }
-            guard keeps(facts, except: .date, matchers: matchers, dateMatcher: dateMatcher, cache: cache) else {
+            guard keeps(facts, except: .date, matchers: matchers, dates: dates, cache: cache) else { continue }
+            if let legacy { legacyCounts[legacy, default: 0] += 1 }
+            guard index < tree.itemDays.count, let day = tree.itemDays[index] else {
+                missingCount += 1
                 continue
             }
-            if index < buckets.valuesByItem.count {
-                offeredCounts[buckets.valuesByItem[index].id, default: 0] += 1
+            dayCounts[day, default: 0] += 1
+            monthCounts[day.year * 12 + day.month - 1, default: 0] += 1
+            yearCounts[day.year, default: 0] += 1
+            if let span = tree.recentPeriod(of: day) { recentCounts[span, default: 0] += 1 }
+        }
+        func count(_ period: CalendarPeriod) -> Int {
+            switch period {
+            case .year(let year): yearCounts[year] ?? 0
+            case .month(let year, let month): monthCounts[year * 12 + month - 1] ?? 0
+            case .day(let day): dayCounts[day] ?? 0
             }
-            if let extraMatcher {
-                for id in extraIDs where extraMatcher.matches(id: id, ms: facts.dateMs) {
-                    extraCounts[id, default: 0] += 1
-                }
-            }
+        }
+        func marks(_ period: CalendarPeriod) -> (checked: Bool, mixed: Bool) {
+            let days = tree.days(in: period)
+            let inside = days.reduce(0) { $0 + (dates.isIncluded($1) ? 1 : 0) }
+            return (inside > 0 && inside == days.count, inside > 0 && inside < days.count)
         }
 
-        var rows = buckets.offered.map {
-            FilterMenuRow(value: $0, count: offeredCounts[$0.id] ?? 0, isChosen: ids.contains($0.id), section: .offered)
+        var rows: [FilterMenuRow] = []
+        for span in tree.recent {
+            let id = DateChoice.recent(span).id
+            rows.append(
+                FilterMenuRow(
+                    value: FilterValue(id: id, title: span.title, rank: []), count: recentCounts[span] ?? 0,
+                    isChosen: ids.contains(id), section: .offered))
         }
-        var selectedRows: [FilterMenuRow] = []
-        var missingRows: [FilterMenuRow] = []
-        for id in extraIDs {
-            let title =
-                DateFilterPeriod(id: id)?.title(
-                    now: now, calendar: calendar, locale: locale, missingTitle: dateField.missingTitle,
-                    includeYear: false, includeDateOnHour: true)
-                ?? chosenTitles[id]
-                ?? Self.fallbackTitle(id, dateField: dateField, now: now, calendar: calendar, locale: locale)
-            let value = FilterValue(id: id, title: title, rank: [])
-            if extraExistsInFolder.contains(id) {
-                selectedRows.append(
-                    FilterMenuRow(value: value, count: extraCounts[id] ?? 0, isChosen: true, section: .selected))
-            } else {
-                missingRows.append(FilterMenuRow(value: value, count: 0, isChosen: true, section: .missing))
+        func add(_ period: CalendarPeriod, depth: Int, parent: String?) {
+            let id = DateChoice.period(period, included: true).id
+            let children = tree.children(of: period)
+            let mark = marks(period)
+            var row = FilterMenuRow(
+                value: FilterValue(id: id, title: tree.rowTitle(period, atTop: depth == 0), rank: []),
+                count: count(period), isChosen: mark.checked, section: .offered)
+            row.isMixed = mark.mixed
+            row.depth = depth
+            row.parentID = parent
+            row.hasChildren = !children.isEmpty
+            // A line between the Recent spans and the calendar.
+            row.separatedAbove = parent == nil && period == tree.roots.first && !tree.recent.isEmpty
+            rows.append(row)
+            for child in children { add(child, depth: depth + 1, parent: id) }
+        }
+        for root in tree.roots { add(root, depth: 0, parent: nil) }
+        if tree.hasMissing {
+            var row = FilterMenuRow(
+                value: FilterValue(id: DateChoice.missing.id, title: dateField.missingTitle, rank: []),
+                count: missingCount, isChosen: ids.contains(DateChoice.missing.id), section: .offered)
+            row.separatedAbove = !rows.isEmpty
+            rows.append(row)
+        }
+
+        // Chosen values the rows above don't show.
+        for id in ids {
+            let section: FilterMenuRow.Section
+            var title: String
+            var row: FilterMenuRow
+            switch DateChoice(id: id) {
+            case .period(let period, true)?:
+                // One that something it is part of already puts in shows within it.
+                guard !dates.inheritsIncluded(period) else { continue }
+                title = DateFilterTree.title(period, now: now, calendar: calendar, locale: locale)
+                if tree.days(in: period).isEmpty {
+                    section = .missing
+                } else if Self.isCoarser(period, than: tree.level) {
+                    section = .selected
+                } else {
+                    continue
+                }
+                let mark = marks(period)
+                row = FilterMenuRow(
+                    value: FilterValue(id: id, title: title, rank: []), count: section == .missing ? 0 : count(period),
+                    isChosen: section == .missing || mark.checked, section: section)
+                row.isMixed = section == .selected && mark.mixed
+            case .period(_, false)?:
+                continue
+            case .recent(let span)?:
+                guard !tree.recent.contains(span) else { continue }
+                row = FilterMenuRow(
+                    value: FilterValue(id: id, title: span.title, rank: []), count: 0, isChosen: true,
+                    section: .missing)
+            case .missing?:
+                guard !tree.hasMissing else { continue }
+                row = FilterMenuRow(
+                    value: FilterValue(id: id, title: dateField.missingTitle, rank: []), count: 0, isChosen: true,
+                    section: .missing)
+            case .legacy(let key)?:
+                title = Self.fallbackTitle(id, dateField: dateField, now: now, calendar: calendar, locale: locale)
+                let here = legacyHere.contains(key)
+                row = FilterMenuRow(
+                    value: FilterValue(id: id, title: title, rank: []), count: here ? legacyCounts[key] ?? 0 : 0,
+                    isChosen: true, section: here ? .selected : .missing)
+            case nil:
+                title =
+                    chosenTitles[id]
+                    ?? Self.fallbackTitle(id, dateField: dateField, now: now, calendar: calendar, locale: locale)
+                row = FilterMenuRow(
+                    value: FilterValue(id: id, title: title, rank: []), count: 0, isChosen: true, section: .missing)
             }
+            rows.append(row)
         }
-        rows += selectedRows
-        rows += missingRows
         return rows
     }
 
-    /// The words of an id chosen in another folder, when its title wasn't kept: exact rating stars, parsed date period,
-    /// or the part after its group's prefix.
+    /// Whether `period` is of a kind coarser than the rows `level` offers at the top, so the tree doesn't show it.
+    private static func isCoarser(_ period: CalendarPeriod, than level: DateFilterTree.Level?) -> Bool {
+        switch (level, period) {
+        case (.days?, .year), (.days?, .month), (.months?, .year): true
+        default: false
+        }
+    }
+
+    /// The Date choices as the bar's button and its tip say them: each chosen period with the exceptions taken out of
+    /// it ("2022 except June, November"), each other choice by its title, in the order chosen.
+    public func dateTitles(
+        now: Date = Date(), calendar: Calendar = DateFilter.calendar(), locale: Locale = FormatLocale.current,
+        titles chosenTitles: [String: String] = [:]
+    ) -> [String] {
+        let ids = chosenIDs(.date)
+        var rules: [CalendarPeriod: Bool] = [:]
+        for id in ids { if case .period(let period, let included)? = DateChoice(id: id) { rules[period] = included } }
+        // The period an exception is taken out of: the nearest one above it that is in.
+        func nearestIn(above period: CalendarPeriod) -> CalendarPeriod? {
+            var above = period.parent
+            while let current = above {
+                if let rule = rules[current] { return rule ? current : nil }
+                above = current.parent
+            }
+            return nil
+        }
+        var exceptions: [CalendarPeriod: [CalendarPeriod]] = [:]
+        for id in ids {
+            guard case .period(let period, false)? = DateChoice(id: id), let owner = nearestIn(above: period) else {
+                continue
+            }
+            exceptions[owner, default: []].append(period)
+        }
+        var titles: [String] = []
+        for id in ids {
+            switch DateChoice(id: id) {
+            case .period(let period, true)?:
+                var title = DateFilterTree.title(period, now: now, calendar: calendar, locale: locale)
+                if let out = exceptions[period], !out.isEmpty {
+                    title +=
+                        " except "
+                        + out.sorted { $0.idBody < $1.idBody }
+                        .map { DateFilterTree.title($0, under: period) }.joined(separator: ", ")
+                }
+                titles.append(title)
+            case .period(_, false)?:
+                continue
+            default:
+                titles.append(
+                    chosenTitles[id]
+                        ?? Self.fallbackTitle(id, dateField: dateField, now: now, calendar: calendar, locale: locale))
+            }
+        }
+        return titles
+    }
+
+    /// The words of an id chosen in another folder, when its title wasn't kept: exact rating stars, a date choice's
+    /// title, or the part after its group's prefix.
     public static func fallbackTitle(
         _ id: String, dateField: DateFilterField = .modified, now: Date = Date(),
         calendar: Calendar = DateFilter.calendar(), locale: Locale = FormatLocale.current
     ) -> String {
         if let choice = FilterValue.ratingChoices.first(where: { $0.id == id }) { return choice.title }
-        if let period = DateFilterPeriod(id: id) {
-            return period.title(
-                now: now, calendar: calendar, locale: locale, missingTitle: dateField.missingTitle,
-                includeYear: false, includeDateOnHour: true)
+        switch DateChoice(id: id) {
+        case .missing?: return dateField.missingTitle
+        case .recent(let span)?: return span.title
+        case .legacy(let key)?:
+            if key == "future" { return "Future" }
+            if key.hasPrefix("month-"), let month = Int(key.dropFirst(6)) { return DateGroups.monthNames[month - 1] }
+            return String(key.dropFirst(5))
+        case .period(let period, let included)?:
+            let title = DateFilterTree.title(period, now: now, calendar: calendar, locale: locale)
+            return included ? title : "Not " + title
+        case nil:
+            break
         }
         guard let colon = id.firstIndex(of: ":") else { return id }
         let rest = String(id[id.index(after: colon)...])

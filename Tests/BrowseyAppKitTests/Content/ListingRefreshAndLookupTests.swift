@@ -185,7 +185,7 @@ extension ExplorerWindowlessTests {
             // forward across midnight when the exact same snapshot is delivered again.
             let dayRows = tab.content.filterMenuRows(.date)
             #expect(dayRows.contains { $0.value.title.hasPrefix("Yesterday") })
-            tab.content.toggleFilterValue(DateFilterPeriod.legacy("yesterday").id, in: .date)
+            tab.content.toggleFilterValue(DateChoice.recent(.yesterday).id, in: .date)
             #expect(tab.content.entryKeys == [DiskPath(snapshot[0].path)])
             #expect(list.keys == tab.content.entryKeys)
 

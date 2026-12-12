@@ -22,7 +22,8 @@ public enum DateFilterField: String, CaseIterable, Codable, Hashable, Sendable {
     /// What an item without this date is called in the Date menu.
     public var missingTitle: String {
         switch self {
-        case .modified, .created, .dateTaken: "No Date"
+        case .modified, .created: "No Date"
+        case .dateTaken: "No Date Taken"
         case .lastOpened: "Never Opened"
         case .added: "No Date Added"
         }
@@ -37,12 +38,11 @@ public enum DateFilterField: String, CaseIterable, Codable, Hashable, Sendable {
     }
 }
 
-/// Shared timestamp validity and calendar helpers for the Date filter.
+/// The Date filter's shared rules: which times count as dates, and the calendar a pass works in.
 public enum DateFilter {
-    /// Earliest plausible millisecond timestamp (0001-01-02 UTC: stays in year >= 1 CE in every time zone, preserving
-    /// epoch 0 and all ordinary pre-1970 dates while avoiding BCE era mismatches).
+    /// Earliest plausible millisecond timestamp (0001-01-02 UTC: stays in year 1 or later in every time zone).
     public static let earliestPlausibleMs: Int64 = -62_135_510_400_000
-    /// Upper exclusive bound (9999-12-30 UTC: stays in year <= 9999 in every time zone so every offered bucket parses).
+    /// Upper exclusive bound (9999-12-30 UTC: stays in year 9999 or earlier in every time zone).
     public static let pastLatestPlausibleMs: Int64 = 253_402_128_000_000
 
     public static func isPlausible(_ ms: Int64) -> Bool {
@@ -54,658 +54,572 @@ public enum DateFilter {
         return ms
     }
 
-    /// A concrete Gregorian calendar pinned to a fixed time zone and the Mac's first weekday for one pass.
-    public static func calendar(
-        timeZone: TimeZone = .current, firstWeekday: Int = Calendar.autoupdatingCurrent.firstWeekday
-    ) -> Calendar {
+    /// The Gregorian calendar of a pass, in `timeZone`, as Finder's and the List's date groups use.
+    public static func calendar(timeZone: TimeZone = .current) -> Calendar {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone
-        calendar.firstWeekday = firstWeekday
         return calendar
     }
 
-    /// Fixed UTC Gregorian calendar used for pure civil-date arithmetic without DST distortion.
-    fileprivate static let utcGregorian: Calendar = {
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = TimeZone(secondsFromGMT: 0)!
-        return calendar
-    }()
-
-    /// Whether `locale` formats hours on a 24-hour clock.
-    public static func uses24HourClock(_ locale: Locale) -> Bool {
-        let pattern = DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: locale) ?? "h a"
-        return pattern.contains("H") || pattern.contains("k")
-    }
-
-    /// Cached for `FormatLocale.current`.
-    fileprivate static let currentUses24HourClock = uses24HourClock(FormatLocale.current)
-    fileprivate static let currentWritesDayFirst = DateGroups.writesDayFirst(FormatLocale.current)
-
-    /// Returns whether `(year, month, day)` is a valid Gregorian CE civil date in `1...9999`.
-    fileprivate static func isValidCivilDate(year: Int, month: Int, day: Int) -> Bool {
-        guard (1...9999).contains(year), (1...12).contains(month), (1...31).contains(day) else { return false }
-        var comps = DateComponents()
-        comps.year = year
-        comps.month = month
-        comps.day = day
-        comps.hour = 12
-        guard let date = utcGregorian.date(from: comps) else { return false }
-        let check = utcGregorian.dateComponents([.year, .month, .day], from: date)
-        return check.year == year && check.month == month && check.day == day
-    }
-
-    /// Adds `days` civil days to a validated `(year, month, day)` tuple.
-    fileprivate static func addingCivilDays(_ days: Int, to date: (year: Int, month: Int, day: Int)) -> (
-        year: Int, month: Int, day: Int
-    ) {
-        var comps = DateComponents()
-        comps.year = date.year
-        comps.month = date.month
-        comps.day = date.day
-        comps.hour = 12
-        guard let base = utcGregorian.date(from: comps),
-            let shifted = utcGregorian.date(byAdding: .day, value: days, to: base)
-        else { return date }
-        let parts = utcGregorian.dateComponents([.year, .month, .day], from: shifted)
-        return (parts.year ?? date.year, parts.month ?? date.month, parts.day ?? date.day)
-    }
-
-    /// Inclusive number of civil days between two ordered `(year, month, day)` tuples.
-    fileprivate static func inclusiveCivilDays(
-        from start: (year: Int, month: Int, day: Int), to end: (year: Int, month: Int, day: Int)
-    ) -> Int {
-        var a = DateComponents()
-        a.year = start.year
-        a.month = start.month
-        a.day = start.day
-        a.hour = 12
-        var b = DateComponents()
-        b.year = end.year
-        b.month = end.month
-        b.day = end.day
-        b.hour = 12
-        guard let da = utcGregorian.date(from: a), let db = utcGregorian.date(from: b),
-            let diff = utcGregorian.dateComponents([.day], from: da, to: db).day
-        else { return 1 }
-        return max(1, diff + 1)
-    }
-
-    /// Weekday index (1 = Sunday ... 7 = Saturday) of a Gregorian civil date.
-    fileprivate static func weekday(of date: (year: Int, month: Int, day: Int)) -> Int {
-        var comps = DateComponents()
-        comps.year = date.year
-        comps.month = date.month
-        comps.day = date.day
-        comps.hour = 12
-        guard let d = utcGregorian.date(from: comps) else { return 1 }
-        return utcGregorian.component(.weekday, from: d)
-    }
-
-    /// Start-of-day millisecond timestamp for a civil date in `calendar`, immune to midnight DST transitions.
-    fileprivate static func startOfCivilDayMs(
-        year: Int, month: Int, day: Int, in calendar: Calendar
-    ) -> Int64? {
+    /// When `day` starts in `calendar`, found from its noon, so a day whose midnight a clock change skips starts when
+    /// it does.
+    static func start(of day: CivilDay, in calendar: Calendar) -> Int64? {
         var noon = DateComponents()
-        noon.year = year
-        noon.month = month
-        noon.day = day
+        noon.year = day.year
+        noon.month = day.month
+        noon.day = day.day
         noon.hour = 12
         guard let midday = calendar.date(from: noon) else { return nil }
         return calendar.startOfDay(for: midday).epochMilliseconds64
     }
+
+    /// Whether the Mac's region writes a day before its month, cached for `FormatLocale.current`.
+    public static let currentWritesDayFirst = DateGroups.writesDayFirst(FormatLocale.current)
 }
 
-/// A self-contained date period stored in `PaneFilters.chosen[.date]`.
-///
-/// New absolute periods use distinct prefixes (`y-`, `m-`, `w-`, `d-`, `h-`) so they never collide with legacy
-/// `DateGroups` IDs (`today`, `yesterday`, `previous-7`, `previous-30`, `future`, `month-N`, `year-YYYY`), whose
-/// rolling-precedence semantics are preserved verbatim for saved 3.x state files.
-public enum DateFilterPeriod: Hashable, Sendable {
-    case none
+/// A day of the calendar: a year, a month and a day of it.
+public struct CivilDay: Hashable, Comparable, Sendable {
+    public let year: Int
+    public let month: Int
+    public let day: Int
+
+    public init(year: Int, month: Int, day: Int) {
+        self.year = year
+        self.month = month
+        self.day = day
+    }
+
+    /// The day `number` days after 1970-01-01, counted in the Gregorian calendar extended back.
+    public init(number: Int) {
+        // Howard Hinnant's civil_from_days.
+        let z = number + 719_468
+        let era = (z >= 0 ? z : z - 146_096) / 146_097
+        let doe = z - era * 146_097
+        let yoe = (doe - doe / 1_460 + doe / 36_524 - doe / 146_096) / 365
+        let doy = doe - (365 * yoe + yoe / 4 - yoe / 100)
+        let mp = (5 * doy + 2) / 153
+        let d = doy - (153 * mp + 2) / 5 + 1
+        let m = mp < 10 ? mp + 3 : mp - 9
+        self.init(year: yoe + era * 400 + (m <= 2 ? 1 : 0), month: m, day: d)
+    }
+
+    /// How many days after 1970-01-01 it is, counted in the Gregorian calendar extended back.
+    public var number: Int {
+        // Howard Hinnant's days_from_civil.
+        let y = month <= 2 ? year - 1 : year
+        let era = (y >= 0 ? y : y - 399) / 400
+        let yoe = y - era * 400
+        let doy = (153 * (month + (month > 2 ? -3 : 9)) + 2) / 5 + day - 1
+        let doe = yoe * 365 + yoe / 4 - yoe / 100 + doy
+        return era * 146_097 + doe - 719_468
+    }
+
+    public func adding(days: Int) -> CivilDay { CivilDay(number: number + days) }
+
+    /// A day of a year from 1 to 9999 that the calendar has.
+    public var isValid: Bool {
+        (1...9999).contains(year) && (1...12).contains(month) && day >= 1
+            && day <= Self.days(inYear: year, month: month)
+    }
+
+    public static func days(inYear year: Int, month: Int) -> Int {
+        switch month {
+        case 2: (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 ? 29 : 28
+        case 4, 6, 9, 11: 30
+        default: 31
+        }
+    }
+
+    public static func < (left: CivilDay, right: CivilDay) -> Bool {
+        (left.year, left.month, left.day) < (right.year, right.month, right.day)
+    }
+}
+
+/// Finds the day of a time in one calendar quickly: each month's day starts are asked of the calendar once, and a time's
+/// day found among them, so a pass over a large folder makes no calendar call for each of its items. Used by one pass,
+/// on one thread.
+public final class CivilDayFinder {
+    public let calendar: Calendar
+    /// The zone's offset now: a time's day is guessed with it, then checked against the day's real start and end.
+    private let guessOffsetMs: Int64
+    /// The start of each day of each month asked about, by `year * 12 + month - 1`.
+    private var monthStarts: [Int: [Int64?]] = [:]
+
+    public init(calendar: Calendar, now: Date = Date()) {
+        self.calendar = calendar
+        guessOffsetMs = Int64(calendar.timeZone.secondsFromGMT(for: now)) * 1_000
+    }
+
+    /// The day `date` falls on.
+    public func day(of date: Date) -> CivilDay { day(of: date.epochMilliseconds64) }
+
+    /// The day `ms` falls on.
+    public func day(of ms: Int64) -> CivilDay {
+        let (quotient, remainder) = (ms + guessOffsetMs).quotientAndRemainder(dividingBy: 86_400_000)
+        var guess = CivilDay(number: Int(remainder < 0 ? quotient - 1 : quotient))
+        // A zone's offset changes by hours at most, so the guess is a day or two out at worst; a calendar that isn't
+        // the extended Gregorian one so far back (before 1582) is asked directly.
+        for _ in 0..<4 {
+            guard guess.isValid, let dayStart = start(of: guess) else { break }
+            if ms < dayStart {
+                guess = guess.adding(days: -1)
+                continue
+            }
+            let next = guess.adding(days: 1)
+            guard let end = next.isValid ? start(of: next) : DateFilter.pastLatestPlausibleMs else { break }
+            if ms >= end {
+                guess = next
+                continue
+            }
+            return guess
+        }
+        let parts = calendar.dateComponents(
+            [.year, .month, .day], from: Date(timeIntervalSince1970: Double(ms) / 1_000))
+        return CivilDay(year: parts.year ?? 1970, month: parts.month ?? 1, day: parts.day ?? 1)
+    }
+
+    /// When `day` starts, from its month's starts, asked of the calendar the first time.
+    public func start(of day: CivilDay) -> Int64? {
+        let key = day.year * 12 + day.month - 1
+        if let starts = monthStarts[key] { return starts[day.day - 1] }
+        let count = CivilDay.days(inYear: day.year, month: day.month)
+        let starts = (1...count).map {
+            DateFilter.start(of: CivilDay(year: day.year, month: day.month, day: $0), in: calendar)
+        }
+        monthStarts[key] = starts
+        return starts[day.day - 1]
+    }
+}
+
+/// A period of the calendar the Date menu offers: a year, a month of it, or a day of that.
+public enum CalendarPeriod: Hashable, Sendable {
     case year(Int)
     case month(year: Int, month: Int)
-    case week(year: Int, month: Int, day: Int)
-    case day(year: Int, month: Int, day: Int)
-    case hour(year: Int, month: Int, day: Int, hour: Int)
-    /// Legacy 3.x `DateGroups` id suffix (`today`, `yesterday`, `previous-7`, `previous-30`, `future`, `month-N`, `year-YYYY`).
-    case legacy(String)
+    case day(CivilDay)
 
-    public var id: String {
+    public var year: Int {
         switch self {
-        case .none:
-            return FilterGroup.date.idPrefix + "date-none"
-        case .year(let y):
-            return FilterGroup.date.idPrefix + "y-\(Self.padYear(y))"
-        case .month(let y, let m):
-            return FilterGroup.date.idPrefix + "m-\(Self.padYear(y))-\(Self.pad2(m))"
-        case .week(let y, let m, let d):
-            return FilterGroup.date.idPrefix + "w-\(Self.padYear(y))-\(Self.pad2(m))-\(Self.pad2(d))"
-        case .day(let y, let m, let d):
-            return FilterGroup.date.idPrefix + "d-\(Self.padYear(y))-\(Self.pad2(m))-\(Self.pad2(d))"
-        case .hour(let y, let m, let d, let h):
-            return FilterGroup.date.idPrefix + "h-\(Self.padYear(y))-\(Self.pad2(m))-\(Self.pad2(d))-\(Self.pad2(h))"
-        case .legacy(let key):
-            return FilterGroup.date.idPrefix + key
+        case .year(let year), .month(let year, _): year
+        case .day(let day): day.year
         }
     }
 
-    public init?(id: String) {
-        guard id.hasPrefix(FilterGroup.date.idPrefix) else { return nil }
-        let body = String(id.dropFirst(FilterGroup.date.idPrefix.count))
-        if body == "date-none" {
-            self = .none
-            return
-        }
-        if body.hasPrefix("y-") {
-            guard let y = Self.parseUnsignedInt(body.dropFirst(2)), (1...9999).contains(y) else { return nil }
-            self = .year(y)
-            return
-        }
-        if body.hasPrefix("m-") {
-            guard let parts = Self.parseYearAndRest(String(body.dropFirst(2)), count: 1),
-                DateFilter.isValidCivilDate(year: parts.year, month: parts.rest[0], day: 1)
-            else { return nil }
-            self = .month(year: parts.year, month: parts.rest[0])
-            return
-        }
-        if body.hasPrefix("w-") {
-            guard let parts = Self.parseYearAndRest(String(body.dropFirst(2)), count: 2),
-                DateFilter.isValidCivilDate(year: parts.year, month: parts.rest[0], day: parts.rest[1])
-            else { return nil }
-            self = .week(year: parts.year, month: parts.rest[0], day: parts.rest[1])
-            return
-        }
-        if body.hasPrefix("d-") {
-            guard let parts = Self.parseYearAndRest(String(body.dropFirst(2)), count: 2),
-                DateFilter.isValidCivilDate(year: parts.year, month: parts.rest[0], day: parts.rest[1])
-            else { return nil }
-            self = .day(year: parts.year, month: parts.rest[0], day: parts.rest[1])
-            return
-        }
-        if body.hasPrefix("h-") {
-            guard let parts = Self.parseYearAndRest(String(body.dropFirst(2)), count: 3),
-                DateFilter.isValidCivilDate(year: parts.year, month: parts.rest[0], day: parts.rest[1]),
-                (0...23).contains(parts.rest[2])
-            else { return nil }
-            self = .hour(year: parts.year, month: parts.rest[0], day: parts.rest[1], hour: parts.rest[2])
-            return
-        }
-        // Legacy 3.x IDs from `DateGroups`.
-        if body == "today" || body == "yesterday" || body == "previous-7" || body == "previous-30" || body == "future" {
-            self = .legacy(body)
-            return
-        }
-        if body.hasPrefix("month-"), let m = Self.parseUnsignedInt(body.dropFirst(6)), (1...12).contains(m) {
-            self = .legacy("month-\(m)")
-            return
-        }
-        if body.hasPrefix("year-"), let y = Self.parseUnsignedInt(body.dropFirst(5)), (1...9999).contains(y) {
-            self = .legacy("year-\(y)")
-            return
-        }
-        return nil
-    }
-
-    /// Whether `id` uses one of the known date-period formats (valid or malformed).
-    public static func isKnownFormat(_ id: String) -> Bool {
-        guard id.hasPrefix(FilterGroup.date.idPrefix) else { return false }
-        let body = id.dropFirst(FilterGroup.date.idPrefix.count)
-        return body == "date-none" || body == "today" || body == "yesterday" || body == "previous-7"
-            || body == "previous-30" || body == "future"
-            || body.hasPrefix("y-") || body.hasPrefix("m-") || body.hasPrefix("w-") || body.hasPrefix("d-")
-            || body.hasPrefix("h-") || body.hasPrefix("month-") || body.hasPrefix("year-")
-    }
-
-    /// Canonicalizes valid known date IDs, drops malformed known-format IDs (such as `date:d-2026-02-29`), and
-    /// preserves unfamiliar future `date:` representations on round-trip.
-    public static func sanitizeIDs(_ ids: [String]) -> [String] {
-        var out: [String] = []
-        func appendUnique(_ id: String) {
-            if !out.contains(id) { out.append(id) }
-        }
-        for id in ids where id.hasPrefix(FilterGroup.date.idPrefix) {
-            if let period = DateFilterPeriod(id: id) {
-                appendUnique(period.id)
-            } else if !isKnownFormat(id) {
-                appendUnique(id)
-            }
-        }
-        return out
-    }
-
-    /// Formats a human-readable title for this period using `FormatLocale` conventions (English month/weekday names,
-    /// region day order and 12/24-hour clock).
-    ///
-    /// - `includeYear`: forces the year on months/weeks/days even when in `thisYear` (e.g., when a folder crosses a
-    ///   year boundary or when displaying a restored choice outside its originating folder).
-    /// - `includeDateOnHour`: includes the calendar date before the hour (true for bar buttons, Selected, Missing, and
-    ///   restored titles; false inside a single-day folder's own hour list).
-    public func title(
-        now: Date, calendar: Calendar, locale: Locale = FormatLocale.current, missingTitle: String = "No Date",
-        includeYear: Bool = false, includeDateOnHour: Bool = true
-    ) -> String {
-        let dayFirst =
-            locale == FormatLocale.current ? DateFilter.currentWritesDayFirst : DateGroups.writesDayFirst(locale)
-        let clock24 =
-            locale == FormatLocale.current ? DateFilter.currentUses24HourClock : DateFilter.uses24HourClock(locale)
-        let todayParts = calendar.dateComponents([.year, .month, .day], from: now)
-        let thisYear = todayParts.year ?? 2000
-        let todayTuple = (thisYear, todayParts.month ?? 1, todayParts.day ?? 1)
-        let yesterdayTuple = DateFilter.addingCivilDays(-1, to: todayTuple)
-
+    /// The period it is part of: a month's year, a day's month; nil for a year.
+    public var parent: CalendarPeriod? {
         switch self {
-        case .none:
-            return missingTitle
-        case .year(let y):
-            return String(y)
-        case .month(let y, let m):
-            let name = DateGroups.monthNames[max(1, min(12, m)) - 1]
-            return (y != thisYear || includeYear) ? "\(name) \(y)" : name
-        case .week(let y, let m, let d):
-            let start = (y, m, d)
-            let end = DateFilter.addingCivilDays(6, to: start)
-            return Self.weekTitle(
-                start: start, end: end, thisYear: thisYear, includeYear: includeYear, dayFirst: dayFirst)
-        case .day(let y, let m, let d):
-            let dayTuple = (y, m, d)
-            let monthName = DateGroups.shortMonthNames[max(1, min(12, m)) - 1]
-            let shortDate = dayFirst ? "\(d) \(monthName)" : "\(monthName) \(d)"
-            if dayTuple == todayTuple { return "Today · \(shortDate)" }
-            if dayTuple == yesterdayTuple { return "Yesterday · \(shortDate)" }
-            let weekday = DayGroups.shortWeekdayNames[max(1, min(7, DateFilter.weekday(of: dayTuple))) - 1]
-            var label = dayFirst ? "\(weekday) \(d) \(monthName)" : "\(weekday), \(monthName) \(d)"
-            if y != thisYear || includeYear { label += dayFirst ? " \(y)" : ", \(y)" }
-            return label
-        case .hour(let y, let m, let d, let h):
-            let hourText = Self.hourTitle(h, clock24: clock24)
-            guard includeDateOnHour else { return hourText }
-            let monthName = DateGroups.shortMonthNames[max(1, min(12, m)) - 1]
-            let showYear = y != thisYear || includeYear
-            let datePart: String
-            if dayFirst {
-                datePart = showYear ? "\(d) \(monthName) \(y)" : "\(d) \(monthName)"
-            } else {
-                datePart = showYear ? "\(monthName) \(d), \(y)" : "\(monthName) \(d)"
+        case .year: nil
+        case .month(let year, _): .year(year)
+        case .day(let day): .month(year: day.year, month: day.month)
+        }
+    }
+
+    /// Whether `day` is in it.
+    public func contains(_ day: CivilDay) -> Bool {
+        switch self {
+        case .year(let year): day.year == year
+        case .month(let year, let month): day.year == year && day.month == month
+        case .day(let own): own == day
+        }
+    }
+
+    /// Whether `other` is it or part of it.
+    public func contains(_ other: CalendarPeriod) -> Bool {
+        var period: CalendarPeriod? = other
+        while let current = period {
+            if current == self { return true }
+            period = current.parent
+        }
+        return false
+    }
+
+    /// Coarser than `other`'s kind of period: a year than a month or a day, a month than a day.
+    public func isCoarser(than other: CalendarPeriod) -> Bool { depth < other.depth }
+
+    var depth: Int {
+        switch self {
+        case .year: 0
+        case .month: 1
+        case .day: 2
+        }
+    }
+
+    /// Its part of a stored id: `y-2022`, `m-2022-06`, `d-2022-06-15`.
+    var idBody: String {
+        switch self {
+        case .year(let year): "y-\(Self.padYear(year))"
+        case .month(let year, let month): "m-\(Self.padYear(year))-\(Self.pad2(month))"
+        case .day(let day): "d-\(Self.padYear(day.year))-\(Self.pad2(day.month))-\(Self.pad2(day.day))"
+        }
+    }
+
+    /// The period an id's part names, only as `idBody` writes it, so an id read back is written back unchanged.
+    init?(idBody body: Substring) {
+        let parts = body.split(separator: "-", omittingEmptySubsequences: false)
+        guard let kind = parts.first, parts.count >= 2 else { return nil }
+        var values: [Int] = []
+        for part in parts.dropFirst() {
+            guard let value = Self.unsigned(part) else { return nil }
+            values.append(value)
+        }
+        let period: CalendarPeriod
+        switch (kind, values.count) {
+        case ("y", 1): period = .year(values[0])
+        case ("m", 2): period = .month(year: values[0], month: values[1])
+        case ("d", 3): period = .day(CivilDay(year: values[0], month: values[1], day: values[2]))
+        default: return nil
+        }
+        let valid =
+            switch period {
+            case .year(let year): (1...9999).contains(year)
+            case .month(let year, let month): (1...9999).contains(year) && (1...12).contains(month)
+            case .day(let day): day.isValid
             }
-            return "\(datePart), \(hourText)"
-        case .legacy(let key):
-            switch key {
-            case "today": return "Today"
-            case "yesterday": return "Yesterday"
-            case "previous-7": return "Previous 7 Days"
-            case "previous-30": return "Previous 30 Days"
-            case "future": return "Future"
-            default:
-                if key.hasPrefix("month-"), let m = Int(key.dropFirst(6)), (1...12).contains(m) {
-                    return DateGroups.monthNames[m - 1]
-                }
-                if key.hasPrefix("year-") { return String(key.dropFirst(5)) }
-                return key
-            }
-        }
+        guard valid, period.idBody == body else { return nil }
+        self = period
     }
 
-    private static func hourTitle(_ hour: Int, clock24: Bool) -> String {
-        if clock24 { return "\(pad2(hour)):00" }
-        switch hour {
-        case 0: return "12 AM"
-        case 1...11: return "\(hour) AM"
-        case 12: return "12 PM"
-        default: return "\(hour - 12) PM"
-        }
-    }
-
-    private static func weekTitle(
-        start: (year: Int, month: Int, day: Int), end: (year: Int, month: Int, day: Int),
-        thisYear: Int, includeYear: Bool, dayFirst: Bool
-    ) -> String {
-        let startMonth = DateGroups.shortMonthNames[max(1, min(12, start.month)) - 1]
-        let endMonth = DateGroups.shortMonthNames[max(1, min(12, end.month)) - 1]
-        if start.year != end.year {
-            if dayFirst {
-                return "\(start.day) \(startMonth) \(start.year) – \(end.day) \(endMonth) \(end.year)"
-            }
-            return "\(startMonth) \(start.day), \(start.year) – \(endMonth) \(end.day), \(end.year)"
-        }
-        let showYear = start.year != thisYear || includeYear
-        let base: String
-        if start.month == end.month {
-            base = dayFirst ? "\(start.day)–\(end.day) \(startMonth)" : "\(startMonth) \(start.day)–\(end.day)"
-        } else {
-            base =
-                dayFirst
-                ? "\(start.day) \(startMonth) – \(end.day) \(endMonth)"
-                : "\(startMonth) \(start.day) – \(endMonth) \(end.day)"
-        }
-        guard showYear else { return base }
-        return dayFirst ? "\(base) \(start.year)" : "\(base), \(start.year)"
-    }
-
-    private static func pad2(_ value: Int) -> String {
-        value < 10 && value >= 0 ? "0\(value)" : "\(value)"
-    }
-
-    private static func padYear(_ value: Int) -> String {
-        if value < 0 { return "-\(padYear(-value))" }
-        return String(format: "%04d", value)
-    }
-
-    /// Parses strictly ASCII unsigned digits (rejecting `+`, `-`, spaces).
-    private static func parseUnsignedInt<S: StringProtocol>(_ text: S) -> Int? {
-        guard !text.isEmpty, text.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }) else { return nil }
+    private static func unsigned(_ text: Substring) -> Int? {
+        guard !text.isEmpty, text.count <= 4, text.utf8.allSatisfy({ $0 >= 48 && $0 <= 57 }) else { return nil }
         return Int(text)
     }
 
-    /// Parses `<year>-<part1>-...` with strictly unsigned ASCII digit components.
-    private static func parseYearAndRest(_ text: String, count: Int) -> (year: Int, rest: [Int])? {
-        let pieces = text.split(separator: "-", omittingEmptySubsequences: false)
-        guard pieces.count == count + 1, let year = parseUnsignedInt(pieces[0]) else { return nil }
-        var rest: [Int] = []
-        rest.reserveCapacity(count)
-        for piece in pieces.dropFirst() {
-            guard let n = parseUnsignedInt(piece) else { return nil }
-            rest.append(n)
-        }
-        return (year, rest)
+    private static func pad2(_ value: Int) -> String { value < 10 ? "0\(value)" : "\(value)" }
+
+    private static func padYear(_ value: Int) -> String {
+        let text = String(value)
+        return String(repeating: "0", count: max(0, 4 - text.count)) + text
     }
 }
 
-/// Compiled predicates for chosen date filter IDs in one `(now, calendar, locale)` pass.
-///
-/// Matches by actual half-open local calendar interval `[startMs, endMs)` (and civil clock hour for `.hour`, covering
-/// both occurrences of a DST fall-back repeated hour without dropping items), so a period chosen in one folder
-/// continues to filter accurately in folders with different granularity.
-public struct DateFilterMatcher: Sendable {
-    private enum Compiled: Sendable {
-        case none
-        case interval(start: Int64, end: Int64)
-        case hour(dayStart: Int64, dayEnd: Int64, hour: Int)
-        case legacy(String)
-        case never
+/// The rolling spans of Finder's date groups, counted in days back from today: Today, Yesterday, the six days before
+/// that, and the 23 before those.
+public enum RecentPeriod: String, CaseIterable, Hashable, Sendable {
+    case today
+    case yesterday
+    case previous7 = "previous-7"
+    case previous30 = "previous-30"
+
+    public var title: String {
+        switch self {
+        case .today: "Today"
+        case .yesterday: "Yesterday"
+        case .previous7: "Previous 7 Days"
+        case .previous30: "Previous 30 Days"
+        }
     }
 
-    private let calendar: Calendar
+    /// The span a day `daysAgo` days before today is in; nil for a day before them, or after today.
+    public static func of(daysAgo: Int) -> RecentPeriod? {
+        switch daysAgo {
+        case 0: .today
+        case 1: .yesterday
+        case 2...7: .previous7
+        case 8...30: .previous30
+        default: nil
+        }
+    }
+}
+
+/// What a value stored in the pane's chosen dates (`PaneFilters.chosen[.date]`) means.
+///
+/// A calendar period is a rule: in, or out (an exception, `date:not-m-2022-06`). An item's day falls in a year, a month
+/// of it and a day; the deepest rule among those three decides, and none means out. So "2022 except June" is two rules
+/// and means the same in every folder. The Recent spans, the items without the date and 3.x's other groups are choices
+/// of their own beside the rules.
+public enum DateChoice: Hashable, Sendable {
+    /// The items without the date.
+    case missing
+    case recent(RecentPeriod)
+    /// A 3.x group other than the Recent spans (`future`, `month-3` for this year's March, `year-2021`), matched as 3.x
+    /// grouped it.
+    case legacy(String)
+    case period(CalendarPeriod, included: Bool)
+
+    private static let prefix = FilterGroup.date.idPrefix
+
+    public init?(id: String) {
+        guard id.hasPrefix(Self.prefix) else { return nil }
+        let body = id.dropFirst(Self.prefix.count)
+        if body == "date-none" {
+            self = .missing
+        } else if let recent = RecentPeriod(rawValue: String(body)) {
+            self = .recent(recent)
+        } else if body == "future" || Self.isLegacyMonth(body) || Self.isLegacyYear(body) {
+            self = .legacy(String(body))
+        } else if body.hasPrefix("not-"), let period = CalendarPeriod(idBody: body.dropFirst(4)) {
+            self = .period(period, included: false)
+        } else if let period = CalendarPeriod(idBody: body) {
+            self = .period(period, included: true)
+        } else {
+            return nil
+        }
+    }
+
+    public var id: String {
+        switch self {
+        case .missing: Self.prefix + "date-none"
+        case .recent(let recent): Self.prefix + recent.rawValue
+        case .legacy(let key): Self.prefix + key
+        case .period(let period, let included): Self.prefix + (included ? "" : "not-") + period.idBody
+        }
+    }
+
+    /// 3.x's `month-N`, N from 1 to 12 as 3.x wrote it.
+    private static func isLegacyMonth(_ body: Substring) -> Bool {
+        guard body.hasPrefix("month-"), let month = Int(body.dropFirst(6)) else { return false }
+        return (1...12).contains(month) && body == "month-\(month)"
+    }
+
+    /// 3.x's `year-YYYY`.
+    private static func isLegacyYear(_ body: Substring) -> Bool {
+        guard body.hasPrefix("year-"), let year = Int(body.dropFirst(5)) else { return false }
+        return (1...9999).contains(year) && body == "year-\(year)"
+    }
+}
+
+/// The chosen dates, made ready for a pass over a folder's items: whether an item's date is chosen. A choice that isn't
+/// understood matches nothing; with only such choices, nothing is filtered by date (`choosesAny` is false).
+public final class DateSelection {
+    public let finder: CivilDayFinder
+    public let today: CivilDay
+    private let missing: Bool
+    private let recent: Set<RecentPeriod>
+    private let legacyKeys: Set<String>
     private let legacyGroups: DateGroups?
-    private let compiledByID: [String: Compiled]
-    private let allCompiled: [Compiled]
+    /// The calendar rules: in (true) or out (false).
+    public let rules: [CalendarPeriod: Bool]
+    /// A choice this build understands is made.
+    public let choosesAny: Bool
 
-    public init(
-        ids: [String], now: Date, calendar: Calendar = DateFilter.calendar(), locale: Locale = FormatLocale.current
-    ) {
-        self.calendar = calendar
-        var needsLegacy = false
-        var map: [String: Compiled] = [:]
-        var list: [Compiled] = []
-        list.reserveCapacity(ids.count)
+    public init(ids: [String], now: Date, finder: CivilDayFinder) {
+        self.finder = finder
+        today = finder.day(of: now.epochMilliseconds64)
+        var missing = false
+        var recent = Set<RecentPeriod>()
+        var legacy = Set<String>()
+        var rules: [CalendarPeriod: Bool] = [:]
         for id in ids {
-            let compiled = Self.compile(id: id, calendar: calendar, needsLegacy: &needsLegacy)
-            map[id] = compiled
-            if case .never = compiled { continue }
-            list.append(compiled)
+            switch DateChoice(id: id) {
+            case .missing?: missing = true
+            case .recent(let span)?: recent.insert(span)
+            case .legacy(let key)?: legacy.insert(key)
+            case .period(let period, let included)?: rules[period] = included
+            case nil: continue
+            }
         }
-        self.legacyGroups = needsLegacy ? DateGroups(now: now, calendar: calendar, locale: locale) : nil
-        self.compiledByID = map
-        self.allCompiled = list
+        self.missing = missing
+        self.recent = recent
+        legacyKeys = legacy
+        legacyGroups = legacy.isEmpty ? nil : DateGroups(now: now, calendar: finder.calendar)
+        self.rules = rules
+        choosesAny = missing || !recent.isEmpty || !legacy.isEmpty || rules.values.contains(true)
     }
 
-    public var isEmpty: Bool { allCompiled.isEmpty }
-
-    /// Whether `ms` matches ANY compiled date filter ID (OR semantics). If every stored ID is an unrecognized future
-    /// representation (`allCompiled` has no active known predicates), returns true so unfamiliar future state does not
-    /// hide every item in the folder.
+    /// Whether an item dated `ms` is chosen; with no choice understood, every item is.
     public func matches(_ ms: Int64?) -> Bool {
-        guard !allCompiled.isEmpty else { return true }
-        let valid = DateFilter.plausible(ms)
-        return allCompiled.contains { evaluate($0, validMs: valid) }
-    }
-
-    /// Whether `ms` matches a specific date filter ID.
-    public func matches(id: String, ms: Int64?) -> Bool {
-        guard let compiled = compiledByID[id] else { return false }
-        return evaluate(compiled, validMs: DateFilter.plausible(ms))
-    }
-
-    private func evaluate(_ compiled: Compiled, validMs: Int64?) -> Bool {
-        switch compiled {
-        case .none:
-            return validMs == nil
-        case .interval(let start, let end):
-            guard let ms = validMs else { return false }
-            return ms >= start && ms < end
-        case .hour(let dayStart, let dayEnd, let hour):
-            guard let ms = validMs, ms >= dayStart, ms < dayEnd else { return false }
-            let date = Date(timeIntervalSince1970: Double(ms) / 1000.0)
-            return calendar.component(.hour, from: date) == hour
-        case .legacy(let key):
-            guard let legacyGroups else { return false }
-            return legacyGroups.key(milliseconds: validMs, missing: "").group.id == key
-        case .never:
-            return false
+        guard choosesAny else { return true }
+        guard let ms = DateFilter.plausible(ms) else { return missing }
+        if let legacyGroups, legacyKeys.contains(legacyGroups.key(milliseconds: ms, missing: "").group.id) {
+            return true
         }
+        let day = finder.day(of: ms)
+        if !recent.isEmpty, let span = RecentPeriod.of(daysAgo: today.number - day.number), recent.contains(span) {
+            return true
+        }
+        return isIncluded(day)
     }
 
-    private static func compile(id: String, calendar: Calendar, needsLegacy: inout Bool) -> Compiled {
-        guard let period = DateFilterPeriod(id: id) else { return .never }
-        switch period {
-        case .none:
-            return .none
-        case .year(let y):
-            guard let start = DateFilter.startOfCivilDayMs(year: y, month: 1, day: 1, in: calendar),
-                let end = DateFilter.startOfCivilDayMs(year: y + 1, month: 1, day: 1, in: calendar)
-            else { return .never }
-            return .interval(start: start, end: end)
-        case .month(let y, let m):
-            let next = m == 12 ? (y + 1, 1) : (y, m + 1)
-            guard let start = DateFilter.startOfCivilDayMs(year: y, month: m, day: 1, in: calendar),
-                let end = DateFilter.startOfCivilDayMs(year: next.0, month: next.1, day: 1, in: calendar)
-            else { return .never }
-            return .interval(start: start, end: end)
-        case .week(let y, let m, let d):
-            let endDate = DateFilter.addingCivilDays(7, to: (y, m, d))
-            guard let start = DateFilter.startOfCivilDayMs(year: y, month: m, day: d, in: calendar),
-                let end = DateFilter.startOfCivilDayMs(
-                    year: endDate.year, month: endDate.month, day: endDate.day, in: calendar)
-            else { return .never }
-            return .interval(start: start, end: end)
-        case .day(let y, let m, let d):
-            let next = DateFilter.addingCivilDays(1, to: (y, m, d))
-            guard let start = DateFilter.startOfCivilDayMs(year: y, month: m, day: d, in: calendar),
-                let end = DateFilter.startOfCivilDayMs(year: next.year, month: next.month, day: next.day, in: calendar)
-            else { return .never }
-            return .interval(start: start, end: end)
-        case .hour(let y, let m, let d, let h):
-            let next = DateFilter.addingCivilDays(1, to: (y, m, d))
-            guard let dayStart = DateFilter.startOfCivilDayMs(year: y, month: m, day: d, in: calendar),
-                let dayEnd = DateFilter.startOfCivilDayMs(
-                    year: next.year, month: next.month, day: next.day, in: calendar)
-            else { return .never }
-            return .hour(dayStart: dayStart, dayEnd: dayEnd, hour: h)
-        case .legacy(let key):
-            needsLegacy = true
-            return .legacy(key)
+    /// Whether the calendar rules put `day` in: the deepest rule over it decides.
+    public func isIncluded(_ day: CivilDay) -> Bool {
+        guard !rules.isEmpty else { return false }
+        if let rule = rules[.day(day)] { return rule }
+        if let rule = rules[.month(year: day.year, month: day.month)] { return rule }
+        return rules[.year(day.year)] ?? false
+    }
+
+    /// Whether the rules of the periods `period` is part of (not its own) put it in.
+    public func inheritsIncluded(_ period: CalendarPeriod) -> Bool {
+        var above = period.parent
+        while let current = above {
+            if let rule = rules[current] { return rule }
+            above = current.parent
         }
+        return false
+    }
+
+    /// The 3.x group an item dated `ms` falls in, when such groups are chosen.
+    public func legacyKey(_ ms: Int64?) -> String? {
+        guard let legacyGroups, let ms = DateFilter.plausible(ms) else { return nil }
+        return legacyGroups.key(milliseconds: ms, missing: "").group.id
     }
 }
 
-/// Span-aware dynamic date buckets for one folder's items.
-///
-/// Chooses the finest useful granularity from the span of valid dated items in the folder:
-/// - Single local day with >= 2 clock hours -> Hours (else that Day)
-/// - 2..14 inclusive civil days -> Days
-/// - 15..62 inclusive civil days -> Weeks (starting on the calendar's first weekday)
-/// - > 62 days and <= 18 inclusive calendar months -> Months
-/// - > 18 inclusive calendar months -> Years
-///
-/// Computes and caches each occupied bucket's `FilterValue` once per folder so typing or re-counting never reformats
-/// date strings per item.
-public struct DateFilterBuckets: Sendable {
-    public enum Granularity: Equatable, Sendable {
-        case none
-        case hours
+/// The Date menu of one folder: the days its items' dates fall on, the Recent spans that hold items, the calendar's
+/// periods as a tree whose top level is picked from how many periods hold items, and the words of each.
+public struct DateFilterTree {
+    public enum Level: Sendable, Equatable {
         case days
-        case weeks
         case months
         case years
     }
 
-    public let granularity: Granularity
-    /// One bucket `FilterValue` per input item (same indices as the input timestamps).
-    public let valuesByItem: [FilterValue]
-    /// Every occupied bucket in the folder, sorted newest first with missing-date last.
-    public let offered: [FilterValue]
-    /// Fast lookup by bucket ID.
-    public let offeredByID: [String: FilterValue]
+    /// The top level: Days when the items' dates fall on 14 days or fewer, else Months when in 18 months or fewer, else
+    /// Years; nil when no item has the date.
+    public let level: Level?
+    /// The day of each item, in the items' order; nil for an item without the date.
+    public let itemDays: [CivilDay?]
+    public let today: CivilDay
+    /// The rows of the top level, newest first.
+    public let roots: [CalendarPeriod]
+    /// The Recent spans that hold items, in their order.
+    public let recent: [RecentPeriod]
+    /// Some item has no date.
+    public let hasMissing: Bool
+    /// The days items fall on, newest first, by month; the months, newest first, by year.
+    private let daysByMonth: [Int: [CivilDay]]
+    private let monthsByYear: [Int: [Int]]
+    private let thisYear: Int
+    private let dayFirst: Bool
+    /// Whether the top level's months are named with their year: when they aren't all this year's.
+    private let monthsWithYear: Bool
 
-    public init(
-        timestamps: [Int64?], now: Date, calendar: Calendar = DateFilter.calendar(),
-        locale: Locale = FormatLocale.current, missingTitle: String = "No Date"
-    ) {
-        var minMs: Int64?
-        var maxMs: Int64?
-        let normalized = timestamps.map { ms -> Int64? in
-            guard let valid = DateFilter.plausible(ms) else { return nil }
-            if let current = minMs {
-                if valid < current { minMs = valid }
-            } else {
-                minMs = valid
-            }
-            if let current = maxMs {
-                if valid > current { maxMs = valid }
-            } else {
-                maxMs = valid
-            }
-            return valid
-        }
+    public static let daysAtMost = 14
+    public static let monthsAtMost = 18
 
-        let missingValue = FilterValue(id: DateFilterPeriod.none.id, title: missingTitle, rank: [1, 0])
-
-        guard let minMs, let maxMs else {
-            self.granularity = .none
-            self.valuesByItem = Array(repeating: missingValue, count: timestamps.count)
-            if timestamps.isEmpty {
-                self.offered = []
-                self.offeredByID = [:]
-            } else {
-                self.offered = [missingValue]
-                self.offeredByID = [missingValue.id: missingValue]
-            }
-            return
-        }
-
-        let minDate = Date(timeIntervalSince1970: Double(minMs) / 1000.0)
-        let maxDate = Date(timeIntervalSince1970: Double(maxMs) / 1000.0)
-        let minComps = calendar.dateComponents([.year, .month, .day, .hour], from: minDate)
-        let maxComps = calendar.dateComponents([.year, .month, .day, .hour], from: maxDate)
-        let minCivil = (minComps.year ?? 1970, minComps.month ?? 1, minComps.day ?? 1)
-        let maxCivil = (maxComps.year ?? 1970, maxComps.month ?? 1, maxComps.day ?? 1)
-
-        let inclusiveDays = DateFilter.inclusiveCivilDays(from: minCivil, to: maxCivil)
-        let inclusiveMonths = (maxCivil.0 - minCivil.0) * 12 + (maxCivil.1 - minCivil.1) + 1
-        let spansYears = minCivil.0 != maxCivil.0
-
-        let chosenGranularity: Granularity
-        if inclusiveDays == 1 {
-            // Check whether at least two distinct local clock hours occur on this day.
-            var firstHour: Int?
-            var hasMultipleHours = false
-            for ms in normalized {
-                guard let ms else { continue }
-                let h = calendar.component(.hour, from: Date(timeIntervalSince1970: Double(ms) / 1000.0))
-                if let first = firstHour {
-                    if h != first {
-                        hasMultipleHours = true
-                        break
-                    }
-                } else {
-                    firstHour = h
-                }
-            }
-            chosenGranularity = hasMultipleHours ? .hours : .days
-        } else if inclusiveDays <= 14 {
-            chosenGranularity = .days
-        } else if inclusiveDays <= 62 {
-            chosenGranularity = .weeks
-        } else if inclusiveMonths <= 18 {
-            chosenGranularity = .months
-        } else {
-            chosenGranularity = .years
-        }
-
-        self.granularity = chosenGranularity
-
-        var cache: [DateFilterPeriod: FilterValue] = [:]
-        var byItem: [FilterValue] = []
-        byItem.reserveCapacity(normalized.count)
-        let firstWeekday = calendar.firstWeekday
-
-        for ms in normalized {
-            guard let ms else {
-                cache[.none] = missingValue
-                byItem.append(missingValue)
+    public init(timestamps: [Int64?], now: Date, finder: CivilDayFinder, locale: Locale = FormatLocale.current) {
+        let today = finder.day(of: now.epochMilliseconds64)
+        self.today = today
+        thisYear = today.year
+        dayFirst = locale == FormatLocale.current ? DateFilter.currentWritesDayFirst : DateGroups.writesDayFirst(locale)
+        var itemDays: [CivilDay?] = []
+        itemDays.reserveCapacity(timestamps.count)
+        var days = Set<CivilDay>()
+        var recent = Set<RecentPeriod>()
+        var hasMissing = false
+        for ms in timestamps {
+            guard let ms = DateFilter.plausible(ms) else {
+                itemDays.append(nil)
+                hasMissing = true
                 continue
             }
-            let date = Date(timeIntervalSince1970: Double(ms) / 1000.0)
-            let parts = calendar.dateComponents([.year, .month, .day, .hour, .weekday], from: date)
-            let y = parts.year ?? 1970
-            let m = parts.month ?? 1
-            let d = parts.day ?? 1
-            let h = parts.hour ?? 0
-            let period: DateFilterPeriod
-            switch chosenGranularity {
-            case .none:
-                period = .none
-            case .hours:
-                period = .hour(year: y, month: m, day: d, hour: h)
-            case .days:
-                period = .day(year: y, month: m, day: d)
-            case .weeks:
-                let wd = parts.weekday ?? DateFilter.weekday(of: (y, m, d))
-                let offset = (wd - firstWeekday + 7) % 7
-                let weekStart = DateFilter.addingCivilDays(-offset, to: (y, m, d))
-                period = .week(year: weekStart.year, month: weekStart.month, day: weekStart.day)
-            case .months:
-                period = .month(year: y, month: m)
-            case .years:
-                period = .year(y)
-            }
-            if let existing = cache[period] {
-                byItem.append(existing)
-            } else {
-                let title = period.title(
-                    now: now, calendar: calendar, locale: locale, missingTitle: missingTitle,
-                    includeYear: spansYears, includeDateOnHour: false)
-                let rank = Self.rank(for: period)
-                let value = FilterValue(id: period.id, title: title, rank: rank)
-                cache[period] = value
-                byItem.append(value)
+            let day = finder.day(of: ms)
+            itemDays.append(day)
+            if days.insert(day).inserted, let span = RecentPeriod.of(daysAgo: today.number - day.number) {
+                recent.insert(span)
             }
         }
-
-        self.valuesByItem = byItem
-        let sorted = cache.values.sorted { left, right in
-            left.rank != right.rank
-                ? left.rank.lexicographicallyPrecedes(right.rank)
-                : left.title.localizedStandardCompare(right.title) == .orderedAscending
+        self.itemDays = itemDays
+        self.hasMissing = hasMissing
+        self.recent = RecentPeriod.allCases.filter { recent.contains($0) }
+        var daysByMonth: [Int: [CivilDay]] = [:]
+        for day in days { daysByMonth[Self.monthKey(day.year, day.month), default: []].append(day) }
+        for key in daysByMonth.keys { daysByMonth[key]?.sort(by: >) }
+        var monthsByYear: [Int: [Int]] = [:]
+        for key in daysByMonth.keys { monthsByYear[key / 12, default: []].append(key % 12 + 1) }
+        for year in monthsByYear.keys { monthsByYear[year]?.sort(by: >) }
+        self.daysByMonth = daysByMonth
+        self.monthsByYear = monthsByYear
+        let level: Level?
+        if days.isEmpty {
+            level = nil
+        } else if days.count <= Self.daysAtMost {
+            level = .days
+        } else if daysByMonth.count <= Self.monthsAtMost {
+            level = .months
+        } else {
+            level = .years
         }
-        self.offered = sorted
-        self.offeredByID = Dictionary(uniqueKeysWithValues: sorted.map { ($0.id, $0) })
+        self.level = level
+        switch level {
+        case .days?: roots = days.sorted(by: >).map { .day($0) }
+        case .months?:
+            roots = daysByMonth.keys.sorted(by: >).map { .month(year: $0 / 12, month: $0 % 12 + 1) }
+        case .years?: roots = monthsByYear.keys.sorted(by: >).map { .year($0) }
+        case nil: roots = []
+        }
+        monthsWithYear = level == .months && roots.contains { $0.year != today.year }
     }
 
-    /// Deterministic newest-first sort rank (missing date last).
-    private static func rank(for period: DateFilterPeriod) -> [Double] {
+    private static func monthKey(_ year: Int, _ month: Int) -> Int { year * 12 + month - 1 }
+
+    /// The rows `period` opens to: a year's months, a month's days; a level of one row is passed through (a year of one
+    /// month opens to that month's days), and a period of one day opens to nothing.
+    public func children(of period: CalendarPeriod) -> [CalendarPeriod] {
         switch period {
-        case .none:
-            return [1, 0]
-        case .year(let y):
-            return [0, Double(-y)]
-        case .month(let y, let m):
-            return [0, Double(-y), Double(-m)]
-        case .week(let y, let m, let d), .day(let y, let m, let d):
-            return [0, Double(-y), Double(-m), Double(-d)]
-        case .hour(let y, let m, let d, let h):
-            return [0, Double(-y), Double(-m), Double(-d), Double(-h)]
-        case .legacy:
-            return [0, 0]
+        case .year(let year):
+            let months = monthsByYear[year] ?? []
+            if months.count >= 2 { return months.map { .month(year: year, month: $0) } }
+            guard let only = months.first else { return [] }
+            return children(of: .month(year: year, month: only))
+        case .month(let year, let month):
+            let days = daysByMonth[Self.monthKey(year, month)] ?? []
+            return days.count >= 2 ? days.map { .day($0) } : []
+        case .day:
+            return []
         }
+    }
+
+    /// The days items fall on in `period`, newest first.
+    public func days(in period: CalendarPeriod) -> [CivilDay] {
+        switch period {
+        case .year(let year):
+            return (monthsByYear[year] ?? []).flatMap { daysByMonth[Self.monthKey(year, $0)] ?? [] }
+        case .month(let year, let month):
+            return daysByMonth[Self.monthKey(year, month)] ?? []
+        case .day(let day):
+            return daysByMonth[Self.monthKey(day.year, day.month)]?.contains(day) == true ? [day] : []
+        }
+    }
+
+    /// The Recent span `day` is in.
+    public func recentPeriod(of day: CivilDay) -> RecentPeriod? { RecentPeriod.of(daysAgo: today.number - day.number) }
+
+    /// A row's words: a year "2022"; a month "January", with its year at the top level when not every month there is
+    /// this year's; a day "Sat, Jan 29", with its year at the top level when it isn't this year.
+    public func rowTitle(_ period: CalendarPeriod, atTop: Bool) -> String {
+        switch period {
+        case .year(let year): return String(year)
+        case .month(let year, let month):
+            let name = DateGroups.monthNames[month - 1]
+            return atTop && monthsWithYear ? "\(name) \(year)" : name
+        case .day(let day):
+            return Self.dayTitle(day, withYear: atTop && day.year != thisYear, dayFirst: dayFirst)
+        }
+    }
+
+    /// A period's words on their own (Selected, Not in This Folder, the bar's button): with its year when it isn't
+    /// this year.
+    public static func title(
+        _ period: CalendarPeriod, now: Date, calendar: Calendar, locale: Locale = FormatLocale.current
+    ) -> String {
+        let thisYear = calendar.component(.year, from: now)
+        let dayFirst =
+            locale == FormatLocale.current ? DateFilter.currentWritesDayFirst : DateGroups.writesDayFirst(locale)
+        switch period {
+        case .year(let year): return String(year)
+        case .month(let year, let month):
+            let name = DateGroups.monthNames[month - 1]
+            return year == thisYear ? name : "\(name) \(year)"
+        case .day(let day): return dayTitle(day, withYear: day.year != thisYear, dayFirst: dayFirst)
+        }
+    }
+
+    /// An exception's words under the period it is taken out of: what that period's words don't already say.
+    public static func title(
+        _ period: CalendarPeriod, under parent: CalendarPeriod, dayFirst: Bool = DateFilter.currentWritesDayFirst
+    ) -> String {
+        switch period {
+        case .year(let year): return String(year)
+        case .month(_, let month): return DateGroups.monthNames[month - 1]
+        case .day(let day): return dayTitle(day, withYear: false, dayFirst: dayFirst)
+        }
+    }
+
+    static func dayTitle(_ day: CivilDay, withYear: Bool, dayFirst: Bool) -> String {
+        let month = DateGroups.shortMonthNames[day.month - 1]
+        let weekday = DayGroups.shortWeekdayNames[(day.number % 7 + 7 + 4) % 7]
+        let title = dayFirst ? "\(weekday) \(day.day) \(month)" : "\(weekday), \(month) \(day.day)"
+        guard withYear else { return title }
+        return dayFirst ? "\(title) \(day.year)" : "\(title), \(day.year)"
     }
 }

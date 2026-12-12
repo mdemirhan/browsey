@@ -54,7 +54,7 @@ How names are ordered and matched, what search and the filters find, batch renam
     its funnel is in the accent while the bar's filters narrow the list, and it says Show Filters or Hide Filters.
   - **Every button that opens something looks the same**: a symbol, a title while there is room, no arrow, as an up-down arrow on one, a down arrow on another and none on the rest would read as three kinds of control.
     A menu with something chosen is highlighted, and names it ("● Green", "Pictures", "Tags · 2").
-  - **Tags, Rating, Category, Date and Extension open popovers that stay open** while values are chosen, each value with a ✓, a tag's dot and how many items choosing it would leave, as a menu that closed after each choice would make several tags a trip each.
+  - **Tags, Rating, Category, Date and Extension open popovers that stay open** while values are chosen, each value with a ✓ (a − when some of it is chosen), a tag's dot and how many items choosing it would leave, as a menu that closed after each choice would make several tags a trip each.
     A long list has a field to narrow it, and each has a Clear of its own, a link as the bar's Clear is.
     They look and work as Tags… does, so they can be worked from the keyboard: ↓ and ↑ move a highlight while the field (in a short list without one, the list) has the keyboard, Return chooses or takes off the value highlighted and nothing with none, typing highlights the first value left, and Esc empties the field, then closes.
     The names button's menu ends with Remove All Names, which takes every name off and leaves the name typed and the menus' values.
@@ -62,13 +62,38 @@ How names are ordered and matched, what search and the filters find, batch renam
     they catch up as it closes.
   - **The menus list what the whole folder has**, and a name typed changes their counts, never which values they list, as filters are about the folder, not about what typing left.
     A value chosen that no item here has stays listed, under "Not in This Folder", with 0;
-    a date period chosen in another folder at a different granularity that matches items here shows under "Selected" with its live count.
+    a date period chosen in another folder that holds items here but is coarser than the menu's top rows (a month where the top rows are days) shows under "Selected" with its live count.
+    A value this build doesn't understand, written by a later one, is kept as it was read and listed under "Not in This Folder";
+    with only such values chosen, the menu filters nothing.
+    A menu holds at most 100 values, as many as are read back: one more is refused with a beep, and the popover's foot says so for a moment.
     Rating lists exact single ratings, highest to lowest (`★★★★★` down to `★`, `Unrated`, `Rejected`), so counts partition the folder's pictures cleanly and any combination can be chosen;
-    saved 3.0.0 threshold ratings (`rating:N`) expand once into the matching exact stars so restored views show the same pictures.
+    saved 3.x threshold ratings (`rating:N`, "N stars or more") expand once into the matching exact stars so restored views show the same pictures.
     Category uses the categories ("Kind is what the system calls an item; Category is the app's own broad group" in [views.md](views.md)), Folders first;
-    Date adapts dynamically to the folder's date span (Hours on a single day with more than one clock hour, Days up to 14 days, Weeks up to 62 days, Months up to 18 calendar months, and Years beyond that), matches chosen periods by calendar interval across folders, and offers a pane-scoped picker inside the Date popover for all five date fields (Date Modified, Date Created, Date Last Opened, Date Added, Date Taken — defaulting to Date Modified; Date Last Opened and Date Taken read lazily off the main thread only when the Date popover is open or a date choice is active, and cancel when no longer needed);
     Extension, the extensions in lowercase.
     Values in a menu are either, the menus and the names all.
+  - **Date lists Finder's recent spans, then the calendar as a tree**, for the date its picker at the top reads: Date Modified (to begin with), Date Created, Date Last Opened, Date Added or Date Taken.
+    - **Today, Yesterday, Previous 7 Days and Previous 30 Days** come first, each shown only when it holds items, as Finder groups them: Previous 7 Days is the six days before Yesterday, Previous 30 Days the 23 before those.
+      3.x's saved choices of them are these rows.
+    - **Under a line, the calendar's periods, newest first**: days when the items' dates fall on 14 days or fewer, however far apart; else months when in 18 months or fewer; else years.
+      What decides is how many periods hold items, not how far apart the oldest and newest are, so one folder made today among a 2022 shoot shows its day beside the shoot's days.
+      A month at the top has its year when not every month there is this year's; a day, when it isn't this year's.
+      There are no weeks and no hours (the owner, 2026-12-12).
+    - **A year opens to its months, a month to its days**, by the chevron before it or →, and closes by it or ←, which on a row inside goes to the row it is in.
+      A row has a chevron only where it opens to two rows or more; a level of one row is passed through (a year of one month opens to that month's days).
+      Which rows are open is never kept: the menu opens with the rows partly chosen open, so a choice inside one is in sight, and closes them as it closes or the field changes.
+      The tree is the whole folder's, so typing a name changes counts, not rows.
+      The menu's field, where it shows, looks through the top rows alone.
+    - **The row of the items without the date comes last**, under a line: No Date, Never Opened, No Date Added or No Date Taken.
+    - **A period is chosen as a rule, in or out, the same in every folder**: checking a row puts it in, and unchecking a row inside a period that is in takes it out of it ("2022 except June").
+      A row is checked when every day of it holding items here is in, − when some are;
+      checking a − row puts it in whole, and unchecking a checked one takes off everything chosen inside it.
+      The Recent rows and the row without a date are choices beside the calendar: an item is shown when the calendar puts it in or any of them holds it.
+      The bar's button says the choices so: "2022 except June", or "Date · 2" for two.
+    - **The date field is the pane's** (the owner, 2026-12-12): kept with the pane, its tab and at quit, and by tab views;
+      a new tab and a pane opened from this one take it, with nothing chosen and the bar hidden.
+    - **Dates the folder's listing doesn't give are read only when wanted**: Date Last Opened, Date Taken and a link's dates, off the main thread, while the Date menu is open or a date is chosen, and cancelled when no longer wanted.
+      While they are read, the Date filter is held off and the menu says "Reading dates…".
+      They are kept while they still hold: a change the watch names reads its items again, one that names none reads them all, a tab coming back from the background reads Last Opened and a link's dates again, and only Date Taken depends on the time zone.
   - **Clear is always there**, a link, dimmed with nothing to clear, so nothing moves when the first value is chosen;
     it never becomes an icon, as an icon for it reads as a close button.
     A separate ✕ hides the bar.
@@ -76,7 +101,7 @@ How names are ordered and matched, what search and the filters find, batch renam
   - **Folders are filtered as every item is**: by their tags, Category (Folders), their date and the names;
     a folder has no extension, so a value chosen in Extension hides it.
     The menus' counts include them, so a count is what choosing the value leaves on screen.
-  - The folder is read with its items' tags only while the bar shows.
+  - The folder is read with its items' tags only while the bar's Tags menu is open or a tag is chosen, so the menu says "Reading tags…" the first time it opens in a large folder.
   - Not built: conditions typed in the filter, as `tag:red` would filter by "t", "a", "g" on its way.
 - **Space keeps its command while a filter is typed, and ⇧Space types a space.**
   Space never starts a filter.

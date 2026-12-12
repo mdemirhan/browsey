@@ -45,7 +45,8 @@ extension ExplorerWindowlessTests {
 
         @Test func filterChoicesClosedByEscapeGiveTheKeyboardBack() async throws {
             let (harness, tab, anchor) = try await treeFocused()
-            let popover = FilterChoicesPopover(group: .category, rows: { [] }, onToggle: { _ in }, onClearGroup: {})
+            let popover = FilterChoicesPopover(
+                group: .category, rows: { [] }, onToggle: { _ in true }, onClearGroup: {})
             popover.show(from: anchor)
             popoverTakesTheKeyboard(tab)
             _ = popover.view.control(popover.view.filter, textView: NSTextView(), doCommandBy: escape)

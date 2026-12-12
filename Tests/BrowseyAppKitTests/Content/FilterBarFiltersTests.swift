@@ -205,7 +205,9 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.filterMenuRows(.fileExtension).map(\.value.title) == ["md", "png"])
             // The folder is counted as every item is.
             let dateRows = tab.content.filterMenuRows(.date)
-            #expect(dateRows.count == 1 && dateRows[0].value.title.hasPrefix("Today · ") && dateRows[0].count == 4)
+            // Today, and below a line the day itself, each holding every item.
+            #expect(dateRows.count == 2 && dateRows[0].value.title == "Today" && dateRows[1].separatedAbove)
+            #expect(dateRows.allSatisfy { $0.count == 4 })
 
             // A name typed changes the counts, not which values are listed.
             type("scr", tab.content)
@@ -489,8 +491,9 @@ extension ExplorerWindowlessTests {
             var closedGroups: [FilterGroup] = []
             bar.onCloseGroup = { closedGroups.append($0) }
             bar.onToggleValue = { group, id in
-                state.filters.toggle(id, in: group)
+                let done = state.filters.toggle(id, in: group)
                 bar.show(true, state: state, theme: AppearanceModel.shared.theme)
+                return done
             }
             bar.show(true, state: state, theme: AppearanceModel.shared.theme)
             bar.layoutSubtreeIfNeeded()

@@ -581,11 +581,11 @@ extension ExplorerWindowlessTests {
             let bar = tab.content.container.filterBar
             #expect(bar.tagKeyLabels() == ["green": "⌥1", Self.gone.key: "⌥2"])
             let choices = FilterChoicesPopover(
-                group: .tags, rows: { [] }, onToggle: { _ in }, onClearGroup: {}, keys: bar.tagKeyLabels())
+                group: .tags, rows: { [] }, onToggle: { _ in true }, onClearGroup: {}, keys: bar.tagKeyLabels())
             #expect(choices.key(of: FilterValue.tag("Green")) == "⌥1")
             #expect(choices.key(of: FilterValue.tag("Red")) == nil)
             #expect(choices.key(of: FilterValue.noTags) == nil)
-            let kinds = FilterChoicesPopover(group: .category, rows: { [] }, onToggle: { _ in }, onClearGroup: {})
+            let kinds = FilterChoicesPopover(group: .category, rows: { [] }, onToggle: { _ in true }, onClearGroup: {})
             #expect(kinds.key(of: FilterValue.tag("Green")) == nil)
 
             // The colors named as a Mac in English names them, whatever this Mac's language.

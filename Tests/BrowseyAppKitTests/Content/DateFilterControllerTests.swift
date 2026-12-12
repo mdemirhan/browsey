@@ -49,71 +49,64 @@ extension ExplorerWindowlessTests {
             return Int64((date.timeIntervalSince1970 * 1000).rounded(.down))
         }
 
-        // MARK: Dynamic span-aware Date buckets in real folders + cross-folder persistence
+        // MARK: The menu's levels and tree in real folders, and choices carried across folders
 
-        @Test func singleYearFolderOffersMonthsAndSingleDayOffersHours() async throws {
+        // A folder whose dates fall in two months of more than 14 days offers months, each opening to its days; a
+        // month chosen there is inside its year in a folder of years, and under Selected in a folder of days.
+        @Test func monthsYearsAndDaysInRealFoldersCarryChoicesAcross() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tz = TimeZone(secondsFromGMT: 0)!
-
-            // Single-year folder (2016) with January and July -> offers Months.
-            let year2016 = try makeFolder(
-                harness, named: "Year2016",
-                files: [
-                    ("a.jpg", 2016, 1, 10, 9),
-                    ("b.jpg", 2016, 1, 20, 14),
-                    ("c.jpg", 2016, 7, 5, 11),
-                ])
-            let tab = try await harness.open(year2016)
+            var files: [(String, Int, Int, Int, Int)] = (1...10).map { ("jan\($0).jpg", 2016, 1, $0, 9) }
+            files += (1...6).map { ("jul\($0).jpg", 2016, 7, $0, 11) }
+            let months = try makeFolder(harness, named: "Months2016", files: files)
+            let tab = try await harness.open(months)
             tab.content.currentTimeZone = { tz }
             tab.content.now = { Date(timeIntervalSince1970: Double(self.msUTC(2026, 12, 12)) / 1000.0) }
             tab.perform(.toggleFilterBar)
 
-            let monthRows = tab.content.filterMenuRows(.date)
-            #expect(monthRows.map(\.value.id) == ["date:m-2016-07", "date:m-2016-01"])
-            #expect(monthRows.map(\.count) == [1, 2])
+            let rows = tab.content.filterMenuRows(.date)
+            #expect(rows.filter { $0.depth == 0 }.map(\.value.id) == ["date:m-2016-07", "date:m-2016-01"])
+            #expect(rows.filter { $0.depth == 0 }.map(\.value.title) == ["July 2016", "January 2016"])
+            #expect(rows.filter { $0.parentID == "date:m-2016-01" }.count == 10)
+            #expect(rows.first { $0.value.id == "date:m-2016-01" }?.count == 10)
 
-            // Choose January 2016 -> filters to a.jpg, b.jpg.
-            tab.content.toggleFilterValue("date:m-2016-01", in: .date)
-            #expect(tab.content.entries.map(\.name).sorted() == ["a.jpg", "b.jpg"])
+            // Choose January 2016, then take its 3rd out: "January 2016 except Sun, Jan 3".
+            #expect(tab.content.toggleFilterValue("date:m-2016-01", in: .date))
+            #expect(Set(tab.content.entries.map(\.name)) == Set((1...10).map { "jan\($0).jpg" }))
+            #expect(tab.content.toggleFilterValue("date:d-2016-01-03", in: .date))
+            #expect(tab.content.entries.count == 9 && !tab.content.entries.contains { $0.name == "jan3.jpg" })
+            #expect(tab.content.paneFilters.chosenIDs(.date) == ["date:m-2016-01", "date:not-d-2016-01-03"])
+            let january = tab.content.filterMenuRows(.date).first { $0.value.id == "date:m-2016-01" }
+            #expect(january?.isMixed == true && january?.isChosen == false)
 
-            // Navigate to a multi-year folder (2015, 2016, 2020) -> offered buckets are Years,
-            // while January 2016 continues matching January 2016 files and shows under Selected!
-            let multiYear = try makeFolder(
-                harness, named: "MultiYear",
-                files: [
-                    ("old.jpg", 2015, 4, 1, 10),
-                    ("jan16.jpg", 2016, 1, 15, 10),
-                    ("aug16.jpg", 2016, 8, 15, 10),
-                    ("recent.jpg", 2020, 3, 1, 10),
-                ])
-            await tab.activePane.navigate(to: multiYear, cause: .command)
-            #expect(await waitUntil { DiskPath(tab.content.folderPath) == DiskPath(multiYear) })
-            #expect(tab.content.entries.map(\.name) == ["jan16.jpg"])
+            // A folder of years: January 2016 is inside 2016, which shows it mixed; nothing under Selected.
+            var yearFiles: [(String, Int, Int, Int, Int)] = (0..<19).map {
+                ("m\($0).jpg", 2015 + $0 / 12, 1 + $0 % 12, 5, 10)
+            }
+            yearFiles.append(("jan3.jpg", 2016, 1, 3, 10))
+            let years = try makeFolder(harness, named: "Years", files: yearFiles)
+            await tab.activePane.navigate(to: years, cause: .command)
+            #expect(await waitUntil { DiskPath(tab.content.folderPath) == DiskPath(years) })
+            #expect(tab.content.entries.map(\.name) == ["m12.jpg"])
+            let yearRows = tab.content.filterMenuRows(.date)
+            #expect(yearRows.filter { $0.depth == 0 }.map(\.value.id) == ["date:y-2016", "date:y-2015"])
+            #expect(yearRows.first { $0.value.id == "date:y-2016" }?.isMixed == true)
+            #expect(!yearRows.contains { $0.section == .selected })
 
-            let multiRows = tab.content.filterMenuRows(.date)
+            // A folder of two days in January 2016: the month is coarser than its rows, so it shows under Selected.
+            let days = try makeFolder(
+                harness, named: "Days", files: [("a.jpg", 2016, 1, 3, 9), ("b.jpg", 2016, 1, 4, 14)])
+            await tab.activePane.navigate(to: days, cause: .command)
+            #expect(await waitUntil { DiskPath(tab.content.folderPath) == DiskPath(days) })
+            #expect(tab.content.entries.map(\.name) == ["b.jpg"])
+            let dayRows = tab.content.filterMenuRows(.date)
+            let selected = dayRows.filter { $0.section == .selected }
+            #expect(selected.map(\.value.title) == ["January 2016"] && selected[0].isMixed)
+            #expect(dayRows.filter { $0.section == .offered }.map(\.isChosen) == [true, false])
             #expect(
-                multiRows.filter { $0.section == .offered }.map(\.value.id) == [
-                    "date:y-2020", "date:y-2016", "date:y-2015",
-                ])
-            let selectedJan = try #require(multiRows.first { $0.value.id == "date:m-2016-01" })
-            #expect(selectedJan.section == .selected)
-            #expect(selectedJan.count == 1)
-
-            // Navigate to a single-day folder with multiple hours -> offers Hours.
-            tab.content.clearFilters()
-            let singleDay = try makeFolder(
-                harness, named: "SingleDay",
-                files: [
-                    ("morning.jpg", 2016, 1, 10, 9),
-                    ("afternoon.jpg", 2016, 1, 10, 14),
-                ])
-            await tab.activePane.navigate(to: singleDay, cause: .command)
-            #expect(await waitUntil { DiskPath(tab.content.folderPath) == DiskPath(singleDay) })
-            let hourRows = tab.content.filterMenuRows(.date)
-            #expect(hourRows.map(\.value.id) == ["date:h-2016-01-10-14", "date:h-2016-01-10-09"])
-            tab.content.toggleFilterValue("date:h-2016-01-10-14", in: .date)
-            #expect(tab.content.entries.map(\.name) == ["afternoon.jpg"])
+                tab.content.paneFilters.dateTitles(now: tab.content.now(), calendar: DateFilter.calendar(timeZone: tz))
+                    == ["January 2016 except Sun, Jan 3"])
         }
 
         // MARK: Zero-I/O guarantees when slow date field is idle
@@ -195,14 +188,14 @@ extension ExplorerWindowlessTests {
             await settle()
             #expect(tab.content.datesUnread)
 
-            // Open again -> reads cleanly and populates 2016 months from Date Taken!
+            // Open again -> reads cleanly and offers the two days of 2016 from Date Taken.
             resumeRead = nil
             tab.content.dateMenuOpening()
             #expect(await waitUntil { readCount == 2 && resumeRead != nil })
             resumeRead?([msUTC(2016, 1, 10), msUTC(2016, 7, 10)])
             #expect(await waitUntil { !tab.content.datesUnread })
             let rows = tab.content.filterMenuRows(.date)
-            #expect(rows.map(\.value.id) == ["date:m-2016-07", "date:m-2016-01"])
+            #expect(rows.map(\.value.id) == ["date:d-2016-07-10", "date:d-2016-01-10"])
             tab.content.dateMenuClosed()
         }
 
@@ -263,14 +256,14 @@ extension ExplorerWindowlessTests {
             }
 
             tab.perform(.toggleFilterBar)
-            tab.content.toggleFilterValue(DateFilterPeriod.none.id, in: .date)
+            tab.content.toggleFilterValue(DateChoice.missing.id, in: .date)
             #expect(tab.content.entries.isEmpty)
 
             // Switch field to Last Opened (all items never opened) -> checked "No Date" stays checked, updates to
             // "Never Opened", and now matches both files!
             tab.content.setFilterDateField(.lastOpened)
             #expect(await waitUntil { !tab.content.readingDates && tab.content.entries.count == 2 })
-            #expect(tab.content.paneFilters.chosenIDs(.date) == [DateFilterPeriod.none.id])
+            #expect(tab.content.paneFilters.chosenIDs(.date) == [DateChoice.missing.id])
             let rows = tab.content.filterMenuRows(.date)
             #expect(rows.first?.value.title == "Never Opened")
             #expect(rows.first?.isChosen == true)
@@ -338,7 +331,7 @@ extension ExplorerWindowlessTests {
                     isChosen: true, section: .offered, countKnown: false)
             ]
             let popover = FilterChoicesPopover(
-                group: .date, rows: { rows }, isLoading: { loading }, onToggle: { _ in }, onClearGroup: {},
+                group: .date, rows: { rows }, isLoading: { loading }, onToggle: { _ in true }, onClearGroup: {},
                 dateField: { currentField }, onChooseDateField: { currentField = $0 })
             popover.refresh(keeping: nil)
 
@@ -386,6 +379,75 @@ extension ExplorerWindowlessTests {
             #expect(popover.view.filter.stringValue.isEmpty)
         }
 
+        // The Date menu's tree in the popover: rows under a closed row are hidden; the triangle and → open a row, ←
+        // closes it or goes to its parent, → on an open row goes into it; a row partly chosen is open when the menu
+        // opens, so a choice inside is in sight; a line sets the Recent spans apart; a name typed looks through the top
+        // rows alone; a choice refused says why.
+        @Test func thePopoversTreeOpensClosesAndShowsWhatIsPartlyChosen() throws {
+            let utc = DateFilter.calendar(timeZone: TimeZone(secondsFromGMT: 0)!)
+            let now = Date(timeIntervalSince1970: Double(msUTC(2026, 12, 12)) / 1000.0)
+            var times =
+                [msUTC(2026, 12, 12, 9)] + (1...6).map { msUTC(2025, 3, $0) } + (1...6).map { msUTC(2025, 7, $0) }
+            times += (0..<20).map { msUTC(2018 + $0 / 12, 1 + $0 % 12, 1) }
+            let facts = times.map {
+                FilterFacts(
+                    name: "x", isFolder: false, tags: [], category: .category(.pictures), dateMs: $0, usesDateMs: true,
+                    fileExtension: .fileExtension("jpg"))
+            }
+            var filters = PaneFilters(isShown: true, chosen: [.date: ["date:m-2025-07"]])
+            var refused = false
+            let popover = FilterChoicesPopover(
+                group: .date,
+                rows: {
+                    filters.menu(.date, items: facts, now: now, calendar: utc, locale: Locale(identifier: "en_US"))
+                },
+                onToggle: { id in
+                    if refused { return false }
+                    filters.toggle(id, in: .date)
+                    return true
+                }, onClearGroup: {}, dateField: { .modified }, onChooseDateField: { _ in })
+            popover.refresh(keeping: nil)
+            func titles() -> [String] { popover.view.items.compactMap { $0.row?.value.title } }
+            // 2025, partly chosen, is open; its months show; 2018's don't.
+            #expect(titles().prefix(5) == ["Today", "2026", "2025", "July", "March"])
+            #expect(!titles().contains("January 2018") && !titles().contains("Sun, Jul 6"))
+            #expect(popover.view.items.first { $0.row?.value.title == "2025" }?.row?.isMixed == true)
+            // The line between the Recent spans and the calendar.
+            #expect(popover.view.items.first { $0.row?.value.title == "2026" }?.row?.separatedAbove == true)
+
+            // → on the highlighted July opens it; → again goes into its first day; ← goes back up to July, ← closes it.
+            let index = try #require(popover.view.items.firstIndex { $0.row?.value.title == "July" })
+            popover.view.select(index)
+            #expect(popover.view.command(#selector(NSResponder.moveRight(_:))))
+            #expect(titles().contains("Sun, Jul 6"))
+            #expect(popover.view.command(#selector(NSResponder.moveRight(_:))))
+            #expect(popover.view.highlighted?.value.title == "Sun, Jul 6")
+            #expect(popover.view.command(#selector(NSResponder.moveLeft(_:))))
+            #expect(popover.view.highlighted?.value.title == "July")
+            #expect(popover.view.command(#selector(NSResponder.moveLeft(_:))))
+            #expect(!titles().contains("Sun, Jul 6"))
+            // The chevron does as → and ←; what is chosen doesn't change.
+            popover.setExpanded("date:y-2019", true)
+            #expect(titles().contains("August"))
+            popover.setExpanded("date:y-2019", false)
+            #expect(!titles().contains("August"))
+            #expect(filters.chosenIDs(.date) == ["date:m-2025-07"])
+
+            // A name typed looks through the top rows alone, flat.
+            popover.view.filter.stringValue = "20"
+            popover.filterChanged()
+            #expect(titles() == ["2026", "2025", "2019", "2018"])
+            #expect(!popover.view.disclosures)
+            popover.view.filter.stringValue = ""
+            popover.filterChanged()
+
+            // A choice refused, the menu full, says why where the keys' hint is.
+            refused = true
+            let today = try #require(popover.view.items.first { $0.row?.value.title == "Today" }?.row)
+            popover.choose(today)
+            #expect(filters.chosenIDs(.date) == ["date:m-2025-07"])
+        }
+
         // MARK: Midnight & time zone rollover without Group By + pane persistence
 
         @Test func midnightAndTimeZoneRolloverRefreshDateFilterWithoutGroupBy() async throws {
@@ -402,12 +464,13 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleFilterBar)
             tab.content.toggleFilterValue("date:d-2026-12-12", in: .date)
             #expect(tab.content.entries.map(\.name) == ["a.jpg"])
-            #expect(tab.content.filterMenuRows(.date).first?.value.title == "Today · Dec 12")
+            func titles() -> [String] { tab.content.filterMenuRows(.date).map(\.value.title) }
+            #expect(titles() == ["Today", "Yesterday", "Sat, Dec 12", "Fri, Dec 11"])
 
-            // Midnight passes -> Today · Dec 12 becomes Yesterday · Dec 12 even with Group By off.
+            // Midnight passes -> the Recent spans move on a day even with Group By off; the days stay themselves.
             clock = Date(timeIntervalSince1970: Double(msUTC(2026, 12, 13, 1)) / 1000.0)
             tab.content.dayChanged()
-            #expect(tab.content.filterMenuRows(.date).first?.value.title == "Yesterday · Dec 12")
+            #expect(titles() == ["Yesterday", "Previous 7 Days", "Sat, Dec 12", "Fri, Dec 11"])
 
             // Time zone shifts to UTC+2 -> 23:00 UTC on Dec 12 becomes 01:00 on Dec 13, so d-2026-12-12 no longer matches a.jpg!
             tz = TimeZone(secondsFromGMT: 2 * 3600)!
@@ -553,7 +616,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.listed.count == 2 && reads.count == 1 && !tab.content.datesUnread })
             #expect(reads[0].0 == .created && reads[0].1 == 1)
             let rows = tab.content.filterMenuRows(.date)
-            #expect(!rows.contains { $0.value.id == DateFilterPeriod.none.id })
+            #expect(!rows.contains { $0.value.id == DateChoice.missing.id })
         }
 
         @Test func unknownSavedDateFieldShowsUnavailableAndChoosingModifiedClearsIt() async throws {
@@ -578,7 +641,7 @@ extension ExplorerWindowlessTests {
                 group: .date,
                 rows: { tab.content.filterMenuRows(.date) },
                 isLoading: { false },
-                onToggle: { _ in },
+                onToggle: { _ in true },
                 onClearGroup: {},
                 dateField: {
                     tab.content.paneFilters.unknownDateField == nil ? tab.content.paneFilters.dateField : nil

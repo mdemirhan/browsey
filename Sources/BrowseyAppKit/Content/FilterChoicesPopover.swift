@@ -3,12 +3,13 @@ import BrowseyFileSystem
 import BrowseyFoundation
 
 /// One of the filter bar's menus, as a popover that stays open while values are chosen: each value with a ✓ when
-/// chosen, a tag's dot, its title and how many items choosing it would leave, those chosen at another granularity
-/// matching items here under "Selected", and those matching none under "Not in This Folder". A click, or Return on the
-/// highlighted row, chooses or takes off a value and the counts follow; Esc or a click outside closes it. A long list
-/// has a field to narrow it. Date includes a field picker at its top for all five date fields. Tags shows each tag's
-/// tag key. It works and looks as Tags… does: ↓ and ↑ move a highlight, the field (or, in a short list, the list)
-/// keeping the keyboard.
+/// chosen (a − when some of it is), a tag's dot, its title and how many items choosing it would leave, those chosen
+/// at another level matching items here under "Selected", and those matching none under "Not in This Folder". A
+/// click, or Return on the highlighted row, chooses or takes off a value and the counts follow; Esc or a click outside
+/// closes it. A long list has a field to narrow it. Date has a field picker at its top for all five date fields, and
+/// its periods as a tree: a year opens to its months, a month to its days, by its triangle or → and ←. Tags shows each
+/// tag's tag key. It works and looks as Tags… does: ↓ and ↑ move a highlight, the field (or, in a short list, the
+/// list) keeping the keyboard.
 @MainActor
 final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     let group: FilterGroup
@@ -20,7 +21,8 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     private let rows: () -> [FilterMenuRow]
     /// Whether this menu's values are still being read from disk.
     private let isLoading: () -> Bool
-    private let onToggle: (String) -> Void
+    /// A value chosen or taken off; false when it can't be chosen.
+    private let onToggle: (String) -> Bool
     private let onClearGroup: () -> Void
     /// For Date: the active date field (nil when a saved unknown field is suspended) and callback when changed.
     private let dateField: (() -> DateFilterField?)?
@@ -28,6 +30,10 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     /// The tag keys' keys by tag (`FinderTag.key`), for Tags.
     let keys: [String: String]
     var onClose: () -> Void = {}
+    /// The Date menu's rows opened, by id: seeded when it opens with those some of whose days are chosen, never kept
+    /// past its closing or a change of field.
+    private(set) var expanded = Set<String>()
+    private var seededExpansion = false
 
     static let width: CGFloat = 250
     static let rowHeight: CGFloat = TagsPopover.rowHeight
@@ -37,7 +43,7 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     /// `keys`: the tag keys' keys by tag, shown on Tags' rows; the other menus have none.
     init(
         group: FilterGroup, rows: @escaping () -> [FilterMenuRow], isLoading: @escaping () -> Bool = { false },
-        onToggle: @escaping (String) -> Void, onClearGroup: @escaping () -> Void, keys: [String: String] = [:],
+        onToggle: @escaping (String) -> Bool, onClearGroup: @escaping () -> Void, keys: [String: String] = [:],
         dateField: (() -> DateFilterField?)? = nil, onChooseDateField: ((DateFilterField) -> Void)? = nil
     ) {
         self.group = group
@@ -86,7 +92,9 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         MainActor.assumeIsolated { onClose() }
     }
 
-    /// The rows counted again, narrowed by what the field holds; the value `id` stays highlighted.
+    /// The rows counted again, narrowed by what the field holds; the value `id` stays highlighted. The Date menu's tree
+    /// shows the rows whose rows above are all opened; while a name is typed in the field, its top rows alone, those
+    /// the name matches.
     func refresh(keeping id: String?) {
         let hadFilter = view.hasFilter
         let responderBefore = view.window?.firstResponder
@@ -97,18 +105,27 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         if let dateField { view.selectDateField(dateField()) }
         let all = rows()
         let loading = isLoading()
+        if !seededExpansion, !loading, !all.isEmpty {
+            // Opened on what is partly chosen, so a choice inside a row is never out of sight.
+            seededExpansion = true
+            expanded = Set(all.filter { $0.isMixed && $0.hasChildren }.map(\.value.id))
+        }
         let typed = view.filter.stringValue
+        let tops = all.filter { $0.depth == 0 }
         // Keep the search control visible while it still contains text so typed text never filters behind a hidden field.
-        let filtering = all.count >= Self.filterFrom || !typed.isEmpty
+        let filtering = tops.count >= Self.filterFrom || !typed.isEmpty
         let matcher = typed.isEmpty ? nil : NameMatcher(typed, mode: .contains)
-        let shown = matcher.map { matcher in all.filter { matcher.matches($0.value.title) } } ?? all
+        let opened = Self.opened(all, expanded: expanded)
+        let shown = matcher.map { matcher in tops.filter { matcher.matches($0.value.title) } } ?? opened
         view.show(
-            shown, filtering: filtering, anyChosen: all.contains(where: \.isChosen),
-            loading: loading, keeping: id)
-        // As tall as every row (and any section headings) needs, whatever the field leaves: it doesn't jump while typing.
+            shown, filtering: filtering, anyChosen: all.contains { $0.isChosen || $0.isMixed }, loading: loading,
+            expanded: matcher == nil ? expanded : [], disclosures: matcher == nil && all.contains(where: \.hasChildren),
+            keeping: id)
+        // As tall as the rows opened (and any section headings) need, whatever the field leaves: it doesn't jump while
+        // typing.
         let extraHeadings =
             (all.contains { $0.section == .selected } ? 1 : 0) + (all.contains { $0.section == .missing } ? 1 : 0)
-        let size = view.fittingSize(listed: all.count + extraHeadings, loading: loading)
+        let size = view.fittingSize(listed: opened.count + extraHeadings, loading: loading)
         popover.contentSize = size
         if !popover.isShown {
             view.frame.size = size
@@ -119,6 +136,27 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         }
     }
 
+    /// The rows shown with `expanded` opened: those at the top, and those whose rows above are all opened.
+    static func opened(_ rows: [FilterMenuRow], expanded: Set<String>) -> [FilterMenuRow] {
+        var shownIDs = Set<String>()
+        return rows.filter { row in
+            guard let parent = row.parentID else {
+                shownIDs.insert(row.value.id)
+                return true
+            }
+            guard shownIDs.contains(parent), expanded.contains(parent) else { return false }
+            shownIDs.insert(row.value.id)
+            return true
+        }
+    }
+
+    /// Opens or closes the Date menu's row `id`, keeping it highlighted; what is chosen doesn't change.
+    func setExpanded(_ id: String, _ open: Bool) {
+        guard expanded.contains(id) != open else { return }
+        if open { expanded.insert(id) } else { expanded.remove(id) }
+        refresh(keeping: id)
+    }
+
     /// What the field holds changed: the first value left is highlighted, for Return to take, as in Tags….
     func filterChanged() {
         refresh(keeping: nil)
@@ -126,7 +164,10 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     }
 
     func choose(_ row: FilterMenuRow) {
-        onToggle(row.value.id)
+        if !onToggle(row.value.id) {
+            NSSound.beep()
+            view.flashNote("At most \(PaneFilters.savedLimitCount) can be chosen")
+        }
         refresh(keeping: row.value.id)
     }
 
@@ -141,6 +182,8 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         guard let onChooseDateField else { return }
         if dateField?() == field { return }
         view.filter.stringValue = ""
+        expanded = []
+        seededExpansion = false
         onChooseDateField(field)
         refresh(keeping: nil)
     }
@@ -177,7 +220,10 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
     let table = NSTableView()
     private let scroll = NSScrollView()
     let clear = LinkButton(title: "Clear", fontSize: DesignTokens.typeScale.callout)
-    private let hint = NSTextField(labelWithString: "↑↓ Move  ↩ Apply")
+    private let hint = NSTextField(labelWithString: FilterChoicesView.keysHint)
+    private static let keysHint = "↑↓ Move  ↩ Apply"
+    /// Says the menu's keys again after a note.
+    private var noteEnds: DispatchWorkItem?
     private let empty = NSTextField(labelWithString: "Nothing here has any")
     /// The rows, with optional "Selected" and "Not in This Folder" headings.
     private(set) var items: [Item] = []
@@ -194,6 +240,10 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
             if case .value(let row) = self { row } else { nil }
         }
     }
+
+    /// The Date menu's rows opened (`FilterChoicesPopover.expanded`), and whether its rows leave room for a triangle.
+    private(set) var expanded = Set<String>()
+    private(set) var disclosures = false
 
     static let inset = TagsPopoverView.inset
     static let titleHeight = TagsPopoverView.titleHeight
@@ -306,8 +356,13 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
 
     /// Shows `rows`, the value `id` highlighted. When that value has left the list (a value chosen elsewhere, taken
     /// off), the one now in its place is, so the keyboard carries on from there.
-    func show(_ rows: [FilterMenuRow], filtering: Bool, anyChosen: Bool, loading: Bool = false, keeping id: String?) {
+    func show(
+        _ rows: [FilterMenuRow], filtering: Bool, anyChosen: Bool, loading: Bool = false,
+        expanded: Set<String> = [], disclosures: Bool = false, keeping id: String?
+    ) {
         let previous = table.selectedRow
+        self.expanded = expanded
+        self.disclosures = disclosures
         hasFilter = filtering
         filter.isHidden = !filtering
         showsLoadingStatus = loading
@@ -337,6 +392,15 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
             table.deselectAll(nil)
         }
         needsLayout = true
+    }
+
+    /// Shows `text` in place of the keys' hint for a few seconds, as a refused choice says why.
+    func flashNote(_ text: String) {
+        noteEnds?.cancel()
+        hint.stringValue = text
+        let ends = DispatchWorkItem { [weak self] in self?.hint.stringValue = Self.keysHint }
+        noteEnds = ends
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: ends)
     }
 
     func select(_ index: Int) {
@@ -395,7 +459,11 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
             ?? FilterChoiceCell()
         let tags = owner?.group == .tags
         switch items[row] {
-        case .value(let value): cell.show(value, tags: tags, key: owner?.key(of: value.value))
+        case .value(let value):
+            cell.show(
+                value, tags: tags, key: owner?.key(of: value.value), disclosure: disclosures,
+                expanded: expanded.contains(value.value.id)
+            ) { [weak self] open in self?.owner?.setExpanded(value.value.id, open) }
         case .heading(let text): cell.showHeading(text, tags: tags)
         }
         return cell
@@ -408,6 +476,10 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
             let above = items[row - 1].row?.value.rank.first
         {
             view.lineAbove = rank != above
+        }
+        // The Date menu's: between the Recent spans and the calendar, and above the items without a date.
+        if let value = items[row].row, value.separatedAbove, row > 0, items[row - 1].row != nil {
+            view.lineAbove = true
         }
         return view
     }
@@ -462,6 +534,23 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         case #selector(NSResponder.insertNewline(_:)):
             if let row = highlighted { owner?.choose(row) }
             return true
+        case #selector(NSResponder.moveRight(_:)), #selector(NSResponder.moveLeft(_:)):
+            // The Date menu's tree, unless a name typed in the field has the caret to move.
+            guard disclosures, filter.stringValue.isEmpty, let row = highlighted else { return false }
+            let open = expanded.contains(row.value.id)
+            if selector == #selector(NSResponder.moveRight(_:)) {
+                guard row.hasChildren else { return true }
+                if !open {
+                    owner?.setExpanded(row.value.id, true)
+                } else if let child = items.firstIndex(where: { $0.row?.parentID == row.value.id }) {
+                    select(child)
+                }
+            } else if open {
+                owner?.setExpanded(row.value.id, false)
+            } else if let parent = row.parentID, let index = items.firstIndex(where: { $0.row?.value.id == parent }) {
+                select(index)
+            }
+            return true
         case #selector(NSResponder.cancelOperation(_:)):
             if filter.stringValue.isEmpty {
                 owner?.closeByKey()
@@ -488,6 +577,13 @@ final class FilterChoiceCell: NSTableCellView {
     private let key = TagKeyLabel.make()
     /// Tags' rows leave room for a dot, so every name of the menu starts at one place.
     private var dotRoom = false
+    /// The Date menu's triangle, which opens and closes the row; the room for one when any row of the menu has one.
+    private let disclosure = NSButton()
+    private var disclosureRoom = false
+    private var isExpanded = false
+    private var depth = 0
+    private var onDisclose: (Bool) -> Void = { _ in }
+    static let indent: CGFloat = 14
 
     init() {
         super.init(frame: .zero)
@@ -498,15 +594,37 @@ final class FilterChoiceCell: NSTableCellView {
         count.font = .monospacedDigitSystemFont(ofSize: NSFont.smallSystemFontSize, weight: .regular)
         count.textColor = .secondaryLabelColor
         count.alignment = .right
-        for subview in [mark, dot, name, key, count] as [NSView] { addSubview(subview) }
+        // An outline's chevron: a symbol, so it takes the row's highlight as an outline's does.
+        disclosure.isBordered = false
+        disclosure.setButtonType(.momentaryChange)
+        disclosure.imagePosition = .imageOnly
+        disclosure.imageScaling = .scaleNone
+        disclosure.title = ""
+        disclosure.target = self
+        disclosure.action = #selector(disclosed)
+        disclosure.setAccessibilityIdentifier("filterChoices.disclosure")
+        for subview in [mark, dot, name, key, count, disclosure] as [NSView] { addSubview(subview) }
         textField = name
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    func show(_ row: FilterMenuRow, tags: Bool, key shortcut: String? = nil) {
+    func show(
+        _ row: FilterMenuRow, tags: Bool, key shortcut: String? = nil, disclosure room: Bool = false,
+        expanded: Bool = false, onDisclose: @escaping (Bool) -> Void = { _ in }
+    ) {
         key.stringValue = shortcut ?? ""
-        mark.stringValue = row.isChosen ? "✓" : ""
+        mark.stringValue = row.isChosen ? "✓" : row.isMixed ? "−" : ""
+        disclosureRoom = room
+        depth = row.depth
+        self.onDisclose = onDisclose
+        disclosure.isHidden = !(room && row.hasChildren)
+        isExpanded = expanded
+        disclosure.image = NSImage(
+            systemSymbolName: expanded ? "chevron.down" : "chevron.right", accessibilityDescription: nil)?
+            .withSymbolConfiguration(.init(pointSize: 10, weight: .semibold))
+        tintDisclosure()
+        disclosure.setAccessibilityLabel(expanded ? "Close \(row.value.title)" : "Open \(row.value.title)")
         dotRoom = tags
         dot.isHidden = !tags || row.value.id == FilterValue.noTags.id
         dot.color = ListFilterBarView.tagColor(named: row.value.title)
@@ -517,13 +635,22 @@ final class FilterChoiceCell: NSTableCellView {
 
         setAccessibilityIdentifier("filterChoices.row")
         setAccessibilityLabel(row.value.title)
-        setAccessibilityValue(row.isChosen ? "Chosen" : "Not chosen")
+        setAccessibilityValue(row.isChosen ? "Chosen" : row.isMixed ? "Partly chosen" : "Not chosen")
         needsLayout = true
+    }
+
+    @objc private func disclosed() { onDisclose(!isExpanded) }
+
+    private func tintDisclosure() {
+        disclosure.contentTintColor =
+            backgroundStyle == .emphasized ? .alternateSelectedControlTextColor : .tertiaryLabelColor
     }
 
     func showHeading(_ text: String, tags: Bool) {
         key.stringValue = ""
         mark.stringValue = ""
+        disclosure.isHidden = true
+        depth = 0
         dotRoom = tags
         dot.isHidden = true
         name.stringValue = text
@@ -537,7 +664,11 @@ final class FilterChoiceCell: NSTableCellView {
     }
 
     override var backgroundStyle: NSView.BackgroundStyle {
-        didSet { dot.emphasized = backgroundStyle == .emphasized }
+        didSet {
+            dot.emphasized = backgroundStyle == .emphasized
+            // White on the highlight, as an outline's chevron is.
+            tintDisclosure()
+        }
     }
 
     override func layout() {
@@ -546,6 +677,9 @@ final class FilterChoiceCell: NSTableCellView {
         let line: CGFloat = 17
         let y = (height - line) / 2
         mark.frame = NSRect(x: 4, y: y, width: 16, height: line)
+        // The Date menu's tree: each level further in, its triangle before its name.
+        let inset = (disclosureRoom ? 16 : 0) + CGFloat(depth) * Self.indent
+        disclosure.frame = NSRect(x: 22 + CGFloat(depth) * Self.indent, y: (height - 14) / 2, width: 14, height: 14)
         dot.frame = NSRect(x: 24, y: (height - 10) / 2, width: 10, height: 10)
         let countWidth = count.stringValue.isEmpty ? 0 : ceil(count.intrinsicContentSize.width) + 4
         // The count and the key, smaller, on the line of the name.
@@ -553,7 +687,7 @@ final class FilterChoiceCell: NSTableCellView {
         count.frame = NSRect(x: bounds.width - 6 - countWidth, y: small, width: countWidth, height: line)
         key.frame = TagKeyLabel.frame(
             of: key, before: count.frame.minX, in: bounds, countRoom: 36, y: small, height: line)
-        let nameX: CGFloat = dotRoom ? 40 : 24
+        let nameX: CGFloat = (dotRoom ? 40 : 24) + inset
         name.frame = NSRect(x: nameX, y: y, width: max(0, key.frame.minX - nameX - 6), height: line)
     }
 }
