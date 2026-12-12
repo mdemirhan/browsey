@@ -683,27 +683,6 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // The folder shown says which of its pictures have an XMP sidecar by name, so the others' turns aren't looked for
-        // beside them on disk; a sidecar added comes with the folder read again.
-        @Test func theFolderShownSaysWhichPicturesHaveAnXMPSidecar() async throws {
-            let window = try await open()
-            let tab = window.tab
-            let folder = DiskPath(tab.folderPath)
-            #expect(ListedXMPSidecars.hasSidecar(folder.appending("IMG_0003.ARW").string) == true)
-            #expect(ListedXMPSidecars.hasSidecar(folder.appending("IMG_0002.JPG").string) == true)
-            #expect(ListedXMPSidecars.hasSidecar(folder.appending("IMG_0004.JPG").string) == false)
-            let sidecar = URL(fileURLWithPath: tab.folderPath).appendingPathComponent("IMG_0004.xmp")
-            try "x".write(to: sidecar, atomically: true, encoding: .utf8)
-            tab.services.directoryService.cache.clear()
-            window.harness.windows.folderChanged(
-                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [sidecar.path]))
-            #expect(await waitUntil { ListedXMPSidecars.hasSidecar(folder.appending("IMG_0004.JPG").string) == true })
-            // A pane that shows no folder any more says nothing of the one it showed: a RAW there is looked beside.
-            tab.content.showNoFolder()
-            #expect(ListedXMPSidecars.hasSidecar(folder.appending("IMG_0001.JPG").string) == nil)
-            await window.close()
-        }
-
         // A shared sidecar rewritten while it is being read, the folder read again meanwhile: the read, made for the
         // listing before, is followed by one of the sidecar as it is now, which narrows it.
         @Test func aSidecarRewrittenWhileItIsReadIsReadAgain() async throws {

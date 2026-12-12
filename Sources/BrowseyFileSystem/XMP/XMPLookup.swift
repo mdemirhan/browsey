@@ -12,6 +12,13 @@ public enum XMPLookup {
     /// The XMP sidecars beside the picture at `path`: one named after its whole name, then one after its name without
     /// the extension, each spelled with a lowercase or capital extension; the same file once on a disk that ignores case.
     public static func sidecars(ofPicture path: String) -> [String] {
+        sidecars(ofPicture: path, listed: ListedSidecars.shared.names(besidePicture: path))
+    }
+
+    /// The XMP sidecars beside the picture at `path`, where its folder has the possible sidecars' names `listed`
+    /// (`ListedSidecars`): only a name it has is looked for on disk. Nil looks for each.
+    static func sidecars(ofPicture path: String, listed: Set<String>?) -> [String] {
+        if listed?.isEmpty == true { return [] }
         let picture = DiskPath(path)
         let folder = picture.parent
         let name = picture.name
@@ -21,6 +28,7 @@ public enum XMPLookup {
         var found: [String] = []
         var seen = Set<UInt64>()
         for base in [name, stem] {
+            if let listed, !listed.contains(ListedSidecars.folded(base: base, fileExtension: "xmp")) { continue }
             for sidecarExtension in ["xmp", "XMP"] {
                 let candidate = folder.appending("\(base).\(sidecarExtension)").string
                 var info = stat()
@@ -38,14 +46,26 @@ public enum XMPLookup {
     /// and by its name without its extension, each file once, in that order, by the name it has on its disk (a disk
     /// that ignores case finds `IMG_0001.AAE` asked for as `IMG_0001.aae`).
     public static func otherSidecars(ofPicture path: String) -> [String] {
+        otherSidecars(ofPicture: path, listed: ListedSidecars.shared.names(besidePicture: path))
+    }
+
+    /// The sidecars of other apps beside the picture at `path`, where its folder has the possible sidecars' names
+    /// `listed` (`ListedSidecars`): only a name it has is looked for on disk. Nil looks for each.
+    static func otherSidecars(ofPicture path: String, listed: Set<String>?) -> [String] {
+        if listed?.isEmpty == true { return [] }
         let picture = DiskPath(path)
         let name = picture.name
         guard !(name as NSString).pathExtension.isEmpty else { return [] }
         let stem = (name as NSString).deletingPathExtension
+        // Each base folded once, its extensions added to it (`ListedSidecars.folded(base:fileExtension:)`).
+        let foldedBases = listed == nil ? [] : [ListedSidecars.folded(name), ListedSidecars.folded(stem)]
         var found: [String] = []
         var seen = Set<UInt64>()
         for sidecarExtension in OtherSidecars.pictureExtensions {
-            for base in [name, stem] {
+            for (position, base) in [name, stem].enumerated() {
+                if let listed, !listed.contains(foldedBases[position] + "." + sidecarExtension.uppercased()) {
+                    continue
+                }
                 for spelled in [sidecarExtension, sidecarExtension.uppercased()] {
                     let candidate = picture.parent.appending("\(base).\(spelled)").string
                     var info = stat()
@@ -88,10 +108,11 @@ public enum XMPLookup {
     static func summary(ofPicture path: String, ownReads: OwnXMPReads) -> XMPSummary? {
         var info = stat()
         guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
-        var packets = sidecars(ofPicture: path).compactMap { sidecar in
+        let listed = ListedSidecars.shared.names(besidePicture: path)
+        var packets = sidecars(ofPicture: path, listed: listed).compactMap { sidecar in
             cachedSidecar(sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
         }
-        packets += otherSidecars(ofPicture: path).compactMap { sidecar in
+        packets += otherSidecars(ofPicture: path, listed: listed).compactMap { sidecar in
             otherSidecar(at: sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
         }
         if let own = ownReads.fields(ofPicture: path) { packets.append(XMPPacket(origin: .file, fields: own)) }
@@ -114,8 +135,6 @@ public enum XMPLookup {
     static func turn(ofPicture path: String, ownReads: OwnXMPReads) -> UInt8? {
         let name = NodePath.basename(path)
         guard PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(name).dropFirst())) else { return nil }
-        // A picture of a folder on screen whose listing gives it no XMP sidecar isn't looked beside on disk.
-        guard ListedXMPSidecars.hasSidecar(path) != false else { return nil }
         var packets = sidecars(ofPicture: path).compactMap { sidecar in
             cachedSidecar(sidecar).map { XMPPacket(origin: .sidecar(NodePath.basename(sidecar)), fields: $0) }
         }

@@ -570,7 +570,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         movieDatesRead?.cancel.cancel()
         loading?.timer?.cancel()
         availableSpace.unwatch(self)
-        ListedXMPSidecars.left(by: ObjectIdentifier(self))
     }
 
     // MARK: View
@@ -871,13 +870,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let redrawWaited = pendingFilterRedraw != nil
         readError = nil
         let sameFolder = DiskPath(path) == DiskPath(folderPath)
-        // Which of the folder's pictures have an XMP sidecar, which the Icons view's pictures of RAWs then look for on
-        // disk only for those (`XMPLookup.turn`).
-        if let withXMP = found.withXMP {
-            ListedXMPSidecars.listed(path, pictures: withXMP, by: ObjectIdentifier(self))
-        } else {
-            ListedXMPSidecars.left(by: ObjectIdentifier(self))
-        }
         // The listing has the items' tags as they are now.
         tagNamesChangedHere = [:]
         if !sameFolder {
@@ -1235,7 +1227,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// A folder that could not be read: its error shows, and nothing is selected.
     func showError(folder path: String, error: FolderReadError) {
         let sameFolder = DiskPath(path) == DiskPath(folderPath)
-        ListedXMPSidecars.left(by: ObjectIdentifier(self))
         if !ratingsWaiting.isEmpty || !ratingsKept.isEmpty { forgetRatingsWaiting() }
         dateMenuOpenedFolder = nil
         forgetFilterDates()
@@ -1292,8 +1283,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         setActivelyScrolling(false)
         folderPath = ""
         readError = nil
-        // The folder it showed no longer says which of its pictures have an XMP sidecar.
-        ListedXMPSidecars.left(by: ObjectIdentifier(self))
         // Nothing of the folder stays, as for another folder: its tags, filter and hidden count, and its rows.
         cancelAllViewportTags()
         durableTagPaths.removeAll()

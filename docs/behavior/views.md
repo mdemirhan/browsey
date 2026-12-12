@@ -572,7 +572,9 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   - Search results show the stars of a picture's own XMP;
     their sidecars come with search results' sidecars (above).
   - **What the stars and the sidecars cost is taken where a folder has sidecars, and nothing where it has none**: a folder without XMP files pays nothing ([the previews' pipeline](../records/previews-pipeline.md), `docs/records/photo-culling-speed.md`).
-    A picture with no sidecar is looked for none on disk: the folder's listing says which have one, for the facts and for the Icons view's pictures of RAWs alike (`ListedXMPSidecars`).
+    A picture with no sidecar is looked for none on disk while its folder is as its listing read it: the listing has every possible sidecar's name, hidden ones too, and one look at the folder (its disk, file and modified time) says it is unchanged, in place of up to 28 looks at names beside the picture, each a trip on a share (`ListedSidecars`).
+    This holds for the facts, the Viewer's and the Info panel's ratings and labels, and the Icons view's pictures of RAWs alike.
+    A folder changed less than 2 s before it was read isn't believed, as a disk keeps a folder's time to a second or two (FAT to 2 s), nor a share's whose times are whole seconds, whose clock can be behind this Mac's; any change since the read gives the folder another time, and it is looked in as ever until it is read again.
 
 ## The viewer
 
