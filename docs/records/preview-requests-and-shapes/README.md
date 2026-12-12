@@ -225,11 +225,8 @@ an open folder: 16:9; one edited: 16:9 again until its preview.
 
 ### F. A cache's older formats removed
 
-Waits for the owner's yes to an entry of `docs/decisions.md` saying caches are not held to the decisions on the app's
-own files (proposed: "Caches are not held to the two decisions above (2026-12-12). Those cover what the person set or
-made: settings, tabs, folder and pane views, templates. A cache, such as the previews and facts kept in
-`~/Library/Caches`, is the app's own working copy. A build that can't use a cache's entries, from another format or
-another build, removes them and makes them again.").
+The owner said yes to the entry on 2026-12-13 (`docs/decisions.md`, "Caches are not held to the two decisions above"):
+F is free to be built.
 
 Today an entry of another format is a miss, replaced when its file is asked for again; one never asked for again stays
 until a trim, which runs only past the limit (pictures: 1 GB at Standard, 2 GB with More; facts: 20,000 folders) and
@@ -271,7 +268,7 @@ and scrolling, and a folder of movies of mixed shapes by hand.
 
 ## As built (2026-12-13)
 
-A to E were built, F waits for the owner's yes to the entry on caches in `docs/decisions.md`. Where this section and
+A to E were built; F, which waited for the owner's yes to the entry on caches in `docs/decisions.md`, is free to be built. Where this section and
 the design above differ, this section holds: the code reviews changed several of the designs.
 
 ### What changed from the design
@@ -347,7 +344,7 @@ within the noise (67 → 72): the largest of six keys, which moves most between 
 
 ### Left, with the reasons
 
-- **F, the caches' older formats removed,** waits for the owner's yes to the entry on caches in `docs/decisions.md`.
+- **F, the caches' older formats removed,** not built yet: the entry on caches it waited for is in `docs/decisions.md` since 2026-12-13.
 - **The Viewer's opening and its filmstrip each check the same ~20 small icons once**: sharing a listing between them
   would need a handoff between the opening and the strip more fragile than what it saves.
 - **A smaller request joining a larger load gets that load's answer of no preview**, older than this work and rare.

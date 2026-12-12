@@ -162,6 +162,10 @@ Without that yes, what was built goes in `behavior/`, and the proposal is listed
   What 3.1.0 writes is read until 4.0;
   formats from before 3.1.0 are not read, as they were only ever on the owner's Mac.
 - **The app's own files never lose what they hold**: what an older build doesn't know is written back as it was read, a file that can't be read is set aside rather than written over, and a name once retired is never used again.
+- **Caches are not held to the two decisions above** (2026-12-12).
+  Those cover what the person set or made: settings, tabs, folder and pane views, templates.
+  A cache, such as the previews and facts kept in `~/Library/Caches`, is the app's own working copy.
+  A build that can't use a cache's entries, from another format or another build, removes them and makes them again.
 
 ## Trade-offs accepted
 

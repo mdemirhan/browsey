@@ -207,6 +207,19 @@ Levels follow [process/reviews.md](../process/reviews.md).
 - **Keep the folder view warm across Viewer trips (G).** Recommendation: leave; M effort, medium risk.
 - **Compact path bar give-way order and the Compare header (C).** Cosmetic; the order was chosen on 2026-11-30.
 
+The owner's answers, 2026-12-13:
+- **C11, a listing saying a picture has no sidecar:** (b), the folder's modified time against the listing's, one look
+  in place of up to 28, a listing whose folder changed within two seconds of being read never trusted.
+- **A Clear Cached Previews control:** yes, in Settings, with a line in privacy.md that previews of a disk that isn't
+  encrypted stay after it is ejected.
+- **The app state flushed before it is renamed into place:** yes.
+- **Preview facts keyed by `DiskPath`:** yes, now: caches are not held to the 3.x read rule (`docs/decisions.md`,
+  "Caches are not held to the two decisions above", 2026-12-12), so the cache is rebuilt once.
+- **External-disk Trash watching from the root, the folder view kept warm across Viewer trips, the compact path bar's
+  order and the Compare header:** left as they are.
+- **F of [preview-requests-and-shapes/](preview-requests-and-shapes/), a cache's older formats removed:** unblocked by
+  the same entry.
+
 ### Phase 4: Previews at small sizes (C3), investigated before anything is built
 
 Taken out of Phase 2 on 2026-12-12, as what Codex measured isn't what is felt.
