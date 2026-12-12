@@ -941,7 +941,9 @@ final class BrowserPane {
     /// branches should be read again later instead.
     func cameBack(refreshingTree: Bool) {
         guard hasShownFolder, !isNavigating, !folderLetGo else { return }
-        // No watch kept the folder current meanwhile: what a read of it can't tell is read again when wanted.
+        // No watch kept the folder current meanwhile: its listing is read from the disk, not a cached one, and what a
+        // read of it can't tell is read again when wanted.
+        tab.services.directoryService.cache.forgetFolderListings(folderPath, changedPaths: [])
         content.folderWasUnwatched()
         readAgainAfterDrawing(refreshingTree: refreshingTree)
     }

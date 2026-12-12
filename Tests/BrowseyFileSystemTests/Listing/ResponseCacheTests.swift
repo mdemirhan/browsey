@@ -290,6 +290,21 @@ struct ResponseCacheTests {
             ])
     }
 
+    // The details of items a read of their folder found changed go, and nothing else: the folder's listing, which that
+    // read made, stays.
+    @Test func forgetsOnlyTheDetailsOfItemsFoundChanged() async {
+        let cache = ResponseCache()
+        await fill(cache)
+
+        cache.forgetDetails(of: ["/p/a/x.txt"])
+
+        #expect(
+            await stillCached(cache) == [
+                "listing /p", "children /p", "listing /p/a", "children /p/a", "listing /p/b", "children /p/b",
+                "details /p/a", "details /p/a/y.txt", "details /p/b/z.txt",
+            ])
+    }
+
     // Read again however it is sorted.
     @Test func readsTheFolderAgainHoweverItIsSorted() async {
         let cache = ResponseCache()

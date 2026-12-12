@@ -27,6 +27,9 @@ struct ContentLoaders {
     var values: @MainActor (_ paths: [String], _ field: ItemValueField) async -> [ItemValue] = { paths, _ in
         paths.map { _ in .number(nil) }
     }
+    /// Forgets what the response cache keeps of `paths`' details in the folder `folder`, so a read of them reads the
+    /// disk: a read of the folder found they changed, though no change named them.
+    var forgetCachedDetails: @MainActor (_ folder: String, _ paths: [String]) -> Void = { _, _ in }
     /// Reads the filter bar's dates the listing didn't give (Date Taken, Date Last Opened, a link's dates) off the
     /// main thread with cooperative cancel.
     var filterDates:
@@ -246,6 +249,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         var touched = Set<DiskPath>()
         let changed = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
         if let stayed {
+            // A read that names nothing (a tab or window coming back, which no watch kept current) compares every
+            // sidecar's time and size, as one that names everything does: a sidecar edited meanwhile is found so.
+            let named = changed.flatMap { $0.isEmpty ? nil : $0 }
             struct Stamp: Equatable {
                 let modifiedMs: Int64?
                 let sizeBytes: Int64?
@@ -259,14 +265,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 }
                 return stamps
             }
-            if changed?.isEmpty != true {
-                let (was, isNow) = (stamps(before), stamps(now))
-                for (sidecar, pictures) in now.picturesOf where changed?.contains(sidecar) != false {
-                    // One that came or went is a pairing that changed, below.
-                    guard let stampBefore = was[sidecar], let stamp = isNow[sidecar] else { continue }
-                    guard stamp != stampBefore || (stamp.modifiedMs == nil && stamp.sizeBytes == nil) else { continue }
-                    touched.formUnion(pictures.lazy.filter { stayed.contains($0) })
-                }
+            let (was, isNow) = (stamps(before), stamps(now))
+            for (sidecar, pictures) in now.picturesOf where named?.contains(sidecar) != false {
+                // One that came or went is a pairing that changed, below.
+                guard let stampBefore = was[sidecar], let stamp = isNow[sidecar] else { continue }
+                // One with no time and size to tell by (a link) is taken as changed when a change may be it: not when
+                // the read named nothing and only compares.
+                let unstamped = stamp.modifiedMs == nil && stamp.sizeBytes == nil
+                guard stamp != stampBefore || (unstamped && changed?.isEmpty != true) else { continue }
+                touched.formUnion(pictures.lazy.filter { stayed.contains($0) })
             }
         } else {
             for sidecars in [before, now] where changed?.isEmpty != true {
@@ -282,6 +289,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if was != isNow { touched.insert(picture) }
         }
         return touched
+    }
+
+    /// Those of `paths` the listing `before` had, byte for byte.
+    static func listedBefore(_ paths: [String], in before: [DirectoryEntry]) -> [String] {
+        let listed = Set(before.lazy.map { DiskPath($0.path) })
+        return paths.filter { listed.contains(DiskPath($0)) }
     }
 
     /// The pictures whose sidecars changed on disk (`picturesTouched`): a viewer showing one reads it again.
@@ -914,7 +927,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             hiddenItemCount = 0
         } else {
             // The items that changed have their details read again, and those being read are read once more after.
-            details.markChanged(changedPaths)
+            // What the read found changed though no change named it (a tab or window coming back, which no watch kept
+            // current) is read again too.
+            // Only those listed before: one newly listed (hidden files shown) has nothing read to be out of date.
+            let found =
+                changedPaths == nil || kept?.changedPaths.isEmpty != false
+                ? [] : Self.listedBefore(kept?.changedPaths ?? [], in: wholeBefore)
+            details.markChanged(changedPaths.map { $0 + found })
+            if changedPaths != nil, !found.isEmpty {
+                tags.markChanged(found)
+                loaders.forgetCachedDetails(path, found)
+            }
             // A picture or a sidecar in iCloud only may have come down since: its date taken and its rating are asked
             // for again, once.
             datesTakenAskedThisListing.removeAll()

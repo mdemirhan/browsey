@@ -388,6 +388,21 @@ public final class ResponseCache: @unchecked Sendable {
         }
     }
 
+    /// The details kept of `paths` go, and a read of them under way keeps nothing: a read of their folder found them
+    /// changed, though no change named them. The folder's listing, which that read made, stays.
+    public func forgetDetails(of paths: [String]) {
+        guard !paths.isEmpty else { return }
+        let changed = paths.map(DiskPath.init)
+        withState { state in
+            state.generation += 1
+            if !state.loading.isEmpty {
+                let stamp = state.generation
+                for path in changed { state.detailsForgotten[path] = stamp }
+            }
+            for path in changed { state.metadata.remove(path) }
+        }
+    }
+
     public struct Sizes: Sendable, Equatable {
         public var directorySnapshots: Int
         public var directoryMetadata: Int

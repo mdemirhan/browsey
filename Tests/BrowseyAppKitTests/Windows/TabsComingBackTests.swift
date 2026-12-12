@@ -44,9 +44,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // The folder is read again with hidden files shown: a folder a move went into keeps the date read before,
-        // as the metadata cache is kept.
-        @Test func showingHiddenFilesLeavesTheDetailsAlreadyRead() async throws {
+        // The folder is read again with hidden files shown: a folder a move went into, found changed by that read, has
+        // its details read again and shows its new date; the rows newly listed have nothing read to be out of date.
+        @Test func showingHiddenFilesReadsAgainTheDetailsOfWhatChanged() async throws {
             let harness = try ExplorerHarness.windowless()
             let manager = FileManager.default
             let inbox = harness.folder.appending("Inbox")
@@ -63,10 +63,10 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleHiddenFiles)
             #expect(await waitUntil { !tab.isNavigating })
             await settle()
-            #expect(tab.content.staleMetadata.isEmpty)
+            #expect(tab.content.staleMetadata == [path])
             tab.content.requestMetadata(for: [path])
-            await settle()
-            #expect(tab.content.metadata(for: path)?.modifiedAt == read)
+            #expect(await waitUntil { tab.content.metadata(for: path)?.modifiedAt != read })
+            #expect(tab.content.staleMetadata.isEmpty)
             await harness.close()
         }
 
