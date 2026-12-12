@@ -1,5 +1,5 @@
 #!/bin/bash
-# Usage: scripts/gemini-review.sh --brief <file> --out <file> [--base <commit>] [--model <model>]
+# Usage: scripts/gemini-review.sh --brief <file> --out <file> [--base <commit>] [--model <model>] [--effort <level>]
 #        scripts/gemini-review.sh --resume <conversation> --brief <file> --out <file>
 #
 # A review by Gemini, through the Antigravity CLI (`agy`), of this checkout's changes since <base> (where the branch
@@ -13,6 +13,11 @@
 # script's last line, for questions about the report afterwards: `--resume <conversation>` sends the brief as a
 # follow-up in that conversation (a question about the report, or other reviewers' findings to weigh), in a new copy
 # with the same tools and sandbox.
+#
+# The model is the newest Gemini Neon in `agy models` at the effort asked for, high by default, as its effort is part of
+# its name (gemini-4-neon-high) (scripts/lib/review-models.sh), so a new version is used the day agy lists it;
+# gemini-4-neon-<effort>, the newest on 2026-12-13, when the list holds none. `--model` names a model outright, effort
+# and all. The model run is the first line of <out>.progress and in the script's last line, for the report to name.
 #
 # Why it is run this way, so no one has to find out again:
 # - Gemini reviews a copy of the checkout, not the checkout: a clone of the repository at HEAD, its remote removed,
@@ -48,21 +53,25 @@
 #   wrote no report says where to look.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=lib/review-models.sh
+source scripts/lib/review-models.sh
 
 brief=""
 out=""
 base=""
 resume=""
-model="gemini-4-neon-high"
+model=""
+effort="high"
 while [ $# -gt 0 ]; do
     case "$1" in
-    --brief | --out | --base | --model | --resume)
+    --brief | --out | --base | --model | --effort | --resume)
         [ $# -ge 2 ] || { echo "scripts/gemini-review.sh: $1 needs a value" >&2; exit 2; }
         case "$1" in
         --brief) brief="$2" ;;
         --out) out="$2" ;;
         --base) base="$2" ;;
         --model) model="$2" ;;
+        --effort) effort="$2" ;;
         --resume) resume="$2" ;;
         esac
         shift
@@ -75,6 +84,20 @@ done
 [ -n "$out" ] || { echo "scripts/gemini-review.sh: --out <file> is needed" >&2; exit 2; }
 command -v agy >/dev/null || { echo "scripts/gemini-review.sh: agy (the Antigravity CLI) isn't installed" >&2; exit 2; }
 command -v jq >/dev/null || { echo "scripts/gemini-review.sh: jq isn't installed: the stream is read with it" >&2; exit 2; }
+chosen="named with --model"
+if [ -z "$model" ]; then
+    status=0
+    model="$(listed_models agy models | newest_neon "$effort")" || status=$?
+    case "$status" in
+    0) chosen="the newest agy lists" ;;
+    2) exit 2 ;;
+    *)
+        model="gemini-4-neon-$effort"
+        chosen="the fallback, as agy's list of models held no Gemini Neon"
+        echo "scripts/gemini-review.sh: no Gemini Neon in agy's list of models; using $model" >&2
+        ;;
+    esac
+fi
 [ -n "$base" ] || base="$(git merge-base main HEAD)"
 base="$(git rev-parse --verify "$base^{commit}")"
 checkout="$PWD"
@@ -148,6 +171,7 @@ fi
 events="$out.events.jsonl"
 progress="$out.progress"
 : >"$out"
+echo "$(date +%H:%M:%S) model: $model ($chosen)" >"$progress"
 # A line a step as it comes: when the run began and in which conversation, each tool used and on what (a step refused
 # or failed marked so, with why), and its end. Every reader of the stream passes over a line that isn't JSON, or an
 # event of another shape: the progress filter sits in the run's pipe, and one that stopped would cut the run short.
@@ -166,7 +190,7 @@ progress_lines='
 {
     (cd "$copy" && agy ${resuming[@]+"${resuming[@]}"} -p "$prompt" --model "$model" --mode auto --sandbox --settings "$settings" \
         --print-timeout 0 --output-format stream-json 2>"$out.log") \
-        | tee "$events" | { jq --unbuffered -R -r "$progress_lines" || cat >/dev/null; } >"$progress"
+        | tee "$events" | { jq --unbuffered -R -r "$progress_lines" || cat >/dev/null; } >>"$progress"
 } || true
 jq -R -r 'fromjson? | select(.event? == "result") | .result.response? // empty' "$events" \
     | awk -v from="$copy" -v to="$checkout" '{ while ((i = index($0, from)) > 0) $0 = substr($0, 1, i - 1) to substr($0, i + length(from)); print }' \
@@ -180,4 +204,4 @@ if ! grep -q '[^[:space:]]' "$out"; then
 fi
 conversation="$(jq -R -n -r '[inputs | fromjson? | select(.event? == "init") | .conversation_id] | first // ""' \
     "$events" 2>/dev/null || true)"
-echo "Gemini's review: $out (what it did: $progress; conversation $conversation)"
+echo "Gemini's review: $out (model $model, $chosen; what it did: $progress; conversation $conversation)"

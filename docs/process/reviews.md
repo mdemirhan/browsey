@@ -76,16 +76,17 @@ Put what the brief needs in its text rather than naming a file elsewhere on the 
 A tool agy would ask about first ends a headless run on the spot, with no report and its status still SUCCESS: the script allows beforehand what a review needs (reading the copy's `.git`, which agy guards as a sensitive path), and a run that wrote no report says so with agy's reason, from `<out>.log`.
 What it does shows as it goes, a line a step, in `<out>.progress` (each file read, search or command, each one refused or failed marked so with why, then how the run ended): an agent watches that file rather than waiting on the report, so a run that stalls or goes astray is seen early. Every event agy sent is in `<out>.events.jsonl`.
 The run's conversation id is in both and in the script's last line: `scripts/gemini-review.sh --resume <conversation> --brief <file> --out <file>` asks about the report afterwards, or hands it other reviewers' findings to weigh, in the same conversation and a new copy with the same tools. (`agy --conversation <id> --mode plan` by hand can't run a command, and a headless run that tries one ends with no answer.)
-`--model` picks another of `agy models` (Gemini 4 Neon High by default); `--base` another commit to review from.
+It runs the newest Gemini Neon in `agy models`, at the effort `--effort` gives (high by default), falling back to Gemini 4 Neon when the list holds none; `--model` names another model outright, and `--base` another commit to review from.
 Don't call `agy` by hand: the script's header says why each of its flags is what it is, and a headless run in the checkout itself would write files and run commands there on its own.
 What Gemini reports is checked against the code and this page's bar before anything is fixed: it is a reader, not a judge.
 
 A review by ChatGPT runs through `scripts/codex-review.sh --brief <file> --out <file>`, with the same brief, the same `--base`, and the same report to `--out`; it takes 2 to 15 minutes, so an agent runs it in the background too.
 Codex reviews the checkout itself, in its read-only sandbox: every command it likes runs, and macOS refuses every write, a build included, so no copy is made. Leave the checkout unedited while it runs.
-It runs GPT 6.3 Astra at high effort by default (`--model`, `--effort` for others; `codex debug models` lists them), without the user's Codex settings, plugins or subagents.
+It runs the newest GPT Astra in `codex debug models` at high effort by default, falling back to GPT 6.3 Astra when the list holds none (`--model`, `--effort` for others), without the user's Codex settings, plugins or subagents.
 What it does shows a line a step in `<out>.progress`, every event in `<out>.events.jsonl`, and the thread's id in the script's last line.
 `scripts/codex-review.sh --resume <thread> --brief <file> --out <file>` asks about the report, or hands it other reviewers' findings to weigh, in the same thread and the same sandbox, without the code being read again.
 The script's header says why each flag is what it is; don't call `codex` by hand.
 Neither script is handed a diff: each model reads what it needs with its own tools, from the base it is given.
+Each names the model it ran, and why that one, in the first line of `<out>.progress` and in its last line (`scripts/lib/review-models.sh`).
 
 A review by another Claude model (Fable, Opus) runs as an agent of the session, read only, with the same brief.

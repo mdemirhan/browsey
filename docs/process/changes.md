@@ -11,9 +11,9 @@ What stands over it is in [principles.md](../principles.md); how a review is rep
   `small` or `large`, `critical`, `design:` and `review:` with the reviewers or `none`, `qa` or `no-qa`, `stop` (don't land), and `away` (as `/away`).
   A reviewer is `gemini` or `neon` for the newest Gemini Neon, and `codex`, `chatgpt` or `astra` for the newest GPT Astra, with its effort when it isn't high: `gemini-medium`, `chatgpt-xhigh`;
   several are separated by commas, and `both` is both at high.
-  Gemini's effort is part of its model's name (`--model gemini-4-neon-medium`), and Codex's is `--effort`.
-  The review scripts' defaults are the newest of each;
-  when `agy models` or `codex debug models` lists a newer one, it is used and the report says so, and the script's default moves to it in a commit of its own.
+  Each review script picks the newest of its model from its CLI's list and takes the effort as `--effort`;
+  it falls back to the model it names when the list holds none, and refuses to run when the newest hasn't the effort asked for.
+  `--model` names a model outright, for anything else.
   Anything else the owner writes is read as written.
 - **`/change` after a discussion takes what was settled in it as part of the request.**
   The direction agreed is written down before the work starts (in the plan of a large change, in the first message of a small one), with the owner's words quoted where they settled something, so it outlives the conversation.
@@ -168,6 +168,7 @@ When something waits on the owner, or `stop` was given, the work stays on its br
 5. Findings left, in the groups of reviews.md, each with a recommendation, and what was left on purpose.
 6. What was found outside the change and left alone.
 7. What waits on the owner, if anything, and whether the change landed.
+8. **The models that reviewed and checked, in bold**: each with its exact name, version and effort as the review script's last line gives it (**gpt-6.3-astra at high effort**), whether it was the newest listed or a fallback, and the QA agent's model.
 
 A small change's report is the lines of these that apply;
 one made while the owner was away opens with the decisions made.

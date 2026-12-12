@@ -27,7 +27,10 @@
 #   once rather than waiting, and the run says it failed.
 # - `--ignore-user-config`: the user's ~/.codex/config.toml starts MCP servers (one with a 120 s start), plugins,
 #   a notify program at each turn's end and subagents, none of which a review wants. Sign-in still comes from
-#   ~/.codex. The model and effort are given here instead: gpt-6.3-astra at high, ChatGPT "Astra 6.3 High".
+#   ~/.codex. The model and effort are given here instead: the newest GPT Astra in `codex debug models`, at high
+#   (scripts/lib/review-models.sh), so a new version is used the day Codex lists it; gpt-6.3-astra, the newest on
+#   2026-12-13, when the list holds none. `--model` names a model outright. The model and effort run are the first line
+#   of <out>.progress and in the script's last line, for the report to name.
 # - `--disable multi_agent`, and the prompt asks it to work itself: a headless run ends with the model's own
 #   answer, so work handed to a subagent never reaches the report (as a Gemini run showed, 2026-12-05).
 # - The prompt goes in on stdin (`-`): a long brief fits, and exec doesn't wait on a stdin left open.
@@ -36,13 +39,16 @@
 # - No diff is handed to it: it reads what it needs with its own tools, from <base>.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+# shellcheck source=lib/review-models.sh
+source scripts/lib/review-models.sh
 
 brief=""
 out=""
 base=""
 resume=""
-model="gpt-6.3-astra"
+model=""
 effort="high"
+fallback="gpt-6.3-astra"
 while [ $# -gt 0 ]; do
     case "$1" in
     --brief | --out | --base | --model | --effort | --resume)
@@ -65,6 +71,20 @@ done
 [ -n "$out" ] || { echo "scripts/codex-review.sh: --out <file> is needed" >&2; exit 2; }
 command -v codex >/dev/null || { echo "scripts/codex-review.sh: codex (the Codex CLI) isn't installed" >&2; exit 2; }
 command -v jq >/dev/null || { echo "scripts/codex-review.sh: jq isn't installed: the events are read with it" >&2; exit 2; }
+chosen="named with --model"
+if [ -z "$model" ]; then
+    status=0
+    model="$(listed_models codex debug models | newest_astra "$effort")" || status=$?
+    case "$status" in
+    0) chosen="the newest Codex lists" ;;
+    2) exit 2 ;;
+    *)
+        model="$fallback"
+        chosen="the fallback, as Codex's list of models held no GPT Astra"
+        echo "scripts/codex-review.sh: no GPT Astra in Codex's list of models; using $fallback" >&2
+        ;;
+    esac
+fi
 [ -n "$base" ] || base="$(git merge-base main HEAD)"
 base="$(git rev-parse --verify "$base^{commit}")"
 out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
@@ -103,6 +123,7 @@ fi
 events="$out.events.jsonl"
 progress="$out.progress"
 : >"$out"
+echo "$(date +%H:%M:%S) model: $model at $effort effort ($chosen)" >"$progress"
 # A line a step as it comes: when the run began and in which thread, each command and its exit code (one that failed
 # with the first line of what it printed), any search of the web or MCP call, and the end. Every reader of the stream
 # passes over a line that isn't JSON, or an event of another shape: the progress filter sits in the run's pipe, and
@@ -125,7 +146,7 @@ progress_lines='
     else empty end) catch empty'
 {
     printf '%s' "$prompt" | "${command[@]}" 2>"$out.log" \
-        | tee "$events" | { jq --unbuffered -R -r "$progress_lines" || cat >/dev/null; } >"$progress"
+        | tee "$events" | { jq --unbuffered -R -r "$progress_lines" || cat >/dev/null; } >>"$progress"
 } || true
 thread="$resume"
 [ -n "$thread" ] || thread="$(jq -R -n -r '[inputs | fromjson? | select(.type? == "thread.started") | .thread_id]
@@ -134,4 +155,4 @@ if ! grep -q '[^[:space:]]' "$out"; then
     echo "scripts/codex-review.sh: Codex wrote no report; what it did is in $progress, its log in $out.log" >&2
     exit 1
 fi
-echo "Codex's review: $out (what it did: $progress; thread $thread)"
+echo "Codex's review: $out (model $model at $effort effort, $chosen; what it did: $progress; thread $thread)"
