@@ -320,19 +320,22 @@ private func recoverReplaces(
 /// What the person is told of an item moved to another disk by copy, cut short: "“F” was being moved into “dst”
 /// when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in the Trash."
 private func movingCopyNotice(_ entry: ReplaceJournalEntry, _ outcome: ReplaceRecoveryOutcome) -> String? {
-    let name = "\u{201C}\(basenameOf(entry.finalPath))\u{201D}"
+    // The original by its own name, the copy by the one it was to have (another, after Keep Both).
+    let name = "\u{201C}\(basenameOf(entry.sourcePath))\u{201D}"
+    let placed = "\u{201C}\(basenameOf(entry.finalPath))\u{201D}"
     let into = "\u{201C}\(basenameOf(dirnameOf(entry.finalPath)))\u{201D}"
     let source = "\u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D}"
     let cutShort = "\(name) was being moved into \(into) when Browsey stopped"
     let notMoved = "\(cutShort), and wasn\u{2019}t moved: it is still in \(source)."
-    // A Replace's old item goes to the Trash just before the copy takes its name: with the place empty, it may be there.
+    // A Replace's old item goes just before the copy takes its name: with the place empty, it may be in the Trash
+    // (or deleted, where there is none and the person agreed). The journal doesn't say which, nor that it was a Replace.
     func replaced(_ placeFree: Bool) -> String {
-        placeFree ? " If it was replacing an item in \(into), that item is in the Trash." : ""
+        placeFree ? " If it was replacing an item in \(into), that item may be in the Trash." : ""
     }
     switch outcome {
     case .foundInPlace:
         return
-            "\(cutShort). Keep what is in \(source) until you\u{2019}ve checked \(name) in \(into), which may not be complete."
+            "\(cutShort). Keep what is in \(source) until you\u{2019}ve checked \(placed) in \(into), which may not be complete."
     case .copyTrashed(let placeFree):
         return "\(notMoved) What had been copied is in the Trash.\(replaced(placeFree))"
     case .copyKeptAside(let path, let sourceThere, let placeFree):

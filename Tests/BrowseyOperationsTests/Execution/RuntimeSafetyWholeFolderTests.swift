@@ -334,7 +334,7 @@ struct WholeFolderTests {
     }
 
     // Killed while the originals of a folder moved to another disk are being removed, once the folder is in place:
-    // it is in both places, and the next start says so.
+    // it is in both places, and the next start says to keep the original until the folder in its place is checked.
     @Test func aMoveToAnotherDiskKilledWhileItsOriginalsGoIsToldAtTheNextStart() async throws {
         try await withSafetyFolders { f in
             try Disk.write(f.src + "/F/a.txt", "a")
@@ -367,7 +367,7 @@ struct WholeFolderTests {
 
             #expect(
                 report.notices == [
-                    "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and some of the original may still be in \u{201C}src\u{201D}."
+                    "\u{201C}F\u{201D} was being moved into \u{201C}dst\u{201D} when Browsey stopped. Keep what is in \u{201C}src\u{201D} until you\u{2019}ve checked \u{201C}F\u{201D} in \u{201C}dst\u{201D}, which may not be complete."
                 ])
             #expect(file.entries().isEmpty)
         }
@@ -376,7 +376,7 @@ struct WholeFolderTests {
 
 extension WholeFolderTests {
     // As above, for a folder that replaces one of its name: the Replace's record stays until the originals are gone,
-    // and the next start says the folder is in both places.
+    // and the next start says to keep the original until the folder in its place is checked.
     @Test func aReplaceByAMoveToAnotherDiskKilledWhileItsOriginalsGoIsToldAtTheNextStart() async throws {
         try await withSafetyFolders { f in
             try Disk.write(f.src + "/F/a.txt", "a")
@@ -409,7 +409,7 @@ extension WholeFolderTests {
 
             #expect(
                 report.notices == [
-                    "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and some of the original may still be in \u{201C}src\u{201D}."
+                    "\u{201C}F\u{201D} was being moved into \u{201C}dst\u{201D} when Browsey stopped. Keep what is in \u{201C}src\u{201D} until you\u{2019}ve checked \u{201C}F\u{201D} in \u{201C}dst\u{201D}, which may not be complete."
                 ])
             #expect(file.entries().isEmpty)
             // Once the move ends, its record goes.

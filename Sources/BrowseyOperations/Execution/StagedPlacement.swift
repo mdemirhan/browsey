@@ -85,6 +85,12 @@ func stageThenPlace(
             temporaryPath = try reserveStagingFolder(fileSystem, finalPath)
             stagingIsOurs = true
             journalEntry.stagingPath = temporaryPath
+        } else if placement.movesOnItsDisk {
+            // A file that was to be moved by a rename, on another disk after all: its copy gets a hidden name of its
+            // own, as the flushed record of the move may outlast its removal and would take a copy under that name
+            // for the moved item itself.
+            temporaryPath = try temporarySiblingPath(fileSystem, finalPath)
+            journalEntry.stagingPath = temporaryPath
         }
         // An item moved by copying keeps its record until its originals are gone: a crash in between leaves it in
         // both places, and the next start says so. Its copy is never put in place by the next start: whole as written
@@ -200,17 +206,24 @@ func stageThenPlace(
     }
 
     var oldItemRemoved = false
+    // Where the old item went, as the messages below say it: deleted for good only where there is no Trash, and the
+    // person agreed.
+    var oldItemWent = "was moved to the Trash"
     do {
         // A copy of a locked item is locked too, and a locked item can't be renamed; a read-only folder can't
         // always be: it is opened for the move and closed again after. Done before the old item goes.
         stagedFlags = try unlockForMove(fileSystem, temporaryPath)
         stagedMode = try openForMove(fileSystem, temporaryPath)
         if let replaced = placement.replacing {
-            if try removeReplacedItem(context, currentNode, replaced) == .skipped {
+            let removal = try removeReplacedItem(context, currentNode, replaced)
+            if removal == .skipped {
                 try undoStaging()
                 return .skipped(.runtimeConflictResolution, finalPath)
             }
             oldItemRemoved = true
+            if removal == .deletedForGood {
+                oldItemWent = "was deleted"
+            }
         }
         // A copy may carry its source's rule against deleting it, which refuses the rename (`moveCopyExclusive`).
         func place(_ path: String) throws {
@@ -245,7 +258,7 @@ func stageThenPlace(
             return ExecuteNodeResult(
                 itemStatus: .failed, skipReason: nil,
                 error:
-                    "The old \u{201C}\(basenameOf(finalPath))\u{201D} was moved to the Trash, but the new one couldn\u{2019}t take its name, so it was saved as \u{201C}\(basenameOf(visiblePath))\u{201D}. \(describeCopyPasteError(error))",
+                    "The old \u{201C}\(basenameOf(finalPath))\u{201D} \(oldItemWent), but the new one couldn\u{2019}t take its name, so it was saved as \u{201C}\(basenameOf(visiblePath))\u{201D}. \(describeCopyPasteError(error))",
                 destinationPath: visiblePath, childItems: stagedChildItems.map { .item($0) })
         }
         restoreAfterMove(fileSystem, finalPath, stagedMode, stagedFlags)
@@ -259,7 +272,7 @@ func stageThenPlace(
             // cleared away now, or by the next start if it can't be.
             try? undoStaging()
             throw OperationError(
-                "The old \u{201C}\(basenameOf(finalPath))\u{201D} was moved to the Trash, but the new one couldn\u{2019}t be put in its place, so \u{201C}\(basenameOf(currentNode.node.sourcePath))\u{201D} wasn\u{2019}t moved. \(describeCopyPasteError(error))",
+                "The old \u{201C}\(basenameOf(finalPath))\u{201D} \(oldItemWent), but the new one couldn\u{2019}t be put in its place, so \u{201C}\(basenameOf(currentNode.node.sourcePath))\u{201D} wasn\u{2019}t moved. \(describeCopyPasteError(error))",
                 cause: error)
         }
         if oldItemRemoved && journal != nil && errorCode(error) != .errno(EEXIST) {
@@ -267,7 +280,7 @@ func stageThenPlace(
             // back its lock and mode first, which the next start then carries over.
             restoreAfterMove(fileSystem, temporaryPath, stagedMode, stagedFlags)
             throw OperationError(
-                "The old \u{201C}\(basenameOf(finalPath))\u{201D} was moved to the Trash, but the new one couldn\u{2019}t be put in its place. It will be put there the next time Browsey starts. \(describeCopyPasteError(error))"
+                "The old \u{201C}\(basenameOf(finalPath))\u{201D} \(oldItemWent), but the new one couldn\u{2019}t be put in its place. It will be put there the next time Browsey starts. \(describeCopyPasteError(error))"
             )
         }
         do {
@@ -280,7 +293,7 @@ func stageThenPlace(
             restoreAfterMove(fileSystem, temporaryPath, stagedMode, stagedFlags)
             let oldTrashed =
                 oldItemRemoved
-                ? " The old \u{201C}\(basenameOf(finalPath))\u{201D} was moved to the Trash." : ""
+                ? " The old \u{201C}\(basenameOf(finalPath))\u{201D} \(oldItemWent)." : ""
             throw OperationError(
                 "\u{201C}\(basenameOf(currentNode.node.sourcePath))\u{201D} wasn\u{2019}t replaced, and couldn\u{2019}t be put back where it was, so it is under the hidden name \u{201C}\(basenameOf(temporaryPath))\u{201D} in \u{201C}\(dirnameOf(temporaryPath))\u{201D} until Browsey starts again.\(oldTrashed) \(describeCopyPasteError(undoError))",
                 cause: undoError)

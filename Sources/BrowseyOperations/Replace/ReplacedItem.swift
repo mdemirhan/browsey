@@ -2,7 +2,7 @@ import BrowseyFoundation
 import Foundation
 
 enum ReplacedItemRemoval {
-    case removed, skipped
+    case trashed, deletedForGood, skipped
 }
 
 /// Moves the item being replaced (`destination`, as the Replace began with it) out of the way: to the Trash, or,
@@ -39,7 +39,7 @@ func removeReplacedItem(
             // In the Trash, but the Trash didn't say where: it can't be put back.
             markCantUndo(context, .trashLocationUnknown)
         }
-        return .removed
+        return .trashed
     } catch {
         // Only a disk that may have no Trash (a network or FAT volume) is asked about below; any other reason
         // stops this item, and nothing is deleted for good.
@@ -97,7 +97,7 @@ func removeReplacedItem(
     // Named before deleting: a delete that fails part way has still removed some of it.
     context.shared.replacedPaths.append(node.destinationPath)
     try fileSystem.rm(node.destinationPath, recursive: destination.kind == .directory, force: true)
-    return .removed
+    return .deletedForGood
 }
 
 /// The item a Replace is about to remove is still the one it began with (`replaced`): the same file unchanged,

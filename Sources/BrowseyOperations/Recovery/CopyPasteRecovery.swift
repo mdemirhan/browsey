@@ -424,7 +424,7 @@ private func recoverEntry(
         return .keptVisible(path: visiblePath)
     }
     if entry.movingCopy {
-        return try setAsideMovingCopy(entry, isDirectory, finalTaken, fileSystem)
+        return try setAsideMovingCopy(entry, isDirectory, finalTaken, fileSystem, options)
     }
     // A copy: the original is still in place. Only a complete copy whose old item already went to the Trash is
     // worth keeping. A folder put in place here goes without its own tags and dates, which it would have had once
@@ -446,8 +446,12 @@ private func recoverEntry(
 /// only one of some of them. With its original gone from its source (that disk, or someone who removed it since), the
 /// copy, whole as written down or not, is kept beside its place under a visible name, never its own, as when the
 /// Trash refuses it (a disk without one, a locked copy).
+///
+/// At start it waits for the retry a minute later (`leaveCopiesForLater`), as a copy left to take away does: its rename
+/// and the Trash run on a disk that may be slow to write, and the start mustn't wait on it. Only the retry tells of it.
 private func setAsideMovingCopy(
-    _ entry: ReplaceJournalEntry, _ isDirectory: Bool, _ finalTaken: Bool, _ fileSystem: some WriteServiceFileSystem
+    _ entry: ReplaceJournalEntry, _ isDirectory: Bool, _ finalTaken: Bool, _ fileSystem: some WriteServiceFileSystem,
+    _ options: RecoveryOptions
 ) throws -> ReplaceRecoveryOutcome {
     let source: NodeFingerprint
     do {
@@ -456,12 +460,23 @@ private func setAsideMovingCopy(
         // Its source can't be read just now: whether its original is there is found out once it can be.
         return .unreachable(error: describeCopyPasteError(error))
     }
-    if !source.exists && !folderIsThere(fileSystem, entry.sourcePath) {
+    if !source.exists && !folderIsThere(fileSystem, entry.sourcePath)
+        && sourceDiskMayBeAway(entry.sourcePath, fileSystem)
+    {
         // Its source's disk isn't connected yet: nothing is touched until it is.
         return .unreachable(error: diskNotConnected(entry.sourcePath))
     }
     if source.exists && !entry.staged {
         return .copyLeftForLater
+    }
+    if options.leaveCopiesForLater {
+        return .deferred
+    }
+    // A folder is made its owner's alone before anyone else can see it: its own access rules come with its metadata,
+    // which only its going in place gives it (see metadataLaterFor), and the folder it copied may have kept others out.
+    // A disk without permissions (FAT, exFAT) has none to set.
+    if isDirectory {
+        try? fileSystem.chmod(entry.stagingPath, 0o700)
     }
     let asidePath = try resolveDuplicateName(
         basenameOf(entry.finalPath), in: dirnameOf(entry.finalPath), fileSystem,
@@ -477,8 +492,19 @@ private func setAsideMovingCopy(
         _ = try fileSystem.trash(asidePath)
         return .copyTrashed(placeFree: !finalTaken)
     } catch {
-        return .copyKeptAside(path: asidePath, sourceThere: true, placeFree: !finalTaken)
+        // On a disk without a Trash, an item it was replacing went for good, as the person agreed: not in the Trash.
+        return .copyKeptAside(
+            path: asidePath, sourceThere: true, placeFree: !finalTaken && errorCode(error) != .noTrash)
     }
+}
+
+/// Whether the folder a source was in may be on a disk that isn't connected, rather than gone from one that is: only
+/// for a path on a disk under /Volumes whose own folder there is missing. Anywhere else (the startup disk, a disk that
+/// is mounted) the folder was taken away, and a copy waiting for it would wait, unseen, for good.
+private func sourceDiskMayBeAway(_ path: String, _ fileSystem: some IdentityFileSystem) -> Bool {
+    let parts = path.split(separator: "/", omittingEmptySubsequences: true)
+    guard parts.count >= 2, parts[0] == "Volumes" else { return false }
+    return (try? fileSystem.lstat("/Volumes/\(parts[1])")) == nil
 }
 
 private func folderIsThere(_ fileSystem: some IdentityFileSystem, _ path: String) -> Bool {

@@ -508,6 +508,8 @@ struct EdgeCasesTests {
             try fileSystem.renameDirectly(from, to)
         }
         let journal = ReplaceEntriesJournal()
+        let added = Locked<[ReplaceJournalEntry]>([])
+        journal.onAdd = { entry in added.mutate { $0.append(entry) } }
 
         let (result, _) = try await edgePaste(
             fileSystem, mode: .cut, sources: ["/source/a.txt"], policy: NativePaste.replaceAll, writeJournal: journal)
@@ -517,6 +519,13 @@ struct EdgeCasesTests {
                 == "The old “a.txt” was moved to the Trash, but the new one couldn’t be put in its place, so “a.txt” wasn’t moved. A disk error occurred."
         )
         #expect(journal.live.isEmpty)
+        // First written down as a move by a rename (flushed), then, on another disk after all, as a move by copy, under
+        // a hidden name of its own: the move's record, should it outlast its removal, never names the copy.
+        let records = added.value
+        #expect(records.first?.moved == true)
+        let copy = records.first { $0.movingCopy }
+        #expect(copy != nil)
+        #expect(copy.map { $0.stagingPath != records.first?.stagingPath } == true)
         #expect((try? fileSystem.lstat("/source/a.txt")) != nil)
         #expect((try? fileSystem.readdir("/target")) == [])
     }

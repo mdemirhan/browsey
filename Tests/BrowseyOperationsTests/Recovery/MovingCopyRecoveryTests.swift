@@ -24,12 +24,12 @@ struct MovingCopyRecoveryTests {
                 movingCopy: true)
         }
 
-        func recover(trashing: Bool = true) -> RecoveryReport {
+        func recover(trashing: Bool = true, atStart: Bool = false) -> RecoveryReport {
             recoverWrites(
                 journal,
                 trashing
                     ? NativeWriteFileSystem(trash: UndoTestFileSystem.folderTrash(trash)) : NativeWriteFileSystem(),
-                logger: RecordingLogger().logger)
+                logger: RecordingLogger().logger, leaveCopiesForLater: atStart)
         }
     }
 
@@ -55,7 +55,7 @@ struct MovingCopyRecoveryTests {
 
             #expect(
                 report.notices == [
-                    "“F” was being moved into “dst” when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in the Trash. If it was replacing an item in “dst”, that item is in the Trash."
+                    "“F” was being moved into “dst” when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in the Trash. If it was replacing an item in “dst”, that item may be in the Trash."
                 ])
             #expect(Disk.list(setup.root + "/dst") == [])
             #expect(Disk.list(setup.trash) == ["1-F copy"])
@@ -112,10 +112,12 @@ struct MovingCopyRecoveryTests {
 
             #expect(
                 report.notices == [
-                    "“F” was being moved into “dst” when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in “dst” as “F copy”, and may not be complete. If it was replacing an item in “dst”, that item is in the Trash."
+                    "“F” was being moved into “dst” when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in “dst” as “F copy”, and may not be complete."
                 ])
             #expect(Disk.list(setup.root + "/dst") == ["F copy"])
             #expect(Disk.read(setup.root + "/dst/F copy/a.txt") == "a")
+            // Its owner's alone: the folder it copied may have kept others out, and its own rules come only in place.
+            #expect((Disk.lstat(setup.root + "/dst/F copy")?.mode).map { $0 & 0o777 } == 0o700)
         }
     }
 
@@ -132,7 +134,7 @@ struct MovingCopyRecoveryTests {
 
                 #expect(
                     report.notices == [
-                        "“F” was being moved into “dst” when Browsey stopped, and isn’t in “src” any more. What had been copied is in “dst” as “F copy”, and may not be complete. If it was replacing an item in “dst”, that item is in the Trash."
+                        "“F” was being moved into “dst” when Browsey stopped, and isn’t in “src” any more. What had been copied is in “dst” as “F copy”, and may not be complete. If it was replacing an item in “dst”, that item may be in the Trash."
                     ], "staged: \(staged)")
                 #expect(Disk.list(setup.root + "/dst") == ["F copy"], "staged: \(staged)")
                 #expect(Disk.list(setup.trash) == [], "staged: \(staged)")
@@ -142,16 +144,56 @@ struct MovingCopyRecoveryTests {
 
     // Its source's disk not connected yet (an external disk mounted after the start): nothing is touched, and the entry
     // waits for it.
-    @Test func aCopyWhoseSourceDiskIsAwayWaits() throws {
+    @Test func aCopyWhoseSourceDiskIsAwayWaits() {
+        let fileSystem = MockWriteServiceFileSystem([("/target/.F.browsey-00000000/a.txt", .file(size: 1))])
+        fileSystem.enableTrash()
+        let entry = ReplaceJournalEntry(
+            id: "move", stagingPath: "/target/.F.browsey-00000000", finalPath: "/target/F",
+            sourcePath: "/Volumes/USB/src/F", moved: false, staged: true, movingCopy: true)
+
+        let outcomes = recoverInterruptedReplaces([entry], fileSystem)
+
+        #expect(outcomes.map(\.outcome) == [.unreachable(error: "The disk of “F” isn’t connected.")])
+        #expect((try? fileSystem.lstat("/target/.F.browsey-00000000")) != nil)
+    }
+
+    // Its source's folder gone from a disk that is connected: the copy doesn't wait for it, unseen, for good. It is kept
+    // beside its place.
+    @Test func aCopyWhoseSourceFolderIsGoneIsKeptBesideItsPlace() throws {
         try withSetup { setup in
             try Disk.write(setup.hidden + "/a.txt", "a")
             try setup.journal.add(.replace(setup.entry(staged: true)))
 
             let report = setup.recover()
 
-            #expect(report == RecoveryReport())
-            #expect(Disk.list(setup.root + "/dst") == [".F.browsey-00000000"])
-            #expect(setup.journal.entries().map(\.id) == ["move"])
+            #expect(report.notices.count == 1)
+            #expect(Disk.list(setup.root + "/dst") == ["F copy"])
+            #expect(setup.journal.entries().isEmpty)
+        }
+    }
+
+    // A file put in place of another by a move, its copy under its hidden name: to the Trash as "<name> copy.<ext>".
+    @Test func aFilesCopyGoesToTheTrashUnderItsOwnKindOfName() throws {
+        try withSetup { setup in
+            try Disk.write(setup.root + "/src/a.txt", "new")
+            try Disk.write(setup.root + "/dst/a.txt", "old")
+            try Disk.write(setup.root + "/dst/.a.txt.browsey-00000000", "ne")
+            try setup.journal.add(
+                .replace(
+                    ReplaceJournalEntry(
+                        id: "file", stagingPath: setup.root + "/dst/.a.txt.browsey-00000000",
+                        finalPath: setup.root + "/dst/a.txt", sourcePath: setup.root + "/src/a.txt", moved: false,
+                        staged: true, movingCopy: true)))
+
+            let report = setup.recover()
+
+            #expect(
+                report.notices == [
+                    "“a.txt” was being moved into “dst” when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in the Trash."
+                ])
+            #expect(Disk.list(setup.trash) == ["1-a copy.txt"])
+            #expect(Disk.read(setup.root + "/dst/a.txt") == "old")
+            #expect(Disk.read(setup.root + "/src/a.txt") == "new")
         }
     }
 
@@ -189,6 +231,65 @@ struct MovingCopyRecoveryTests {
 
             #expect(report == RecoveryReport())
             #expect(setup.journal.entries().isEmpty)
+        }
+    }
+
+    // At start nothing is renamed or sent to the Trash (the start mustn't wait on a disk slow to write): the entry
+    // stays as it was, and the retry a minute later does it, and tells of it.
+    @Test func atStartTheCopyWaitsForTheRetry() throws {
+        try withSetup { setup in
+            try Disk.write(setup.source + "/a.txt", "a")
+            try Disk.write(setup.hidden + "/a.txt", "a")
+            try setup.journal.add(.replace(setup.entry(staged: true)))
+
+            let atStart = setup.recover(atStart: true)
+
+            #expect(atStart == RecoveryReport())
+            #expect(Disk.list(setup.root + "/dst") == [".F.browsey-00000000"])
+            #expect(setup.journal.entries() == [.replace(setup.entry(staged: true))])
+
+            let retry = setup.recover()
+
+            #expect(retry.notices.count == 1)
+            #expect(Disk.list(setup.trash) == ["1-F copy"])
+            #expect(setup.journal.entries().isEmpty)
+        }
+    }
+
+    // After Keep Both the copy was to have another name: the original is named by its own, the copy by the one it was
+    // to have.
+    @Test func theOriginalAndTheCopyAreEachNamedByTheirOwnNames() throws {
+        try withSetup { setup in
+            try Disk.write(setup.source + "/a.txt", "a")
+            try Disk.write(setup.root + "/dst/F copy/a.txt", "a")
+            var entry = setup.entry(staged: true)
+            entry.finalPath = setup.root + "/dst/F copy"
+            entry.stagingPath = setup.root + "/dst/.F copy.browsey-00000000"
+            try setup.journal.add(.replace(entry))
+
+            let report = setup.recover()
+
+            #expect(
+                report.notices == [
+                    "“F” was being moved into “dst” when Browsey stopped. Keep what is in “src” until you’ve checked “F copy” in “dst”, which may not be complete."
+                ])
+        }
+    }
+
+    // A source that can't be read just now may hold the original: nothing is touched until it can be.
+    @Test func aCopyWhoseSourceCantBeReadWaits() throws {
+        try withSetup { setup in
+            try Disk.write(setup.source + "/a.txt", "a")
+            try Disk.write(setup.hidden + "/a.txt", "a")
+            try setup.journal.add(.replace(setup.entry(staged: true)))
+            Darwin.chmod(setup.root + "/src", 0)
+            defer { Darwin.chmod(setup.root + "/src", 0o755) }
+
+            let report = setup.recover()
+
+            #expect(report == RecoveryReport())
+            #expect(Disk.list(setup.root + "/dst") == [".F.browsey-00000000"])
+            #expect(setup.journal.entries().map(\.id) == ["move"])
         }
     }
 }

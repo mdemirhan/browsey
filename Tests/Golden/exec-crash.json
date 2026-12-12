@@ -2857,10 +2857,10 @@
             }
           ],
           "notices": [
-            "“f” was being moved into “destination” when Browsey stopped, and wasn’t moved: it is still in “source”. What had been copied is in the Trash. If it was replacing an item in “destination”, that item is in the Trash."
+            "“f” was being moved into “destination” when Browsey stopped, and wasn’t moved: it is still in “source”. What had been copied is in the Trash. If it was replacing an item in “destination”, that item may be in the Trash."
           ],
           "trash": [
-            {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "1-f copy"},
+            {"acl": false, "flags": [], "kind": "dir", "mode": "0700", "path": "1-f copy"},
             {
               "acl": false,
               "flags": [],
