@@ -58,15 +58,19 @@ public final class DirectoryService: Sendable {
             let kinds = kinds
             let trash = trash
             let order = order
+            // Date Taken is read in the zone of the moment, named in the key so another zone's listing never answers.
+            let zone = TimeZone.current
             let key = ListingKey(
                 path: path, includeHidden: includeHidden, sortBy: sortBy, sortDirection: sortDirection,
-                foldersFirst: foldersFirst, groupRead: groupRead, tagNames: tagNames)
+                foldersFirst: foldersFirst, groupRead: groupRead, tagNames: tagNames,
+                timeZoneID: ExplorerListing.readsDateTaken(sortBy: sortBy, groupRead: groupRead) ? zone.identifier : nil
+            )
             return try await cache.directorySnapshot(key) {
                 try await BlockingWork.run {
                     try ExplorerListing.snapshot(
                         path: path, includeHidden: includeHidden, sortBy: sortBy, sortDirection: sortDirection,
                         foldersFirst: foldersFirst, groupRead: groupRead, tagNames: tagNames,
-                        alsoListing: alsoListing, trash: trash, fileSystem, kinds: kinds, order: order)
+                        alsoListing: alsoListing, trash: trash, fileSystem, kinds: kinds, order: order, timeZone: zone)
                 }
             }
         }

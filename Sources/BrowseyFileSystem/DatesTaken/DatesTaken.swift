@@ -372,6 +372,29 @@ public enum DatesTaken {
         milliseconds(local: local, timeZone: .current)
     }
 
+    /// The camera's clock `local` kept as a clock time (`PreviewFacts.takenClockMs`): the milliseconds since 1970 that
+    /// the same clock time is in UTC; nil for a date no clock shows.
+    static func clockMilliseconds(local: String) -> Int64? {
+        milliseconds(local: local, timeZone: .gmt)
+    }
+
+    /// The clock time `clockMs` (`clockMilliseconds(local:)`) read in `timeZone`, as `milliseconds(local:)` reads one.
+    static func milliseconds(clockMs: Int64, timeZone: TimeZone) -> Int64? {
+        var utc = Calendar(identifier: .gregorian)
+        utc.timeZone = .gmt
+        let parts = utc.dateComponents(
+            [.year, .month, .day, .hour, .minute, .second],
+            from: Date(timeIntervalSince1970: Double(clockMs) / 1000))
+        guard let year = parts.year, let month = parts.month, let day = parts.day, let hour = parts.hour,
+            let minute = parts.minute, let second = parts.second
+        else { return nil }
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        return milliseconds(
+            local: String(format: "%04d-%02d-%02dT%02d:%02d:%02d", year, month, day, hour, minute, second),
+            calendar: calendar)
+    }
+
     static func milliseconds(local: String, timeZone: TimeZone) -> Int64? {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone

@@ -72,6 +72,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   Anything else has none: a folder, a document, a sidecar, a picture or movie without the date, or with one no clock shows (31 February).
   Only a file is read, and a link to one is read for what it leads to: a folder named like a picture, or a link to one, has none.
   Search results read their own.
+  A time zone change reads every date taken again in the new zone, a picture's in the column too, whose camera's clock is kept as a clock time.
   A file in iCloud only is not read, so nothing is downloaded for it, and has none until it is downloaded and the folder listed again.
   The order and the groups read it for every item of the folder, only while chosen, as the listing is made ("What the folder on screen needs is read for it" in [app.md](app.md));
   the column, hidden until shown, reads it for the rows on screen off the main thread and fills in as it comes, and is empty for an item with none.

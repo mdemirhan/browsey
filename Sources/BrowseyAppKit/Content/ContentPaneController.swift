@@ -2509,11 +2509,18 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func timeZoneChanged() {
         cachedDateTree = nil
         filterDatesCompletedKey = nil
-        // Dates taken are the camera's clock read in this zone: the movies' column dates are read again, and a
-        // listing read for Date Taken (its order, its groups) is read again in the new zone.
+        // Dates taken are the camera's clock read in this zone: the movies' column dates are read again, a listing
+        // read for Date Taken (its order, its groups) is read again in the new zone, the folder's under search results
+        // too, and so are the results' own.
         forgetMovieDates()
-        if searchDisplay == nil, let zoneID = listingReads.dateTakenTimeZoneID, zoneID != currentTimeZone().identifier {
+        let zoneID = currentTimeZone().identifier
+        let folderReads = searchDisplay == nil ? listingReads : keptFolder?.reads
+        if let readIn = folderReads?.dateTakenTimeZoneID, readIn != zoneID {
             onNeedsReadingAgain?()
+        }
+        if searchDisplay != nil, searchValues.fields.contains(.dateTaken) {
+            searchValues.forget(.dateTaken)
+            readSearchValues()
         }
         pane?.refresh(paths: nil)
         if filterDatesKeptField == .dateTaken {
@@ -3926,12 +3933,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else { return movieDateTaken(of: entry) }
         let key = DiskPath(entry.path)
         switch PreviewFactsCache.shared.known(key, factsStamp(of: entry, key: key)) {
-        case .read(let facts): return facts?.dateTaken
+        case .read(let facts): return facts?.dateTaken(in: currentTimeZone())
         case .forNow(let facts):
             // Its own date, if any, for now; read again once a new listing may have brought it down, as Previews reads
             // it, but once a listing, so the rows drawn again as dates come don't ask for it over and over.
             if datesTakenAskedThisListing.insert(key).inserted { askDateTaken(key, entry) }
-            return facts?.dateTaken
+            return facts?.dateTaken(in: currentTimeZone())
         case .unknown:
             datesTakenAskedThisListing.insert(key)
             askDateTaken(key, entry)

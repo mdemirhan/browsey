@@ -22,7 +22,7 @@ import os
 
     private let stamp = PreviewFactsDiskStore.Stamp(modifiedMs: 1_700_000_000_000, sizeBytes: 4096)
     private let facts = PreviewFacts(
-        width: 6000, height: 4000, exposure: "1/250 s · f/8 · ISO 100", pages: nil, dateTakenMs: 1_600_000_000_000)
+        width: 6000, height: 4000, exposure: "1/250 s · f/8 · ISO 100", pages: nil, takenClockMs: 1_600_000_000_000)
 
     // What a folder's files were found to have is read back as it was written, by a store made anew as a later launch
     // makes it: facts, and none for a file that has none. A file in iCloud only isn't kept, nor facts for now, read

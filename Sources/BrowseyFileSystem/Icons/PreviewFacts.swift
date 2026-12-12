@@ -15,8 +15,10 @@ public struct PreviewFacts: Sendable, Hashable {
     public var exposure: String?
     /// A PDF's pages; nil for anything else.
     public var pages: Int?
-    /// When the picture was taken, as its EXIF says, in milliseconds since 1970 (`DatesTaken`); nil without it.
-    public var dateTakenMs: Int64?
+    /// When the picture was taken, as its EXIF says: the camera's clock, kept as the milliseconds since 1970 that the
+    /// same clock time is in UTC, so it is read on this Mac's clock in whatever zone it is in then (`dateTaken(in:)`);
+    /// nil without it.
+    public var takenClockMs: Int64?
     /// Its rating, as its XMP says (`XMPSummary`); nil for none.
     public var rating: XMPRating?
     /// The turn a sidecar gives a RAW, an EXIF orientation 1 to 8, in place of the RAW's own; nil where no sidecar
@@ -24,20 +26,24 @@ public struct PreviewFacts: Sendable, Hashable {
     public var sidecarTurn: UInt8?
 
     public init(
-        width: Double, height: Double, exposure: String? = nil, pages: Int? = nil, dateTakenMs: Int64? = nil,
+        width: Double, height: Double, exposure: String? = nil, pages: Int? = nil, takenClockMs: Int64? = nil,
         rating: XMPRating? = nil, sidecarTurn: UInt8? = nil
     ) {
         self.width = width
         self.height = height
         self.exposure = exposure
         self.pages = pages
-        self.dateTakenMs = dateTakenMs
+        self.takenClockMs = takenClockMs
         self.rating = rating
         self.sidecarTurn = sidecarTurn
     }
 
-    /// When the picture was taken; nil without it.
-    public var dateTaken: Date? { dateTakenMs.flatMap(FileTime.date(milliseconds:)) }
+    /// When the picture was taken, its camera's clock read in `timeZone`, as every date taken is (`DatesTaken`); nil
+    /// without it.
+    public func dateTaken(in timeZone: TimeZone = .current) -> Date? {
+        takenClockMs.flatMap { DatesTaken.milliseconds(clockMs: $0, timeZone: timeZone) }
+            .flatMap(FileTime.date(milliseconds:))
+    }
 
     /// Width over height; nil for a shape that is none.
     public var aspect: Double? { width > 0 && height > 0 ? width / height : nil }
@@ -124,7 +130,7 @@ public struct PreviewFacts: Sendable, Hashable {
             fNumber: (exif?[kCGImagePropertyExifFNumber] as? NSNumber)?.doubleValue, iso: iso)
         return PreviewFacts(
             width: turned ? height : width, height: turned ? width : height, exposure: exposure,
-            dateTakenMs: DatesTaken.taken(fromExif: exif).flatMap { DatesTaken.milliseconds(local: $0.local) },
+            takenClockMs: DatesTaken.taken(fromExif: exif).flatMap { DatesTaken.clockMilliseconds(local: $0.local) },
             rating: xmp?.rating, sidecarTurn: xmp?.orientation)
     }
 

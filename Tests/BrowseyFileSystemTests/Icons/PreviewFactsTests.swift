@@ -51,8 +51,15 @@ import UniformTypeIdentifiers
         let facts = try #require(readFacts(path.path))
         #expect(facts.width == 300 && facts.height == 200 && facts.aspect == 1.5)
         #expect(facts.exposure == "1/250 s · f/8 · ISO 100")
-        // The camera's clock read on this Mac's, whatever offset it wrote.
-        #expect(facts.dateTakenMs == DatesTaken.milliseconds(local: "2026-10-14T09:12:30"))
+        // The camera's clock read on this Mac's, whatever offset it wrote, in whatever zone the Mac is in then.
+        #expect(
+            facts.dateTaken()
+                == DatesTaken.milliseconds(local: "2026-10-14T09:12:30").flatMap(FileTime.date(milliseconds:)))
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        #expect(
+            facts.dateTaken(in: tokyo)
+                == DatesTaken.milliseconds(local: "2026-10-14T09:12:30", timeZone: tokyo).flatMap(
+                    FileTime.date(milliseconds:)))
         #expect(facts.pages == nil)
     }
 
@@ -65,7 +72,7 @@ import UniformTypeIdentifiers
         try jpeg(path, width: 400, height: 300, properties: [kCGImagePropertyOrientation: 6])
         let facts = try #require(readFacts(path.path))
         #expect(facts.width == 300 && facts.height == 400)
-        #expect(facts.exposure == nil && facts.dateTakenMs == nil)
+        #expect(facts.exposure == nil && facts.takenClockMs == nil)
     }
 
     @Test func aPDFHasItsFirstPagesShapeAndItsPages() throws {

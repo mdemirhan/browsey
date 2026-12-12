@@ -64,6 +64,12 @@ final class SearchValues {
         }
     }
 
+    /// The values of `field` read so far no longer hold (Date Taken, after the time zone changed): they go, and a read
+    /// of them under way stops; what needs them asks again.
+    func forget(_ field: ItemValueField) {
+        stop(field)
+    }
+
     /// Other results (a search of another folder, the results put away): everything goes.
     func reset() {
         for field in Array(known.keys) { stop(field) }

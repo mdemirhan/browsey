@@ -74,7 +74,7 @@ public final class PreviewFactsDiskStore: Sendable {
                 height = facts.height
                 exposure = facts.exposure
                 pages = facts.pages
-                taken = facts.dateTakenMs
+                taken = facts.takenClockMs
                 rating = facts.rating?.byte
                 turn = facts.sidecarTurn
             }
@@ -85,7 +85,7 @@ public final class PreviewFactsDiskStore: Sendable {
                 if let width, let height {
                     .facts(
                         PreviewFacts(
-                            width: width, height: height, exposure: exposure, pages: pages, dateTakenMs: taken,
+                            width: width, height: height, exposure: exposure, pages: pages, takenClockMs: taken,
                             rating: rating.flatMap(XMPRating.init(byte:)),
                             sidecarTurn: turn.flatMap { (1...8).contains($0) ? $0 : nil }))
                 } else {
@@ -97,7 +97,9 @@ public final class PreviewFactsDiskStore: Sendable {
 
     /// 2: the rating and the sidecar's turn, and the sidecars' stamp; a folder kept by 1 is read again once.
     /// 3: a camera's own rating of 0 no longer unrates a picture (`XMPSummary`): the ratings kept by 2 are read again.
-    static let formatVersion = 3
+    /// 4: the date taken is the camera's clock (`PreviewFacts.takenClockMs`), no longer a moment in the time zone it
+    /// was read in: the dates kept by 3 are read again.
+    static let formatVersion = 4
     /// How long writes wait after the last fact came, so a folder's facts go in together, and how long at most while
     /// they keep coming.
     let writeAfter: TimeInterval

@@ -12,11 +12,14 @@ public struct ListingKey: Sendable, Hashable {
     public var groupRead: DirectoryGroupRead
     /// The items' tags' names are read with them (`DirectoryEntry.tagNames`).
     public var tagNames: Bool
+    /// The time zone Date Taken is read in, when the listing reads it (its order or its groups): one read in another
+    /// zone answers another key, so a time zone change never gets the old zone's listing back. Nil otherwise.
+    public var timeZoneID: String?
 
     public init(
         path: String, includeHidden: Bool = false, sortBy: DirectorySortKey = .name,
         sortDirection: SortDirection = .ascending, foldersFirst: Bool = true, groupRead: DirectoryGroupRead = .none,
-        tagNames: Bool = false
+        tagNames: Bool = false, timeZoneID: String? = nil
     ) {
         self.path = DiskPath(path)
         self.includeHidden = includeHidden
@@ -25,6 +28,7 @@ public struct ListingKey: Sendable, Hashable {
         self.foldersFirst = foldersFirst
         self.groupRead = groupRead
         self.tagNames = tagNames
+        self.timeZoneID = timeZoneID
     }
 }
 

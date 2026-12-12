@@ -270,12 +270,17 @@ enum ExplorerListing {
     /// Snapshot listing fetches extra stat data only for sort modes that require it so the common
     /// name-sorted path stays as cheap as possible. The items of `alsoListing` are listed as if in the folder, under
     /// their own paths (the Trash of each disk); one that can't be read has nothing to add.
+    /// Whether a listing in this order or with these groups reads each item's Date Taken.
+    static func readsDateTaken(sortBy: DirectorySortKey, groupRead: DirectoryGroupRead) -> Bool {
+        sortBy == .dateTaken || groupRead == .dateTaken
+    }
+
     static func snapshot(
         path: String, includeHidden: Bool, sortBy: DirectorySortKey, sortDirection: SortDirection,
         foldersFirst: Bool, groupRead: DirectoryGroupRead = .none, tagNames readsTagNames: Bool = false,
         alsoListing: [String] = [],
         trash: TrashFolders? = nil,
-        _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler, order: NameOrder
+        _ fileSystem: any ExplorerFileSystem, kinds: KindLabeler, order: NameOrder, timeZone: TimeZone = .current
     ) throws -> DirectorySnapshot {
         let directoryPath = try resolveDirectoryPath(path, fileSystem)
         // Before the entries: a change made while they are read, or after, gives the folder another time.
@@ -300,7 +305,7 @@ enum ExplorerListing {
         var tagsLeft = listedTagLimit
         // Asked for once for the read: what it takes to read the date is the same for every item.
         let lastOpened = sortBy == .lastOpened || groupRead == .lastOpened ? fileSystem.lastOpenedReader() : nil
-        let readsDateTaken = sortBy == .dateTaken || groupRead == .dateTaken
+        let readsDateTaken = readsDateTaken(sortBy: sortBy, groupRead: groupRead)
         // The groups' values are read as an order's are: the dates and sizes from the item's look, which the folder
         // read gives, Date Last Opened and the tags with one more look at each item; the tags once for both.
         let groupNeedsStats = groupRead == .modified || groupRead == .created || groupRead == .size
@@ -321,9 +326,8 @@ enum ExplorerListing {
                     visiblePaths.append(join(folder.path, record.name))
                 }
             }
-            let zone = TimeZone.current
-            takenTimeZoneID = zone.identifier
-            takenDates = DatesTaken.readMilliseconds(visiblePaths, timeZone: zone)
+            takenTimeZoneID = timeZone.identifier
+            takenDates = DatesTaken.readMilliseconds(visiblePaths, timeZone: timeZone)
         } else {
             takenTimeZoneID = nil
             takenDates = []

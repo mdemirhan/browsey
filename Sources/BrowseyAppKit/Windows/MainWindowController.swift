@@ -1665,6 +1665,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             self.group?.tabChanged(self)
         }
         content.onNeedsTagNames = { [weak pane] in pane?.reload(changedPaths: []) }
+        // The listing kept for a few seconds is of its time zone (`ListingKey.timeZoneID`): a read in the new one
+        // reads the disk.
         content.onNeedsReadingAgain = { [weak pane] in pane?.reload(changedPaths: []) }
         // A viewer's bar says its file's tags as they are read.
         content.onTagsRead = { [weak self] in self?.viewersTagsRead() }
