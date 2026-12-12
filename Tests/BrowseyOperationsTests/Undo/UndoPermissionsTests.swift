@@ -217,6 +217,53 @@ struct UndoPermissionsTests {
         }
     }
 
+    // A folder put in the place of the file whose permissions were changed isn't taken for it: it keeps its own,
+    // though they are those the change left the file with. A file saved by replacing it (another app's save) still is.
+    @Test func aFolderInThePlaceOfTheFileIsLeftAsItIs() async throws {
+        try await withUndoFolder { root, trashDir in
+            let (a, b) = ("\(root)/a.txt", "\(root)/b.txt")
+            try file(a, mode: 0o644)
+            try file(b, mode: 0o644)
+            let t = UndoTest(root: root, trashDir: trashDir)
+            _ = try await t.coordinator.changePermissions(.mode(0o600), paths: [a, b], visit: PermissionsVisit())
+            try UndoDisk.remove(a)
+            #expect(Darwin.mkdir(a, 0o700) == 0)
+            #expect(Darwin.chmod(a, 0o600) == 0)
+            try UndoDisk.remove(b)
+            try file(b, mode: 0o600)
+
+            let end = try await t.undo()
+
+            #expect(mode(a) == 0o600)
+            #expect(mode(b) == 0o644)
+            #expect(end.result?.items.filter { $0.status == .skipped }.count == 1)
+            #expect(Darwin.chmod(a, 0o700) == 0)
+            await t.shutDown()
+        }
+    }
+
+    // A folder put in the place of the file during one visit is another item: Undo gives it back its own setting,
+    // never the file's from before the visit.
+    @Test func aFolderInThePlaceOfTheFileDuringAVisitIsAnotherItem() async throws {
+        try await withUndoFolder { root, trashDir in
+            let a = "\(root)/a"
+            try file(a, mode: 0o644)
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let visit = PermissionsVisit()
+            _ = try await t.coordinator.changePermissions(.mode(0o600), paths: [a], visit: visit)
+            try UndoDisk.remove(a)
+            #expect(Darwin.mkdir(a, 0o755) == 0)
+            // Whatever the umask took off.
+            #expect(Darwin.chmod(a, 0o755) == 0)
+            _ = try await t.coordinator.changePermissions(.mode(0o700), paths: [a], visit: visit)
+
+            #expect(try await t.undo().status == .completed)
+
+            #expect(mode(a) == 0o755)
+            await t.shutDown()
+        }
+    }
+
     // A link is left as it is, and so is what it leads to; an item gone is said.
     @Test func aLinkIsLeftAloneAndAnItemGoneIsSaid() async throws {
         try await withUndoFolder { root, trashDir in
@@ -259,9 +306,20 @@ struct UndoPermissionsTests {
             PermissionsUndoItem(
                 path: "/a", id: ItemId(dev: 1, ino: 2),
                 before: PermissionsSetting(mode: 0o644, locked: false, hidden: false),
-                after: PermissionsSetting(mode: 0o600, locked: true, hidden: false))
+                after: PermissionsSetting(mode: 0o600, locked: true, hidden: false), itemKind: .file)
         ])
         let data = try JSONEncoder().encode(step)
         #expect(try JSONDecoder().decode(UndoStep.self, from: data) == step)
+    }
+
+    // A record written before the item's kind was kept reads back with none, and Undo takes the item there for it.
+    @Test func aRecordWithoutTheKindReadsBack() throws {
+        let item = PermissionsUndoItem(
+            path: "/a", id: ItemId(dev: 1, ino: 2),
+            before: PermissionsSetting(mode: 0o644, locked: false, hidden: false),
+            after: PermissionsSetting(mode: 0o600, locked: false, hidden: false))
+        let data = try JSONEncoder().encode(item)
+        #expect(String(decoding: data, as: UTF8.self).contains("itemKind") == false)
+        #expect(try JSONDecoder().decode(PermissionsUndoItem.self, from: data).itemKind == nil)
     }
 }

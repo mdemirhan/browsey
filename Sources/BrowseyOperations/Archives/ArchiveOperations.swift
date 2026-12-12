@@ -154,7 +154,11 @@ extension WriteCoordinator {
             // `..` is), so it gets its permissions back once it is in place.
             let lockedMode = stats.flatMap { isFolder && $0.mode & 0o200 == 0 ? $0.mode & 0o7777 : nil }
             if let lockedMode { try fileSystem.chmod(source, lockedMode | 0o200) }
-            placed = try place(source, in: folder, named: only, isFolder: isFolder, fileSystem)
+            // A package ("App.app") is numbered as a file is, "App 2.app", as Finder numbers one: "App.app 2" would
+            // be a plain folder.
+            let isPackage =
+                isFolder && CopyPasteNames.isPackage(folderAt: source) { (try? fileSystem.isPackage($0)) ?? nil }
+            placed = try place(source, in: folder, named: only, isFolder: isFolder && !isPackage, fileSystem)
             if let lockedMode { try? fileSystem.chmod(placed, lockedMode) }
         } else {
             placed = try place(

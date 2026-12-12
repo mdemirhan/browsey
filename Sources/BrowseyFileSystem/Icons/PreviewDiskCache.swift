@@ -564,9 +564,11 @@ enum VolumeTokens {
         let values = try? DiskPath(on).url(isDirectory: true).resourceValues(forKeys: [
             .volumeUUIDStringKey, .volumeIsEncryptedKey,
         ])
+        // A disk of this Mac's that doesn't say whether it is encrypted is taken for one, so nothing read from it is
+        // kept elsewhere; a share isn't an encrypted disk of this Mac's.
         let volume = Volume(
             token: values?.volumeUUIDString ?? "m\(fnv("\(system)|\(from)"))",
-            encrypted: values?.volumeIsEncrypted ?? false)
+            encrypted: values?.volumeIsEncrypted ?? (info.f_flags & UInt32(MNT_LOCAL) != 0))
         known.withLock { $0[mount] = Known(volume: volume, asked: now) }
         return volume
     }

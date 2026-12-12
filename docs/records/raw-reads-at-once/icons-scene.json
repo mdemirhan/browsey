@@ -1,1 +1,98 @@
-{"name": "loop0", "root": "/Users/tcmudemirhan/z-tmp/pictures/2021-2025/2021", "steps": [{"step": "window", "width": 1400, "height": 900}, {"step": "prefs", "prefs": {"viewMode": "icons", "notificationsEnabled": false}}, {"step": "open", "path": "."}, {"step": "wait", "ms": 2500}, {"step": "scroll", "distance": 900, "ms": 300}, {"step": "wait", "ms": 700}, {"step": "scroll", "distance": 900, "ms": 300}, {"step": "wait", "ms": 700}, {"step": "scroll", "distance": 900, "ms": 300}, {"step": "wait", "ms": 700}, {"step": "scroll", "distance": 900, "ms": 300}, {"step": "wait", "ms": 700}, {"step": "scroll", "distance": -900, "ms": 300}, {"step": "wait", "ms": 500}, {"step": "scroll", "distance": -900, "ms": 300}, {"step": "wait", "ms": 500}, {"step": "scroll", "distance": -900, "ms": 300}, {"step": "wait", "ms": 500}, {"step": "scroll", "distance": -900, "ms": 300}, {"step": "wait", "ms": 500}]}
+{
+ "name": "loop0",
+ "root": "/path/to/a/folder/of/RAWs/whose/sidecars/turn/them",
+ "steps": [
+  {
+   "step": "window",
+   "width": 1400,
+   "height": 900
+  },
+  {
+   "step": "prefs",
+   "prefs": {
+    "viewMode": "icons",
+    "notificationsEnabled": false
+   }
+  },
+  {
+   "step": "open",
+   "path": "."
+  },
+  {
+   "step": "wait",
+   "ms": 2500
+  },
+  {
+   "step": "scroll",
+   "distance": 900,
+   "ms": 300
+  },
+  {
+   "step": "wait",
+   "ms": 700
+  },
+  {
+   "step": "scroll",
+   "distance": 900,
+   "ms": 300
+  },
+  {
+   "step": "wait",
+   "ms": 700
+  },
+  {
+   "step": "scroll",
+   "distance": 900,
+   "ms": 300
+  },
+  {
+   "step": "wait",
+   "ms": 700
+  },
+  {
+   "step": "scroll",
+   "distance": 900,
+   "ms": 300
+  },
+  {
+   "step": "wait",
+   "ms": 700
+  },
+  {
+   "step": "scroll",
+   "distance": -900,
+   "ms": 300
+  },
+  {
+   "step": "wait",
+   "ms": 500
+  },
+  {
+   "step": "scroll",
+   "distance": -900,
+   "ms": 300
+  },
+  {
+   "step": "wait",
+   "ms": 500
+  },
+  {
+   "step": "scroll",
+   "distance": -900,
+   "ms": 300
+  },
+  {
+   "step": "wait",
+   "ms": 500
+  },
+  {
+   "step": "scroll",
+   "distance": -900,
+   "ms": 300
+  },
+  {
+   "step": "wait",
+   "ms": 500
+  }
+ ]
+}

@@ -198,23 +198,31 @@ public struct NativeWriteFileSystem: WriteServiceFileSystem {
     }
 
     public func flushToDisk(_ path: String, wholeDisk: Bool) throws {
-        if wholeDisk {
-            let errnum = flushCalls.syncVolume(path)
-            if errnum == 0 { return }
-            // Only a disk with no call for the whole of it is flushed another way. Any other failure (a disk error,
-            // a disk going away) is told: what the disk was given may not be on it.
-            guard FlushCalls.noSuchCall.contains(errnum) else {
-                throw NativeError.errno(errnum, syscall: "sync_volume_np", path: path)
-            }
-            // Every disk is asked to write out what waits, and the folder is flushed after it, which is as much as
-            // such a disk can be told.
-            flushCalls.syncAll()
-        }
-        // A link has nothing of its own to write out: the folder it is in is flushed, as is a folder whose disk has no
-        // call for the whole of it. (A pipe or a device is opened as it is, and answers for itself.)
+        if wholeDisk, try writeOutWholeDisk(path) { return }
+        // A link has nothing of its own to write out: the folder it is in is flushed. (A pipe or a device is opened as
+        // it is, and answers for itself.)
         var descriptor = open(path, O_RDONLY | O_NONBLOCK | O_NOFOLLOW | O_CLOEXEC)
-        if descriptor < 0 { descriptor = open(NodePath.dirname(path), O_RDONLY | O_CLOEXEC) }
-        guard descriptor >= 0 else { throw NativeError.errno(errno, syscall: "open", path: path) }
+        if descriptor < 0 {
+            let failed = errno
+            switch failed {
+            case ELOOP:
+                // A link: nothing of its own to write out.
+                break
+            case ENXIO where Self.isSocket(path), EOPNOTSUPP where Self.isSocket(path):
+                // A socket, which can't be opened: nothing of its own to write out either.
+                break
+            case EACCES, EPERM:
+                // An item that can't be opened (a file its owner may not read) is written out with the whole of its
+                // disk, then its folder as a link's is. The disk is named by the folder: `sync_volume_np` refuses an
+                // item it may not read too.
+                if !wholeDisk, try writeOutWholeDisk(NodePath.dirname(path)) { return }
+            default:
+                // Anything else (the item gone, the disk going away) is told: the copy may not be on the disk.
+                throw NativeError.errno(failed, syscall: "open", path: path)
+            }
+            descriptor = open(NodePath.dirname(path), O_RDONLY | O_CLOEXEC)
+        }
+        guard descriptor >= 0 else { throw NativeError.errno(errno, syscall: "open", path: NodePath.dirname(path)) }
         defer { close(descriptor) }
         let fullSync = flushCalls.fullSync(descriptor)
         if fullSync == 0 { return }
@@ -228,6 +236,26 @@ public struct NativeWriteFileSystem: WriteServiceFileSystem {
         // Not something this disk does: it keeps what it was given as it sees fit.
         if errnum == 0 || FlushCalls.noSuchCall.contains(errnum) { return }
         throw NativeError.errno(errnum, syscall: "fsync", path: path)
+    }
+
+    /// Whether the item at `path` itself is a socket.
+    private static func isSocket(_ path: String) -> Bool {
+        var info = Darwin.stat()
+        return Darwin.lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFSOCK
+    }
+
+    /// Everything waiting for the disk `path` is on, written out, the drive's own cache too: true. False for a disk
+    /// with no call for the whole of it, where every disk is asked to write out what waits, and the item's folder is to
+    /// be flushed after it, which is as much as such a disk can be told. Any other failure (a disk error, a disk going
+    /// away) is told: what the disk was given may not be on it.
+    private func writeOutWholeDisk(_ path: String) throws -> Bool {
+        let errnum = flushCalls.syncVolume(path)
+        if errnum == 0 { return true }
+        guard FlushCalls.noSuchCall.contains(errnum) else {
+            throw NativeError.errno(errnum, syscall: "sync_volume_np", path: path)
+        }
+        flushCalls.syncAll()
+        return false
     }
 }
 

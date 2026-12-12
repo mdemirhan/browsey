@@ -46,9 +46,49 @@ Levels follow [process/reviews.md](../process/reviews.md).
   A copied file that can't be read (mode 000) is then reported as flushed, and the original on the other disk is deleted.
   (A second, Undo's second look numbering a name taken mid-run without asking, is real but not worth doing: B5 below.)
 
+## What was done (2026-12-12)
+
+- **A1 closed** after an investigation (see [raw-reads-at-once/README.md](raw-reads-at-once/README.md)).
+  Date Taken stays ungated. The Previews facts reader's one-RAW-at-a-time rule is removed: two readers take RAWs as any other file (the owner's yes, 2026-12-12).
+- **Phase 0, A2 to A7, built** with tests, on the owner's go-ahead.
+  The design was reviewed by Astra 6.3 (high) before it was built, and the build by Astra 6.3 (high) and Gemini 4 Neon (high).
+  - **A2.**
+    - The facts of a link, or of a picture whose sidecar is one, aren't kept on the facts store nor looked up there.
+      This holds whether the folder's listing says it is a link or the read finds it one, for a file replaced by a link since.
+    - Every facts request is built one way (`PreviewFactsReading.Wanted(_:key:sidecars:)`), the Rating filter's and Date Taken's included.
+    - An unanswered "encrypted?" counts as yes on a disk of this Mac's (`MNT_LOCAL`) and no on a share.
+  - **A3.**
+    - Save compares the file's date with the viewer's just before the write, and refuses a version written since, which the conflict bar then shows.
+    - A put-back goes only where `lstat` finds nothing.
+    - A file that comes back keeps its date for the next Save.
+    - A leave question answered Save after the file was written meanwhile, or came back, doesn't leave: the file stays with the bar.
+  - **A4.**
+    - The flush falls back to the folder only for a link or a socket, a socket confirmed by `lstat`.
+    - A file that can't be opened is written out with its whole disk, the disk named by its folder: `sync_volume_np` refuses the file itself, as Gemini reproduced.
+    - Any other failure keeps the original.
+    - The journal uses `fsync` only where `F_FULLFSYNC` doesn't exist, and fails when neither works.
+  - **A5.**
+    - Permission and tag records keep the item's kind, and another kind is refused even with the same id.
+    - A visit doesn't merge a replaced item into the record of the one that went.
+    - Old histories decode and behave as before.
+  - **A6.** A Preview link that isn't http, https or mailto asks first ("Open This Link in “App”?"), Cancel the default; one no app opens beeps.
+  - **A7.** A single extracted package is numbered "Tool 2.app"; a dotted plain folder stays "My.Notes 2".
+  - **Also fixed from the reviews.** An older read of a file, ending after a newer one's, no longer replaces it: the reader drops a read superseded within its list. This was a gap the second RAW reader widened.
+- **Left from the reviews, each for the owner to reopen:**
+  - **A linked sidecar's turn reaches the previews' cache** (Astra, implementation).
+    Rare: it needs an XMP sidecar that is a link to an encrypted disk.
+    The fix costs more than the problem: what is kept is one orientation value, and the fix runs through the thumbnail pipeline (`SidecarTurns`, `PicturePreviewRenderer`, `PreviewDiskCache`).
+    Recommendation: leave, unless such sidecars turn up.
+  - **A tag change's record takes the item's kind after the whole batch is written** (Astra, implementation).
+    Older than the change (the id was taken the same way), and rare: it needs an item replaced by another kind during one tag write.
+    Recommendation: leave; the fix changes `FinderTags`' result type.
+  - **Link facts kept by earlier versions stay in the facts store** (Astra, design).
+    They are no longer read or looked up, and go as the store trims.
+    Recommendation: leave; a purge would make every folder's facts be read again once.
+
 ## Findings that stand, by phase
 
-### Phase 0: do first (all small; crash, privacy and other people's data)
+### Phase 0: do first (all small; crash, privacy and other people's data) — done, see above
 
 | # | Finding (source) | Verdict | Sev | Rarity | Effort | Risk | Breaks decisions.md |
 |---|---|---|---|---|---|---|---|

@@ -142,6 +142,44 @@ import Testing
         }
     }
 
+    // A package whose name is taken is numbered as Finder numbers one, before its extension: "Tool 2.app", which is
+    // still a package, never "Tool.app 2", a plain folder.
+    @Test func aPackageWhoseNameIsTakenIsNumberedBeforeItsExtension() async throws {
+        try await withUndoFolder { root, trashDir in
+            try FileManager.default.createDirectory(
+                atPath: "\(root)/Tool.app/Contents", withIntermediateDirectories: true)
+            try UndoDisk.write("\(root)/Tool.app/Contents/Info.plist", "<plist/>")
+            _ = try Self.run("/usr/bin/zip", ["-qr", "\(root)/Tool.zip", "Tool.app"], in: root)
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let end = try await Self.extract(t, ["\(root)/Tool.zip"])
+            #expect(end.status == .completed)
+            #expect(end.result?.items.map(\.destinationPath) == ["\(root)/Tool 2.app"])
+            #expect(try Self.names("\(root)/Tool 2.app") == ["Contents"])
+            #expect(try Self.text("\(root)/Tool 2.app/Contents/Info.plist") == "<plist/>")
+            await t.shutDown()
+        }
+    }
+
+    // A folder with a dot in its name that isn't a package's is numbered as a folder; a package already numbered
+    // takes the next number.
+    @Test func aDottedFolderIsNumberedAsAFolderAndANumberedPackageTakesTheNext() async throws {
+        try await withUndoFolder { root, trashDir in
+            try FileManager.default.createDirectory(atPath: "\(root)/My.Notes", withIntermediateDirectories: true)
+            try UndoDisk.write("\(root)/My.Notes/a.txt", "a")
+            _ = try Self.run("/usr/bin/zip", ["-qr", "\(root)/notes.zip", "My.Notes"], in: root)
+            try FileManager.default.createDirectory(
+                atPath: "\(root)/Tool 2.app/Contents", withIntermediateDirectories: true)
+            try UndoDisk.write("\(root)/Tool 2.app/Contents/Info.plist", "<plist/>")
+            _ = try Self.run("/usr/bin/zip", ["-qr", "\(root)/tool.zip", "Tool 2.app"], in: root)
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let notes = try await Self.extract(t, ["\(root)/notes.zip"])
+            #expect(notes.result?.items.map(\.destinationPath) == ["\(root)/My.Notes 2"])
+            let tool = try await Self.extract(t, ["\(root)/tool.zip"])
+            #expect(tool.result?.items.map(\.destinationPath) == ["\(root)/Tool 3.app"])
+            await t.shutDown()
+        }
+    }
+
     @Test func aSingleCompressedFileBecomesTheFileUnderItsOwnName() async throws {
         try await withUndoFolder { root, trashDir in
             try UndoDisk.write("\(root)/notes.txt", "hello")

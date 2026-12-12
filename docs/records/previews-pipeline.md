@@ -17,6 +17,8 @@ Until 2026-12-12 RAWs were read one at a time, after a crash in macOS's RAW deco
 
 The facts read (the shape, the exposure, the pages and the date taken of each file, with the rating and the turn) are kept in one small file a folder beside the previews' cache (`PreviewFactsDiskStore`), checked against each file's modification time and size, looked up before any header is read, behind the facts kept in memory for the session.
 Nothing is kept for a folder on an encrypted volume other than the cache's own, as for the previews, asked each time.
+Nor for a link, or a picture whose sidecar is one (as the listing gives it, or as found when it is read), nor looked up for one: what it leads to may be on an encrypted disk.
+A disk of this Mac's that doesn't say whether it is encrypted is taken for one; a share isn't.
 At most 20,000 folders are kept, the least recently written or read first out.
 A folder's facts are written once they stop coming for a second, at most every 30 seconds while a large folder is read, and at quit.
 

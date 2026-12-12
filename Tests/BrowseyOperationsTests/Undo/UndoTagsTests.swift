@@ -200,6 +200,37 @@ struct UndoTagsTests {
         }
     }
 
+    // A folder put in the place of the file whose tags were changed isn't taken for it: it keeps its own tags, though
+    // they are those the change left the file with.
+    @Test func aFolderInThePlaceOfTheFileIsLeftAsItIs() async throws {
+        try await withUndoFolder { root, trashDir in
+            let a = "\(root)/a.txt"
+            try UndoDisk.write(a, "a")
+            let t = UndoTest(root: root, trashDir: trashDir)
+            _ = try await t.coordinator.changeTags(.tag(work), paths: [a], visit: TagsVisit())
+            try UndoDisk.remove(a)
+            try FileManager.default.createDirectory(atPath: a, withIntermediateDirectories: false)
+            try FinderTags.write([work], to: a)
+
+            let undone = try await t.undo()
+
+            #expect(tags(a) == [work])
+            #expect(undone.result?.items.filter { $0.status == .skipped }.count == 1)
+            await t.shutDown()
+        }
+    }
+
+    // The kind of the item is kept with its tags, and read back.
+    @Test func theKindIsKeptAndReadBack() throws {
+        let item = TagsUndoItem(
+            path: "/a", id: ItemId(dev: 1, ino: 2), before: [], after: [UndoTag(name: "Work", color: 4)],
+            itemKind: .directory)
+        let data = try JSONEncoder().encode(item)
+        #expect(try JSONDecoder().decode(TagsUndoItem.self, from: data) == item)
+        let old = try JSONEncoder().encode(TagsUndoItem(path: "/a", id: nil, before: [], after: []))
+        #expect(try JSONDecoder().decode(TagsUndoItem.self, from: old).itemKind == nil)
+    }
+
     @Test func anItemGoneSinceIsSaid() async throws {
         try await withUndoFolder { root, trashDir in
             let (a, b) = ("\(root)/a.txt", "\(root)/b.txt")

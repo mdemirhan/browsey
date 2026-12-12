@@ -8,6 +8,42 @@ import os
 @testable import BrowseyOperations
 
 struct FileWriteJournalTests {
+    /// Calls whose full sync answers `fullSync` and plain sync `plain`, noting which were asked.
+    private static func calls(fullSync: Int32, plain: Int32) -> (FlushCalls, Locked<[String]>) {
+        let asked = Locked<[String]>([])
+        var calls = FlushCalls()
+        calls.fullSync = { _ in
+            asked.mutate { $0.append("full sync") }
+            return fullSync
+        }
+        calls.fsync = { _ in
+            asked.mutate { $0.append("plain sync") }
+            return plain
+        }
+        return (calls, asked)
+    }
+
+    // The journal is written out by a full sync, or by the plain one only where the disk has no full sync. A full
+    // sync that failed (a drive that failed to write out its cache) isn't made good by the plain one, and a disk with
+    // neither hasn't written the journal out.
+    @Test func theJournalIsWrittenOutByAFullSyncOrThePlainOneWhereThereIsNone() {
+        let (working, workingAsked) = Self.calls(fullSync: 0, plain: EIO)
+        #expect(FileWriteJournal.flushToDrive(3, calls: working))
+        #expect(workingAsked.value == ["full sync"])
+
+        let (failing, failingAsked) = Self.calls(fullSync: EIO, plain: 0)
+        #expect(!FileWriteJournal.flushToDrive(3, calls: failing))
+        #expect(errno == EIO)
+        #expect(failingAsked.value == ["full sync"])
+
+        let (none, noneAsked) = Self.calls(fullSync: ENOTSUP, plain: 0)
+        #expect(FileWriteJournal.flushToDrive(3, calls: none))
+        #expect(noneAsked.value == ["full sync", "plain sync"])
+
+        let (neither, _) = Self.calls(fullSync: ENOTSUP, plain: ENOTSUP)
+        #expect(!FileWriteJournal.flushToDrive(3, calls: neither))
+    }
+
     private func entry(_ directory: TemporaryDirectory, _ id: String, staged: Bool = true) -> WriteJournalEntry {
         .replace(
             ReplaceJournalEntry(

@@ -830,10 +830,7 @@ final class PreviewsViewController: IconViewController {
 
     /// The file to read the facts of, with its sidecars, whose rating and turn are read with them.
     private func factsWanted(_ entry: DirectoryEntry, key: DiskPath) -> PreviewFactsReading.Wanted {
-        let sidecars = host?.sidecarFiles(for: key) ?? []
-        return PreviewFactsReading.Wanted(
-            key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry, sidecars: sidecars),
-            sidecars: sidecars.map(\.path))
+        PreviewFactsReading.Wanted(entry, key: key, sidecars: host?.sidecarFiles(for: key) ?? [])
     }
     /// Whether the files' headers are being read now, for a test.
     var isReadingFacts: Bool { factsReading.isReading }

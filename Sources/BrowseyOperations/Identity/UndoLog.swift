@@ -107,17 +107,23 @@ public struct PermissionsUndoItem: Equatable, Codable, Sendable {
     public var id: ItemId?
     public var before: PermissionsSetting
     public var after: PermissionsSetting
+    /// What the item was (a file, a folder): another item of another kind put in its place isn't taken for it. Nil in
+    /// a history written before it was kept.
+    public var itemKind: ItemKind?
 
-    public init(path: String, id: ItemId?, before: PermissionsSetting, after: PermissionsSetting) {
+    public init(
+        path: String, id: ItemId?, before: PermissionsSetting, after: PermissionsSetting, itemKind: ItemKind? = nil
+    ) {
         self.path = path
         self.id = id
         self.before = before
         self.after = after
+        self.itemKind = itemKind
     }
 
     /// The same change the other way: what an Undo did, for Redo to do again.
     public var reversed: PermissionsUndoItem {
-        PermissionsUndoItem(path: path, id: id, before: after, after: before)
+        PermissionsUndoItem(path: path, id: id, before: after, after: before, itemKind: itemKind)
     }
 }
 
@@ -154,16 +160,20 @@ public struct TagsUndoItem: Equatable, Codable, Sendable {
     public var id: ItemId?
     public var before: [UndoTag]
     public var after: [UndoTag]
+    /// What the item was (a file, a folder), its link followed: another item of another kind put in its place isn't
+    /// taken for it. Nil in a history written before it was kept.
+    public var itemKind: ItemKind?
 
-    public init(path: String, id: ItemId?, before: [UndoTag], after: [UndoTag]) {
+    public init(path: String, id: ItemId?, before: [UndoTag], after: [UndoTag], itemKind: ItemKind? = nil) {
         self.path = path
         self.id = id
         self.before = before
         self.after = after
+        self.itemKind = itemKind
     }
 
     private enum CodingKeys: String, CodingKey {
-        case path, id, before, after
+        case path, id, before, after, itemKind
     }
 
     public init(from decoder: any Decoder) throws {
@@ -172,6 +182,7 @@ public struct TagsUndoItem: Equatable, Codable, Sendable {
         id = try container.decodeIfPresent(ItemId.self, forKey: .id)
         before = try container.decode([UndoTag].self, forKey: .before)
         after = try container.decode([UndoTag].self, forKey: .after)
+        itemKind = try container.decodeIfPresent(ItemKind.self, forKey: .itemKind)
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -180,11 +191,12 @@ public struct TagsUndoItem: Equatable, Codable, Sendable {
         try container.encode(id, forKey: .id)
         try container.encode(before, forKey: .before)
         try container.encode(after, forKey: .after)
+        try container.encodeIfPresent(itemKind, forKey: .itemKind)
     }
 
     /// The same change the other way: what an Undo did, for Redo to do again.
     public var reversed: TagsUndoItem {
-        TagsUndoItem(path: path, id: id, before: after, after: before)
+        TagsUndoItem(path: path, id: id, before: after, after: before, itemKind: itemKind)
     }
 }
 

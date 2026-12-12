@@ -180,6 +180,41 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.frontAlert == nil })
         }
 
+        // A link that another app acts on (its own scheme) is asked about first, Cancel the default: Open hands it to
+        // the system, Cancel doesn't. One no app opens beeps and opens nothing. An email address opens at once.
+        @Test func aLinkToAnotherAppIsAskedAboutFirst() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let (tab, viewer) = try await notesInPlace(
+                harness,
+                "# Notes\n\n[Settings](x-apple-systempreferences:com.apple.Lock), [Nowhere](nothing-opens:a) and "
+                    + "[Mail](mailto:a@example.com)\n")
+            var handed: [URL] = []
+            tab.openFile = { handed.append($0) }
+            tab.linkApp = { $0.scheme == "nothing-opens" ? nil : "System Settings" }
+
+            try click("Settings", in: viewer)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            #expect(tab.frontAlert?.titleLabel.stringValue == "Open This Link in \u{201C}System Settings\u{201D}?")
+            #expect(handed.isEmpty)
+            DialogKeys.press(KeyCode.returnKey, "\r", in: tab.window)
+            #expect(await waitUntil { tab.frontAlert == nil })
+            #expect(handed.isEmpty, "Return is Cancel")
+
+            try click("Settings", in: viewer)
+            #expect(await waitUntil { tab.frontAlert != nil })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Open" }).performClick(nil)
+            #expect(await waitUntil { handed == [URL(string: "x-apple-systempreferences:com.apple.Lock")!] })
+
+            try click("Nowhere", in: viewer)
+            try click("Mail", in: viewer)
+            #expect(tab.frontAlert == nil)
+            #expect(
+                handed == [
+                    URL(string: "x-apple-systempreferences:com.apple.Lock")!, URL(string: "mailto:a@example.com")!,
+                ])
+        }
+
         // A folder opens in the pane as a step of Back, the Viewer view left; one that isn't there says so and leaves
         // the file shown; a web page is handed to the system, and the file stays.
         @Test func aFolderOpensAMissingItemSaysSoAndAWebPageGoesToTheSystem() async throws {

@@ -17,6 +17,7 @@ import Testing
         private let lock = NSLock()
         private var paths: [String] = []
         private var held: Set<String> = []
+        private var heldOnce: Set<String> = []
         private let release = DispatchSemaphore(value: 0)
         private var reading = 0
         private var readingRaws = 0
@@ -31,6 +32,8 @@ import Testing
 
         /// The read of `path` waits until `letGo`, one held read let go each time.
         func hold(_ path: String) { lock.withLock { _ = held.insert(path) } }
+        /// The next read of `path` alone waits until `letGo`.
+        func holdOnce(_ path: String) { lock.withLock { _ = heldOnce.insert(path) } }
         func letGo() { release.signal() }
 
         func callAsFunction(_ path: String) -> PreviewFacts.Found {
@@ -43,7 +46,7 @@ import Testing
                     readingRaws += 1
                     mostRawsAtOnce = max(mostRawsAtOnce, readingRaws)
                 }
-                return held.contains(path)
+                return held.contains(path) || heldOnce.remove(path) != nil
             }
             if holds { release.wait() }
             if delay > 0 { Thread.sleep(forTimeInterval: delay) }
@@ -340,6 +343,61 @@ import Testing
         #expect(kept["a.jpg"]?.stamp == PreviewFactsDiskStore.Stamp(PreviewFactsCache.Stamp(stamped("a.jpg"))))
     }
 
+    // A link's facts, and those of a picture whose sidecar is a link, as the folder's listing gives them, aren't
+    // kept on disk nor looked up there: what it leads to may be on an encrypted disk, which the look at the link's own
+    // folder wouldn't see. One kept by an earlier version is read again. The file beside them is kept.
+    @Test func aLinksFactsArentKeptOnDiskNorLookedUp() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let store = diskStore(directory)
+        var link = stamped("link.jpg")
+        link.isSymlink = true
+        let turned = stamped("b.jpg")
+        var sidecar = stamped("b.xmp")
+        sidecar.isSymlink = true
+        let plain = stamped("a.jpg")
+        let earlier = PreviewFactsReading.Wanted(link, key: DiskPath(link.path), sidecars: [])
+        store.record(
+            folder: "/f", name: "link.jpg",
+            .init(stamp: PreviewFactsDiskStore.Stamp(earlier.stamp), found: .facts(PreviewFacts(width: 3, height: 2))))
+        store.flush()
+        let reads = Reads()
+        let reading = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: store)
+        reading.read([
+            .init(plain, key: DiskPath(plain.path), sidecars: []), earlier,
+            .init(turned, key: DiskPath(turned.path), sidecars: [sidecar]),
+        ])
+        #expect(await waitUntil { !reading.isReading })
+        #expect(Set(reads.read) == ["/f/a.jpg", "/f/link.jpg", "/f/b.jpg"], "the link read, not looked up")
+        store.flush()
+        let kept = diskStore(directory).load(folder: "/f")
+        #expect(kept["a.jpg"] != nil && kept["b.jpg"] == nil)
+    }
+
+    // A file the listing gave as no link, replaced by one since (a search's results aren't watched), is found to be
+    // one as it is read, and its facts aren't kept on disk.
+    @Test func aFileReplacedByALinkSinceItWasListedIsntKeptOnDisk() async throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let folder = directory.url.appending(path: "pictures").path
+        try FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
+        try Data("a".utf8).write(to: URL(fileURLWithPath: folder + "/a.jpg"))
+        try FileManager.default.createSymbolicLink(atPath: folder + "/b.jpg", withDestinationPath: folder + "/a.jpg")
+        let store = diskStore(directory)
+        let reads = Reads()
+        let reading = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: store)
+        let listed = wanted(["a.jpg", "b.jpg"]).map { item in
+            PreviewFactsReading.Wanted(
+                key: DiskPath(folder + "/" + item.key.name), path: folder + "/" + item.key.name, stamp: item.stamp)
+        }
+        #expect(listed.allSatisfy { !$0.isLink })
+        reading.read(listed)
+        #expect(await waitUntil { !reading.isReading })
+        store.flush()
+        let kept = diskStore(directory).load(folder: folder)
+        #expect(Set(kept.keys) == ["a.jpg"])
+    }
+
     // Files added to a reader that looks them up (the Rating filter's, in a view that reads no facts) are found on
     // disk too, told at once and not read again, also while the reader is busy with the rest; files added without it
     // are read, as a change in the folder is.
@@ -402,6 +460,28 @@ import Testing
         #expect(await waitUntil { !reading.isReading })
         #expect(Set(told.all) == Set(all) && told.all.count == 300)
         #expect(reads.most.all == 2)
+    }
+
+    // A file changed while it was being read (its sidecar written) is asked for again: the newer version's read, by the
+    // other reader, isn't put back by the older one's ending after it.
+    @Test func anOlderReadEndingLastDoesntReplaceTheNewerOne() async throws {
+        let reads = Reads()
+        let cache = PreviewFactsCache()
+        let (reading, _) = reading(reads, cache: cache, readers: 2)
+        reads.holdOnce("/f/a.arw")
+        let older = wanted(["a.arw"])
+        reading.read(older)
+        #expect(await waitUntil { reads.read == ["/f/a.arw"] })
+        var changed = stamped("a.arw")
+        changed.modifiedMs = (changed.modifiedMs ?? 0) + 1000
+        let newer = PreviewFactsReading.Wanted(
+            key: DiskPath(changed.path), path: changed.path, stamp: PreviewFactsCache.Stamp(changed))
+        reads.found = { _ in .facts(PreviewFacts(width: 4, height: 2)) }
+        reading.add([newer])
+        #expect(await waitUntil { cache.facts(of: newer.key, newer.stamp)??.aspect == 2 })
+        reads.letGo()
+        #expect(await waitUntil { !reading.isReading })
+        #expect(cache.facts(of: newer.key, newer.stamp)??.aspect == 2)
     }
 
     // A camera's RAWs are read by both readers, as any other file: macOS's RAW decoder was found to take many reads at

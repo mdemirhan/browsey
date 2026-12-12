@@ -361,6 +361,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     How the readers share the list is in [the previews' pipeline](../records/previews-pipeline.md).
     **The facts read are kept on disk between launches**: the shape, the exposure, the pages and the date taken of each file, beside the previews' cache, checked against each file's modification time and size, so a folder seen before is laid out once, at once, after a relaunch too.
     Nothing is kept for a folder on an encrypted volume other than the cache's own, as for the previews, asked each time.
+    Nor for a link, or a picture whose sidecar is one, as the listing gives it or as found when it is read (a file replaced by a link since), nor looked up for one: what it leads to may be on an encrypted disk, which the look at the link's own folder wouldn't see.
+    A disk of this Mac's that doesn't say whether it is encrypted is taken for one, here and for the previews; a share isn't.
     How they are kept is in [the previews' pipeline](../records/previews-pipeline.md).
   - **Captions: what they show, None, Name or Details, and where, Below or On Top**, named so as captions are of every item, not only pictures.
     Name below at first.
@@ -1084,6 +1086,11 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     with edits they stay, the viewer saying how it went, "was moved to the Trash" or "is no longer there", never "was deleted", which it can't know, and Save asks first, then makes a new file where it was, the one in the Trash staying there, as the viewer says in those words.
   - **Read or Edit is remembered** for the next file, and with each pane in a saved tab.
     Save is ⌘S, only in the pane that shows the file, written beside the file and put in its place so it keeps its permissions, tags and dates.
+    **Save doesn't replace a version written since the one the edits were made to, as far as the file's date tells**: just before the write, the file's date is compared with the one the viewer read, wrote, or showed changed with the bar;
+    a file written since that no watch told of (by another Mac, on a share) isn't replaced, the save says so and keeps the edits, and the bar then offers the edits or the file on disk, after which Save writes over it.
+    What the date can't tell is left: a write with the same date, a file whose date the viewer never knew, and one written in the moment between the look and the write.
+    A leave question answered Save after the file was written meanwhile, or came back, doesn't leave: the answer was about the version before, and the file stays with the bar that offers the edits or the file on disk.
+    A file that went and is put back goes only where nothing is now: another file there, or a link, even one that leads nowhere, is never replaced.
     Edited means the text differs from the file.
     **Save is written off the main thread, so a disk that stops answering (a share, a USB drive) holds the save, never the app**: through `BlockingWork`, the text as it was when Save was pressed.
     What is typed meanwhile stays an edit, measured against what was saved;
@@ -1583,7 +1590,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     A Viewer view following the other pane stops following it.
     A folder opens in the pane as a step of Back, and a package (an app, a bundle) is selected in its folder, never opened or launched.
     One that isn't there says so in an alert, and so does one the folder doesn't show, hidden or a sidecar folded into its picture.
-    A web page, an email address or any other address opens in the app the system has for it, which is a click's choice, not the viewer reading the network.
+    A web page or an email address opens in the app the system has for it, which is a click's choice, not the viewer reading the network.
+    **A link of any other kind is asked about first** ("Open This Link in “System Settings”?", the link under it, Cancel the default), as it has another app do something (`x-apple-systempreferences:`, `ssh://`, an app's own), which a file from anywhere could otherwise have it do with a click; one no app opens beeps.
     A file with edits not saved is asked about first.
 
 ## Quick Look and drawing
@@ -1709,7 +1717,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   Each change is written at once, after the ones before it, as Tags… writes: there is no Done, and Esc or a click outside closes it.
   Only taking away your own Open of a folder of yours asks first ("Turn Off Open for You?").
   Everything changed while it is open is one Undo, named "Permissions of “a.txt”" or "Permissions of 3 Items": Undo puts back each item's mode and flags as they were when it opened, and Redo the last of it;
-  an item changed since by something else is left as it is, and said.
+  an item changed since by something else is left as it is, and said, and so is another kind of item in its place (a folder where the file was).
   A link is left as it is.
   Items that aren't yours, in the Trash or on a disk that can only be read show their permissions with nothing to change, and a line that says why.
   It doesn't change the owner or the group, ask for an administrator's password, or apply the change to the items inside a folder.

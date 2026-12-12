@@ -16,6 +16,7 @@ Compress, Extract and Extract To, opening disk images, and the plan to browse ar
   - **Extract reads** zip, tar (plain or with gzip, bzip2 or xz), 7z, RAR and xar, and a single file compressed with gzip, bzip2 or xz.
     An archive holding one item gives it, one holding several a folder named after the archive.
     A name taken gets the next number, counting on from one the name ends in ("Scan 3.zip" beside a "Scan 3" gives "Scan 4"), as Archive Utility does, for what comes out and for a zip's own name.
+    A package (an app, a bundle) is numbered before its extension, as a file is ("Tool 2.app"), so it is still a package: "Tool.app 2" would be a plain folder.
     It is made out of sight and put in place whole.
   - **What comes out can't do more than the archive's own file could.**
     It gets the archive's quarantine and loses setuid bits;

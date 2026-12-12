@@ -241,10 +241,10 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         MarkdownRendering.made($0, theme: $1, fontSize: $2, file: $3, images: $4)
     }
     /// How the text is written over its file, off the main thread (`BlockingWork`): `ViewerFile.save` (the text, its
-    /// format, the path and whether a file that went is put back), or a test's, which holds it as a disk that stopped
-    /// answering would, or fails.
-    var writeFile: @Sendable (String, TextFormat, String, Bool) throws -> ViewerFile.Written = {
-        try ViewerFile.save($0, as: $1, to: $2, puttingBack: $3)
+    /// format, the path, whether a file that went is put back, and the date of the version the edits were made to),
+    /// or a test's, which holds it as a disk that stopped answering would, or fails.
+    var writeFile: @Sendable (String, TextFormat, String, Bool, Date?) throws -> ViewerFile.Written = {
+        try ViewerFile.save($0, as: $1, to: $2, puttingBack: $3, expected: $4)
     }
     /// How long a save runs before the bar says "Saving…": a save that ends sooner changes nothing on screen but the
     /// edits it saved.
@@ -2311,13 +2311,15 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         let write = writeFile
         // Put back where it was only once it was known to have gone, and asked for (`save`, `confirmLeave`).
         let puttingBack = puttingBack && gone != nil
+        // The version the edits were made to: another written since, unseen (on a share), isn't replaced.
+        let expected = knownModified
         savesBegun += 1
         let number = savesBegun
         // A look at the disk begun before isn't taken: the save's own write would answer it. One is taken after.
         diskChecks += 1
         let task = Task { [weak self] () -> SaveEnd in
             let outcome = await BlockingWork.run { () -> Result<ViewerFile.Written, any Error> in
-                Result { try write(text, format, path, puttingBack) }
+                Result { try write(text, format, path, puttingBack, expected) }
             }
             guard let self else {
                 if case .success = outcome { return .written }
@@ -2429,13 +2431,20 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         while true {
             if saving != nil, await savesEnded() == .failed { return false }
             guard isDirty, let window = view.window else { return true }
-            // What the question says: a file that went is put back only where it said so.
+            // What the question says: a file that went is put back only where it said so, and the version on disk
+            // when it was asked is the one Save may replace.
             let wasGone = gone != nil
+            let versionAsked = knownModified
             guard let answer = await askToLeave(in: window) else { return false }
             switch answer {
             case .save:
                 // Gone while the question was open: asked again, saying so, before it is put back.
                 if gone != nil, !wasGone { continue }
+                // There again, or written by another app meanwhile: the answer was about another version than the one
+                // on disk now. The file stays, with the bar that offers the edits or the file on disk.
+                let cameBack = wasGone && gone == nil
+                let rewritten = !wasGone && knownModified != versionAsked
+                if cameBack || rewritten { return false }
                 guard await saveAndWait(puttingBack: wasGone) else { return false }
             case .discard:
                 discardEdits()
@@ -3035,7 +3044,13 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
                 return
             }
             if wasGone {
+                // There again: what it is, and its date, which a save of the edits over it then expects.
                 self.identity = ViewerFileIdentity(path: path)
+                modified =
+                    (try? DiskPath(path).url(isDirectory: false).resourceValues(forKeys: [
+                        .contentModificationDateKey
+                    ]))?
+                    .contentModificationDate
                 return
             }
             if identity == nil { self.identity = ViewerFileIdentity(path: path) }
@@ -3061,7 +3076,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             file?.identity = check.identity
             refreshChrome()
             if isDirty {
-                knownModified = nil
+                // The one there now is the version Save replaces, once the person saw it there.
+                knownModified = check.modified
                 conflictBar.show(.changed)
                 view.needsLayout = true
             } else {

@@ -135,6 +135,26 @@ final class PreviewFactsReading {
         var stamp: PreviewFactsCache.Stamp
         /// Its sidecars' paths, read with it for its rating and turn.
         var sidecars: [String] = []
+        /// A link, or a picture with a sidecar that is one, read through to the file it leads to: its facts aren't
+        /// kept on disk nor looked up there, as that file may be on an encrypted disk other than the one the link is
+        /// on, which the folder's look at its own disk wouldn't see.
+        var isLink = false
+
+        init(key: DiskPath, path: String, stamp: PreviewFactsCache.Stamp, sidecars: [String] = [], isLink: Bool = false)
+        {
+            self.key = key
+            self.path = path
+            self.stamp = stamp
+            self.sidecars = sidecars
+            self.isLink = isLink
+        }
+
+        /// The file `entry` of a folder's listing, with its sidecars, as every view asks for it.
+        init(_ entry: DirectoryEntry, key: DiskPath, sidecars: [DirectoryEntry]) {
+            self.init(
+                key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry, sidecars: sidecars),
+                sidecars: sidecars.map(\.path), isLink: entry.isSymlink || sidecars.contains(where: \.isSymlink))
+        }
 
         /// The file as the folder read gave it: one asked for again with another stamp (changed in place, or still
         /// being copied in when it was first read) is read again.
@@ -196,6 +216,14 @@ final class PreviewFactsReading {
             var busy: [Int: (since: ContinuousClock.Instant, key: DiskPath)] = [:]
             /// What was read and not yet told, of this list.
             var read: [(Wanted, PreviewFacts.Found)] = []
+            /// The newest version asked for of each file of this list: a read of an older one, which another reader
+            /// may end after the newer one's (a sidecar changed meanwhile), isn't told.
+            var latest: [DiskPath: PreviewFactsCache.Stamp] = [:]
+
+            /// Notes `wanted` as the newest versions asked for.
+            mutating func asked(_ wanted: [Wanted]) {
+                for item in wanted { latest[item.key] = item.stamp }
+            }
 
             /// Whether files are to be looked up on disk, or are being: none is read until they are.
             var looksUp: Bool { lookingUp || !toLookUp.isEmpty }
@@ -303,7 +331,8 @@ final class PreviewFactsReading {
         /// What a reader found of a file of `generation`, kept until it is told.
         func found(_ wanted: Wanted, _ found: PreviewFacts.Found, _ generation: Int) {
             state.withLock { state in
-                guard state.generation == generation else { return }
+                guard state.generation == generation, state.latest[wanted.key].map({ $0 == wanted.stamp }) ?? true
+                else { return }
                 state.read.append((wanted, found))
             }
         }
@@ -408,6 +437,8 @@ final class PreviewFactsReading {
             state.generation += 1
             state.list = Queue.Lane(items: wanted)
             state.first = Queue.Lane()
+            state.latest = [:]
+            state.asked(wanted)
             state.taken = []
             state.toLookUp = lookUp ? wanted : []
             state.lookingUp = false
@@ -422,6 +453,7 @@ final class PreviewFactsReading {
     func readFirst(_ wanted: [Wanted]) {
         queue.state.withLock { state in
             state.first = Queue.Lane(items: wanted)
+            state.asked(wanted)
         }
         start()
     }
@@ -440,6 +472,7 @@ final class PreviewFactsReading {
             state.list.items.append(contentsOf: wanted)
             state.first = state.first.left
             state.first.items.append(contentsOf: wanted)
+            state.asked(wanted)
         }
         start()
     }
@@ -461,6 +494,7 @@ final class PreviewFactsReading {
             state.generation += 1
             state.list = Queue.Lane()
             state.first = Queue.Lane()
+            state.latest = [:]
             state.taken = []
             state.toLookUp = []
             state.lookingUp = false
@@ -519,7 +553,7 @@ final class PreviewFactsReading {
                 // waits behind the pictures'. The rest of the folder at a low one.
                 await BlockingWork.run(qos: queue.firstWait() ? .userInitiated : .utility) {
                     Self.readBatch(
-                        queue: queue, generation: generation, reader: number, read: read)
+                        queue: queue, generation: generation, reader: number, checksLinks: disk != nil, read: read)
                 }
                 guard let self else { return }
                 guard queue.generation == generation else { return self.start() }
@@ -563,7 +597,8 @@ final class PreviewFactsReading {
         _ list: [Wanted], in disk: PreviewFactsDiskStore, queue: Queue, generation: Int
     ) -> [(Wanted, PreviewFacts.Found)] {
         var byFolder: [String: [Wanted]] = [:]
-        for wanted in list { byFolder[NodePath.dirname(wanted.path), default: []].append(wanted) }
+        // A link's facts aren't looked up: kept by an earlier version, they may be of a file on an encrypted disk.
+        for wanted in list where !wanted.isLink { byFolder[NodePath.dirname(wanted.path), default: []].append(wanted) }
         var found: [(Wanted, PreviewFacts.Found)] = []
         for (folder, files) in byFolder {
             guard queue.generation == generation else { return [] }
@@ -582,8 +617,10 @@ final class PreviewFactsReading {
 
     /// Reads files of the list until a tenth of a second has gone, the files to read first are read, or there are no
     /// more: on a thread of its own, which a disk that stops answering holds alone.
+    /// `checksLinks`: each file and its sidecars are looked at as they are read, for a link the folder's listing
+    /// didn't show (a file replaced by one since), whose facts aren't kept on disk.
     private nonisolated static func readBatch(
-        queue: Queue, generation: Int, reader: Int, read: (String, [String]) -> PreviewFacts.Found
+        queue: Queue, generation: Int, reader: Int, checksLinks: Bool, read: (String, [String]) -> PreviewFacts.Found
     ) {
         let began = ContinuousClock.now
         // When the first file to read first was taken.
@@ -591,13 +628,23 @@ final class PreviewFactsReading {
         while let next = queue.take(generation) {
             if next.first, firstSince == nil { firstSince = .now }
             queue.setBusy(reader, (.now, next.wanted.key))
-            let found = read(next.wanted.path, next.wanted.sidecars)
+            var wanted = next.wanted
+            let found = read(wanted.path, wanted.sidecars)
+            if checksLinks, !wanted.isLink, ([wanted.path] + wanted.sidecars).contains(where: isLink) {
+                wanted.isLink = true
+            }
             queue.setBusy(reader, nil)
-            queue.found(next.wanted, found, generation)
+            queue.found(wanted, found, generation)
             // The files in view are told of at once, or a frame's worth at a time while they are many.
             if let firstSince, queue.firstAreTaken() || ContinuousClock.now - firstSince > firstBatchTime { break }
             if ContinuousClock.now - began > batchTime { break }
         }
+    }
+
+    /// Whether the item at `path` itself is a link.
+    private nonisolated static func isLink(_ path: String) -> Bool {
+        var info = stat()
+        return lstat(path, &info) == 0 && info.st_mode & S_IFMT == S_IFLNK
     }
 
     /// Keeps what was found, in memory and, read from the files (`record`), on disk too, and tells the pane.
@@ -607,7 +654,8 @@ final class PreviewFactsReading {
             cache.keep(found, of: item.key, stamp: item.stamp)
             // A file with no time and no size (one the search's walk couldn't read) would match its record whatever
             // became of it: it isn't kept on disk, nor put in the place of its folder's record.
-            if record, let disk, item.stamp.modifiedMs != nil || item.stamp.sizeBytes != nil {
+            // Nor a link's: what it leads to may be on an encrypted disk (`Wanted.isLink`).
+            if record, let disk, !item.isLink, item.stamp.modifiedMs != nil || item.stamp.sizeBytes != nil {
                 disk.record(
                     folder: NodePath.dirname(item.path), name: NodePath.basename(item.path),
                     .init(stamp: PreviewFactsDiskStore.Stamp(item.stamp), found: found))

@@ -255,10 +255,20 @@ public final class FileWriteJournal: WriteJournal, @unchecked Sendable {
         }
     }
 
-    /// `F_FULLFSYNC`, which asks the drive to write out its own cache (`fsync` alone leaves it there); `fsync`
-    /// where the disk doesn't take that. Whether it succeeded.
-    private static func flushToDrive(_ descriptor: Int32) -> Bool {
-        fcntl(descriptor, F_FULLFSYNC) == 0 || fsync(descriptor) == 0
+    /// `F_FULLFSYNC`, which asks the drive to write out its own cache (`fsync` alone leaves it there); `fsync` only
+    /// where the disk has no such call, as `flushToDisk` does. A full sync that failed otherwise (a drive that failed
+    /// to write out its cache) isn't made good by the lesser one, and the journal is written out by one or the other,
+    /// or not at all. Whether it succeeded; `errno` says why not.
+    static func flushToDrive(_ descriptor: Int32, calls: FlushCalls = FlushCalls()) -> Bool {
+        let fullSync = calls.fullSync(descriptor)
+        if fullSync == 0 { return true }
+        guard FlushCalls.noFullSync.contains(fullSync) else {
+            errno = fullSync
+            return false
+        }
+        let plain = calls.fsync(descriptor)
+        errno = plain
+        return plain == 0
     }
 }
 

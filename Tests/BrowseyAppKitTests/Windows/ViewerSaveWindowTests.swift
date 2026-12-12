@@ -35,7 +35,9 @@ private final class HeldWrites: @unchecked Sendable {
     /// Whether a write ran on the main thread.
     var onMainThread: Bool { lock.withLock { _onMainThread } }
 
-    func write(_ text: String, _ format: TextFormat, _ path: String, _ puttingBack: Bool) throws -> ViewerFile.Written {
+    func write(
+        _ text: String, _ format: TextFormat, _ path: String, _ puttingBack: Bool, _ expected: Date? = nil
+    ) throws -> ViewerFile.Written {
         let gate = DispatchSemaphore(value: 0)
         let waits = lock.withLock {
             _texts.append(text)
@@ -44,14 +46,14 @@ private final class HeldWrites: @unchecked Sendable {
             return !open
         }
         if writesFirst, failure == nil {
-            let written = try ViewerFile.save(text, as: format, to: path, puttingBack: puttingBack)
+            let written = try ViewerFile.save(text, as: format, to: path, puttingBack: puttingBack, expected: expected)
             lock.withLock { _written += 1 }
             if waits { gate.wait() }
             return written
         }
         if waits { gate.wait() }
         if let failure { throw failure }
-        return try ViewerFile.save(text, as: format, to: path, puttingBack: puttingBack)
+        return try ViewerFile.save(text, as: format, to: path, puttingBack: puttingBack, expected: expected)
     }
 
     /// Lets the oldest write still held go on.
@@ -105,7 +107,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewFile)
             let viewer = try #require(pane.viewer)
             #expect(await waitUntil { viewer.isText })
-            viewer.writeFile = { try held.write($0, $1, $2, $3) }
+            viewer.writeFile = { try held.write($0, $1, $2, $3, $4) }
             viewer.slowSaveDelay = .milliseconds(50)
             viewer.setEditing(true)
             return (tab, pane, viewer)
@@ -274,7 +276,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewFile)
             let again = try #require(pane.viewer)
             #expect(await waitUntil { again.isText && again.path == a })
-            again.writeFile = { try held.write($0, $1, $2, $3) }
+            again.writeFile = { try held.write($0, $1, $2, $3, $4) }
             again.setEditing(true)
             type("2", in: again)
             again.save()
@@ -530,7 +532,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.otherPane?.viewer?.path.map { samePath($0, b) } == true })
             let other = try #require(tab.otherPane?.viewer)
             #expect(await waitUntil { other.isText })
-            other.writeFile = { try held.write($0, $1, $2, $3) }
+            other.writeFile = { try held.write($0, $1, $2, $3, $4) }
 
             type("1", in: viewer)
             viewer.save()
@@ -563,7 +565,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.otherPane?.viewer?.path.map { samePath($0, b) } == true })
             let other = try #require(tab.otherPane?.viewer)
             #expect(await waitUntil { other.isText })
-            other.writeFile = { try held.write($0, $1, $2, $3) }
+            other.writeFile = { try held.write($0, $1, $2, $3, $4) }
             other.setEditing(true)
             other.textView.insertText("2", replacementRange: NSRange(location: 0, length: 0))
             other.save()
@@ -609,6 +611,28 @@ extension ExplorerWindowlessTests {
             #expect(await ended(closing) == true)
             #expect(try String(contentsOfFile: a, encoding: .utf8) == "1let a = 1\n")
             #expect(pane.viewer == nil)
+        }
+        // A file another app writes while the leave question is open isn't written over by that question's Save: the
+        // version on disk isn't the one it asked about, so the file stays, with the bar that offers the edits or the
+        // file on disk.
+        @Test func aFileWrittenWhileTheQuestionIsOpenStaysWithTheBar() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let held = HeldWrites()
+            held.releaseAll()
+            defer { Task { await harness.close() } }
+            let (tab, pane, viewer) = try await editing(harness, through: held)
+            let a = real(harness, "a.swift")
+            type("1", in: viewer)
+            let closing = Task { await tab.closeViewer(in: pane) }
+            let question = "Save changes to \u{201C}a.swift\u{201D}?"
+            #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == question })
+            try "theirs\n".write(toFile: a, atomically: true, encoding: .utf8)
+            #expect(await waitUntil { viewer.conflictShown == .changed })
+            try #require(tab.frontAlert?.buttons.first { $0.title == "Save" }).performClick(nil)
+            #expect(await ended(closing) == false)
+            #expect(held.started == 0)
+            #expect(try String(contentsOfFile: a, encoding: .utf8) == "theirs\n")
+            #expect(pane.viewer === viewer && viewer.isDirty && viewer.conflictShown == .changed)
         }
         // While one pane's Viewer view waits for its save before leaving its file, the other pane's asks about its own
         // edits as its selection moves, not held up by this one.

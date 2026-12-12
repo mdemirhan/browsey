@@ -25,6 +25,7 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
   Files moved one by one, and those of a folder merged into one that is there, are written out together at the end of the paste, however it ends;
   a folder is written out once, whole, when it is in place, and a file put in place of another on its own.
   A disk that can't be told to flush (some network disks) is left to itself, and a copy that fails to be written out keeps its original and says so.
+  A file that can't be opened to be flushed (one its owner may not read) is written out with the whole of its disk, and one that isn't there, or any other failure to open it, is a failure to write it out: never its folder's flush in its place, which would leave the file's own data unwritten.
   While this runs the progress card says "Finishing…" and the Activity list "Finishing", as Stop no longer stops it and a slow stick can take long;
   the paste says so once, before the first flush, and only when it has such originals to remove.
   How each is written out, and what it costs: [records/write-engine.md](../records/write-engine.md).
@@ -398,7 +399,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   A color chosen from the row is one Undo, and so is everything chosen while Tags… is open, however it was opened (the File menu, the right-click menu, the palette or the Info panel's Tags row), as for the permissions popover;
   it is named "Tags of “a.txt”" or "Tags of 3 Items", and the Undo History says what went on and came off ("a.txt: +Red, −Work").
   Undo puts back each item's tags as they were, in their order and with their colors, where the item still has the ones it was left with;
-  one whose tags were changed since, in Finder say, is left as it is, and said.
+  one whose tags were changed since, in Finder say, is left as it is, and said, and so is another kind of item in its place (a folder where the file was).
   A change of tags is a file operation, so it waits its turn as every other does, as a write outside the write slot would put the Undo history out of the order things happened: while another runs, the colors and Tags… are left out of the menus, File ▸ Tags… is off, and Tags… asked for from the Info panel says an operation is running, as Permissions does.
 - **The File menu has the row of tag colors**, before Tags…, as Finder's has.
   Its checks are read as the menu opens, for up to 1,000 items as the right-click menu's are.

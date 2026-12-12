@@ -418,6 +418,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Opens an activated file or app, or a web or email link clicked in Markdown's Preview, in what macOS chooses;
     /// tests give their own.
     var openFile: @MainActor (URL) -> Void = { NSWorkspace.shared.open($0) }
+    /// The name of the app that opens a link of a Preview that isn't a web page or an email address, nil for none;
+    /// tests give their own.
+    var linkApp: @MainActor (URL) -> String? = { ViewerCardFacts.appName(toOpen: $0) }
     /// The event being handled, which says whether a key is held down; tests give their own.
     var currentEvent: @MainActor () -> NSEvent? = { NSApp.currentEvent }
     /// The seven colors' names as macOS gives them (the Mac's language, a color renamed in Finder), which name the tag

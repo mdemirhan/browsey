@@ -598,7 +598,12 @@ public enum UndoPlan {
         case .unreadable(let refusal): return refusal
         case .missing: return Refusal(reason: missingReason(fileSystem, item.path), missing: true)
         case .found(let stats):
-            if stats.isSymbolicLink || !isExpectedItem(stats, item.id, kindOfStats(stats), relaxed: !exactItems) {
+            // Another kind of item than the one changed isn't it, even with its id (a number used again). A history
+            // written before the kind was kept takes the item there for it, as it did then.
+            let kind = item.itemKind ?? kindOfStats(stats)
+            if stats.isSymbolicLink || kindOfStats(stats) != kind
+                || !isExpectedItem(stats, item.id, kind, relaxed: !exactItems)
+            {
                 return Refusal(reason: replacedReason(item.path, item.id, stats), missing: false)
             }
         }
@@ -632,7 +637,10 @@ public enum UndoPlan {
         case .unreadable(let refusal): return refusal
         case .missing: return Refusal(reason: missingReason(fileSystem, item.path), missing: true)
         case .found(let stats):
-            if !isExpectedItem(stats, item.id, kindOfStats(stats), relaxed: !exactItems) {
+            // Another kind of item than the one changed isn't it, even with its id (a number used again). A history
+            // written before the kind was kept takes the item there for it, as it did then.
+            let kind = item.itemKind ?? kindOfStats(stats)
+            if kindOfStats(stats) != kind || !isExpectedItem(stats, item.id, kind, relaxed: !exactItems) {
                 return Refusal(reason: replacedReason(item.path, item.id, stats), missing: false)
             }
         }
@@ -888,12 +896,16 @@ extension UndoPlan {
                     case .permissions(let items):
                         return .permissions(
                             items: items.map {
-                                PermissionsUndoItem(path: $0.path, id: map($0.id), before: $0.before, after: $0.after)
+                                PermissionsUndoItem(
+                                    path: $0.path, id: map($0.id), before: $0.before, after: $0.after,
+                                    itemKind: $0.itemKind)
                             })
                     case .tags(let items):
                         return .tags(
                             items: items.map {
-                                TagsUndoItem(path: $0.path, id: map($0.id), before: $0.before, after: $0.after)
+                                TagsUndoItem(
+                                    path: $0.path, id: map($0.id), before: $0.before, after: $0.after,
+                                    itemKind: $0.itemKind)
                             })
                     case .merged(var merged):
                         if var removed = merged.removed {

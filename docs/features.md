@@ -323,7 +323,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   Backspace takes back a level of those spaces, or the list marker just before the caret.
   `⌥Return` and `⌥Tab` type a plain line break and tab.
   Files are read as UTF-8, UTF-16 or UTF-32 by their byte-order mark, and older Western files as Windows Latin 1, saved back the same way.
-- **Rendered Markdown**: links go to headings, local files (selected in the Viewer) and folders; web links open in your browser.
+- **Rendered Markdown**: links go to headings, local files (selected in the Viewer) and folders; web links open in your browser and email links in your mail app; a link that opens any other app asks first.
   Scroll with arrows, Space, or page keys;
   press Return to jump into Edit mode at your reading line, and `Esc` to go back to reading at the same spot.
   The Source or Preview choice belongs to the pane: the next Markdown file opens the same way, kept with the pane in a saved tab.

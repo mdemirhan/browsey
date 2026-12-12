@@ -2592,7 +2592,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             guard ratingsWaiting[key] != stamp else { continue }
             ratingsWaiting[key] = stamp
             ratingsAskedCount += 1
-            wanted.append(.init(key: key, path: entry.path, stamp: stamp, sidecars: sidecars.map(\.path)))
+            wanted.append(.init(entry, key: key, sidecars: sidecars))
         }
         // Those kept on disk from a read before come from there at once, the rest are read.
         if !wanted.isEmpty { ratingsReading.add(wanted, lookingUp: true) }
@@ -3880,10 +3880,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     private func askDateTaken(_ key: DiskPath, _ entry: DirectoryEntry) {
         guard datesTakenWanted[key] == nil else { return }
-        let sidecars = sidecarFiles(for: key)
-        datesTakenWanted[key] = .init(
-            key: key, path: entry.path, stamp: PreviewFactsCache.Stamp(entry, sidecars: sidecars),
-            sidecars: sidecars.map(\.path))
+        datesTakenWanted[key] = .init(entry, key: key, sidecars: sidecarFiles(for: key))
         datesTakenOrder.append(key)
         guard !datesTakenFlushQueued else { return }
         datesTakenFlushQueued = true

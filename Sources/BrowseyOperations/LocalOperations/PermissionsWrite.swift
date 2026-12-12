@@ -51,8 +51,14 @@ public final class PermissionsVisit {
         for item in changed {
             let key = NameKeys.Exact(item.path)
             if let index = places[key] {
-                items[index].after = item.after
-                items[index].id = item.id
+                // Another kind of item in its place since (a folder where the file was) is another item: its change
+                // starts from its own setting, and the one that went isn't Undo's to put back on it.
+                if let was = items[index].itemKind, let now = item.itemKind, was != now {
+                    items[index] = item
+                } else {
+                    items[index].after = item.after
+                    items[index].id = item.id
+                }
             } else {
                 places[key] = items.count
                 items.append(item)
@@ -78,14 +84,14 @@ public enum PermissionsWrite {
     /// The item at `path` as it is now: its setting, its flags as they are and its id; nil for a link, which isn't
     /// changed. Throws when it can't be read.
     static func read(_ fileSystem: some WriteServiceFileSystem, _ path: String) throws -> (
-        setting: PermissionsSetting, flags: UInt32, id: ItemId?
+        setting: PermissionsSetting, flags: UInt32, id: ItemId?, kind: ItemKind
     )? {
         let stats = try fileSystem.lstat(path)
         if stats.isSymbolicLink { return nil }
         let flags = try fileSystem.getFlags(path)
         let setting = PermissionsSetting(
             mode: Int(stats.mode & 0o7777), locked: flags & lockedFlag != 0, hidden: flags & hiddenFlag != 0)
-        return (setting, flags, itemIdOf(stats))
+        return (setting, flags, itemIdOf(stats), kindOfStats(stats))
     }
 
     /// Gives the item at `path` the setting `target`, from `current` (with its `flags`). A locked item refuses a
@@ -154,7 +160,8 @@ public enum PermissionsWrite {
                 // Written without a refusal, and nothing changed: said, where it would otherwise pass as done with
                 // the box going back by itself.
                 if after == now.setting { throw NotKeptError() }
-                run.items.append(PermissionsUndoItem(path: path, id: now.id, before: now.setting, after: after))
+                run.items.append(
+                    PermissionsUndoItem(path: path, id: now.id, before: now.setting, after: after, itemKind: now.kind))
             } catch {
                 run.failures.append(PermissionsFailure(path: path, message: describe(error, path)))
             }

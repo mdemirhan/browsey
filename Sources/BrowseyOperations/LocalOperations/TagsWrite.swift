@@ -51,8 +51,14 @@ public final class TagsVisit {
         for item in changed {
             let key = NameKeys.Exact(item.path)
             if let index = places[key] {
-                items[index].after = item.after
-                items[index].id = item.id
+                // Another kind of item in its place since (a folder where the file was) is another item: its change
+                // starts from its own setting, and the one that went isn't Undo's to put back on it.
+                if let was = items[index].itemKind, let now = item.itemKind, was != now {
+                    items[index] = item
+                } else {
+                    items[index].after = item.after
+                    items[index].id = item.id
+                }
             } else {
                 places[key] = items.count
                 items.append(item)
@@ -79,11 +85,6 @@ public enum TagsWrite {
         tags.map { FinderTag(name: $0.name, color: FinderTagColor(rawValue: $0.color)) }
     }
 
-    /// The id of the item whose tags are at `path`: a link is followed, as its tags are.
-    static func itemId(_ fileSystem: some IdentityFileSystem, _ path: String) -> ItemId? {
-        readItemId({ try fileSystem.stat($0) }, path)
-    }
-
     /// `change` made to the items at `paths`. Reads and writes the disk: call it off the main actor.
     public static func change(_ change: TagsChange, paths: [String], fileSystem: some IdentityFileSystem)
         -> TagsWriteRun
@@ -100,11 +101,13 @@ public enum TagsWrite {
         var seen = Set<ItemId>()
         var items: [TagsUndoItem] = []
         for changed in written.changed {
-            let id = itemId(fileSystem, changed.path)
+            // Its id and its kind from one look, its link followed, as its tags are.
+            let (id, kind) = readItemRef({ try fileSystem.stat($0) }, changed.path)
             if let id, !seen.insert(id).inserted { continue }
             items.append(
                 TagsUndoItem(
-                    path: changed.path, id: id, before: undoTags(changed.before), after: undoTags(changed.after)))
+                    path: changed.path, id: id, before: undoTags(changed.before), after: undoTags(changed.after),
+                    itemKind: kind))
         }
         return TagsWriteRun(items: items, failures: written.failures)
     }

@@ -99,6 +99,89 @@ struct FlushToDiskTests {
         }
     }
 
+    // A file that can't be opened (one its owner may not read) is written out with the whole of its disk, never taken
+    // for written out by its folder's flush alone: a move to another disk then deletes its original.
+    @Test func aFileThatCantBeOpenedIsWrittenOutWithItsWholeDisk() throws {
+        try withTemporaryDirectory(prefix: "flush") { root in
+            let file = root.path + "/locked.txt"
+            try Disk.write(file, "a")
+            #expect(chmod(file, 0) == 0)
+            defer { chmod(file, 0o644) }
+            let (calls, asked) = Self.calls(volumeAnswering: 0)
+            let named = Locked<[String]>([])
+            var noting = calls
+            noting.syncVolume = { path in
+                named.mutate { $0.append(path) }
+                return calls.syncVolume(path)
+            }
+
+            try NativeWriteFileSystem(flushCalls: noting).flushToDisk(file, wholeDisk: false)
+
+            #expect(asked.value == ["disk"])
+            // The disk is named by the folder: the system refuses the file it may not read for that too.
+            #expect(named.value == [root.path])
+            // And so it works with the disk's own calls.
+            try NativeWriteFileSystem().flushToDisk(file, wholeDisk: false)
+        }
+    }
+
+    // A socket can't be opened: its folder is flushed, as a link's is, never an error.
+    @Test func aSocketIsFlushedByItsFolder() throws {
+        try withTemporaryDirectory(prefix: "flush") { root in
+            let path = root.path + "/s"
+            let descriptor = socket(AF_UNIX, SOCK_STREAM, 0)
+            #expect(descriptor >= 0)
+            defer { close(descriptor) }
+            var address = sockaddr_un()
+            address.sun_family = sa_family_t(AF_UNIX)
+            withUnsafeMutableBytes(of: &address.sun_path) { bytes in
+                for (index, byte) in path.utf8.prefix(bytes.count - 1).enumerated() { bytes[index] = byte }
+            }
+            let bound = withUnsafePointer(to: &address) {
+                $0.withMemoryRebound(to: sockaddr.self, capacity: 1) {
+                    bind(descriptor, $0, socklen_t(MemoryLayout<sockaddr_un>.size))
+                }
+            }
+            try #require(bound == 0, "bind \(errno)")
+            let (calls, asked) = Self.calls(volumeAnswering: EIO)
+
+            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(path, wholeDisk: false)
+
+            #expect(asked.value == ["folder"])
+        }
+    }
+
+    // On a disk with no call for the whole of it, such a file has every disk asked, then its folder flushed.
+    @Test func aFileThatCantBeOpenedOnADiskWithNoCallForTheWholeOfIt() throws {
+        try withTemporaryDirectory(prefix: "flush") { root in
+            let file = root.path + "/locked.txt"
+            try Disk.write(file, "a")
+            #expect(chmod(file, 0) == 0)
+            defer { chmod(file, 0o644) }
+            let (calls, asked) = Self.calls(volumeAnswering: ENOTSUP)
+
+            try NativeWriteFileSystem(flushCalls: calls).flushToDisk(file, wholeDisk: false)
+
+            #expect(asked.value == ["disk", "every disk", "folder"])
+        }
+    }
+
+    // An item that isn't there to be opened is an error, not its folder's flush: the copy may not be on the disk.
+    @Test func anItemNotThereIsAnError() throws {
+        try withTemporaryDirectory(prefix: "flush") { root in
+            let (calls, asked) = Self.calls(volumeAnswering: 0)
+            let missing = root.path + "/gone.txt"
+
+            let error = #expect(throws: NativeError.self) {
+                try NativeWriteFileSystem(flushCalls: calls).flushToDisk(missing, wholeDisk: false)
+            }
+
+            #expect(error?.code == .errno(ENOENT))
+            #expect(error?.path == missing)
+            #expect(asked.value.isEmpty)
+        }
+    }
+
     // A file whose full sync failed has not been written out, even when the plain sync then works: that one hands the
     // drive what waits and no more, and a drive that failed to write out its cache answers so.
     @Test(arguments: [EIO, ENXIO, EROFS, EPERM])

@@ -60,8 +60,31 @@ extension MainWindowController {
 
     // MARK: Links in Markdown's Preview
 
+    /// The schemes of the links that open at once: a web page and an email address, which open a page or a message to
+    /// write. Any other is another app's to act on (`x-apple-systempreferences:`, `ssh://`, an app's own), which a file
+    /// from anywhere could have it do with a click.
+    static let linksOpenedAtOnce: Set<String> = ["http", "https", "mailto"]
+
+    /// Opens `url`, of a link in a Preview: a web page or an email address at once, a link to another app once the
+    /// person said to, Cancel the default. One no app opens beeps.
+    func openOtherLink(_ url: URL) {
+        if let scheme = url.scheme?.lowercased(), Self.linksOpenedAtOnce.contains(scheme) { return openFile(url) }
+        guard let app = linkApp(url), let window = InWindowAlerts.host(window) else { return NSSound.beep() }
+        let address = url.absoluteString
+        let shown = address.count > 200 ? String(address.prefix(200)) + "\u{2026}" : address
+        Task { [weak self] in
+            let answer = await InWindowAlerts.ask(
+                title: "Open This Link in \u{201C}\(app)\u{201D}?", message: shown,
+                buttons: AlertButtons.confirmation("Open", destructive: false, cancelIsDefault: true), escape: .cancel,
+                in: window)
+            guard answer == .confirm, let self else { return }
+            self.openFile(url)
+        }
+    }
+
     /// A link clicked in the Preview of `viewer`, the viewer of `pane`. A web page or an email address opens in the
-    /// app the system has for it. A file is selected and shown at the heading the link names, its own folder opened
+    /// app the system has for it; a link of another kind, which another app acts on, is asked about first
+    /// (`openOtherLink`). A file is selected and shown at the heading the link names, its own folder opened
     /// first if it is in another, a step of Back; a Viewer view following the other pane stops following it. A folder
     /// opens in the pane as a step of Back, and a package is selected in its folder, never opened. One that isn't there
     /// says so, as does one the folder doesn't show. A file with edits not saved is asked about first.
@@ -70,7 +93,7 @@ extension MainWindowController {
         case .heading:
             return
         case .other(let url):
-            openFile(url)
+            openOtherLink(url)
         case .disk(let path, let heading):
             // The file the link was clicked in: another one shown meanwhile, or the viewer put away, doesn't follow it.
             let showing = viewer.showingNumber
