@@ -638,4 +638,107 @@ struct FolderWatchesTests {
             harness.watches.stopAll()
         }
     }
+
+    @Test func pauseEvictsCachedListingsWhenLastActiveWatchStopsOrChangeWasPending() {
+        let scheduler = ManualScheduler()
+        var listeners: [Int: @MainActor (String?) -> Void] = [:]
+        var nextStreamID = 0
+        var forgotten: [(path: String, changed: [String]?)] = []
+        let watches = FolderWatches(
+            FolderWatches.Dependencies(
+                watchFolder: { _, onChange, _, onStart in
+                    nextStreamID += 1
+                    let streamID = nextStreamID
+                    listeners[streamID] = onChange
+                    onStart()
+                    return {
+                        MainActor.assumeIsolated { _ = listeners.removeValue(forKey: streamID) }
+                    }
+                },
+                readModifiedTime: { _ in nil },
+                onFolderChanged: { _, _ in },
+                forgetCachedListings: { path, changed in forgotten.append((path, changed)) },
+                scheduler: scheduler))
+
+        watches.watch(windowID: 1, path: "/a")
+        watches.watch(windowID: 2, path: "/a")
+        forgotten.removeAll()
+
+        // Pausing window 1 while window 2 still actively watches `/a` (and no pending timer) keeps cache warm.
+        watches.pause(windowID: 1)
+        #expect(watches.watchedPaths == [2: "/a"])
+        #expect(forgotten.isEmpty)
+
+        // Pausing the last active watch on `/a` evicts `/a`'s cached listings immediately.
+        watches.pause(windowID: 2)
+        #expect(watches.watchedPaths.isEmpty)
+        #expect(forgotten.count == 1 && forgotten[0].path == "/a" && forgotten[0].changed == nil)
+
+        // Pausing an already-paused window is a no-op and does not evict again.
+        forgotten.removeAll()
+        watches.pause(windowID: 2)
+        #expect(forgotten.isEmpty)
+
+        // When a debounced change was pending at the instant of pause, evict even if another watch still runs.
+        watches.watch(windowID: 1, path: "/a")
+        let window1StreamID = nextStreamID
+        watches.watch(windowID: 2, path: "/a")
+        listeners[window1StreamID]?("edited.txt")
+        forgotten.removeAll()
+        watches.pause(windowID: 1)
+        #expect(forgotten.count == 1 && forgotten[0].path == "/a" && forgotten[0].changed == nil)
+        watches.stopAll()
+    }
+
+    @Test func pauseEvictsCacheAndArmsReconcileWhenPeerWatchIsStillStarting() {
+        @MainActor final class State {
+            var holdsStarts = false
+            var pendingStarts: [Int: @MainActor () -> Void] = [:]
+            var nextStreamID = 0
+            var changes: [(windowID: Int, change: FolderChange)] = []
+            var forgotten: [(path: String, changed: [String]?)] = []
+        }
+        let state = State()
+        let scheduler = ManualScheduler()
+        let watches = FolderWatches(
+            FolderWatches.Dependencies(
+                watchFolder: { _, _, _, onStart in
+                    state.nextStreamID += 1
+                    let streamID = state.nextStreamID
+                    if state.holdsStarts {
+                        state.pendingStarts[streamID] = onStart
+                    } else {
+                        onStart()
+                    }
+                    return {
+                        MainActor.assumeIsolated { _ = state.pendingStarts.removeValue(forKey: streamID) }
+                    }
+                },
+                readModifiedTime: { _ in 100 },
+                onFolderChanged: { windowID, change in state.changes.append((windowID, change)) },
+                forgetCachedListings: { path, changed in state.forgotten.append((path, changed)) },
+                scheduler: scheduler))
+
+        // Window 1 is confirmed live; Window 2 starts watching `/a` with delayed `onStart`.
+        watches.watch(windowID: 1, path: "/a", listedModifiedTime: 100)
+        state.holdsStarts = true
+        watches.watch(windowID: 2, path: "/a", listedModifiedTime: 100)
+        let window2StreamID = state.nextStreamID
+        state.forgotten.removeAll()
+        state.changes.removeAll()
+
+        // Pausing Window 1 must NOT treat startup-pending Window 2 as live coverage: evict cache immediately and
+        // arm Window 2 for reconciliation once its stream confirms `onStart`.
+        watches.pause(windowID: 1)
+        #expect(state.forgotten.count == 1 && state.forgotten[0].path == "/a" && state.forgotten[0].changed == nil)
+        #expect(state.changes.isEmpty)
+
+        // When Window 2's stream confirms readiness, it reconciles even with unchanged directory mtime (100).
+        state.forgotten.removeAll()
+        state.pendingStarts[window2StreamID]?()
+        #expect(state.changes.count == 1 && state.changes[0].windowID == 2)
+        #expect(state.changes[0].change == FolderChange(path: "/a", changedPaths: nil))
+        #expect(state.forgotten.count == 1 && state.forgotten[0].path == "/a" && state.forgotten[0].changed == nil)
+        watches.stopAll()
+    }
 }

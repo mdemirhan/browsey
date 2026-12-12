@@ -437,6 +437,7 @@ final class BrowserPane {
             view.listFilterQuery = content.filter
             view.listFilterMode = content.filter.isEmpty ? nil : content.filterMode
             view.paneFilters = content.keptFilters
+            view.filterBarOpenedByTyping = content.isFilterBarOpenedByTyping
             view.contentScroll = CGPoint(x: shown.scrollLeft, y: shown.scrollTop)
         }
         return view
@@ -627,6 +628,7 @@ final class BrowserPane {
 
     /// The folder read again because the app asks, not because of a change from outside: Get Info's item goes.
     func readAgain() {
+        reconciliationPreservedReadError = nil
         if drivesSidebar { tab.infoController?.letShowInfosItemGo() }
         // Nothing is said to have changed: the rows keep the details they have, so a folder a write went into shows its
         // old date until something outside says otherwise.
@@ -652,6 +654,25 @@ final class BrowserPane {
     /// A write that ended is yet to show in this pane: it waits for the pane's own read of its folder, whichever
     /// other pane's read lands first.
     private var writeEndRead: WriteEndRead?
+    /// A folder whose resumed watch stream dispatched a mandatory full reconciliation that has not yet been applied
+    /// (for instance, dropped while an overlapping navigation was in flight and may fail back onto this folder).
+    private var pendingWatchReconciliation: DiskPath?
+    /// Whether the currently draining `quietRead` is a full (`changedPaths == nil`) reload.
+    private var activeQuietReadIsFull = false
+    /// Failed-navigation `readError` displayed over the surviving folder when a reconciliation replay starts, kept
+    /// across that replay if nothing else cleared or replaced it meanwhile.
+    private var reconciliationPreservedReadError: FolderReadError?
+
+    /// Whether the folder-change gate is completely idle (for deterministic tests).
+    var folderChangeGateIsIdle: Bool { folderChanges.pending == nil && folderChanges.drain == .idle }
+
+    /// Records that a live watch stream just dispatched a mandatory full reconciliation for `path`. If the gate or
+    /// `quietRead` drops that refresh during an overlapping navigation that later fails, `navigationSettledIfSo()`
+    /// re-runs it once the pane settles back on `path`.
+    func noteWatchReconciliationDispatched(for path: DiskPath) {
+        guard loaded, !folderLetGo, DiskPath(folderPath) == path else { return }
+        pendingWatchReconciliation = path
+    }
 
     /// The pane's next read of `waiting.folder` shows a write's end: what the write made is selected then, and the
     /// one it is to name has its name opened. One still waiting gives way.
@@ -789,6 +810,9 @@ final class BrowserPane {
     /// A folder read again in place: the selection, scroll and details stay; the error clears when the answer arrives.
     private func quietRead(_ changedPaths: [String]?) async {
         let path = folderPath
+        let isFullRead = changedPaths == nil
+        activeQuietReadIsFull = isFullRead
+        defer { activeQuietReadIsFull = false }
         let result = await readFolder(path, view: folderView)
         guard isInTab else { return }
         // The folder was left meanwhile: the user's folder wins. A folder being opened settles what waits for a
@@ -797,18 +821,34 @@ final class BrowserPane {
             if !isNavigating { dropWriteEndRead() }
             return
         }
+        let clearsPendingReconciliation =
+            isFullRead && pendingWatchReconciliation == DiskPath(path)
+            && (folderChanges.pending.map { DiskPath($0.path) != DiskPath(path) } ?? true)
         switch result {
         case .success(let snapshot):
             listedModifiedTime = snapshot.modifiedTime
             isTakingInOutsideChange = true
             defer { isTakingInOutsideChange = false }
+            let errorBeforeShow = content.readError
+            let preservedError = clearsPendingReconciliation ? reconciliationPreservedReadError : nil
             content.show(
                 folder: path, entries: snapshot.entries, sidecars: sidecars(of: snapshot.entries), selecting: nil,
                 keepingScroll: true, changedPaths: changedPaths,
                 dateTakenTimeZoneID: snapshot.dateTakenTimeZoneID)
+            if clearsPendingReconciliation {
+                pendingWatchReconciliation = nil
+                reconciliationPreservedReadError = nil
+                if let preservedError, errorBeforeShow == preservedError {
+                    content.showReadError(preservedError)
+                }
+            }
             writeEndShown(in: path)
             tab.paneChanged(.folder, in: self)
         case .failure(let error):
+            if clearsPendingReconciliation {
+                pendingWatchReconciliation = nil
+                reconciliationPreservedReadError = nil
+            }
             if FolderReadFailure.isGone(error) {
                 await openNearestExistingFolder(above: path)
             } else {
@@ -937,7 +977,24 @@ final class BrowserPane {
 
     /// Nothing is under way any more: who waited for that goes on.
     private func navigationSettledIfSo() {
-        guard navigationsAsked == 0, !isNavigating, !afterNavigation.isEmpty else { return }
+        guard navigationsAsked == 0, !isNavigating else { return }
+        if let pending = pendingWatchReconciliation {
+            if loaded, !folderLetGo, DiskPath(folderPath) == pending {
+                let alreadyQueuedFull =
+                    folderChanges.pending.map { DiskPath($0.path) == pending && $0.changedPaths == nil } ?? false
+                let alreadyReadingFull =
+                    folderChanges.drain == .reading && activeQuietReadIsFull && folderChanges.pending == nil
+                if !alreadyQueuedFull && !alreadyReadingFull {
+                    reconciliationPreservedReadError = content.readError
+                    tab.services.directoryService.cache.forgetFolderListings(pending.string, changedPaths: nil)
+                    reload(changedPaths: nil)
+                }
+            } else {
+                pendingWatchReconciliation = nil
+                reconciliationPreservedReadError = nil
+            }
+        }
+        guard !afterNavigation.isEmpty else { return }
         let waiting = afterNavigation
         afterNavigation = []
         for action in waiting { action() }
@@ -1019,7 +1076,9 @@ final class BrowserPane {
     /// What the folder just shown takes from the view the pane was started with, besides what `content.show` restored.
     private func showCarried(_ carried: TabViewState, folderWasRead: Bool) {
         content.setPaneFilters(carried.paneFilters ?? PaneFilters(), keepingHiddenSelection: true)
-        content.setFilter(carried.listFilterQuery, mode: carried.listFilterMode)
+        content.setFilter(
+            carried.listFilterQuery, mode: carried.listFilterMode,
+            reopenBarByTyping: carried.filterBarOpenedByTyping)
         // Something selected outside the filter shows the whole list again.
         if let lead = content.selection.leadPath.map(DiskPath.init), !content.filter.isEmpty,
             !content.entries.contains(where: { DiskPath($0.path) == lead }),
@@ -1398,6 +1457,8 @@ final class BrowserPane {
     /// The folder on screen is let go of: the file list shows nothing.
     func showNoFolder() {
         folderLetGo = true
+        pendingWatchReconciliation = nil
+        reconciliationPreservedReadError = nil
         folderChanges.letGo()
         dropWriteEndRead()
         content.showNoFolder()

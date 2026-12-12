@@ -267,6 +267,7 @@ extension ExplorerWindowlessTests {
                 var itemsBackground: PictureBackground { .window }
                 var reloadRowsLog: [Set<DiskPath>] = []
                 var filesChangedLog: [Set<DiskPath>?] = []
+                var refreshLog: [Set<DiskPath>?] = []
                 var adoptCount = 0
                 var fullReloadCount = 0
                 override func loadView() { view = NSView(frame: NSRect(x: 0, y: 0, width: 200, height: 200)) }
@@ -274,7 +275,7 @@ extension ExplorerWindowlessTests {
                 func adoptEntries() { adoptCount += 1 }
                 func reloadRows(paths: Set<DiskPath>) { reloadRowsLog.append(paths) }
                 func filesChanged(paths: Set<DiskPath>?) { filesChangedLog.append(paths) }
-                func refresh(paths: Set<DiskPath>?) {}
+                func refresh(paths: Set<DiskPath>?) { refreshLog.append(paths) }
                 func syncRename() {}
                 func showNothingMatches(_ shown: Bool) {}
                 func showPaneState(_ shown: Bool) {}
@@ -294,16 +295,18 @@ extension ExplorerWindowlessTests {
             tab.perform(.toggleFilterBar)
             spy.reloadRowsLog.removeAll()
             spy.filesChangedLog.removeAll()
+            spy.refreshLog.removeAll()
             spy.adoptCount = 0
             spy.fullReloadCount = 0
 
-            // Open Tags (`nil -> names`): adopts entries with zero row reloads and zero thumbnail invalidations.
+            // Open Tags (`nil -> names`): adopts entries with zero row reloads, zero refreshes, and zero invalidations.
             tab.content.tagsMenuOpening()
             #expect(tab.content.wantsTagNames(forFolder: path))
             #expect(!tab.content.wantsTagNames(forFolder: path + "/Projects"))
             #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
             #expect(spy.fullReloadCount == 0)
             #expect(spy.reloadRowsLog.isEmpty)
+            #expect(spy.refreshLog.isEmpty)
             #expect(spy.filesChangedLog.isEmpty)
             #expect(spy.adoptCount >= 1)
 
@@ -663,6 +666,144 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.paneFilters == PaneFilters())
             #expect(await waitUntil { tab.content.entries.count == 4 })
             #expect(!tab.content.container.filterBar.isShowingFilter)
+        }
+
+        // Dropping `tagNames` on an ordinary relist after closing the Tags menu must still trigger the List view's
+        // viewport metadata refresh when external disk changes occurred with unchanged entry fields (e.g. a colorless
+        // Finder tag added or removed without changing `modifiedMs` or `sizeBytes`).
+        @Test func droppingTagNamesOnExternalChangeStillRefreshesListViewportMetadata() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let notesPath = path + "/notes.md"
+            try FinderTags.write([FinderTag(name: "Before", color: .none)], to: notesPath)
+
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            var columns = tab.content.columnState
+            if !columns.columns.contains(.tags) {
+                columns.columns.append(.tags)
+                tab.content.setColumns(columns)
+            }
+            harness.layout(tab)
+            let notesEntry = try #require(tab.content.listed.first { $0.name == "notes.md" })
+            #expect(await waitUntil { tab.content.tags(for: notesEntry)?.map(\.name) == ["Before"] })
+
+            // Open Tags menu so `tagNames` populate on `listed`, then close it without selecting a filter.
+            tab.perform(.toggleFilterBar)
+            tab.content.tagsMenuOpening()
+            #expect(await waitUntil { tab.content.listed.allSatisfy { $0.tagNames != nil } })
+            tab.content.tagsMenuClosed()
+
+            // Externally change only a colorless tag on `notes.md`, then deliver a relist where `tagNames` drops to
+            // nil while every other DirectoryEntry field stays identical.
+            try FinderTags.write([FinderTag(name: "After", color: .none)], to: notesPath)
+            var refreshed = tab.content.listed
+            for index in refreshed.indices { refreshed[index].tagNames = nil }
+            tab.content.show(
+                folder: tab.content.folderPath, entries: refreshed, selecting: nil, keepingScroll: true,
+                changedPaths: [notesPath])
+
+            // Without scrolling or reloading, the stationary List viewport re-reads and shows the new colorless tag.
+            let updatedEntry = try #require(tab.content.listed.first { $0.name == "notes.md" })
+            #expect(await waitUntil { tab.content.tags(for: updatedEntry)?.map(\.name) == ["After"] })
+        }
+
+        // Duplicating a tab whose filter bar was opened temporarily by typing restores the temporary bar state so
+        // opening the Tags menu still requests tag names (instead of hanging in "Reading tags…") and clearing the
+        // typed query hides the bar again.
+        @Test func duplicatedTabWithUnpinnedTypedFilterStillRequestsTagNamesAndHidesOnClear() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let notesPath = path + "/notes.md"
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: notesPath)
+
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+            #expect(!tab.content.filterBarShows)
+
+            // Type a filter while the bar is hidden: bar opens temporarily (`keptFilters.isShown == false`).
+            type("notes", tab.content)
+            #expect(tab.content.filterBarShows)
+            #expect(tab.content.paneFilters.isShown)
+            #expect(!tab.content.keptFilters.isShown)
+
+            // Duplicate the tab and wait for the copy's initial read to finish.
+            let group = try #require(tab.group)
+            group.duplicateTab(tab)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let copy = try #require(group.tabs.first { $0 !== tab })
+            copy.servicesOverride = tab.servicesOverride
+            #expect(await waitUntil { copy.activePane.firstReadFinished && copy.content.filter == "notes" })
+
+            #expect(copy.content.filterBarShows)
+            #expect(copy.content.paneFilters.isShown)
+            #expect(!copy.content.keptFilters.isShown)
+
+            // Opening the Tags menu in the duplicated tab demands and loads tag names instead of stalling unread.
+            copy.content.tagsMenuOpening()
+            #expect(copy.content.wantsTagNames)
+            #expect(await waitUntil { !copy.content.tagsUnread })
+            let tagRows = copy.content.filterMenuRows(.tags)
+            #expect(tagRows.contains { $0.value == .tag("Red") && $0.count == 1 })
+            copy.content.tagsMenuClosed()
+
+            // Clearing the typed query still hides the temporary bar cleanly.
+            copy.content.clearFilter()
+            #expect(!copy.content.filterBarShows)
+            #expect(!copy.content.paneFilters.isShown)
+        }
+
+        // When `showHidden` hid the bar's filters to show an item (e.g. paste/Reveal) while keeping a matching typed
+        // query (`paneFilters.isShown == false`, `barOpenedByTyping == false`), duplicating the tab must NOT turn the
+        // hidden filters back on or leave a hidden item selected — yet opening Tags from the visible bar still loads.
+        @Test func duplicatedTabPreservesHiddenFiltersAfterShowHiddenAndKeepsItemVisible() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let path = try desk(harness)
+            let shotPath = path + "/Screenshot 09.12.png"
+            try FinderTags.write([FinderTag(name: "Red", color: .red)], to: shotPath)
+
+            let tab = try await harness.open(path)
+            #expect(await waitUntil { tab.content.entries.count == 4 })
+
+            // Enable `Tag = Red`, type "n" (matches `notes.md` by name, hidden by `Tag = Red`), then reveal `notes.md`.
+            tab.perform(.toggleFilterBar)
+            tab.content.tagsMenuOpening()
+            #expect(await waitUntil { !tab.content.tagsUnread })
+            tab.content.toggleFilterValue(FilterValue.tag("Red").id, in: .tags)
+            tab.content.tagsMenuClosed()
+            type("notes", tab.content)
+            #expect(tab.content.entries.isEmpty)
+
+            // Selecting `notes.md` triggers `showHidden`, hiding `Tag = Red` while keeping the typed query `"notes"`.
+            let realNotes = try #require(tab.content.listed.first { $0.name == "notes.md" }?.path)
+            tab.content.select(paths: [realNotes])
+            #expect(!tab.content.paneFilters.isShown)
+            #expect(!tab.content.isFilterBarOpenedByTyping)
+            #expect(tab.content.filter == "notes")
+            #expect(tab.content.entries.map(\.name) == ["notes.md"])
+            #expect(tab.content.selection.paths == [realNotes])
+
+            // Duplicate the tab: hidden `Tag = Red` MUST stay hidden so `notes.md` stays visible and selected!
+            let group = try #require(tab.group)
+            group.duplicateTab(tab)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let copy = try #require(group.tabs.first { $0 !== tab })
+            copy.servicesOverride = tab.servicesOverride
+            #expect(await waitUntil { copy.activePane.firstReadFinished && copy.content.filter == "notes" })
+
+            #expect(!copy.content.paneFilters.isShown)
+            #expect(copy.content.filterBarShows)
+            #expect(copy.content.entries.map(\.name) == ["notes.md"])
+            #expect(copy.content.selection.paths == [realNotes])
+
+            // Opening the Tags menu from the visible bar still requests and loads tag names.
+            copy.content.tagsMenuOpening()
+            #expect(copy.content.wantsTagNames)
+            #expect(await waitUntil { !copy.content.tagsUnread })
+            copy.content.tagsMenuClosed()
         }
     }
 }

@@ -116,7 +116,10 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     var folderWatches: FolderWatches? {
         didSet {
             folderWatches?.onStreamReconciled = { [weak self] windowID, path in
-                self?.watchVisibility.markReconciled(watchID: windowID, path: DiskPath(path))
+                guard let self else { return }
+                let diskPath = DiskPath(path)
+                self.watchVisibility.markReconciled(watchID: windowID, path: diskPath)
+                self.pane(watchID: windowID)?.noteWatchReconciliationDispatched(for: diskPath)
             }
         }
     }
@@ -639,7 +642,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
                 let isUnifiedTrash = trashPaths.map { diskPath == $0.real || diskPath == $0.spelled } ?? true
                 if paused && !isUnifiedTrash {
                     watchVisibility.markPausedPane(watchID: pane.watchID, path: diskPath)
-                    watches.watch(windowID: pane.watchID, path: nil)
+                    watches.pause(windowID: pane.watchID)
                 } else {
                     let reconcile = watchVisibility.needsReconciliation(watchID: pane.watchID, path: diskPath)
                     watches.watch(
@@ -738,12 +741,15 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     /// A folder a window watches changed.
     func folderChanged(windowID: Int, _ change: FolderChange) {
         // Only the folder on screen matters: one left behind may still be telling of a change.
-        let changedFolder = DiskPath(change.path)
+        guard let pane = pane(watchID: windowID) else { return }
+        if DiskPath(change.path) == DiskPath(pane.folderPath) { pane.reload(changedPaths: change.changedPaths) }
+    }
+
+    private func pane(watchID: Int) -> BrowserPane? {
         for tab in allTabs {
-            guard let pane = tab.panes.first(where: { $0.watchID == windowID }) else { continue }
-            if changedFolder == DiskPath(pane.folderPath) { pane.reload(changedPaths: change.changedPaths) }
-            return
+            if let pane = tab.panes.first(where: { $0.watchID == watchID }) { return pane }
         }
+        return nil
     }
 
     // MARK: Tabs the system moved

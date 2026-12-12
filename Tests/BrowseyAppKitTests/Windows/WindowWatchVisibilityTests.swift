@@ -43,6 +43,65 @@ private final class WatchManualScheduler: FolderWatchScheduler {
     var pending: Int { timers.count }
 }
 
+/// File-system wrapper that can hold and/or fail directory reads on chosen paths for deterministic interleaving tests.
+private final class GatedWatchFileSystem: ExplorerFileSystem, @unchecked Sendable {
+    private struct Refused: Error {}
+
+    private let real = NativeFileSystem()
+    private let condition = NSCondition()
+    private var heldPaths: Set<DiskPath> = []
+    private var waitingPaths: Set<DiskPath> = []
+    private var refusedPaths: Set<DiskPath> = []
+
+    func hold(_ path: String, refuseOnRelease: Bool = false) {
+        let key = DiskPath((try? real.realpath(path)) ?? path)
+        condition.withLock {
+            heldPaths.insert(key)
+            if refuseOnRelease { refusedPaths.insert(key) } else { refusedPaths.remove(key) }
+        }
+    }
+
+    func isWaiting(on path: String) -> Bool {
+        let key = DiskPath((try? real.realpath(path)) ?? path)
+        return condition.withLock { waitingPaths.contains(key) }
+    }
+
+    func release(_ path: String) {
+        let key = DiskPath((try? real.realpath(path)) ?? path)
+        condition.withLock {
+            heldPaths.remove(key)
+            condition.broadcast()
+        }
+    }
+
+    func releaseAll() {
+        condition.withLock {
+            heldPaths.removeAll()
+            refusedPaths.removeAll()
+            condition.broadcast()
+        }
+    }
+
+    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
+        let key = DiskPath((try? real.realpath(path)) ?? path)
+        try condition.withLock {
+            while heldPaths.contains(key) {
+                waitingPaths.insert(key)
+                condition.wait()
+            }
+            waitingPaths.remove(key)
+            if refusedPaths.remove(key) != nil {
+                throw Refused()
+            }
+        }
+        return try real.readDirectory(path)
+    }
+
+    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+}
+
 @MainActor
 private final class WatchIntegrationRig {
     let folder: TemporaryDirectory
@@ -60,7 +119,7 @@ private final class WatchIntegrationRig {
     var stopCount = 0
     var forgotten: [(path: String, changed: [String]?)] = []
 
-    init() throws {
+    init(fileSystem: any ExplorerFileSystem = NativeFileSystem()) throws {
         _ = NSApplication.shared
         TestServices.install()
         folder = try TemporaryDirectory.shallow(prefix: "browsey-watch-vis")
@@ -78,7 +137,7 @@ private final class WatchIntegrationRig {
         windows.home = folder.path
         self.windows = windows
 
-        let directoryService = DirectoryService(cache: cache)
+        let directoryService = DirectoryService(fileSystem: fileSystem, cache: cache)
         services = ExplorerServices(
             directoryService: directoryService, iconStore: TestServices.icons, clipboard: windows.clipboard,
             preferences: nil)
@@ -745,5 +804,210 @@ private final class WatchIntegrationRig {
         #expect(rig.windows.watchVisibility.state(for: ObjectIdentifier(adopted)) == .active)
         rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
         #expect(rig.windows.watchVisibility.state(for: ObjectIdentifier(adopted)) == .active)
+    }
+
+    @Test func resumedWatchReconciliationSurvivesOverlappingFailedNavigation() async throws {
+        // Case A: replacement watch confirms `onStart` while navigation to `/Beta` is in flight (`FolderChangeGate`
+        // discards the pending refresh because `.anotherFolder` is opening), and `/Beta` then fails.
+        do {
+            let disk = GatedWatchFileSystem()
+            let rig = try WatchIntegrationRig(fileSystem: disk)
+            defer {
+                disk.releaseAll()
+                rig.close()
+            }
+
+            let alphaPath = rig.folder.appending("Alpha").path
+            let betaPath = rig.folder.appending("Beta").path
+            let notePath = rig.folder.appending("Alpha/note.txt").path
+            let (group, tab) = try await rig.openWindow(at: alphaPath)
+            let initialSize = try #require(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes)
+
+            // Pause the window and make an in-place edit (directory mtime unchanged).
+            var visible = false
+            rig.windows.isGroupVisibleForWatching = { _ in visible }
+            rig.windows.groupVisibilityChanged(group)
+            rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
+            #expect(rig.activeWatches.isEmpty)
+
+            let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
+            handle.seekToEndOfFile()
+            handle.write(Data(repeating: 0x61, count: 256))
+            try handle.close()
+
+            // Return with delayed stream startup, start navigating to `/Beta` (held to fail), and fire `/Alpha`'s
+            // `onStart` while `/Beta` is still navigating so the gate discards `/Alpha`'s initial refresh.
+            rig.holdsStarts = true
+            visible = true
+            rig.windows.groupVisibilityChanged(group)
+
+            disk.hold(betaPath, refuseOnRelease: true)
+            tab.activePane.go(to: betaPath, cause: .command)
+            let betaWaiting = await waitUntil { disk.isWaiting(on: betaPath) && tab.activePane.isNavigating }
+            #expect(betaWaiting)
+
+            #expect(rig.fireNextStart(for: tab.activePane.shownFolderPath))
+            #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tab.activePane.watchID))
+
+            // Fail `/Beta`: pane settles back on `/Alpha`, replays the mandatory reconciliation, shows +256 B, AND
+            // preserves the failed-navigation read error banner so the user still sees why `/Beta` did not open.
+            disk.release(betaPath)
+            let updated = await waitUntil {
+                !tab.activePane.isNavigating
+                    && tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 256
+            }
+            #expect(updated)
+            #expect(tab.activePane.content.readError != nil)
+        }
+
+        // Case B: replacement watch fires `onStart` and starts `quietRead` first, then navigation to `/Beta` starts
+        // before `quietRead` returns (causing `quietRead` to discard its snapshot), and `/Beta` then fails.
+        do {
+            let disk = GatedWatchFileSystem()
+            let rig = try WatchIntegrationRig(fileSystem: disk)
+            defer {
+                disk.releaseAll()
+                rig.close()
+            }
+
+            let alphaPath = rig.folder.appending("Alpha").path
+            let betaPath = rig.folder.appending("Beta").path
+            let notePath = rig.folder.appending("Alpha/note.txt").path
+            let (group, tab) = try await rig.openWindow(at: alphaPath)
+            let initialSize = try #require(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes)
+
+            var visible = false
+            rig.windows.isGroupVisibleForWatching = { _ in visible }
+            rig.windows.groupVisibilityChanged(group)
+            rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
+            #expect(rig.activeWatches.isEmpty)
+
+            let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
+            handle.seekToEndOfFile()
+            handle.write(Data(repeating: 0x62, count: 384))
+            try handle.close()
+
+            // Hold `/Alpha`'s quietRead, fire `onStart` so `quietRead` starts, then start held failing `/Beta`.
+            disk.hold(alphaPath, refuseOnRelease: false)
+            visible = true
+            rig.windows.groupVisibilityChanged(group)
+            let alphaWaiting = await waitUntil { disk.isWaiting(on: alphaPath) }
+            #expect(alphaWaiting)
+
+            disk.hold(betaPath, refuseOnRelease: true)
+            tab.activePane.go(to: betaPath, cause: .command)
+            let betaWaiting = await waitUntil { disk.isWaiting(on: betaPath) && tab.activePane.isNavigating }
+            #expect(betaWaiting)
+
+            // Let `quietRead` finish and wait until the folder-change gate fully drains to idle WHILE `/Beta` is still
+            // held, proving deterministically that `quietRead` discarded its snapshot due to `isNavigating`.
+            disk.release(alphaPath)
+            let quietDiscarded = await waitUntil { tab.activePane.folderChangeGateIsIdle }
+            #expect(quietDiscarded)
+            #expect(tab.activePane.isNavigating)
+            #expect(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize)
+
+            // Now fail `/Beta`: settling back on `/Alpha` retries reconciliation and displays +384 B.
+            disk.release(betaPath)
+            let updated = await waitUntil {
+                !tab.activePane.isNavigating
+                    && tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 384
+            }
+            #expect(updated)
+            #expect(tab.activePane.content.readError != nil)
+        }
+
+        // Case C: a queued partial refresh for an unrelated file while a hold is active must NOT satisfy the owed
+        // full reconciliation — settlement upgrades it to a full reload so cached colorless tags on other files update.
+        do {
+            let disk = GatedWatchFileSystem()
+            let rig = try WatchIntegrationRig(fileSystem: disk)
+            defer {
+                disk.releaseAll()
+                rig.close()
+            }
+
+            let alphaPath = rig.folder.appending("Alpha").path
+            let betaPath = rig.folder.appending("Beta").path
+            let notePath = rig.folder.appending("Alpha/note.txt").path
+            let otherPath = rig.folder.appending("Alpha/other.txt").path
+            try "other".write(to: URL(fileURLWithPath: otherPath), atomically: true, encoding: .utf8)
+            try FinderTags.write([FinderTag(name: "OldTag", color: .none)], to: notePath)
+
+            let (group, tab) = try await rig.openWindow(at: alphaPath)
+            var columns = tab.activePane.content.columnState
+            if !columns.columns.contains(.tags) {
+                columns.columns.append(.tags)
+                tab.activePane.content.setColumns(columns)
+            }
+            tab.activePane.content.view.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
+            tab.activePane.content.view.layoutSubtreeIfNeeded()
+            let noteEntry = try #require(tab.activePane.content.listedEntry(at: notePath))
+            #expect(await waitUntil { tab.activePane.content.tags(for: noteEntry)?.map(\.name) == ["OldTag"] })
+
+            // Pause, then change only a colorless tag on `note.txt`.
+            var visible = false
+            rig.windows.isGroupVisibleForWatching = { _ in visible }
+            rig.windows.groupVisibilityChanged(group)
+            rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
+            #expect(rig.activeWatches.isEmpty)
+            try FinderTags.write([FinderTag(name: "NewTag", color: .none)], to: notePath)
+
+            // Resume with delayed start, overlap held failing `/Beta`, and fire `/Alpha`'s `onStart` (gate drops it).
+            rig.holdsStarts = true
+            visible = true
+            rig.windows.groupVisibilityChanged(group)
+
+            disk.hold(betaPath, refuseOnRelease: true)
+            tab.activePane.go(to: betaPath, cause: .command)
+            #expect(await waitUntil { disk.isWaiting(on: betaPath) && tab.activePane.isNavigating })
+            #expect(rig.fireNextStart(for: tab.activePane.shownFolderPath))
+
+            // Hold the gate (e.g. context menu / dialog) and queue a partial change naming ONLY `other.txt`.
+            tab.activePane.holdFolderChanges(.dialog, true)
+            tab.activePane.reload(changedPaths: [otherPath])
+
+            // Fail `/Beta`: settlement upgrades the queued partial change to a full reconciliation.
+            disk.release(betaPath)
+            #expect(await waitUntil { !tab.activePane.isNavigating })
+
+            // Release the dialog hold: full reload runs and `note.txt`'s cached colorless tag refreshes to `NewTag`.
+            tab.activePane.holdFolderChanges(.dialog, false)
+            let updatedEntry = try #require(tab.activePane.content.listedEntry(at: notePath))
+            #expect(await waitUntil { tab.activePane.content.tags(for: updatedEntry)?.map(\.name) == ["NewTag"] })
+        }
+    }
+
+    @Test func pausingWatchEvictsSharedWarmCacheSoSecondWindowSeesInPlaceEdit() async throws {
+        let rig = try WatchIntegrationRig()
+        defer { rig.close() }
+
+        let alphaPath = rig.folder.appending("Alpha").path
+        let notePath = rig.folder.appending("Alpha/note.txt").path
+        let (groupA, tabA) = try await rig.openWindow(at: alphaPath)
+        let alphaKey = DiskPath(tabA.shownFolderPath)
+        let initialSize = try #require(tabA.activePane.content.listedEntry(at: notePath)?.sizeBytes)
+        #expect(rig.cache.sizes.directorySnapshots >= 1)
+
+        // Pause Window A: stops watch AND evicts `/Alpha` from the shared warm ResponseCache.
+        rig.forgotten.removeAll()
+        rig.windows.isGroupVisibleForWatching = { $0 !== groupA }
+        rig.windows.groupVisibilityChanged(groupA)
+        rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
+        #expect(rig.activeWatches[alphaKey] == nil)
+        #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == nil })
+
+        // Edit `note.txt` in-place (parent directory mtime unchanged) within the 3 s cache TTL.
+        let mtimeBefore = FolderModifiedTime.read(alphaPath, alsoListing: [], NativeFileSystem())
+        let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
+        handle.seekToEndOfFile()
+        handle.write(Data(repeating: 0x63, count: 512))
+        try handle.close()
+        let mtimeAfter = FolderModifiedTime.read(alphaPath, alsoListing: [], NativeFileSystem())
+        #expect(mtimeBefore == mtimeAfter)
+
+        // Window B opens `/Alpha` right away and sees the fresh size instead of A's stale cached snapshot.
+        let (_, tabB) = try await rig.openWindow(at: alphaPath)
+        #expect(tabB.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 512)
     }
 }

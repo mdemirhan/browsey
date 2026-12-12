@@ -15,6 +15,9 @@ public struct TabViewState: Equatable, Sendable {
     public var listFilterMode: NameMatchMode?
     /// The pane's filter bar: shown or not, and its names and values, kept while the app runs (Duplicate Tab).
     public var paneFilters: PaneFilters?
+    /// Whether the filter bar was open only because a name was typed while filters were hidden (distinct from
+    /// `showHidden`, which intentionally hides the bar's filters while keeping a matching typed query).
+    public var filterBarOpenedByTyping = false
     public var contentScroll = CGPoint.zero
     public var treeScrollTop: Double = 0
     public var sidebarSectionsScrollTop: Double = 0
@@ -31,6 +34,7 @@ public struct TabViewState: Equatable, Sendable {
         left.contentSelection = .empty
         left.listFilterQuery = ""
         left.listFilterMode = nil
+        left.filterBarOpenedByTyping = false
         left.contentScroll = .zero
         return left
     }

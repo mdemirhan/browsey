@@ -219,6 +219,26 @@ public final class FolderWatches {
         }
     }
 
+    /// Stops watching `windowID`'s folder because its window paused. When a debounced change was already waiting or no
+    /// other confirmed-live watch still covers that folder, evicts its shared cached listings so another window opening
+    /// the folder within the cache TTL cannot inherit a snapshot that missed edits around or during the pause, and
+    /// marks any startup-pending watch on that folder to reconcile once its stream becomes live.
+    public func pause(windowID: Int) {
+        guard let watch = watches[windowID] else { return }
+        let path = watch.path
+        let hadPendingChange = watch.hasTimer
+        stop(windowID)
+        let stillWatchedElsewhere = watches.values.contains {
+            $0.path == path && $0.stop != nil && !$0.awaitsFirstRead
+        }
+        if hadPendingChange || !stillWatchedElsewhere {
+            dependencies.forgetCachedListings(path.string, nil)
+            for other in watches.values where other.path == path && other.stop != nil && other.awaitsFirstRead {
+                other.reconcileOnStart = true
+            }
+        }
+    }
+
     /// The paths being watched, for tests and logs.
     public var watchedPaths: [Int: String] { watches.mapValues(\.path.string) }
 

@@ -1043,6 +1043,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let reloaded = Set(kept.changedPaths.lazy.map(DiskPath.init)).union(customIconPaths)
             if reloaded.isEmpty {
                 pane?.adoptEntries()
+                if changedSet == nil || changedSet?.isEmpty == false {
+                    pane?.refresh(paths: changedSet)
+                }
             } else {
                 pane?.reloadRows(paths: reloaded)
             }
@@ -1250,12 +1253,22 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         pane?.refreshLook()
     }
 
-    /// Sets the whole filter text at once, with its mode (a tab started from this one); the selection stays.
-    func setFilter(_ text: String, mode: NameMatchMode? = nil) {
-        guard text != filter || (mode != nil && mode != filterMode) else { return }
+    /// Sets the whole filter text at once, with its mode (a tab started from this one); the selection stays unless
+    /// `reopenBarByTyping` restores a temporarily opened filter bar over hidden choices, in which case items hidden
+    /// by the reopened filters leave the selection just as showing the bar does elsewhere.
+    func setFilter(_ text: String, mode: NameMatchMode? = nil, reopenBarByTyping: Bool = false) {
+        let shouldReopenBar = reopenBarByTyping && !text.isEmpty && !paneFilters.isShown && searchDisplay == nil
+        guard text != filter || (mode != nil && mode != filterMode) || shouldReopenBar else { return }
         startFilter(mode, ifEmpty: false)
+        if shouldReopenBar {
+            updatePaneFilters {
+                paneFilters.isShown = true
+                barOpenedByTyping = true
+            }
+        }
         listFilter.set(text)
-        filterChanged(.kept(previousPaths: entryPaths))
+        if text.isEmpty { typedNameEnded() }
+        filterChanged(shouldReopenBar ? .keptWhereShown(previousPaths: entryPaths) : .kept(previousPaths: entryPaths))
     }
 
     /// A filter starting from nothing takes the default mode, or the one it is given.
@@ -1313,6 +1326,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// writes only what the tab last kept.
     var onFiltersChanged: (() -> Void)?
 
+    /// Whether the filter bar is currently open only because a name was typed while filters were hidden.
+    var isFilterBarOpenedByTyping: Bool { barOpenedByTyping }
+
     /// The bar as the pane keeps it, at quit, in a tab view and in a copy of the tab: as it shows, but for a bar that
     /// only a typed name opened, which goes with the name.
     var keptFilters: PaneFilters {
@@ -1329,11 +1345,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// without an active tag filter does not read xattrs for every item.
     private var tagsMenuOpenedFolder: DiskPath?
 
-    /// Whether the folder at `path` needs its items' tag names read: only while the bar is shown and either its Tags
-    /// menu is open for that folder or a tag filter is chosen.
+    /// Whether the folder at `path` needs its items' tag names read: whenever the bar is visible on screen with its
+    /// Tags menu open for that folder, or while a tag filter is active and shown.
     func wantsTagNames(forFolder path: String) -> Bool {
-        searchDisplay == nil && paneFilters.isShown
-            && (tagsMenuOpenedFolder == DiskPath(path) || !paneFilters.chosenIDs(.tags).isEmpty)
+        guard searchDisplay == nil else { return false }
+        if tagsMenuOpenedFolder == DiskPath(path) && filterBarShows { return true }
+        return paneFilters.isShown && !paneFilters.chosenIDs(.tags).isEmpty
     }
 
     /// Whether the current folder's items' tags are needed.
