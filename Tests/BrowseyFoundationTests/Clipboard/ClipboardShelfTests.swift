@@ -161,7 +161,7 @@ struct ClipboardShelfTests {
             ClipboardTexts.addMessage(replacedReport, clipboard: replaced)
                 == "Added \u{201C}Photos\u{201D} to copy \u{B7} \u{201C}Photos\u{201D} came off the clipboard"
                 + " \u{B7} \u{201C}x.txt\u{201D} left off, inside a folder on the clipboard"
-                + " \u{B7} \u{201C}note.txt\u{201D} left off \u{B7} 2 items copied")
+                + " \u{B7} \u{201C}note.txt\u{201D} left off with its folder \u{B7} 2 items copied")
 
         // Kept beside it, the folder stays on: the item is left off as inside it.
         let (both, bothReport) = ClipboardRules.applyAdd(plan, to: copied, answer: .keepBoth, stamp: Self.t2)
