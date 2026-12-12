@@ -82,22 +82,28 @@ struct SearchValuesTests {
         #expect(values.value(.dateTaken, of: "/a") == .number(2))
     }
 
+    // A read under way of a result forgotten stops, its batch's other results with it: both are asked for again, and
+    // the stopped read's answer, come last, changes neither.
     @Test func aReadUnderWayOfAResultForgottenStops() async {
         var release: CheckedContinuation<Void, Never>?
         var asked: [[String]] = []
         let values = SearchValues(read: { paths, _ in
             asked.append(paths)
-            if asked.count == 1 { await withCheckedContinuation { release = $0 } }
-            return paths.map { _ in .number(Int64(asked.count)) }
+            let number = Int64(asked.count)
+            if number == 1 { await withCheckedContinuation { release = $0 } }
+            return paths.map { _ in .number(number) }
         })
-        values.need([.dateTaken], paths: ["/a"])
+        values.need([.dateTaken], paths: ["/a", "/bb"])
         #expect(await waitUntil { release != nil })
         values.forget(.dateTaken, paths: [DiskPath("/a")])
+        values.need([.dateTaken], paths: ["/a", "/bb"])
+        #expect(
+            await waitUntil { values.value(.dateTaken, of: "/a") != nil && values.value(.dateTaken, of: "/bb") != nil })
+        #expect(asked == [["/a", "/bb"], ["/a", "/bb"]])
         release?.resume()
-        values.need([.dateTaken], paths: ["/a"])
-        #expect(await waitUntil { values.value(.dateTaken, of: "/a") != nil })
-        // The answer is the read begun after it was forgotten.
+        try? await Task.sleep(for: .milliseconds(100))
         #expect(values.value(.dateTaken, of: "/a") == .number(2))
+        #expect(values.value(.dateTaken, of: "/bb") == .number(2))
     }
 
     // Many results are read a batch at a time, and the order and groups are made again once, when the read ends: a

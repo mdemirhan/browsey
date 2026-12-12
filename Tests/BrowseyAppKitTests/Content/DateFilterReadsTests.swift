@@ -254,11 +254,11 @@ extension ExplorerWindowlessTests {
             let pane = tab.activePane
             tab.perform(.sortByDateTaken)
             #expect(await waitUntil { tab.content.listingReads.dateTakenTimeZoneID != nil && !tab.isNavigating })
-            let real = try #require(tab.content.onNeedsReadingAgain)
+            let real = try #require(tab.content.onListingReadInAnotherZone)
             var asked = 0
-            tab.content.onNeedsReadingAgain = {
+            tab.content.onListingReadInAnotherZone = {
                 asked += 1
-                real()
+                real($0)
             }
             let zone = try #require(
                 ["Pacific/Auckland", "America/Los_Angeles"].lazy.compactMap(TimeZone.init(identifier:)).first {
@@ -283,6 +283,55 @@ extension ExplorerWindowlessTests {
             begun = pane.readsBegun
             await tab.navigate(to: link.path)
             #expect(await waitUntil { asked == 4 && pane.readsBegun >= begun + 2 && !tab.isNavigating })
+        }
+
+        // A read asked for by a listing in another zone, while the pane is sent elsewhere, reads that folder only if the
+        // pane ends in it: not the folder it went on to, and not under the message of one it couldn't open.
+        @Test func aZoneReadWaitingForNavigationReadsOnlyItsOwnFolder() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let first = try folder(harness, "ZoneFirst", ["a.jpg"])
+            let next = try folder(harness, "ZoneNext", ["b.jpg"])
+            let locked = try folder(harness, "ZoneLocked", ["c.jpg"])
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+            let tab = try await harness.open(first.path)
+            let pane = tab.activePane
+            tab.perform(.sortByDateTaken)
+            #expect(await waitUntil { tab.content.listingReads.dateTakenTimeZoneID != nil && !tab.isNavigating })
+            let zone = try #require(
+                ["Pacific/Auckland", "America/Los_Angeles"].lazy.compactMap(TimeZone.init(identifier:)).first {
+                    $0.identifier != TimeZone.current.identifier
+                })
+            tab.content.currentTimeZone = { zone }
+            // Only the first folder's listing asks, so what is counted is its read alone.
+            let real = try #require(tab.content.onListingReadInAnotherZone)
+            tab.content.onListingReadInAnotherZone = { folder in
+                if DiskPath(folder) == DiskPath(first.path) { real(folder) }
+            }
+            func settle() async throws {
+                #expect(await waitUntil { !tab.isNavigating && pane.folderChangeGateIsIdle })
+                try await Task.sleep(for: .milliseconds(300))
+                #expect(pane.folderChangeGateIsIdle)
+            }
+            // On to another folder: the first's read waits, and goes, as the pane doesn't end there.
+            // `go` counts the folder asked for at once, so the read asked for next waits for it.
+            var begun = pane.readsBegun
+            pane.go(to: next.path, cause: .command)
+            pane.readAgainInThisZone(first.path)
+            try await settle()
+            #expect(DiskPath(pane.folderPath) == DiskPath(next.path))
+            #expect(pane.readsBegun == begun + 1)
+            // Back, then to a folder that can't be read: the message stays, and nothing is read for the zone.
+            await tab.navigate(to: first.path)
+            try await settle()
+            begun = pane.readsBegun
+            pane.go(to: locked.path, cause: .command)
+            pane.readAgainInThisZone(first.path)
+            #expect(await waitUntil { tab.content.readError != nil })
+            try await settle()
+            #expect(tab.content.readError != nil)
+            #expect(pane.readsBegun == begun + 1)
         }
 
         // The rows' tags are read again as a tab comes back: one renamed in another app keeps its color, and changes
@@ -454,11 +503,12 @@ extension ExplorerWindowlessTests {
             let link = dir.appendingPathComponent("link.mov")
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: clip)
             let tab = try await harness.open(dir.path)
-            func results(_ key: String, run: Int) -> ContentSearchDisplay {
+            func results(_ key: String, run: Int, found: Bool = true) -> ContentSearchDisplay {
                 ContentSearchDisplay(
                     rootPath: dir.path, viewKey: key, run: run,
-                    results: [SearchResults.item(rootPath: dir.path, outputPath: link.path)], sortBy: .name,
-                    sortDirection: .asc, highlight: nil, isRunning: false, error: nil, errorIsQuiet: false)
+                    results: found ? [SearchResults.item(rootPath: dir.path, outputPath: link.path)] : [],
+                    sortBy: .name,
+                    sortDirection: .asc, highlight: nil, isRunning: !found, error: nil, errorIsQuiet: false)
             }
             func linkDate() -> Date? {
                 tab.content.listed.first { $0.name == "link.mov" }.flatMap { tab.content.dateTaken(of: $0) }
@@ -479,9 +529,16 @@ extension ExplorerWindowlessTests {
             tab.content.showSearch(results("search:clip", run: 1))
             try await Task.sleep(for: .milliseconds(200))
             #expect(linkDate() == taken && groupValue() == groupedFirst)
+            // A new walk shows nothing at first, and finds the link in a later update.
+            tab.content.showSearch(results("search:mov", run: 2, found: false))
             tab.content.showSearch(results("search:mov", run: 2))
             #expect(await waitUntil { linkDate() == later })
             #expect(await waitUntil { groupValue().map { $0 != groupedFirst } == true })
+            // The walk's next update keeps what was read.
+            let groupedAgain = groupValue()
+            tab.content.showSearch(results("search:mov", run: 2))
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(groupValue() == groupedAgain)
         }
 
         // A sidecar edited while no watch looked is found by its time and size on the read that names nothing, and its

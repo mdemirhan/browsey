@@ -999,6 +999,28 @@ final class BrowserPane {
         }
     }
 
+    /// The folders whose listing in another time zone waits to be read again (`readAgainInThisZone`).
+    private var zoneReadsWaiting: Set<DiskPath> = []
+
+    /// `folder`'s listing was read for Date Taken in another time zone than this Mac's (the zone changed as it was read):
+    /// it is read again in place once the pane has opened what it was sent to, as until then a read in place of a
+    /// folder reached by another spelling of its path (through a link) counts for another folder, and goes. Only if
+    /// the pane still shows that folder, its listing still of another zone: not one the pane went on to, which is read
+    /// in this zone, and not under a message saying a folder couldn't be opened, which the read would take away (the
+    /// folder behind it is read in this zone at its next read). Asked again for a folder already waiting, it waits once.
+    func readAgainInThisZone(_ folder: String) {
+        let key = DiskPath(folder)
+        guard zoneReadsWaiting.insert(key).inserted else { return }
+        whenNavigationSettles { [weak self] in
+            guard let self else { return }
+            zoneReadsWaiting.remove(key)
+            guard loaded, !folderLetGo, DiskPath(folderPath) == key, content.readError == nil,
+                content.listingReadInAnotherZone
+            else { return }
+            reload(changedPaths: [])
+        }
+    }
+
     /// Runs `action` once the pane has read its first folder and taken, or given up, every folder it was sent to: at
     /// once when nothing is under way. What it shows and selects is then the folder's it ends on.
     func whenNavigationSettles(_ action: @escaping () -> Void) {

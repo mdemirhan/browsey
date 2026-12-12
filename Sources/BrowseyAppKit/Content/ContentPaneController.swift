@@ -329,6 +329,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onSidecarsChanged: (([String]) -> Void)?
     /// The results' pairing by folder, kept from one poll to the next of the same results (`ListingSidecars.ofResults`).
     private var resultsPairing = ResultsPairing()
+    /// The results with no time of their own the search's walk under way has brought so far (`showSearch`).
+    private var unstampedThisWalk = Set<DiskPath>()
     /// The shared sidecars being read now (`narrowSharedSidecars`), not asked for again until they are read.
     private var sidecarsReading = Set<DiskPath>()
     /// Awaited before the shared sidecars are read: lets a test hold a read while the folder is read again.
@@ -1429,6 +1431,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     var onNeedsTagNames: (() -> Void)?
     /// The folder is to be read again as it is: its listing's Date Taken was read in another time zone.
     var onNeedsReadingAgain: (() -> Void)?
+    /// The listing of the folder given was read for Date Taken in another time zone than this Mac's: it is to be read
+    /// again, once the pane has opened what it was sent to, if it still shows that listing (`listingReadInAnotherZone`).
+    var onListingReadInAnotherZone: ((String) -> Void)?
+    /// Whether the folder's listing on screen, or the one kept under search results, read Date Taken in another time
+    /// zone than this Mac's.
+    var listingReadInAnotherZone: Bool {
+        let reads = searchDisplay == nil ? listingReads : keptFolder?.reads
+        return reads?.dateTakenTimeZoneID.map { $0 != currentTimeZone().identifier } ?? false
+    }
     /// A read for the tags was asked for this listing: asked once, until the next listing comes.
     private var tagNamesAsked = false
     /// The folder whose Tags menu popover is open now; nil when closed, so navigating or refreshing another folder
@@ -3210,12 +3221,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // The results whole and their sidecars, paired by folder as a folder's listing is, with those of their
         // pictures the walk found; without the sidecars while the results' own choice folds them.
         listedWhole = display.results.map(SearchResults.entry)
-        // A new walk's results with no time of their own (links) may lead elsewhere now: their Date Taken, read for
-        // the order and groups, is read again, as the column's is.
-        if newWalk, searchValues.fields.contains(.dateTaken) {
-            searchValues.forget(
-                .dateTaken, paths: Set(listedWhole.lazy.filter { $0.modifiedMs == nil }.map { DiskPath($0.path) }))
-        }
+        // A result with no time of its own (a link) may lead elsewhere since another walk read it: its Date Taken, read
+        // for the order and groups, is read again as it first comes in each walk, whichever of the walk's updates brings
+        // it, as the column's is. The walk's later updates keep what was read.
+        if newWalk { unstampedThisWalk.removeAll() }
+        let unstampedNew = Set(
+            listedWhole.lazy.filter { $0.modifiedMs == nil }.map { DiskPath($0.path) }
+        ).subtracting(unstampedThisWalk)
+        unstampedThisWalk.formUnion(unstampedNew)
+        searchValues.forget(.dateTaken, paths: unstampedNew)
         if newList || runAgain { resultsPairing = ResultsPairing() }
         // Run again, the results are found as they are now: what was read of a sidecar with no time and size holds no
         // longer.
@@ -4164,7 +4178,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let asked = (DiskPath(folder), zoneID)
         guard readAgainInZone.map({ $0 != asked }) ?? true else { return }
         readAgainInZone = asked
-        onNeedsReadingAgain?()
+        onListingReadInAnotherZone?(folder)
     }
 
     /// The folder and zone last read again for (`readAgainIfReadInAnotherZone`), while its listings still came in
