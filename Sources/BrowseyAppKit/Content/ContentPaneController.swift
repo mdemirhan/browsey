@@ -941,7 +941,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // A picture or a sidecar in iCloud only may have come down since: its date taken and its rating are asked
             // for again, once.
             datesTakenAskedThisListing.removeAll()
-            movieDatesTaken.removeAll()
+            // A movie's date kept stays while its time and size do; one without, maybe in iCloud then, is asked again.
+            movieDatesTaken = changedPaths == nil ? [:] : movieDatesTaken.filter { $0.value.date != nil }
             ratingsAskedThisListing.removeAll()
             if !preserveFilterDates {
                 invalidateFilterDatesOnRefresh(changedPaths: changedPaths, nextEntries: newEntries)
@@ -1368,6 +1369,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The bar is on screen and the folder was read without its items' tags, which only the bar needs: it is to be
     /// read again with them.
     var onNeedsTagNames: (() -> Void)?
+    /// The folder is to be read again as it is: its listing's Date Taken was read in another time zone.
+    var onNeedsReadingAgain: (() -> Void)?
     /// A read for the tags was asked for this listing: asked once, until the next listing comes.
     private var tagNamesAsked = false
     /// The folder whose Tags menu popover is open now; nil when closed, so navigating or refreshing another folder
@@ -2503,6 +2506,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func timeZoneChanged() {
         cachedDateTree = nil
         filterDatesCompletedKey = nil
+        // Dates taken are the camera's clock read in this zone: the movies' column dates are read again, and a
+        // listing read for Date Taken (its order, its groups) is read again in the new zone.
+        forgetMovieDates()
+        if searchDisplay == nil, let zoneID = listingReads.dateTakenTimeZoneID, zoneID != currentTimeZone().identifier {
+            onNeedsReadingAgain?()
+        }
+        pane?.refresh(paths: nil)
         if filterDatesKeptField == .dateTaken {
             filterDatesKept.removeAll()
             filterDatesKeptTimeZone = nil
@@ -3904,8 +3914,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// When the item was taken, for the List's column: a picture's or a movie's own date, and none for anything else or
     /// a file without the date, never a date the file system keeps.
     func dateTaken(of entry: DirectoryEntry) -> Date? {
-        // A listing read for Date Taken has every item's, none included.
-        if listingReads.dateTakenTimeZoneID != nil { return entry.listedDateTakenAt }
+        // A listing read for Date Taken in this time zone has every item's, none included; search results are no
+        // listing's, and have theirs read as the column asks.
+        if searchDisplay == nil, listingReads.dateTakenTimeZoneID == currentTimeZone().identifier {
+            return entry.listedDateTakenAt
+        }
         guard !entry.isDirectoryLike, DatesTaken.hasDateTaken(fileExtension: entry.fileExtension) else { return nil }
         guard PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else { return movieDateTaken(of: entry) }
         let key = DiskPath(entry.path)
@@ -3964,59 +3977,74 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// Another folder: the dates asked for in the last one are no longer wanted, and their read stops.
-    /// A movie's date taken, for the List's column: read off the main thread with the others asked for, kept for its
-    /// time and size, and read again by the next listing (a file in iCloud only may have come down since).
+    /// A movie's date taken, for the List's column: read off the main thread with the others asked for, kept for the
+    /// time and size the file had when asked, and asked again when they differ (the file replaced) or by the next
+    /// listing when it had none (a file in iCloud only may have come down since).
     private func movieDateTaken(of entry: DirectoryEntry) -> Date? {
         let key = DiskPath(entry.path)
         let stamp = MovieStamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
         if let known = movieDatesTaken[key], known.stamp == stamp { return known.date }
-        if movieDatesWanted.insert(key).inserted { readMovieDatesSoon() }
+        if movieDatesWanted.updateValue(stamp, forKey: key) != stamp { readMovieDatesSoon() }
         return nil
     }
 
-    private struct MovieStamp: Equatable {
+    private struct MovieStamp: Equatable, Sendable {
         var modifiedMs: Int64?
         var sizeBytes: Int64?
     }
 
     private var movieDatesTaken: [DiskPath: (stamp: MovieStamp, date: Date?)] = [:]
-    private var movieDatesWanted = Set<DiskPath>()
-    private var movieDatesRead: Task<Void, Never>?
+    /// The movies asked for and not read yet, each with the time and size it had when asked.
+    private var movieDatesWanted: [DiskPath: MovieStamp] = [:]
+    /// The read under way, by its generation; its cancel stops it as the folder is left.
+    private var movieDatesRead: (generation: Int, cancel: ReadCancel)?
+    private var movieDatesGeneration = 0
 
-    /// The movies asked for are read as one list once the main loop turns, and their rows drawn again.
+    /// The movies asked for are read as one list once the main loop turns, and their rows drawn again; an answer is
+    /// kept only for the file as it was when asked, and nothing holds the pane while the read runs.
     private func readMovieDatesSoon() {
         guard movieDatesRead == nil else { return }
-        let folder = DiskPath(folderPath)
+        movieDatesGeneration &+= 1
+        let generation = movieDatesGeneration
+        let cancel = ReadCancel()
+        movieDatesRead = (generation, cancel)
         let zone = currentTimeZone()
-        movieDatesRead = Task { @MainActor [weak self] in
+        Task { @MainActor [weak self] in
             await Task.yield()
-            guard let self else { return }
-            let wanted = Array(self.movieDatesWanted)
-            let paths = wanted.map(\.string)
-            let read = await BlockingWork.runUnlessCancelled(qos: .utility) {
-                DatesTaken.readMillisecondsIfNotCancelled(paths, timeZone: zone, qos: .utility, cancel: nil)
+            guard let asked = self?.movieDatesWanted.map({ ($0.key, $0.value) }), !asked.isEmpty, !cancel.isCancelled
+            else {
+                if self?.movieDatesRead?.generation == generation { self?.movieDatesRead = nil }
+                return
             }
+            let paths = asked.map(\.0.string)
+            let read = await BlockingWork.runUnlessCancelled(qos: .utility) {
+                DatesTaken.readMillisecondsIfNotCancelled(paths, timeZone: zone, qos: .utility, cancel: cancel)
+            }
+            guard let self, self.movieDatesRead?.generation == generation else { return }
             self.movieDatesRead = nil
-            guard !Task.isCancelled, DiskPath(self.folderPath) == folder, let values = read ?? nil else { return }
-            self.movieDatesWanted.subtract(wanted)
-            for (key, ms) in zip(wanted, values) {
-                guard let entry = self.listedEntry(at: key.string) else { continue }
+            guard !cancel.isCancelled, let values = read ?? nil else { return }
+            for ((key, stamp), ms) in zip(asked, values) where self.movieDatesWanted[key] == stamp {
+                self.movieDatesWanted[key] = nil
                 self.movieDatesTaken[key] = (
-                    MovieStamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes),
-                    DateFilter.plausible(ms).map { Date(timeIntervalSince1970: Double($0) / 1000) }
+                    stamp, DateFilter.plausible(ms).map { Date(timeIntervalSince1970: Double($0) / 1000) }
                 )
             }
-            self.pane?.refresh(paths: Set(wanted))
+            self.pane?.refresh(paths: Set(asked.map(\.0)))
             if !self.movieDatesWanted.isEmpty { self.readMovieDatesSoon() }
         }
     }
 
-    private func forgetDatesTakenWanted() {
-        datesTakenAskedThisListing.removeAll()
-        movieDatesRead?.cancel()
+    /// The movies' dates go, and their read stops: the folder left, or the time zone changed.
+    private func forgetMovieDates() {
+        movieDatesRead?.cancel.cancel()
         movieDatesRead = nil
         movieDatesTaken.removeAll()
         movieDatesWanted.removeAll()
+    }
+
+    private func forgetDatesTakenWanted() {
+        datesTakenAskedThisListing.removeAll()
+        forgetMovieDates()
         guard !datesTakenWanted.isEmpty else { return }
         datesTakenWanted = [:]
         datesTakenOrder = []

@@ -1665,6 +1665,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             self.group?.tabChanged(self)
         }
         content.onNeedsTagNames = { [weak pane] in pane?.reload(changedPaths: []) }
+        content.onNeedsReadingAgain = { [weak pane] in pane?.reload(changedPaths: []) }
         // A viewer's bar says its file's tags as they are read.
         content.onTagsRead = { [weak self] in self?.viewersTagsRead() }
         content.onScrollIdle = { [weak self] in

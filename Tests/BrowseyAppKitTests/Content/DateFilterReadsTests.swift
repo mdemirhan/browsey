@@ -143,6 +143,81 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { reads.asked.count == 2 && names(tab) == ["b.txt"] })
         }
 
+        // A file grown while its tab was in the background shows its new size when the tab comes back: the read that
+        // names nothing finds what changed, and those rows' details are read again; the others' aren't.
+        @Test func aFileChangedWhileUnwatchedShowsItsNewDetailsOnComingBack() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Grown", ["a.txt", "b.txt"])
+            let tab = try await harness.open(dir.path)
+            tab.perform(.viewAsDetails)
+            let a = dir.appendingPathComponent("a.txt").path
+            let b = dir.appendingPathComponent("b.txt").path
+            #expect(
+                await waitUntil {
+                    harness.layout(tab)
+                    return tab.content.metadata(for: a)?.sizeBytes == 5 && tab.content.metadata(for: b) != nil
+                })
+            try Data("hello, a longer file".utf8).write(to: URL(fileURLWithPath: a))
+            tab.activePane.cameBack(refreshingTree: false)
+            #expect(
+                await waitUntil {
+                    harness.layout(tab)
+                    return tab.content.metadata(for: a)?.sizeBytes == 20
+                })
+        }
+
+        // A sidecar edited while no watch looked is found by its time and size on the read that names nothing, and its
+        // picture drawn again; one with no time and size (a link) is taken as changed only when a change may be it.
+        @Test func aSidecarEditedUnwatchedIsFoundByItsStamp() {
+            func entry(_ name: String, _ modified: Int64?, _ size: Int64?) -> DirectoryEntry {
+                var fields: [String: Any] = [
+                    "path": "/f/\(name)", "name": name, "fileExtension": String(name.split(separator: ".").last!),
+                    "kind": "file", "isHidden": false, "isSymlink": false,
+                ]
+                fields["modifiedMs"] = modified
+                fields["sizeBytes"] = size
+                // The listing's own entries are made by its read; a test spells one as it is kept.
+                return try! JSONDecoder().decode(
+                    DirectoryEntry.self, from: JSONSerialization.data(withJSONObject: fields))
+            }
+            let picture = entry("a.jpg", 1, 100)
+            let stayed: Set<DiskPath> = [DiskPath("/f/a.jpg")]
+            let before = ListingSidecars([picture, entry("a.xmp", 1, 10)], caseSensitive: false)
+            let edited = ListingSidecars([picture, entry("a.xmp", 2, 12)], caseSensitive: false)
+            #expect(
+                ContentPaneController.picturesTouched(by: [], before: before, now: edited, stayed: stayed) == stayed)
+            #expect(ContentPaneController.picturesTouched(by: [], before: before, now: before, stayed: stayed).isEmpty)
+            let link = ListingSidecars([picture, entry("a.xmp", nil, nil)], caseSensitive: false)
+            #expect(ContentPaneController.picturesTouched(by: [], before: link, now: link, stayed: stayed).isEmpty)
+            #expect(ContentPaneController.picturesTouched(by: nil, before: link, now: link, stayed: stayed) == stayed)
+        }
+
+        // Search results' Date Taken column reads each result's own date, though the folder was listed for Date Taken.
+        @Test func searchResultsReadTheirOwnDateTaken() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Searched", ["notes.txt"])
+            try MovieFixtures.clip.write(to: dir.appendingPathComponent("clip.mov"))
+            let tab = try await harness.open(dir.path)
+            tab.perform(.viewAsDetails)
+            tab.perform(.sortByDateTaken)
+            #expect(await waitUntil { tab.activePane.shownSortBy == .dateTaken && tab.content.entries.count == 2 })
+            let engine = FakeSearchEngine()
+            let timers = ManualTimers()
+            tab.search.session.engine = engine
+            tab.search.session.timers = timers
+            engine.finds = { _ in (["clip.mov"], false, false) }
+            let field = try #require(tab.searchField)
+            field.stringValue = "clip"
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            timers.advance(0.4)
+            #expect(await waitUntil { tab.content.entries.map(\.name) == ["clip.mov"] })
+            let clip = try #require(tab.content.entries.first)
+            _ = tab.content.dateTaken(of: clip)
+            #expect(await waitUntil { tab.content.dateTaken(of: clip) == Date(timeIntervalSince1970: 1_580_702_706) })
+        }
+
         // A window coming back, its watch resumed, reads Date Last Opened again as a tab coming back does.
         @Test func aWindowComingBackReadsLastOpenedAgain() async throws {
             let harness = try ExplorerHarness.windowless()
