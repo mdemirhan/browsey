@@ -105,24 +105,21 @@ final class ItemTileView: NSView {
     private var asked = 0
     /// The preview's clear margin being found, off the main thread.
     private var trimming: Task<Void, Never>?
-    /// The store is telling what it keeps, at once, as it is asked: no preview yet is not no preview.
-    private var answeringAtOnce = false
-
     /// Asks for the preview `pixelSize` across, the ask before let go. The store tells at once what it keeps (a
-    /// smaller one, as a stand-in, or nothing yet), and later what it made: nil told later is no preview at all.
+    /// smaller one, as a stand-in, or nothing yet), and later what it made, its last answer saying so: a last nil is no
+    /// preview at all, an earlier one only that none is kept yet.
     private func ask(_ pixelSize: Int) {
         guard let source else { return }
         asked = pixelSize
         load?.cancel()
-        answeringAtOnce = true
         let handle = source.store.load(
             path: path, kind: source.kind, size: pixelSize, shownIn: source.screen, listing: listing
         ) {
-            [weak self] picture in
+            [weak self] picture, final in
             guard let self else { return }
             guard let picture else {
                 // None can be made: the icon stays, and a larger place asks for nothing.
-                if !self.answeringAtOnce, self.shown == .icon { self.source = nil }
+                if final, self.shown == .icon { self.source = nil }
                 return
             }
             // The last told is the one shown: a stand-in still being cut gives way to the picture made.
@@ -138,7 +135,6 @@ final class ItemTileView: NSView {
                 self.showPreview(part)
             }
         }
-        answeringAtOnce = false
         load = handle
     }
 

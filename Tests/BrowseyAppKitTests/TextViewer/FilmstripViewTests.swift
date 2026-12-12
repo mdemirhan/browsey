@@ -206,7 +206,8 @@ import Testing
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
         strip.show(items, current: 0, reading: 1)
-        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 4 })
+        // Every place's last answer, checked against its file for this reading.
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.finalPreviewPaths.count == 4 })
         let listing = strip.listingForTests
         // Down to one file, then to another (nothing in common), then back to all: the same reading throughout.
         strip.show([items[0]], current: 0, reading: 1)
@@ -216,14 +217,14 @@ import Testing
             width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path))
         strip.show(items, current: 0, reading: 1)
         #expect(strip.listingForTests === listing)
-        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 4 })
+        // Answered at once, finally, by the preview kept for this reading: nothing is read again.
+        #expect(strip.finalPreviewPaths.contains(items[2].path))
         func isRed(_ index: Int) -> Bool {
             guard let image = strip.drawnPicture(at: index).cgImage(forProposedRect: nil, context: nil, hints: nil),
                 let color = TestPictures.middleColor(of: image)
             else { return false }
             return color.red > color.blue && color.red > color.green
         }
-        try await Task.sleep(for: .milliseconds(200))
         #expect(!isRed(2), "kept as it was read")
     }
 
