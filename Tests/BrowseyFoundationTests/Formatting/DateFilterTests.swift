@@ -108,6 +108,22 @@ struct DateFilterTests {
         #expect(measured.seconds < 0.5, "\(measured.seconds) s for 100,000 items")
     }
 
+    // The Date menu of a large folder spanning years, its tree and every row with its count, is worked out quickly.
+    @Test func theMenuOfALargeFolderIsQuick() {
+        var generator = SeededGenerator(seed: 13)
+        let facts = (0..<50_000).map { index in
+            Self.fact(
+                "\(index).jpg", ms: Int64.random(in: Self.ms(2016, 1, 1)...Self.ms(2026, 12, 1), using: &generator))
+        }
+        let filters = PaneFilters(isShown: true, chosen: [.date: ["date:y-2020", "date:not-m-2020-06", "date:today"]])
+        let measured = CPUTime.measureThread {
+            filters.menu(
+                .date, items: facts, now: Self.now, calendar: Self.utcCalendar(), locale: Locale(identifier: "en_US"))
+        }
+        #expect(measured.value.filter { $0.depth == 0 && $0.value.id.hasPrefix("date:y-") }.count == 11)
+        #expect(measured.seconds < 1.0, "\(measured.seconds) s for 50,000 items")
+    }
+
     // MARK: The Recent spans
 
     // Today, Yesterday, the six days before that, the 23 before those, as Finder's and 3.x's groups count them.

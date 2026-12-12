@@ -1863,10 +1863,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         DateFilter.calendar(timeZone: timeZone ?? currentTimeZone())
     }
 
-    /// A finder of the items' days for one pass, in the pane's time zone.
+    /// The finder of the items' days in the pane's time zone, kept while the zone stays, so the day starts of each
+    /// month it worked out serve every pass after: a key typed with a date chosen asks the calendar nothing again.
     private func filterDayFinder(timeZone: TimeZone? = nil, nowDate: Date? = nil) -> CivilDayFinder {
-        CivilDayFinder(calendar: filterCalendar(timeZone: timeZone), now: nowDate ?? now())
+        let zone = timeZone ?? currentTimeZone()
+        if let kept = keptDayFinder, kept.calendar.timeZone == zone { return kept }
+        let finder = CivilDayFinder(calendar: filterCalendar(timeZone: zone), now: nowDate ?? now())
+        keptDayFinder = finder
+        return finder
     }
+
+    private var keptDayFinder: CivilDayFinder?
 
     /// The chosen dates made ready for a pass, once, when `.date` is read.
     private func filterDateSelection(
