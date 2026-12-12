@@ -143,6 +143,24 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { reads.asked.count == 2 && names(tab) == ["b.txt"] })
         }
 
+        // A window coming back, its watch resumed, reads Date Last Opened again as a tab coming back does.
+        @Test func aWindowComingBackReadsLastOpenedAgain() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "WindowBack", ["a.txt", "b.txt"])
+            let tab = try await harness.open(dir.path)
+            let reads = recording(tab)
+            tab.content.setPaneFilters(Self.neverOpened)
+            #expect(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
+
+            reads.answer = { $0.hasSuffix("/a.txt") ? Self.opened : nil }
+            tab.activePane.noteWatchReconciliationDispatched(for: DiskPath(dir.path))
+            tab.content.show(
+                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                changedPaths: [])
+            #expect(await waitUntil { reads.asked.count == 2 && names(tab) == ["b.txt"] })
+        }
+
         // Sidecars shown again by a view that doesn't fold them have their dates read, rather than counting as read
         // with none: a Never Opened sidecar stays listed.
         @Test func sidecarsShownAgainHaveTheirDatesRead() async throws {

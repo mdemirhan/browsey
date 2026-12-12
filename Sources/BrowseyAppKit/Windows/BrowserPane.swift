@@ -685,6 +685,9 @@ final class BrowserPane {
     /// it again once the pane settles back on `path`.
     func noteWatchReconciliationDispatched(for path: DiskPath) {
         guard loaded, !folderLetGo, DiskPath(folderPath) == path else { return }
+        // No watch kept the folder current while its window was away: what a read of it can't tell is read again when
+        // wanted, as for a tab coming back.
+        content.folderWasUnwatched()
         pendingWatchReconciliation = path
         reconciliationAfterRead = readsBegun
     }
