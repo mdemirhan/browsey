@@ -485,10 +485,12 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
         {
             view.lineAbove = rank != above
         }
-        // The Date menu's: between the Recent spans and the calendar, and above the items without a date.
+        // The Date menu's: between the Recent spans and the calendar, above the items without a date, and above a
+        // heading with rows above it. A row right under a heading has none of its own: the heading's line is enough.
         if let value = items[row].row, value.separatedAbove, row > 0, items[row - 1].row != nil {
             view.lineAbove = true
         }
+        if owner?.group == .date, case .heading = items[row], row > 0 { view.lineAbove = true }
         return view
     }
 

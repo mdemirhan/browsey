@@ -84,6 +84,7 @@ How names are ordered and matched, what search and the filters find, batch renam
       The tree is the whole folder's, so typing a name changes counts, not rows.
       The menu's field, where it shows, looks through the top rows alone.
     - **The row of the items without the date comes last**, under a line: No Date, Never Opened, No Date Added or No Date Taken.
+      The "Selected" and "Not in This Folder" headings are under a line too when rows are above them, and the row right under a heading has none.
     - **A period is chosen as a rule, in or out, the same in every folder**: checking a row puts it in, and unchecking a row inside a period that is in takes it out of it ("2022 except June").
       A row is checked when every day of it holding items here is in, − when some are;
       checking a − row puts it in whole, and unchecking a checked one takes off everything chosen inside it.

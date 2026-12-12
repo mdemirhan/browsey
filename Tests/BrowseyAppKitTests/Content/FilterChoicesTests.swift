@@ -182,6 +182,29 @@ extension ExplorerWindowlessTests {
             #expect(lines == [false, true, false, true])
         }
 
+        // In the Date menu a heading has a line above it, and the row under it none, so no two lines meet.
+        @Test func aDateHeadingHasALineAboveAndTheRowUnderItNone() {
+            func row(_ title: String, section: FilterMenuRow.Section, line: Bool = false) -> FilterMenuRow {
+                var made = FilterMenuRow(
+                    value: FilterValue(id: "date:\(title)", title: title, rank: []), count: 1, isChosen: true,
+                    section: section)
+                made.separatedAbove = line
+                return made
+            }
+            let rows = [
+                row("Today", section: .offered), row("No Date", section: .offered, line: true),
+                row("2019", section: .missing, line: true), row("2018", section: .missing),
+            ]
+            let popover = FilterChoicesPopover(group: .date, rows: { rows }, onToggle: { _ in true }, onClearGroup: {})
+            popover.refresh(keeping: nil)
+            let view = popover.view
+            if case .heading(let text) = view.items[2] { #expect(text == "Not in This Folder") } else { Issue.record() }
+            let lines = (0..<view.items.count).map {
+                (view.tableView(view.table, rowViewForRow: $0) as? TagChecklistRowView)?.lineAbove
+            }
+            #expect(lines == [false, true, true, false, false])
+        }
+
         // MARK: Remove All Names
 
         @Test func removeAllNamesTakesOffTheNamesAndNothingElse() async throws {
