@@ -336,7 +336,9 @@ extension ClipboardTexts {
         }
         if !report.insideReplaced.isEmpty {
             // Their folder came off the clipboard in this Add (Use These), so it isn't named.
-            parts.append("\(named(report.insideReplaced)) left off with its folder")
+            parts.append(
+                "\(named(report.insideReplaced)) left off with "
+                    + (report.insideReplaced.count == 1 ? "its folder" : "their folders"))
         }
         if !report.alreadyThere.isEmpty {
             parts.append("\(named(report.alreadyThere)) already on it")
