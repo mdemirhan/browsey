@@ -117,9 +117,12 @@ public struct CivilDay: Hashable, Comparable, Sendable {
     public func adding(days: Int) -> CivilDay { CivilDay(number: number + days) }
 
     /// A day of a year from 1 to 9999 that the calendar has.
+    /// Whether it is a day of the calendar: not one of the ten the change to the Gregorian calendar skipped, 5 to 14
+    /// October 1582, as the system's calendar skips them.
     public var isValid: Bool {
         (1...9999).contains(year) && (1...12).contains(month) && day >= 1
             && day <= Self.days(inYear: year, month: month)
+            && !(year == 1582 && month == 10 && (5...14).contains(day))
     }
 
     /// The days of a month as the calendar of the Date filter counts them: by the Julian rule before 1583, as the

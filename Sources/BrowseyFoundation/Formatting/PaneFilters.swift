@@ -476,9 +476,11 @@ public struct PaneFilters: Codable, Equatable, Sendable {
     /// it that holds items in `tree` is in (the period's own rule with no `tree`, or none of its days here): checking
     /// one takes off every rule at or under it and puts it in unless what it is part of already does; unchecking one
     /// takes them off and puts it out (an exception) when what it is part of puts it in. Unchecking the last of a
-    /// period's days in here unchecks that period too, as a tree's checkboxes do, so nothing chosen is left that shows
-    /// no mark. Any other value is chosen or taken off. False, and nothing changed, when it can't be: the menu would
-    /// hold more than are kept.
+    /// period's days in here unchecks that period too, and so on up, as a tree's checkboxes do: a period a rule at or
+    /// above it puts in, none of whose days here is in any longer, is put out whole (its days' exceptions become its
+    /// own), so nothing chosen is left that shows no mark. A period no rule puts in is passed through, and what is
+    /// chosen under it, maybe in another folder, stays. Any other value is chosen or taken off. False, and nothing
+    /// changed, when it can't be: the menu would hold more than are kept.
     @discardableResult
     public mutating func toggleDate(_ id: String, tree: DateFilterTree?, selection: DateSelection) -> Bool {
         guard case .period(let period, _)? = DateChoice(id: id) else { return toggle(id, in: .date) }
@@ -509,13 +511,16 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         set(period, in: wanted)
         if !wanted {
             var taken = period
-            while let owner = DateSelection.includingPeriod(above: taken, rules: rules) {
-                let here = days(owner)
+            while let above = taken.parent {
+                let here = days(above)
+                // Something of it here is still in (it shows −), and so is of every period it is part of.
                 guard !here.isEmpty, !here.contains(where: { DateSelection.isIncluded($0, rules: rules) }) else {
                     break
                 }
-                set(owner, in: false)
-                taken = owner
+                if rules[above] == true || DateSelection.inheritsIncluded(above, rules: rules) {
+                    set(above, in: false)
+                }
+                taken = above
             }
         }
         guard ids.count <= Self.savedLimit else { return false }
@@ -593,7 +598,8 @@ public struct PaneFilters: Codable, Equatable, Sendable {
     ) -> [T] {
         guard isFiltering else { return items }
         let matchers = nameMatchers()
-        let resolvedDates = dates ?? (choosesDates ? dateSelection() : nil)
+        // Made once whenever a date is chosen, understood or not, so no item makes its own.
+        let resolvedDates = dates ?? (chosenIDs(.date).isEmpty ? nil : dateSelection())
         return items.filter { keeps(facts($0), matchers: matchers, dates: resolvedDates, cache: cache) }
     }
 
@@ -718,7 +724,9 @@ public struct PaneFilters: Codable, Equatable, Sendable {
             var row = FilterMenuRow(
                 value: FilterValue(id: id, title: tree.rowTitle(period, atTop: depth == 0), rank: []),
                 count: count(period), isChosen: mark.checked, section: .offered)
-            row.isMixed = mark.mixed
+            // Chosen by a rule of its own though none of its days here is in ("2022 except June" where 2022 is only
+            // June): mixed, never unmarked, as it still filters.
+            row.isMixed = mark.mixed || (!mark.checked && dates.rules[period] == true)
             row.depth = depth
             row.parentID = parent
             row.hasChildren = !children.isEmpty

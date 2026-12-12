@@ -88,7 +88,8 @@ How names are ordered and matched, what search and the filters find, batch renam
       A row is checked when every day of it holding items here is in, − when some are;
       checking a − row puts it in whole, and unchecking a checked one takes off everything chosen inside it.
       Unchecking the last checked row inside a period unchecks the period, and so on up, as a tree's checkboxes do: nothing stays chosen that shows no mark here.
-      A period whose days holding items here are all out shows − under "Selected", as it still filters.
+      A month emptied day by day becomes an exception of its own in place of its days'; a period no rule puts in is passed over, so what was chosen inside it in another folder stays.
+      A period chosen whose days holding items here are all out shows −, as a row of the tree or under "Selected", as it still filters.
       The Recent rows and the row without a date are choices beside the calendar: an item is shown when the calendar puts it in or any of them holds it.
       The bar's button says the choices so: "2022 except June", or "Date · 2" for two.
     - **The date field is the pane's** (the owner, 2026-12-12): kept with the pane, its tab and at quit, and by tab views;

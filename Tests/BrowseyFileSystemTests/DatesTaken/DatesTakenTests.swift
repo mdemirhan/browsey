@@ -543,6 +543,7 @@ import Testing
         #expect(DatesTaken.localDate(fromExif: "2023:13:01 10:00:00") == nil)
         #expect(DatesTaken.localDate(fromExif: "2023:02:28 25:00:00") == nil)
         #expect(DatesTaken.localDate(fromExif: "2024:02:29 10:00:00") == "2024-02-29T10:00:00")
+        #expect(DatesTaken.localDate(fromExif: "1582:10:10 12:00:00") == nil)
         #expect(DatesTaken.taken(fromMovieDate: "2023-02-31T10:00:00+0300") == nil)
         #expect(DatesTaken.taken(fromMovieDate: "2023-02-28T10:00:00+0300")?.local == "2023-02-28T10:00:00")
     }

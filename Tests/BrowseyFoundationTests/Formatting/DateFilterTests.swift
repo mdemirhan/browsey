@@ -365,6 +365,64 @@ struct DateFilterTests {
         #expect(selected.map(\.value.title) == ["2022"] && selected[0].isMixed && !selected[0].isChosen)
     }
 
+    // The cascade goes up through a period that is out: "2022 except June" with June 10 put back in, July then taken
+    // out, and June 10 taken out leaves nothing of 2022 here in, so 2022 goes; a month whose every day here is out
+    // becomes an exception of its own in place of its days', while another month keeps the year in.
+    @Test func theCascadeGoesUpThroughAPeriodThatIsOut() {
+        let times =
+            [Self.ms(2022, 6, 10), Self.ms(2022, 6, 11), Self.ms(2022, 7, 10)]
+            + (0..<16).map { Self.ms(2021, 1 + $0 % 12, 1 + $0 / 12) }
+        let tree = Self.tree(times, now: Self.now)
+        func toggled(_ ids: [String], _ id: String) -> [String] {
+            var filters = PaneFilters(isShown: true, chosen: ids.isEmpty ? [:] : [.date: ids])
+            let selection = filters.dateSelection(
+                now: Self.now, finder: CivilDayFinder(calendar: Self.utcCalendar(), now: Self.now))
+            let done = filters.toggleDate(id, tree: tree, selection: selection)
+            #expect(done)
+            return filters.chosenIDs(.date)
+        }
+        var ids = toggled([], "date:y-2022")
+        ids = toggled(ids, "date:m-2022-06")
+        #expect(ids == ["date:y-2022", "date:not-m-2022-06"])
+        ids = toggled(ids, "date:d-2022-06-10")
+        ids = toggled(ids, "date:m-2022-07")
+        #expect(Set(ids) == ["date:y-2022", "date:not-m-2022-06", "date:d-2022-06-10", "date:not-m-2022-07"])
+        ids = toggled(ids, "date:d-2022-06-10")
+        #expect(ids.isEmpty)
+        // A month emptied day by day becomes its own exception; July keeps 2022 in.
+        ids = toggled(["date:y-2022"], "date:d-2022-06-10")
+        #expect(ids == ["date:y-2022", "date:not-d-2022-06-10"])
+        ids = toggled(ids, "date:d-2022-06-11")
+        #expect(ids == ["date:y-2022", "date:not-m-2022-06"])
+        // A day chosen in another folder, under a month no rule puts in, stays when one here is checked and unchecked.
+        ids = toggled(["date:d-2022-06-03"], "date:d-2022-06-10")
+        ids = toggled(ids, "date:d-2022-06-10")
+        #expect(ids == ["date:d-2022-06-03"])
+    }
+
+    // A period chosen by a rule of its own none of whose days here is in shows mixed where it is a row of the tree, as
+    // it shows under Selected: it still filters.
+    @Test func aPeriodChosenWithNothingHereInShowsMixed() {
+        let items =
+            [Self.fact("a", ms: Self.ms(2022, 6, 10)), Self.fact("b", ms: Self.ms(2022, 6, 11))]
+            + (0..<20).map { Self.fact("old\($0)", ms: Self.ms(2000 + $0, 3, 1)) }
+        let filters = PaneFilters(isShown: true, chosen: [.date: ["date:y-2022", "date:not-m-2022-06"]])
+        let rows = filters.menu(.date, items: items, now: Self.now, calendar: Self.utcCalendar())
+        let year = rows.first { $0.value.id == "date:y-2022" && $0.section == .offered }
+        #expect(year?.isMixed == true && year?.isChosen == false)
+        #expect(rows.first { $0.value.id == "date:y-2005" }?.isMixed == false)
+    }
+
+    // Only choices a later build understands, in a large folder: one selection is made for the pass, and every item
+    // stays, quickly.
+    @Test func choicesNotUnderstoodFilterNothingQuickly() {
+        let facts = (0..<50_000).map { Self.fact("\($0).jpg", ms: Self.ms(2020, 1, 1) + Int64($0) * 60_000) }
+        let filters = PaneFilters(isShown: true, chosen: [.date: ["date:hour-2020-01-01T10"]])
+        let measured = CPUTime.measureThread { filters.filter(facts, facts: { $0 }) }
+        #expect(measured.value.count == facts.count)
+        #expect(measured.seconds < 0.5, "\(measured.seconds) s for 50,000 items")
+    }
+
     // Before 1583 the calendar is the Julian one, as the system's is there: a Julian 29 February is a day of its own,
     // with its weekday, and a row of it is understood when chosen.
     @Test func daysBeforeFifteenEightyThreeAreTheCalendars() {
@@ -373,6 +431,7 @@ struct DateFilterTests {
         let leap = Self.ms(1500, 2, 29, calendar: calendar)
         #expect(finder.day(of: leap) == Self.day(1500, 2, 29))
         #expect(Self.day(1500, 2, 29).isValid && !Self.day(1700, 2, 29).isValid)
+        #expect(!Self.day(1582, 10, 10).isValid && Self.day(1582, 10, 4).isValid && Self.day(1582, 10, 15).isValid)
         #expect(DateChoice(id: "date:d-1500-02-29") == .period(.day(Self.day(1500, 2, 29)), included: true))
         #expect(
             DateFilterTree.title(.day(Self.day(1582, 10, 4)), now: Self.now, calendar: calendar) == "Thu, Oct 4, 1582")

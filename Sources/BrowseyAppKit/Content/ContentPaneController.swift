@@ -1908,7 +1908,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         for groups: Set<FilterGroup>, filters: PaneFilters? = nil, nowDate: Date? = nil, finder: CivilDayFinder? = nil
     ) -> DateSelection? {
         let active = filters ?? paneFilters
-        guard groups.contains(.date), active.choosesDates else { return nil }
+        // Made whenever a date is chosen, understood or not: without it each item would make its own.
+        guard groups.contains(.date), !active.chosenIDs(.date).isEmpty else { return nil }
         let nowDate = nowDate ?? now()
         return active.dateSelection(now: nowDate, finder: finder ?? filterDayFinder(nowDate: nowDate))
     }
