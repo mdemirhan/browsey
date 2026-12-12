@@ -918,6 +918,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // A picture or a sidecar in iCloud only may have come down since: its date taken and its rating are asked
             // for again, once.
             datesTakenAskedThisListing.removeAll()
+            movieDatesTaken.removeAll()
             ratingsAskedThisListing.removeAll()
             if !preserveFilterDates {
                 invalidateFilterDatesOnRefresh(changedPaths: changedPaths, nextEntries: newEntries)
@@ -3880,9 +3881,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func dateTaken(of entry: DirectoryEntry) -> Date? {
         // A listing read for Date Taken has every item's, none included.
         if listingReads.dateTakenTimeZoneID != nil { return entry.listedDateTakenAt }
-        guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else {
-            return nil
-        }
+        guard !entry.isDirectoryLike, DatesTaken.hasDateTaken(fileExtension: entry.fileExtension) else { return nil }
+        guard PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else { return movieDateTaken(of: entry) }
         let key = DiskPath(entry.path)
         switch PreviewFactsCache.shared.known(key, factsStamp(of: entry, key: key)) {
         case .read(let facts): return facts?.dateTaken
@@ -3939,8 +3939,59 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// Another folder: the dates asked for in the last one are no longer wanted, and their read stops.
+    /// A movie's date taken, for the List's column: read off the main thread with the others asked for, kept for its
+    /// time and size, and read again by the next listing (a file in iCloud only may have come down since).
+    private func movieDateTaken(of entry: DirectoryEntry) -> Date? {
+        let key = DiskPath(entry.path)
+        let stamp = MovieStamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
+        if let known = movieDatesTaken[key], known.stamp == stamp { return known.date }
+        if movieDatesWanted.insert(key).inserted { readMovieDatesSoon() }
+        return nil
+    }
+
+    private struct MovieStamp: Equatable {
+        var modifiedMs: Int64?
+        var sizeBytes: Int64?
+    }
+
+    private var movieDatesTaken: [DiskPath: (stamp: MovieStamp, date: Date?)] = [:]
+    private var movieDatesWanted = Set<DiskPath>()
+    private var movieDatesRead: Task<Void, Never>?
+
+    /// The movies asked for are read as one list once the main loop turns, and their rows drawn again.
+    private func readMovieDatesSoon() {
+        guard movieDatesRead == nil else { return }
+        let folder = DiskPath(folderPath)
+        let zone = currentTimeZone()
+        movieDatesRead = Task { @MainActor [weak self] in
+            await Task.yield()
+            guard let self else { return }
+            let wanted = Array(self.movieDatesWanted)
+            let paths = wanted.map(\.string)
+            let read = await BlockingWork.runUnlessCancelled(qos: .utility) {
+                DatesTaken.readMillisecondsIfNotCancelled(paths, timeZone: zone, qos: .utility, cancel: nil)
+            }
+            self.movieDatesRead = nil
+            guard !Task.isCancelled, DiskPath(self.folderPath) == folder, let values = read ?? nil else { return }
+            self.movieDatesWanted.subtract(wanted)
+            for (key, ms) in zip(wanted, values) {
+                guard let entry = self.listedEntry(at: key.string) else { continue }
+                self.movieDatesTaken[key] = (
+                    MovieStamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes),
+                    DateFilter.plausible(ms).map { Date(timeIntervalSince1970: Double($0) / 1000) }
+                )
+            }
+            self.pane?.refresh(paths: Set(wanted))
+            if !self.movieDatesWanted.isEmpty { self.readMovieDatesSoon() }
+        }
+    }
+
     private func forgetDatesTakenWanted() {
         datesTakenAskedThisListing.removeAll()
+        movieDatesRead?.cancel()
+        movieDatesRead = nil
+        movieDatesTaken.removeAll()
+        movieDatesWanted.removeAll()
         guard !datesTakenWanted.isEmpty else { return }
         datesTakenWanted = [:]
         datesTakenOrder = []

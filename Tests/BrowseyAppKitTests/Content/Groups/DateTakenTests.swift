@@ -2,6 +2,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import ImageIO
 import Testing
@@ -107,6 +108,24 @@ extension ExplorerWindowlessTests {
                     return false
                 })
             #expect(tab.content.dateTaken(of: undated) == nil)
+            await harness.close()
+        }
+
+        // The List's Date Taken column reads a movie's own date too: this clip's header says 2020-02-03 04:05:06 UTC.
+        @Test func theColumnShowsWhenAMovieWasTaken() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = try harness.makeFolder(named: "Clips", files: 0)
+            try MovieFixtures.clip.write(to: folder.appendingPathComponent("clip.mov"))
+            try Data("notes".utf8).write(to: folder.appendingPathComponent("notes.txt"))
+            let tab = try await harness.open(folder.path)
+            tab.perform(.viewAsDetails)
+            tab.perform(.showDateTakenColumn)
+            let entries = Dictionary(uniqueKeysWithValues: tab.content.entries.map { ($0.name, $0) })
+            let clip = try #require(entries["clip.mov"])
+            let made = Date(timeIntervalSince1970: 1_580_702_706)
+            _ = tab.content.dateTaken(of: clip)
+            #expect(await waitUntil { tab.content.dateTaken(of: clip) == made })
+            #expect(tab.content.dateTaken(of: try #require(entries["notes.txt"])) == nil)
             await harness.close()
         }
 
