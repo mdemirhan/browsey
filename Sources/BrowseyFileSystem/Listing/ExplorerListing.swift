@@ -446,8 +446,9 @@ enum ExplorerListing {
                 }
                 // What the folder read gave (getattrlistbulk gives it with each item) is kept, in every view and order:
                 // the status text has a selected file's size, and the List its dates and permissions, with nothing
-                // more to read. A link's are its target's, asked for only when the order needs them.
-                if record.type != .symlink, let known = record.lstat {
+                // more to read. A link's are its target's, asked for only when the order needs them; one that leads
+                // nowhere is listed as a file, with its own, as its columns show them.
+                if record.type != .symlink || kind == .other, let known = record.lstat {
                     if entry.sizeBytes == nil, kind == .file || kind.isAlias { entry.sizeBytes = known.size }
                     entry.modifiedMs = known.mtimeMs
                     entry.createdMs = known.birthtimeMs

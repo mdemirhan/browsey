@@ -221,7 +221,7 @@ struct PreviewOptionsTests {
             days.key(milliseconds: try ms(2026, 11, 2, 7)), days.key(milliseconds: try ms(2026, 10, 14, 9)),
         ]
         let spans = EntryGroups.make(keys: keys, groupBy: .dateTaken, foldersFirst: false)
-        #expect(spans.map(\.group.title) == ["Mon, Nov 2", "Wed, Oct 14", "No Date"])
+        #expect(spans.map(\.group.title) == ["Mon, Nov 2", "Wed, Oct 14", "No Date Taken"])
         #expect(spans.map(\.positions) == [[2], [0, 3], [1]])
         #expect(spans.map(\.group.countText) == ["1 item", "2 items", nil])
         // Other groups have no count.
