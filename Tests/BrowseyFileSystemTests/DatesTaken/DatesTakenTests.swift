@@ -31,7 +31,7 @@ import Testing
         try write(DatesTakenFixtures.taken, root.appending("taken.jpg"))
         try write(DatesTakenFixtures.digitized, root.appending("digitized.jpg"))
         try write(DatesTakenFixtures.undated, root.appending("undated.jpg"))
-        // Only photos: a video has no date taken here, though it has a creation date.
+        // A movie has one too: this one's header was made 2020-02-03 04:05:06 UTC, shown on this Mac's clock.
         try write(DatesTakenFixtures.clip, root.appending("clip.mov"))
         let names = [
             "taken.jpg", "digitized.jpg", "undated.jpg", "clip.mov", "notes.txt", "broken.jpg", "missing.jpg",
@@ -40,14 +40,15 @@ import Testing
         let answers = await DatesTaken.read(names.map { root.appending($0).path })
         #expect(
             answers == [
-                "2021-07-04T09:15:30", "2019-12-31T23:59:58", nil, nil, nil, nil, nil, nil,
+                "2021-07-04T09:15:30", "2019-12-31T23:59:58", nil, Self.onThisMacsClock(1_580_702_706), nil, nil, nil,
+                nil,
             ])
         #expect(await DatesTaken.read([]).isEmpty)
     }
 
-    // Date Taken, as an order, groups and the List's column go by it: a photo's EXIF date, on this Mac's clock or in
-    // the offset the camera wrote; anything else, or a photo without one, its creation date.
-    @Test func dateTakenIsThePhotosOwnElseTheCreationDate() throws {
+    // Date Taken, as an order, groups and the List's column go by it: a photo's EXIF date, on this Mac's clock whatever
+    // offset the camera wrote; anything else, and a photo without one, has none, whatever dates the disk keeps.
+    @Test func dateTakenIsThePhotosOwnAndNothingElse() throws {
         let root = try TemporaryDirectory()
         defer { root.remove() }
         try write(DatesTakenFixtures.taken, root.appending("taken.jpg"))
@@ -59,10 +60,9 @@ import Testing
             calendar.date(from: DateComponents(year: 2021, month: 7, day: 4, hour: 9, minute: 15, second: 30)))
         let expected = Int64(local.timeIntervalSince1970 * 1000)
         #expect(DatesTaken.takenMilliseconds(root.appending("taken.jpg").path) == expected)
-        #expect(DatesTaken.milliseconds(of: root.appending("taken.jpg").path, createdMs: 5) == expected)
-        #expect(DatesTaken.milliseconds(of: root.appending("undated.jpg").path, createdMs: 5) == 5)
-        #expect(DatesTaken.milliseconds(of: root.appending("notes.txt").path, createdMs: 7) == 7)
-        #expect(DatesTaken.milliseconds(of: root.appending("missing.jpg").path, createdMs: nil) == nil)
+        #expect(DatesTaken.takenMilliseconds(root.appending("undated.jpg").path) == nil)
+        #expect(DatesTaken.takenMilliseconds(root.appending("notes.txt").path) == nil)
+        #expect(DatesTaken.takenMilliseconds(root.appending("missing.jpg").path) == nil)
         // The camera's clock is read on this Mac's, whatever offset it wrote: 09:15 abroad is 09:15 here. The offset is
         // kept beside it for the Info panel, a malformed one dropped.
         #expect(DatesTaken.milliseconds(local: "2021-07-04T09:15:30") == expected)
@@ -370,5 +370,169 @@ import Testing
         let resolvedCreated = try #require(
             ExplorerListing.filterDates(linkItems, field: .created, timeZone: .current, cancel: ReadCancel(), native))
         #expect(resolvedCreated == [targetStat.birthtimeMs, brokenLstat.birthtimeMs])
+    }
+
+    // MARK: Movies
+
+    /// `seconds` since 1970 as "2020-02-03T04:05:06" on this Mac's clock.
+    static func onThisMacsClock(_ seconds: TimeInterval) -> String {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        let parts = calendar.dateComponents(
+            [.year, .month, .day, .hour, .minute, .second], from: Date(timeIntervalSince1970: seconds))
+        return String(
+            format: "%04d-%02d-%02dT%02d:%02d:%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0,
+            parts.hour ?? 0, parts.minute ?? 0, parts.second ?? 0)
+    }
+
+    /// `DatesTaken.takenMilliseconds` as the app calls it, on a thread of `BlockingWork`'s.
+    private func takenMilliseconds(_ path: String, timeZone: TimeZone = .current) async -> Int64? {
+        await BlockingWork.run { DatesTaken.takenMilliseconds(path, timeZone: timeZone) }
+    }
+
+    // A movie's own creation date, QuickTime's as an iPhone writes it, is the camera's clock: read on this Mac's clock
+    // whatever offset it wrote, as a photo's EXIF is, in a QuickTime movie and in an MPEG-4 one (where AVFoundation
+    // writes it as the file's `date`), whatever the header's time.
+    @Test func aMoviesOwnCreationDateIsTheCamerasClock() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let mov = root.appending("IMG_0001.MOV")
+        let mp4 = root.appending("IMG_0002.mp4")
+        let west = root.appending("IMG_0003.m4v")
+        try await TestMovies.write(mov, metadata: [(.quickTimeMetadataCreationDate, "2026-05-14T18:02:11+0300")])
+        try await TestMovies.write(
+            mp4, type: .mp4, metadata: [(.quickTimeMetadataCreationDate, "2026-05-14T18:02:11.250+03:00")])
+        try await TestMovies.write(west, metadata: [(.quickTimeMetadataCreationDate, "2025-12-31T23:59:59-0530")])
+        #expect(
+            await DatesTaken.read([mov.path, mp4.path, west.path])
+                == ["2026-05-14T18:02:11", "2026-05-14T18:02:11", "2025-12-31T23:59:59"])
+        #expect(await takenMilliseconds(mov.path) == DatesTaken.milliseconds(local: "2026-05-14T18:02:11"))
+        #expect(await takenMilliseconds(west.path) == DatesTaken.milliseconds(local: "2025-12-31T23:59:59"))
+        // Read on the clock of the zone asked for, as a photo's.
+        let utc = try #require(TimeZone(secondsFromGMT: 0))
+        let tokyo = try #require(TimeZone(secondsFromGMT: 9 * 3600))
+        let inUTC = try #require(await takenMilliseconds(mov.path, timeZone: utc))
+        let inTokyo = try #require(await takenMilliseconds(mov.path, timeZone: tokyo))
+        #expect(inUTC - inTokyo == 9 * 3600 * 1000)
+    }
+
+    // Without a creation date of its own, a movie's is its header's creation time, in UTC: a moment, the same in every
+    // zone, shown on this Mac's clock.
+    @Test func aMovieWithoutItsOwnDateHasItsHeadersTime() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let clip = root.appending("clip.mov")
+        try write(DatesTakenFixtures.clip, clip)
+        let moment: Int64 = 1_580_702_706_000
+        #expect(await takenMilliseconds(clip.path) == moment)
+        let tokyo = try #require(TimeZone(secondsFromGMT: 9 * 3600))
+        #expect(await takenMilliseconds(clip.path, timeZone: tokyo) == moment)
+        #expect(await DatesTaken.read([clip.path]) == [Self.onThisMacsClock(1_580_702_706)])
+        // One AVFoundation writes now has its header's time of now.
+        let written = root.appending("written.mov")
+        let before = Date()
+        try await TestMovies.write(written)
+        let header = try #require(await takenMilliseconds(written.path))
+        #expect(abs(Double(header) / 1000 - before.timeIntervalSince1970) < 60)
+    }
+
+    // A creation date the metadata names that isn't a date and a time is none: never AVFoundation's guess at it, nor
+    // the header's time it hides. A file that isn't a movie under a movie's name has none either.
+    @Test func aMovieWhoseDateIsntADateAndATimeHasNone() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let dayOnly = root.appending("day.mov")
+        let userData = root.appending("user data.mov")
+        let broken = root.appending("broken.mov")
+        try await TestMovies.write(dayOnly, metadata: [(.quickTimeUserDataCreationDate, "2020-01-02")])
+        try await TestMovies.write(userData, metadata: [(.quickTimeUserDataCreationDate, "2020-01-02T03:04:05")])
+        try write(Data("not really a movie".utf8), broken)
+        #expect(
+            await DatesTaken.read([dayOnly.path, userData.path, broken.path]) == [nil, "2020-01-02T03:04:05", nil])
+        #expect(await takenMilliseconds(dayOnly.path) == nil)
+        #expect(await takenMilliseconds(broken.path) == nil)
+    }
+
+    // A movie is read once a version, as a photo is: saved again with another date, it is read again.
+    @Test func aMoviesDateIsReadOnceForEachVersionOfIt() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let movie = root.appending("IMG_0004.MOV")
+        try await TestMovies.write(movie, metadata: [(.quickTimeMetadataCreationDate, "2026-05-14T18:02:11+0300")])
+        let first = try #require(await takenMilliseconds(movie.path))
+        #expect(DatesTaken.isKnown(movie.path))
+        #expect(DatesTaken.knownEntry(movie.path)?.taken == .clock("2026-05-14T18:02:11"))
+        let (same, seconds) = await BlockingWork.run {
+            CPUTime.measureThread { (0..<1_000).allSatisfy { _ in DatesTaken.takenMilliseconds(movie.path) == first } }
+        }
+        #expect(same)
+        #expect(seconds < 0.5)
+        try await TestMovies.write(movie, metadata: [(.quickTimeMetadataCreationDate, "2023-01-02T03:04:05+0100")])
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date(timeIntervalSinceNow: 60)], ofItemAtPath: movie.path)
+        #expect(await takenMilliseconds(movie.path) == DatesTaken.milliseconds(local: "2023-01-02T03:04:05"))
+    }
+
+    // Read ahead with photos, a few at a time, movies give the dates read one by one; a read stopped before it begins
+    // gives nothing and keeps nothing.
+    @Test func moviesReadAheadWithPhotosAndStopWhenAsked() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        var made: [String] = []
+        for index in 0..<6 {
+            let movie = root.appending(String(format: "m%02d.mov", index))
+            try await TestMovies.write(
+                movie, metadata: [(.quickTimeMetadataCreationDate, String(format: "2022-03-%02dT10:00:00Z", index + 1))]
+            )
+            let photo = root.appending(String(format: "p%02d.jpg", index))
+            try photoDated(String(format: "2022:04:%02d 10:00:00", index + 1), at: photo)
+            made += [movie.path, photo.path]
+        }
+        let paths = made
+        let stopped = ReadCancel()
+        stopped.cancel()
+        #expect(await BlockingWork.run { DatesTaken.readMillisecondsIfNotCancelled(paths, cancel: stopped) } == nil)
+        #expect(paths.allSatisfy { !DatesTaken.isKnown($0) })
+        let read = try #require(
+            await BlockingWork.run { DatesTaken.readMillisecondsIfNotCancelled(paths, cancel: ReadCancel()) })
+        for index in 0..<6 {
+            #expect(
+                read[2 * index] == DatesTaken.milliseconds(local: String(format: "2022-03-%02dT10:00:00", index + 1)))
+            #expect(
+                read[2 * index + 1]
+                    == DatesTaken.milliseconds(local: String(format: "2022-04-%02dT10:00:00", index + 1)))
+        }
+    }
+
+    @Test func aMoviesOwnDateIsADateAndATimeWithAnyOffset() {
+        func taken(_ text: String) -> [String?]? {
+            DatesTaken.taken(fromMovieDate: text).map { [$0.local, $0.offset] }
+        }
+        #expect(taken("2026-05-14T18:02:11+0300") == ["2026-05-14T18:02:11", "+03:00"])
+        #expect(taken("2026-05-14T18:02:11-05:30") == ["2026-05-14T18:02:11", "-05:30"])
+        #expect(taken("2026-05-14T18:02:11+09") == ["2026-05-14T18:02:11", "+09:00"])
+        #expect(taken("2026-05-14T18:02:11Z") == ["2026-05-14T18:02:11", "+00:00"])
+        #expect(taken("2026-05-14T18:02:11.123456+0300") == ["2026-05-14T18:02:11", "+03:00"])
+        #expect(taken("2026-05-14 18:02:11") == ["2026-05-14T18:02:11", nil])
+        // An offset that isn't one is left out; the date and time stand.
+        #expect(taken("2026-05-14T18:02:11+3:00") == ["2026-05-14T18:02:11", nil])
+        #expect(taken("2026-05-14T18:02:11+03:0") == ["2026-05-14T18:02:11", nil])
+        #expect(taken("2026-05-14T18:02:11 PST") == ["2026-05-14T18:02:11", nil])
+        // Not a date and a time to the second.
+        #expect(taken("2026-05-14") == nil)
+        #expect(taken("2026-05-14T18:02") == nil)
+        #expect(taken("2026:05:14 18:02:11") == nil)
+        #expect(taken("0000-00-00T00:00:00Z") == nil)
+        #expect(taken("") == nil)
+    }
+
+    // A picture or a movie can have a date taken, by its category; nothing else is read for one.
+    @Test func picturesAndMoviesHaveADateTaken() {
+        for fileExtension in ["jpg", "HEIC", "dng", "mov", "MP4", "m4v"] {
+            #expect(DatesTaken.hasDateTaken(fileExtension: fileExtension), "\(fileExtension)")
+        }
+        for fileExtension in ["", "txt", "pdf", "mp3", "ts", "xmp"] {
+            #expect(!DatesTaken.hasDateTaken(fileExtension: fileExtension), "\(fileExtension)")
+        }
     }
 }
