@@ -260,7 +260,9 @@ Steps 1 and 2 were measured on 2026-12-12: [previews-at-small-sizes/](previews-a
 - At 128 pt both are within 15 ms of Icons.
 - The time is spread over the items on screen; the list itself is 2–4% of it.
 
-Step 3 waits for the owner.
+Step 3: the owner decided on 2026-12-13 that the smallest sizes of Preview Grid and Rows stay as they are (64 pt).
+What is left of the phase is the redraw itself at those sizes, measured again on what is built since, with the captions
+fitted once below, for the owner to decide with the numbers.
 
 Asked for by the owner on 2026-12-12, apart from the decision on sizes:
 - **The preview views' captions fitted once per name and size, not at each draw.**
