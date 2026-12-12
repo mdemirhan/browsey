@@ -279,6 +279,12 @@ extension ClipboardTexts {
         paths.count == 1 ? "\u{201C}\(PathText.leafName(paths[0]))\u{201D}" : count(paths.count)
     }
 
+    /// Whether the one item an Add put on is the one item it marked to be renamed on paste, said beside it. An item
+    /// already on the clipboard it marked instead (Use These, `ClipboardRules.applyAdd`) is named on its own.
+    private static func onlyItemAddedIsRenamed(_ report: ClipboardAddReport) -> Bool {
+        report.added.count == 1 && report.keptBoth.count == 1 && JSString.equals(report.added[0], report.keptBoth[0])
+    }
+
     /// The toast of an Add: what it did, then the clipboard as it is now. Nil when the clipboard took nothing and
     /// nothing needs saying.
     public static func addMessage(_ report: ClipboardAddReport, clipboard: CopyPasteClipboard) -> String? {
@@ -293,7 +299,7 @@ extension ClipboardTexts {
         } else if !report.added.isEmpty {
             let verb = report.mode == .cut ? "to move" : "to copy"
             // One item kept beside another of its name is said once: "Added “a.txt” to move, renamed on paste".
-            let renamed = report.added.count == 1 && report.keptBoth.count == 1 ? ", \(renamedOnPasteNote)" : ""
+            let renamed = onlyItemAddedIsRenamed(report) ? ", \(renamedOnPasteNote)" : ""
             parts.append("Added \(named(report.added)) \(verb)\(renamed)")
         }
         if !report.switched.isEmpty {
@@ -301,7 +307,7 @@ extension ClipboardTexts {
             let nowPlural = report.mode == .cut ? "now move instead of being copied" : "now copy instead of moving"
             parts.append("\(named(report.switched)) \(report.switched.count == 1 ? now : nowPlural)")
         }
-        if !report.keptBoth.isEmpty && !(report.added.count == 1 && report.keptBoth.count == 1) {
+        if !report.keptBoth.isEmpty && !onlyItemAddedIsRenamed(report) {
             parts.append("\(named(report.keptBoth)) will be renamed on paste")
         }
         if !report.replacedOnClipboard.isEmpty {

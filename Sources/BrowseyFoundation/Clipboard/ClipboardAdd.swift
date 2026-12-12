@@ -77,7 +77,8 @@ public struct ClipboardAddReport: Equatable, Sendable {
     /// Items inside a folder that was on the clipboard until this Add took it off for another of its name (Use
     /// These): left off, as their names were never weighed against the rest.
     public var insideReplaced: [String]
-    /// Items added beside another of their name: pasted under a name of their own.
+    /// Items this Add marked to be pasted under a name of their own, as another item has theirs: those added beside
+    /// another of their name, and an item inside a folder that didn't go on whose name an item added has (`applyAdd`).
     public var keptBoth: [String]
     /// Items that came off for one added of their name (Use This One).
     public var replacedOnClipboard: [String]
@@ -252,22 +253,27 @@ extension ClipboardRules {
         }
         let absorbed = Set(report.absorbed.map(ExactKey.init))
         picks.removeAll { absorbed.contains(ExactKey($0.path)) }
-        // A child whose planned absorption fell through (its parent was left off or replaced) was skipped during clash
-        // checks: if a newly added unmarked item now holds its name, mark the surviving child to rename on paste so
-        // this Add never introduces two unmarked items of one name while leaving pre-existing clipboard state alone.
+        // A child on the clipboard inside a folder this Add was to put on goes with that folder, so its name was never
+        // weighed (`planAdd`). When the folder didn't go on (Don't Add left it off, or Use These put a later one of its
+        // name on instead), the child stays, and an item this Add put on may have its name: one of the two is renamed
+        // on paste, so the Add never leaves two items of one name both keeping it. Under Don't Add it is the item
+        // added, as Keep Both would have it, since what was there keeps its name; under Use These it is the child, as
+        // the item added was meant to keep the name. Either way the toast names it.
         if insideAdded.count != absorbed.count && !addedKeys.isEmpty {
             let unabsorbed = insideAdded.subtracting(absorbed)
-            var claimed = Set<NameKeys.Exact>()
-            for pick in picks where !pick.renamedIfShared && addedKeys.contains(ExactKey(pick.path)) {
-                claimed.insert(sharedNameKey(pick.path))
+            let (keeping, renaming) = answer == .useThisOne ? (addedKeys, unabsorbed) : (unabsorbed, addedKeys)
+            var kept = Set<NameKeys.Exact>()
+            for pick in picks where keeping.contains(ExactKey(pick.path)) {
+                kept.insert(sharedNameKey(pick.path))
             }
-            if !claimed.isEmpty {
+            if !kept.isEmpty {
                 for index in picks.indices
                 where !picks[index].renamedIfShared
-                    && unabsorbed.contains(ExactKey(picks[index].path))
-                    && claimed.contains(sharedNameKey(picks[index].path))
+                    && renaming.contains(ExactKey(picks[index].path))
+                    && kept.contains(sharedNameKey(picks[index].path))
                 {
                     picks[index].renamedIfShared = true
+                    report.keptBoth.append(picks[index].path)
                 }
             }
         }

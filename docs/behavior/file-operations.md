@@ -232,6 +232,10 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   - **Two items of one name are settled when the second is put on, never at the paste**: Keep Both, Use This One or Don't Add, asked once for all an Add brings.
     Names compare as most Macs' disks compare them, whatever their case and however an accented letter is stored.
     Conflicts with what is already in the folder pasted into stay in the paste's review.
+    - **An item inside a folder the Add didn't put on after all keeps its place**, as it would have gone with the folder: one left off (Don't Add) or replaced by a later one of its name in the same Add (Use These).
+      Its name was never weighed, so where an item the Add put on has it, one of the two is renamed on paste, and the toast names it.
+      Under Don't Add it is the item added, as with Keep Both: what was there keeps its name ("Added “note.txt” to copy, renamed on paste").
+      Under Use These it is the item inside, as the one added was meant to keep the name ("“note.txt” will be renamed on paste").
   - **An item switched in the open list stays on its row**, with its new mark, and the list is in its parts again the next time it opens, so a second click doesn't switch another item.
   - Show Clipboard has no key to begin with: the toolbar's button opens the list, and Settings → Shortcuts can give it one.
 - **The system's clipboard keeps in step with the app's** ([records/system-clipboard.md](../records/system-clipboard.md), which has every case and what was weighed).

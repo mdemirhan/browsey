@@ -429,6 +429,47 @@ struct MixedPasteTests {
         }
     }
 
+    /// A clipboard an Add left a folder's child on beside an item of the child's name pastes both, the one the Add
+    /// marked under its own name: the item added under Don't Add, the child under Use These.
+    @Test func aChildAnAddLeftOnAndTheItemOfItsNameArePastedAsTheAddMarkedThem() async throws {
+        try await withTemporaryDirectory { root in
+            let r = root.path
+            let (t1, t2) = ("2026-11-20T10:00:00.000Z", "2026-11-20T10:00:05.000Z")
+            try Disk.makeDirectories(r + "/x/Photos")
+            try Disk.makeDirectories(r + "/b/Photos")
+            try Disk.write(r + "/a/Photos/note.txt", "child")
+            try Disk.write(r + "/y/note.txt", "added")
+            func paste(_ clipboard: CopyPasteClipboard, into folder: String) async throws -> PasteRun {
+                try Disk.makeDirectories(folder)
+                return try await runPaste(
+                    mode: .copy, sources: clipboard.sourcePaths, into: folder,
+                    renamedIfShared: clipboard.renamedIfSharedPaths)
+            }
+
+            let held = ClipboardRules.set(.copy, [r + "/x/Photos", r + "/a/Photos/note.txt"], capturedAt: t1)
+            let declined = ClipboardRules.applyAdd(
+                ClipboardRules.planAdd(held, .copy, [r + "/a/Photos", r + "/y/note.txt"]), to: held,
+                answer: .dontAdd, stamp: t2
+            ).clipboard
+            let afterDontAdd = try await paste(declined, into: r + "/d1")
+            #expect(afterDontAdd.report.issues.isEmpty)
+            #expect(afterDontAdd.result?.status == .completed)
+            #expect(try String(contentsOfFile: r + "/d1/note.txt", encoding: .utf8) == "child")
+            #expect(try String(contentsOfFile: r + "/d1/note copy.txt", encoding: .utf8) == "added")
+
+            let child = ClipboardRules.set(.copy, [r + "/a/Photos/note.txt"], capturedAt: t1)
+            let replaced = ClipboardRules.applyAdd(
+                ClipboardRules.planAdd(child, .copy, [r + "/a/Photos", r + "/b/Photos", r + "/y/note.txt"]),
+                to: child, answer: .useThisOne, stamp: t2
+            ).clipboard
+            let afterUseThese = try await paste(replaced, into: r + "/d2")
+            #expect(afterUseThese.report.issues.isEmpty)
+            #expect(afterUseThese.result?.status == .completed)
+            #expect(try String(contentsOfFile: r + "/d2/note.txt", encoding: .utf8) == "added")
+            #expect(try String(contentsOfFile: r + "/d2/note copy.txt", encoding: .utf8) == "child")
+        }
+    }
+
     /// A moved item marked keeps both too: the copied one keeps the name, the moved one is renamed as it moves.
     @Test func aMovedItemMarkedIsRenamedAsItMoves() async throws {
         try await withTemporaryDirectory { root in

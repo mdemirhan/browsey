@@ -320,23 +320,60 @@ struct ClipboardShelfTests {
         #expect(report.added == ["/b/Photos"])
         #expect(report.replacedOnClipboard.isEmpty)
         #expect(report.absorbed.isEmpty)
+        #expect(report.keptBoth == ["/a/Photos/Photos"])
+        // The item renamed isn't the one added, so it is named on its own.
+        #expect(
+            ClipboardTexts.addMessage(report, clipboard: next)
+                == "Added \u{201C}Photos\u{201D} to copy \u{B7} \u{201C}Photos\u{201D} will be renamed on paste"
+                + " \u{B7} 2 items copied")
     }
 
-    /// When Don't Add leaves a folder off, a child inside it that stayed on the clipboard is marked to rename on paste
-    /// if another item added in the same Add now claims its name, while an unabsorbed child that is still the sole
-    /// unmarked owner of its name keeps it.
-    @Test func anUnabsorbedChildMarksToRenameOnlyWhenAnotherUnmarkedItemClaimsItsName() {
+    /// Under Use These, a child of the folder replaced keeps its place and is renamed on paste where another item
+    /// added has its name, as the one added was meant to keep it; the toast names the child.
+    @Test func useTheseRenamesAChildOfTheFolderReplacedWhoseNameAnItemAddedHas() {
+        let copied = ClipboardRules.set(.copy, ["/a/Photos/note.txt"], capturedAt: Self.t1)
+        let plan = ClipboardRules.planAdd(copied, .copy, ["/a/Photos", "/b/Photos", "/y/note.txt"])
+        #expect(plan.clashes == [ClipboardNameClash(path: "/b/Photos", otherPath: "/a/Photos")])
+        let (next, report) = ClipboardRules.applyAdd(plan, to: copied, answer: .useThisOne, stamp: Self.t2)
+        #expect(next.sourcePaths == ["/a/Photos/note.txt", "/b/Photos", "/y/note.txt"])
+        #expect(next.renamedIfSharedPaths == ["/a/Photos/note.txt"])
+        #expect(ClipboardRules.isPastedUnderAnotherName(next, "/a/Photos/note.txt"))
+        #expect(!ClipboardRules.isPastedUnderAnotherName(next, "/y/note.txt"))
+        #expect(report.added == ["/b/Photos", "/y/note.txt"])
+        #expect(report.keptBoth == ["/a/Photos/note.txt"])
+        #expect(report.absorbed.isEmpty)
+        #expect(
+            ClipboardTexts.addMessage(report, clipboard: next)
+                == "Added 2 items to copy \u{B7} \u{201C}note.txt\u{201D} will be renamed on paste \u{B7} 3 items copied"
+        )
+
+        // Answered Don't Add, the later folder is left off and the first goes on, taking the child with it: nothing
+        // is renamed.
+        let (declined, declinedReport) = ClipboardRules.applyAdd(plan, to: copied, answer: .dontAdd, stamp: Self.t2)
+        #expect(declined.sourcePaths == ["/a/Photos", "/y/note.txt"])
+        #expect(declinedReport.absorbed == ["/a/Photos/note.txt"])
+        #expect(declined.renamedIfSharedPaths.isEmpty)
+        #expect(declinedReport.keptBoth.isEmpty)
+    }
+
+    /// When Don't Add leaves a folder off, a child of it on the clipboard stays, and keeps its name: an item added in the
+    /// same Add with its name is the one renamed on paste, as Keep Both would have it, and the toast says so.
+    @Test func dontAddOfAFolderRenamesTheItemAddedWithTheNameOfAChildItLeftOn() {
         let copied = ClipboardRules.set(.copy, ["/x/Photos", "/a/Photos/note.txt"], capturedAt: Self.t1)
         let (next, report) = ClipboardRules.applyAdd(
             ClipboardRules.planAdd(copied, .copy, ["/a/Photos", "/y/note.txt"]), to: copied, answer: .dontAdd,
             stamp: Self.t2)
         #expect(next.sourcePaths == ["/x/Photos", "/a/Photos/note.txt", "/y/note.txt"])
-        #expect(next.renamedIfSharedPaths == ["/a/Photos/note.txt"])
-        #expect(ClipboardRules.isPastedUnderAnotherName(next, "/a/Photos/note.txt"))
-        #expect(!ClipboardRules.isPastedUnderAnotherName(next, "/y/note.txt"))
+        #expect(next.renamedIfSharedPaths == ["/y/note.txt"])
+        #expect(ClipboardRules.isPastedUnderAnotherName(next, "/y/note.txt"))
+        #expect(!ClipboardRules.isPastedUnderAnotherName(next, "/a/Photos/note.txt"))
         #expect(report.leftOff == ["/a/Photos"])
         #expect(report.added == ["/y/note.txt"])
+        #expect(report.keptBoth == ["/y/note.txt"])
         #expect(report.absorbed.isEmpty)
+        #expect(
+            ClipboardTexts.addMessage(report, clipboard: next)
+                == "Added \u{201C}note.txt\u{201D} to copy, renamed on paste \u{B7} 3 items copied")
 
         // When the unabsorbed child is already the sole unmarked owner beside an earlier Keep Both item, ownership
         // stays as it was.
