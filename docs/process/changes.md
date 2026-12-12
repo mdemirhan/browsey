@@ -8,7 +8,10 @@ What stands over it is in [principles.md](../principles.md); how a review is rep
 
 - **`/change`, then what is wanted, in the owner's words.**
   Options before the text set what the defaults below would otherwise choose:
-  `small` or `large`, `critical`, `design:codex|gemini|both`, `review:none|codex|gemini|both`, `qa` or `no-qa`, `stop` (don't land), and `away` (as `/away`).
+  `small` or `large`, `critical`, `design:` and `review:` with the reviewers or `none`, `qa` or `no-qa`, `stop` (don't land), and `away` (as `/away`).
+  A reviewer is `codex` or `gemini` (or `astra` and `neon`), with its effort when it isn't high: `gemini-medium`, `codex-xhigh`;
+  several are separated by commas, and `both` is both at high.
+  Gemini's effort is part of its model's name (`--model gemini-4-neon-medium`), and Codex's is `--effort`.
   Anything else the owner writes is read as written.
 - **`/change` after a discussion takes what was settled in it as part of the request.**
   The direction agreed is written down before the work starts (in the plan of a large change, in the first message of a small one), with the owner's words quoted where they settled something, so it outlives the conversation.
@@ -47,6 +50,9 @@ An option given with `/change` wins over the table.
   otherwise it goes to the owner as a choice, with what the guard would cost.
 - **Beyond those, a guard stops at the signs in principles.md**, and what was left goes in the report with how often it would be met, what fixing it would cost, and a recommendation.
 - **When in doubt, the owner is asked**, in the shape principles.md gives.
+- **How it looks and moves is held to the system's and the rest of the app's:** laid out and spaced as what is around it, with no flicker, jump, stale picture or lost selection as it changes;
+  `windowShot` for what draws on screen ([tools/capture/README.md](../../tools/capture/README.md)).
+  A cost to how it looks or feels needs the owner's yes, as a cost to speed does.
 - **What a change can make slower or heavier is measured, before and after on this Mac, by the measure for it:**
   - the main thread, where opening, going back into or filtering folders changes: `scripts/stalls.sh`;
   - scrolling, where drawing rows or cells changes: `scripts/frame-times.sh`;
@@ -172,7 +178,7 @@ Show the folder's item count in the path bar.
 ```
 
 ```text
-/change large review:both stop
+/change large design:neon-medium review:astra-high,neon-high stop
 Tags in the sidebar, each one listing the files that have it.
 ```
 
