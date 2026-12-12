@@ -1700,6 +1700,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// read again when wanted. Date Last Opened and a link's dates change no field of the listing, so a read of it
     /// can't tell; a Date Taken stays where the picture's own time and size still say it is the one read.
     func folderWasUnwatched() {
+        // The files may have changed with nothing their listing shows (one come down from iCloud, a link's original):
+        // the previews kept are checked against them again as they are next drawn, as for a folder read anew.
+        readingCount &+= 1
         // A read under way began before the folder went unwatched: its answers may be from before.
         cancelFilterDateRead()
         filterDatesCompletedKey = nil
@@ -2265,9 +2268,16 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// How many times every row was drawn again, for a test.
     private(set) var wholeRedraws = 0
 
+    /// The reading of the folder the rows show (`ContentPaneHost.readingGeneration`): every row drawn again for anything
+    /// but a filter is a new one, and so is a folder that may have changed unseen. A filter's keys, its mode and the
+    /// bar's filters narrow the same reading.
+    private var readingCount = 0
+    var readingGeneration: Int? { readingCount }
+
     /// Every item drawn again, by anything but a filter's key: it takes the place of a redraw waiting for the typing.
     private func reloadPane(scrollToTop: Bool) {
         wholeRedraws += 1
+        readingCount &+= 1
         pendingFilterRedraw = nil
         pane?.reload(scrollToTop: scrollToTop)
         announceOwedSelection()

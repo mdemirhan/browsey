@@ -21,6 +21,11 @@ protocol GridItemView: AnyObject {
     func takesClick(at point: NSPoint) -> Bool
     /// The size of the part that depends on the name, as drag-to-select measures it.
     var measuredSize: DragSelectionSize? { get }
+    /// Takes back what the item asked for (its icon, its preview, the wait for one), keeping what it shows: the grid no
+    /// longer shows it, and a request it left would be made all the same, ahead of those of the items on screen.
+    func stopAsking()
+    /// Whether it took its requests back and hasn't been shown since, to ask again as it shows.
+    var stoppedAsking: Bool { get }
 }
 
 /// A view of the folder that lays its items out in a grid: Icons and Compact List. Subclasses place the items and draw
@@ -92,8 +97,20 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// The paths selected, for drawing.
     private(set) var selectedPaths = Set<DiskPath>()
     /// Stands for this reading of the folder: previews are checked against their files once for each
-    /// (`listing` of IconGridView).
+    /// (`ThumbnailStore.load`). Made anew when the host's reading changes (`ContentPaneHost.readingGeneration`), so a
+    /// filter typed, changed or cleared checks no preview again.
     private(set) var listing = NSObject()
+    /// The host's reading `listing` stands for.
+    private var listingReading: Int?
+    /// The round of making the items: bumped as every item is made again (`collection.reloadData()`), so that those
+    /// not made again in the round are the ones the collection no longer shows (`takeBackDroppedRequests`).
+    private var itemRound = 0
+    /// The round each item was last made in, weakly: an item the collection lets go of goes with it. Each item is its
+    /// own key, by identity: the collection's items are all equal to one another (`isEqual`).
+    private let itemRounds = NSMapTable<NSCollectionViewItem, NSNumber>(
+        keyOptions: [.weakMemory, .objectPointerPersonality], valueOptions: .strongMemory)
+    /// The items made and still kept, shown or not, for a test.
+    var madeItems: [NSCollectionViewItem] { itemRounds.keyEnumerator().compactMap { $0 as? NSCollectionViewItem } }
     private var scrollObserver: (any NSObjectProtocol)?
     private var liveScrollObservers: [any NSObjectProtocol] = []
     private var inLiveScroll = false
@@ -353,7 +370,9 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         indexCache = nil
         linearLookupCount = 0
         pathsCache = nil
-        listing = NSObject()
+        let reading = host?.readingGeneration
+        if reading == nil || reading != listingReading { listing = NSObject() }
+        listingReading = reading
     }
 
     func adoptEntries() {
@@ -373,6 +392,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         // pixels, their names blurred.
         let resized = scroll.frame.isEmpty ? false : syncScrollFrame()
         readSelection()
+        itemRound &+= 1
         collection.reloadData()
         let size = gridLayout.collectionViewContentSize
         if collection.frame.size != size { collection.setFrameSize(size) }
@@ -402,6 +422,20 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         collection.prepareContent(in: scroll.contentView.bounds)
         placeItems()
         syncRename()
+        takeBackDroppedRequests()
+    }
+
+    /// The items the last round of making didn't make again are no longer shown: what they asked for is taken back.
+    /// AppKit keeps them, ready to show other items, still asking for what they showed: a filter narrowing the list a
+    /// key at a time had the previews of every list typed through made, ahead of those of the list shown. An item kept
+    /// ready off screen was made in this round, and keeps asking, ahead of need.
+    private func takeBackDroppedRequests() {
+        let round = itemRound
+        for case let item as NSCollectionViewItem in itemRounds.keyEnumerator()
+        where itemRounds.object(forKey: item)?.intValue != round {
+            guard let item = item as? GridItemView, !item.stoppedAsking else { continue }
+            item.stopAsking()
+        }
     }
 
     /// Items put in and taken out of the one section there is while nothing is grouped.
@@ -532,11 +566,15 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         let leadWasInView = leadIsInView
         let restoreScroll = scrollAnchor()
         guard metricsChanged() else { return }
+        itemRound &+= 1
         collection.reloadData()
         placeItems()
         restoreScroll?()
         keepInViewAfterStep(leadWasInView)
         syncRename()
+        // Items the view scrolls away from as it goes back where it was take theirs back as they leave
+        // (`didEndDisplaying`).
+        takeBackDroppedRequests()
     }
 
     /// Before the items are placed again for another size: what puts the view back where it was on screen once they
@@ -660,7 +698,28 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         if entries.indices.contains(indexPath.item) {
             configure(item, entry: entries[indexPath.item], index: indexPath.item)
         }
+        itemRounds.setObject(NSNumber(value: itemRound), forKey: item)
         return item
+    }
+
+    /// An item scrolled away or taken out takes back what it asked for. The collection may give an item another place
+    /// in the same pass: one it still shows keeps asking.
+    func collectionView(
+        _ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem,
+        forRepresentedObjectAt indexPath: IndexPath
+    ) {
+        guard collectionView.indexPath(for: item) == nil else { return }
+        (item as? GridItemView)?.stopAsking()
+    }
+
+    /// An item shown again without being made again asks again for what it took back.
+    func collectionView(
+        _ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem,
+        forRepresentedObjectAt indexPath: IndexPath
+    ) {
+        guard (item as? GridItemView)?.stoppedAsking == true, entries.indices.contains(indexPath.item) else { return }
+        configure(item, entry: entries[indexPath.item], index: indexPath.item)
+        itemRounds.setObject(NSNumber(value: itemRound), forKey: item)
     }
 
     /// The item under a point of the collection, on a part of it that takes clicks.

@@ -210,12 +210,18 @@ protocol ContentPaneHost: AnyObject {
     var groups: [ShownGroup] { get }
     /// Bumped when a command explicitly asks to scroll the selection's lead into view even if it was selected already.
     var revealCount: Int { get }
+    /// Stands for the reading of the folder the entries come from: bumped by every redraw that isn't a filter's alone,
+    /// and when the folder may have changed unseen (a tab coming back). The views that show previews check a kept
+    /// preview against its file once for each reading, not at every key typed in the filter. Nil: every redraw is a
+    /// new reading.
+    var readingGeneration: Int? { get }
 }
 
 extension ContentPaneHost {
     var keysVersion: Int { 0 }
     var groups: [ShownGroup] { [] }
     var revealCount: Int { 0 }
+    var readingGeneration: Int? { nil }
     var clipboardMarks: ClipboardMarks? { nil }
     func dropState(for path: String) -> DropTargetState? { nil }
     var search: ContentSearchContext? { nil }

@@ -274,9 +274,15 @@ final class FilmstripView: NSView {
     /// The list of files shown anew is to have the file shown in its middle once the strip has its width.
     private var centersOnLayout = false
 
+    /// The reading of the folder the list shown is of (`ContentPaneHost.readingGeneration`).
+    private var shownReading: Int?
+
     /// Shows `items`, `current` ringed and brought on screen: a new list with the file shown in its middle. `members`:
-    /// the places of the rest of the selection.
-    func show(_ items: [FilmstripItem], current: Int?, members: IndexSet = [], selectMark: Int? = nil) {
+    /// the places of the rest of the selection. `reading`: the reading of the folder they are of, the same for the
+    /// same files filtered another way, nil where none is known.
+    func show(
+        _ items: [FilmstripItem], current: Int?, members: IndexSet = [], selectMark: Int? = nil, reading: Int? = nil
+    ) {
         // Other items: a new list. Of the same folder (items came or went, another order, a filter), the previews of
         // the items still listed stay, and the file that was shown stays where it was on screen; of another, its
         // previews are asked for anew and the file shown is in its middle. The same items with other tags: their dots
@@ -291,7 +297,8 @@ final class FilmstripView: NSView {
             }
             let listedBefore = Set(before.lazy.map(\.path))
             sameFolder = items.contains { listedBefore.contains($0.path) }
-            strip.show(items, sameFolder: sameFolder)
+            let filteredOnly = sameFolder && reading != nil && reading == shownReading
+            strip.show(items, sameFolder: sameFolder, filteredOnly: filteredOnly)
             listsShown += 1
         } else if items != strip.items {
             strip.retag(all: items)
@@ -314,6 +321,7 @@ final class FilmstripView: NSView {
         } else if moved {
             followCurrent()
         }
+        shownReading = reading
         // Before the strip has its width, the places it would ask for are the first ones, not those around the file
         // shown: it asks once laid out (`layout`).
         if !centersOnLayout { strip.askForShown() }
@@ -427,6 +435,13 @@ final class FilmstripView: NSView {
     override func viewDidUnhide() {
         super.viewDidUnhide()
         if !centersOnLayout { strip.askForShown() }
+    }
+
+    /// Hidden (turned off, the bars hidden in full screen), it asks for nothing: what it asked for is taken back, and
+    /// asked again as it shows.
+    override func viewDidHide() {
+        super.viewDidHide()
+        strip.stopAsking()
     }
 
     override func draw(_ dirtyRect: NSRect) {
@@ -579,12 +594,13 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     private var keepsListing = false
 
     /// Shows `next`: of the folder shown already (`sameFolder`), keeping the previews of the items still listed;
-    /// otherwise as a new list, each preview asked for anew and checked against its file.
-    func show(_ next: [FilmstripItem], sameFolder: Bool) {
+    /// otherwise as a new list, each preview asked for anew and checked against its file. `filteredOnly`: the same
+    /// reading of the folder filtered another way, whose items are the files they were.
+    func show(_ next: [FilmstripItem], sameFolder: Bool, filteredOnly: Bool = false) {
         // An item that came, of a name not listed before or listed as another kind, may be another file than one
         // that had that name (one moved to the Trash and another put in its place): its preview kept is checked
-        // against it, as for a folder read anew.
-        if sameFolder {
+        // against it, as for a folder read anew. A filter changed alone brings back the files it hid, as they were.
+        if sameFolder, !filteredOnly {
             let before = Dictionary(items.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
             let came = Set(next.lazy.filter { before[$0.path] != $0.icon }.map { DiskPath($0.path) })
             if !came.isEmpty { store.markChanged(came) }
@@ -660,6 +676,23 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     private var listing = NSObject()
     private var store: ThumbnailStore { IconThumbnails.store }
 
+    isolated deinit {
+        for handle in loads.values { handle.cancel() }
+        for handle in iconLoads.values { handle.cancel() }
+    }
+
+    /// Whether it may ask for previews now: not while it, or the Viewer around it, is hidden.
+    private var asks: Bool { !isHiddenOrHasHiddenAncestor }
+
+    /// Hidden: what it asked for is taken back, the previews it has kept. The places shown ask again as it shows
+    /// (`askForShown`), for those it has none of or has only a stand-in or another size's of.
+    func stopAsking() {
+        for handle in loads.values { handle.cancel() }
+        loads = [:]
+        for handle in iconLoads.values { handle.cancel() }
+        iconLoads = [:]
+    }
+
     override var isFlipped: Bool { true }
 
     func rect(of index: Int) -> NSRect {
@@ -681,6 +714,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     /// previews of places scrolled away from are let go: the previews' cache keeps them under its budget, and gives
     /// one back at once when its place comes on screen again.
     func askForShown() {
+        guard asks else { return }
         let range = shownRange
         if !range.isEmpty { onShown(range) }
         let wanted = Set(items[range].map(\.path))
@@ -709,8 +743,9 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             return a != b ? a : abs($0 - middle) < abs($1 - middle)
         }
         for index in order
-        where (previews[items[index].path] == nil || outdated.contains(items[index].path))
-            && loads[items[index].path] == nil
+        where
+            (previews[items[index].path] == nil || outdated.contains(items[index].path)
+            || standIns.contains(items[index].path)) && loads[items[index].path] == nil
         {
             let item = items[index]
             loads[item.path] = store.load(
@@ -799,6 +834,11 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         let size = pixelSize(of: look)
         for index in range where isChanged(items[index].path) {
             let item = items[index]
+            // Hidden: the old one is kept and marked, and asked for again as the strip shows.
+            guard asks else {
+                if previews[item.path] != nil { outdated.insert(item.path) }
+                continue
+            }
             loads[item.path] = store.load(
                 path: item.path, kind: item.kind, size: size, shownIn: ScreenColorSpace.of(window), listing: listing
             ) {

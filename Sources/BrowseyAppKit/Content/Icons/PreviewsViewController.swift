@@ -145,8 +145,16 @@ final class PreviewsViewController: IconViewController {
     /// the files' headers ahead of their previews, or learned from the previews of what has no header to read (a
     /// document Quick Look draws). Changed in place as they come, so that nothing is looked up again for every file.
     private var aspects: [Double?] = []
-    /// The shapes learned from previews, by path, while the folder lists their files.
+    /// The shapes learned from previews, by path, for the files that have no header to read them from (movies,
+    /// documents): kept for the reading of the folder they were learned in (`listing`), whatever a filter shows of it,
+    /// and let go of with a file that changed.
     private var learnedShapes: [DiskPath: Double] = [:]
+    /// The reading `learnedShapes` is of: weakly, so a reading let go of is never taken for a new one.
+    private weak var learnedListing: NSObject?
+    /// The movies among the entries, which Rows lays out 16:9 while their shape isn't known (`PreviewPlaces.wide`).
+    private var movies = IndexSet()
+    /// Whether files of each extension are movies, found once for each.
+    private var movieExtensions: [String: Bool] = [:]
     /// The items whose shapes are in `aspects` and not yet in the places: those away from the screen wait.
     private var unplacedShapes = IndexSet()
 
@@ -156,7 +164,8 @@ final class PreviewsViewController: IconViewController {
         let key = PlacesKey(entries: entriesVersion, width: Double(width), metrics: metrics)
         if let cached = placesCache, cached.key == key { return cached.places }
         let grouped = groups.isEmpty ? nil : groups.map(\.range.count)
-        let made = PreviewPlaces(metrics: metrics, width: Double(width), aspects: aspects, groupCounts: grouped)
+        let made = PreviewPlaces(
+            metrics: metrics, width: Double(width), aspects: aspects, groupCounts: grouped, wide: movies)
         placesCache = (key, made)
         // Made with every shape known: the rows stop waiting for those read and not yet placed.
         waiting.subtract(unplacedShapes)
@@ -220,6 +229,8 @@ final class PreviewsViewController: IconViewController {
     /// What a file's extension says, found once for each extension in a folder.
     private struct ExtensionFacts {
         var kind: PreviewFacts.Kind?
+        /// Files of it are movies.
+        var movie = false
         /// The picture's format's badge.
         var format: String?
         /// How many of the folder's pictures have it.
@@ -242,8 +253,12 @@ final class PreviewsViewController: IconViewController {
         var found: [ExtensionFacts] = []
         var shapes: [Double?] = []
         shapes.reserveCapacity(entries.count)
-        let learnedBefore = learnedShapes
-        var learned: [DiskPath: Double] = [:]
+        // The shapes learned in this reading stay, whatever the filter shows; another reading starts with none, and a
+        // movie whose preview is kept takes its shape from it.
+        if learnedListing !== listing { learnedShapes = [:] }
+        learnedListing = listing
+        let store = thumbnailStore
+        var wide = IndexSet()
         var wanted: [(index: Int, wanted: PreviewFactsReading.Wanted)] = []
         var waits = IndexSet()
         let takenBefore = turnsTaken
@@ -252,6 +267,7 @@ final class PreviewsViewController: IconViewController {
             let key = keys[index]
             if let stamp = takenBefore[key] { turnsTaken[key] = stamp }
             var aspect: Double?
+            var movie = false
             if !entry.isDirectoryLike {
                 let slot: Int
                 if let known = slots[entry.fileExtension] {
@@ -259,10 +275,12 @@ final class PreviewsViewController: IconViewController {
                 } else {
                     let kind = PreviewFacts.kind(ofExtension: entry.fileExtension)
                     let format = kind == .picture ? PreviewCaptionText.format(ofExtension: entry.fileExtension) : nil
-                    found.append(ExtensionFacts(kind: kind, format: format))
+                    found.append(
+                        ExtensionFacts(kind: kind, movie: isMovie(extension: entry.fileExtension), format: format))
                     slot = found.count - 1
                     slots[entry.fileExtension] = slot
                 }
+                movie = found[slot].movie
                 if let kind = found[slot].kind {
                     if kind == .picture { found[slot].pictures += 1 }
                     let read = factsWanted(entry, key: key)
@@ -284,14 +302,18 @@ final class PreviewsViewController: IconViewController {
                     }
                 }
             }
-            if aspect == nil, !learnedBefore.isEmpty, let shape = learnedBefore[key] {
-                aspect = shape
-                learned[key] = shape
+            if aspect == nil, !learnedShapes.isEmpty, let shape = learnedShapes[key] { aspect = shape }
+            if movie {
+                wide.insert(index)
+                if aspect == nil, let shape = keptShape(of: key, in: store) {
+                    aspect = shape
+                    learnedShapes[key] = shape
+                }
             }
             shapes.append(aspect)
         }
         aspects = shapes
-        learnedShapes = learned
+        movies = wide
         var formats: [String: Int] = [:]
         for facts in found where facts.pictures > 0 {
             if let format = facts.format { formats[format, default: 0] += facts.pictures }
@@ -437,6 +459,8 @@ final class PreviewsViewController: IconViewController {
     /// scrolling rests so an older deferred shape can never overwrite a newer one.
     private var pendingLateShapeIndices = IndexSet()
     private var lateShapesFlushScheduled = false
+    /// How many times late shapes moved places, for a test.
+    private(set) var lateLayouts = 0
 
     /// Whether the pane scrolled within `scrollRest` seconds and should defer layout-invalidating shape passes until
     /// scrolling pauses.
@@ -446,17 +470,12 @@ final class PreviewsViewController: IconViewController {
 
     /// Shapes that came for pictures already shown: each changes its own row alone, the pictures after it in the row
     /// sliding left where it is narrower than its place, or is drawn whole inside its place where it is wider.
+    /// Those that come together, as the items of a screen are made with their previews kept, are taken in at once, as
+    /// the main loop turns: one layout for them all, not one each.
     private func settleLate(_ late: [(Int, Double)]) {
         guard !late.isEmpty else { return }
-        if isScrollThrottlingShapes {
-            for (index, _) in late { pendingLateShapeIndices.insert(index) }
-            scheduleLateShapesFlush()
-            return
-        }
-        var merged = pendingLateShapeIndices
-        pendingLateShapeIndices = IndexSet()
-        for (index, _) in late { merged.insert(index) }
-        applySettleLate(indices: merged)
+        for (index, _) in late { pendingLateShapeIndices.insert(index) }
+        scheduleLateShapesFlush()
     }
 
     private func scheduleLateShapesFlush() {
@@ -480,42 +499,60 @@ final class PreviewsViewController: IconViewController {
         }
     }
 
+    /// Takes the late shapes in: places that move are laid out once, animated; a picture drawn otherwise in its place
+    /// is drawn again alone; a shape that changes nothing does nothing.
     private func applySettleLate(indices: IndexSet) {
         guard !indices.isEmpty, let cached = placesCache, cached.key.entries == entriesVersion else { return }
         var places = cached.places
+        // Changed in place: the cache lets go of its copy first.
         placesCache = nil
-        var changed = IndexSet()
+        var moved = IndexSet()
+        var drawn = IndexSet()
         for index in indices {
             guard aspects.indices.contains(index), let aspect = aspects[index] else { continue }
-            changed.insert(integersIn: places.settleLate(index, aspect: aspect))
+            switch places.settleLate(index, aspect: aspect) {
+            case .none: break
+            case .drawn(let item): drawn.insert(item)
+            case .moved(let items): moved.insert(integersIn: items)
+            }
         }
         placesCache = (cached.key, places)
-        guard !changed.isEmpty else { return }
-        let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || view.window == nil
-        NSAnimationContext.runAnimationGroup { context in
-            context.duration = still ? 0 : Self.lateMoveDuration
-            context.allowsImplicitAnimation = !still
-            gridLayout.invalidateLayout()
-            collection.layoutSubtreeIfNeeded()
+        guard !moved.isEmpty || !drawn.isEmpty else { return }
+        if !moved.isEmpty {
+            lateLayouts += 1
+            let still = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion || view.window == nil
+            NSAnimationContext.runAnimationGroup { context in
+                context.duration = still ? 0 : Self.lateMoveDuration
+                context.allowsImplicitAnimation = !still
+                gridLayout.invalidateLayout()
+                collection.layoutSubtreeIfNeeded()
+            }
         }
         forEachVisibleIndex { item, index in
-            if changed.contains(index) { self.refreshLook(of: item, at: index) }
+            if moved.contains(index) || drawn.contains(index) { self.refreshLook(of: item, at: index) }
         }
     }
 
     // MARK: Shapes
 
     /// A preview came, and with it the shape of a file whose header said none: the places are laid out again for it,
-    /// with the other shapes that came meanwhile. A shape learned from an earlier preview gives way to a new one of
-    /// another shape, as the file changed (a document edited); one read from the file's header stands.
+    /// with the other shapes that came meanwhile. A shape a file has no header for (a movie, a document) is its
+    /// preview's, the latest: one of another shape, of the file changed, takes its place. A shape read from a picture's
+    /// or a PDF's header stands, whatever its preview's.
     func pictureShapeKnown(of key: DiskPath, size: NSSize) {
         takeEntriesIfNeeded()
         guard size.width > 0, size.height > 0, let index = indexByPath[key], aspects.indices.contains(index) else {
             return
         }
         let aspect = Double(size.width / size.height)
+        let entry = entries[index]
+        let hasHeader = !entry.isDirectoryLike && PreviewFacts.kind(ofExtension: entry.fileExtension) != nil
         if let known = aspects[index] {
-            guard learnedShapes[key] != nil, abs(known - aspect) > 0.01 else { return }
+            // A header's shape, or the same shape: nothing moves. One without a header is kept for the reading.
+            guard abs(known - aspect) > 0.01, !hasHeader || learnedShapes[key] != nil else {
+                if !hasHeader { learnedShapes[key] = known }
+                return
+            }
         }
         learnedShapes[key] = aspect
         aspects[index] = aspect
@@ -524,6 +561,35 @@ final class PreviewsViewController: IconViewController {
         } else {
             shapesKnown(IndexSet(integer: index))
         }
+        // Its new shape is placed: one coming after it, of the file changed again, is too.
+        freshKeys.remove(key)
+    }
+
+    /// The file has no preview (now): a shape learned from one it had goes, and its place is laid out without it, a
+    /// square, or 16:9 for a movie.
+    func pictureShapeUnknown(of key: DiskPath) {
+        guard !learnedShapes.isEmpty, learnedShapes.removeValue(forKey: key) != nil, let index = indexByPath[key],
+            aspects.indices.contains(index), aspects[index] != nil
+        else { return }
+        let entry = entries[index]
+        guard entry.isDirectoryLike || PreviewFacts.kind(ofExtension: entry.fileExtension) == nil else { return }
+        aspects[index] = nil
+        shapesKnown(IndexSet(integer: index))
+    }
+
+    /// The shape of the preview kept of a movie, which its place is laid out by before the preview is asked for: its
+    /// preview, given at once, says the same.
+    private func keptShape(of key: DiskPath, in store: ThumbnailStore) -> Double? {
+        guard let size = store.keptPicture(of: key)?.image.size, size.width > 0, size.height > 0 else { return nil }
+        return Double(size.width / size.height)
+    }
+
+    /// Whether files of `fileExtension` are movies, as the rest of the app says (`FileCategory`), found once for each.
+    private func isMovie(extension fileExtension: String) -> Bool {
+        if let known = movieExtensions[fileExtension] { return known }
+        let movie = FileCategory.of(fileExtension: fileExtension, isFolder: false) == .movies
+        movieExtensions[fileExtension] = movie
+        return movie
     }
 
     /// The facts of these files were read: their shapes are taken in, and the places laid out again where one changed.
@@ -1064,8 +1130,12 @@ final class PreviewsViewController: IconViewController {
     func previewSize(after size: Int, bigger: Bool) -> Int? {
         guard metrics.layout == .rows, viewport.width > 0 else { return nil }
         takeEntriesIfNeeded()
+        // Movies whose shapes aren't known count as Rows lays them out, 16:9.
+        let shapes =
+            movies.isEmpty
+            ? aspects : aspects.indices.map { aspects[$0] ?? (movies.contains($0) ? PreviewPlaces.wideAspect : nil) }
         return PreviewPlaces.rowsSize(
-            after: size, bigger: bigger, aspects: aspects, width: Double(viewport.width),
+            after: size, bigger: bigger, aspects: shapes, width: Double(viewport.width),
             sizes: AppPreferenceLimits.previewSizeRange, step: AppPreferenceLimits.previewSizeStep)
     }
 
@@ -1122,7 +1192,7 @@ final class PreviewsViewController: IconViewController {
     /// Most previews come within this; a file that isn't a picture shows its icon if its preview hasn't come by then.
     static var iconWait: TimeInterval = 0.2
     override var iconWait: TimeInterval { Self.iconWait }
-    override var thumbnailStore: ThumbnailStore { PreviewThumbnails.store }
+    override var thumbnailStore: ThumbnailStore { storeForTests ?? PreviewThumbnails.store }
 
     /// Every file's preview, whatever kinds the Icons view leaves without: previews are what the view is for.
     override func showsPreview(of entry: DirectoryEntry) -> Bool {
@@ -1339,8 +1409,22 @@ final class PreviewsViewController: IconViewController {
 
     /// The next pages' previews are checked again too.
     override func filesChanged(paths: Set<DiskPath>?) {
+        forgetLearnedShapes(of: paths)
         super.filesChanged(paths: paths)
         askAgainForPrefetches()
+    }
+
+    /// The files at `paths` (nil: any) may have changed: the shapes learned from their previews go, the places keeping
+    /// them until a new preview says otherwise, which is laid out with the rows after it (`freshKeys`), as a changed
+    /// picture's shape is.
+    private func forgetLearnedShapes(of paths: Set<DiskPath>?) {
+        guard !learnedShapes.isEmpty else { return }
+        guard let paths else {
+            freshKeys.formUnion(learnedShapes.keys)
+            learnedShapes = [:]
+            return
+        }
+        for key in paths where learnedShapes.removeValue(forKey: key) != nil { freshKeys.insert(key) }
     }
 
     override func viewDidAppear() {
@@ -1422,6 +1506,8 @@ final class PreviewsViewController: IconViewController {
             change.removed.allSatisfy({ $0 < entries.count }), change.inserted.allSatisfy({ $0 < after.count })
         else { return false }
         let aspectsBefore = aspects
+        let moviesBefore = movies
+        let learnedBefore = learnedShapes
         let formatsBefore = formatCounts
         let showedFormats = showsFormats
         // The shapes of those that stay, in their new places; those put in, as far as they are known.
@@ -1429,8 +1515,11 @@ final class PreviewsViewController: IconViewController {
         var shapes: [Double?] = []
         shapes.reserveCapacity(after.count)
         var wanted: [PreviewFactsReading.Wanted] = []
+        var wide = IndexSet()
         for gone in change.removed {
             let entry = entries[gone]
+            // A file put in under its name is another file: nothing learned of this one is its.
+            if !learnedShapes.isEmpty { learnedShapes[keys[gone]] = nil }
             guard isPicture(entry), let format = PreviewCaptionText.format(ofExtension: entry.fileExtension) else {
                 continue
             }
@@ -1451,7 +1540,14 @@ final class PreviewsViewController: IconViewController {
                 let entry = after[index]
                 let key = afterKeys[index]
                 freshKeys.insert(key)
-                var aspect = learnedShapes[key]
+                // Another file, whatever was learned of one of its name before: a movie is laid out by the preview kept
+                // of its path, which is what it shows first, until its own comes.
+                if !learnedShapes.isEmpty { learnedShapes[key] = nil }
+                var aspect: Double?
+                if !entry.isDirectoryLike, isMovie(extension: entry.fileExtension) {
+                    wide.insert(index)
+                    aspect = keptShape(of: key, in: thumbnailStore)
+                }
                 if !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil {
                     let read = factsWanted(entry, key: key)
                     switch cache.known(key, read.stamp) {
@@ -1480,10 +1576,12 @@ final class PreviewsViewController: IconViewController {
             }
             shapes.append(aspects[old])
             if waiting.contains(old) { waitsAfter.insert(index) }
+            if movies.contains(old) { wide.insert(index) }
             old += 1
         }
         let waitingBefore = waiting
         aspects = shapes
+        movies = wide
         waiting = waitsAfter.subtracting(unplacedShapesInNewPlaces(change, count: after.count))
         entriesVersion += 1
         placesCache = nil
@@ -1491,6 +1589,8 @@ final class PreviewsViewController: IconViewController {
         pendingLateShapeIndices = IndexSet()
         guard super.apply(change) else {
             aspects = aspectsBefore
+            movies = moviesBefore
+            learnedShapes = learnedBefore
             waiting = waitingBefore
             formatCounts = formatsBefore
             entriesVersion += 1
@@ -1576,6 +1676,8 @@ final class PreviewsViewController: IconViewController {
     /// The same files in the same order, some of them changed: those whose facts are no longer known are read again,
     /// before the rest.
     override func reloadSameOrderRows(paths: Set<DiskPath>) -> [DiskPath: Int]? {
+        // Changed in place: before their items are made again, which asks for their previews.
+        forgetLearnedShapes(of: paths)
         let coldIndices = super.reloadSameOrderRows(paths: paths)
         var renewedPrefetch = false
         for path in paths {

@@ -103,6 +103,9 @@ public struct PreviewPlaces: Equatable, Sendable {
     private var rowOf: [Int32] = []
     /// Each item's shape (width over height) where known, held to `aspectRange` for Rows.
     private var aspects: [Double?]
+    /// The items Rows lays out at `wideAspect` while their shape isn't known, rather than as squares: movies, most of
+    /// which are that shape, so most never move as their shape comes.
+    private let wide: IndexSet
     /// The shapes of pictures that came after their row was shown, and which their place, laid out by another shape,
     /// doesn't have (`settleLate`): each is drawn whole inside its place.
     private var lateShapes: [Int: Double] = [:]
@@ -111,11 +114,15 @@ public struct PreviewPlaces: Equatable, Sendable {
     public private(set) var contentHeight = 0.0
 
     /// `aspects`: each item's picture's shape, width over height, nil where it isn't known. `groupCounts`: how many
-    /// items each group holds, in order; nil when nothing is grouped.
-    public init(metrics: Metrics, width: Double, aspects: [Double?], groupCounts: [Int]? = nil) {
+    /// items each group holds, in order; nil when nothing is grouped. `wide`: the items Rows lays out at `wideAspect`
+    /// while their shape isn't known.
+    public init(
+        metrics: Metrics, width: Double, aspects: [Double?], groupCounts: [Int]? = nil, wide: IndexSet = []
+    ) {
         self.metrics = metrics
         self.width = max(1, width)
         self.aspects = aspects
+        self.wide = wide
         let count = aspects.count
         lefts = Array(repeating: 0, count: count)
         widths = Array(repeating: 0, count: count)
@@ -175,9 +182,12 @@ public struct PreviewPlaces: Equatable, Sendable {
 
     // MARK: Rows
 
-    /// An item's shape as Rows lays it out: a square where it isn't known.
+    /// The shape Rows lays a movie out at while its own isn't known: 16:9, most movies'.
+    public static let wideAspect = 16.0 / 9.0
+
+    /// An item's shape as Rows lays it out: a square where it isn't known, `wideAspect` for one of `wide`.
     private func rowAspect(_ index: Int) -> Double {
-        let aspect = aspects[index] ?? 1
+        let aspect = aspects[index] ?? (wide.contains(index) ? Self.wideAspect : 1)
         guard aspect.isFinite, aspect > 0 else { return 1 }
         return min(Self.aspectRange.upperBound, max(Self.aspectRange.lowerBound, aspect))
     }
@@ -429,17 +439,29 @@ public struct PreviewPlaces: Equatable, Sendable {
         return row.items.lowerBound
     }
 
+    /// What a shape that came late changed (`settleLate`).
+    public enum LateShape: Equatable, Sendable {
+        /// Nothing: the picture is drawn as it was, in the place it had.
+        case none
+        /// The item's picture is drawn otherwise, in the place it had: nothing moves.
+        case drawn(Int)
+        /// These items' places moved: the item's own and those after it in its row.
+        case moved(Range<Int>)
+    }
+
     /// The shape of a picture that came after its row was shown, `aspect`: its row stays as it is but for it, so
     /// nothing shown moves but in its own row. Narrower than its place in Rows, it takes its own width, and the
     /// pictures after it in the row move left by what it gave up, the row ending short of the pane's edge; as wide or
     /// wider, it keeps its place and is drawn whole inside it, standing on its foot. The rows and groups after it
-    /// don't move. Gives the items whose places or pictures changed.
+    /// don't move. The shape its place was laid out by is kept apart from a wider one drawn inside it, which a later
+    /// shape is measured against.
     @discardableResult
-    public mutating func settleLate(_ index: Int, aspect: Double) -> Range<Int> {
-        guard aspect.isFinite, aspect > 0, let number = row(ofItem: index) else { return 0..<0 }
+    public mutating func settleLate(_ index: Int, aspect: Double) -> LateShape {
+        guard aspect.isFinite, aspect > 0, let number = row(ofItem: index) else { return .none }
         guard metrics.layout == .rows else {
+            let before = aspects[index]
             aspects[index] = aspect
-            return index..<(index + 1)
+            return before.map { abs($0 - aspect) < 0.01 } == true ? .none : .drawn(index)
         }
         let row = rows[number]
         let shape = min(Self.aspectRange.upperBound, max(Self.aspectRange.lowerBound, aspect))
@@ -448,14 +470,24 @@ public struct PreviewPlaces: Equatable, Sendable {
         let width = max(1, (widths[index] * shape / laid).rounded())
         let given = widths[index] - width
         guard given >= 1 else {
-            lateShapes[index] = abs(shape - laid) < 0.01 ? nil : aspect
-            return index..<(index + 1)
+            let late: Double? = abs(shape - laid) < 0.01 ? nil : aspect
+            // Its place has its shape: it is known now, as a layout would take it.
+            if late == nil { aspects[index] = aspect }
+            let before = lateShapes[index]
+            lateShapes[index] = late
+            let same =
+                switch (before, late) {
+                case (nil, nil): true
+                case (let was?, let now?): abs(was - now) < 0.01
+                default: false
+                }
+            return same ? .none : .drawn(index)
         }
         widths[index] = width
         for item in (index + 1)..<row.items.upperBound { lefts[item] -= given }
         aspects[index] = aspect
         lateShapes[index] = nil
-        return index..<row.items.upperBound
+        return .moved(index..<row.items.upperBound)
     }
 
     // MARK: Finding

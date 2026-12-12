@@ -184,7 +184,9 @@ extension TextViewerController {
             filmstrip.ring(current, members: members, selectMark: selectMark)
         } else {
             filmstripItems = strip
-            filmstrip.show(strip.filmstripItems, current: current, members: members, selectMark: selectMark)
+            filmstrip.show(
+                strip.filmstripItems, current: current, members: members, selectMark: selectMark,
+                reading: strip.reading)
         }
         updateFilmstripShown()
     }

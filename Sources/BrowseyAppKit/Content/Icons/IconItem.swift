@@ -351,6 +351,13 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
     private var thumbnailRequest: LoadHandle?
     private var hasThumbnail = false
     private var isConfiguring = false
+    private(set) var stoppedAsking = false
+
+    isolated deinit {
+        iconRequest?.cancel()
+        thumbnailRequest?.cancel()
+        iconWait?.cancel()
+    }
 
     override func loadView() {
         root.setAccessibilityIdentifier("icons.item")
@@ -396,6 +403,7 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
         guard let host = pane.host else { return }
         isConfiguring = true
         defer { isConfiguring = false }
+        stoppedAsking = false
         let changed = self.key != key
         self.key = key
         layout = pane.layout
@@ -683,6 +691,16 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
 
     var measuredSize: DragSelectionSize? {
         DragSelectionSize(width: Double(label.frame.width), height: Double(label.frame.height))
+    }
+
+    func stopAsking() {
+        iconRequest?.cancel()
+        iconRequest = nil
+        thumbnailRequest?.cancel()
+        thumbnailRequest = nil
+        iconWait?.cancel()
+        iconWait = nil
+        stoppedAsking = true
     }
 }
 

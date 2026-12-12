@@ -269,7 +269,7 @@ struct PreviewGridTests {
         let width = try #require(places.place(ofItem: 1)?.width)
         let height = places.rows[row].pictureHeight
         let moved = places.settleLate(1, aspect: 0.5)
-        #expect(moved == 1..<items.upperBound)
+        #expect(moved == .moved(1..<items.upperBound))
         let narrowed = try #require(places.place(ofItem: 1))
         // Half its square's width, as its row's widths were scaled to fill the pane.
         #expect(narrowed.width == (width * 0.5).rounded())
@@ -292,24 +292,94 @@ struct PreviewGridTests {
         var places = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1, count: 9))
         let before = places
         let room = try #require(places.pictureRoom(ofItem: 2))
-        #expect(places.settleLate(2, aspect: 2) == 2..<3)
+        #expect(places.settleLate(2, aspect: 2) == .drawn(2))
         #expect(places.place(ofItem: 2) == before.place(ofItem: 2))
         let picture = try #require(places.picture(ofItem: 2))
         #expect(picture.width == room.width && picture.height == (room.width / 2).rounded())
         #expect(picture.maxY == room.maxY && picture.x == room.x)
         #expect(places.aspect(ofItem: 2) == 2)
         for item in 0..<9 where item != 2 { #expect(places.place(ofItem: item) == before.place(ofItem: item)) }
+        // The same again changes nothing; a rounding's worth neither.
+        #expect(places.settleLate(2, aspect: 2) == .none)
+        #expect(places.settleLate(2, aspect: 2.005) == .none)
         // The shape it was laid out by after all: drawn as it was.
-        #expect(places.settleLate(2, aspect: 1) == 2..<3)
+        #expect(places.settleLate(2, aspect: 1) == .drawn(2))
         #expect(places.picture(ofItem: 2) == room && places.aspect(ofItem: 2) == 1)
+        #expect(places.settleLate(2, aspect: 1) == .none)
         places.settleLate(2, aspect: 2)
         places.reshape([(index: 2, aspect: 2)])
         #expect(places.picture(ofItem: 2) == places.pictureRoom(ofItem: 2))
 
         var grid = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: [nil, nil])
         let square = grid.place(ofItem: 0)
-        #expect(grid.settleLate(0, aspect: 2) == 0..<1)
+        #expect(grid.settleLate(0, aspect: 2) == .drawn(0))
         #expect(grid.place(ofItem: 0) == square && grid.picture(ofItem: 0)?.height == 80)
+        #expect(grid.settleLate(0, aspect: 2) == .none)
+    }
+
+    // A wider picture drawn inside its place keeps the shape the place was laid out by apart: a less wide one after it
+    // is measured against that place, and one of the place's own shape draws it as it was; a narrower one after it
+    // takes its width from the place as laid out. Laid out again by the wide shape, the place takes it.
+    @Test func aLateWiderShapeLeavesThePlacesOwnShapeAsItWas() throws {
+        var places = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1, count: 9))
+        let before = places
+        let width = try #require(places.place(ofItem: 2)?.width)
+        #expect(places.settleLate(2, aspect: 2.4) == .drawn(2))
+        #expect(places.settleLate(2, aspect: 1.5) == .drawn(2))
+        #expect(places.place(ofItem: 2) == before.place(ofItem: 2))
+        #expect(places.settleLate(2, aspect: 1) == .drawn(2))
+        #expect(places.picture(ofItem: 2) == places.pictureRoom(ofItem: 2))
+        #expect(places.settleLate(2, aspect: 2.4) == .drawn(2))
+        guard case .moved = places.settleLate(2, aspect: 0.5) else {
+            Issue.record("a narrower shape moves its row")
+            return
+        }
+        #expect(places.place(ofItem: 2)?.width == (width * 0.5).rounded())
+
+        var wide = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1, count: 9))
+        wide.settleLate(4, aspect: 2)
+        wide.reshape([(index: 4, aspect: 2)])
+        let laidOut = PreviewPlaces(
+            metrics: metrics(.rows), width: 1000, aspects: [1, 1, 1, 1, 2, 1, 1, 1, 1])
+        #expect(wide.place(ofItem: 4) == laidOut.place(ofItem: 4))
+        #expect(wide.picture(ofItem: 4) == wide.pictureRoom(ofItem: 4))
+    }
+
+    // MARK: Movies
+
+    // Rows lays a movie whose shape isn't known out 16:9, as a movie of that shape: its place moves nothing once its
+    // preview says 16:9. Known, its own shape is laid out; Grid's squares are as they are, and so is how the picture
+    // is drawn while its shape isn't known (filling its place). The size steps' mean takes it in too.
+    @Test func aMovieWhoseShapeIsntKnownIsLaidOutWide() throws {
+        let unknown: [Double?] = [1, nil, 1, nil, 0.75, 1.5]
+        let wide = PreviewPlaces(metrics: metrics(.rows), width: 1200, aspects: unknown, wide: [1, 3])
+        let asIf = PreviewPlaces(
+            metrics: metrics(.rows), width: 1200, aspects: [1, 16.0 / 9, 1, 16.0 / 9, 0.75, 1.5])
+        for index in 0..<6 { #expect(wide.place(ofItem: index) == asIf.place(ofItem: index)) }
+        #expect(wide.picture(ofItem: 1) == wide.pictureRoom(ofItem: 1))
+        #expect(wide.aspect(ofItem: 1) == nil)
+        // An item not among them, shape unknown: a square, as before.
+        let squares = PreviewPlaces(metrics: metrics(.rows), width: 1200, aspects: unknown)
+        let asSquares = PreviewPlaces(metrics: metrics(.rows), width: 1200, aspects: [1, 1, 1, 1, 0.75, 1.5])
+        for index in 0..<6 { #expect(squares.place(ofItem: index) == asSquares.place(ofItem: index)) }
+        // Its preview at 16:9 changes nothing; its own shape known, it is laid out by it.
+        var settled = wide
+        #expect(settled.settleLate(1, aspect: 16.0 / 9) == .none)
+        var known = wide
+        known.reshape([(index: 3, aspect: 0.5625)])
+        let asKnown = PreviewPlaces(
+            metrics: metrics(.rows), width: 1200, aspects: [1, 16.0 / 9, 1, 0.5625, 0.75, 1.5])
+        for index in 0..<6 { #expect(known.place(ofItem: index) == asKnown.place(ofItem: index)) }
+        // Its shape known no longer (no preview after all): 16:9 again.
+        known.reshape([(index: 3, aspect: nil)])
+        for index in 0..<6 { #expect(known.place(ofItem: index) == wide.place(ofItem: index)) }
+        // Grid: squares, whatever the movies.
+        let grid = PreviewPlaces(metrics: metrics(.grid), width: 1200, aspects: unknown, wide: [1, 3])
+        let gridAsIs = PreviewPlaces(metrics: metrics(.grid), width: 1200, aspects: unknown)
+        for index in 0..<6 {
+            #expect(grid.place(ofItem: index) == gridAsIs.place(ofItem: index))
+            #expect(grid.picture(ofItem: index) == gridAsIs.picture(ofItem: index))
+        }
     }
 
     // MARK: New shapes

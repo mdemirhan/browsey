@@ -318,6 +318,13 @@ public final class ThumbnailStore {
         peekAny(DiskPath(path))?.picture
     }
 
+    /// The preview kept of the file at `key`, for a pane to lay its place out by before asking for it: looked up by
+    /// the key the pane has, without touching the order previews are let go in. One of a file that changed since is
+    /// the old file's, shown and laid out by until the new one comes, as `load` gives it at once.
+    public func keptPicture(of key: DiskPath) -> ThumbnailPicture? {
+        peekAny(key)?.picture
+    }
+
     /// Lets go of every preview kept (no pane shows them any more); loads under way still answer, and the pictures on
     /// screen stay where they are drawn.
     public func dropCached() {

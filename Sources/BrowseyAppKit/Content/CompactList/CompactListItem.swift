@@ -155,6 +155,9 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
     var path: String? { key?.string }
     private var layout = DesignTokens.flowList
     private var iconRequest: LoadHandle?
+    private(set) var stoppedAsking = false
+
+    isolated deinit { iconRequest?.cancel() }
     private var isConfiguring = false
 
     override func loadView() {
@@ -184,6 +187,7 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
         guard let host = pane.host else { return }
         isConfiguring = true
         defer { isConfiguring = false }
+        stoppedAsking = false
         let changed = self.key != key
         self.key = key
         layout = pane.layout
@@ -308,6 +312,12 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
     // MARK: GridItemView
 
     func takesClick(at point: NSPoint) -> Bool { view.bounds.contains(point) }
+
+    func stopAsking() {
+        iconRequest?.cancel()
+        iconRequest = nil
+        stoppedAsking = true
+    }
 
     var measuredSize: DragSelectionSize? {
         DragSelectionSize(width: Double(view.bounds.width), height: Double(view.bounds.height))

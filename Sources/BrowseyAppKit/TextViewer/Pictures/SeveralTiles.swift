@@ -30,6 +30,9 @@ final class ItemTileView: NSView {
     /// The preview came, or none can be made: the layout takes its shape.
     var onShownChange: () -> Void = {}
     private var load: LoadHandle?
+    /// Stands for its file's reading in the store, which keeps it with the preview: an object of its own, not the tile,
+    /// which the store would keep alive, and with it its request, after the tile is taken off the screen.
+    private let listing = NSObject()
 
     init(path: String) {
         self.path = path
@@ -113,7 +116,7 @@ final class ItemTileView: NSView {
         load?.cancel()
         answeringAtOnce = true
         let handle = source.store.load(
-            path: path, kind: source.kind, size: pixelSize, shownIn: source.screen, listing: self
+            path: path, kind: source.kind, size: pixelSize, shownIn: source.screen, listing: listing
         ) {
             [weak self] picture in
             guard let self else { return }

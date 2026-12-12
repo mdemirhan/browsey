@@ -55,6 +55,11 @@ final class ViewerOpening {
     /// only once the opening is set up.
     var listening: Int?
     var limit: Task<Void, Never>?
+    /// The previews asked for ahead for the filmstrip (`prefetchStrip`): left to finish once it comes up, as the strip
+    /// asks for the same, and taken back if it doesn't.
+    var stripLoads: [LoadHandle] = []
+    /// It came up: what it asked for ahead is the Viewer's now.
+    private(set) var entered = false
     private let loader: PictureLoader
 
     init(
@@ -85,9 +90,22 @@ final class ViewerOpening {
         loader.keep(only: [], for: ObjectIdentifier(self))
     }
 
+    /// It comes up now.
+    func comeUp() {
+        entered = true
+        enter()
+    }
+
+    /// It won't come up: what it asked for ahead for the filmstrip is taken back too.
+    func abandon() {
+        letGo()
+        for handle in stripLoads { handle.cancel() }
+        stripLoads = []
+    }
+
     isolated deinit {
         // Its pane gone before it came up (the pane, the tab or the window closed): nothing stays asked for it.
-        letGo()
+        if entered { letGo() } else { abandon() }
     }
 }
 
@@ -170,7 +188,7 @@ extension MainWindowController {
         }
         // The strip's length on screen: the pane's width at the bottom, its height on the right.
         let bounds = pane.content.view.bounds
-        prefetchStrip(
+        opening.stripLoads = prefetchStrip(
             of: pane, around: lead,
             length: pane.content.viewerFilmstrip.side.isVertical ? bounds.height : bounds.width)
         opening.limit = Task { [weak self, weak pane, weak opening] in
@@ -185,7 +203,7 @@ extension MainWindowController {
     func cancelViewerOpening(in pane: BrowserPane) -> Bool {
         guard let opening = pane.viewerOpening else { return false }
         pane.viewerOpening = nil
-        opening.letGo()
+        opening.abandon()
         return true
     }
 
@@ -212,11 +230,11 @@ extension MainWindowController {
         pane.viewerOpening = nil
         guard stillApplies(opening, to: pane), pane.content.inlineRename == nil, !isDialogOpen,
             window?.attachedSheet == nil
-        else { return opening.letGo() }
+        else { return opening.abandon() }
         pane.viewerReadAhead = opening.reading.map {
             ViewerReadAhead(path: opening.path, file: opening.file, reading: $0, preview: opening.preview)
         }
-        opening.enter()
+        opening.comeUp()
         // Taken by the viewer with the read, the Preview is the viewer's now; one not taken (the Viewer came up on
         // another file, stepped to meanwhile) is let go with the opening.
         if pane.viewerReadAhead?.preview == nil { opening.preview = nil }
@@ -246,10 +264,13 @@ extension MainWindowController {
     }
 
     /// The previews of the items the filmstrip will show on screen around `lead` are asked for now, while the Viewer
-    /// view is made ready, as the strip asks for them: those kept are in its first frame, the rest come sooner.
-    private func prefetchStrip(of pane: BrowserPane, around lead: String, length: CGFloat) {
+    /// view is made ready, as the strip asks for them: those kept are in its first frame, the rest come sooner. None
+    /// while the strip is turned off. Gives the requests, which the opening takes back if it doesn't come up.
+    private func prefetchStrip(of pane: BrowserPane, around lead: String, length: CGFloat) -> [LoadHandle] {
         let content = pane.content
-        guard let place = content.position(of: lead) else { return }
+        guard pane.viewerSettings(preferences).pictureTools.filmstrip, let place = content.position(of: lead) else {
+            return []
+        }
         let entries = content.entries
         let side = content.viewerFilmstrip.size
         let half = Int(length / FilmstripView.step(for: content.viewerFilmstrip)) / 2 + 1
@@ -259,9 +280,9 @@ extension MainWindowController {
         // The space of the strip's screen, as the strip and the Icons view ask for, so they share the pictures.
         let space = ScreenColorSpace.of(window)
         // The file shown first, then outward from it, as they are drawn.
-        for index in range.sorted(by: { abs($0 - place) < abs($1 - place) }) {
+        return range.sorted(by: { abs($0 - place) < abs($1 - place) }).map { index in
             let entry = entries[index]
-            IconThumbnails.store.load(
+            return IconThumbnails.store.load(
                 path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing
             ) { _ in }
         }

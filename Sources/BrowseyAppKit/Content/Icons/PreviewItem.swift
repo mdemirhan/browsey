@@ -467,6 +467,13 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private var iconPath: DiskPath?
     /// Shows the icon of a file that isn't a picture once its preview has been waited for long enough.
     private var iconWait: DispatchWorkItem?
+    private(set) var stoppedAsking = false
+
+    isolated deinit {
+        iconRequest?.cancel()
+        thumbnailRequest?.cancel()
+        iconWait?.cancel()
+    }
     private var pictureSize = NSSize.zero
     /// Whether the picture drawn is opaque (a photo, a movie's frame), which a caption may go on top of; a page or a
     /// cut-out has its caption below.
@@ -534,6 +541,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         guard let host = pane.host else { return }
         isConfiguring = true
         defer { isConfiguring = false }
+        stoppedAsking = false
         let changed = self.key != key
         self.key = key
         self.itemIndex = index
@@ -631,6 +639,13 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         iconWait?.cancel()
         iconWait = nil
         let sameFile = picturePath == path
+        // The picture it shows, given again (its file checked and found as it was): nothing to draw or lay out, but
+        // how it fills its place. Made anew for another place, the item takes it all again.
+        if sameFile, !isConfiguring, picture.image === shown.image {
+            waitingSince = nil
+            picture.setFills(look?.fills ?? true)
+            return
+        }
         let late = waitingSince.map { ProcessInfo.processInfo.systemUptime - $0 >= Self.fadeAfter } ?? false
         waitingSince = nil
         picturePath = path
@@ -651,6 +666,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private func showIcon() {
         iconWait?.cancel()
         iconWait = nil
+        if let pane, let key { pane.pictureShapeUnknown(of: key) }
         picturePath = nil
         iconPath = key
         pictureIsOpaque = false
@@ -1066,6 +1082,16 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     }
 
     // MARK: GridItemView
+
+    func stopAsking() {
+        iconRequest?.cancel()
+        iconRequest = nil
+        thumbnailRequest?.cancel()
+        thumbnailRequest = nil
+        iconWait?.cancel()
+        iconWait = nil
+        stoppedAsking = true
+    }
 
     /// A press is on the item on its picture's room, or on its caption under it.
     /// The parts that take a click, in the item's view: what is drawn (the picture, or the icon, a few points around

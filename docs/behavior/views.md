@@ -341,12 +341,16 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   - **Two layouts: Grid at first, and Rows**.
     Rows lays every picture at the row's height and its width by its own shape, and fills each row to the pane's width by growing its height a little, or shrinking it where that is the nearer to the size chosen (taking the next picture in), as Photos and Lightroom lay out;
     the last row of each group keeps the size chosen.
-    A file without a picture (a document Quick Look draws, a folder) takes its preview's shape, or a square;
+    A file without a picture (a document Quick Look draws, a movie, a folder) takes its preview's shape, or a square;
+    **a movie whose shape isn't known yet is laid out 16:9**, most movies' shape, so most never move as their previews come, while a TypeScript file (`.ts`, which macOS takes for a movie too) is a square (`FileCategory`);
     a shape past eight times as wide as high, or as high as wide, is laid out at that and drawn whole inside its place, so a panorama doesn't make a row a few points high.
     Grid has square places of the size, the columns sharing the pane's width, each picture whole and in the middle of its square.
     The pictures' shapes are read from their files' headers (ImageIO's properties, never the pixels) ahead of their previews, the files in view first and then the rest of the folder, off the main thread ("What the folder on screen needs is read for it, ahead of the scroll" in [app.md](app.md)), so a row is laid out once:
     those known already are in place before the first row is laid out, the files in view are told of as soon as they are read, and as the pane scrolls the files coming into view, and the next screen the way it goes, are read before the rest.
-    A document's shape comes with its preview, and follows a new preview of another shape, as a document edited has.
+    A document's or a movie's shape comes with its preview, and follows a new preview of another shape, as a file edited has, or goes back to 16:9 or a square when the file has no preview (now).
+    **The shapes learned from previews are kept for the reading of the folder**, whatever a filter shows: a movie a filter hid and brought back is laid out at its shape at once.
+    Another reading of the folder (another order, a folder that may have changed unseen) lays a movie out by the preview kept of it in memory, before it is asked for, which shows it first;
+    a file changed, put in or taken out gives up what was learned of it.
     Shapes that come are laid out at once for the items within a screen of the view, from the row they change until the rows fall in step with those before;
     those further away wait until the scroll rests, at most once a second, so a folder being read doesn't lay itself out ten times a second for items no one sees (while rows wait to show too).
     Files put in or taken out go in place, as in the Icons view, the shapes known kept;
@@ -425,6 +429,11 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     a page or a cut-out, which has transparency, has no color behind it, and a file that isn't a picture shows its icon if its preview hasn't come in a fifth of a second.
     The timings and how the colors are kept are in [the previews' pipeline](../records/previews-pipeline.md).
   - Previews are asked for at a size sharp on the screen, and again once a new size has rested.
+    **An item the view no longer shows takes back the preview it asked for** (Icons, Preview Grid and Preview Rows alike): an item a filter took out, scrolled away from or dropped by another size, and every item of a view switched or a pane closed.
+    AppKit keeps such items ready for other places, and their previews, still asked for, were made before those on screen: a filter typed a key at a time made the previews of every list it went through.
+    A preview being made when it is taken back is stopped; one made already stays in memory, so the item shown again has it at once.
+    **A preview kept is checked against its file once for each reading of the folder** (its date and size, which a file changed differs by), not at each key typed in the filter: a filter typed, changed or cleared, its mode and the bar's filters narrow the same reading.
+    Every other redraw of the list is a new reading (another order, the folder read again in full, Refresh), and so is a folder that may have changed while its tab was away (a file come down from iCloud, which keeps its date and size), checked as its items are next drawn.
     The pages ahead of the scroll load before they show, the way the pane last scrolled, and fewer the other way, so the rows a scroll brings in have their pictures;
     more with More ("Use more memory, disk and processor for speed", below), and fewer at the smallest sizes, where the pictures coming in would hold the scroll's frames up.
     Sizes, counts and the measurements behind them are in [the previews' pipeline](../records/previews-pipeline.md).
@@ -1292,6 +1301,9 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
       It has no button in the default bar, which is full enough (Show in Toolbar can tick one), and no key, as none was asked for;
       Settings → Shortcuts can give it one.
     - **The filmstrip** shows the folder's items under the file shown, after the filter bar's choices and in the list's order, each with its tags at the top right of its place, whatever the place draws, on a dark backdrop as Preview Grid's.
+      A filter changed brings back the files it hid with their previews kept, not checked again, as the list's views do; a file that came under a name another had is checked.
+      Hidden (turned off, or the bars hidden in full screen), it asks for no preview, and asks again for those of its places as it shows.
+      Opening the Viewer view asks for the strip's first previews ahead only while the strip is on, and takes them back if the view doesn't come up.
       The tags are on the strip, as under the picture they took room from it, and on the place's corner rather than the picture's, unlike Preview Grid, as a strip's places are small and side by side: the tags line up and cover less of each picture, as they already sat on a file's icon.
       The file shown is ringed in the accent, the rest of the selection more lightly, and in Compare the select marked with a small "S";
       a click selects as a list's does ("The strip is the list").

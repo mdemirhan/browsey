@@ -20,7 +20,9 @@ class IconViewController: ItemGridPane {
     var gridIdentifier: String { "icons.grid" }
 
     /// Where the previews of the files' content come from, and the pixels they are asked for at.
-    var thumbnailStore: ThumbnailStore { IconThumbnails.store }
+    var thumbnailStore: ThumbnailStore { storeForTests ?? IconThumbnails.store }
+    /// The store a test gives the pane in place of the app's, to see what it asks for.
+    var storeForTests: ThumbnailStore?
     var thumbnailPixelSize: Int { ThumbnailStore.pixelSize(forIconSize: layout.iconSize) }
     /// A screen's colour space, in place of the window's own: a test's.
     static var iconScreenSpaceForTests: ScreenColorSpace?

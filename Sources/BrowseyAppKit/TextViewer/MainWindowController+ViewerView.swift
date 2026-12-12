@@ -224,7 +224,9 @@ extension MainWindowController {
         if let kept = pane.viewer?.strip, kept.isOf(list) { return kept }
         let content = pane.content
         // The tags as the pane knows them now, read again after a tag key or Tags… changed them.
-        let made = ViewerStrip(list) { [weak content] entry in content?.tagColors(for: entry) ?? entry.tagColors ?? [] }
+        let made = ViewerStrip(list, reading: content.readingGeneration) { [weak content] entry in
+            content?.tagColors(for: entry) ?? entry.tagColors ?? []
+        }
         pane.viewer?.strip = made
         return made
     }
@@ -1065,6 +1067,9 @@ final class ViewerStrip {
     }
     /// An item's tag colors, as the strip shows them.
     private let tagColors: (DirectoryEntry) -> [FinderTagColor]
+    /// The reading of the folder the list is of (`ContentPaneHost.readingGeneration`): a list of the same reading is
+    /// the same files filtered another way, whose previews the strip keeps without checking them again.
+    let reading: Int?
 
     /// The items at `places` take their tags as they are now: those whose dots change, with them.
     func retag(_ places: [Int]) -> [(index: Int, colors: [FinderTagColor])] {
@@ -1078,8 +1083,12 @@ final class ViewerStrip {
         return changed
     }
 
-    init(_ list: [DirectoryEntry], tagColors: @escaping (DirectoryEntry) -> [FinderTagColor] = { $0.tagColors ?? [] }) {
+    init(
+        _ list: [DirectoryEntry], reading: Int? = nil,
+        tagColors: @escaping (DirectoryEntry) -> [FinderTagColor] = { $0.tagColors ?? [] }
+    ) {
         self.list = list
+        self.reading = reading
         self.tagColors = tagColors
         var ranks: [Int] = []
         ranks.reserveCapacity(list.count)
