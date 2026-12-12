@@ -14,6 +14,31 @@ struct DirectoryListingDiffTests {
         Item(path: path, name: String(path.split(separator: "/").last ?? ""), isHidden: hidden)
     }
 
+    // Of the rows that changed, those whose items themselves changed and those that came are told apart from those
+    // that changed by what was read with them alone.
+    @Test func tellsTheItemsThatChangedFromWhatWasReadWithThem() {
+        let one = item("/a/one.txt")
+        var sized = one
+        sized.sizeBytes = 10
+        var grown = sized
+        grown.sizeBytes = 20
+        let two = item("/a/two.txt")
+        // The same item has a size where it had none: read with it, no change of the item.
+        let sameItem: (Item, Item) -> Bool = {
+            $0.sizeBytes == nil || $1.sizeBytes == nil || $0.sizeBytes == $1.sizeBytes
+        }
+        let read = DirectoryListingDiff.keepUnchanged(
+            shown: [one], next: [sized, two], path: \.path, sameItem: sameItem)
+        #expect(read.changedPaths == ["/a/one.txt", "/a/two.txt"])
+        #expect(read.itemsChanged.isEmpty && read.came == ["/a/two.txt"])
+        let changed = DirectoryListingDiff.keepUnchanged(
+            shown: [sized, two], next: [grown, two], path: \.path, sameItem: sameItem)
+        #expect(changed.itemsChanged == ["/a/one.txt"] && changed.came.isEmpty)
+        // Without `sameItem`, no item is said to have changed itself.
+        let untold = DirectoryListingDiff.keepUnchanged(shown: [sized, two], next: [grown, two], path: \.path)
+        #expect(untold.changedPaths == ["/a/one.txt"] && untold.itemsChanged.isEmpty)
+    }
+
     @Test func keepsTheItemsOfAFolderReadAgainThatAreStillAsTheyWere() {
         let one = item("/a/one.txt")
         let two = item("/a/two.txt")

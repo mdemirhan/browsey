@@ -158,6 +158,13 @@ extension ExplorerWindowlessTests {
                     harness.layout(tab)
                     return tab.content.metadata(for: a)?.sizeBytes == 5 && tab.content.metadata(for: b) != nil
                 })
+            // What is read of the details from here on.
+            var asked: [String] = []
+            let real = tab.content.loaders.metadata
+            tab.content.loaders.metadata = { folder, paths, listedAdded, listedKinds in
+                asked += paths
+                return await real(folder, paths, listedAdded, listedKinds)
+            }
             try Data("hello, a longer file".utf8).write(to: URL(fileURLWithPath: a))
             tab.activePane.cameBack(refreshingTree: false)
             #expect(
@@ -165,6 +172,117 @@ extension ExplorerWindowlessTests {
                     harness.layout(tab)
                     return tab.content.metadata(for: a)?.sizeBytes == 20
                 })
+            #expect(!asked.contains(b) && tab.content.staleMetadata.isEmpty)
+        }
+
+        // The same, with search results over the folder: the folder read again under them finds what changed, and it
+        // shows its new details once they close.
+        @Test func aFileChangedUnderSearchResultsShowsItsNewDetailsWhenTheyClose() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Under", ["a.txt", "b.txt"])
+            let tab = try await harness.open(dir.path)
+            tab.perform(.viewAsDetails)
+            let a = dir.appendingPathComponent("a.txt").path
+            #expect(
+                await waitUntil {
+                    harness.layout(tab)
+                    return tab.content.metadata(for: a)?.sizeBytes == 5
+                })
+            let engine = FakeSearchEngine()
+            let timers = ManualTimers()
+            tab.search.session.engine = engine
+            tab.search.session.timers = timers
+            engine.finds = { _ in (["b.txt"], false, false) }
+            let field = try #require(tab.searchField)
+            field.stringValue = "b.txt"
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            timers.advance(0.4)
+            #expect(await waitUntil { tab.content.entries.map(\.name) == ["b.txt"] })
+            try Data("hello, a longer file".utf8).write(to: URL(fileURLWithPath: a))
+            tab.activePane.cameBack(refreshingTree: false)
+            try await Task.sleep(for: .milliseconds(300))
+            tab.content.endSearch()
+            #expect(
+                await waitUntil {
+                    harness.layout(tab)
+                    return tab.content.metadata(for: a)?.sizeBytes == 20
+                })
+        }
+
+        // A new order, or groups, reads values for them with the folder: no item changed, so no row's details are read
+        // again.
+        @Test func aNewOrderOrGroupsLeavesTheDetailsBe() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Orders", ["a.jpg", "b.jpg", "notes.txt"])
+            let tab = try await harness.open(dir.path)
+            tab.perform(.viewAsDetails)
+            let paths = ["a.jpg", "b.jpg", "notes.txt"].map { dir.appendingPathComponent($0).path }
+            #expect(
+                await waitUntil {
+                    harness.layout(tab)
+                    return paths.allSatisfy { tab.content.metadata(for: $0) != nil }
+                })
+            for command in [AppCommand.sortByDateTaken, .sortBySize, .groupByKind, .groupByDateTaken, .groupByNone] {
+                tab.perform(command)
+                #expect(await waitUntil { !tab.isNavigating })
+                await settle()
+                #expect(tab.content.staleMetadata.isEmpty, "\(command)")
+            }
+        }
+
+        // What a read found changed is told apart from what was read with it: a size given where none was is no change,
+        // a new size is; an item listed again with details read before (a hidden file shown again) is read again, one
+        // listed for the first time has none to be out of date.
+        @Test func aReadFindsWhatChangedOnDisk() throws {
+            func entry(_ name: String, _ fields: [String: Any] = [:]) throws -> DirectoryEntry {
+                var all: [String: Any] = [
+                    "path": "/f/\(name)", "name": name, "fileExtension": "txt", "kind": "file", "isHidden": false,
+                    "isSymlink": false, "modifiedMs": 1,
+                ]
+                all.merge(fields) { $1 }
+                return try JSONDecoder().decode(DirectoryEntry.self, from: JSONSerialization.data(withJSONObject: all))
+            }
+            let a = try entry("a.txt")
+            let aSized = try entry("a.txt", ["sizeBytes": 5, "dateTakenMs": 7, "kindLabel": "Text"])
+            let aGrown = try entry("a.txt", ["sizeBytes": 20, "modifiedMs": 2])
+            #expect(ContentPaneController.sameItem(a, aSized))
+            #expect(!ContentPaneController.sameItem(aSized, aGrown))
+            var known = PathReadCache<EntryMetadata>()
+            _ = known.begin(["/f/.hidden.txt"])
+            let hidden = try entry(".hidden.txt")
+            let fresh = try entry("new.txt")
+            let diff = DirectoryListingDiff.keepUnchanged(
+                shown: [aSized], next: [aGrown, hidden, fresh], path: \.path, sameItem: ContentPaneController.sameItem)
+            #expect(ContentPaneController.foundChanged(diff, known: known) == ["/f/a.txt", "/f/.hidden.txt"])
+        }
+
+        // A movie's date through a link is what it leads to's: a link led elsewhere while its tab was in the background
+        // no longer shows the old movie's date.
+        @Test func aMovieThroughALinkLedElsewhereLosesItsDate() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Linked", ["notes.txt"])
+            let clip = dir.appendingPathComponent("clip.mov")
+            try MovieFixtures.clip.write(to: clip)
+            let link = dir.appendingPathComponent("link.mov")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: clip)
+            let tab = try await harness.open(dir.path)
+            tab.perform(.viewAsDetails)
+            let taken = Date(timeIntervalSince1970: 1_580_702_706)
+            let linked = try #require(tab.content.listed.first { $0.name == "link.mov" })
+            _ = tab.content.dateTaken(of: linked)
+            #expect(await waitUntil { tab.content.dateTaken(of: linked) == taken })
+            try FileManager.default.removeItem(at: link)
+            try FileManager.default.createSymbolicLink(
+                at: link, withDestinationURL: dir.appendingPathComponent("notes.txt"))
+            tab.activePane.cameBack(refreshingTree: false)
+            await settle()
+            let again = try #require(tab.content.listed.first { $0.name == "link.mov" })
+            #expect(tab.content.dateTaken(of: again) == nil)
+            try await Task.sleep(for: .milliseconds(500))
+            #expect(tab.content.dateTaken(of: again) == nil)
         }
 
         // A sidecar edited while no watch looked is found by its time and size on the read that names nothing, and its
@@ -202,7 +320,12 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(dir.path)
             tab.perform(.viewAsDetails)
             tab.perform(.sortByDateTaken)
-            #expect(await waitUntil { tab.activePane.shownSortBy == .dateTaken && tab.content.entries.count == 2 })
+            // The folder's own listing read for Date Taken, which the results mustn't take theirs from.
+            #expect(
+                await waitUntil {
+                    tab.activePane.shownSortBy == .dateTaken && tab.content.entries.count == 2
+                        && tab.content.listingReads.dateTakenTimeZoneID != nil
+                })
             let engine = FakeSearchEngine()
             let timers = ManualTimers()
             tab.search.session.engine = engine

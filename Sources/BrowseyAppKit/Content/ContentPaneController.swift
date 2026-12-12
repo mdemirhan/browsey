@@ -291,10 +291,26 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return touched
     }
 
-    /// Those of `paths` the listing `before` had, byte for byte.
-    static func listedBefore(_ paths: [String], in before: [DirectoryEntry]) -> [String] {
-        let listed = Set(before.lazy.map { DiskPath($0.path) })
-        return paths.filter { listed.contains(DiskPath($0)) }
+    /// Whether two entries of a path are of the item as it was: its kind, its time and size, its permissions, its
+    /// tags' colors and its custom icon, each where both listings gave it. What a listing reads only for an order or
+    /// groups (Date Taken, a group's date, the first tag, a kind's name, a size asked for) is no change of the item, so
+    /// a new order or groups leave its details be.
+    static func sameItem(_ left: DirectoryEntry, _ right: DirectoryEntry) -> Bool {
+        func same<V: Equatable>(_ one: V?, _ other: V?) -> Bool { one == nil || other == nil || one == other }
+        return left.kind == right.kind && left.isSymlink == right.isSymlink
+            && same(left.modifiedMs, right.modifiedMs) && same(left.sizeBytes, right.sizeBytes)
+            && same(left.createdMs, right.createdMs) && same(left.permissionMode, right.permissionMode)
+            && left.tagColors == right.tagColors && left.hasCustomIcon == right.hasCustomIcon
+    }
+
+    /// The items a read of their folder found changed on disk, though no change named them: those listed before that
+    /// changed themselves, and those listed again with details still `known` from when they were listed before (a hidden
+    /// file hidden and shown again, an item gone and back). One listed for the first time has nothing read to be out of
+    /// date.
+    static func foundChanged(
+        _ diff: DirectoryListingDiff.Kept<DirectoryEntry>, known: PathReadCache<EntryMetadata>
+    ) -> [String] {
+        diff.itemsChanged + diff.came.filter { known.knows(DiskPath($0)) }
     }
 
     /// The pictures whose sidecars changed on disk (`picturesTouched`): a viewer showing one reads it again.
@@ -532,6 +548,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if let timeZoneObserver { NotificationCenter.default.removeObserver(timeZoneObserver) }
         filterDateReadCancel?.cancel()
         filterDateReadTask?.cancel()
+        movieDatesRead?.cancel.cancel()
         loading?.timer?.cancel()
         availableSpace.unwatch(self)
         ListedXMPSidecars.left(by: ObjectIdentifier(self))
@@ -858,13 +875,25 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // The folder read again under search results (hidden files, a change on disk) waits for them to close; the
         // results keep their own listing and sidecars meanwhile.
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
+            // What changed meanwhile is read again once the results close (nil: everything), with what this read found
+            // changed though nothing named it, as for the folder on screen.
+            let onDisk =
+                changedPaths == nil
+                ? []
+                : Self.foundChanged(
+                    DirectoryListingDiff.keepUnchanged(
+                        shown: kept.listedWhole, next: whole, path: \.path, sameItem: Self.sameItem),
+                    known: kept.details)
             kept.listedWhole = whole
             kept.sidecars = found
             kept.reads = reads
             kept.loadState = .loaded
-            // What changed meanwhile is read again once the results close (nil: everything).
-            kept.details.markChanged(changedPaths)
+            kept.details.markChanged(changedPaths.map { $0 + onDisk })
             keptFolder = kept
+            if !onDisk.isEmpty {
+                tags.markChanged(onDisk)
+                loaders.forgetCachedDetails(path, onDisk)
+            }
             return
         }
         let sidecarsBefore = sidecars
@@ -899,7 +928,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let kept =
             sameFolder
             ? DirectoryListingDiff.keepUnchanged(
-                shown: listed, next: newEntries, path: \.path, visuallyEqual: Self.visuallyEqual) : nil
+                shown: listed, next: newEntries, path: \.path, visuallyEqual: Self.visuallyEqual,
+                sameItem: Self.sameItem) : nil
         let unchanged = kept?.isUnchanged == true
         let touchedListed: Bool
         if let changedPaths {
@@ -928,11 +958,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         } else {
             // The items that changed have their details read again, and those being read are read once more after.
             // What the read found changed though no change named it (a tab or window coming back, which no watch kept
-            // current) is read again too.
-            // Only those listed before: one newly listed (hidden files shown) has nothing read to be out of date.
-            let found =
-                changedPaths == nil || kept?.changedPaths.isEmpty != false
-                ? [] : Self.listedBefore(kept?.changedPaths ?? [], in: wholeBefore)
+            // current) is read again too (`foundChanged`).
+            let found = changedPaths == nil ? [] : kept.map { Self.foundChanged($0, known: details) } ?? []
             details.markChanged(changedPaths.map { $0 + found })
             if changedPaths != nil, !found.isEmpty {
                 tags.markChanged(found)
@@ -941,8 +968,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // A picture or a sidecar in iCloud only may have come down since: its date taken and its rating are asked
             // for again, once.
             datesTakenAskedThisListing.removeAll()
-            // A movie's date kept stays while its time and size do; one without, maybe in iCloud then, is asked again.
-            movieDatesTaken = changedPaths == nil ? [:] : movieDatesTaken.filter { $0.value.date != nil }
+            // A movie's date kept stays while its time and size do and nothing says it changed; one without, maybe in
+            // iCloud then, is asked again, and so is a link's, which has no time or size of its own.
+            if let changedPaths {
+                doubtMovieDates(Set((changedPaths + found).lazy.map(DiskPath.init)), andUnstamped: true)
+            } else {
+                forgetMovieDates()
+            }
             ratingsAskedThisListing.removeAll()
             if !preserveFilterDates {
                 invalidateFilterDatesOnRefresh(changedPaths: changedPaths, nextEntries: newEntries)
@@ -1181,6 +1213,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return
         }
         container.filterBar.closePopover()
+        // Nothing is listed: the dates taken asked for of what was are no longer wanted.
+        forgetDatesTakenWanted()
         filterListingGeneration &+= 1
         listingReads = ListingReads()
         endLoading()
@@ -1233,6 +1267,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         dateMenuOpenedFolder = nil
         container.filterBar.closePopover()
         forgetFilterDates()
+        forgetDatesTakenWanted()
         filterListingGeneration &+= 1
         listingReads = ListingReads()
         listFilter.clear()
@@ -1420,7 +1455,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var filterListingGeneration = 0
     /// What the current listing read for its entries beyond the folder read: Date Taken and its time zone, and the
     /// date its groups are of, so a date is taken from an entry only when the listing was read for it.
-    private var listingReads = ListingReads()
+    private(set) var listingReads = ListingReads()
     /// Folder whose Date popover is open now; nil when closed, so merely having Date Taken selected costs zero I/O.
     private var dateMenuOpenedFolder: DiskPath?
     /// Whether an active Date filter is waiting for unread slow or symlink dates.
@@ -1632,6 +1667,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         cancelFilterDateRead()
         filterDatesCompletedKey = nil
         cachedDateTree = nil
+        // A link's details and a movie's date through one are what it leads to's, which its listing can't say
+        // changed: they are read again.
+        let links = listed.lazy.filter(\.isSymlink).map(\.path)
+        if !links.isEmpty {
+            details.markChanged(Array(links))
+            loaders.forgetCachedDetails(folderPath, Array(links))
+        }
+        doubtMovieDates([], andUnstamped: true)
         guard let keptField = filterDatesKeptField else { return }
         if keptField == .dateTaken {
             // A link has no time of its own in the listing: what it leads to may be another picture now.
@@ -4009,6 +4052,23 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// The read under way, by its generation; its cancel stops it as the folder is left.
     private var movieDatesRead: (generation: Int, cancel: ReadCancel)?
     private var movieDatesGeneration = 0
+    /// Movies said to have changed while the read under way asked for them: its answers for them may be from before,
+    /// so they are kept wanted and read once more.
+    private var movieDatesDoubted = Set<DiskPath>()
+
+    /// The movies of `keys` may have changed though their time and size didn't: what was read of them goes, and a read
+    /// of them under way is let answer for them no longer. `andUnstamped`: so are those read with no time or size (a
+    /// link's, which are what it leads to's).
+    private func doubtMovieDates(_ keys: Set<DiskPath>, andUnstamped: Bool = false) {
+        let unstamped = MovieStamp(modifiedMs: nil, sizeBytes: nil)
+        movieDatesTaken = movieDatesTaken.filter { key, kept in
+            kept.date != nil && !keys.contains(key) && !(andUnstamped && kept.stamp == unstamped)
+        }
+        guard movieDatesRead != nil else { return }
+        for (key, stamp) in movieDatesWanted where keys.contains(key) || (andUnstamped && stamp == unstamped) {
+            movieDatesDoubted.insert(key)
+        }
+    }
 
     /// The movies asked for are read as one list once the main loop turns, and their rows drawn again; an answer is
     /// kept only for the file as it was when asked, and nothing holds the pane while the read runs.
@@ -4021,6 +4081,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let zone = currentTimeZone()
         Task { @MainActor [weak self] in
             await Task.yield()
+            self?.movieDatesDoubted.removeAll()
             guard let asked = self?.movieDatesWanted.map({ ($0.key, $0.value) }), !asked.isEmpty, !cancel.isCancelled
             else {
                 if self?.movieDatesRead?.generation == generation { self?.movieDatesRead = nil }
@@ -4033,7 +4094,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             guard let self, self.movieDatesRead?.generation == generation else { return }
             self.movieDatesRead = nil
             guard !cancel.isCancelled, let values = read ?? nil else { return }
+            let doubted = self.movieDatesDoubted
+            self.movieDatesDoubted.removeAll()
             for ((key, stamp), ms) in zip(asked, values) where self.movieDatesWanted[key] == stamp {
+                guard !doubted.contains(key) else { continue }
                 self.movieDatesWanted[key] = nil
                 self.movieDatesTaken[key] = (
                     stamp, DateFilter.plausible(ms).map { Date(timeIntervalSince1970: Double($0) / 1000) }
@@ -4050,6 +4114,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         movieDatesRead = nil
         movieDatesTaken.removeAll()
         movieDatesWanted.removeAll()
+        movieDatesDoubted.removeAll()
     }
 
     private func forgetDatesTakenWanted() {

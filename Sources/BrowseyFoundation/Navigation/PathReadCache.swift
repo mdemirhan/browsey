@@ -31,6 +31,11 @@ public struct PathReadCache<Value> {
 
     public var isReading: Bool { !reading.isEmpty }
 
+    /// Whether anything is kept, being read or left unanswered for `key`: what was read of it may be out of date.
+    public func knows(_ key: DiskPath) -> Bool {
+        values[key] != nil || reading.contains(key) || unanswered.contains(key)
+    }
+
     /// Of `paths`, those to read now, which are then being read: those not known or changed, and not being read
     /// already or found nothing for.
     public mutating func begin(_ paths: [String]) -> [String] {
