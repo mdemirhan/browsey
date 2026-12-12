@@ -12,9 +12,19 @@ public enum ReplaceRecoveryOutcome: Equatable, Sendable {
     case restored(path: String)
     /// Both places were taken: the item was given a visible name next to the old one.
     case keptVisible(path: String)
-    /// A folder moved to another disk was in place already, its originals not all removed: it is in both places,
-    /// the original perhaps not whole.
+    /// An item moved to another disk by copy has something at its place, its original still at its source: what is
+    /// at the place may be the copy, whole or cut short by a disk that lost its last writes, or the item it was to
+    /// replace, and the original may have lost some of its items. Nothing is moved, and the person is told.
     case foundInPlace(path: String)
+    /// An item moved to another disk by copy, written down as copied whole but not yet given its name: its original
+    /// is in place, so it wasn't moved, and the copy (which a disk that lost its last writes may have cut short) went
+    /// to the Trash, never put in place.
+    /// `placeFree`: nothing was at its place, where the item it was to replace may have gone to the Trash already.
+    case copyTrashed(placeFree: Bool)
+    /// Such a copy kept beside its place under a visible name (" copy"), never its own: the Trash refused it, or its
+    /// original is no longer at its source, and the copy may then hold what is left of it. `sourceThere`: the
+    /// original is in place.
+    case copyKeptAside(path: String, sourceThere: Bool, placeFree: Bool)
     /// An unfinished copy was removed; the original is untouched.
     case removedCopy
     /// An unfinished copy, its original in place, left at start for the retry to remove (see
@@ -33,7 +43,9 @@ public enum ReplaceRecoveryOutcome: Equatable, Sendable {
     /// Where the item is now, for the outcomes that put it somewhere.
     public var path: String? {
         switch self {
-        case .finished(let path), .restored(let path), .keptVisible(let path), .foundInPlace(let path): path
+        case .finished(let path), .restored(let path), .keptVisible(let path), .foundInPlace(let path),
+            .copyKeptAside(let path, _, _):
+            path
         default: nil
         }
     }
@@ -273,9 +285,10 @@ func isStagingName(_ name: String) -> Bool {
 /// original's (on another disk, maybe), which may not answer either.
 private func foldersReadFor(_ entry: ReplaceJournalEntry) -> [String] {
     var folders = [dirnameOf(entry.stagingPath), dirnameOf(entry.finalPath)]
-    // Only a moved item may go back where it came from; a copy never looks there. A folder moving to another disk,
-    // once whole in its hidden copy, is looked for at its source too (it may be in both places).
-    if entry.moved || (entry.movingCopy && entry.staged) {
+    // Only a moved item may go back where it came from; a plain copy never looks there. An item moving to another
+    // disk by copy is looked for at its source too, written down as whole or not (the journal may have lost that
+    // write): what recovery does with it hangs on whether its original is there.
+    if entry.moved || entry.movingCopy {
         folders.append(dirnameOf(entry.sourcePath))
     }
     var seen = Set<NameKeys.Exact>()
@@ -343,13 +356,16 @@ private func recoverEntry(
             if folderIsOnAnotherDisk(entry.stagingPath, disk: entry.disk, options.diskId) {
                 return .unreachable(error: diskNotConnected(entry.finalPath))
             }
-            // A folder moved to another disk that was already in place, its originals not all removed yet: it is
-            // in both places, and the person is told. A place that can't be read just now may hold it: what is there
-            // is said once it can be read, as for its source.
+            // An item moved to another disk by copy, something at its place and its original still at its source: the
+            // person is told to keep the original until they've checked the place. What is there may be the copy,
+            // in place and its originals not all removed yet, but a disk pulled out or a power cut before the copy
+            // was written out may have cut it short, or left the item it was to replace there. That holds whether
+            // or not the journal says the copy was whole: it may have lost that write. A place that can't be read
+            // just now may hold it: what is there is said once it can be read, as for its source.
             let placed: NodeFingerprint
             do {
                 placed =
-                    entry.movingCopy && entry.staged
+                    entry.movingCopy
                     ? try captureFingerprintStrictly(fileSystem, entry.finalPath) : .missing
             } catch {
                 return .unreachable(error: describeCopyPasteError(error))
@@ -407,6 +423,9 @@ private func recoverEntry(
         try moveUnlocked(fileSystem, entry.stagingPath, visiblePath)
         return .keptVisible(path: visiblePath)
     }
+    if entry.movingCopy {
+        return try setAsideMovingCopy(entry, isDirectory, finalTaken, fileSystem)
+    }
     // A copy: the original is still in place. Only a complete copy whose old item already went to the Trash is
     // worth keeping. A folder put in place here goes without its own tags and dates, which it would have had once
     // named (see metadataLaterFor).
@@ -416,6 +435,50 @@ private func recoverEntry(
     }
     // Only a copy to take away: left at start, removed otherwise by `removeLeftCopy`, in a write alone of its own.
     return .copyLeftForLater
+}
+
+/// A move to another disk by copy, its copy never given its name. Its originals go only once the copy has its name and
+/// is written out, so with the copy still under its hidden name its original is whole at its source and the move
+/// didn't happen. A copy not written down as whole is taken away quietly, as any copy cut short. One written down as
+/// whole is whole only if its disk kept everything it was given: a disk pulled out, or a power cut, before the copy was
+/// written out may have cut it short. It goes to the Trash, never in place, and the person is told: the Trash, not
+/// removal, as a disk that says it wrote out what it didn't may have let originals go, and the copy may then hold the
+/// only one of some of them. With its original gone from its source (that disk, or someone who removed it since), the
+/// copy, whole as written down or not, is kept beside its place under a visible name, never its own, as when the
+/// Trash refuses it (a disk without one, a locked copy).
+private func setAsideMovingCopy(
+    _ entry: ReplaceJournalEntry, _ isDirectory: Bool, _ finalTaken: Bool, _ fileSystem: some WriteServiceFileSystem
+) throws -> ReplaceRecoveryOutcome {
+    let source: NodeFingerprint
+    do {
+        source = try captureFingerprintStrictly(fileSystem, entry.sourcePath)
+    } catch {
+        // Its source can't be read just now: whether its original is there is found out once it can be.
+        return .unreachable(error: describeCopyPasteError(error))
+    }
+    if !source.exists && !folderIsThere(fileSystem, entry.sourcePath) {
+        // Its source's disk isn't connected yet: nothing is touched until it is.
+        return .unreachable(error: diskNotConnected(entry.sourcePath))
+    }
+    if source.exists && !entry.staged {
+        return .copyLeftForLater
+    }
+    let asidePath = try resolveDuplicateName(
+        basenameOf(entry.finalPath), in: dirnameOf(entry.finalPath), fileSystem,
+        options: .init(
+            isDirectory: isDirectory,
+            // The copy's hidden name has no package extension: its source tells.
+            isPackage: isDirectory && isPackageFolder(fileSystem, entry.sourcePath)))
+    try moveUnlocked(fileSystem, entry.stagingPath, asidePath, aCopy: true)
+    guard source.exists else {
+        return .copyKeptAside(path: asidePath, sourceThere: false, placeFree: !finalTaken)
+    }
+    do {
+        _ = try fileSystem.trash(asidePath)
+        return .copyTrashed(placeFree: !finalTaken)
+    } catch {
+        return .copyKeptAside(path: asidePath, sourceThere: true, placeFree: !finalTaken)
+    }
 }
 
 private func folderIsThere(_ fileSystem: some IdentityFileSystem, _ path: String) -> Bool {

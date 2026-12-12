@@ -493,6 +493,34 @@ struct EdgeCasesTests {
         #expect(journal.live.map(\.staged) == [true])
     }
 
+    // A move to another disk keeps its original until its copy has its name: one that can't take it, the old item in
+    // the Trash already, is cleared away and the move said not to have happened. It isn't left to the next start,
+    // which never puts such a copy in place (a disk pulled out may have cut it short).
+    @Test func aMoveToAnotherDiskWhoseCopyCantTakeItsNameKeepsItsOriginal() async throws {
+        let fileSystem = replaceSetup()
+        fileSystem.renameImpl = { from, to in
+            if from == "/source/a.txt" {
+                throw codedError(.errno(EXDEV))
+            }
+            if from.contains(".browsey-") && !to.contains(".browsey-") {
+                throw codedError(.errno(EIO))
+            }
+            try fileSystem.renameDirectly(from, to)
+        }
+        let journal = ReplaceEntriesJournal()
+
+        let (result, _) = try await edgePaste(
+            fileSystem, mode: .cut, sources: ["/source/a.txt"], policy: NativePaste.replaceAll, writeJournal: journal)
+
+        #expect(
+            itemFor(result, "/source/a.txt")?.error
+                == "The old “a.txt” was moved to the Trash, but the new one couldn’t be put in its place, so “a.txt” wasn’t moved. A disk error occurred."
+        )
+        #expect(journal.live.isEmpty)
+        #expect((try? fileSystem.lstat("/source/a.txt")) != nil)
+        #expect((try? fileSystem.readdir("/target")) == [])
+    }
+
     // The new item's lock comes off for the swap. Left to the next start, it used to stay off, and the item was put
     // in place unlocked.
     @Test func leavesTheNewItemToTheNextStartLockedAsItsOriginalIs() async throws {

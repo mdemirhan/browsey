@@ -222,10 +222,13 @@ private func recoverReplaces(
     // while the app is in use) are out of date there.
     var changedPaths: [String] = []
     for outcome in outcomes {
-        if let path = outcome.outcome.path {
-            changedPaths += [outcome.entry.stagingPath, path]
-        } else if outcome.outcome == .removedCopy {
+        switch outcome.outcome {
+        case .removedCopy, .copyTrashed:
             changedPaths.append(outcome.entry.stagingPath)
+        default:
+            if let path = outcome.outcome.path {
+                changedPaths += [outcome.entry.stagingPath, path]
+            }
         }
     }
     if !changedPaths.isEmpty {
@@ -287,7 +290,8 @@ private func recoverReplaces(
             report.notices.append(
                 "\u{201C}\(name)\u{201D} was being moved into \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} when Browsey stopped, and another item had its name there. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} as \u{201C}\(basenameOf(path))\u{201D}."
             )
-        case .nothingLeft, .finished, .restored, .keptVisible, .foundInPlace, .removedCopy:
+        case .nothingLeft, .finished, .restored, .keptVisible, .foundInPlace, .removedCopy, .copyTrashed,
+            .copyKeptAside:
             break
         }
         var details = ["outcome": outcomeName(outcome.outcome), "stagingPath": entry.stagingPath]
@@ -299,18 +303,10 @@ private func recoverReplaces(
                 "\u{201C}\(basenameOf(path))\u{201D} is in place now, in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D}."
             )
         }
-        // A folder being moved to another disk, put in place whole: its original wasn't removed yet, and is still
-        // where it was.
-        if case .finished(let path) = outcome.outcome, entry.movingCopy {
-            report.notices.append(
-                "\u{201C}\(name)\u{201D} was being moved when Browsey stopped. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} now, and the original is still in \u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D} too."
-            )
-        }
-        // Found already in place while its originals were being removed: what is left of them may not be whole.
-        if case .foundInPlace(let path) = outcome.outcome {
-            report.notices.append(
-                "\u{201C}\(name)\u{201D} was being moved when Browsey stopped. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} now, and some of the original may still be in \u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D}."
-            )
+        // An item moved to another disk by copy is never said to be in place: what its disk kept of the copy can't
+        // be told (see foundInPlace, copyTrashed). The notice says what is known, and what to keep.
+        if let notice = movingCopyNotice(entry, outcome.outcome) {
+            report.notices.append(notice)
         }
         do {
             try journal.remove(entry.id)
@@ -318,6 +314,34 @@ private func recoverReplaces(
             // The item was dealt with; the next start finds nothing left for this entry.
             logger.error("[browsey] couldn't update the write journal", errorMessage(error))
         }
+    }
+}
+
+/// What the person is told of an item moved to another disk by copy, cut short: "“F” was being moved into “dst”
+/// when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in the Trash."
+private func movingCopyNotice(_ entry: ReplaceJournalEntry, _ outcome: ReplaceRecoveryOutcome) -> String? {
+    let name = "\u{201C}\(basenameOf(entry.finalPath))\u{201D}"
+    let into = "\u{201C}\(basenameOf(dirnameOf(entry.finalPath)))\u{201D}"
+    let source = "\u{201C}\(basenameOf(dirnameOf(entry.sourcePath)))\u{201D}"
+    let cutShort = "\(name) was being moved into \(into) when Browsey stopped"
+    let notMoved = "\(cutShort), and wasn\u{2019}t moved: it is still in \(source)."
+    // A Replace's old item goes to the Trash just before the copy takes its name: with the place empty, it may be there.
+    func replaced(_ placeFree: Bool) -> String {
+        placeFree ? " If it was replacing an item in \(into), that item is in the Trash." : ""
+    }
+    switch outcome {
+    case .foundInPlace:
+        return
+            "\(cutShort). Keep what is in \(source) until you\u{2019}ve checked \(name) in \(into), which may not be complete."
+    case .copyTrashed(let placeFree):
+        return "\(notMoved) What had been copied is in the Trash.\(replaced(placeFree))"
+    case .copyKeptAside(let path, let sourceThere, let placeFree):
+        let kept = "What had been copied is in \(into) as \u{201C}\(basenameOf(path))\u{201D}, and may not be complete."
+        return sourceThere
+            ? "\(notMoved) \(kept)\(replaced(placeFree))"
+            : "\(cutShort), and isn\u{2019}t in \(source) any more. \(kept)\(replaced(placeFree))"
+    default:
+        return nil
     }
 }
 
@@ -329,6 +353,8 @@ private func outcomeName(_ outcome: ReplaceRecoveryOutcome) -> String {
     case .keptVisible: "kept_visible"
     case .foundInPlace: "found_in_place"
     case .removedCopy: "removed_copy"
+    case .copyTrashed: "copy_trashed"
+    case .copyKeptAside: "copy_kept_aside"
     case .folderGone: "folder_gone"
     case .unreachable: "unreachable"
     case .deferred: "deferred"

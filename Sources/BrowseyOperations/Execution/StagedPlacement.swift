@@ -85,10 +85,11 @@ func stageThenPlace(
             temporaryPath = try reserveStagingFolder(fileSystem, finalPath)
             stagingIsOurs = true
             journalEntry.stagingPath = temporaryPath
-            // A folder moved by copying keeps its record until the originals are gone: a crash in between leaves
-            // it in both places, and the next start says so.
-            journalEntry.movingCopy = context.mode == .cut
         }
+        // An item moved by copying keeps its record until its originals are gone: a crash in between leaves it in
+        // both places, and the next start says so. Its copy is never put in place by the next start: whole as written
+        // down only if its disk kept everything it was given (see setAsideMovingCopy).
+        journalEntry.movingCopy = context.mode == .cut
         do {
             try journal?.add(.replace(journalEntry))
         } catch {
@@ -252,6 +253,15 @@ func stageThenPlace(
         noteChanged(context)
         recordPlaced(context, currentNode, finalPath, movedByRename, source, movedFrom)
     } catch {
+        if oldItemRemoved && journal != nil && errorCode(error) != .errno(EEXIST) && journalEntry.movingCopy {
+            // A move by copy keeps its original, which hasn't gone: its copy is never put in place by the next start
+            // (a disk pulled out before it was written out may have cut it short; see setAsideMovingCopy), so it is
+            // cleared away now, or by the next start if it can't be.
+            try? undoStaging()
+            throw OperationError(
+                "The old \u{201C}\(basenameOf(finalPath))\u{201D} was moved to the Trash, but the new one couldn\u{2019}t be put in its place, so \u{201C}\(basenameOf(currentNode.node.sourcePath))\u{201D} wasn\u{2019}t moved. \(describeCopyPasteError(error))",
+                cause: error)
+        }
         if oldItemRemoved && journal != nil && errorCode(error) != .errno(EEXIST) {
             // Neither name could be used: the journal keeps the new item, and the next start puts it in place. It gets
             // back its lock and mode first, which the next start then carries over.
@@ -287,7 +297,7 @@ func stageThenPlace(
         childItems = cleanup.childItems
     }
     // Its record goes only once a move's originals are gone: a crash before that leaves the folder in both places,
-    // and the next start says so (see journalEntry.movingCopy).
+    // and the next start says so (see setAsideMovingCopy and foundInPlace).
     try? journal?.remove(journalEntry.id)
     if appMovedByCopy {
         recordAppMovedByCopy(context, currentNode, finalPath)

@@ -34,6 +34,20 @@ What the person meets of each is in [behavior/file-operations.md](../behavior/fi
   One journal write for all of a write's copies, about 0.3 ms a write, would cover them.
 - The gaps that remain are in [known-issues.md](../state/known-issues.md).
 
+## A move to another disk, not finished by recovery
+
+- **The journal's mark that a copy is whole is written while the copy is in its disk's cache**, as that disk is written out only after the copy has its name (`removeMovedSources`).
+  Its journal is on the startup disk, so after a power cut, or with the other disk pulled out, the journal can say whole while the disk kept less.
+  Recovery once put such a copy in place and said "It is in “dst” now, and the original is still in “src” too", or took the item it was to replace for it, and the person could take the whole original for a leftover (reproduced at the recovery level, 2026-12-12).
+- **So recovery never puts a move's copy in place** (`movingCopy`, now on a file put in place of another by a move too).
+  A copy still under its hidden name means its original hadn't gone: originals go only after the disk is written out with the copy under its name.
+  A copy the journal says was whole goes to the Trash, under a visible name; one not yet whole goes quietly; either is kept beside its place under a visible name when its original is gone from its source.
+  Something at its place with its original still at its source is only told of.
+- **Weighed and not taken:**
+  - Flushing the other disk before the copy is marked whole, as well as before its originals go: certain, but one more flush for each folder moved, measured on this Mac at 42 ms to the startup disk, 10 ms to an APFS disk image and, on exFAT and FAT images, 0.09 ms for each file on the disk, whatever is waiting (180 to 195 ms at 2,000 files).
+  - Recording the boot each entry was written in, and being careful only after a restart: it misses a disk pulled out while the Mac stays up, which loses the same writes.
+- **What it costs:** a Browsey crash in the moment between a copy marked whole and its rename leaves the move undone, its copy in the Trash, where it once finished it.
+
 ## A copy a crash left, removed after the start
 
 - **What must come first is done before any window can write**: a moved item put in place or back, a complete copy put in place, part of a large file removed.

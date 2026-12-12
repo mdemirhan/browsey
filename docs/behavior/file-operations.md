@@ -39,6 +39,21 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
   It covers a rename of several items too: the entry written before items in the way are moved aside under hidden names is flushed, as a power cut could otherwise leave one of them under a hidden name nothing tells of.
   A folder moved to another disk keeps its journal entry until the originals are gone, so after a crash in between recovery says what was left of the original and where.
   Which entries are flushed, and what each costs: [records/write-engine.md](../records/write-engine.md).
+- **A move to another disk cut short is never finished by the next start.**
+  This holds for a folder, and for a file put in place of another.
+  Its copy is whole only if that disk kept all it was given, and a power cut or the disk pulled out before the copy was written out to it can leave it short or missing.
+  The journal can say it was whole all the same, as the journal is on the startup disk.
+  So recovery puts nothing in place, says only what it knows, and settles only the step left half done:
+  - **The copy is still under its hidden name**, which means its original hadn't gone.
+    A copy the journal says was whole goes to the Trash, named "<name> copy", and the person is told: "“F” was being moved into “dst” when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in the Trash."
+    When nothing is at the copy's place, a sentence adds that an item it was replacing is in the Trash.
+    A copy not yet whole goes quietly, as any copy cut short.
+    The Trash, not removal: a disk that says it wrote out what it didn't may have let originals go, and the copy may then hold the only one of some of them.
+  - **The Trash refuses it** (a disk without one, a locked copy), **or its original is gone from its source**: the copy is kept beside its place as "<name> copy", whole as the journal says or not, and the person is told where, and that it may not be complete.
+  - **Something is at its place and its original is still at its source**: nothing is moved, and the person is told: "Keep what is in “src” until you’ve checked “F” in “dst”, which may not be complete."
+    What is there may be the copy, whole or short, or the item it was to replace.
+  - **Its source's disk isn't connected**: nothing is touched, and the entry waits for that disk.
+  A move whose copy can't take its name after the item it replaces went to the Trash keeps its original, clears its copy away, and says so; it isn't left for the next start to put in place.
   The gaps that remain are in [known-issues.md](../state/known-issues.md).
 - **A journal entry this build can't read is kept, and never acted on**, as a newer version's settings survive a save by an older one ([code.md](../process/code.md)).
   An entry of a kind a newer version added, or of a shape it changed, is written back as it was read, after the others, at every save, and recovery and its retries never see it.

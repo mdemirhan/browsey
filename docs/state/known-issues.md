@@ -34,6 +34,7 @@ Paste as File leaves one thing for later:
 - **A file stopped half written** (Browsey quit or crashed while it was being filled) stays next to where it was going, hidden, as `.<id>.browsey-partial`.
   Nothing cleans it up at the next start.
   The same is so of an extract or compress cut short by a quit or a crash on a disk with no folder of the system's own for items being saved (FAT, exFAT, SMB): it can leave a hidden `.<id>.browsey-partial` folder in the destination.
+  No file is at stake: the clipboard, the archive and the files compressed are as they were, and it is left as it is (the owner, 2026-12-13).
 
 Copy Contents leaves these for later:
 
@@ -135,15 +136,19 @@ not fixed yet.
 - **One menu test may depend on the tests before it** (`TemplatesInWindowTests.saveAsTemplateRunsWhereverItsItemIsOn` behaves the same way): `CommandRoutesTests`' check that the menu reads the window it is asked about was seen to fail when all of BrowseyAppKitTests ran in one process (the menu falls back to the window in front).
   `scripts/ci.sh` runs it in its own group, where it passes;
   it hasn't been tried in one process since the tests were regrouped.
-- **The journal's record of a folder moved to another disk isn't flushed.**
-  The copies themselves are written out before the originals go ("A move to another disk is written out to that disk before the original is deleted"), but a power cut could leave that record naming a folder that isn't the paste's.
-  A folder that replaces another by a move to another disk has a wider gap: after a power cut that loses the other disk's last writes, the folder at the destination can still be the one that was to be replaced, and recovery, finding a folder there and the original at its source, says the moved folder is in place.
-  Telling the two apart needs the journal to say when the swap was made, a change to its format and to the order of a Replace's writes.
-  Both need a power cut in a given moment.
+- **The journal's record of a move to another disk isn't flushed.**
+  Lost at a power cut in the first seconds of the copy, it leaves the copy so far under a hidden name on the other disk, nothing telling of it; its original is whole.
+  No file is at stake, and flushing it would cost each folder moved about 9 ms (2026-12-13).
+- **A copy cut short by a power cut can be put in place short** (found in a review, 2026-12-13).
+  A folder copied, or an item put in place of another by Copy and Replace, is written down as whole while it is still in its disk's cache: after a power cut, or the disk pulled out, before that disk writes it out, the next start puts it in place with less than was copied, and says nothing.
+  Its original is whole at its source, and a Replace's old item is in the Trash, so no file is lost;
+  a copy that finished is no safer from a power cut just after, as nothing writes a copy out (Finder doesn't either).
+  A move is never finished this way ([behavior/file-operations.md](../behavior/file-operations.md), "A move to another disk cut short is never finished by the next start").
 - **A crash can leave a partial file under 32 MB behind**: smaller files aren't journaled.
-  Fixing it needs a measured cost of journaling them.
   The same holds for the copy of a shared sidecar a rename or New Folder with Selection makes, built under a hidden name and renamed to its own once whole: a crash in between leaves the few kilobytes hidden.
-  Measured (2026-12-08, a 4 KB sidecar with a tag): the copy takes about 0.2 ms, and the journal's two unflushed writes for it 0.28 ms more, so journaling every such copy would more than double the time of a rename that makes hundreds.
+  No file is at stake (the original is whole: a move removes it only after the end of the paste writes the copies out), and it is left as it is (the owner, 2026-12-13).
+  Measured (2026-12-08, a 4 KB sidecar with a tag): the copy takes about 0.2 ms, and the journal's two unflushed writes for it 0.28 ms more, so journaling every such copy would more than double the time of a rename that makes hundreds;
+  one journal write for all of a write's copies, about 0.3 ms a write, would cover them.
 - **Quit can still wait on a share reached through a link** (2026-12-08).
   The facts kept of pictures are written at quit without a look at a share's volume, which waits on a share that stopped answering; whether a folder is on a share comes from the mount table, by the path as it is spelled (`PreviewFactsDiskStore.keeps`).
   A folder opened through a link to a share (`~/NAS` pointing at `/Volumes/NAS`) is taken for one of this Mac's, and is looked at.

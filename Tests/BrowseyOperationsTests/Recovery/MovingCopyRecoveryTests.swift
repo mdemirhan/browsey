@@ -1,0 +1,194 @@
+import BrowseyFoundation
+import BrowseyTestSupport
+// A move to another disk by copy, cut short: the next start never puts its copy in place, as the disk it went to may
+// not have kept all of it (a power cut, or the disk pulled out, before the copy was written out), though the journal,
+// on the startup disk, says it was whole. Each case is a state such a disk can be left in.
+import Darwin
+import Foundation
+import Testing
+
+@testable import BrowseyOperations
+
+struct MovingCopyRecoveryTests {
+    private struct Setup {
+        var root: String
+        var journal: FileWriteJournal
+        var trash: String
+        var source: String { root + "/src/F" }
+        var final: String { root + "/dst/F" }
+        var hidden: String { root + "/dst/.F.browsey-00000000" }
+
+        func entry(staged: Bool) -> ReplaceJournalEntry {
+            ReplaceJournalEntry(
+                id: "move", stagingPath: hidden, finalPath: final, sourcePath: source, moved: false, staged: staged,
+                movingCopy: true)
+        }
+
+        func recover(trashing: Bool = true) -> RecoveryReport {
+            recoverWrites(
+                journal,
+                trashing
+                    ? NativeWriteFileSystem(trash: UndoTestFileSystem.folderTrash(trash)) : NativeWriteFileSystem(),
+                logger: RecordingLogger().logger)
+        }
+    }
+
+    private func withSetup(_ body: (Setup) throws -> Void) throws {
+        try withTemporaryDirectory { url in
+            let root = url.path
+            try Disk.makeDirectories(root + "/trash")
+            try Disk.makeDirectories(root + "/dst")
+            try body(Setup(root: root, journal: FileWriteJournal.open(root + "/journal.json"), trash: root + "/trash"))
+        }
+    }
+
+    // The copy, written down as whole, lost its last file with the disk's last writes, and never took its name. Its
+    // original is whole: it goes to the Trash, not in place, and the person is told the move didn't happen.
+    @Test func aCopyWrittenDownAsWholeStillHiddenGoesToTheTrash() throws {
+        try withSetup { setup in
+            try Disk.write(setup.source + "/a.txt", "a")
+            try Disk.write(setup.source + "/b.txt", "b")
+            try Disk.write(setup.hidden + "/a.txt", "a")
+            try setup.journal.add(.replace(setup.entry(staged: true)))
+
+            let report = setup.recover()
+
+            #expect(
+                report.notices == [
+                    "“F” was being moved into “dst” when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in the Trash. If it was replacing an item in “dst”, that item is in the Trash."
+                ])
+            #expect(Disk.list(setup.root + "/dst") == [])
+            #expect(Disk.list(setup.trash) == ["1-F copy"])
+            #expect(Disk.list(setup.source) == ["a.txt", "b.txt"])
+            #expect(setup.journal.entries().isEmpty)
+        }
+    }
+
+    // A Replace whose disk kept neither the old item's move to the Trash nor the copy's rename: the old item is at its
+    // place, and stays.
+    @Test func aReplaceWhoseOldItemIsStillInPlaceKeepsIt() throws {
+        try withSetup { setup in
+            try Disk.write(setup.source + "/new.txt", "new")
+            try Disk.write(setup.final + "/old.txt", "old")
+            try Disk.write(setup.hidden + "/new.txt", "new")
+            try setup.journal.add(.replace(setup.entry(staged: true)))
+
+            let report = setup.recover()
+
+            #expect(
+                report.notices == [
+                    "“F” was being moved into “dst” when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in the Trash."
+                ])
+            #expect(Disk.list(setup.root + "/dst") == ["F"])
+            #expect(Disk.read(setup.final + "/old.txt") == "old")
+            #expect(Disk.list(setup.trash) == ["1-F copy"])
+        }
+    }
+
+    // A copy cut short and written down as such: only a copy, its original in place, taken away quietly as before.
+    @Test func aCopyNotYetWholeGoesQuietly() throws {
+        try withSetup { setup in
+            try Disk.write(setup.source + "/a.txt", "a")
+            try Disk.write(setup.hidden + "/a.txt", "a")
+            try setup.journal.add(.replace(setup.entry(staged: false)))
+
+            let report = setup.recover()
+
+            #expect(report == RecoveryReport())
+            #expect(Disk.list(setup.root + "/dst") == [])
+            #expect(Disk.list(setup.trash) == [])
+            #expect(setup.journal.entries().isEmpty)
+        }
+    }
+
+    // On a disk without a Trash, the copy is kept beside its place under a name that isn't its own, and said.
+    @Test func aCopyTheTrashRefusesIsKeptBesideItsPlace() throws {
+        try withSetup { setup in
+            try Disk.write(setup.source + "/a.txt", "a")
+            try Disk.write(setup.hidden + "/a.txt", "a")
+            try setup.journal.add(.replace(setup.entry(staged: true)))
+
+            let report = setup.recover(trashing: false)
+
+            #expect(
+                report.notices == [
+                    "“F” was being moved into “dst” when Browsey stopped, and wasn’t moved: it is still in “src”. What had been copied is in “dst” as “F copy”, and may not be complete. If it was replacing an item in “dst”, that item is in the Trash."
+                ])
+            #expect(Disk.list(setup.root + "/dst") == ["F copy"])
+            #expect(Disk.read(setup.root + "/dst/F copy/a.txt") == "a")
+        }
+    }
+
+    // The original gone from its source, whether the copy was written down as whole or not: the copy may hold the only
+    // one of what went (a disk that said it wrote the copy's name out, and didn't), so it is kept, never removed.
+    @Test func aCopyWhoseOriginalIsGoneIsKeptBesideItsPlace() throws {
+        for staged in [true, false] {
+            try withSetup { setup in
+                try Disk.makeDirectories(setup.root + "/src")
+                try Disk.write(setup.hidden + "/a.txt", "a")
+                try setup.journal.add(.replace(setup.entry(staged: staged)))
+
+                let report = setup.recover()
+
+                #expect(
+                    report.notices == [
+                        "“F” was being moved into “dst” when Browsey stopped, and isn’t in “src” any more. What had been copied is in “dst” as “F copy”, and may not be complete. If it was replacing an item in “dst”, that item is in the Trash."
+                    ], "staged: \(staged)")
+                #expect(Disk.list(setup.root + "/dst") == ["F copy"], "staged: \(staged)")
+                #expect(Disk.list(setup.trash) == [], "staged: \(staged)")
+            }
+        }
+    }
+
+    // Its source's disk not connected yet (an external disk mounted after the start): nothing is touched, and the entry
+    // waits for it.
+    @Test func aCopyWhoseSourceDiskIsAwayWaits() throws {
+        try withSetup { setup in
+            try Disk.write(setup.hidden + "/a.txt", "a")
+            try setup.journal.add(.replace(setup.entry(staged: true)))
+
+            let report = setup.recover()
+
+            #expect(report == RecoveryReport())
+            #expect(Disk.list(setup.root + "/dst") == [".F.browsey-00000000"])
+            #expect(setup.journal.entries().map(\.id) == ["move"])
+        }
+    }
+
+    // No hidden copy, something at its place and the original at its source: what is there may be the copy, whole or
+    // short, or the item it was to replace (here, the old one, the disk having kept nothing of the move). Nothing is
+    // moved; the person is told to keep the original, whether or not the journal kept its mark that the copy was whole.
+    @Test func somethingAtItsPlaceWithTheOriginalStillThereIsOnlyToldOf() throws {
+        for staged in [true, false] {
+            try withSetup { setup in
+                try Disk.write(setup.source + "/new.txt", "new")
+                try Disk.write(setup.final + "/old.txt", "old")
+                try setup.journal.add(.replace(setup.entry(staged: staged)))
+
+                let report = setup.recover()
+
+                #expect(
+                    report.notices == [
+                        "“F” was being moved into “dst” when Browsey stopped. Keep what is in “src” until you’ve checked “F” in “dst”, which may not be complete."
+                    ], "staged: \(staged)")
+                #expect(Disk.read(setup.final + "/old.txt") == "old", "staged: \(staged)")
+                #expect(Disk.read(setup.source + "/new.txt") == "new", "staged: \(staged)")
+                #expect(setup.journal.entries().isEmpty, "staged: \(staged)")
+            }
+        }
+    }
+
+    // In place with its originals gone: the move was done, written out before they went.
+    @Test func aCopyInPlaceWithItsOriginalGoneIsDoneWith() throws {
+        try withSetup { setup in
+            try Disk.makeDirectories(setup.root + "/src")
+            try Disk.write(setup.final + "/a.txt", "a")
+            try setup.journal.add(.replace(setup.entry(staged: true)))
+
+            let report = setup.recover()
+
+            #expect(report == RecoveryReport())
+            #expect(setup.journal.entries().isEmpty)
+        }
+    }
+}

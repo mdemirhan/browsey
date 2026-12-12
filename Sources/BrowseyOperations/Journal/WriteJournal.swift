@@ -16,8 +16,10 @@ public struct ReplaceJournalEntry: Equatable, Sendable {
     public var sourcePath: String
     public var moved: Bool
     public var staged: Bool
-    /// A move to another disk (a folder copied, then its original removed), kept until the originals are gone:
-    /// put in place by recovery, or found in place, with its original still there too, the person is told.
+    /// A move to another disk by copy (a folder, or a file put in place of another: copied, then its original
+    /// removed), kept until the originals are gone. Recovery never puts such a copy in place, as its disk may not have
+    /// kept all of it: a copy still under its hidden name goes to the Trash, its original in place, and one found
+    /// in place with its original still there is told of.
     public var movingCopy: Bool
     public var disk: String?
 

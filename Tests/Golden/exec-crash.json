@@ -2826,25 +2826,6 @@
         "recovery": {
           "after": [
             {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination"},
-            {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "destination/f"},
-            {
-              "acl": false,
-              "flags": [],
-              "kind": "file",
-              "mode": "0644",
-              "path": "destination/f/a.txt",
-              "sha256": "46132af595b21b150b9e5bc2982c62cd95d11ac7103e2a5da94b7a6868ecff49",
-              "size": 15
-            },
-            {
-              "acl": false,
-              "flags": [],
-              "kind": "file",
-              "mode": "0644",
-              "path": "destination/f/b.txt",
-              "sha256": "0ad61cf1e63ea67c655601e33160312e922e0d90d6bf8831063af79e87b80166",
-              "size": 15
-            },
             {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "source"},
             {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "source/f"},
             {
@@ -2870,19 +2851,35 @@
           "journal": [],
           "log": [
             {
-              "details": {
-                "outcome": "finished",
-                "path": "$ROOT/destination/f",
-                "stagingPath": "$ROOT/destination/.f.browsey-~1"
-              },
+              "details": {"outcome": "copy_trashed", "path": null, "stagingPath": "$ROOT/destination/.f.browsey-~1"},
               "level": "info",
               "message": "[browsey] recovered an interrupted replace"
             }
           ],
           "notices": [
-            "“f” was being moved when Browsey stopped. It is in “destination” now, and the original is still in “source” too."
+            "“f” was being moved into “destination” when Browsey stopped, and wasn’t moved: it is still in “source”. What had been copied is in the Trash. If it was replacing an item in “destination”, that item is in the Trash."
           ],
-          "trash": []
+          "trash": [
+            {"acl": false, "flags": [], "kind": "dir", "mode": "0755", "path": "1-f copy"},
+            {
+              "acl": false,
+              "flags": [],
+              "kind": "file",
+              "mode": "0644",
+              "path": "1-f copy/a.txt",
+              "sha256": "46132af595b21b150b9e5bc2982c62cd95d11ac7103e2a5da94b7a6868ecff49",
+              "size": 15
+            },
+            {
+              "acl": false,
+              "flags": [],
+              "kind": "file",
+              "mode": "0644",
+              "path": "1-f copy/b.txt",
+              "sha256": "0ad61cf1e63ea67c655601e33160312e922e0d90d6bf8831063af79e87b80166",
+              "size": 15
+            }
+          ]
         },
         "result": null,
         "trash": [],

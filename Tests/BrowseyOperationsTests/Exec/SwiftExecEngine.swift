@@ -120,7 +120,7 @@ struct SwiftExecEngine: ExecEngine {
         if log.crashed {
             // The tree, the Trash and the journal as the crash left them, then what recovery made of them.
             var left = try outcome(before, log, places)
-            left.recovery = try Self.recover(places)
+            left.recovery = try Self.recover(scenario, places)
             return left
         }
         if let undo, let script = scenario.undo {
@@ -131,17 +131,19 @@ struct SwiftExecEngine: ExecEngine {
         return try outcome(before, log, places)
     }
 
-    /// The app's startup recovery, on the journal and the disk a crash left, with what it logged.
-    private static func recover(_ places: ExecPlaces) throws -> ExecOutcome.Recovery {
+    /// The app's startup recovery, on the journal and the disk a crash left, with what it logged. It has the paste's
+    /// Trash, as the app's does.
+    private static func recover(_ scenario: ExecScenario, _ places: ExecPlaces) throws -> ExecOutcome.Recovery {
         let logged = OSAllocatedUnfairLock(initialState: [JSONValue]())
         let report = recoverWrites(
-            FileWriteJournal.open(places.journal), NativeWriteFileSystem(),
+            FileWriteJournal.open(places.journal), NativeWriteFileSystem(trash: try trash(scenario, places)),
             logger: RecoveryLogger(
                 info: { message, details in
                     // The recordings give a Replace's recovery a path, null when nothing was put in place (its copy
-                    // removed, or nothing left of it); the log takes text alone, so it leaves out a path it doesn't
-                    // have. Any other outcome without a path stays without one, and differs.
-                    let nothingPutInPlace = ["removed_copy", "nothing_left"].contains(details["outcome"] ?? "")
+                    // removed or sent to the Trash, or nothing left of it); the log takes text alone, so it leaves out
+                    // a path it doesn't have. Any other outcome without a path stays without one, and differs.
+                    let nothingPutInPlace = ["removed_copy", "copy_trashed", "nothing_left"].contains(
+                        details["outcome"] ?? "")
                     let fields = details.mapValues { JSONValue.string($0) }.merging(
                         nothingPutInPlace && details["path"] == nil ? ["path": .null] : [:]
                     ) { kept, _ in kept }

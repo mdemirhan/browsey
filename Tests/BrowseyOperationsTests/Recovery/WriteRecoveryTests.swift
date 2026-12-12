@@ -551,8 +551,8 @@ struct WriteRecoveryTests {
         #expect(reports == [RecoveryReport(notices: ["Found in place."])])
     }
 
-    // A folder moved to another disk, found in place while its originals went; its source couldn't be read at start,
-    // so nothing was said then. Once it can, the retry says what is where.
+    // A folder moved to another disk, found in place with its original at its source; its source couldn't be read at
+    // start, so nothing was said then. Once it can, the retry says to keep the original until the copy is checked.
     @Test func aMoveFoundInPlaceOnARetryIsTold() throws {
         try withJournal { root, journal in
             let source = root + "/src"
@@ -581,7 +581,7 @@ struct WriteRecoveryTests {
             #expect(
                 reports.map(\.notices) == [
                     [
-                        "\u{201C}F\u{201D} was being moved when Browsey stopped. It is in \u{201C}dst\u{201D} now, and some of the original may still be in \u{201C}src\u{201D}."
+                        "\u{201C}F\u{201D} was being moved into \u{201C}dst\u{201D} when Browsey stopped. Keep what is in \u{201C}src\u{201D} until you\u{2019}ve checked \u{201C}F\u{201D} in \u{201C}dst\u{201D}, which may not be complete."
                     ]
                 ])
             #expect(journal.entries().isEmpty)
