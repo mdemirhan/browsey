@@ -109,8 +109,10 @@ public final class FolderWatches {
         // Monotonic per-stream counter so callbacks from a replaced/stopped stream are ignored even if the same
         // `Watch` instance is restarted (e.g. `restartWatches(of:)` or failed-start retry).
         var streamGeneration = 0
-        // Set when resuming from a pause: once the new stream is live (`onStart`), force a cache-evicting full
-        // reconciliation so in-place file edits made while paused (which leave directory mtime unchanged) are caught.
+        // Set when nothing watched the folder for a while (the window paused, the watch failed or couldn't start): once
+        // the new stream runs (`onStart`), the window reads the folder again and compares it with what it shows, item by
+        // item (`tell` with no names: `changedPaths: []`), so what changed meanwhile is found, an edit in place too,
+        // which leaves the folder's time as it was.
         var reconcileOnStart = false
 
         init(path: DiskPath) { self.path = path }
@@ -121,9 +123,9 @@ public final class FolderWatches {
     private let dependencies: Dependencies
     private var watches: [Int: Watch] = [:]
 
-    /// Called once a live watch stream completes a `reconcileOnStart` full cache-evicting reconciliation for
-    /// `(windowID, path)`. Callers tracking pause obligations clear the obligation only here, so deselection,
-    /// re-pause, or stream failure before startup never loses the owed reconciliation.
+    /// Called once a live watch stream asks for its `reconcileOnStart` read of `(windowID, path)`, just before the
+    /// window is told. Callers tracking pause obligations clear the obligation only here, so deselection, re-pause, or
+    /// stream failure before startup never loses the owed read.
     public var onStreamReconciled: ((_ windowID: Int, _ path: String) -> Void)?
 
     public init(_ dependencies: Dependencies) {
@@ -138,9 +140,10 @@ public final class FolderWatches {
     /// is anyway, and when it is another the window is told that anything may have changed, and reads the folder
     /// again. One `stat` for each folder opened, and nothing after.
     ///
-    /// When `reconcileOnStart` is true (e.g. resuming a paused watch), once the new stream confirms it is live the
-    /// cached listings are evicted and the window is notified with `changedPaths: nil` even if the folder's
-    /// modification time did not change (catching in-place edits to existing direct children).
+    /// When `reconcileOnStart` is true (resuming a paused watch), once the new stream confirms it is live the folder's
+    /// cached listing is let go of and the window is told with `changedPaths: []`, even if the folder's modification
+    /// time did not change: it reads the folder again and compares it with what it shows, as a tab coming back does,
+    /// which finds an edit in place by the file's date and size. Only what changed is drawn and checked again.
     public func watch(
         windowID: Int, path: String?, listedModifiedTime: Double? = nil, reconcileOnStart: Bool = false
     ) {
@@ -152,10 +155,8 @@ public final class FolderWatches {
                 if current.awaitsFirstRead {
                     current.reconcileOnStart = true
                 } else {
-                    current.changedNames = nil
-                    current.changedNameSet = []
-                    tell(windowID, current)
                     onStreamReconciled?(windowID, current.path.string)
+                    tell(windowID, current)
                 }
             }
             return
@@ -187,8 +188,8 @@ public final class FolderWatches {
     }
 
     /// Single recovery path for retrying a failed or previously unwatchable stream from either `watch(...)` or
-    /// `checkForMissedChanges(...)`: once the replacement stream confirms `onStart`, force a cache-evicting full
-    /// reconciliation so changes during downtime or async startup cannot be missed.
+    /// `checkForMissedChanges(...)`: once the replacement stream confirms `onStart`, the window reads the folder again
+    /// and compares it with what it shows, so changes during downtime or async startup cannot be missed.
     private func retryStoppedWatch(_ windowID: Int, _ watch: Watch, requestedReconcile: Bool) {
         if requestedReconcile { watch.reconcileOnStart = true }
         let hadRequestedReconcile = watch.reconcileOnStart
@@ -228,7 +229,9 @@ public final class FolderWatches {
     /// Stops watching `windowID`'s folder because its window paused. When a debounced change was already waiting or no
     /// other confirmed-live watch still covers that folder, evicts its shared cached listings so another window opening
     /// the folder within the cache TTL cannot inherit a snapshot that missed edits around or during the pause, and
-    /// marks any startup-pending watch on that folder to reconcile once its stream becomes live.
+    /// marks any startup-pending watch on that folder to read it again once its stream becomes live. The window
+    /// itself, when it comes back, lets go of the folder's listing again just before its own read (`firstRead`), so
+    /// what it reads never comes from a listing kept while nothing watched.
     public func pause(windowID: Int) {
         guard let watch = watches[windowID] else { return }
         let path = watch.path
@@ -251,20 +254,19 @@ public final class FolderWatches {
     // MARK: Inside
 
     /// The watch runs (or never will): the folder's time is read for the first time, and compared with the time its
-    /// listing was read at (or, when resuming from pause, forces a full cache-evicting reconciliation once the stream
-    /// is live).
+    /// listing was read at (or, when resuming from a pause, the window reads the folder again once the stream is live,
+    /// told what changed if the stream named anything meanwhile, else nothing, `changedPaths: []`).
     private func firstRead(_ windowID: Int, _ watch: Watch, streamRunning: Bool) {
         guard watches[windowID] === watch, watch.awaitsFirstRead else { return }
         watch.awaitsFirstRead = false
         if watch.reconcileOnStart {
             if streamRunning { watch.reconcileOnStart = false }
             watch.listedModifiedTime = nil
-            watch.changedNames = nil
-            watch.changedNameSet = []
-            tell(windowID, watch)
+            // Told before the window is, so what notes the read owed sees it asked for before it is begun.
             if streamRunning {
                 onStreamReconciled?(windowID, watch.path.string)
             }
+            tell(windowID, watch)
             return
         }
         let listed = watch.listedModifiedTime

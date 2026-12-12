@@ -52,6 +52,13 @@ private final class GatedWatchFileSystem: ExplorerFileSystem, @unchecked Sendabl
     private var heldPaths: Set<DiskPath> = []
     private var waitingPaths: Set<DiskPath> = []
     private var refusedPaths: Set<DiskPath> = []
+    private var readCounts: [DiskPath: Int] = [:]
+
+    /// How many times `path` was listed.
+    func reads(of path: String) -> Int {
+        let key = DiskPath((try? real.realpath(path)) ?? path)
+        return condition.withLock { readCounts[key] ?? 0 }
+    }
 
     func hold(_ path: String, refuseOnRelease: Bool = false) {
         let key = DiskPath((try? real.realpath(path)) ?? path)
@@ -90,6 +97,7 @@ private final class GatedWatchFileSystem: ExplorerFileSystem, @unchecked Sendabl
                 condition.wait()
             }
             waitingPaths.remove(key)
+            readCounts[key, default: 0] += 1
             if refusedPaths.remove(key) != nil {
                 throw Refused()
             }
@@ -406,7 +414,7 @@ private final class WatchIntegrationRig {
 
         // Now stream confirms it is live -> cache is evicted and pane reloads with the new in-place file size!
         #expect(rig.fireNextStart(for: tab.shownFolderPath))
-        #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == nil })
+        #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == [] })
         let updated = await waitUntil {
             tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == (initialSize ?? 0) + 512
         }
@@ -502,12 +510,84 @@ private final class WatchIntegrationRig {
         // Releasing both streams' `onStart` reconciles both panes and picks up Edit #2.
         #expect(rig.fireNextStart(for: tab.activePane.shownFolderPath))
         #expect(rig.fireNextStart(for: secondPane.shownFolderPath))
-        #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == nil })
-        #expect(rig.forgotten.contains { DiskPath($0.path) == betaKey && $0.changed == nil })
+        #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == [] })
+        #expect(rig.forgotten.contains { DiskPath($0.path) == betaKey && $0.changed == [] })
         let updated = await waitUntil {
             tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 384
         }
         #expect(updated)
+    }
+
+    // Refresh (⌘R) reads everything again, in a window paused or not: the listings kept are thrown away, and the read
+    // it asks for names nothing as changed (`changedPaths: nil`), so every row's details are read again and every
+    // preview is checked against its file (`ReviewRowWidthTests.aFullReadKeepsEveryRowsDetails`). A paused window's
+    // return, by contrast, asks for the light read once its watch runs (`changedPaths: []`).
+    @Test func refreshReadsEverythingAgainInALiveAndAPausedWindow() async throws {
+        let rig = try WatchIntegrationRig()
+        defer { rig.close() }
+
+        let alphaPath = rig.folder.appending("Alpha").path
+        let (group, tab) = try await rig.openWindow(at: alphaPath)
+        let alphaKey = DiskPath(tab.activePane.shownFolderPath)
+        let pane = tab.activePane
+
+        // A live window.
+        #expect(rig.cache.sizes.directorySnapshots >= 1)
+        pane.holdFolderChanges(.dialog, true)
+        tab.refresh()
+        #expect(rig.cache.sizes.directorySnapshots == 0)
+        #expect(pane.pendingChange == FolderChangeGate.Pending(path: alphaKey, changedPaths: nil))
+        pane.holdFolderChanges(.dialog, false)
+        #expect(await waitUntil { pane.folderChangeGateIsIdle })
+        #expect(rig.cache.sizes.directorySnapshots >= 1)
+
+        // A paused window: the same full read, and the watch resumes, its own read once it runs being the light one.
+        rig.windows.isGroupVisibleForWatching = { _ in false }
+        rig.windows.groupVisibilityChanged(group)
+        rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
+        #expect(rig.windows.watchVisibility.isPaused(ObjectIdentifier(group)))
+        rig.holdsStarts = true
+        pane.holdFolderChanges(.dialog, true)
+        tab.refresh()
+        #expect(!rig.windows.watchVisibility.isPaused(ObjectIdentifier(group)))
+        #expect(rig.cache.sizes.directorySnapshots == 0)
+        #expect(pane.pendingChange == FolderChangeGate.Pending(path: alphaKey, changedPaths: nil))
+        rig.forgotten.removeAll()
+        #expect(rig.fireNextStart(for: pane.shownFolderPath))
+        #expect(rig.forgotten.map(\.changed) == [[]])
+        // Merged with the full read waiting, it stays a full one.
+        #expect(pane.pendingChange == FolderChangeGate.Pending(path: alphaKey, changedPaths: nil))
+        pane.holdFolderChanges(.dialog, false)
+        #expect(await waitUntil { pane.folderChangeGateIsIdle })
+    }
+
+    // A window coming back asks for the folder to be read once its watch runs, naming nothing as changed: the folder is
+    // compared with what is shown, item by item, and only what changed is drawn and checked again.
+    @Test func aReturnAsksForTheLightReadOnceTheWatchRuns() async throws {
+        let rig = try WatchIntegrationRig()
+        defer { rig.close() }
+
+        let alphaPath = rig.folder.appending("Alpha").path
+        let (group, tab) = try await rig.openWindow(at: alphaPath)
+        let alphaKey = DiskPath(tab.activePane.shownFolderPath)
+        let pane = tab.activePane
+
+        var visible = false
+        rig.windows.isGroupVisibleForWatching = { _ in visible }
+        rig.windows.groupVisibilityChanged(group)
+        rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
+        #expect(rig.activeWatches.isEmpty)
+
+        rig.holdsStarts = true
+        pane.holdFolderChanges(.dialog, true)
+        visible = true
+        rig.windows.groupVisibilityChanged(group)
+        #expect(pane.pendingChange == nil)
+        #expect(rig.fireNextStart(for: pane.shownFolderPath))
+        #expect(pane.pendingChange == FolderChangeGate.Pending(path: alphaKey, changedPaths: []))
+        pane.holdFolderChanges(.dialog, false)
+        #expect(await waitUntil { pane.folderChangeGateIsIdle })
+        #expect(pane.pendingWatchReconciliation == nil)
     }
 
     @Test func tabSwitchDuringDelayedStartupPreservesReconciliationObligationAcrossGenerations() async throws {
@@ -560,7 +640,7 @@ private final class WatchIntegrationRig {
         group.select(tabA)
         rig.windows.syncWatches(for: group)
         #expect(rig.fireNextStart(for: tabA.shownFolderPath))
-        #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == nil })
+        #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == [] })
         #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabA.activePane.watchID))
         let updated = await waitUntil {
             tabA.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 128
@@ -701,7 +781,7 @@ private final class WatchIntegrationRig {
         visible = true
         rig.windows.groupVisibilityChanged(group)
         #expect(rig.activeWatches[betaKey] == 1)
-        #expect(rig.forgotten.contains { DiskPath($0.path) == betaKey && $0.changed == nil })
+        #expect(rig.forgotten.contains { DiskPath($0.path) == betaKey && $0.changed == [] })
         #expect(rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabA.activePane.watchID))
 
         // Later switching back to Tab A consumes Tab A's owed reconciliation on /Alpha.
@@ -709,7 +789,7 @@ private final class WatchIntegrationRig {
         group.select(tabA)
         rig.windows.syncWatches(for: group)
         #expect(rig.activeWatches[alphaKey] == 1)
-        #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == nil })
+        #expect(rig.forgotten.contains { DiskPath($0.path) == alphaKey && $0.changed == [] })
     }
 
     @Test func infoPopOutOwnerRetargetingReevaluatesBothWindowGroups() async throws {
@@ -789,7 +869,7 @@ private final class WatchIntegrationRig {
         let adopted = try #require(rig.windows.adopt([tabB]))
         #expect(adopted.selected === tabB)
         #expect(rig.activeWatches[betaKey] == 1)
-        #expect(rig.forgotten.contains { DiskPath($0.path) == betaKey && $0.changed == nil })
+        #expect(rig.forgotten.contains { DiskPath($0.path) == betaKey && $0.changed == [] })
         #expect(!rig.windows.watchVisibility.pendingReconciliationWatchIDs.contains(tabB.activePane.watchID))
 
         // Merging a group back into a paused group pauses its watch and cancels/cleans up the absorbed group.
@@ -917,8 +997,8 @@ private final class WatchIntegrationRig {
             #expect(tab.activePane.content.readError != nil)
         }
 
-        // Case C: a queued partial refresh for an unrelated file while a hold is active must NOT satisfy the owed
-        // full reconciliation — settlement upgrades it to a full reload so cached colorless tags on other files update.
+        // Case C: a change naming only another file, queued behind a hold while `/Beta` fails, is a read of the folder
+        // too: it compares every item with what is shown, so it answers the read the watch owed, and no other follows.
         do {
             let disk = GatedWatchFileSystem()
             let rig = try WatchIntegrationRig(fileSystem: disk)
@@ -932,26 +1012,20 @@ private final class WatchIntegrationRig {
             let notePath = rig.folder.appending("Alpha/note.txt").path
             let otherPath = rig.folder.appending("Alpha/other.txt").path
             try "other".write(to: URL(fileURLWithPath: otherPath), atomically: true, encoding: .utf8)
-            try FinderTags.write([FinderTag(name: "OldTag", color: .none)], to: notePath)
 
             let (group, tab) = try await rig.openWindow(at: alphaPath)
-            var columns = tab.activePane.content.columnState
-            if !columns.columns.contains(.tags) {
-                columns.columns.append(.tags)
-                tab.activePane.content.setColumns(columns)
-            }
-            tab.activePane.content.view.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
-            tab.activePane.content.view.layoutSubtreeIfNeeded()
-            let noteEntry = try #require(tab.activePane.content.listedEntry(at: notePath))
-            #expect(await waitUntil { tab.activePane.content.tags(for: noteEntry)?.map(\.name) == ["OldTag"] })
+            let initialSize = try #require(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes)
 
-            // Pause, then change only a colorless tag on `note.txt`.
+            // Pause, then grow `note.txt` in place.
             var visible = false
             rig.windows.isGroupVisibleForWatching = { _ in visible }
             rig.windows.groupVisibilityChanged(group)
             rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
             #expect(rig.activeWatches.isEmpty)
-            try FinderTags.write([FinderTag(name: "NewTag", color: .none)], to: notePath)
+            let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
+            handle.seekToEndOfFile()
+            handle.write(Data(repeating: 0x63, count: 64))
+            try handle.close()
 
             // Resume with delayed start, overlap held failing `/Beta`, and fire `/Alpha`'s `onStart` (gate drops it).
             rig.holdsStarts = true
@@ -962,19 +1036,28 @@ private final class WatchIntegrationRig {
             tab.activePane.go(to: betaPath, cause: .command)
             #expect(await waitUntil { disk.isWaiting(on: betaPath) && tab.activePane.isNavigating })
             #expect(rig.fireNextStart(for: tab.activePane.shownFolderPath))
+            #expect(tab.activePane.pendingWatchReconciliation != nil)
 
-            // Hold the gate (e.g. context menu / dialog) and queue a partial change naming ONLY `other.txt`.
+            // Hold the gate (a context menu, a dialog) and queue a change naming only `other.txt`.
             tab.activePane.holdFolderChanges(.dialog, true)
             tab.activePane.reload(changedPaths: [otherPath])
 
-            // Fail `/Beta`: settlement upgrades the queued partial change to a full reconciliation.
+            // Fail `/Beta`: the change waiting for `/Alpha` will read it, so nothing more is asked for.
             disk.release(betaPath)
             #expect(await waitUntil { !tab.activePane.isNavigating })
+            #expect(tab.activePane.pendingChange?.changedPaths == [DiskPath(otherPath)])
 
-            // Release the dialog hold: full reload runs and `note.txt`'s cached colorless tag refreshes to `NewTag`.
+            // Release the hold: that read shows `note.txt` grown, and answers the read owed.
+            let readsBefore = disk.reads(of: alphaPath)
             tab.activePane.holdFolderChanges(.dialog, false)
-            let updatedEntry = try #require(tab.activePane.content.listedEntry(at: notePath))
-            #expect(await waitUntil { tab.activePane.content.tags(for: updatedEntry)?.map(\.name) == ["NewTag"] })
+            #expect(
+                await waitUntil {
+                    tab.activePane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 64
+                        && tab.activePane.folderChangeGateIsIdle
+                })
+            #expect(tab.activePane.pendingWatchReconciliation == nil)
+            await settle()
+            #expect(disk.reads(of: alphaPath) - readsBefore == 1)
         }
     }
 

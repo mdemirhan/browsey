@@ -5,7 +5,8 @@ import Foundation
 
 /// Tracks each explorer window group's visibility state (`active`, `pendingPause`, `paused`) so folder watches
 /// can pause after a short grace period while hidden/minimized/occluded, and remembers per pane which folders
-/// owe a full cache-evicting reconciliation (`reconcileOnStart`) once their watch restarts.
+/// owe a read once their watch restarts (`reconcileOnStart`): the folder read again and compared with what is shown,
+/// item by item, as a tab coming back does.
 @MainActor
 final class WindowWatchVisibility {
     /// How long a window must stay continuously invisible before pausing its folder watches.
@@ -27,8 +28,8 @@ final class WindowWatchVisibility {
     private let scheduler: any FolderWatchScheduler
     private var nextPauseToken: UInt64 = 0
     private var groups: [ObjectIdentifier: GroupEntry] = [:]
-    /// Per pane `watchID`, the exact folder path whose watch was paused and therefore owes a full
-    /// reconciliation once a live watch stream starts on that path again.
+    /// Per pane `watchID`, the exact folder path whose watch was paused and therefore owes a read once a live watch
+    /// stream starts on that path again.
     private var owedReconciliations: [Int: DiskPath] = [:]
 
     /// Called when a group enters `.paused` (after the grace period) or resumes from `.paused` to `.active`.
@@ -126,7 +127,7 @@ final class WindowWatchVisibility {
         owedReconciliations[watchID] = path
     }
 
-    /// Non-destructively checks whether `watchID` currently owes a full reconciliation on `path`.
+    /// Non-destructively checks whether `watchID` currently owes a read of `path`.
     /// If the pane moved to a different folder meanwhile, the stale obligation is cleared and `false` is returned.
     /// Otherwise the obligation stays recorded until `markReconciled(watchID:path:)` confirms a live stream ran.
     func needsReconciliation(watchID: Int, path: DiskPath) -> Bool {
@@ -136,7 +137,7 @@ final class WindowWatchVisibility {
         return false
     }
 
-    /// Clears the owed reconciliation for `watchID` once a live watch stream confirms it reconciled `path`.
+    /// Clears the read owed by `watchID` once a live watch stream asks for it on `path`.
     func markReconciled(watchID: Int, path: DiskPath) {
         guard owedReconciliations[watchID] == path else { return }
         owedReconciliations.removeValue(forKey: watchID)

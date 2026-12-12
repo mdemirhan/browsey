@@ -626,6 +626,14 @@ final class BrowserPane {
         updateFolderChanges { $0.changed(DiskPath(folderPath), changedPaths?.map(DiskPath.init), $1) }
     }
 
+    /// Refresh (⌘R): the folder read again in full, as the person asked for everything to be. Every row's details are
+    /// read again and every preview is checked against its file (`changedPaths: nil`), and Get Info's item goes.
+    func refreshEverything() {
+        reconciliationPreservedReadError = nil
+        if drivesSidebar { tab.infoController?.letShowInfosItemGo() }
+        reload(changedPaths: nil)
+    }
+
     /// The folder read again because the app asks, not because of a change from outside: Get Info's item goes.
     func readAgain() {
         reconciliationPreservedReadError = nil
@@ -654,11 +662,10 @@ final class BrowserPane {
     /// A write that ended is yet to show in this pane: it waits for the pane's own read of its folder, whichever
     /// other pane's read lands first.
     private var writeEndRead: WriteEndRead?
-    /// A folder whose resumed watch stream dispatched a mandatory full reconciliation that has not yet been applied
-    /// (for instance, dropped while an overlapping navigation was in flight and may fail back onto this folder).
-    private var pendingWatchReconciliation: DiskPath?
-    /// Whether the currently draining `quietRead` is a full (`changedPaths == nil`) reload.
-    private var activeQuietReadIsFull = false
+    /// A folder whose resumed watch asked for it to be read again (`FolderWatches.watch`'s `reconcileOnStart`), until a
+    /// read of it answers: that read can be dropped while another folder is being opened, and that opening can fail,
+    /// leaving this folder on screen.
+    private(set) var pendingWatchReconciliation: DiskPath?
     /// Failed-navigation `readError` displayed over the surviving folder when a reconciliation replay starts, kept
     /// across that replay if nothing else cleared or replaced it meanwhile.
     private var reconciliationPreservedReadError: FolderReadError?
@@ -666,9 +673,9 @@ final class BrowserPane {
     /// Whether the folder-change gate is completely idle (for deterministic tests).
     var folderChangeGateIsIdle: Bool { folderChanges.pending == nil && folderChanges.drain == .idle }
 
-    /// Records that a live watch stream just dispatched a mandatory full reconciliation for `path`. If the gate or
-    /// `quietRead` drops that refresh during an overlapping navigation that later fails, `navigationSettledIfSo()`
-    /// re-runs it once the pane settles back on `path`.
+    /// Records that a live watch stream is about to ask for `path` to be read again after a pause. If the gate or
+    /// `quietRead` drops that read during an overlapping navigation that later fails, `navigationSettledIfSo()` asks for
+    /// it again once the pane settles back on `path`.
     func noteWatchReconciliationDispatched(for path: DiskPath) {
         guard loaded, !folderLetGo, DiskPath(folderPath) == path else { return }
         pendingWatchReconciliation = path
@@ -811,9 +818,6 @@ final class BrowserPane {
     /// A folder read again in place: the selection, scroll and details stay; the error clears when the answer arrives.
     private func quietRead(_ changedPaths: [String]?) async {
         let path = folderPath
-        let isFullRead = changedPaths == nil
-        activeQuietReadIsFull = isFullRead
-        defer { activeQuietReadIsFull = false }
         let result = await readFolder(path, view: folderView)
         guard isInTab else { return }
         // The folder was left meanwhile: the user's folder wins. A folder being opened settles what waits for a
@@ -822,8 +826,9 @@ final class BrowserPane {
             if !isNavigating { dropWriteEndRead() }
             return
         }
+        // Any read of the folder compares it with what is shown, item by item, which is what the watch asked for.
         let clearsPendingReconciliation =
-            isFullRead && pendingWatchReconciliation == DiskPath(path)
+            pendingWatchReconciliation == DiskPath(path)
             && (folderChanges.pending.map { $0.path != DiskPath(path) } ?? true)
         switch result {
         case .success(let snapshot):
@@ -983,14 +988,14 @@ final class BrowserPane {
         guard navigationsAsked == 0, !isNavigating else { return }
         if let pending = pendingWatchReconciliation {
             if loaded, !folderLetGo, DiskPath(folderPath) == pending {
-                let alreadyQueuedFull =
-                    folderChanges.pending.map { $0.path == pending && $0.changedPaths == nil } ?? false
-                let alreadyReadingFull =
-                    folderChanges.drain == .reading && activeQuietReadIsFull && folderChanges.pending == nil
-                if !alreadyQueuedFull && !alreadyReadingFull {
+                // A read of the folder waiting or under way answers it. Otherwise it is read again, as the watch asked:
+                // compared with what is shown, item by item. The listing kept of it needn't be let go of: the watch
+                // has run since the read was asked for, and lets go of it at any change.
+                let alreadyQueued = folderChanges.pending.map { $0.path == pending } ?? false
+                let alreadyReading = folderChanges.drain == .reading
+                if !alreadyQueued && !alreadyReading {
                     reconciliationPreservedReadError = content.readError
-                    tab.services.directoryService.cache.forgetFolderListings(pending.string, changedPaths: nil)
-                    reload(changedPaths: nil)
+                    reload(changedPaths: [])
                 }
             } else {
                 pendingWatchReconciliation = nil

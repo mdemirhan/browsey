@@ -716,7 +716,10 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         host?.ensureWatchingIfPaused(for: self)
     }
 
-    /// Manual refresh (⌘R): resumes any paused watch without duplicating the reload on `tab`'s active pane.
+    /// Refresh (⌘R) in `tab`, the tab in front: a paused window's watches resume first, by the path every return takes,
+    /// so each front pane reads its folder again lightly once its watch runs; a watch that failed is started again. The
+    /// tab then reads its active pane's folder again in full itself (`MainWindowController.refresh`): the watches
+    /// don't, and a resumed one's read, once its stream runs, catches what changes between that full read and then.
     func tabManualRefresh(_ tab: MainWindowController) {
         guard tab === selected else { return }
         host?.resumeWatchesForManualRefresh(in: tab)

@@ -649,8 +649,8 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         FolderSizeService.shared.forget(windowID: tab.windowID)
     }
 
-    /// The tab got the keyboard: a paused watch resumes with full reconciliation; otherwise a change its watch
-    /// could not see is looked for.
+    /// The tab got the keyboard: a paused watch resumes, and its folder is read again once the watch runs, as on any
+    /// return; otherwise a change its watch could not see is looked for.
     func tabFocused(_ tab: MainWindowController) {
         onTabFocused(tab)
         // The Info panel in a window of its own describes the tab in front.
@@ -729,7 +729,9 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     }
 
     /// Safety valve: O(1) check called on user interaction (focus, click, scroll, key, drag-enter) so a paused watch
-    /// immediately resumes and reconciles even if an OS occlusion notification was missed.
+    /// immediately resumes even if an OS occlusion notification was missed. It does nothing unless the window is paused
+    /// or about to be; a return goes on as the window coming back into view would (`onPauseStateChanged`,
+    /// `syncWatches`): each front pane's folder is read again, lightly, once its watch runs.
     @discardableResult
     func ensureWatchingIfPaused(for group: ExplorerTabGroup) -> Bool {
         guard !group.isDestroyed else { return false }
@@ -738,8 +740,9 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
         return watchVisibility.resumeIfNeeded(groupID)
     }
 
-    /// Manual refresh (⌘R): ensures a paused watch restarts immediately while keeping every paused pane's
-    /// post-`onStart` reconciliation obligation intact until the replacement stream confirms it is live.
+    /// Refresh (⌘R): a paused window resumes by the same path as any return, every paused pane's read owed staying until
+    /// its replacement stream confirms it is live; in a window not paused, a watch that failed is started again. The
+    /// tab's own read of the folder, in full, is `MainWindowController.refresh`'s.
     func resumeWatchesForManualRefresh(in tab: MainWindowController) {
         guard let group = tab.group, !group.isDestroyed else { return }
         let resumed = watchVisibility.resumeIfNeeded(ObjectIdentifier(group))

@@ -1920,12 +1920,13 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         group?.tabUserInteracted(self)
     }
 
-    /// Refresh: the caches of the listing are let go of, and the folder is read again with the selection kept.
+    /// Refresh: the caches of the listing are let go of, and the folder is read again in full with the selection kept:
+    /// every row's details are read again and every preview is checked against its file.
     func refresh() {
         group?.tabManualRefresh(self)
         services.directoryService.cache.clear()
         activePane.content.invalidateSlowFilterDatesForRefresh()
-        readAgain()
+        activePane.refreshEverything()
         // The tree's way to hear of subfolders added or removed outside the app, for the folder watch
         // leaves it alone.
         guard treeFollowsReadingAgain else { return }
