@@ -153,7 +153,10 @@ When something waits on the owner, or `stop` was given, the work stays on its br
   Otherwise, the choice is what is easiest to change later: closest to Finder and the system, the smaller change, no new setting.
 - **Each decision is written in the plan as it is made** (in the report, for a small change): the question as it would have been put, the answer taken and why, and the commit to revert for another.
 - **The GUI suites the change reaches are run**, as the screen is free.
-- **The desktop app is asked to keep the Mac awake** while the work runs.
+- **First, before anything else, the Mac is kept awake**: the desktop app's keep-awake for the session, so any approval it needs comes while the owner is still there.
+- **Where GUI suites or window shots will run, the display is kept on and the screen unlocked too**, as a locked screen fails them ([debugging.md](debugging.md)): `scripts/keep-screen-on.sh --while $PPID`, started in the background from the agent's shell, renews a minute at a time while the agent's CLI runs, for 12 hours at most, and is stopped once the work is done.
+  Before each such run, whether the screen is locked is checked (`ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked`);
+  a locked screen can't be unlocked by the agent, so the run waits for the owner, and the report says so.
 - **Still the owner's:** an entry of decisions.md (none is added, changed or gone against; where one stands in the way, the report says so), anything pushed, published or sent, and deleting anything this session didn't make.
 - **A part that would grow past twice its size, or would need a new entry in decisions.md, is set aside**, and the rest is finished.
 - **It lands as "Landing" says**, with nothing set aside counting as nothing waiting on the owner.
