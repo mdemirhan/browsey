@@ -398,6 +398,11 @@ struct DateFilterTests {
         ids = toggled(["date:d-2022-06-03"], "date:d-2022-06-10")
         ids = toggled(ids, "date:d-2022-06-10")
         #expect(ids == ["date:d-2022-06-03"])
+        // So does one put back in another folder inside a month already out, while July keeps 2022 in.
+        let chosen = ["date:y-2022", "date:not-m-2022-06", "date:d-2022-06-03"]
+        ids = toggled(chosen, "date:d-2022-06-10")
+        ids = toggled(ids, "date:d-2022-06-10")
+        #expect(ids == chosen)
     }
 
     // A period chosen by a rule of its own none of whose days here is in shows mixed where it is a row of the tree, as
@@ -411,6 +416,11 @@ struct DateFilterTests {
         let year = rows.first { $0.value.id == "date:y-2022" && $0.section == .offered }
         #expect(year?.isMixed == true && year?.isChosen == false)
         #expect(rows.first { $0.value.id == "date:y-2005" }?.isMixed == false)
+        // A month chosen inside a year shown whole, none of its days here in: the year shows mixed.
+        let month = PaneFilters(
+            isShown: true, chosen: [.date: ["date:m-2022-06", "date:not-d-2022-06-10", "date:not-d-2022-06-11"]])
+        let monthRows = month.menu(.date, items: items, now: Self.now, calendar: Self.utcCalendar())
+        #expect(monthRows.first { $0.value.id == "date:y-2022" && $0.section == .offered }?.isMixed == true)
     }
 
     // Only choices a later build understands, in a large folder: one selection is made for the pass, and every item

@@ -517,7 +517,9 @@ public struct PaneFilters: Codable, Equatable, Sendable {
                 guard !here.isEmpty, !here.contains(where: { DateSelection.isIncluded($0, rules: rules) }) else {
                     break
                 }
-                if rules[above] == true || DateSelection.inheritsIncluded(above, rules: rules) {
+                // Put in by its own rule, else by what it is part of; one already out is passed over as it is, so what
+                // was chosen inside it elsewhere stays.
+                if rules[above] ?? DateSelection.inheritsIncluded(above, rules: rules) {
                     set(above, in: false)
                 }
                 taken = above
@@ -724,9 +726,15 @@ public struct PaneFilters: Codable, Equatable, Sendable {
             var row = FilterMenuRow(
                 value: FilterValue(id: id, title: tree.rowTitle(period, atTop: depth == 0), rank: []),
                 count: count(period), isChosen: mark.checked, section: .offered)
-            // Chosen by a rule of its own though none of its days here is in ("2022 except June" where 2022 is only
-            // June): mixed, never unmarked, as it still filters.
-            row.isMixed = mark.mixed || (!mark.checked && dates.rules[period] == true)
+            // Chosen by a rule of its own or of a period inside it that holds items here, though none of its days here
+            // is in ("2022 except June" where 2022 is only June; "June except the 10th" in a year shown whole): mixed,
+            // never unmarked, as it still filters, and open, so what is chosen shows.
+            row.isMixed =
+                mark.mixed
+                || (!mark.checked
+                    && dates.rules.contains { rule, included in
+                        included && period.contains(rule) && !tree.days(in: rule).isEmpty
+                    })
             row.depth = depth
             row.parentID = parent
             row.hasChildren = !children.isEmpty
