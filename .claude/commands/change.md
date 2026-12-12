@@ -6,3 +6,5 @@ argument-hint: "[small|large] [critical] [design:codex|gemini|both] [review:none
 Make this change following `docs/process/changes.md`. Read it, and `docs/principles.md`, before anything else.
 
 What the owner asked, options first: $ARGUMENTS
+
+What the conversation before this settled is part of what was asked.

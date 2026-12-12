@@ -10,6 +10,9 @@ What stands over it is in [principles.md](../principles.md); how a review is rep
   Options before the text set what the defaults below would otherwise choose:
   `small` or `large`, `critical`, `design:codex|gemini|both`, `review:none|codex|gemini|both`, `qa` or `no-qa`, `stop` (don't land), and `away` (as `/away`).
   Anything else the owner writes is read as written.
+- **`/change` after a discussion takes what was settled in it as part of the request.**
+  The direction agreed is written down before the work starts (in the plan of a large change, in the first message of a small one), with the owner's words quoted where they settled something, so it outlives the conversation.
+  The first message says in a few lines what it takes from the discussion, and the checkpoint asks only what the discussion left open.
 - **The first message names the size and risk chosen, and the checks that follow from them**, then the work goes on without waiting for an answer.
 - **Large** is a change that needs a plan to hold it together: several parts, more than a day's work, or more than one area of the app.
   Anything else is small.
