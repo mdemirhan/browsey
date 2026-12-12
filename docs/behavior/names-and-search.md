@@ -304,6 +304,11 @@ How names are ordered and matched, what search and the filters find, batch renam
   JavaScript-only syntax (`\u{…}`, `[]`, `[^]`, `\0`) is refused, and a saved preset that holds it says so.
   - A pattern that takes too long, on one name or on all the names together, makes the sheet say the pattern takes too long, and nothing is renamed;
     the limits are in [records/search-walk.md](../records/search-walk.md).
+- **Format's Name and Date by Date Taken leaves an item without a date taken under its name**: a picture or movie without the date, a file in iCloud only, anything else and a folder.
+  It is never given another date in its place.
+  Its row says "No change" and "Skipped: no date taken", as a row skipped for a taken name says why, and the footer counts it among those skipped.
+  Until the dates taken are read, the sheet says it is checking names and no item is shown as without one.
+  The dates are read from the files as the List's Date Taken reads them (`DatesTaken`): a picture's EXIF, a movie's own metadata ([views.md](views.md), "Date Taken").
 - **The Rename sheet's preview lists every item**, however many, so every new name, and every clash, can be found before anything is renamed.
   A row's height is measured once for each note it can carry, not for each row (`BatchRenamePreviewView.rowHeights`), and the list is told of the heights only when they were measured again: 50,000 rows are laid out in a fraction of a second (`laysOutFiftyThousandRowsWithNotesQuickly` keeps it under 2 s of CPU time).
 

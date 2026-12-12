@@ -29,6 +29,8 @@ final class BatchRenameInspectBox {
     var folderNames: [String]?
     var cannotRename: [String: String] = [:]
     var takenAt: String?
+    /// The paths that have no date taken, when `takenAt` is given to the others.
+    var undated: Set<String> = []
     /// The items are found on more than one disk.
     var severalDisks = false
     /// Every request, in order.
@@ -50,7 +52,7 @@ final class BatchRenameInspectBox {
         case .answer:
             var answer = Self.answer(
                 paths: request.paths, folderNames: folderNames, cannotRename: cannotRename,
-                takenAt: request.includeDateTaken ? takenAt : nil)
+                takenAt: request.includeDateTaken ? takenAt : nil, undated: undated)
             answer.severalDisks = severalDisks
             return answer
         case .fail:
@@ -69,14 +71,14 @@ final class BatchRenameInspectBox {
     /// What the checks say of these items, all in the folder of the first.
     static func answer(
         paths: [String], folderNames: [String]? = nil, cannotRename: [String: String] = [:], takenAt: String? = nil,
-        created: String? = "2026-09-30T10:12:40", modified: String? = "2026-10-01T08:30:15"
+        undated: Set<String> = [], created: String? = "2026-09-30T10:12:40", modified: String? = "2026-10-01T08:30:15"
     ) -> BatchRenameInspection {
         let folder = paths.first.map(NodePath.dirname) ?? "/"
         return BatchRenameInspection(
             items: paths.map {
                 .init(
-                    path: $0, createdAt: created, modifiedAt: modified, takenAt: takenAt, cannotRename: cannotRename[$0]
-                )
+                    path: $0, createdAt: created, modifiedAt: modified, takenAt: undated.contains($0) ? nil : takenAt,
+                    cannotRename: cannotRename[$0])
             },
             folders: [.init(path: folder, names: folderNames ?? paths.map(NodePath.basename), caseSensitive: false)])
     }
@@ -153,11 +155,14 @@ final class BatchRenameSheetFixture {
 
     init(
         _ targets: [BatchRenameTarget], folderNames: [String]? = nil, presets: [BatchRenamePreset] = [],
-        cannotRename: [String: String] = [:], severalDisks: Bool = false,
-        inspect: BatchRenameInspectBox.Mode = .answer, initial: (inout BatchRenameSettings) -> Void = { _ in }
+        cannotRename: [String: String] = [:], severalDisks: Bool = false, takenAt: String? = nil,
+        undated: Set<String> = [], inspect: BatchRenameInspectBox.Mode = .answer,
+        initial: (inout BatchRenameSettings) -> Void = { _ in }
     ) async {
         box = BatchRenameInspectBox(mode: inspect)
         box.folderNames = folderNames
+        box.takenAt = takenAt
+        box.undated = undated
         box.cannotRename = cannotRename
         box.severalDisks = severalDisks
         var settings = BatchRenameSettings.defaults

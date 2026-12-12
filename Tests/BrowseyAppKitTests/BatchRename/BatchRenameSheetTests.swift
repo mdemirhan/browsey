@@ -289,13 +289,23 @@ extension ExplorerWindowlessTests {
             fixture.close()
         }
 
-        @Test func saysWhenTheDateTakenIsntThereAndTheDateCreatedIsUsed() async throws {
-            let fixture = await Fixture([target("a.jpg")]) {
+        // Named by the date taken, an item without one keeps its name, skipped, and says why; the others are renamed.
+        @Test func skipsAnItemWithoutADateTakenAndSaysWhy() async throws {
+            let fixture = await Fixture(
+                [target("a.jpg"), target("notes.txt"), target("b.mov")], takenAt: "2026-05-14T18:02:11",
+                undated: ["/trip/notes.txt"]
+            ) {
                 $0.mode = .format
                 $0.nameFormat = .date
                 $0.dateSource = .taken
             }
-            #expect(fixture.rows == ["a.jpgFile 2026-09-30.jpgNo date taken: the date created is used"])
+            #expect(
+                fixture.rows == [
+                    "a.jpgFile 2026-05-14.jpg", "notes.txtNo changeSkipped: no date taken", "b.movFile 2026-05-14.mov",
+                ])
+            #expect(fixture.sheet.preview.rows[1].tone == .skipped)
+            #expect(fixture.summary == "2 will be renamed \u{00B7} 1 skipped")
+            #expect(fixture.model.request?.items.map(\.sourcePath) == ["/trip/a.jpg", "/trip/b.mov"])
             fixture.close()
         }
 
@@ -398,7 +408,7 @@ extension ExplorerWindowlessTests {
                     BatchRenameSheetText.describeRow(
                         .rename(
                             name: "Lisbon.HEIC", segments: [], addedNumber: number, numberedForItemInBatch: false,
-                            usedCreatedForTaken: false, becomesHidden: hidden)))
+                            becomesHidden: hidden)))
             }
             let taken = try note(number: 2, hidden: false)
             let hidden = try note(number: nil, hidden: true)

@@ -187,6 +187,7 @@ extension ExplorerWindowlessTests {
                     case .unchanged: "unchanged"
                     case .rename: "rename"
                     case .problem: "problem"
+                    case .noDateTaken: "noDateTaken"
                     }
                 } == ["problem", "unchanged", "rename", "rename"])
             if case .problem(_, _, let problem) = plan.items[0] {
@@ -259,6 +260,23 @@ extension ExplorerWindowlessTests {
             for _ in 0..<5 { await Task.yield() }
             #expect(model.sheet?.inspectHasDatesTaken == true)
             #expect(model.request?.items.map(\.destinationName) == ["File_2026-05-14.jpg", "File_2026-05-14_2.jpg"])
+        }
+
+        // Until the dates taken are read, no item is known to be without one: none is shown skipped for it. Read, an
+        // item without one is left under its name, and nothing is asked to be renamed for it.
+        @Test func anItemIsLeftForWantOfADateTakenOnlyOnceTheDatesAreRead() async throws {
+            let (model, box, _) = setup(settings: takenSettings, inspect: .hold)
+            let paths = targets.map(\.path)
+            model.open(targets)
+            #expect(await waitUntil { box.requests.count == 1 })
+            #expect(model.plan?.items == [.unchanged, .unchanged])
+            #expect(model.plan?.skippedCount == 0)
+            await box.resolve(
+                0, BatchRenameInspectBox.answer(paths: paths, takenAt: "2026-05-14T18:02:11", undated: [paths[1]]))
+            #expect(await waitUntil { model.sheet?.inspectHasDatesTaken == true })
+            #expect(model.plan?.items.last == .noDateTaken)
+            #expect(model.plan?.skippedCount == 1)
+            #expect(model.request?.items.map(\.sourcePath) == [paths[0]])
         }
 
         @Test func keepsTheNewestPresetsDroppingTheOldestWhenThereAreTooMany() async throws {

@@ -55,7 +55,7 @@ private func placesAfter(_ disk: MemoryDisk, _ paths: [String], _ result: Planne
 )] {
     paths.enumerated().map { index, path in
         var name = NodePath.basename(path)
-        if index < result.plan.items.count, case .rename(let planned, _, _, _, _, _) = result.plan.items[index] {
+        if index < result.plan.items.count, case .rename(let planned, _, _, _, _) = result.plan.items[index] {
             name = planned
         }
         return ("\(BatchRename.parentPath(of: path))/\(name)", result.inos[index].flatMap(disk.pathOf))
@@ -70,7 +70,7 @@ private func planKept(_ disk: MemoryDisk, _ paths: [String], _ result: PlannedRu
 }
 
 private func addedNumber(_ planItem: BatchRenamePlanItem) -> Int? {
-    if case .rename(_, _, let added, _, _, _) = planItem { added } else { nil }
+    if case .rename(_, _, let added, _, _) = planItem { added } else { nil }
 }
 
 @Suite struct BatchRenamePlanAndRunTests {

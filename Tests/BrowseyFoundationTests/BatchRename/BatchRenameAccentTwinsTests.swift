@@ -17,7 +17,8 @@ struct BatchRenameAccentTwinsTests {
     private func name(_ planned: BatchRenamePlanItem) -> String {
         switch planned {
         case .unchanged: "unchanged"
-        case .rename(let name, _, _, _, _, _): name
+        case .noDateTaken: "noDateTaken"
+        case .rename(let name, _, _, _, _): name
         case .problem(_, _, .cannotRename(let message)): message
         case .problem(let name, _, _): "problem:\(name)"
         }

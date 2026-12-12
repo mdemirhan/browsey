@@ -16,7 +16,8 @@ extension BatchRename {
     /// together. A copy of a sidecar a picture takes (`BatchRenameItem.copiedSidecars`) asks for its name with the
     /// picture's too, but gives up no name, and finds taken any name the folder has now.
     public static func planBatchRename(_ input: BatchRenamePlanInput) -> BatchRenamePlan {
-        let proposed = proposeNames(settings: input.settings, items: input.items, now: input.now)
+        let proposed = proposeNames(
+            settings: input.settings, items: input.items, now: input.now, datesTakenRead: input.datesTakenRead)
         var plan = [BatchRenamePlanItem](repeating: .unchanged, count: input.items.count)
         var takenSidecars: [Int: [Int]] = [:]
         // The names an item has now and gives up, and would have as `name`: its own, then its sidecars' in their own
@@ -49,7 +50,8 @@ extension BatchRename {
             var leftAsIs = Set<Int>()
             for index in entries {
                 let item = input.items[index]
-                guard case .renamed(let name, let segments, _, let emptyName) = proposed.names[index] else {
+                guard case .renamed(let name, let segments, let emptyName) = proposed.names[index] else {
+                    if case .noDateTaken = proposed.names[index] { plan[index] = .noDateTaken }
                     leftAsIs.insert(index)
                     continue
                 }
@@ -110,15 +112,14 @@ extension BatchRename {
             for index in entries {
                 let item = input.items[index]
                 guard !leftAsIs.contains(index),
-                    case .renamed(let name, let segments, let usedCreated, _) = proposed.names[index]
+                    case .renamed(let name, let segments, _) = proposed.names[index]
                 else { continue }
                 let wanted = key(name)
                 let group = newNames(item, name, caseSensitive: caseSensitive).map(key)
                 if !clashes(item, name) {
                     give(item, name, to: index)
                     plan[index] = renamed(
-                        item, name: name, segments: segments, usedCreatedForTaken: usedCreated, addedNumber: nil,
-                        numberedForItemInBatch: false)
+                        item, name: name, segments: segments, addedNumber: nil, numberedForItemInBatch: false)
                     continue
                 }
                 if !taken.contains(wanted) {
@@ -144,8 +145,8 @@ extension BatchRename {
                     plan[index] =
                         tooLong == nil
                         ? renamed(
-                            item, name: numbered.name, segments: numbered.segments, usedCreatedForTaken: usedCreated,
-                            addedNumber: numbered.number, numberedForItemInBatch: byItemInBatch)
+                            item, name: numbered.name, segments: numbered.segments, addedNumber: numbered.number,
+                            numberedForItemInBatch: byItemInBatch)
                         : .problem(
                             proposedName: numbered.name, segments: numbered.segments,
                             problem: .invalid(message: tooLong ?? ""))
@@ -168,7 +169,7 @@ extension BatchRename {
                 for old in oldNames(input.items[next]) {
                     for holder in given[key(old)] ?? [] {
                         guard holder != next, leftInChain.insert(holder).inserted,
-                            case .renamed(let name, let segments, _, _) = proposed.names[holder]
+                            case .renamed(let name, let segments, _) = proposed.names[holder]
                         else { continue }
                         plan[holder] = .problem(
                             proposedName: name, segments: segments, problem: .skippedTaken(byItemInBatch: false))
@@ -186,6 +187,7 @@ extension BatchRename {
             switch item {
             case .rename: renameCount += 1
             case .unchanged: unchangedCount += 1
+            case .noDateTaken: skippedCount += 1
             case .problem(_, _, let problem):
                 switch problem {
                 case .skippedTaken, .cannotRename: skippedCount += 1
@@ -200,12 +202,10 @@ extension BatchRename {
     }
 
     private static func renamed(
-        _ item: BatchRenameItem, name: String, segments: [NameSegment], usedCreatedForTaken: Bool, addedNumber: Int?,
-        numberedForItemInBatch: Bool
+        _ item: BatchRenameItem, name: String, segments: [NameSegment], addedNumber: Int?, numberedForItemInBatch: Bool
     ) -> BatchRenamePlanItem {
         .rename(
             name: name, segments: segments, addedNumber: addedNumber, numberedForItemInBatch: numberedForItemInBatch,
-            usedCreatedForTaken: usedCreatedForTaken,
             becomesHidden: name.utf8.first == 0x2E && item.name.utf8.first != 0x2E)
     }
 

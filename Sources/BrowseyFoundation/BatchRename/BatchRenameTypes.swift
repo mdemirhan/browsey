@@ -184,7 +184,8 @@ public struct BatchRenameItem: Equatable, Sendable {
     public var isFolder: Bool
     public var createdAt: LocalDateTime?
     public var modifiedAt: LocalDateTime?
-    /// When the photo was taken, from its own metadata; nil when it has none.
+    /// When the picture or movie was taken, from the file's own metadata (`DatesTaken`); nil when it has none, as
+    /// anything else.
     public var takenAt: LocalDateTime?
     /// The names of the sidecars beside it that take its new name, each in its own form (`SidecarNames.renamed`):
     /// those the Previews view folds into the picture. Its new name is given only where theirs are free too.
@@ -224,9 +225,10 @@ public struct NameSegment: Equatable, Sendable {
 public enum ProposedName: Equatable, Sendable {
     /// Nothing in the settings applies to this item.
     case unchanged
-    /// `usedCreatedForTaken`: the date taken was missing, and the date created was used.
     /// `emptyName`: nothing is left before the extension, so the name would be only ".txt".
-    case renamed(name: String, segments: [NameSegment], usedCreatedForTaken: Bool, emptyName: Bool)
+    case renamed(name: String, segments: [NameSegment], emptyName: Bool)
+    /// The name is to have the date taken, and the item has none: it keeps its name.
+    case noDateTaken
 }
 
 public struct ProposedNames: Equatable, Sendable {
@@ -264,9 +266,11 @@ public enum BatchRenamePlanItem: Equatable, Sendable {
     /// `addedNumber`: the number added because the name was taken. `numberedForItemInBatch`: it was taken by
     /// another item of the batch getting it, not by the folder. `becomesHidden`: the new name starts with a dot.
     case rename(
-        name: String, segments: [NameSegment], addedNumber: Int?, numberedForItemInBatch: Bool,
-        usedCreatedForTaken: Bool, becomesHidden: Bool)
+        name: String, segments: [NameSegment], addedNumber: Int?, numberedForItemInBatch: Bool, becomesHidden: Bool)
     case problem(proposedName: String, segments: [NameSegment], problem: BatchRenameItemProblem)
+    /// Left as it is, as the name is to have the date taken and it has none (`ProposedName.noDateTaken`). It doesn't
+    /// stop the rename.
+    case noDateTaken
 }
 
 extension BatchRenamePlanItem {
@@ -282,7 +286,8 @@ public struct BatchRenamePlan: Equatable, Sendable {
     public var items: [BatchRenamePlanItem]
     public var renameCount: Int
     public var unchangedCount: Int
-    /// Items left as they are on purpose (Skip, or locked): they don't stop the rename.
+    /// Items left as they are on purpose (Skip, locked, or without the date taken the name is to have): they don't
+    /// stop the rename.
     public var skippedCount: Int
     /// Items that must be fixed before anything is renamed.
     public var blockingCount: Int
@@ -299,15 +304,19 @@ public struct BatchRenamePlanInput: Sendable {
     /// Items that can't be renamed, by their paths, and why.
     public var cannotRename: [DiskPath: String]
     public var now: LocalDateTime
+    /// Whether the items' dates taken were read: until they are, an item without one isn't known to have none, and
+    /// is shown unchanged rather than left for want of one.
+    public var datesTakenRead: Bool
 
     public init(
         settings: BatchRenameSettings, items: [BatchRenameItem], folders: [DiskPath: BatchRenameFolder] = [:],
-        cannotRename: [DiskPath: String] = [:], now: LocalDateTime
+        cannotRename: [DiskPath: String] = [:], now: LocalDateTime, datesTakenRead: Bool = true
     ) {
         self.settings = settings
         self.items = items
         self.folders = folders
         self.cannotRename = cannotRename
         self.now = now
+        self.datesTakenRead = datesTakenRead
     }
 }

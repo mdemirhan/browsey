@@ -661,7 +661,7 @@ extension BatchRenameRequest {
         guard plan.settingsError == nil, plan.blockingCount == 0, plan.renameCount > 0 else { return nil }
         var renamed: [Item] = []
         for (index, planItem) in plan.items.enumerated() where index < items.count {
-            if case .rename(let name, _, _, _, _, _) = planItem {
+            if case .rename(let name, _, _, _, _) = planItem {
                 renamed.append(
                     Item(sourcePath: items[index].path, destinationName: name, isFolder: items[index].isFolder))
             }

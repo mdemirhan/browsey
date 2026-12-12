@@ -57,7 +57,6 @@
             ],
             "addedNumber": 3,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -133,7 +132,6 @@
             "segments": [{"text": "Trip_2026-09-30", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -142,7 +140,6 @@
             "segments": [{"text": "Trip_2026-09-30_2", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 2,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -151,7 +148,6 @@
             "segments": [{"text": "Trip_2026-09-30", "changed": true}, {"text": ".png", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -215,7 +211,6 @@
             ],
             "addedNumber": 2,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -275,7 +270,6 @@
             "segments": [{"text": "A.txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -339,7 +333,6 @@
             ],
             "addedNumber": 2,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -407,7 +400,6 @@
             "segments": [{"text": "A", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {"status": "unchanged"}
@@ -476,7 +468,6 @@
             "segments": [{"text": "File 1", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -485,7 +476,6 @@
             "segments": [{"text": "File 2", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -553,7 +543,6 @@
             "segments": [{"text": "aa", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -990,7 +979,6 @@
             "segments": [{"text": "Lisbon ", "changed": true}, {"text": "2.jpg", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -1058,7 +1046,6 @@
             "segments": [{"text": "File 2026-09-30", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -1377,7 +1364,6 @@
             "segments": [{"text": "x 2", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -1446,7 +1432,6 @@
             "segments": [{"text": "locked 2", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": 2,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -1520,7 +1505,6 @@
             ],
             "addedNumber": 2,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -1666,8 +1650,7 @@
               },
               {"changed": false, "text": ".txt"}
             ],
-            "status": "rename",
-            "usedCreatedForTaken": false
+            "status": "rename"
           }
         ],
         "renameCount": 1,
@@ -1733,7 +1716,6 @@
             "segments": [{"text": ".", "changed": true}, {"text": "config", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": true
           },
           {
@@ -1742,7 +1724,6 @@
             "segments": [{"text": ".", "changed": true}, {"text": ".git", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -1813,7 +1794,6 @@
             "segments": [{"text": "notes.txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -1826,7 +1806,6 @@
             ],
             "addedNumber": 2,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -1894,7 +1873,6 @@
             "segments": [{"text": "File 2026-09-30", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -1903,7 +1881,6 @@
             "segments": [{"text": "File 2026-09-30 2", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 2,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -2017,7 +1994,6 @@
             ],
             "addedNumber": 2,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -2085,7 +2061,6 @@
             "segments": [{"text": "File 1 2", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": 2,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2094,7 +2069,6 @@
             "segments": [{"text": "File 2", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -2514,7 +2488,6 @@
             "segments": [{"text": "Lisbon", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2523,7 +2496,6 @@
             "segments": [{"text": "Lisbon 2", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 2,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2532,7 +2504,6 @@
             "segments": [{"text": "Lisbon 3", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 3,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2541,7 +2512,6 @@
             "segments": [{"text": "Lisbon 4", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 4,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2550,7 +2520,6 @@
             "segments": [{"text": "Lisbon 6", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 6,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2559,7 +2528,6 @@
             "segments": [{"text": "Lisbon 7", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 7,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2568,7 +2536,6 @@
             "segments": [{"text": "Lisbon 8", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 8,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2577,7 +2544,6 @@
             "segments": [{"text": "Lisbon 9", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 9,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2586,7 +2552,6 @@
             "segments": [{"text": "Lisbon 10", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 10,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2595,7 +2560,6 @@
             "segments": [{"text": "Lisbon 11", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 11,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2604,7 +2568,6 @@
             "segments": [{"text": "Lisbon 13", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 13,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2613,7 +2576,6 @@
             "segments": [{"text": "Lisbon 14", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 14,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2622,7 +2584,6 @@
             "segments": [{"text": "Lisbon 15", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 15,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2631,7 +2592,6 @@
             "segments": [{"text": "Lisbon 16", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 16,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2640,7 +2600,6 @@
             "segments": [{"text": "Lisbon 17", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 17,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2649,7 +2608,6 @@
             "segments": [{"text": "Lisbon 18", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 18,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2658,7 +2616,6 @@
             "segments": [{"text": "Lisbon 19", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 19,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2667,7 +2624,6 @@
             "segments": [{"text": "Lisbon 20", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 20,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2676,7 +2632,6 @@
             "segments": [{"text": "Lisbon 21", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 21,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2685,7 +2640,6 @@
             "segments": [{"text": "Lisbon 22", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 22,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2694,7 +2648,6 @@
             "segments": [{"text": "Lisbon 23", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 23,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2703,7 +2656,6 @@
             "segments": [{"text": "Lisbon 24", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 24,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2712,7 +2664,6 @@
             "segments": [{"text": "Lisbon 25", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 25,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2721,7 +2672,6 @@
             "segments": [{"text": "Lisbon 26", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 26,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2730,7 +2680,6 @@
             "segments": [{"text": "Lisbon 27", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 27,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2739,7 +2688,6 @@
             "segments": [{"text": "Lisbon 28", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 28,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2748,7 +2696,6 @@
             "segments": [{"text": "Lisbon 29", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 29,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2757,7 +2704,6 @@
             "segments": [{"text": "Lisbon 30", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 30,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2766,7 +2712,6 @@
             "segments": [{"text": "Lisbon 31", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 31,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2775,7 +2720,6 @@
             "segments": [{"text": "Lisbon 32", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 32,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2784,7 +2728,6 @@
             "segments": [{"text": "Lisbon 33", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 33,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2793,7 +2736,6 @@
             "segments": [{"text": "Lisbon 34", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 34,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2802,7 +2744,6 @@
             "segments": [{"text": "Lisbon 35", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 35,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2811,7 +2752,6 @@
             "segments": [{"text": "Lisbon 36", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 36,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2820,7 +2760,6 @@
             "segments": [{"text": "Lisbon 37", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 37,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2829,7 +2768,6 @@
             "segments": [{"text": "Lisbon 38", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 38,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2838,7 +2776,6 @@
             "segments": [{"text": "Lisbon 39", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 39,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2847,7 +2784,6 @@
             "segments": [{"text": "Lisbon 40", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 40,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2856,7 +2792,6 @@
             "segments": [{"text": "Lisbon 41", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 41,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2865,7 +2800,6 @@
             "segments": [{"text": "Lisbon 42", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": 42,
             "numberedForItemInBatch": true,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -2975,7 +2909,6 @@
             "segments": [{"text": "x1999-12-31", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2984,7 +2917,6 @@
             "segments": [{"text": "x2026-09-30", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -2993,7 +2925,6 @@
             "segments": [{"text": "x2026-05-14", "changed": true}, {"text": ".jpg", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -3317,7 +3248,6 @@
             "segments": [{"text": "img_7.", "changed": false}, {"text": "png", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {"status": "unchanged"},
@@ -3459,7 +3389,6 @@
             ],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -3473,7 +3402,6 @@
             ],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -3488,7 +3416,6 @@
             ],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -3497,7 +3424,6 @@
             "segments": [{"text": ".", "changed": false}, {"text": "$01$01$01", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -3510,7 +3436,6 @@
             ],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -3523,7 +3448,6 @@
             ],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -3536,7 +3460,6 @@
             ],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -3651,7 +3574,6 @@
             "segments": [{"text": "👩‍👩‍👧‍👦 family.", "changed": false}, {"text": "Café", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {"status": "unchanged"},
@@ -3762,7 +3684,6 @@
             "segments": [{"text": "kelvin", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -3771,7 +3692,6 @@
             "segments": [{"text": "file 2", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {"status": "unchanged"},
@@ -3781,7 +3701,6 @@
             "segments": [{"text": "readme file", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -3870,7 +3789,6 @@
             "segments": [{"text": "File_0099-03-04", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -3879,7 +3797,6 @@
             "segments": [{"text": "File_2009-01-02", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {"status": "unchanged"},
@@ -3889,7 +3806,6 @@
             "segments": [{"text": "File_1999-12-31", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -3977,7 +3893,6 @@
             ],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -3990,7 +3905,6 @@
             ],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4009,7 +3923,6 @@
             "segments": [{"text": "draft.", "changed": false}, {"text": " (edited)", "changed": true}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -4077,7 +3990,6 @@
             "segments": [{"text": "(edited)", "changed": true}, {"text": "copy copy.txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4086,7 +3998,6 @@
             "segments": [{"text": "(edited)", "changed": true}, {"text": ".config.json", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],
@@ -4259,7 +4170,6 @@
             "segments": [{"text": "Lisbon99", "changed": true}, {"text": ".docx", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4268,7 +4178,6 @@
             "segments": [{"text": "Lisbon109", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4277,7 +4186,6 @@
             "segments": [{"text": "Lisbon119", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4286,7 +4194,6 @@
             "segments": [{"text": "Lisbon129", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4295,7 +4202,6 @@
             "segments": [{"text": "Lisbon139", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4304,7 +4210,6 @@
             "segments": [{"text": "Lisbon149", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4313,7 +4218,6 @@
             "segments": [{"text": "Lisbon159", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4322,7 +4226,6 @@
             "segments": [{"text": "Lisbon169", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4331,7 +4234,6 @@
             "segments": [{"text": "Lisbon179", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4340,7 +4242,6 @@
             "segments": [{"text": "Lisbon189", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           },
           {
@@ -4349,7 +4250,6 @@
             "segments": [{"text": "Lisbon199", "changed": true}, {"text": ".txt", "changed": false}],
             "addedNumber": null,
             "numberedForItemInBatch": false,
-            "usedCreatedForTaken": false,
             "becomesHidden": false
           }
         ],

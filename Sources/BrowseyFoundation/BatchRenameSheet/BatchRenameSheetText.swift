@@ -133,7 +133,9 @@ public enum BatchRenameSheetText {
         switch item {
         case .unchanged:
             return nil
-        case .rename(_, _, let addedNumber, let numberedForItemInBatch, let usedCreatedForTaken, let becomesHidden):
+        case .noDateTaken:
+            return RowNote(text: "Skipped: no date taken", tone: .muted)
+        case .rename(_, _, let addedNumber, let numberedForItemInBatch, let becomesHidden):
             if becomesHidden {
                 return RowNote(text: "Starts with \u{201C}.\u{201D}: it will be hidden", tone: .warning)
             }
@@ -142,9 +144,6 @@ public enum BatchRenameSheetText {
                     text: numberedForItemInBatch
                         ? "Same new name as another item: a number is added" : "That name is taken: a number is added",
                     tone: .muted)
-            }
-            if usedCreatedForTaken {
-                return RowNote(text: "No date taken: the date created is used", tone: .muted)
             }
             return nil
         case .problem(_, _, let problem):
@@ -169,7 +168,7 @@ public enum BatchRenameSheetText {
     /// not.
     public static func describeSidecarHeld(_ item: BatchRenamePlanItem) -> RowNote? {
         switch item {
-        case .rename(_, _, .some, _, _, _):
+        case .rename(_, _, .some, _, _):
             return RowNote(text: "A sidecar\u{2019}s new name is taken: a number is added", tone: .muted)
         case .problem(_, _, .taken):
             return RowNote(text: "A sidecar\u{2019}s new name is taken", tone: .danger)
@@ -202,11 +201,12 @@ public enum BatchRenameSheetText {
         case plain
         /// To fix before anything is renamed: tinted as danger.
         case danger
-        /// Left as it is on purpose: its new name struck through.
+        /// Left as it is on purpose: its new name struck through, or "No change" where it has none.
         case skipped
     }
 
     public static func rowTone(_ item: BatchRenamePlanItem) -> RowTone {
+        if case .noDateTaken = item { return .skipped }
         guard case .problem(_, _, let problem) = item else { return .plain }
         switch problem {
         case .skippedTaken, .cannotRename: return .skipped
@@ -214,21 +214,20 @@ public enum BatchRenameSheetText {
         }
     }
 
-    /// The new name and its pieces, nil for an item left unchanged ("No change").
+    /// The new name and its pieces, nil for an item that keeps its name ("No change").
     public static func newName(_ item: BatchRenamePlanItem) -> (name: String, segments: [NameSegment])? {
         switch item {
-        case .unchanged: nil
-        case .rename(let name, let segments, _, _, _, _): (name, segments)
+        case .unchanged, .noDateTaken: nil
+        case .rename(let name, let segments, _, _, _): (name, segments)
         case .problem(let name, let segments, _): (name, segments)
         }
     }
 
     /// What a screen reader reads of a row: the old name, ", becomes ", the new one (", not renamed" when left).
     public static func accessibilityText(oldName: String, item: BatchRenamePlanItem) -> String {
-        guard let new = newName(item) else { return oldName + becomes + noChange }
         let note = describeRow(item).map { " \($0.text)" } ?? ""
         let skipped = rowTone(item) == .skipped ? notRenamed : ""
-        return oldName + becomes + new.name + skipped + note
+        return oldName + becomes + (newName(item)?.name ?? noChange) + skipped + note
     }
 
     // MARK: Summary
@@ -267,7 +266,7 @@ public enum BatchRenameSheetText {
         if sidecars > 0 { renamed += " with \(FormatLocale.count(sidecars)) \(sidecars == 1 ? "sidecar" : "sidecars")" }
         var parts = [renamed]
         let numbered = plan.items.filter {
-            if case .rename(_, _, let added, _, _, _) = $0 { return added != nil }
+            if case .rename(_, _, let added, _, _) = $0 { return added != nil }
             return false
         }.count
         if numbered > 0 { parts.append("\(FormatLocale.count(numbered)) \(numbered == 1 ? "gets" : "get") a number") }

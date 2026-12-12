@@ -45,7 +45,6 @@ struct BatchRenameGoldenTests {
         var kind: String
         var name: String?
         var segments: [WireSegment]?
-        var usedCreatedForTaken: Bool?
         var emptyName: Bool?
     }
 
@@ -60,10 +59,12 @@ struct BatchRenameGoldenTests {
             switch proposed {
             case .unchanged:
                 return WireName(kind: "unchanged")
-            case .renamed(let name, let segments, let usedCreated, let emptyName):
+            case .renamed(let name, let segments, let emptyName):
                 return WireName(
                     kind: "renamed", name: name, segments: segments.map(WireSegment.init),
-                    usedCreatedForTaken: usedCreated ? true : nil, emptyName: emptyName ? true : nil)
+                    emptyName: emptyName ? true : nil)
+            case .noDateTaken:
+                return WireName(kind: "noDateTaken")
             }
         }
         return ProposeOutput(settingsError: result.settingsError, names: names)
@@ -103,7 +104,6 @@ struct BatchRenameGoldenTests {
         var segments: [WireSegment]?
         var addedNumber: Int?
         var numberedForItemInBatch: Bool?
-        var usedCreatedForTaken: Bool?
         var becomesHidden: Bool?
         var problem: WireProblem?
     }
@@ -133,10 +133,12 @@ struct BatchRenameGoldenTests {
             switch planItem {
             case .unchanged:
                 return WirePlanItem(status: "unchanged")
-            case .rename(let name, let segments, let added, let inBatch, let usedCreated, let hidden):
+            case .noDateTaken:
+                return WirePlanItem(status: "noDateTaken")
+            case .rename(let name, let segments, let added, let inBatch, let hidden):
                 return WirePlanItem(
                     status: "rename", name: name, segments: segments.map(WireSegment.init), addedNumber: added,
-                    numberedForItemInBatch: inBatch, usedCreatedForTaken: usedCreated, becomesHidden: hidden)
+                    numberedForItemInBatch: inBatch, becomesHidden: hidden)
             case .problem(let proposedName, let segments, let problem):
                 let wire: WireProblem
                 switch problem {

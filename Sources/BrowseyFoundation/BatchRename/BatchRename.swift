@@ -10,16 +10,20 @@ public enum BatchRename {
     // MARK: Names
 
     /// The new name of every item, in the order given: that order numbers them. `now` is the moment the sheet
-    /// opened, for Today. Names are trimmed of spaces at their ends, as the single rename does.
+    /// opened, for Today. Names are trimmed of spaces at their ends, as the single rename does. A name to have the
+    /// date taken leaves an item without one as it is (`ProposedName.noDateTaken`), never with another date in its
+    /// place; until the dates taken are read (`datesTakenRead`), it is unchanged.
     public static func proposeNames(
-        settings: BatchRenameSettings, items: [BatchRenameItem], now: LocalDateTime
+        settings: BatchRenameSettings, items: [BatchRenameItem], now: LocalDateTime, datesTakenRead: Bool = true
     ) -> ProposedNames {
         let settingsError = settingsError(settings)
         if settingsError != nil {
             return ProposedNames(settingsError: settingsError, names: items.map { _ in .unchanged })
         }
         let pattern = settings.mode == .replace ? try? findPattern(settings) : nil
+        let usesDateTaken = settings.mode == .format && settings.nameFormat == .date && settings.dateSource == .taken
         let names = items.enumerated().map { index, item -> ProposedName in
+            if usesDateTaken, item.takenAt == nil { return datesTakenRead ? .noDateTaken : .unchanged }
             let result =
                 settings.mode == .format
                 ? formatName(settings, item, index: index, count: items.count, now: now)
@@ -31,9 +35,7 @@ public enum BatchRename {
             if sameAfterNFC(name, item.name) {
                 return .unchanged
             }
-            return .renamed(
-                name: name, segments: mergeSegments(trimmed), usedCreatedForTaken: result.usedCreatedForTaken,
-                emptyName: result.emptyName)
+            return .renamed(name: name, segments: mergeSegments(trimmed), emptyName: result.emptyName)
         }
         if pattern?.tookTooLong == true {
             return ProposedNames(settingsError: patternTakesTooLong, names: items.map { _ in .unchanged })
@@ -86,7 +88,6 @@ public enum BatchRename {
 
     private struct Transformed {
         var segments: [NameSegment]
-        var usedCreatedForTaken = false
         var emptyName = false
     }
 
@@ -289,16 +290,11 @@ public enum BatchRename {
     ) -> Transformed? {
         let split = NumberedNames.splitItemName(item.name, isFolder: item.isFolder)
         let tag: String
-        var usedCreatedForTaken = false
         if settings.nameFormat == .date {
-            var date: LocalDateTime?
+            let date: LocalDateTime?
             switch settings.dateSource {
-            case .taken:
-                date = item.takenAt
-                if date == nil {
-                    date = item.createdAt
-                    usedCreatedForTaken = true
-                }
+            // An item without one is left by `proposeNames` before it comes here.
+            case .taken: date = item.takenAt
             case .created: date = item.createdAt
             case .modified: date = item.modifiedAt
             case .today: date = now
@@ -318,7 +314,7 @@ public enum BatchRename {
         if let ext = split.extension {
             segments.append(NameSegment(text: ".\(ext)", changed: false))
         }
-        return Transformed(segments: segments, usedCreatedForTaken: usedCreatedForTaken)
+        return Transformed(segments: segments)
     }
 
     /// The number of the item at `index`: Index as is, Counter padded with zeros.

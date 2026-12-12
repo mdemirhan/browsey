@@ -259,7 +259,8 @@ final class BatchRenameSheetModel {
         }
         var made = BatchRename.planBatchRename(
             BatchRenamePlanInput(
-                settings: settings, items: items, folders: folders, cannotRename: cannotRename, now: sheet.now))
+                settings: settings, items: items, folders: folders, cannotRename: cannotRename, now: sheet.now,
+                datesTakenRead: sheet.inspectHasDatesTaken))
         for (index, places) in made.takenSidecars where kept.indices.contains(index) {
             made.takenSidecars[index] = places.compactMap { kept[index].indices.contains($0) ? kept[index][$0] : nil }
         }
@@ -283,7 +284,7 @@ final class BatchRenameSheetModel {
             plan.blockingCount == 0, plan.renameCount > 0
         else { return nil }
         let items = plan.items.enumerated().compactMap { index, item -> BatchRenameRequest.Item? in
-            guard case .rename(let name, _, _, _, _, _) = item, sheet.targets.indices.contains(index) else {
+            guard case .rename(let name, _, _, _, _) = item, sheet.targets.indices.contains(index) else {
                 return nil
             }
             let target = sheet.targets[index]
@@ -342,7 +343,7 @@ final class BatchRenameSheetModel {
             // Taken along together, or left with them: shown once, under the last of its pictures.
             if !parted && owners.last != index { return .withAnother }
             switch plan.items.indices.contains(index) ? plan.items[index] : .unchanged {
-            case .unchanged:
+            case .unchanged, .noDateTaken:
                 return .keeps
             case .problem(let wanted, _, _):
                 return .held(
@@ -380,7 +381,7 @@ final class BatchRenameSheetModel {
         to sidecar: BatchRenameTarget.Sidecar, by at: Int, _ sheet: Sheet, _ plan: BatchRenamePlan,
         caseSensitive: Bool
     ) -> String? {
-        guard plan.items.indices.contains(at), case .rename(let new, _, _, _, _, _) = plan.items[at] else { return nil }
+        guard plan.items.indices.contains(at), case .rename(let new, _, _, _, _) = plan.items[at] else { return nil }
         return SidecarNames.renamed(
             sidecar.name, picture: sheet.targets[at].name, to: new, caseSensitive: caseSensitive)
     }
@@ -392,7 +393,7 @@ final class BatchRenameSheetModel {
         _ sheet: Sheet
     ) -> String {
         func newName(_ at: Int) -> String? {
-            guard plan.items.indices.contains(at), case .rename(let new, _, _, _, _, _) = plan.items[at] else {
+            guard plan.items.indices.contains(at), case .rename(let new, _, _, _, _) = plan.items[at] else {
                 return nil
             }
             return new
@@ -427,7 +428,7 @@ final class BatchRenameSheetModel {
     ) -> String? {
         func renamed(by path: String, named name: String) -> String? {
             guard let at = targetIndex[DiskPath(path)], plan.items.indices.contains(at),
-                case .rename(let new, _, _, _, _, _) = plan.items[at]
+                case .rename(let new, _, _, _, _) = plan.items[at]
             else { return nil }
             return SidecarNames.renamed(sidecar.name, picture: name, to: new, caseSensitive: caseSensitive)
         }

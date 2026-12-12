@@ -3,10 +3,11 @@ import BrowseyFoundation
 import Darwin
 import Foundation
 
-/// What the Rename sheet asks about the items it renames: their paths, and whether to read when photos were taken.
+/// What the Rename sheet asks about the items it renames: their paths, and whether to read when the pictures and
+/// movies among them were taken.
 public struct BatchRenameInspectRequest: Equatable, Sendable {
     public var paths: [String]
-    /// Whether to read when each photo was taken: only the date settings that use it ask.
+    /// Whether to read when each picture or movie was taken: only the date settings that use it ask.
     public var includeDateTaken: Bool
 
     public init(paths: [String], includeDateTaken: Bool) {
@@ -76,7 +77,8 @@ public struct BatchRenameInspectDeps: Sendable {
     public var getFlags: (@Sendable (String) throws -> UInt32)?
     /// Whether items in the folder can be renamed: it can be written to.
     public var canWriteFolder: @Sendable (String) throws -> Bool
-    /// When each photo was taken, from its own metadata, on this Mac's clock.
+    /// When each picture or movie was taken, from its own metadata, on this Mac's clock (`DatesTaken`); nil for one
+    /// without, and anything else.
     public var readDatesTaken: @Sendable ([String]) async throws -> [String?]
     /// Refuses the folders that are never renamed (the startup disk, the home folder…).
     public var assertRenamable: @Sendable (String) throws -> Void

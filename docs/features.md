@@ -189,7 +189,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Inline single rename** with Return, as in Finder, or `F2` (Settings → Files → Opening Files can make Return show the file in the Viewer instead);
   the edit field expands to fit long filenames as you type.
 - **Batch rename** for multiple selected items (Return or `F2` with several selected): Replace Text, Add Text, Format (counters, custom text, or dates), and Change Case, with a live before-and-after preview of every filename.
-- **Regular expressions, Date Taken, and presets**: Replace Text supports regular expressions, photos can be named using the date they were taken, and recurring rename rules can be saved as presets.
+- **Regular expressions, Date Taken, and presets**: Replace Text supports regular expressions, photos and movies can be named using the date they were taken, and recurring rename rules can be saved as presets. An item without a date taken keeps its name, and the preview says why.
 - **Collision rules**: when a target name already exists, choose whether to add a number, skip those items, or rename none.
 
 ## Archives and images

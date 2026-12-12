@@ -18,7 +18,7 @@ private func item(
 /// The new names, or nil for an item left as it is.
 private func names(_ settings: BatchRenameSettings, _ itemNames: [String]) -> [String?] {
     BatchRename.proposeNames(settings: settings, items: itemNames.map { item($0) }, now: now).names.map { proposed in
-        if case .renamed(let name, _, _, _) = proposed { name } else { nil }
+        if case .renamed(let name, _, _) = proposed { name } else { nil }
     }
 }
 
@@ -27,7 +27,7 @@ private func proposed(_ settings: BatchRenameSettings, _ items: [BatchRenameItem
 }
 
 private func renamedName(_ name: ProposedName) -> String? {
-    if case .renamed(let name, _, _, _) = name { name } else { nil }
+    if case .renamed(let name, _, _) = name { name } else { nil }
 }
 
 private func plan(
@@ -44,7 +44,8 @@ private func plan(
 private func outcome(_ planItem: BatchRenamePlanItem) -> String {
     switch planItem {
     case .unchanged: "unchanged"
-    case .rename(let name, _, _, _, _, _): name
+    case .noDateTaken: "noDateTaken"
+    case .rename(let name, _, _, _, _): name
     case .problem(let proposedName, _, let problem):
         switch problem {
         case .invalid: "invalid:\(proposedName)"
@@ -57,8 +58,8 @@ private func outcome(_ planItem: BatchRenamePlanItem) -> String {
 
 private func segmentsOf(_ planItem: BatchRenamePlanItem) -> [NameSegment] {
     switch planItem {
-    case .unchanged: []
-    case .rename(_, let segments, _, _, _, _): segments
+    case .unchanged, .noDateTaken: []
+    case .rename(_, let segments, _, _, _): segments
     case .problem(_, let segments, _): segments
     }
 }
@@ -193,7 +194,7 @@ struct ReplaceTextTests {
             result.names[0]
                 == .renamed(
                     name: "Lisbon 2041.jpg", segments: [seg("Lisbon ", true), seg("2041.jpg", false)],
-                    usedCreatedForTaken: false, emptyName: false))
+                    emptyName: false))
     }
 }
 
@@ -408,14 +409,26 @@ struct FormatTests {
         #expect(date(dated(.taken, .dmyy, .underscore)) == "Lisbon 14_05_26.HEIC")
     }
 
-    @Test func usesTheDateCreatedForAnItemWithNoDateTakenAndSaysSo() {
-        let result = proposed(format(nameFormat: .date, dateSource: .taken), [item("notes.txt")])
-        guard case .renamed(let name, _, let usedCreated, _) = result.names[0] else {
-            Issue.record("not renamed")
-            return
-        }
-        #expect(name == "File 2026-09-30.txt")
-        #expect(usedCreated)
+    // Named by the date taken, an item without one (a document, a folder, a picture without the date) keeps its name,
+    // never takes another date in its place; until the dates taken are read, none is known to be missing.
+    @Test func leavesAnItemWithNoDateTakenUnderItsName() {
+        let settings = format(nameFormat: .date, dateSource: .taken)
+        let items = [
+            item("IMG_2041.HEIC", takenAt: "2026-05-14T18:02:11"), item("notes.txt"), item("Trip", isFolder: true),
+            item("none.jpg", createdAt: nil, modifiedAt: nil),
+        ]
+        #expect(
+            proposed(settings, items).names == [
+                .renamed(
+                    name: "File 2026-05-14.HEIC", segments: [seg("File 2026-05-14", true), seg(".HEIC", false)],
+                    emptyName: false),
+                .noDateTaken, .noDateTaken, .noDateTaken,
+            ])
+        let unread = BatchRename.proposeNames(settings: settings, items: items, now: now, datesTakenRead: false)
+        #expect(unread.names.dropFirst() == [.unchanged, .unchanged, .unchanged])
+        // Only a name to have the date taken leaves it: another date, or the date in a name kept, renames it.
+        #expect(names(format(nameFormat: .date, dateSource: .created), ["notes.txt"]) == ["File 2026-09-30.txt"])
+        #expect(names(format(nameFormat: .date, dateSource: .modified), ["notes.txt"]) == ["File 2026-10-01.txt"])
     }
 
     @Test func followsACustomDatePatternKeepingWhatIsntAToken() {
@@ -640,7 +653,7 @@ struct PlanTests {
             BatchRenameSettings(find: "IMG_", replaceWith: "Lisbon "), ["IMG_1.jpg"],
             folderNames: ["IMG_1.jpg", "Lisbon 1.jpg", "Lisbon 1 2.jpg", ".hidden"])
         #expect(result.items.map(outcome) == ["Lisbon 1 3.jpg"])
-        guard case .rename(_, let segments, let added, _, _, _) = result.items[0] else {
+        guard case .rename(_, let segments, let added, _, _) = result.items[0] else {
             Issue.record("not renamed")
             return
         }
@@ -831,12 +844,31 @@ struct PlanTests {
 
     @Test func warnsWhenANewNameStartsWithADot() {
         let result = plan(BatchRenameSettings(mode: .add, addText: ".", addWhere: .before), ["config"])
-        guard case .rename(let name, _, _, _, _, let hidden) = result.items[0] else {
+        guard case .rename(let name, _, _, _, let hidden) = result.items[0] else {
             Issue.record("not renamed")
             return
         }
         #expect(name == ".config")
         #expect(hidden)
+    }
+
+    // An item left for want of a date taken is skipped, not held: it keeps its name, which stays taken, and the rest
+    // are renamed.
+    @Test func leavesAnItemWithNoDateTakenAsSkippedKeepingItsName() {
+        let result = BatchRename.planBatchRename(
+            BatchRenamePlanInput(
+                settings: BatchRenameSettings(mode: .format, nameFormat: .date, dateSource: .taken),
+                items: [
+                    item("a.jpg", takenAt: "2026-05-14T18:02:11"), item("File 2026-05-14.jpg"),
+                    item("b.jpg", takenAt: "2026-05-15T09:00:00"),
+                ],
+                folders: [
+                    "/trip": BatchRenameFolder(
+                        names: ["a.jpg", "File 2026-05-14.jpg", "b.jpg"], caseSensitive: false)
+                ], now: now))
+        #expect(result.items.map(outcome) == ["File 2026-05-14 2.jpg", "noDateTaken", "File 2026-05-15.jpg"])
+        #expect(
+            (result.renameCount, result.unchangedCount, result.skippedCount, result.blockingCount) == (2, 0, 1, 0))
     }
 
     @Test func settlesEachFolderOnItsOwnSearchResultsMayShareNamesAcrossFolders() {
@@ -929,7 +961,7 @@ struct PlanShownTests {
                 if case .rename = planItem { after.remove(key(name)) }
             }
             for (name, planItem) in zip(itemNames, result.items) {
-                if case .rename(let newName, _, _, _, _, _) = planItem {
+                if case .rename(let newName, _, _, _, _) = planItem {
                     renamed += 1
                     #expect(
                         after.insert(key(newName)).inserted, Comment(rawValue: "\(newName) given twice for \(name)"))
@@ -991,7 +1023,8 @@ private enum ClashCase {
         var result = input.items.map { _ in "unchanged" }
         var leftAsIs = Set<Int>()
         for (index, name) in proposed.enumerated() {
-            guard case .renamed(let newName, _, _, let emptyName) = name else {
+            guard case .renamed(let newName, _, let emptyName) = name else {
+                if case .noDateTaken = name { result[index] = "noDateTaken" }
                 leftAsIs.insert(index)
                 continue
             }
@@ -1010,7 +1043,7 @@ private enum ClashCase {
                 if leftAsIs.contains(index) { taken.insert(key(each.name)) } else { taken.remove(key(each.name)) }
             }
             for (index, name) in proposed.enumerated() {
-                guard !leftAsIs.contains(index), case .renamed(let newName, _, _, _) = name else { continue }
+                guard !leftAsIs.contains(index), case .renamed(let newName, _, _) = name else { continue }
                 if !taken.contains(key(newName)) {
                     taken.insert(key(newName))
                     given.insert(key(newName))

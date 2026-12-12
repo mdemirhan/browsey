@@ -39697,19 +39697,9 @@
             "name": "File 2026-05-14.HEIC",
             "segments": [{"text": "File 2026-05-14", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09-30.txt",
-            "segments": [{"text": "File 2026-09-30", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09-30",
-            "segments": [{"text": "File 2026-09-30", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -39774,19 +39764,9 @@
             "name": "File 2026_05_14.HEIC",
             "segments": [{"text": "File 2026_05_14", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026_09_30.txt",
-            "segments": [{"text": "File 2026_09_30", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026_09_30",
-            "segments": [{"text": "File 2026_09_30", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -39851,19 +39831,9 @@
             "name": "File 2026.05.14.HEIC",
             "segments": [{"text": "File 2026.05.14", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026.09.30.txt",
-            "segments": [{"text": "File 2026.09.30", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026.09.30",
-            "segments": [{"text": "File 2026.09.30", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -39928,19 +39898,9 @@
             "name": "File 2026 05 14.HEIC",
             "segments": [{"text": "File 2026 05 14", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026 09 30.txt",
-            "segments": [{"text": "File 2026 09 30", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026 09 30",
-            "segments": [{"text": "File 2026 09 30", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40005,19 +39965,9 @@
             "name": "File 20260514.HEIC",
             "segments": [{"text": "File 20260514", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 20260930.txt",
-            "segments": [{"text": "File 20260930", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 20260930",
-            "segments": [{"text": "File 20260930", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40082,19 +40032,9 @@
             "name": "File 2026-05-14-18-02.HEIC",
             "segments": [{"text": "File 2026-05-14-18-02", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09-30-10-12.txt",
-            "segments": [{"text": "File 2026-09-30-10-12", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09-30-10-12",
-            "segments": [{"text": "File 2026-09-30-10-12", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40159,19 +40099,9 @@
             "name": "File 2026_05_14_18_02.HEIC",
             "segments": [{"text": "File 2026_05_14_18_02", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026_09_30_10_12.txt",
-            "segments": [{"text": "File 2026_09_30_10_12", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026_09_30_10_12",
-            "segments": [{"text": "File 2026_09_30_10_12", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40236,19 +40166,9 @@
             "name": "File 2026.05.14.18.02.HEIC",
             "segments": [{"text": "File 2026.05.14.18.02", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026.09.30.10.12.txt",
-            "segments": [{"text": "File 2026.09.30.10.12", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026.09.30.10.12",
-            "segments": [{"text": "File 2026.09.30.10.12", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40313,19 +40233,9 @@
             "name": "File 2026 05 14 18 02.HEIC",
             "segments": [{"text": "File 2026 05 14 18 02", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026 09 30 10 12.txt",
-            "segments": [{"text": "File 2026 09 30 10 12", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026 09 30 10 12",
-            "segments": [{"text": "File 2026 09 30 10 12", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40390,19 +40300,9 @@
             "name": "File 202605141802.HEIC",
             "segments": [{"text": "File 202605141802", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 202609301012.txt",
-            "segments": [{"text": "File 202609301012", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 202609301012",
-            "segments": [{"text": "File 202609301012", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40467,19 +40367,9 @@
             "name": "File 2026-05-14-18-02-11.HEIC",
             "segments": [{"text": "File 2026-05-14-18-02-11", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09-30-10-12-40.txt",
-            "segments": [{"text": "File 2026-09-30-10-12-40", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09-30-10-12-40",
-            "segments": [{"text": "File 2026-09-30-10-12-40", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40544,19 +40434,9 @@
             "name": "File 2026_05_14_18_02_11.HEIC",
             "segments": [{"text": "File 2026_05_14_18_02_11", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026_09_30_10_12_40.txt",
-            "segments": [{"text": "File 2026_09_30_10_12_40", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026_09_30_10_12_40",
-            "segments": [{"text": "File 2026_09_30_10_12_40", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40621,19 +40501,9 @@
             "name": "File 2026.05.14.18.02.11.HEIC",
             "segments": [{"text": "File 2026.05.14.18.02.11", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026.09.30.10.12.40.txt",
-            "segments": [{"text": "File 2026.09.30.10.12.40", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026.09.30.10.12.40",
-            "segments": [{"text": "File 2026.09.30.10.12.40", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40698,19 +40568,9 @@
             "name": "File 2026 05 14 18 02 11.HEIC",
             "segments": [{"text": "File 2026 05 14 18 02 11", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026 09 30 10 12 40.txt",
-            "segments": [{"text": "File 2026 09 30 10 12 40", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026 09 30 10 12 40",
-            "segments": [{"text": "File 2026 09 30 10 12 40", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40775,19 +40635,9 @@
             "name": "File 20260514180211.HEIC",
             "segments": [{"text": "File 20260514180211", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 20260930101240.txt",
-            "segments": [{"text": "File 20260930101240", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 20260930101240",
-            "segments": [{"text": "File 20260930101240", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40852,19 +40702,9 @@
             "name": "File 14-05-2026.HEIC",
             "segments": [{"text": "File 14-05-2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 30-09-2026.txt",
-            "segments": [{"text": "File 30-09-2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 30-09-2026",
-            "segments": [{"text": "File 30-09-2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -40929,19 +40769,9 @@
             "name": "File 14_05_2026.HEIC",
             "segments": [{"text": "File 14_05_2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 30_09_2026.txt",
-            "segments": [{"text": "File 30_09_2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 30_09_2026",
-            "segments": [{"text": "File 30_09_2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41006,19 +40836,9 @@
             "name": "File 14.05.2026.HEIC",
             "segments": [{"text": "File 14.05.2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 30.09.2026.txt",
-            "segments": [{"text": "File 30.09.2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 30.09.2026",
-            "segments": [{"text": "File 30.09.2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41083,19 +40903,9 @@
             "name": "File 14 05 2026.HEIC",
             "segments": [{"text": "File 14 05 2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 30 09 2026.txt",
-            "segments": [{"text": "File 30 09 2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 30 09 2026",
-            "segments": [{"text": "File 30 09 2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41160,19 +40970,9 @@
             "name": "File 14052026.HEIC",
             "segments": [{"text": "File 14052026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 30092026.txt",
-            "segments": [{"text": "File 30092026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 30092026",
-            "segments": [{"text": "File 30092026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41237,19 +41037,9 @@
             "name": "File 14-05-26.HEIC",
             "segments": [{"text": "File 14-05-26", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 30-09-26.txt",
-            "segments": [{"text": "File 30-09-26", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 30-09-26",
-            "segments": [{"text": "File 30-09-26", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41314,19 +41104,9 @@
             "name": "File 14_05_26.HEIC",
             "segments": [{"text": "File 14_05_26", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 30_09_26.txt",
-            "segments": [{"text": "File 30_09_26", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 30_09_26",
-            "segments": [{"text": "File 30_09_26", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41391,19 +41171,9 @@
             "name": "File 14.05.26.HEIC",
             "segments": [{"text": "File 14.05.26", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 30.09.26.txt",
-            "segments": [{"text": "File 30.09.26", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 30.09.26",
-            "segments": [{"text": "File 30.09.26", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41468,19 +41238,9 @@
             "name": "File 14 05 26.HEIC",
             "segments": [{"text": "File 14 05 26", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 30 09 26.txt",
-            "segments": [{"text": "File 30 09 26", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 30 09 26",
-            "segments": [{"text": "File 30 09 26", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41545,19 +41305,9 @@
             "name": "File 140526.HEIC",
             "segments": [{"text": "File 140526", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 300926.txt",
-            "segments": [{"text": "File 300926", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 300926",
-            "segments": [{"text": "File 300926", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41622,19 +41372,9 @@
             "name": "File 05-14-2026.HEIC",
             "segments": [{"text": "File 05-14-2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 09-30-2026.txt",
-            "segments": [{"text": "File 09-30-2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 09-30-2026",
-            "segments": [{"text": "File 09-30-2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41699,19 +41439,9 @@
             "name": "File 05_14_2026.HEIC",
             "segments": [{"text": "File 05_14_2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 09_30_2026.txt",
-            "segments": [{"text": "File 09_30_2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 09_30_2026",
-            "segments": [{"text": "File 09_30_2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41776,19 +41506,9 @@
             "name": "File 05.14.2026.HEIC",
             "segments": [{"text": "File 05.14.2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 09.30.2026.txt",
-            "segments": [{"text": "File 09.30.2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 09.30.2026",
-            "segments": [{"text": "File 09.30.2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41853,19 +41573,9 @@
             "name": "File 05 14 2026.HEIC",
             "segments": [{"text": "File 05 14 2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 09 30 2026.txt",
-            "segments": [{"text": "File 09 30 2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 09 30 2026",
-            "segments": [{"text": "File 09 30 2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -41930,19 +41640,9 @@
             "name": "File 05142026.HEIC",
             "segments": [{"text": "File 05142026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 09302026.txt",
-            "segments": [{"text": "File 09302026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 09302026",
-            "segments": [{"text": "File 09302026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42007,19 +41707,9 @@
             "name": "File 26-05-14.HEIC",
             "segments": [{"text": "File 26-05-14", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 26-09-30.txt",
-            "segments": [{"text": "File 26-09-30", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 26-09-30",
-            "segments": [{"text": "File 26-09-30", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42084,19 +41774,9 @@
             "name": "File 26_05_14.HEIC",
             "segments": [{"text": "File 26_05_14", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 26_09_30.txt",
-            "segments": [{"text": "File 26_09_30", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 26_09_30",
-            "segments": [{"text": "File 26_09_30", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42161,19 +41841,9 @@
             "name": "File 26.05.14.HEIC",
             "segments": [{"text": "File 26.05.14", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 26.09.30.txt",
-            "segments": [{"text": "File 26.09.30", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 26.09.30",
-            "segments": [{"text": "File 26.09.30", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42238,19 +41908,9 @@
             "name": "File 26 05 14.HEIC",
             "segments": [{"text": "File 26 05 14", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 26 09 30.txt",
-            "segments": [{"text": "File 26 09 30", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 26 09 30",
-            "segments": [{"text": "File 26 09 30", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42315,19 +41975,9 @@
             "name": "File 260514.HEIC",
             "segments": [{"text": "File 260514", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 260930.txt",
-            "segments": [{"text": "File 260930", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 260930",
-            "segments": [{"text": "File 260930", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42392,19 +42042,9 @@
             "name": "File 2026-05.HEIC",
             "segments": [{"text": "File 2026-05", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09.txt",
-            "segments": [{"text": "File 2026-09", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09",
-            "segments": [{"text": "File 2026-09", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42469,19 +42109,9 @@
             "name": "File 2026_05.HEIC",
             "segments": [{"text": "File 2026_05", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026_09.txt",
-            "segments": [{"text": "File 2026_09", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026_09",
-            "segments": [{"text": "File 2026_09", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42546,19 +42176,9 @@
             "name": "File 2026.05.HEIC",
             "segments": [{"text": "File 2026.05", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026.09.txt",
-            "segments": [{"text": "File 2026.09", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026.09",
-            "segments": [{"text": "File 2026.09", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42623,19 +42243,9 @@
             "name": "File 2026 05.HEIC",
             "segments": [{"text": "File 2026 05", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026 09.txt",
-            "segments": [{"text": "File 2026 09", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026 09",
-            "segments": [{"text": "File 2026 09", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42700,19 +42310,9 @@
             "name": "File 202605.HEIC",
             "segments": [{"text": "File 202605", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 202609.txt",
-            "segments": [{"text": "File 202609", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 202609",
-            "segments": [{"text": "File 202609", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -42923,19 +42523,9 @@
             "name": "File 2026-05-14 at 18.02.HEIC",
             "segments": [{"text": "File 2026-05-14 at 18.02", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09-30 at 10.12.txt",
-            "segments": [{"text": "File 2026-09-30 at 10.12", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026-09-30 at 10.12",
-            "segments": [{"text": "File 2026-09-30 at 10.12", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -43225,19 +42815,9 @@
             "name": "File Mission 2026.HEIC",
             "segments": [{"text": "File Mission 2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File Mission 2026.txt",
-            "segments": [{"text": "File Mission 2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File Mission 2026",
-            "segments": [{"text": "File Mission 2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -43527,19 +43107,9 @@
             "name": "File Mi11ion 2026.HEIC",
             "segments": [{"text": "File Mi11ion 2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File Mi40ion 2026.txt",
-            "segments": [{"text": "File Mi40ion 2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File Mi40ion 2026",
-            "segments": [{"text": "File Mi40ion 2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -43825,19 +43395,9 @@
             "name": "File [2026.HEIC",
             "segments": [{"text": "File [2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File [2026.txt",
-            "segments": [{"text": "File [2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File [2026",
-            "segments": [{"text": "File [2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -44583,19 +44143,9 @@
             "name": "File 26/05.HEIC",
             "segments": [{"text": "File 26/05", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 26/09.txt",
-            "segments": [{"text": "File 26/09", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 26/09",
-            "segments": [{"text": "File 26/09", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -44877,19 +44427,9 @@
             "name": "File 2026.HEIC",
             "segments": [{"text": "File 2026", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 2026.txt",
-            "segments": [{"text": "File 2026", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 2026",
-            "segments": [{"text": "File 2026", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -45171,19 +44711,9 @@
             "name": "File 202626.HEIC",
             "segments": [{"text": "File 202626", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 202626.txt",
-            "segments": [{"text": "File 202626", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 202626",
-            "segments": [{"text": "File 202626", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -45465,19 +44995,9 @@
             "name": "File 11.HEIC",
             "segments": [{"text": "File 11", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File 40.txt",
-            "segments": [{"text": "File 40", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File 40",
-            "segments": [{"text": "File 40", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },
@@ -45759,19 +45279,9 @@
             "name": "File ss11.HEIC",
             "segments": [{"text": "File ss11", "changed": true}, {"text": ".HEIC", "changed": false}]
           },
-          {
-            "kind": "renamed",
-            "name": "File ss40.txt",
-            "segments": [{"text": "File ss40", "changed": true}, {"text": ".txt", "changed": false}],
-            "usedCreatedForTaken": true
-          },
-          {
-            "kind": "renamed",
-            "name": "File ss40",
-            "segments": [{"text": "File ss40", "changed": true}],
-            "usedCreatedForTaken": true
-          },
-          {"kind": "unchanged"}
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"},
+          {"kind": "noDateTaken"}
         ]
       }
     },

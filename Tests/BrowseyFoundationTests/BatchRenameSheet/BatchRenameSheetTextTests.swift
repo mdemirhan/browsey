@@ -12,6 +12,7 @@ import Testing
         for item in items {
             switch item {
             case .unchanged: plan.unchangedCount += 1
+            case .noDateTaken: plan.skippedCount += 1
             case .rename: plan.renameCount += 1
             case .problem(_, _, let problem):
                 switch problem {
@@ -26,7 +27,7 @@ import Testing
     private func renamed(_ name: String, number: Int? = nil) -> BatchRenamePlanItem {
         .rename(
             name: name, segments: [NameSegment(text: name, changed: true)], addedNumber: number,
-            numberedForItemInBatch: false, usedCreatedForTaken: false, becomesHidden: false)
+            numberedForItemInBatch: false, becomesHidden: false)
     }
 
     @Test func titlesAndButtonsCountWithThousandsSeparators() {
@@ -87,6 +88,25 @@ import Testing
                 .problem(proposedName: "x", segments: [], problem: .cannotRename(message: "It is locked.")))
                 == .init(text: "Skipped: It is locked.", tone: .muted))
         #expect(BatchRenameSheetText.describeRow(.unchanged) == nil)
+    }
+
+    // An item left for want of a date taken is skipped as one whose name is taken is: "No change", and why, and it is
+    // counted among those skipped.
+    @Test func anItemWithNoDateTakenIsSkippedAndSaysWhy() {
+        #expect(BatchRenameSheetText.describeRow(.noDateTaken) == .init(text: "Skipped: no date taken", tone: .muted))
+        #expect(BatchRenameSheetText.rowTone(.noDateTaken) == .skipped)
+        #expect(BatchRenameSheetText.newName(.noDateTaken) == nil)
+        #expect(
+            BatchRenameSheetText.accessibilityText(oldName: "notes.txt", item: .noDateTaken)
+                == "notes.txt, becomes No change, not renamed Skipped: no date taken")
+        #expect(
+            BatchRenameSheetText.summary(
+                plan: plan([renamed("File 2026-05-14.jpg"), .noDateTaken, .noDateTaken]), checking: false,
+                checkError: nil
+            ).text == "1 will be renamed \u{00B7} 2 skipped")
+        #expect(
+            BatchRenameSheetText.summary(plan: plan([.noDateTaken]), checking: false, checkError: nil).text
+                == "Nothing to rename yet")
     }
 
     @Test func thePresetsPullDownListsPresetsThenItsCommands() {
