@@ -115,7 +115,7 @@ class IconViewController: ItemGridPane {
             let index = indexPath.item
             guard entries.indices.contains(index), let item = collection.item(at: indexPath) else { continue }
             // One that took its requests back and is shown all the same asks again.
-            if (item as? GridItemView)?.stoppedAsking == true { configure(item, entry: entries[index], index: index) }
+            if (item as? GridItemView)?.stoppedAsking == true { remake(item, at: index) }
             (item as? ThumbnailItem)?.previewWanted(now: onScreen?.contains(index) ?? true)
         }
     }
@@ -395,6 +395,11 @@ class IconViewController: ItemGridPane {
         if !staleAhead.isEmpty, asksForThePageAhead { askForThePageAhead() }
         for handle in staleAhead { handle.cancel() }
         return resolvedCold
+    }
+
+    /// Every item is drawn again next, those of the files that changed asking for their previews anew.
+    override func filesWillBeDrawnChanged(paths: Set<DiskPath>) {
+        thumbnailStore.markChanged(paths)
     }
 
     /// The previews of the files are checked again: at once for the items on screen, which keep their picture until a

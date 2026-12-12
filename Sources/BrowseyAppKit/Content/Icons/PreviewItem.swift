@@ -615,19 +615,19 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         thumbnailRequest = store.load(
             path: entry.path, kind: entry.iconEntry.kind, size: size, shownIn: space, listing: listing,
             ahead: !pane.wantsPreviewNow(of: key, at: index)
-        ) { [weak self] picture in
+        ) { [weak self] picture, final in
             guard let self, self.key == key else { return }
             if let picture {
-                // Checked against its file for this reading, its shape is the file's; one given at once otherwise is
-                // the one kept from before, shown while the file is checked, of the file as it was.
-                self.showPicture(
-                    picture, of: key, fadesIn: !atOnce.value, checked: store.isChecked(key, for: listing))
+                // The last answer, checked against the file, has the file's shape; one before it is the picture kept
+                // from before, shown while the file is checked, of the file as it was.
+                self.showPicture(picture, of: key, fadesIn: !atOnce.value, checked: final)
             } else if atOnce.value, unknown {
                 // Still to come: what this item drew of the same file stays; otherwise the place shows its color.
                 guard !keepsPicture, !keepsIcon else { return }
                 self.waitForPicture(of: key, color: color, showsIconAfter: iconWait)
             } else {
-                self.showIcon(noPreview: true)
+                // None: the last answer says the file has none; an earlier one only that none was kept.
+                self.showIcon(noPreview: final)
             }
         }
         atOnce.value = false
@@ -650,7 +650,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         if sameFile, !isConfiguring, picture.image === shown.image {
             waitingSince = nil
             picture.setFills(look?.fills ?? true)
-            if checked, let pane { pane.pictureShapeKnown(of: path, size: shown.image.size) }
+            if checked, let pane { pane.pictureShapeKnown(of: path, size: shown.image.size, at: itemIndex) }
             return
         }
         let late = waitingSince.map { ProcessInfo.processInfo.systemUptime - $0 >= Self.fadeAfter } ?? false
@@ -666,7 +666,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         placeholder.layer?.backgroundColor = shown.averageColor.map { Self.color($0).cgColor } ?? nil
         // Opaque pictures sit on their color; a page or a cut-out has none behind it.
         placeholder.isHidden = !shown.isOpaque
-        if checked, let pane { pane.pictureShapeKnown(of: path, size: shown.image.size) }
+        if checked, let pane { pane.pictureShapeKnown(of: path, size: shown.image.size, at: itemIndex) }
         if !isConfiguring { layoutParts() }
     }
 
@@ -675,7 +675,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private func showIcon(noPreview: Bool = false) {
         iconWait?.cancel()
         iconWait = nil
-        if noPreview, let pane, let key { pane.pictureShapeUnknown(of: key) }
+        if noPreview, let pane, let key { pane.pictureShapeUnknown(of: key, at: itemIndex) }
         picturePath = nil
         iconPath = key
         pictureIsOpaque = false

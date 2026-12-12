@@ -153,6 +153,9 @@ final class PreviewsViewController: IconViewController {
     private weak var learnedListing: NSObject?
     /// The movies among the entries, which Rows lays out 16:9 while their shape isn't known (`PreviewPlaces.wide`).
     private var movies = IndexSet()
+    /// The entries whose shape in `aspects` was read from their file's header (a picture's, a PDF's), which stands
+    /// whatever their previews show: kept here, as the facts read may be let go of meanwhile.
+    private var headerShaped = IndexSet()
     /// Whether files of each extension are movies, found once for each.
     private var movieExtensions: [String: Bool] = [:]
     /// The items whose shapes are in `aspects` and not yet in the places: those away from the screen wait.
@@ -261,6 +264,7 @@ final class PreviewsViewController: IconViewController {
         // No preview kept, none to look a movie's shape up in.
         let looksUpShapes = store.keepsPictures
         var wide = IndexSet()
+        var header = IndexSet()
         var wanted: [(index: Int, wanted: PreviewFactsReading.Wanted)] = []
         var waits = IndexSet()
         let takenBefore = turnsTaken
@@ -302,6 +306,7 @@ final class PreviewsViewController: IconViewController {
                         wanted.append((index, read))
                         waits.insert(index)
                     }
+                    if aspect != nil { header.insert(index) }
                 }
             }
             if aspect == nil, !learnedShapes.isEmpty, let shape = learnedShapes[key] { aspect = shape }
@@ -316,6 +321,7 @@ final class PreviewsViewController: IconViewController {
         }
         aspects = shapes
         movies = wide
+        headerShaped = header
         var formats: [String: Int] = [:]
         for facts in found where facts.pictures > 0 {
             if let format = facts.format { formats[format, default: 0] += facts.pictures }
@@ -542,19 +548,20 @@ final class PreviewsViewController: IconViewController {
     /// with the other shapes that came meanwhile. A shape a file has no header for (a movie, a document) is its
     /// preview's, the latest: one of another shape, of the file changed, takes its place. A shape read from a picture's
     /// or a PDF's header stands, whatever its preview's.
-    func pictureShapeKnown(of key: DiskPath, size: NSSize) {
+    /// `index`: where the item that showed it last stood, looked at first.
+    func pictureShapeKnown(of key: DiskPath, size: NSSize, at index: Int? = nil) {
         takeEntriesIfNeeded()
-        guard size.width > 0, size.height > 0, let index = indexByPath[key], aspects.indices.contains(index) else {
+        guard size.width > 0, size.height > 0, let index = self.index(of: key, near: index) else { return }
+        let aspect = Double(size.width / size.height)
+        // A header's shape stands, and one read but not taken in yet comes with its facts (`factsRead`).
+        guard !headerShaped.contains(index), aspects[index] != nil || headerShape(of: index, key: key) == nil else {
             return
         }
-        let aspect = Double(size.width / size.height)
-        let fromHeader = headerShape(of: index, key: key) != nil
-        if let known = aspects[index] {
-            // A header's shape, or the same shape: nothing moves. One from a preview is kept for the reading.
-            guard abs(known - aspect) > 0.01, !fromHeader else {
-                if !fromHeader { learnedShapes[key] = known }
-                return
-            }
+        if let known = aspects[index], abs(known - aspect) <= 0.01 {
+            // The same shape: nothing moves. Kept for the reading, its file as it was.
+            learnedShapes[key] = known
+            freshKeys.remove(key)
+            return
         }
         learnedShapes[key] = aspect
         aspects[index] = aspect
@@ -569,13 +576,20 @@ final class PreviewsViewController: IconViewController {
 
     /// The file has no preview (now): a shape learned from one it had goes, and its place is laid out without it, a
     /// square, or 16:9 for a movie.
-    func pictureShapeUnknown(of key: DiskPath) {
+    func pictureShapeUnknown(of key: DiskPath, at index: Int? = nil) {
         if !learnedShapes.isEmpty { learnedShapes[key] = nil }
-        guard let index = indexByPath[key], aspects.indices.contains(index), aspects[index] != nil,
-            headerShape(of: index, key: key) == nil
+        guard let index = self.index(of: key, near: index), aspects[index] != nil, !headerShaped.contains(index)
         else { return }
         aspects[index] = nil
         shapesKnown(IndexSet(integer: index))
+    }
+
+    /// The entry of `key`, looked for at `index` first, where its item stood: a whole lookup of the list only where
+    /// it has moved since.
+    private func index(of key: DiskPath, near index: Int?) -> Int? {
+        if let index, keys.indices.contains(index), keys[index] == key, aspects.indices.contains(index) { return index }
+        guard let found = indexByPath[key], aspects.indices.contains(found) else { return nil }
+        return found
     }
 
     /// The shape read from the file's header, which stands whatever its preview's: a picture's or a PDF's, read
@@ -632,11 +646,14 @@ final class PreviewsViewController: IconViewController {
             }
             guard let index = foundIndex, aspects.indices.contains(index) else { continue }
             guard let aspect = (cache.facts(of: key, factsStamp(entries[index], key: key)) ?? nil)?.aspect else {
+                // No shape in its header (now): a preview's may be its.
+                headerShaped.remove(index)
                 known.insert(index)
                 continue
             }
             // The header's shape stands from now on, whatever a preview showed.
             learnedShapes[key] = nil
+            headerShaped.insert(index)
             if let had = aspects[index], abs(had - aspect) < 0.01 {
                 known.insert(index)
                 continue
@@ -1414,6 +1431,11 @@ final class PreviewsViewController: IconViewController {
     }
 
     /// The next pages' previews are checked again too.
+    override func filesWillBeDrawnChanged(paths: Set<DiskPath>) {
+        forgetLearnedShapes(of: paths)
+        super.filesWillBeDrawnChanged(paths: paths)
+    }
+
     override func filesChanged(paths: Set<DiskPath>?) {
         forgetLearnedShapes(of: paths)
         super.filesChanged(paths: paths)
@@ -1513,6 +1535,7 @@ final class PreviewsViewController: IconViewController {
         else { return false }
         let aspectsBefore = aspects
         let moviesBefore = movies
+        let headerBefore = headerShaped
         let learnedBefore = learnedShapes
         let formatsBefore = formatCounts
         let showedFormats = showsFormats
@@ -1522,6 +1545,7 @@ final class PreviewsViewController: IconViewController {
         shapes.reserveCapacity(after.count)
         var wanted: [PreviewFactsReading.Wanted] = []
         var wide = IndexSet()
+        var header = IndexSet()
         for gone in change.removed {
             let entry = entries[gone]
             // A file put in under its name is another file: nothing learned of this one is its.
@@ -1567,6 +1591,9 @@ final class PreviewsViewController: IconViewController {
                         wanted.append(read)
                     }
                 }
+                if aspect != nil, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil, !entry.isDirectoryLike {
+                    header.insert(index)
+                }
                 if isPicture(entry), let format = PreviewCaptionText.format(ofExtension: entry.fileExtension) {
                     formatCounts[format, default: 0] += 1
                 }
@@ -1580,11 +1607,13 @@ final class PreviewsViewController: IconViewController {
             shapes.append(aspects[old])
             if waiting.contains(old) { waitsAfter.insert(index) }
             if movies.contains(old) { wide.insert(index) }
+            if headerShaped.contains(old) { header.insert(index) }
             old += 1
         }
         let waitingBefore = waiting
         aspects = shapes
         movies = wide
+        headerShaped = header
         waiting = waitsAfter.subtracting(unplacedShapesInNewPlaces(change, count: after.count))
         entriesVersion += 1
         placesCache = nil
@@ -1593,6 +1622,7 @@ final class PreviewsViewController: IconViewController {
         guard super.apply(change) else {
             aspects = aspectsBefore
             movies = moviesBefore
+            headerShaped = headerBefore
             learnedShapes = learnedBefore
             waiting = waitingBefore
             formatCounts = formatsBefore

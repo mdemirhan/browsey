@@ -517,6 +517,8 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// Only the Icons and the Previews views draw previews.
     func filesChanged(paths: Set<DiskPath>?) {}
 
+    func filesWillBeDrawnChanged(paths: Set<DiskPath>) {}
+
     /// Only the Icons view leaves kinds of file without previews.
     func previewKindsChanged() {}
 
@@ -717,16 +719,35 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     ) {
         guard collectionView.indexPath(for: item) == nil else {
             // Told while it still has a place, as AppKit may tell it before or after giving it one: looked at again once
-            // the main loop turns, when it has its place or none.
-            DispatchQueue.main.async { [weak self, weak item] in
-                MainActor.assumeIsolated {
-                    guard let self, let item, self.collection.indexPath(for: item) == nil else { return }
-                    (item as? GridItemView)?.stopAsking()
-                }
+            // the main loop turns, when it has its place or none, with the others told so in the same turn.
+            leftWithAPlace.add(item)
+            guard !leftCheckWaits else { return }
+            leftCheckWaits = true
+            DispatchQueue.main.async { [weak self] in
+                MainActor.assumeIsolated { self?.checkThoseLeftWithAPlace() }
             }
             return
         }
         (item as? GridItemView)?.stopAsking()
+    }
+
+    /// The items told to have left while they still had a place, weakly, to look at once the main loop turns.
+    private let leftWithAPlace = NSHashTable<NSCollectionViewItem>(options: [.weakMemory, .objectPointerPersonality])
+    private var leftCheckWaits = false
+
+    private func checkThoseLeftWithAPlace() {
+        leftCheckWaits = false
+        let items = leftWithAPlace.allObjects
+        leftWithAPlace.removeAllObjects()
+        for item in items where collection.indexPath(for: item) == nil { (item as? GridItemView)?.stopAsking() }
+    }
+
+    /// Makes `item` again for the entry at `index`: one that took its requests back and is shown all the same asks
+    /// again, made in this round.
+    func remake(_ item: NSCollectionViewItem, at index: Int) {
+        guard entries.indices.contains(index) else { return }
+        configure(item, entry: entries[index], index: index)
+        itemRounds.setObject(NSNumber(value: itemRound), forKey: item)
     }
 
     /// An item shown again without being made again asks again for what it took back.
@@ -734,9 +755,8 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         _ collectionView: NSCollectionView, willDisplay item: NSCollectionViewItem,
         forRepresentedObjectAt indexPath: IndexPath
     ) {
-        guard (item as? GridItemView)?.stoppedAsking == true, entries.indices.contains(indexPath.item) else { return }
-        configure(item, entry: entries[indexPath.item], index: indexPath.item)
-        itemRounds.setObject(NSNumber(value: itemRound), forKey: item)
+        guard (item as? GridItemView)?.stoppedAsking == true else { return }
+        remake(item, at: indexPath.item)
     }
 
     /// The item under a point of the collection, on a part of it that takes clicks.

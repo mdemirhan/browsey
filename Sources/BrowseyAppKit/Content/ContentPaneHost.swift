@@ -262,6 +262,9 @@ protocol FolderPane: NSViewController {
     /// The files at these paths (nil: any in the folder) may have changed on disk though their entries did not, as
     /// an edit changes nothing an entry shows: the previews drawn of them are checked against the files again.
     func filesChanged(paths: Set<DiskPath>?)
+    /// The files at these paths changed, and every item is about to be drawn again: what is kept of them (their
+    /// previews, the shapes learned from those) is let go of first, so the items drawn don't take it for theirs.
+    func filesWillBeDrawnChanged(paths: Set<DiskPath>)
     /// The selection model changed.
     func syncSelection()
     /// The look changed: the theme, the accent, which pane or window has the focus.
@@ -306,6 +309,7 @@ extension FolderPane {
     func adoptEntries() {}
     func apply(_ change: ListChange) -> Bool { false }
     func filesChanged(paths: Set<DiskPath>?) {}
+    func filesWillBeDrawnChanged(paths: Set<DiskPath>) {}
     func syncSelection() {}
     func refreshLook() {}
     func columnsChanged() {}

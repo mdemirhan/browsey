@@ -221,7 +221,11 @@ extension MainWindowController {
     /// costs the same in a folder of thousands as in one of ten.
     func viewerStrip(of pane: BrowserPane) -> ViewerStrip {
         let list = pane.content.entries
-        if let kept = pane.viewer?.strip, kept.isOf(list) { return kept }
+        // Kept for the same list of the same reading: another reading of the folder is worked out anew, so the strip
+        // knows of it, even with the same items.
+        if let kept = pane.viewer?.strip, kept.isOf(list), kept.reading == pane.content.readingGeneration {
+            return kept
+        }
         let content = pane.content
         // The tags as the pane knows them now, read again after a tag key or Tags… changed them.
         let made = ViewerStrip(list, reading: content.readingGeneration) { [weak content] entry in

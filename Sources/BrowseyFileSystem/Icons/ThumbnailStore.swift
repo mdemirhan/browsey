@@ -111,7 +111,8 @@ public final class ThumbnailStore {
     /// One request waiting for a load.
     @MainActor
     private final class Waiter {
-        let completion: @MainActor (ThumbnailPicture?) -> Void
+        /// Told the picture, and whether it is the request's last answer.
+        let completion: @MainActor (ThumbnailPicture?, Bool) -> Void
         var cancelled = false
         /// Whether its request is wanted only ahead of need: the load it waits for is wanted now while any of its
         /// waiters is.
@@ -122,7 +123,7 @@ public final class ThumbnailStore {
         /// That check, once asked for.
         var followUp: LoadHandle?
 
-        init(ahead: Bool, _ completion: @escaping @MainActor (ThumbnailPicture?) -> Void) {
+        init(ahead: Bool, _ completion: @escaping @MainActor (ThumbnailPicture?, Bool) -> Void) {
             self.isAhead = ahead
             self.completion = completion
         }
@@ -326,23 +327,8 @@ public final class ThumbnailStore {
         return cached.picture
     }
 
-    /// Whether the store keeps any preview, to look one up by.
-    public var keepsPictures: Bool { cache.count > 0 || !keptFolders.isEmpty }
-
-    /// Whether the preview kept of the file at `key` was checked against the file for `listing`. An answer `load` gives
-    /// at once otherwise is the one kept from before, shown until the check gives the one to keep: of the file as it
-    /// was, maybe another shape.
-    public func isChecked(_ key: DiskPath, for listing: AnyObject) -> Bool {
-        peekAny(key)?.checkedFor === listing
-    }
-
-    /// Whether the preview kept of the file at `key` is the one a request at `size` for a screen of `screen` and for
-    /// `listing` ends with: checked for it, and made at that size or larger. An answer given at once otherwise is one
-    /// to show meanwhile, which another answer follows.
-    public func isFinal(_ key: DiskPath, size: Int, shownIn screen: ScreenColorSpace?, for listing: AnyObject) -> Bool {
-        guard let cached = peekAny(key) else { return false }
-        return cached.checkedFor === listing && cached.covers(size, in: screen)
-    }
+    /// Whether the store keeps any picture, to look one up by (an answer that a file has none is no picture).
+    public var keepsPictures: Bool { cache.costingCount > 0 || !keptFolders.isEmpty }
 
     /// Lets go of every preview kept (no pane shows them any more); loads under way still answer, and the pictures on
     /// screen stay where they are drawn.
@@ -428,7 +414,23 @@ public final class ThumbnailStore {
     ) -> LoadHandle {
         load(
             path: path, kind: kind, size: size, space: screen, listing: listing, ahead: ahead,
-            standInAtLeast: standInAtLeast, completion: completion)
+            standInAtLeast: standInAtLeast, completion: { picture, _ in completion(picture) })
+    }
+
+    /// As `load`, telling with each answer whether it is the request's last (`final`): the preview checked against
+    /// the file for `listing` at the size asked, or none, or the end of a load another request ended. One given at once
+    /// otherwise is one to show meanwhile (the picture kept from before the file was checked, a smaller one), and
+    /// another answer follows; a load another listing began answers first with its picture, then the check for this one.
+    @discardableResult
+    public func load(
+        path: String, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize,
+        shownIn screen: ScreenColorSpace? = nil,
+        listing: AnyObject, standInAtLeast: Int = 0, ahead: Bool = false,
+        answer: @escaping @MainActor (_ picture: ThumbnailPicture?, _ final: Bool) -> Void
+    ) -> LoadHandle {
+        load(
+            path: path, kind: kind, size: size, space: screen, listing: listing, ahead: ahead,
+            standInAtLeast: standInAtLeast, completion: answer)
     }
 
     /// Asks for the file's preview ahead of need, as `load` would, so that it is cached once it is wanted: it waits
@@ -437,7 +439,7 @@ public final class ThumbnailStore {
     public func prefetch(
         path: String, kind: IconEntryKind, size: Int, shownIn screen: ScreenColorSpace? = nil, listing: AnyObject
     ) -> LoadHandle {
-        load(path: path, kind: kind, size: size, space: screen, listing: listing, ahead: true) { _ in }
+        load(path: path, kind: kind, size: size, space: screen, listing: listing, ahead: true) { _, _ in }
     }
 
     /// Whether a preview of the file, or the answer that it has none, is kept: one not kept yet is being loaded or
@@ -454,24 +456,24 @@ public final class ThumbnailStore {
 
     private func load(
         path: String, kind: IconEntryKind, size: Int, space: ScreenColorSpace?, listing: AnyObject, ahead: Bool,
-        standInAtLeast: Int = 0, completion: @escaping @MainActor (ThumbnailPicture?) -> Void
+        standInAtLeast: Int = 0, completion: @escaping @MainActor (ThumbnailPicture?, Bool) -> Void
     ) -> LoadHandle {
         guard mayHaveThumbnail(kind) else {
-            completion(nil)
+            completion(nil, true)
             return LoadHandle()
         }
         let followsAlias = kind == .alias
         // The file's key, made once for the request: what is kept and what is under way are both looked up by it.
         let key = DiskPath(path)
         let cached = cache.read(key) ?? takeKept(key)
+        // Kept, checked for this listing and large enough: the answer, and the last.
+        let answered = cached.map { $0.checkedFor === listing && $0.covers(size, in: space) } ?? false
         if let cached, !cached.covers(size, in: space), cached.size < standInAtLeast {
             // Too small a stand-in for where it shows: the picture asked for comes alone.
         } else {
-            completion(cached?.picture)
+            completion(cached?.picture, answered)
         }
-        if let cached, cached.checkedFor === listing, cached.covers(size, in: space) {
-            return LoadHandle()
-        }
+        if answered { return LoadHandle() }
         // A preview too small, or made for a screen of another space, is made again even when the file is as it was,
         // and so is one there was none of at a larger size.
         let knownVersion = cached.flatMap { $0.covers(size, in: space) ? $0.version : nil }
@@ -551,7 +553,8 @@ public final class ThumbnailStore {
                 self.keep(thumbnail, for: key)
             }
             for waiter in load.waiters where !waiter.cancelled {
-                waiter.completion(thumbnail.picture)
+                // A request of a later listing is checked for it now: this answer is only its first.
+                waiter.completion(thumbnail.picture, waiter.recheck == nil)
                 // One of a later listing: the file is checked for it now, which costs a look at the file unless it
                 // changed.
                 if let recheck = waiter.recheck, !waiter.cancelled {

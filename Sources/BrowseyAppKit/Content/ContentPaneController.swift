@@ -1155,6 +1155,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // The same folder starting at its top (another order with nothing selected) stays where it was scrolled
             // sideways in the List: the column whose header was clicked stays in view.
             let keptLeft = sameFolder && startsAtTop && pane is ListViewController ? pane?.scrollPosition.left : nil
+            // The files the read says changed: what was kept of them is let go of before they are drawn again (an edit
+            // that moved a file in the order comes this way).
+            if sameFolder, let changedSet, !changedSet.isEmpty { pane?.filesWillBeDrawnChanged(paths: changedSet) }
             reloadPane(scrollToTop: startsAtTop)
             // The Viewer's strip keeps the previews of the same folder's items as it is drawn again (a list drawn whole
             // asks for each anew): with nothing said of what changed, they are checked against their files.

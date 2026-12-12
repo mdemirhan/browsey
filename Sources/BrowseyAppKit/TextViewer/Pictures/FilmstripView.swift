@@ -596,6 +596,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
 
     /// Items given anew of the folder shown already, whose previews stay (`show(_:sameFolder:)`).
     private var keepsListing = false
+    /// The files shown since the folder was last read, whose previews kept are of the files as they are now.
+    private var shownThisReading = Set<String>()
 
     /// Shows `next`: of the folder shown already (`sameFolder`), keeping the previews of the items still listed;
     /// otherwise as a new list, each preview asked for anew and checked against its file. `filteredOnly`: the same
@@ -603,11 +605,22 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     func show(_ next: [FilmstripItem], sameFolder: Bool, filteredOnly: Bool = false) {
         // An item that came, of a name not listed before or listed as another kind, may be another file than one
         // that had that name (one moved to the Trash and another put in its place): its preview kept is checked
-        // against it, as for a folder read anew. A filter changed alone brings back the files it hid, as they were.
-        if sameFolder, !filteredOnly {
-            let before = Dictionary(items.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
-            let came = Set(next.lazy.filter { before[$0.path] != $0.icon }.map { DiskPath($0.path) })
+        // against it, as for a folder read anew. A filter changed alone brings back the files it hid as they were,
+        // but for those not shown since the folder was last read, which may have changed before that, unseen.
+        if sameFolder {
+            let came: Set<DiskPath>
+            if filteredOnly {
+                came = Set(next.lazy.filter { !self.shownThisReading.contains($0.path) }.map { DiskPath($0.path) })
+            } else {
+                let before = Dictionary(items.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
+                came = Set(next.lazy.filter { before[$0.path] != $0.icon }.map { DiskPath($0.path) })
+            }
             if !came.isEmpty { store.markChanged(came) }
+        }
+        if filteredOnly {
+            shownThisReading.formUnion(next.lazy.map(\.path))
+        } else {
+            shownThisReading = Set(next.lazy.map(\.path))
         }
         keepsListing = sameFolder
         items = next
@@ -754,34 +767,13 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             || standIns.contains(items[index].path)) && loads[items[index].path] == nil
         {
             let item = items[index]
-            let key = DiskPath(item.path)
-            let atOnce = AnswerFlag()
             loads[item.path] = store.load(
                 path: item.path, kind: item.kind, size: size, shownIn: space, listing: listing
             ) {
-                [weak self] picture in
+                [weak self] picture, final in
                 guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
-                // The answer it ends with: one given at once otherwise (the picture kept from before, a smaller one) is
-                // shown meanwhile, the place still marked, so a strip hidden before the end asks again as it shows.
-                let final = !atOnce.value || self.store.isFinal(key, size: size, shownIn: space, for: listing)
-                // A stand-in can be outdated too, its strip resized while its own was made: both let go of at the end.
-                let standIn = self.standIns.contains(item.path) || self.outdated.contains(item.path)
-                if final {
-                    self.standIns.remove(item.path)
-                    self.outdated.remove(item.path)
-                }
-                guard let picture else {
-                    // None of the strip's own: a stand-in drawn meanwhile goes, for the kind's icon.
-                    if standIn, final {
-                        self.previews[item.path] = nil
-                        self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
-                    }
-                    return
-                }
-                self.previews[item.path] = picture.image
-                self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
+                self.take(picture, final: final, for: item.path, at: index)
             }
-            atOnce.value = false
             // The Preview views' own preview of it, kept already, is drawn until the strip's comes, rather than its
             // kind's icon: coming from Preview Grid or Rows, the strip's first frame has the pictures. Only while the
             // strip's own is being made: a file the store makes none of keeps its icon.
@@ -854,22 +846,35 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             // shows, as it is if the strip is hidden before the answer.
             if previews[item.path] != nil { outdated.insert(item.path) }
             guard asks else { continue }
-            let key = DiskPath(item.path)
-            let atOnce = AnswerFlag()
             loads[item.path] = store.load(
                 path: item.path, kind: item.kind, size: size, shownIn: space, listing: listing
             ) {
-                [weak self] picture in
-                guard let self, let picture, self.items.indices.contains(index), self.items[index].path == item.path
-                else { return }
-                if !atOnce.value || self.store.isFinal(key, size: size, shownIn: space, for: listing) {
-                    self.outdated.remove(item.path)
-                }
-                self.previews[item.path] = picture.image
-                self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
+                [weak self] picture, final in
+                guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
+                self.take(picture, final: final, for: item.path, at: index)
             }
-            atOnce.value = false
         }
+    }
+
+    /// Takes an answer of the store for the place at `index`. The last answer (`final`) lets the place's marks go: its
+    /// own preview, or none, for which the kind's icon is drawn. One before it (the picture kept from before, a smaller
+    /// one, another reading's) is drawn meanwhile, the place still marked, so a strip hidden before the end asks again
+    /// as it shows.
+    private func take(_ picture: ThumbnailPicture?, final: Bool, for path: String, at index: Int) {
+        if final {
+            standIns.remove(path)
+            outdated.remove(path)
+        } else if picture != nil {
+            outdated.insert(path)
+        }
+        if let picture {
+            previews[path] = picture.image
+        } else if final, previews[path] != nil {
+            previews[path] = nil
+        } else {
+            return
+        }
+        setNeedsDisplay(rect(of: index).insetBy(dx: -4, dy: -4))
     }
 
     /// The places drawn last, to draw again only once others come on screen.
@@ -1211,9 +1216,3 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         }
     }
 #endif
-
-/// Whether the store's answer is the one it gave at once, while it was asked.
-@MainActor
-private final class AnswerFlag {
-    var value = true
-}

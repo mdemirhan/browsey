@@ -161,9 +161,10 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     probe.layout()
-                    return pane.collection.visibleItems().allSatisfy {
-                        ($0 as? GridItemView)?.stoppedAsking == false
-                    }
+                    return !pane.collection.visibleItems().isEmpty
+                        && pane.collection.visibleItems().allSatisfy {
+                            ($0 as? GridItemView)?.stoppedAsking == false
+                        }
                 })
             if view != .viewAsIcons {
                 #expect(
@@ -301,6 +302,29 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A tab come back whose folder changed while it was away takes a new reading, however the list is drawn: read
+        // again with one file put in, which only puts its item in (no list drawn whole), the pane is on the new
+        // reading, whose previews it checks as it draws them.
+        @Test func aTabComeBackTakesANewReadingThoughAFileIsOnlyPutIn() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let provider = GatedPreviewProvider(open: true)
+            let store = store(provider)
+            let all = names("x", 6)
+            let (tab, probe, pane) = try await open(harness, all, view: .viewAsPreviewRows, store: store)
+            #expect(await waitUntil { Set(provider.all.map(\.name)).isSuperset(of: all) })
+            let listing = pane.listing
+            tab.content.folderWasUnwatched()
+            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            try Data("x".utf8).write(to: folder.appendingPathComponent("x-99.dat"))
+            let redraws = tab.content.wholeRedraws
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { tab.content.entries.count == 7 })
+            #expect(tab.content.wholeRedraws == redraws)
+            probe.layout()
+            #expect(pane.listing !== listing)
+            await harness.close()
+        }
+
         // MARK: Shapes
 
         /// The shape Rows lays an item out at, width over height.
@@ -355,6 +379,8 @@ extension ExplorerWindowlessTests {
                 })
             let moves = previews.lateLayouts
             filter("x", tab, harness, probe)
+            // Its preview let go of meanwhile (memory short): the shape learned stays.
+            store.dropCached()
             filter("", tab, harness, probe)
             let index = try #require(movie())
             #expect(abs(laidOut(previews, index) - 9.0 / 16) < 0.05, "laid out at its shape at once")

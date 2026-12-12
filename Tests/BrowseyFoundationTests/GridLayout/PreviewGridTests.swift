@@ -1,6 +1,7 @@
 // The Previews view's places: Grid's squares and Rows' rows filled to the pane's width, captions under and over,
 // groups, the keys and drag-to-select
 import BrowseyTestSupport
+import Foundation
 import Testing
 
 @testable import BrowseyFoundation
@@ -345,11 +346,50 @@ struct PreviewGridTests {
         #expect(wide.picture(ofItem: 4) == wide.pictureRoom(ofItem: 4))
     }
 
+    // A late wide shape drawn inside its place goes with the next layout of that place, whatever shape it is given,
+    // the one it was laid out by included. A shape within a rounding of its place's moves nothing, narrower or wider.
+    @Test func aLateShapeGoesWithItsPlacesNextLayoutAndARoundingMovesNothing() throws {
+        var places = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1, count: 9))
+        let laidOut = places
+        #expect(places.settleLate(2, aspect: 2) == .drawn(2))
+        #expect(places.reshape([(index: 2, aspect: 1)]) != 0..<0)
+        #expect(places.picture(ofItem: 2) == places.pictureRoom(ofItem: 2))
+        #expect(places.place(ofItem: 2) == laidOut.place(ofItem: 2))
+        // Within 0.01 of its place's shape: nothing, at a large row height too.
+        var large = PreviewPlaces(
+            metrics: metrics(.rows), width: 3000, aspects: [16.0 / 9, 1, 1, 1, 1, 1].map { Optional($0) })
+        let before = large
+        #expect(large.settleLate(0, aspect: 16.0 / 9 - 0.006) == .none)
+        #expect(large.settleLate(0, aspect: 16.0 / 9 + 0.006) == .none)
+        #expect(large.place(ofItem: 1) == before.place(ofItem: 1))
+    }
+
+    // Make Bigger and Make Smaller go by the shapes Rows lays out, a movie whose shape isn't known at 16:9.
+    @Test func theSizeStepsTakeMoviesAsRowsLaysThemOut() {
+        let unknown: [Double?] = Array(repeating: nil, count: 400)
+        let wide = IndexSet(integersIn: 0..<400)
+        /// Every size Make Bigger goes through from the smallest.
+        func ladder(_ aspects: [Double?], wide: IndexSet = []) -> [Int] {
+            var sizes = [64]
+            while let last = sizes.last, last < 512 {
+                let next = PreviewPlaces.rowsSize(
+                    after: last, bigger: true, aspects: aspects, wide: wide, width: 1600, sizes: 64...512, step: 8)
+                guard next > last else { break }
+                sizes.append(next)
+            }
+            return sizes
+        }
+        let asMovies = ladder(unknown, wide: wide)
+        #expect(asMovies == ladder(Array(repeating: 16.0 / 9, count: 400)))
+        #expect(asMovies != ladder(unknown))
+        #expect(abs(PreviewPlaces.meanRowsAspect(unknown, wide: wide) - 16.0 / 9) < 1e-9)
+    }
+
     // MARK: Movies
 
     // Rows lays a movie whose shape isn't known out 16:9, as a movie of that shape: its place moves nothing once its
     // preview says 16:9. Known, its own shape is laid out; Grid's squares are as they are, and so is how the picture
-    // is drawn while its shape isn't known (filling its place). The size steps' mean takes it in too.
+    // is drawn while its shape isn't known (filling its place).
     @Test func aMovieWhoseShapeIsntKnownIsLaidOutWide() throws {
         let unknown: [Double?] = [1, nil, 1, nil, 0.75, 1.5]
         let wide = PreviewPlaces(metrics: metrics(.rows), width: 1200, aspects: unknown, wide: [1, 3])
