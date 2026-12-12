@@ -96,6 +96,24 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
 - **A tab dropped into a window that already has 25 goes back out** into a window of its own, with the tab-limit notice.
   The session save cuts at 25.
 
+## Changes made outside the app
+
+- **The folder each window shows in front is watched**, so what another app, Terminal or a download changes there shows without a refresh.
+  A tab at the back isn't watched: it reads its folder again when it comes back, compares it with what it showed, item by item, by date and size, and draws again and checks the previews of only what changed.
+- **A window that can't be seen stops watching after 1.5 s**: hidden with the app, minimized, or covered whole by other windows (`WindowWatchVisibility`).
+  The grace period lets a Space switch, Mission Control or a tab dragged between windows pass without stopping anything.
+  The Trash isn't paused, as its watch is one on each disk's Trash, which can't all say when they run again, nor is a window whose tab a floating Info panel describes while that panel can be seen.
+  - Paused, the folder's listing kept for a few seconds is let go of when no other window still watches it, or when a change was waiting to be told, so another window opening it meanwhile reads the disk.
+- **A window coming back reads its folders as a tab coming back does.**
+  Once each front pane's watch runs again, that folder's kept listing is let go of and the folder is read again and compared with what the pane shows, item by item: a file edited in place is found by its date and size, and only what changed is drawn again and has its preview checked.
+  The read waits for the watch to run, so nothing changed in between is missed, and it waits, as any change from outside does, while a dialog, a menu, a drag, a rename or a file operation holds the pane's changes.
+  - A navigation to another folder under way as the watch runs drops the read; if that navigation fails, the pane reads its folder once the navigations settle, keeping on screen the message saying why the other folder didn't open.
+    A read of the folder begun after the watch asked, by a change from outside or a navigation that shows the folder, takes the place of that read.
+  - A tab of the window that was at the back while it was paused reads its folder when it comes to the front, as any tab does.
+- **Any use of a paused window resumes it at once**, in case the system didn't say the window can be seen again: the window coming to the front, a click, a scroll, a key, a drag coming over it, and Refresh.
+  Each is a single look at whether the window is paused, and does nothing more unless it is; resuming then goes as the window coming back into view does.
+- **Refresh (⌘R) reads everything again**, in a window paused or not: the listings kept are thrown away, every row's details are read again and every preview is checked against its file.
+
 ## Saved views: tab views and window views
 
 - **A tab's settings and a window's tabs are saved by name as tab views and window views, beside folder views**.

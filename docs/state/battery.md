@@ -13,7 +13,8 @@ Measure before adding anything more elaborate.
 
 A release build with its own `--user-data-dir`, one window on a folder, 60 s per sample, CPU time from `ps` and power from `top`.
 The Mac was busy with other work, so small differences mean nothing.
-A hidden window does the same work as these visible ones, as the watcher doesn't look at visibility.
+A hidden window then did the same work as these visible ones, as the watcher didn't look at visibility.
+Since 2026-12-12 the watches of a window that can't be seen pause after 1.5 s (the folder watcher's row below).
 
 | Folder watcher latency | Subfolder activity | App CPU per minute | `top` power |
 |---|---|---|---|
@@ -30,7 +31,7 @@ Reading the details of 20,000 selected files took under 0.9 s once, in a debug b
 
 | Item | Decision | Why |
 |---|---|---|
-| Folder watcher | Latency is 0.25 s, nested paths are filtered in raw UTF-8 bytes without string allocation, and watches pause after 1.5 s when a window is hidden, minimized, or fully occluded (except unified Trash, or while a visible floating Info panel describes that window). | Raw byte filtering removes nested allocation overhead while active; pausing stops hidden-window reloads and idle wake-ups, and resuming reconciles once the new stream is live so in-place edits are never missed. |
+| Folder watcher | Latency is 0.25 s, nested paths are filtered in raw UTF-8 bytes without string allocation, and watches pause after 1.5 s when a window is hidden, minimized, or fully occluded (except the Trash, or while a visible floating Info panel describes that window). On return each front folder is read once its watch runs, compared item by item by date and size, and only what changed is drawn and its preview checked, as a tab coming back is (`docs/behavior/windows-and-panes.md`, "Changes made outside the app"). | Raw byte filtering removes nested allocation overhead while active; pausing stops hidden-window reloads and idle wake-ups; the read once the new stream runs finds in-place edits without checking every preview again: on a 20,000-picture folder in Previews, a return checked 55 to 90 previews again with the full refresh it had before, and none with this read (2026-12-12). |
 | Info panel re-reads | Left as is: with the panel open, every outside change re-reads its item. | One extra read per settled change, at most a few a second. With nothing selected it has to re-read anyway. |
 | Details during search | Left as is: details of selected files are read during search too, rather than after it ends. | The worst case is a second, once, and waiting would leave the selection's total unknown until the search ends. |
 | Date groups | Grouped by a date, the folder on screen is grouped again on the system's day-changed notification, which also comes after a wake or a clock change. No timer of the app's own; nothing at all while no pane groups by a date. | The groups move on only at midnight. |
