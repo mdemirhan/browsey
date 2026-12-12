@@ -419,13 +419,14 @@ struct DateFilterTests {
         #expect(future.keeps(item2020, matchers: []))
     }
 
-    @Test func legacyRatingThresholdsExpandOnceAndPreserveFutureTokens() throws {
+    @Test func legacyRatingThresholdsExpandOnceAndEveryOtherTokenIsKeptAsRead() throws {
         let legacyJSON =
             #"{"isShown":true,"names":[],"chosen":{"rating":["rating:3","rating:4","rating:0","rating:+3","rating:03","rating:exact-6","rating:rejected","rating:pick"]}}"#
         let decoded = try JSONDecoder().decode(PaneFilters.self, from: Data(legacyJSON.utf8))
         #expect(
             decoded.chosenIDs(.rating) == [
-                "rating:exact-5", "rating:exact-4", "rating:exact-3", "rating:rejected", "rating:pick",
+                "rating:exact-5", "rating:exact-4", "rating:exact-3", "rating:0", "rating:+3", "rating:03",
+                "rating:exact-6", "rating:rejected", "rating:pick",
             ])
         // Re-encoding and decoding again is idempotent, and sanitize matches Codable.
         let roundTrip = try JSONDecoder().decode(PaneFilters.self, from: try JSONEncoder().encode(decoded))

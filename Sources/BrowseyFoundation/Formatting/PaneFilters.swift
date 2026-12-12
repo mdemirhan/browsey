@@ -292,7 +292,8 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         }
         var dateField: DateFilterField = .modified
         var unknownDateField: String?
-        if let rawField = try container.decodeIfPresent(String.self, forKey: .dateField) {
+        // An empty field is the default, as `sanitize` reads it.
+        if let rawField = try container.decodeIfPresent(String.self, forKey: .dateField), !rawField.isEmpty {
             if let parsed = DateFilterField(rawValue: rawField) {
                 dateField = parsed
             } else {
@@ -352,32 +353,21 @@ public struct PaneFilters: Codable, Equatable, Sendable {
     ]
     private static let knownExactRatingIDs: Set<String> = Set(FilterValue.ratingChoices.map(\.id))
 
-    /// Expands the five literal 3.x threshold IDs (`rating:1`..`rating:5`, meaning "N or More") once into the union of
-    /// exact ratings (`rating:exact-5` down to `rating:exact-N`), keeps known exact/unrated/rejected IDs, drops
-    /// malformed known numeric/exact spellings (`rating:0`, `rating:+3`, `rating:03`, `rating:exact-6`), and preserves
-    /// unfamiliar future `rating:` tokens on round-trip.
+    /// Expands the five 3.x choices `rating:1` to `rating:5`, which meant "N stars or more", once into the exact ratings
+    /// they covered (`rating:exact-5` down to `rating:exact-N`); every other choice is kept as it was read, one this
+    /// build doesn't understand included (the app's own files never lose what they hold), matching nothing.
     public static func migrateRatingIDs(_ ids: [String]) -> [String] {
         var out: [String] = []
         func appendUnique(_ id: String) {
             if !out.contains(id) { out.append(id) }
         }
         for id in ids where id.hasPrefix(FilterGroup.rating.idPrefix) {
-            if knownExactRatingIDs.contains(id) {
-                appendUnique(id)
-            } else if let threshold = legacyRatingThresholds[id] {
+            if let threshold = legacyRatingThresholds[id] {
                 for stars in (threshold...5).reversed() {
                     appendUnique(FilterValue.rating(stars: stars).id)
                 }
             } else {
-                let body = id.dropFirst(FilterGroup.rating.idPrefix.count)
-                let isMalformedExact = body.hasPrefix("exact-")
-                let isMalformedNumeric =
-                    !body.isEmpty
-                    && body.utf8.allSatisfy { ($0 >= 48 && $0 <= 57) || $0 == 43 || $0 == 45 }
-                if !isMalformedExact && !isMalformedNumeric {
-                    // Unfamiliar future rating token: preserve verbatim on round-trip.
-                    appendUnique(id)
-                }
+                appendUnique(id)
             }
         }
         return out

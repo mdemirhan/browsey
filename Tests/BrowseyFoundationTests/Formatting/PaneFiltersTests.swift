@@ -327,7 +327,7 @@ extension PaneFiltersTests {
         filters.toggle(FilterValue.unrated.id, in: .rating)
         #expect(kept() == ["d.ARW"])
         // Saved and read back, the choice keeps; a value of another menu's under Rating doesn't; legacy thresholds
-        // expand once into exact ratings and malformed rating IDs such as rating:0 are dropped.
+        // expand once into exact ratings, and a value this build doesn't know, such as rating:0, is kept as read.
         let saved = PaneFilters.sanitize(
             .object([
                 "isShown": .bool(true),
@@ -337,7 +337,7 @@ extension PaneFiltersTests {
                     ])
                 ]),
             ]))
-        #expect(saved?.chosenIDs(.rating) == ["rating:none", "rating:exact-5", "rating:exact-4"])
+        #expect(saved?.chosenIDs(.rating) == ["rating:none", "rating:0", "rating:exact-5", "rating:exact-4"])
         #expect(
             PaneFilters(isShown: true, chosen: [.rating: [FilterValue.rating(stars: 3).id]]).summary
                 == "shown, 1 rating")
@@ -358,5 +358,15 @@ extension PaneFiltersTests {
         #expect(PaneFilters.fallbackTitle("rating:none") == "Unrated")
         #expect(PaneFilters.fallbackTitle("rating:rejected") == "Rejected")
         #expect(PaneFilters.fallbackTitle("kind:pdf") == "Pdf")
+    }
+
+    // An empty saved date field is Date Modified, read back either way, and nothing unfamiliar is kept for it.
+    @Test func anEmptySavedDateFieldIsDateModifiedEitherWayOfReading() throws {
+        let json = #"{"isShown":true,"names":[],"chosen":{},"dateField":""}"#
+        let decoded = try JSONDecoder().decode(PaneFilters.self, from: Data(json.utf8))
+        #expect(decoded.dateField == .modified && decoded.unknownDateField == nil)
+        let sanitized = try #require(
+            PaneFilters.sanitize(try JSONDecoder().decode(JSONNode.self, from: Data(json.utf8))))
+        #expect(sanitized.dateField == .modified && sanitized.unknownDateField == nil)
     }
 }
