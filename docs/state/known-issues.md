@@ -269,6 +269,12 @@ a listing shouldn't, as that would be one small read per file on a slow USB stic
   selecting an area of a PDF or of a movie's frame;
   QR codes and barcodes in Live Text, which VisionKit on macOS doesn't return.
 
+## The Previews view
+
+- A search run again lays a movie edited since out by its old shape until its new preview answers, as it doesn't let go of what was kept of the files it changed before it draws them (a folder's redraw does).
+- A movie replaced in place by a folder of its name keeps its 16:9 place until the folder is listed again.
+- A preview asked for at a smaller size while a larger one of the file is being made takes that one's answer: where Quick Look makes none at the larger size, none shows until the file is asked for again.
+
 ## Renaming items on several disks
 
 - A rename of several items (the Rename sheet) works on one disk at a time: items on more than one disk, which only search results across disks give, are refused with "Rename them one disk at a time."

@@ -255,6 +255,11 @@ Asked for by the owner on 2026-12-12, apart from the decision on sizes:
   - The Icons view keeps the names it has fitted (`IconLabelText`). A preview view's caption fits its name again each time it draws (`MarkedName.fitName`, from the caption's `draw`).
   - It helps at every size, not only the smallest. Measured before and after with `profile-filter-keys.sh` and `scripts/stalls.sh`.
 
+Built apart from the decision on sizes, 2026-12-13, after the owner tried Rows at 64 pt and found previews slow after a
+filter and movies changing shape: [preview-requests-and-shapes/](preview-requests-and-shapes/). Previews of the items a
+filter took out are no longer made, a filter checks no preview kept again, shapes learned from previews are kept for the
+reading of the folder, and a movie is laid out 16:9 until its shape is known.
+
 ### Phase 5: tests and tooling
 
 - **A regression test with each fix above**:

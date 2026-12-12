@@ -55,6 +55,14 @@ Open faults are in [known-issues.md](known-issues.md).
   The identical copies were merged;
   these differ and stay apart: the drag rules' volume root (it counts UTF-16 units), the disk-image name trim and the application path trim (different whitespace sets), and `Date.epochMilliseconds`, which rounds in BrowseyFoundation and rounds down in BrowseyFileSystem.
 
+- **The previews' requests, as left by the preview-requests work** ([the record](../records/preview-requests-and-shapes/README.md), "Left"):
+  the Viewer's opening and its filmstrip each check the same small icons once (sharing a listing would need a handoff between them);
+  the strip checks twice on a Refresh in the Viewer, the controller's own check covering a strip shown later;
+  a check begun again while a file keeps changing during slow reads adds to a chain of requests as long as the request lasts;
+  the strip may ask for its first places before it is centred on a step taken before its first layout, its layout asking for the right ones;
+  `columnsChanged` makes items before the view goes back where it was, which take their requests back as they leave.
+  Take one up when a change touches it.
+
 ## Appearance
 
 - **Increase Contrast for the app's own colors** (the owner, 2026-12-07: later, not declined).

@@ -1,8 +1,8 @@
-# Previews asked for once, and shapes kept, in the views that show previews (2026-12-12)
+# Previews asked for once, and shapes kept, in the views that show previews (2026-12-12, built 2026-12-13)
 
-A design for review before anything is built. The owner chose what to do (A to F below); how each is built is open.
-This is its third version: the first two were reviewed by Gemini 4 Neon High and GPT 6.3 Astra High, and "After the
-first reviews" and "After the second reviews" say what changed.
+What the owner saw in Preview Rows, what a trace found behind it, the design the owner chose (A to F) as it went through
+two rounds of design review, and, last, what was built, measured, reviewed and left ("As built"), which holds where it
+and the design differ.
 
 ## What the owner saw
 
@@ -268,3 +268,97 @@ and scrolling, and a folder of movies of mixed shapes by hand.
 - F: is removing the cache's other folders safe with two builds running at once, or with an older build that doesn't
   know the numbered folders?
 - Is any of it simpler than it could be, or more complex than it needs to be?
+
+## As built (2026-12-13)
+
+A to E were built, F waits for the owner's yes to the entry on caches in `docs/decisions.md`. Where this section and
+the design above differ, this section holds: the code reviews changed several of the designs.
+
+### What changed from the design
+
+- **The store says with each answer whether it is final** (`ThumbnailStore.load(…answer:)`): checked against the file
+  for the request's listing at the size asked, or the answer that there is none. Every pane that learns from an answer
+  goes by it: a shape is taught only by a final picture, a file is said to have no preview only by a final nil, and the
+  filmstrip keeps a place marked through every earlier answer. A load the file changed under as it was read, or that a
+  later read found another version of, is not final, and the file is checked again at once for each request that
+  asked, as a later listing's request already was.
+- **A: requests taken back.** `ItemGridPane` counts rounds of `reloadData`; after `reload` and `columnsChanged` every
+  item not made in the latest round takes back what it asked for (`stopAsking`), by a weak table of items keyed by
+  identity (the collection's items are all equal to one another under `isEqual`, which mixed up the first version's
+  table). An item AppKit says left while it still has a place is looked at once the loop turns; one shown again
+  without being made again, or found stopped among the items on screen, is made again (`remake`); items take back
+  their requests in their `deinit`.
+- **B: a reading of the folder.** `ContentPaneHost.readingGeneration` goes up with every redraw that isn't a filter's
+  alone and when a tab comes back; the grid's `listing` follows it wherever it is asked for, so no path that draws the
+  list can keep an old reading. A full redraw lets go first of what was kept of the files the read found or was told
+  changed (`filesWillBeDrawnChanged`).
+- **C: shapes.** Learned shapes are kept for the reading, given up with a file changed, put in or taken out, or found to
+  have no preview. The shapes read from headers are kept apart (`headerShaped`), as the facts read may be let go of;
+  a header loses its authority only with an edit in place. A movie with no shape takes one from the preview kept in
+  memory, unless that preview was marked changed.
+- **D: one pass.** `PreviewPlaces.settleLate` answers none, drawn or moved, comparing how the picture is drawn before and
+  after, the tolerance taken before rounding, the shape its place was laid out by kept apart from a wider one drawn
+  inside it; the late shapes of one turn are laid out in one pass, writing nothing for nothing.
+- **E: movies 16:9.** `PreviewPlaces` takes the list's movies (`wide`, by `FileCategory`), laid out 16:9 in Rows while
+  their shape isn't known, in the size steps too.
+- **The Viewer.** The filmstrip takes a new listing at each new reading of the folder, as the grid does, its previews
+  shown until their checks answer; a filter within a reading keeps its checks, even between lists that share no file.
+  Hidden, it asks for nothing and takes back what it asked; shown again, it lays itself out and asks. The opening's
+  requests for the strip are taken back if the Viewer doesn't come up, and not made while the strip is off. A tile of
+  several pictures passes a listing object of its own, so the store no longer keeps it alive.
+
+### Measured
+
+The traced run of "What a trace found" (cold, Rows at 64 pt, `xlsx` typed and cleared twice), on the first version of
+the build; the fixes since changed none of these paths' counts:
+
+| | Before | After |
+|---|---:|---:|
+| Previews of files the filter took out, made all the same | 121 | 2 |
+| Checks of previews kept, while typing | 68 | 0 |
+| The last spreadsheet's preview after the keys | 2.77 s | 1.74 s |
+| Each clear: checks of previews kept | 521 | 0 |
+| Each clear: shapes learned again | 119 | 0 |
+| Each clear: layout passes for late shapes | 119 | 0 |
+| Movies laid out square, then given their shape | 9 | 1 |
+
+The 1.74 s is Quick Look making the 29 spreadsheets' previews four at a time. The two previews made of files left out
+had begun before the keys; the movie left is one seen for the first time, at 16:9, which doesn't move.
+
+`scripts/stalls.sh` (2,500 and 10,000 files, Rows and Grid at 64 pt, Icons at 32 and 64 pt, Rows at 192, Grid at 160,
+three runs each), the build before ([stalls-before.json](stalls-before.json)) against the final one
+([stalls-after.json](stalls-after.json)): the main thread's busy times within the Mac's usual 10–20%, one measure in
+84 more than a fifth up and three more than a fifth down. In Rows at 64 pt a filter key's average went from 136 to 128 ms
+(2,500 files) and 151 to 127 ms (10,000), a filter cleared from 132 to 125 and 147 to 128 ms, going back in from 120 to
+106 and 127 to 110 ms. The biggest block of one filter key in Rows at 192 pt, 2,500 files, came out at 65 ms against
+44 in both runs after (63 and 65), the average key there unchanged (36 → 38 ms) and the same measure in 10,000 files
+within the noise (67 → 72): the largest of six keys, which moves most between runs.
+
+### Reviewed and tested
+
+- Six rounds of code review by Gemini 4 Neon High and GPT 6.3 Astra High, each finding checked against the code before
+  it was fixed: the first found the faults of the first version listed above, each later round fewer and narrower,
+  the fifth two in that round's own fixes, and the sixth nothing to fix before a release.
+- Tested by hand in the debug app by scripted steps and pictures compared pixel by pixel: filters typed and cleared,
+  scrolling, size changes, Back, Forward, out and in, Refresh, in Rows, Grid and Icons; movies of mixed shapes; movies
+  edited while shown (one turned portrait, one left without a preview); the Viewer's filmstrip turned off and on and
+  stepped through. The pictures at 150 ms and 2 s after each step were the same to the pixel. The hand tests found one
+  fault the tests had missed: the filmstrip turned back on asked for nothing until a step.
+
+### Left, with the reasons
+
+- **F, the caches' older formats removed,** waits for the owner's yes to the entry on caches in `docs/decisions.md`.
+- **The Viewer's opening and its filmstrip each check the same ~20 small icons once**: sharing a listing between them
+  would need a handoff between the opening and the strip more fragile than what it saves.
+- **A smaller request joining a larger load gets that load's answer of no preview**, older than this work and rare.
+- **A search run again doesn't let go of changed files before its redraw**: a movie edited since may be laid out by its
+  old shape until its new preview answers.
+- **The strip checks twice on a Refresh in the Viewer**: the controller's own check of every file also covers a strip
+  shown later (a viewer with edits not saved, a file to be selected).
+- **A check begun again while a file keeps changing during slow reads adds to a chain of requests** that lasts as long
+  as the request does.
+- **A movie replaced in place by a folder of its name** keeps its 16:9 place until the folder is listed again.
+- **The order of `columnsChanged`**: items it makes before the view goes back where it was take their requests back as
+  they leave.
+- **The strip may ask for its first places before it is centred** on a step taken before its first layout (`ring`),
+  older than this work: its layout asks for the right ones.
