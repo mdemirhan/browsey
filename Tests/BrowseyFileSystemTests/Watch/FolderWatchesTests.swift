@@ -65,6 +65,8 @@ private final class Harness {
     var modifiedTimes: [String: Double] = [:]
     // Reads of the modification time held back until the test lets them go.
     var heldReads: [CheckedContinuation<Void, Never>]?
+    // Reads of the modification time held back until the test answers each, in the order it likes (`answerRead`).
+    var unansweredReads: [CheckedContinuation<Double?, Never>]?
     var changes: [(windowID: Int, change: FolderChange)] = []
     var forgotten: [(path: String, changed: [String]?)] = []
     var watches: FolderWatches!
@@ -92,6 +94,9 @@ private final class Harness {
     }
 
     private func read(_ path: String) async -> Double? {
+        if unansweredReads != nil {
+            return await withCheckedContinuation { unansweredReads?.append($0) }
+        }
         if heldReads != nil {
             await withCheckedContinuation { heldReads?.append($0) }
         }
@@ -112,6 +117,14 @@ private final class Harness {
     }
 
     func holdReads() { heldReads = [] }
+
+    /// The reads begun from now on wait for `answerRead`.
+    func holdReadsForAnswers() { unansweredReads = [] }
+
+    /// The read begun `index`-th among those waiting (from 0) ends, giving `time`.
+    func answerRead(_ index: Int, with time: Double?) {
+        unansweredReads?[index].resume(returning: time)
+    }
 
     func releaseReads() {
         let held = heldReads ?? []
@@ -338,6 +351,64 @@ struct FolderWatchesTests {
         await drain()
         #expect(harness.changes.count == 1)
         #expect(harness.changes.last?.change == FolderChange(path: "/a", changedPaths: ["/a/new.txt"]))
+    }
+
+    // Two comparisons under way, the window brought to the front twice: the one begun first reads the folder earlier,
+    // and ending last it doesn't put its older time in place of the baseline the later one took.
+    @Test func aComparisonEndingLateDoesNotReplaceANewerBaseline() async {
+        let harness = Harness()
+        // The folder's time can't be read as the watch starts: there is no baseline yet.
+        harness.watches.watch(windowID: 1, path: "/a")
+        await drain()
+        harness.holdReadsForAnswers()
+        harness.watches.checkForMissedChanges(windowID: 1)
+        await drain()
+        harness.watches.checkForMissedChanges(windowID: 1)
+        await drain()
+        #expect(harness.unansweredReads?.count == 2)
+        // The later read ends first, then the earlier one, which read the folder before it changed.
+        harness.answerRead(1, with: 200)
+        await drain()
+        harness.answerRead(0, with: 100)
+        await drain()
+        harness.unansweredReads = nil
+
+        // The baseline is the later time: the folder, unchanged since, isn't read again.
+        harness.modifiedTimes["/a"] = 200
+        harness.watches.checkForMissedChanges(windowID: 1)
+        await drain()
+        #expect(harness.changes.isEmpty)
+    }
+
+    // A comparison that ends after another told of a change and took a new baseline tells of nothing: the change was
+    // told once.
+    @Test func aComparisonEndingAfterAChangeWasToldDoesNotTellAgain() async {
+        let harness = Harness()
+        harness.modifiedTimes["/a"] = 100
+        harness.watches.watch(windowID: 1, path: "/a")
+        await drain()
+        harness.holdReadsForAnswers()
+        harness.watches.checkForMissedChanges(windowID: 1)
+        await drain()
+        harness.watches.checkForMissedChanges(windowID: 1)
+        await drain()
+        #expect(harness.unansweredReads?.count == 2)
+        harness.answerRead(1, with: 200)
+        await drain()
+        #expect(harness.changes.count == 1)
+        // The earlier read, of a time between the two, ends after the change was told of.
+        harness.answerRead(0, with: 150)
+        await drain()
+        #expect(harness.changes.count == 1)
+        // The time read once the change was told of is the baseline.
+        #expect(harness.unansweredReads?.count == 3)
+        harness.answerRead(2, with: 200)
+        await drain()
+        harness.unansweredReads = nil
+        harness.modifiedTimes["/a"] = 200
+        harness.watches.checkForMissedChanges(windowID: 1)
+        await drain()
+        #expect(harness.changes.count == 1)
     }
 
     @Test func aWatchThatCantStartStillComparesTheListingsTime() async {

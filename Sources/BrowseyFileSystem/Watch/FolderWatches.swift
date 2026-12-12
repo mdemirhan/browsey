@@ -98,6 +98,9 @@ public final class FolderWatches {
         // The modification time being read after the window was told of a change.
         var modifiedTimeRead: Task<Void, Never>?
         var readCount = 0
+        // The comparisons of the folder's time begun (`compareModifiedTime`): of two under way, only the one begun last
+        // may answer, as its `stat` is the later.
+        var comparisonCount = 0
         // The folder's time when the listing on screen was read, until it is compared with the time once the watch
         // runs.
         var listedModifiedTime: Double?
@@ -394,10 +397,18 @@ public final class FolderWatches {
         // The time read after the latest change was told of is the one compared to: compared to the one
         // before, that change would be told of twice.
         await watch.modifiedTimeRead?.value
+        watch.comparisonCount += 1
+        let comparison = watch.comparisonCount
+        let generation = watch.streamGeneration
+        let readCount = watch.readCount
         let known = watch.modifiedTime
         let modifiedTime = await dependencies.readModifiedTime(watch.path.string)
         // A change already on its way is told of anyway.
         guard watches[windowID] === watch, !watch.hasTimer else { return }
+        // Late: the stream started again, the time was read again after a change was told of, or a comparison begun
+        // since read the folder later. What it read is older than the baseline now, which it must not replace.
+        guard watch.streamGeneration == generation, watch.readCount == readCount, watch.comparisonCount == comparison
+        else { return }
         // Not read yet when the watch started (or unreadable then): nothing to compare to.
         guard let known else {
             watch.modifiedTime = modifiedTime
