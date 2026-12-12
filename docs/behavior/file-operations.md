@@ -49,13 +49,17 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
     When nothing is at the copy's place, a sentence adds that an item it was replacing may be in the Trash: the journal doesn't say whether it was a Replace.
     A copy not yet whole goes quietly, as any copy cut short.
     The Trash, not removal: a disk that says it wrote out what it didn't may have let originals go, and the copy may then hold the only one of some of them.
-  - **The Trash refuses it** (a disk without one, a locked copy), **or its original is gone from its source**: the copy is kept beside its place as "<name> copy", whole as the journal says or not, and the person is told where, and that it may not be complete.
+  - **The Trash refuses it** (a disk without one, a locked copy), **or its original can't be found at its source**: the copy is kept beside its place as "<name> copy", whole as the journal says or not, and the person is told where, and that it may not be complete.
+    A folder is made its owner's alone first, as its own access rules come only with its going in place; one whose permissions can't be changed stays hidden and written down, and the person is told.
   - **Something is at its place and its original is still at its source**: nothing is moved, and the person is told: "Keep what is in “src” until you’ve checked “F” in “dst”, which may not be complete."
     What is there may be the copy, whole or short, or the item it was to replace.
   - **Its source's disk isn't connected**: nothing is touched, and the entry waits for that disk.
-    A source whose folder is gone from a disk that is connected (the startup disk, or a disk under /Volumes that is mounted) counts as gone, and the copy is kept beside its place: it would otherwise wait, unseen, for good.
+    A source whose folder is gone from a disk that is connected (the startup disk, or a disk under /Volumes that is mounted) counts as not found, and the copy is kept beside its place: it would otherwise wait, unseen, for good.
   - **The Trash refuses it as the disk has none**: no sentence about a replaced item in the Trash, as on such a disk it went for good, as the person agreed.
-  A move whose copy can't take its name after the item it replaces went to the Trash keeps its original, clears its copy away, and says so; it isn't left for the next start to put in place.
+  - **The folder its copy was in is gone from its disk** (moved or renamed meanwhile): the person is told where to look for the hidden copy, as for a moved item.
+  This is done at start, before any window can write, as a moved item is put in place: put off to the retry a minute later, the person could take the original away, recreate it, or move the folder meanwhile.
+  A copy whose disk was away at start is seen to by the retry once it is back, and what fails there is told too.
+  A move whose copy can't take its name after the item it replaces went to the Trash (or was deleted, where there is no Trash and the person agreed) keeps its original, clears its copy away, and says so; it isn't left for the next start to put in place.
   The gaps that remain are in [known-issues.md](../state/known-issues.md).
 - **A journal entry this build can't read is kept, and never acted on**, as a newer version's settings survive a save by an older one ([code.md](../process/code.md)).
   An entry of a kind a newer version added, or of a shape it changed, is written back as it was read, after the others, at every save, and recovery and its retries never see it.

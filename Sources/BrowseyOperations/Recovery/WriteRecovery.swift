@@ -241,7 +241,9 @@ private func recoverReplaces(
         case .failed(let error):
             logger.error(
                 "[browsey] couldn't recover an interrupted replace", "\(entry.stagingPath): \(error)")
-            if !retry {
+            // A move's copy is set aside at start: one whose disk came back since is first tried by a retry, and its
+            // failure is told there too (each message is told once).
+            if !retry || entry.movingCopy {
                 report.notices.append(
                     "\u{201C}\(name)\u{201D} is still under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D} in \u{201C}\(dirnameOf(entry.stagingPath))\u{201D}. \(error)"
                 )
@@ -342,7 +344,7 @@ private func movingCopyNotice(_ entry: ReplaceJournalEntry, _ outcome: ReplaceRe
         let kept = "What had been copied is in \(into) as \u{201C}\(basenameOf(path))\u{201D}, and may not be complete."
         return sourceThere
             ? "\(notMoved) \(kept)\(replaced(placeFree))"
-            : "\(cutShort), and isn\u{2019}t in \(source) any more. \(kept)\(replaced(placeFree))"
+            : "\(cutShort), and couldn\u{2019}t be found in \(source). \(kept)\(replaced(placeFree))"
     default:
         return nil
     }

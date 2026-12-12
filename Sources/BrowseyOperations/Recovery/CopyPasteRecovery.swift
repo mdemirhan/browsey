@@ -392,8 +392,9 @@ private func recoverEntry(
         if errorCode(error) == .errno(ENOENT),
             folderIsGoneForGood({ try fileSystem.lstat($0) }, entry.stagingPath, disk: entry.disk, options.diskId)
         {
-            // A copy went with its folder, and its original is where it was. A moved item was the only one.
-            return entry.moved ? .folderGone : .nothingLeft
+            // A copy went with its folder, and its original is where it was. A moved item was the only one, and a
+            // move's copy may be (its original may have gone since): the person is told where to look.
+            return entry.moved || entry.movingCopy ? .folderGone : .nothingLeft
         }
         return .unreachable(error: describeCopyPasteError(error))
     }
@@ -424,7 +425,7 @@ private func recoverEntry(
         return .keptVisible(path: visiblePath)
     }
     if entry.movingCopy {
-        return try setAsideMovingCopy(entry, isDirectory, finalTaken, fileSystem, options)
+        return try setAsideMovingCopy(entry, isDirectory, finalTaken, fileSystem)
     }
     // A copy: the original is still in place. Only a complete copy whose old item already went to the Trash is
     // worth keeping. A folder put in place here goes without its own tags and dates, which it would have had once
@@ -447,11 +448,10 @@ private func recoverEntry(
 /// copy, whole as written down or not, is kept beside its place under a visible name, never its own, as when the
 /// Trash refuses it (a disk without one, a locked copy).
 ///
-/// At start it waits for the retry a minute later (`leaveCopiesForLater`), as a copy left to take away does: its rename
-/// and the Trash run on a disk that may be slow to write, and the start mustn't wait on it. Only the retry tells of it.
+/// It is done at start, before any window can write, as a moved item is put in place: put off to the retry, the person
+/// could take its original away, recreate it or move its folder meanwhile, and what was decided would no longer hold.
 private func setAsideMovingCopy(
-    _ entry: ReplaceJournalEntry, _ isDirectory: Bool, _ finalTaken: Bool, _ fileSystem: some WriteServiceFileSystem,
-    _ options: RecoveryOptions
+    _ entry: ReplaceJournalEntry, _ isDirectory: Bool, _ finalTaken: Bool, _ fileSystem: some WriteServiceFileSystem
 ) throws -> ReplaceRecoveryOutcome {
     let source: NodeFingerprint
     do {
@@ -469,14 +469,15 @@ private func setAsideMovingCopy(
     if source.exists && !entry.staged {
         return .copyLeftForLater
     }
-    if options.leaveCopiesForLater {
-        return .deferred
-    }
     // A folder is made its owner's alone before anyone else can see it: its own access rules come with its metadata,
     // which only its going in place gives it (see metadataLaterFor), and the folder it copied may have kept others out.
-    // A disk without permissions (FAT, exFAT) has none to set.
+    // Unlocked first (a locked folder's mode can't change), its own access rules taken off; a disk without permissions
+    // (FAT, exFAT) takes the change without a word. One that refuses it fails the recovery: the copy stays hidden,
+    // written down, and the person is told, never shown to others.
     if isDirectory {
-        try? fileSystem.chmod(entry.stagingPath, 0o700)
+        _ = try unlockForMove(fileSystem, entry.stagingPath)
+        try? fileSystem.setAcl(entry.stagingPath, nil)
+        try fileSystem.chmod(entry.stagingPath, 0o700)
     }
     let asidePath = try resolveDuplicateName(
         basenameOf(entry.finalPath), in: dirnameOf(entry.finalPath), fileSystem,
@@ -503,7 +504,7 @@ private func setAsideMovingCopy(
 /// is mounted) the folder was taken away, and a copy waiting for it would wait, unseen, for good.
 private func sourceDiskMayBeAway(_ path: String, _ fileSystem: some IdentityFileSystem) -> Bool {
     let parts = path.split(separator: "/", omittingEmptySubsequences: true)
-    guard parts.count >= 2, parts[0] == "Volumes" else { return false }
+    guard parts.count >= 3, parts[0] == "Volumes" else { return false }
     return (try? fileSystem.lstat("/Volumes/\(parts[1])")) == nil
 }
 

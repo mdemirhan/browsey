@@ -134,7 +134,7 @@ struct MovingCopyRecoveryTests {
 
                 #expect(
                     report.notices == [
-                        "“F” was being moved into “dst” when Browsey stopped, and isn’t in “src” any more. What had been copied is in “dst” as “F copy”, and may not be complete. If it was replacing an item in “dst”, that item may be in the Trash."
+                        "“F” was being moved into “dst” when Browsey stopped, and couldn’t be found in “src”. What had been copied is in “dst” as “F copy”, and may not be complete. If it was replacing an item in “dst”, that item may be in the Trash."
                     ], "staged: \(staged)")
                 #expect(Disk.list(setup.root + "/dst") == ["F copy"], "staged: \(staged)")
                 #expect(Disk.list(setup.trash) == [], "staged: \(staged)")
@@ -234,26 +234,70 @@ struct MovingCopyRecoveryTests {
         }
     }
 
-    // At start nothing is renamed or sent to the Trash (the start mustn't wait on a disk slow to write): the entry
-    // stays as it was, and the retry a minute later does it, and tells of it.
-    @Test func atStartTheCopyWaitsForTheRetry() throws {
+    // At start, before any window can write, as a moved item is put in place: put off to the retry, its original
+    // could be taken away or recreated, or its folder moved, meanwhile.
+    @Test func atStartTheCopyIsSetAsideAtOnce() throws {
         try withSetup { setup in
             try Disk.write(setup.source + "/a.txt", "a")
             try Disk.write(setup.hidden + "/a.txt", "a")
             try setup.journal.add(.replace(setup.entry(staged: true)))
 
-            let atStart = setup.recover(atStart: true)
+            let report = setup.recover(atStart: true)
 
-            #expect(atStart == RecoveryReport())
-            #expect(Disk.list(setup.root + "/dst") == [".F.browsey-00000000"])
-            #expect(setup.journal.entries() == [.replace(setup.entry(staged: true))])
-
-            let retry = setup.recover()
-
-            #expect(retry.notices.count == 1)
+            #expect(report.notices.count == 1)
             #expect(Disk.list(setup.trash) == ["1-F copy"])
             #expect(setup.journal.entries().isEmpty)
         }
+    }
+
+    // Set aside first by a retry (its disk away at start), a copy that can't be renamed is still told of: it may be the
+    // only one of what was moved.
+    @Test func aCopyThatCantBeSetAsideOnARetryIsToldOf() throws {
+        try withSetup { setup in
+            try Disk.write(setup.source + "/a.txt", "a")
+            try Disk.write(setup.hidden + "/a.txt", "a")
+            try setup.journal.add(.replace(setup.entry(staged: true)))
+            Darwin.chmod(setup.root + "/dst", 0o555)
+            defer { Darwin.chmod(setup.root + "/dst", 0o755) }
+
+            let report = recoverWrites(
+                setup.journal, NativeWriteFileSystem(trash: UndoTestFileSystem.folderTrash(setup.trash)),
+                logger: RecordingLogger().logger, retry: true)
+
+            #expect(report.notices.count == 1)
+            #expect(report.notices.first?.hasPrefix("“F” is still under the hidden name “.F.browsey-00000000”") == true)
+            #expect(setup.journal.entries().map(\.id) == ["move"])
+        }
+    }
+
+    // A locked folder copy kept aside is unlocked to be made its owner's alone, never shown with others let in.
+    @Test func aLockedFolderCopyKeptAsideIsItsOwnersAlone() throws {
+        try withSetup { setup in
+            try Disk.write(setup.source + "/a.txt", "a")
+            try Disk.write(setup.hidden + "/a.txt", "a")
+            Darwin.chmod(setup.hidden, 0o755)
+            Disk.lock(setup.hidden)
+            defer { _ = lchflags(setup.root + "/dst/F copy", 0) }
+            try setup.journal.add(.replace(setup.entry(staged: true)))
+
+            _ = setup.recover(trashing: false)
+
+            #expect(Disk.list(setup.root + "/dst") == ["F copy"])
+            #expect((Disk.lstat(setup.root + "/dst/F copy")?.mode).map { $0 & 0o777 } == 0o700)
+        }
+    }
+
+    // The folder its copy was in gone from a disk that is connected (moved or renamed meanwhile): the copy may be the
+    // only one of what was moved, so the person is told where to look.
+    @Test func aCopyWhoseFolderIsGoneIsToldOf() {
+        let fileSystem = MockWriteServiceFileSystem([("/Volumes/USB/keep.txt", .file(size: 1))])
+        let entry = ReplaceJournalEntry(
+            id: "move", stagingPath: "/Volumes/USB/dst/.F.browsey-00000000", finalPath: "/Volumes/USB/dst/F",
+            sourcePath: "/Users/me/src/F", moved: false, staged: true, movingCopy: true, disk: "usb")
+
+        let outcomes = recoverInterruptedReplaces([entry], fileSystem, RecoveryOptions(diskId: { _ in "usb" }))
+
+        #expect(outcomes.map(\.outcome) == [.folderGone])
     }
 
     // After Keep Both the copy was to have another name: the original is named by its own, the copy by the one it was

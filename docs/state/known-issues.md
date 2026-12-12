@@ -144,6 +144,14 @@ not fixed yet.
   Its original is whole at its source, and a Replace's old item is in the Trash, so no file is lost;
   a copy that finished is no safer from a power cut just after, as nothing writes a copy out (Finder doesn't either).
   A move is never finished this way ([behavior/file-operations.md](../behavior/file-operations.md), "A move to another disk cut short is never finished by the next start").
+- **What recovery can't tell of a move to another disk cut short** (from the reviews, 2026-12-13; no file is lost in any).
+  - **An older Browsey opened after a crash** reads a move's entry as before and can put a short copy in place, saying it is there.
+    A journal kind of its own for such entries would have older builds leave them alone, at the cost of a change to the journal's format; it needs a crash and then an older build, so it is left as the owner's choice.
+  - **A source on a disk mounted outside /Volumes, or reached through a link**, isn't known to be on a disk that is away: its copy is kept beside its place and said to be "couldn’t be found" in its source folder, where waiting for the disk would have been better.
+    Knowing for certain needs the journal to record the source's disk.
+  - **A copy already in place, its source folder gone from a connected disk**, keeps its entry, tried every minute, until the next start; nothing is moved.
+  - **At start, a share that answers but stalls on a rename** holds the start until it answers, as for a moved item put in place.
+  - **A folder copied (not moved) and put in place by recovery** goes with the hidden folder's own permissions, not its original's, as it never had its metadata.
 - **A crash can leave a partial file under 32 MB behind**: smaller files aren't journaled.
   The same holds for the copy of a shared sidecar a rename or New Folder with Selection makes, built under a hidden name and renamed to its own once whole: a crash in between leaves the few kilobytes hidden.
   No file is at stake (the original is whole: a move removes it only after the end of the paste writes the copies out), and it is left as it is (the owner, 2026-12-13).
