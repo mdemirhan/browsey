@@ -293,10 +293,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Whether two entries of a path are of the item as it was: its kind, its times (Date Added among them) and size,
     /// its permissions, its tags (their colors, and their names where both listings read them) and its custom icon,
-    /// each where both listings gave it; with `sameGroups` (both listings grouped alike), its group's date (Date Last
-    /// Opened among them) and first tag too. What a listing reads only for an order or other groups (Date Taken, a
-    /// group's date, the first tag, a kind's name, a size asked for) is no change of the item, so a new order or groups
-    /// leave its details be.
+    /// each where both listings gave it; with `sameGroups` (both listings grouped alike, `groupedAlike`), its group's
+    /// date (Date Last Opened among them) and first tag too. What a listing reads only for an order or other groups
+    /// (Date Taken, a group's date, the first tag, a kind's name, a size asked for) is no change of the item, so a new
+    /// order or groups leave its details be.
     static func sameItem(_ left: DirectoryEntry, _ right: DirectoryEntry, sameGroups: Bool = false) -> Bool {
         func same<V: Equatable>(_ one: V?, _ other: V?) -> Bool { one == nil || other == nil || one == other }
         if sameGroups, left.groupTimeMs != right.groupTimeMs || left.firstTag != right.firstTag { return false }
@@ -306,6 +306,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             && same(left.permissionMode, right.permissionMode) && same(left.tagNames, right.tagNames)
             && left.tagColors == right.tagColors && left.tagColor == right.tagColor
             && left.hasCustomIcon == right.hasCustomIcon
+    }
+
+    /// Whether two listings read their groups alike, so a group's date or first tag that differs is the item's own
+    /// change: the same groups, and for Date Taken the same time zone, in which a camera's clock is another instant.
+    static func groupedAlike(_ before: ListingReads, _ after: ListingReads) -> Bool {
+        before.groupRead == after.groupRead
+            && (before.groupRead != .dateTaken || before.dateTakenTimeZoneID == after.dateTakenTimeZoneID)
     }
 
     /// The items a read of their folder found changed on disk, though no change named them: those listed before that
@@ -893,7 +900,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 : Self.foundChanged(
                     DirectoryListingDiff.keepUnchanged(
                         shown: kept.listedWhole, next: whole, path: \.path,
-                        sameItem: { [sameGroups = kept.reads.groupRead == reads.groupRead] in
+                        sameItem: { [sameGroups = Self.groupedAlike(kept.reads, reads)] in
                             Self.sameItem($0, $1, sameGroups: sameGroups)
                         }),
                     known: kept.details)
@@ -945,7 +952,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             sameFolder
             ? DirectoryListingDiff.keepUnchanged(
                 shown: listed, next: newEntries, path: \.path, visuallyEqual: Self.visuallyEqual,
-                sameItem: { [sameGroups = listingReads.groupRead == reads.groupRead] in
+                sameItem: { [sameGroups = Self.groupedAlike(listingReads, reads)] in
                     Self.sameItem($0, $1, sameGroups: sameGroups)
                 }) : nil
         let unchanged = kept?.isUnchanged == true
@@ -1090,14 +1097,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // or a tag no watch told of), whatever the read named. One selected outside the filter on purpose
             // (renamed, pasted) and unchanged stays.
             if sameFolder, paneFilters.isFiltering, !selection.isEmpty {
-                let previouslyShown = Set(previousKeys)
+                // Made only when a selected item isn't shown now, as most reads leave every one shown.
+                var previouslyShown: Set<DiskPath>?
                 let changedSetForSelection = changedOrFound.map { Set($0.lazy.map(DiskPath.init)) }
                 let next = selection.sanitized(
                     entryCount: entryKeys.count,
                     contains: { key in
                         if position(of: key) != nil { return true }
                         guard listedIndex(of: key) != nil else { return false }
-                        if previouslyShown.contains(key) { return false }
+                        let shown = previouslyShown ?? Set(previousKeys)
+                        previouslyShown = shown
+                        if shown.contains(key) { return false }
                         if let changedSetForSelection { return !changedSetForSelection.contains(key) }
                         return false
                     },
@@ -3175,9 +3185,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if searchDisplay.map({ DiskPath($0.rootPath) }) != DiskPath(display.rootPath) || runAgain {
             searchValues.reset()
         }
-        // The same search run again finds the files as they are now: a movie through a link, which a walk gives no
-        // time of its own, is read again.
-        if runAgain { doubtMovieDates([], andUnstamped: true) }
+        // Each walk finds the files as they are now, another query's as much as the same search run again: a movie
+        // through a link, which a walk gives no time of its own, is read again. The same walk's results, as more come,
+        // keep what was read.
+        if searchDisplay?.run != display.run { doubtMovieDates([], andUnstamped: true) }
         if newList {
             if !filter.isEmpty {
                 listFilter.clear()
@@ -4135,16 +4146,22 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// A listing read for Date Taken in a zone no longer this Mac's (the zone changed while it was read, on the way to
     /// another folder too) is read again, once for the folder and zone, so it can't stand nor be asked for over and
-    /// over when the read can't be in this zone.
+    /// over when the read can't be in this zone. A listing read in this zone, or with no Date Taken, ends that once:
+    /// the same folder and zone asked for again later, after another change of zone, is read again too.
     private func readAgainIfReadInAnotherZone(_ folder: String, _ reads: ListingReads) {
         let zoneID = currentTimeZone().identifier
-        guard let readIn = reads.dateTakenTimeZoneID, readIn != zoneID else { return }
+        guard let readIn = reads.dateTakenTimeZoneID, readIn != zoneID else {
+            readAgainInZone = nil
+            return
+        }
         let asked = (DiskPath(folder), zoneID)
         guard readAgainInZone.map({ $0 != asked }) ?? true else { return }
         readAgainInZone = asked
         onNeedsReadingAgain?()
     }
 
+    /// The folder and zone last read again for (`readAgainIfReadInAnotherZone`), while its listings still came in
+    /// another zone.
     private var readAgainInZone: (DiskPath, String)?
 
     /// What the read of `generation` asks for, as it begins: nil, touching nothing, when it was stopped or replaced

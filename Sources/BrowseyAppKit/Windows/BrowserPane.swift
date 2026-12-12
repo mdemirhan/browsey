@@ -668,7 +668,7 @@ final class BrowserPane {
     /// by a navigation that shows the folder (`readsBegun` above `reconciliationAfterRead`).
     private(set) var pendingWatchReconciliation: DiskPath?
     /// How many reads of the pane's folders were begun, in place or by a navigation, as each begins.
-    private var readsBegun = 0
+    private(set) var readsBegun = 0
     /// `readsBegun` when `pendingWatchReconciliation` was set: a read numbered past it began after.
     private var reconciliationAfterRead = 0
     /// The number of the `quietRead` under way, if one is.

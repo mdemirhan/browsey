@@ -71,8 +71,10 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   A movie whose header takes longer than 10 seconds to read has none for now, and nothing is kept of it: the column, the order and the groups read it again with the folder's next listing, the Date filter when the folder is opened again or refreshed, so a share that stopped answering doesn't hold the filter at each change.
   Anything else has none: a folder, a document, a sidecar, a picture or movie without the date, or with one no clock shows (31 February).
   Only a file is read, and a link to one is read for what it leads to: a folder named like a picture, or a link to one, has none.
-  Search results read their own.
+  Search results read their own, and each new walk of a search, another query's too, reads a movie's through a link again, as a walk gives a link no time of its own.
   A time zone change reads every date taken again in the new zone, a picture's in the column too, whose camera's clock is kept as a clock time.
+  A listing read in the zone that was the Mac's as the zone changed (on the way to a folder too) is read again once, and not again for that folder and zone until a listing comes in the Mac's own zone or with no Date Taken.
+  Grouped by Date Taken, a picture's group date in another zone is no change of the picture: its details are kept.
   A file in iCloud only is not read, so nothing is downloaded for it, and has none until it is downloaded and the folder listed again.
   The order and the groups read it for every item of the folder, only while chosen, as the listing is made ("What the folder on screen needs is read for it" in [app.md](app.md));
   the column, hidden until shown, reads it for the rows on screen off the main thread and fills in as it comes, and is empty for an item with none.

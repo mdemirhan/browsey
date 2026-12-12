@@ -240,6 +240,51 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.selection.paths.isEmpty)
         }
 
+        // A listing read for Date Taken in another zone than this Mac's is read again once, not over and over; one read
+        // with no Date Taken ends that, so the next change of zone is read again too. Asked for while a folder opens
+        // through a link, the read is begun once the listing has said the folder is the one on screen.
+        @Test func aListingReadInAnotherZoneIsReadAgainOnce() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Zoned", ["a.jpg", "b.jpg"])
+            let other = try folder(harness, "ZonedOther", ["c.jpg"])
+            let link = dir.deletingLastPathComponent().appendingPathComponent("ZonedLink")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: dir)
+            let tab = try await harness.open(dir.path)
+            let pane = tab.activePane
+            tab.perform(.sortByDateTaken)
+            #expect(await waitUntil { tab.content.listingReads.dateTakenTimeZoneID != nil && !tab.isNavigating })
+            let real = try #require(tab.content.onNeedsReadingAgain)
+            var asked = 0
+            tab.content.onNeedsReadingAgain = {
+                asked += 1
+                real()
+            }
+            let zone = try #require(
+                ["Pacific/Auckland", "America/Los_Angeles"].lazy.compactMap(TimeZone.init(identifier:)).first {
+                    $0.identifier != TimeZone.current.identifier
+                })
+            tab.content.currentTimeZone = { zone }
+            var begun = pane.readsBegun
+            pane.reload(changedPaths: [])
+            // The read, and the one more it asks for: then nothing, as every read comes in the Mac's own zone.
+            #expect(await waitUntil { asked == 1 && pane.readsBegun >= begun + 2 && !tab.isNavigating })
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(asked == 1)
+            // A listing with no Date Taken, then one with it again: read again once more.
+            tab.perform(.sortByName)
+            #expect(await waitUntil { tab.content.listingReads.dateTakenTimeZoneID == nil && !tab.isNavigating })
+            tab.perform(.sortByDateTaken)
+            #expect(await waitUntil { asked == 2 })
+            // Through another folder to this one by a link: the read it asks for as it opens is begun, in place.
+            await tab.navigate(to: other.path)
+            #expect(await waitUntil { asked == 3 && !tab.isNavigating })
+            try await Task.sleep(for: .milliseconds(100))
+            begun = pane.readsBegun
+            await tab.navigate(to: link.path)
+            #expect(await waitUntil { asked == 4 && pane.readsBegun >= begun + 2 && !tab.isNavigating })
+        }
+
         // The rows' tags are read again as a tab comes back: one renamed in another app keeps its color, and changes
         // nothing a read of the folder compares.
         @Test func aTabComingBackReadsItsTagsAgain() async throws {
@@ -334,9 +379,23 @@ extension ExplorerWindowlessTests {
             #expect(ContentPaneController.sameItem(a, try entry("a.txt", ["tagNames": ["Work"], "addedMs": 2])))
             // A group's date or first tag counts only between listings grouped alike: opened since, or retagged.
             let opened = try entry("a.txt", ["groupTimeMs": 5, "firstTag": "Draft"])
-            let openedAgain = try entry("a.txt", ["groupTimeMs": 9, "firstTag": "Ready"])
+            let openedAgain = try entry("a.txt", ["groupTimeMs": 9, "firstTag": "Draft"])
+            let retagged = try entry("a.txt", ["groupTimeMs": 5, "firstTag": "Ready"])
             #expect(!ContentPaneController.sameItem(opened, openedAgain, sameGroups: true))
+            #expect(!ContentPaneController.sameItem(opened, retagged, sameGroups: true))
             #expect(ContentPaneController.sameItem(opened, openedAgain))
+            #expect(ContentPaneController.sameItem(opened, retagged))
+            // Grouped by Date Taken in another time zone, the camera's clock is another instant: not grouped alike.
+            let takenHere = ListingReads(dateTakenTimeZoneID: "Europe/Istanbul", groupRead: .dateTaken)
+            let takenThere = ListingReads(dateTakenTimeZoneID: "America/New_York", groupRead: .dateTaken)
+            #expect(ContentPaneController.groupedAlike(takenHere, takenHere))
+            #expect(!ContentPaneController.groupedAlike(takenHere, takenThere))
+            #expect(!ContentPaneController.groupedAlike(takenHere, ListingReads(groupRead: .modified)))
+            // Sorted by Date Taken in another zone, groups by Last Opened are read alike.
+            #expect(
+                ContentPaneController.groupedAlike(
+                    ListingReads(dateTakenTimeZoneID: "Europe/Istanbul", groupRead: .lastOpened),
+                    ListingReads(dateTakenTimeZoneID: "America/New_York", groupRead: .lastOpened)))
             var known = PathReadCache<EntryMetadata>()
             _ = known.begin(["/f/.hidden.txt"])
             let hidden = try entry(".hidden.txt")
@@ -382,6 +441,42 @@ extension ExplorerWindowlessTests {
                     guard let again = tab.content.listed.first(where: { $0.name == "link.mov" }) else { return false }
                     return tab.content.dateTaken(of: again) == later
                 })
+        }
+
+        // A movie's date through a link, which a search's walk gives no time of its own, is read again by each new walk
+        // of a search, another query's too; the same walk's results again keep it.
+        @Test func aNewSearchReadsAgainAMovieThroughALink() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "SearchedMovies", ["notes.txt"])
+            let clip = dir.appendingPathComponent("clip.mov")
+            try MovieFixtures.clip.write(to: clip)
+            let link = dir.appendingPathComponent("link.mov")
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: clip)
+            let tab = try await harness.open(dir.path)
+            func results(_ key: String, run: Int) -> ContentSearchDisplay {
+                ContentSearchDisplay(
+                    rootPath: dir.path, viewKey: key, run: run,
+                    results: [SearchResults.item(rootPath: dir.path, outputPath: link.path)], sortBy: .name,
+                    sortDirection: .asc, highlight: nil, isRunning: false, error: nil, errorIsQuiet: false)
+            }
+            func linkDate() -> Date? {
+                tab.content.listed.first { $0.name == "link.mov" }.flatMap { tab.content.dateTaken(of: $0) }
+            }
+            tab.content.showSearch(results("search:clip", run: 1))
+            let taken = Date(timeIntervalSince1970: 1_580_702_706)
+            #expect(await waitUntil { linkDate() == taken })
+            let later = Date(timeIntervalSince1970: 1_612_325_106)
+            let other = dir.appendingPathComponent("other.mov")
+            try MovieFixtures.clip(madeAt: later).write(to: other)
+            try FileManager.default.removeItem(at: link)
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: other)
+            // The same walk's results again: the date read stays.
+            tab.content.showSearch(results("search:clip", run: 1))
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(linkDate() == taken)
+            tab.content.showSearch(results("search:mov", run: 2))
+            #expect(await waitUntil { linkDate() == later })
         }
 
         // A sidecar edited while no watch looked is found by its time and size on the read that names nothing, and its

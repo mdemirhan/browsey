@@ -327,11 +327,18 @@ public final class FolderWatches {
                 // the same name can't be told apart, and is read again with everything else. The names are compared
                 // as text, which takes the two spellings of an accent as one: a name that may be the folder's own
                 // has everything read again, which is never wrong.
-                name != watch.path.name,
-                watch.changedNames?.count ?? 0 < Self.maxChangedPaths
+                name != watch.path.name
             {
-                if watch.changedNameSet.insert(BrowseyFoundation.NameKeys.Exact(name)).inserted {
-                    watch.changedNames?.append(name)
+                // A name already noted adds nothing, at the limit too; only another one past it has everything read.
+                let key = BrowseyFoundation.NameKeys.Exact(name)
+                if !watch.changedNameSet.contains(key) {
+                    if watch.changedNames?.count ?? 0 < Self.maxChangedPaths {
+                        watch.changedNameSet.insert(key)
+                        watch.changedNames?.append(name)
+                    } else {
+                        watch.changedNames = nil
+                        watch.changedNameSet = []
+                    }
                 }
             } else {
                 watch.changedNames = nil

@@ -237,6 +237,8 @@ struct FolderWatchesTests {
         let harness = Harness()
         harness.watches.watch(windowID: 1, path: "/a")
         for index in 0..<1_000 { harness.change("/a", "item \(index)") }
+        // A name already noted, at the limit, is still one of the thousand.
+        harness.change("/a", "item 0")
         harness.scheduler.advance(by: 250)
         #expect(harness.changes.last?.change.changedPaths?.count == 1_000)
 
