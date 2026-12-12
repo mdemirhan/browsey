@@ -204,7 +204,11 @@ private struct RandomCache {
 
     // MARK: - Differential Oracle & Arena Edge Cases
 
-    /// Exact dictionary-based reference oracle matching the original `FolderSizeCache` contract.
+    /// What `FolderSizeCache` is to do, kept the plain way: a dictionary from each path to its size, a set of the
+    /// paths stored while a write runs, and each change found by looking at every size. Paths are told apart byte
+    /// for byte, as `DiskPath` compares them (a composed and a decomposed name are two); what is inside a folder is
+    /// every path that begins with it and a "/"; the folders holding a path are those `forEachHolder` names; `set`
+    /// changes a size kept without noting it for a write, and stores one where none is kept.
     private final class ReferenceOracle {
         var sizes: [DiskPath: FolderSizeStats] = [:]
         var recorded: Set<DiskPath>?
@@ -249,10 +253,15 @@ private struct RandomCache {
                 let folder =
                     path.utf8.last == UInt8(ascii: "/")
                     ? String(path[..<path.utf8.index(before: path.utf8.endIndex)]) : path
-                let prefix = Array(folder.utf8) + [UInt8(ascii: "/")]
-                let doomed = sizes.keys.filter { key in
-                    let bytes = Array(key.string.utf8)
-                    return bytes.count >= prefix.count && bytes[..<prefix.count].elementsEqual(prefix)
+                var prefix = folder + "/"
+                let doomed = prefix.withUTF8 { prefix in
+                    sizes.keys.filter { key in
+                        var bytes = key.string
+                        return bytes.withUTF8 { bytes in
+                            bytes.count >= prefix.count
+                                && memcmp(bytes.baseAddress!, prefix.baseAddress!, prefix.count) == 0
+                        }
+                    }
                 }
                 for key in doomed {
                     sizes.removeValue(forKey: key)
@@ -360,6 +369,276 @@ private struct RandomCache {
             }
         }
         #expect(atTooTrueCount > 100 && atTooFalseCount > 100)
+    }
+
+    /// The same comparison on a pool large enough that the cache's storage changes as a home folder's sizes make it
+    /// change: its hash table grows again and again, a second block of nodes is taken, the names let go are
+    /// compacted, and the cache, emptied by forgetting, gives its storage back, each in the middle of a sequence
+    /// that goes on, and checked against the dictionary after every step. Each of those is counted, so a change
+    /// to the cache's sizes that stops this test from reaching one fails it.
+    @Test func differentialOracleMatchesAsStorageGrowsCompactsAndEmpties() {
+        // 20 folders of 1,000 folders each, 20,020 nodes. Half of them have names of about 200 bytes, 2 MB in all,
+        // so that once all but about 2,000 sizes are forgotten (see `shrink`) more than 1 MiB of names is dead, and
+        // more than is live; the other half have short names, as a name is hashed a byte at a time, slowly in a
+        // debug build.
+        let filler = String(repeating: "abcdefghijklmnopqrstuvwxyz", count: 8).prefix(190)
+        var tops: [String] = []
+        var pool: [String] = []
+        for top in 0..<20 {
+            tops.append("/t\(top)")
+            pool.append("/t\(top)")
+            for child in 0..<1_000 {
+                pool.append(top % 2 == 0 ? "/t\(top)/n\(child)-\(filler)" : "/t\(top)/n\(child)")
+            }
+        }
+        let odd = [
+            "", "/", "//", "/t0/", "//t1", "/t2//x", "/t3/n7-\(filler)/", "rel", "rel/sub", "/caf\u{E9}",
+            "/cafe\u{301}", "/caf\u{E9}/\(filler)",
+        ]
+        let everything = pool + odd
+
+        var operations = [String: Int]()
+        var largestBucketCount = 0
+        var largestNodeChunkCount = 0
+        var largestSlabChunkCount = 0
+        var resetsByForgetting = 0
+
+        // One seed, as one takes about a second and a half in a debug build; another runs by changing it here.
+        for seed in [1] {
+            var rng = RandomGenerator(seed: seed)
+            let cache = FolderSizeCache()
+            let oracle = ReferenceOracle()
+            var step = 0
+
+            func entry() -> FolderSizeStats {
+                let wide = rng.next(100) == 0
+                return FolderSizeStats(
+                    sizeBytes: Int64(step * 100), diskBytes: Int64(step * 128), fileCount: wide ? -1 : step,
+                    folderCount: step % 7, dev: step % 3 == 0 ? nil : 16, measurement: step,
+                    partial: FolderSizePartial(rawValue: Int32(step % 9)))
+            }
+            func anyPath() -> String { everything[rng.next(everything.count)] }
+
+            /// One step, done to both and compared; false once they differ, which ends the seed.
+            func run(_ name: String, _ body: () -> Void) -> Bool {
+                step += 1
+                operations[name, default: 0] += 1
+                let bucketsBefore = cache.bucketCount
+                body()
+                largestBucketCount = max(largestBucketCount, cache.bucketCount)
+                largestNodeChunkCount = max(largestNodeChunkCount, cache.nodeChunkCount)
+                largestSlabChunkCount = max(largestSlabChunkCount, cache.slabChunkCount)
+                if name != "removeAll" && bucketsBefore > 64 && cache.size == 0 && cache.bucketCount == 64
+                    && cache.nodeChunkCount == 1 && cache.slabChunkCount == 1
+                {
+                    resetsByForgetting += 1
+                }
+                guard cache.size == oracle.size, cache.recordedCount == oracle.recordedCount else {
+                    let sizes = "size \(cache.size) against \(oracle.size)"
+                    let recorded = "recorded \(cache.recordedCount) against \(oracle.recordedCount)"
+                    Issue.record("seed \(seed) step \(step) \(name): \(sizes), \(recorded)")
+                    return false
+                }
+                return true
+            }
+
+            func probe() -> Bool {
+                let first = 1 + rng.next(tops.count) * 1_001 + rng.next(984)
+                let paths = [tops[rng.next(tops.count)]] + pool[first..<(first + 16)] + [anyPath(), anyPath()]
+                var visited: [(DiskPath, FolderSizeStats)] = []
+                var good = run("forEachPresent") {
+                    cache.forEachPresent(in: paths) { visited.append((DiskPath($0), $1)) }
+                }
+                let expected = paths.compactMap { path in oracle.sizes[DiskPath(path)].map { (DiskPath(path), $0) } }
+                if !visited.elementsEqual(expected, by: { $0.0 == $1.0 && $0.1 == $1.1 }) {
+                    Issue.record(
+                        "seed \(seed) step \(step): forEachPresent found \(visited.count), not \(expected.count)")
+                    good = false
+                }
+                return good
+            }
+
+            func agrees(_ when: String) -> Bool {
+                let actual = Dictionary(uniqueKeysWithValues: cache.entries().map { (DiskPath($0.path), $0.stats) })
+                guard actual == oracle.sizes else {
+                    Issue.record("seed \(seed) \(when): \(actual.count) entries against \(oracle.sizes.count)")
+                    return false
+                }
+                for path in stride(from: 0, to: everything.count, by: 97).map({ everything[$0] }) + odd
+                where cache.get(path) != oracle.sizes[DiskPath(path)] {
+                    Issue.record("seed \(seed) \(when): get \(path.debugDescription)")
+                    return false
+                }
+                return true
+            }
+
+            /// Mostly stores, going through the pool, with every other change mixed in; `removeAllAt` lets every
+            /// size go once on the way.
+            func grow(through count: Int, removeAllAt: Int?) -> Bool {
+                var cursor = 0
+                while cursor < count {
+                    let roll = rng.next(1_000)
+                    let ok: Bool
+                    if cursor == removeAllAt {
+                        cursor += 1
+                        ok = run("removeAll") {
+                            cache.removeAll()
+                            oracle.removeAll()
+                        }
+                    } else if roll < 750 {
+                        let path: String
+                        if rng.next(10) == 0 {
+                            path = anyPath()
+                        } else {
+                            path = pool[cursor]
+                            cursor += 1
+                        }
+                        let stats = entry()
+                        ok = run("store") {
+                            cache.store(path, stats)
+                            oracle.store(path, stats)
+                        }
+                    } else if roll < 830 {
+                        let path = anyPath()
+                        let stats = entry()
+                        ok = run("set") {
+                            cache.set(path, stats)
+                            oracle.set(path, stats)
+                        }
+                    } else if roll < 900 {
+                        let path = pool[rng.next(max(1, cursor))]
+                        ok = run("delete") {
+                            if cache.delete(path) != oracle.delete(path) {
+                                Issue.record("seed \(seed) step \(step): delete \(path.debugDescription)")
+                            }
+                        }
+                    } else {
+                        ok = mixed(rng.next(100))
+                    }
+                    if !ok { return false }
+                }
+                return true
+            }
+
+            /// The rest of the changes, for a roll of 0 to 99: forgetting what is at or inside a path, which the
+            /// dictionary does by looking at every size, the rarest.
+            func mixed(_ roll: Int) -> Bool {
+                if roll < 25 { return probe() }
+                if roll < 70 {
+                    let paths = [anyPath(), anyPath() + "/new"]
+                    let atToo = rng.next(2) == 0
+                    return run("forgetRecordedHolding") {
+                        cache.forgetRecordedHolding(paths, atToo: atToo)
+                        oracle.forgetRecordedHolding(paths, atToo: atToo)
+                    }
+                }
+                if roll < 82 {
+                    return run("startRecording") {
+                        cache.startRecording()
+                        oracle.startRecording()
+                    }
+                }
+                if roll < 92 {
+                    return run("stopRecording") {
+                        cache.stopRecording()
+                        oracle.stopRecording()
+                    }
+                }
+                let path = anyPath()
+                if roll < 96 {
+                    return run("forgetAtOrInside") {
+                        cache.forgetAtOrInside([path])
+                        oracle.forgetAtOrInside([path])
+                    }
+                }
+                return run("forgetAffected") {
+                    cache.forgetAffected([path + "/changed"])
+                    oracle.forgetAffected([path + "/changed"])
+                }
+            }
+
+            /// Folders forgotten a whole one at a time, with every other change mixed in, until nothing is kept.
+            func shrink() -> Bool {
+                var left = 20_000
+                while cache.size > 0 || oracle.size > 0 {
+                    left -= 1
+                    if left == 0 {
+                        Issue.record("seed \(seed): \(cache.size) sizes still kept after shrinking")
+                        return false
+                    }
+                    let roll = rng.next(1_000)
+                    let ok: Bool
+                    if roll < 300 {
+                        let top = tops[rng.next(tops.count)]
+                        let changed = rng.next(2) == 0
+                        ok = run(changed ? "forgetAffected" : "forgetAtOrInside") {
+                            if changed {
+                                cache.forgetAffected([top])
+                                oracle.forgetAffected([top])
+                            } else {
+                                cache.forgetAtOrInside([top + "/"])
+                                oracle.forgetAtOrInside([top + "/"])
+                            }
+                        }
+                    } else if roll < 550 {
+                        let path = cache.size < 200 ? anyPath() : pool[rng.next(pool.count)]
+                        ok = run("delete") {
+                            if cache.delete(path) != oracle.delete(path) {
+                                Issue.record("seed \(seed) step \(step): delete \(path.debugDescription)")
+                            }
+                        }
+                    } else if roll < 600 {
+                        let path = anyPath()
+                        let stats = entry()
+                        ok = run("store") {
+                            cache.store(path, stats)
+                            oracle.store(path, stats)
+                        }
+                    } else if roll < 650 {
+                        let path = anyPath()
+                        let stats = entry()
+                        ok = run("set") {
+                            cache.set(path, stats)
+                            oracle.set(path, stats)
+                        }
+                    } else if roll < 700 && cache.size < 2_000 {
+                        // What is left in the odd places, once most of the pool is gone.
+                        let path = ["", "/", "rel", "/caf\u{E9}"][rng.next(4)]
+                        ok = run("forgetAtOrInside") {
+                            cache.forgetAtOrInside([path])
+                            oracle.forgetAtOrInside([path])
+                        }
+                    } else {
+                        ok = mixed(rng.next(100))
+                    }
+                    if !ok { return false }
+                }
+                return true
+            }
+
+            // Grown through the whole pool, then emptied by forgetting; grown again through a quarter of it, every
+            // size let go on the way, and emptied again.
+            let removeAllAt = rng.next(pool.count / 4)
+            let agreed =
+                grow(through: pool.count, removeAllAt: nil) && agrees("after growing")
+                && shrink() && agrees("after emptying")
+                && grow(through: pool.count / 4, removeAllAt: removeAllAt) && agrees("after regrowing")
+                && shrink() && agrees("after emptying again")
+            guard agreed else { break }
+            #expect(cache.slabCompactionCount >= 1, "seed \(seed): the names were never compacted")
+        }
+
+        // Grown well past its first size: 64 buckets, doubled to 32,768 for more than 12,288 nodes.
+        #expect(largestBucketCount >= 32_768, "the hash table grew to \(largestBucketCount) buckets only")
+        #expect(largestNodeChunkCount >= 2, "a second block of nodes was never taken")
+        #expect(largestSlabChunkCount >= 2, "the names never took a second block")
+        #expect(resetsByForgetting >= 2, "the storage was given back on emptying \(resetsByForgetting) times only")
+        for name in [
+            "store", "set", "delete", "forgetAtOrInside", "forgetAffected", "startRecording", "stopRecording",
+            "forgetRecordedHolding", "removeAll", "forEachPresent",
+        ] {
+            #expect(operations[name, default: 0] >= 1, "\(name) ran \(operations[name, default: 0]) times")
+        }
     }
 
     @Test func exactInvalidationContractForRootEmptyTrailingSlashAndMissingPaths() {
