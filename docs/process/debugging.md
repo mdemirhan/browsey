@@ -58,6 +58,9 @@ Eight causes found so far, worth a look first:
 - **Swift's shared threads held by work that blocks.**
   Tests that held a stand-in disk on those threads stalled a whole bundle for 60 s.
   Work that can block goes through `BlockingWork.run`.
+- **A fresh disk image macOS once wouldn't attach.**
+  `HeldNamesTests.onADiskMountedAgainANameAskedForFirstIsTheOneRead(kind: .fat32)` failed in a full run on 2026-12-12 at its first `hdiutil attach` of the FAT32 image it had just made: "attach failed - no mountable file systems", the load about 11 and the Mac up 11 days; the system log said nothing of it, and the suite passed alone at once after.
+  The cause wasn't found: `DiskImage.makeImage` tries the create three times, the attach once. If it comes back, keep `hdiutil`'s whole output and the image (its `hdiutil imageinfo`) before anything else.
 - **A CPU-time check run on an efficiency core.**
   CPU time isn't wall time, but it isn't the same on every core: on an efficiency core, where a busy Mac puts a thread of lower service, the same work counts two to three times the CPU time.
   `WriteEffectsTests.answersForManyPathsAgainstManyChangesQuickly` once measured 0.85 s against its 0.8 s bound for work of about 0.2 s (2026-11-30, load about 9).
