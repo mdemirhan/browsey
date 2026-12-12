@@ -301,13 +301,13 @@ final class FilmstripView: NSView {
             // at all): the previews kept are of the files as they are.
             let filteredOnly = reading != nil && reading == shownReading
             strip.show(items, sameFolder: sameFolder || filteredOnly, filteredOnly: filteredOnly)
-            // The same folder read again: what it kept is checked against the files for the new reading.
-            if sameFolder, !filteredOnly, reading != nil, shownReading != nil { strip.readingChanged() }
+            // The same folder read again, or of no reading known: what it kept is checked against the files anew.
+            if sameFolder, !filteredOnly { strip.readingChanged() }
             listsShown += 1
         } else {
             if items != strip.items { strip.retag(all: items) }
-            // The same items of another reading of the folder: they may have changed since, unseen.
-            if reading != nil, shownReading != nil, reading != shownReading { strip.readingChanged() }
+            // The same items of another reading of the folder, or of none known: they may have changed since, unseen.
+            if reading != shownReading { strip.readingChanged() }
         }
         let moved = current != strip.current
         strip.current = current
@@ -434,8 +434,8 @@ final class FilmstripView: NSView {
         layoutStrip()
         if centersOnLayout { centerCurrent() }
         // The previews of the places on screen are asked for once the strip has its size: shown first before it had
-        // one, it would wait for a step to ask.
-        strip.askForShown()
+        // one, it would wait for a step to ask. Still without one, it asks for none.
+        if !centersOnLayout { strip.askForShown() }
     }
 
     /// Shown again, it asks for the previews of its places once laid out at the size it has now (`layout`): hidden,
@@ -534,6 +534,8 @@ final class FilmstripView: NSView {
     var previewCount: Int { strip.previews.count }
     /// The files whose previews are kept, for a test.
     var previewPaths: Set<String> { Set(strip.previews.keys) }
+    /// The places whose preview drawn is their store's last answer, not one shown meanwhile, for a test.
+    var finalPreviewPaths: Set<String> { strip.finalPreviewPaths }
     /// What the strip's previews are checked against their files for, for a test.
     var listingForTests: NSObject { strip.listing }
     /// The places a ring's change drew again, in order, for a test, since `forgetRedrawn`, which starts the count: in
@@ -604,14 +606,14 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     /// Items given anew of the folder shown already, whose previews stay (`show(_:sameFolder:)`).
     private var keepsListing = false
     /// The folder was read again: the strip checks its previews against the files for the new reading, as the list's
-    /// views do (`ContentPaneHost.readingGeneration`), keeping each on screen until its check answers, and asks for
-    /// those of its places shown. A filter changed afterwards keeps that reading's checks.
+    /// views do (`ContentPaneHost.readingGeneration`), keeping each on screen until its check answers. Its places ask
+    /// as it shows them, once placed (`FilmstripView.show`, `layout`). A filter changed afterwards keeps that reading's
+    /// checks.
     func readingChanged() {
         for handle in loads.values { handle.cancel() }
         loads = [:]
         listing = NSObject()
         outdated.formUnion(previews.keys)
-        askForShown()
     }
 
     /// Shows `next`: of the folder shown already (`sameFolder`), keeping the previews of the items still listed;
@@ -689,6 +691,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     private(set) var previews: [String: NSImage] = [:]
     /// The places whose preview drawn is the Preview views', until the strip's own comes.
     private var standIns: Set<String> = []
+    /// The places whose preview drawn is their store's last answer.
+    var finalPreviewPaths: Set<String> { Set(previews.keys).subtracting(standIns).subtracting(outdated) }
     /// The icons of the kinds of file in the strip, by extension.
     private var icons: [String: NSImage] = [:]
     private var loads: [String: LoadHandle] = [:]
@@ -747,6 +751,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         if previews.keys.contains(where: { !wanted.contains($0) }) {
             previews = previews.filter { wanted.contains($0.key) }
             outdated = outdated.filter { wanted.contains($0) }
+            standIns = standIns.filter { wanted.contains($0) }
         }
         let size = pixelSize(of: look)
         // The places on screen first, outward from the file shown (or from the nearest place on screen to it), then

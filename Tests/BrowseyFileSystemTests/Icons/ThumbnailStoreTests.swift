@@ -211,7 +211,7 @@ private func request(
     // Each answer says whether it is final: a preview kept and checked for the listing is, at once; one asked for the
     // first time answers nothing at once, not final, then its picture, final; one kept from another listing answers
     // it at once, not final, then the check for this one; a load the file changed under as it was read answers with
-    // what it read, not final, and the next request checks it again.
+    // what it read, not final, then the file checked again for the same request.
     @Test func eachAnswerSaysWhetherItIsFinal() async throws {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
@@ -995,7 +995,7 @@ private func request(
 
     // A file changed while its preview was being made is not answered by that load for a later listing: it is read
     // again. The first request, whose answer the change came under, is checked again for it too.
-    @Test func aLoadOfAFileSinceChangedDoesntAnswerALaterListing() async {
+    @Test func aLoadOfAFileSinceChangedDoesntAnswerALaterListing() async throws {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue(maxConcurrent: 1)
         let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
@@ -1012,6 +1012,7 @@ private func request(
         provider.release(ThumbnailResponse(version: "2:2", unchanged: false, picture: picture()))
         // The first request's check, of the file as the later read found it.
         await pollUntil { provider.calls.count == 3 }
+        try #require(provider.calls.count == 3)
         #expect(provider.calls[2].knownVersion == "2:2")
         provider.release(ThumbnailResponse(version: "2:2", unchanged: true, picture: nil))
         await idle(queue)
@@ -1128,7 +1129,7 @@ private func request(
     // A file named as changed while its preview was being made may have changed after it was read: the preview is
     // given, then checked again for the same request; found as it was, it is kept, and asked for again it answers at
     // once.
-    @Test func aLoadUnderWayWhenItsFileChangesIsCheckedAgain() async {
+    @Test func aLoadUnderWayWhenItsFileChangesIsCheckedAgain() async throws {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
         let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
@@ -1139,6 +1140,7 @@ private func request(
         store.markChanged(["/Users/demo/photo.jpeg"])
         provider.release(ThumbnailResponse(version: "10:20", unchanged: false, picture: picture()))
         await pollUntil { provider.calls.count == 2 }
+        try #require(provider.calls.count == 2)
         #expect(receiver.last != nil)
         #expect(provider.calls[1].knownVersion == "10:20")
         provider.release(ThumbnailResponse(version: "10:20", unchanged: true, picture: nil))

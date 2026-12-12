@@ -375,7 +375,9 @@ import Testing
         let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 400, height: FilmstripView.thickness))
         strip.layoutSubtreeIfNeeded()
         strip.show([FilmstripItem(path: path, icon: IconEntry(path: path), tagColors: [])], current: 0)
-        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.contains(path) })
+        // Its last answer: one shown meanwhile (another test marking the shared store's files changed as this one is
+        // made) is checked again, and may come once the sidecar below is there.
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.finalPreviewPaths.contains(path) })
         let upright = strip.drawnPicture(at: 0).size
         #expect(upright.width > upright.height, "\(upright)")
         try Data(
@@ -387,7 +389,7 @@ import Testing
         ).write(to: folder.url.appending(path: "turned.xmp"))
         strip.ring(0)
         try await Task.sleep(for: .milliseconds(300))
-        #expect(strip.drawnPicture(at: 0).size == upright)
+        #expect(strip.drawnPicture(at: 0).size == upright, "\(strip.drawnPicture(at: 0).size) against \(upright)")
         strip.picturesChanged([DiskPath(path)])
         #expect(
             await waitUntil(timeout: .seconds(60)) {

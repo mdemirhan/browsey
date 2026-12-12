@@ -554,7 +554,7 @@ public final class ThumbnailStore {
                 self.keep(thumbnail, for: key)
             }
             // The last answer is one checked against the file: not one the file changed under as it was read, nor one a
-            // later read found another version of, which are checked again as they are next asked for.
+            // later read found another version of, which are checked again at once for the requests that asked.
             let checked = thumbnail.checkedFor != nil
             for waiter in load.waiters where !waiter.cancelled {
                 // Not checked: the file is checked again for the request that asked, which this answer only shows
@@ -568,9 +568,11 @@ public final class ThumbnailStore {
                 // changed.
                 if let recheck = waiter.recheck, !waiter.cancelled {
                     waiter.recheck = nil
-                    waiter.followUp = self.load(
+                    let followUp = self.load(
                         path: path, kind: recheck.kind, size: recheck.size, space: recheck.space,
                         listing: recheck.listing, ahead: recheck.ahead, completion: waiter.completion)
+                    // Taken back as its first answer was told: the check goes too.
+                    if waiter.cancelled { followUp.cancel() } else { waiter.followUp = followUp }
                 }
             }
         }
