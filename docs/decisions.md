@@ -172,6 +172,7 @@ Without that yes, what was built goes in `behavior/`, and the proposal is listed
 
 ## Rules over every key, list and menu
 
+- **Date Taken is when a picture or movie was taken, read from the file, never a date the file system keeps, everywhere it shows** (2026-12-12).
 - **Names sort one way everywhere**: in the user's language, ignoring case and accents, with numbers in order, and names the language holds equal in a fixed order.
 - **Accents and case match one way everywhere a name is matched against what is typed**: a plain letter finds the letter with or without an accent, a letter typed with its accent finds only that letter, however the disk stores it.
 - **Letters typed in a list filter it;
