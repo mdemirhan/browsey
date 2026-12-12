@@ -389,17 +389,11 @@ enum ExplorerListing {
                 } else {
                     sortedTagNames = nil
                 }
-                // Not in the folder read either: a photo's header is read, only while sorted or grouped by it; what
-                // isn't one goes by its creation date, which the folder read gives.
+                // Not in the folder read either: a picture's or a movie's header is read, only while sorted or grouped
+                // by it. Anything else, and a file without the date, has none: never a date the file system keeps.
                 var taken: Int64?
                 if readsDateTaken {
-                    if let photoTaken = takenDates[entries.count] {
-                        taken = photoTaken
-                    } else {
-                        taken =
-                            (record.type == .symlink ? nil : record.lstat)?.birthtimeMs
-                            ?? (stats ?? bestEffortStats(record, path: entryPath, fileSystem))?.birthtimeMs
-                    }
+                    taken = takenDates[entries.count]
                     entry.dateTakenMs = taken
                 }
                 // Not in the folder read: one look at each item, only while sorted or grouped by it, once for both.
@@ -476,7 +470,7 @@ enum ExplorerListing {
             path: directoryPath, parentPath: DiskPath(directoryPath) == DiskPath(parent) ? nil : parent,
             entries: sorted,
             modifiedTime: modifiedTime,
-            dateTakenTimeZoneID: takenTimeZoneID)
+            dateTakenTimeZoneID: takenTimeZoneID, groupRead: groupRead)
     }
 
     /// The size a listing gives an item: a file's, a link to a folder's own (see readEntrySize); nil for a folder,

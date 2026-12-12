@@ -128,9 +128,9 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(folderA)
 
             var readCalls = 0
-            tab.content.loaders.filterDates = { items, _, _, _ in
+            tab.content.loaders.filterDates = { paths, _, _, _ in
                 readCalls += 1
-                return items.map(\.createdMs)
+                return paths.map { _ in nil }
             }
 
             // Restoring a pane with hidden bar + Date Taken causes zero reads.
@@ -415,7 +415,7 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.entries.isEmpty)
         }
 
-        @Test func paneScopedDateFieldSurvivesDuplicateTabAndQuitAndDoesNotLeakToNewTab() async throws {
+        @Test func paneScopedDateFieldSurvivesDuplicateTabAndQuitAndIsTakenByANewTab() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let folder = try makeFolder(harness, named: "DupPane", files: [("a.jpg", 2020, 1, 1, 10)])
@@ -423,10 +423,10 @@ extension ExplorerWindowlessTests {
             tab.content.setFilterDateField(.dateTaken)
             #expect(tab.content.keptFilters.dateField == .dateTaken)
 
-            // Duplicate Tab carries the pane's dateField; a brand-new tab starts on Date Modified.
+            // Duplicate Tab carries the pane's dateField; a new tab takes it too, with nothing chosen and the bar hidden.
             #expect(tab.activePane.liveView?.paneFilters?.dateField == .dateTaken)
             let snapshot = tab.snapshot
-            #expect(ExplorerTabs.newTab(from: snapshot).view?.paneFilters == nil)
+            #expect(ExplorerTabs.newTab(from: snapshot).view?.paneFilters == PaneFilters(dateField: .dateTaken))
 
             // Saved at quit and relaunched, the pane keeps Date Taken even with the bar hidden.
             let saved = tab.openTab
@@ -479,13 +479,13 @@ extension ExplorerWindowlessTests {
             // Mismatched provenance timezone does NOT reuse entry.dateTakenMs.
             tab.content.show(
                 folder: tab.content.folderPath, entries: withTaken, selecting: nil, keepingScroll: true,
-                changedPaths: [], dateTakenTimeZoneID: "Asia/Tokyo")
+                changedPaths: [], reads: ListingReads(dateTakenTimeZoneID: "Asia/Tokyo"))
             #expect(tab.content.readingDates)
 
             // Matching provenance timezone resolves immediately and drops jul.jpg from selection.
             tab.content.show(
                 folder: tab.content.folderPath, entries: withTaken, selecting: nil, keepingScroll: true,
-                changedPaths: [], dateTakenTimeZoneID: tz.identifier)
+                changedPaths: [], reads: ListingReads(dateTakenTimeZoneID: tz.identifier))
             #expect(!tab.content.readingDates)
             #expect(tab.content.entries.map(\.name) == ["jan.jpg"])
             #expect(!tab.content.selection.paths.contains(julPath))

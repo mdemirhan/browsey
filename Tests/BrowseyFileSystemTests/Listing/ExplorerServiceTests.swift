@@ -952,4 +952,26 @@ struct ExplorerServiceFixtureTests {
             #expect(FolderModifiedTime.read(path, native) != kept.modifiedTime)
         }
     }
+
+    // A link that leads nowhere is listed as a file, with its own dates, as its columns show them; a link that leads
+    // somewhere has its target's, read only when the order needs them.
+    @Test func aLinkThatLeadsNowhereIsListedWithItsOwnDates() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        try Data("x".utf8).write(to: root.appending("target.txt"))
+        try FileManager.default.createSymbolicLink(
+            atPath: root.appending("broken").path, withDestinationPath: root.appending("missing").path)
+        try FileManager.default.createSymbolicLink(
+            atPath: root.appending("live").path, withDestinationPath: root.appending("target.txt").path)
+        let native = NativeFileSystem()
+        let service = DirectoryService(fileSystem: native, cache: ResponseCache(), kinds: KindLabeler(describer: nil))
+        let listing = try await service.snapshot(path: root.url.path)
+        let broken = try #require(listing.entries.first { $0.name == "broken" })
+        let own = try native.lstat(root.appending("broken").path)
+        #expect(!broken.isSymlink)
+        #expect(broken.modifiedMs == own.mtimeMs && broken.createdMs == own.birthtimeMs)
+        let live = try #require(listing.entries.first { $0.name == "live" })
+        #expect(live.isSymlink)
+        #expect(live.modifiedMs == nil)
+    }
 }

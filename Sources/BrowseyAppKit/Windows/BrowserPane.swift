@@ -834,7 +834,7 @@ final class BrowserPane {
             content.show(
                 folder: path, entries: snapshot.entries, sidecars: sidecars(of: snapshot.entries), selecting: nil,
                 keepingScroll: true, changedPaths: changedPaths,
-                dateTakenTimeZoneID: snapshot.dateTakenTimeZoneID)
+                reads: snapshot.reads)
             if clearsPendingReconciliation {
                 pendingWatchReconciliation = nil
                 reconciliationPreservedReadError = nil
@@ -908,6 +908,8 @@ final class BrowserPane {
     /// branches should be read again later instead.
     func cameBack(refreshingTree: Bool) {
         guard hasShownFolder, !isNavigating, !folderLetGo else { return }
+        // No watch kept the folder current meanwhile: what a read of it can't tell is read again when wanted.
+        content.folderWasUnwatched()
         readAgainAfterDrawing(refreshingTree: refreshingTree)
     }
 
@@ -1388,7 +1390,7 @@ final class BrowserPane {
                 folder: shownPath, entries: entries, sidecars: sidecars(of: entries),
                 selecting: keepingSelection ? nil : [],
                 keepingScroll: keepingSelection, changedPaths: [], restoring: memory,
-                dateTakenTimeZoneID: snapshot.dateTakenTimeZoneID)
+                reads: snapshot.reads)
             // Before the window draws, so the folder underneath does not flash by. The folder is what they lie over: the
             // tree and the path bar show it.
             if bringsResultsBack { searchStore?.session.showCachedResults() }

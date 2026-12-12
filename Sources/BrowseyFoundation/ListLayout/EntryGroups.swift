@@ -267,10 +267,11 @@ public struct DayGroups: Sendable {
         dayFirst = DateGroups.writesDayFirst(locale)
     }
 
-    /// The group of a date in milliseconds since 1970; nil goes in the group of items without it, "No Date".
+    /// The group of a date in milliseconds since 1970; nil goes in the group of items without it, "No Date Taken".
     public func key(milliseconds: Int64?) -> EntryGroupKey {
         guard let ms = milliseconds else {
-            return EntryGroupKey(group: EntryGroup(id: "date-none", title: "No Date"), rank: .number(0), isLast: true)
+            return EntryGroupKey(
+                group: EntryGroup(id: "date-none", title: "No Date Taken"), rank: .number(0), isLast: true)
         }
         let date = Date(timeIntervalSince1970: Double(ms) / 1000)
         let parts = calendar.dateComponents([.year, .month, .day, .weekday], from: date)

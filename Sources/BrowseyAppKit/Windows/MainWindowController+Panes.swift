@@ -69,6 +69,8 @@ extension MainWindowController {
             view = closed.view
         } else if let path, path != source.shownFolderPath {
             start = startupTab(of: source, path: path, asNewPane: true)
+            // Its bar starts empty and hidden, reading the date the pane reads.
+            start.filters = source.content.keptFilters.takenByNewPane
         } else {
             // A pane opened on the active pane's own folder is a copy of it, as Duplicate Tab copies a tab: its view,
             // order and sizes, its folder's filter mode, its filter bar, its selection and scroll, and its Back and

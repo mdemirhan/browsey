@@ -1,0 +1,229 @@
+// The Date filter's dates that the folder's listing doesn't give (Date Last Opened, Date Taken, a link's dates): read
+// when wanted, kept while they still hold, read again when they may not, and never stuck waiting.
+import AppKit
+import BrowseyFileSystem
+import BrowseyFoundation
+import BrowseyTestSupport
+import Foundation
+import Testing
+
+@testable import BrowseyAppKit
+
+extension ExplorerWindowlessTests {
+    @MainActor
+    @Suite struct DateFilterReadsTests {
+        /// A folder of `names` in the harness's folder: a JPEG for `.jpg`, a small text file otherwise.
+        private func folder(_ harness: ExplorerHarness, _ name: String, _ names: [String]) throws -> URL {
+            let dir = harness.folder.url.appendingPathComponent(name)
+            try FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
+            for fileName in names {
+                let url = dir.appendingPathComponent(fileName)
+                if fileName.hasSuffix(".jpg") {
+                    try TestPictures.writeJPEG(width: 20, height: 20, color: .blue, to: url)
+                } else {
+                    try Data("hello".utf8).write(to: url)
+                }
+            }
+            return dir
+        }
+
+        private static let opened: Int64 = 1_700_000_000_000
+        private static let neverOpened = PaneFilters(
+            isShown: true, chosen: [.date: [DateFilterPeriod.none.id]], dateField: .lastOpened)
+
+        private func names(_ tab: MainWindowController) -> Set<String> { Set(tab.content.entries.map(\.name)) }
+
+        /// The paths each read asked for, and the answer each gives: `answer(path)` for every path.
+        private final class Reads {
+            var asked: [[String]] = []
+            var answer: (String) -> Int64? = { _ in nil }
+        }
+
+        private func recording(_ tab: MainWindowController) -> Reads {
+            let reads = Reads()
+            tab.content.loaders.filterDates = { paths, _, _, _ in
+                reads.asked.append(paths)
+                return paths.map { reads.answer($0) }
+            }
+            return reads
+        }
+
+        // A Date Last Opened read under way when the Mac's time zone changes still answers: Last Opened is an instant,
+        // whatever the zone, so its answer is kept and applied, never left "Reading dates…".
+        @Test func aLastOpenedReadUnderWayWhenTheTimeZoneChangesStillApplies() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "ZoneDuringRead", ["a.txt", "b.txt"])
+            let tab = try await harness.open(dir.path)
+            var zone = TimeZone(secondsFromGMT: 0)!
+            tab.content.currentTimeZone = { zone }
+            var started = 0
+            var resume: (([Int64?]?) -> Void)?
+            tab.content.loaders.filterDates = { _, _, _, _ in
+                started += 1
+                return await withCheckedContinuation { continuation in
+                    resume = { continuation.resume(returning: $0) }
+                }
+            }
+            tab.content.setPaneFilters(Self.neverOpened)
+            #expect(await waitUntil { started == 1 && resume != nil })
+            #expect(tab.content.readingDates)
+
+            zone = TimeZone(secondsFromGMT: 2 * 3600)!
+            tab.content.timeZoneChanged()
+            resume?([nil, nil])
+            #expect(await waitUntil { !tab.content.readingDates })
+            #expect(names(tab) == ["a.txt", "b.txt"])
+            #expect(started == 1)
+        }
+
+        // After a time zone change, a read of the one item that changed keeps what was read of the others: the
+        // others' Last Opened dates don't depend on the zone.
+        @Test func anItemReadAgainAfterAZoneChangeKeepsTheOthersDates() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "ZoneThenChange", ["a.txt", "b.txt"])
+            let tab = try await harness.open(dir.path)
+            var zone = TimeZone(secondsFromGMT: 0)!
+            tab.content.currentTimeZone = { zone }
+            let reads = recording(tab)
+            tab.content.setPaneFilters(Self.neverOpened)
+            #expect(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
+            #expect(names(tab) == ["a.txt", "b.txt"])
+
+            zone = TimeZone(secondsFromGMT: 2 * 3600)!
+            tab.content.timeZoneChanged()
+            let a = dir.appendingPathComponent("a.txt").path
+            tab.content.show(
+                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                changedPaths: [a])
+            #expect(await waitUntil { reads.asked.count == 2 && !tab.content.readingDates })
+            #expect(reads.asked.last.map { $0.map(DiskPath.init) } == [DiskPath(a)])
+            #expect(names(tab) == ["a.txt", "b.txt"])
+        }
+
+        // A full refresh (a change that doesn't say which items) reads every Date Taken again, a link's too: a link's
+        // own time and size can't tell that it leads to another picture now.
+        @Test func aFullRefreshReadsEveryDateTakenAgainALinksToo() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "LinkTaken", ["p.jpg"])
+            let link = dir.appendingPathComponent("l.jpg")
+            try FileManager.default.createSymbolicLink(
+                at: link, withDestinationURL: dir.appendingPathComponent("p.jpg"))
+            let tab = try await harness.open(dir.path)
+            let reads = recording(tab)
+            tab.content.setPaneFilters(
+                PaneFilters(isShown: true, chosen: [.date: [DateFilterPeriod.none.id]], dateField: .dateTaken))
+            #expect(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
+            #expect(reads.asked[0].contains { DiskPath($0) == DiskPath(link.path) })
+
+            tab.content.show(
+                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                changedPaths: nil)
+            #expect(await waitUntil { reads.asked.count == 2 && !tab.content.readingDates })
+            #expect(reads.asked[1].contains { DiskPath($0) == DiskPath(link.path) })
+        }
+
+        // A tab that comes back from the background reads Date Last Opened again: no watch kept it current, and an
+        // item opened meanwhile changes no field of the listing.
+        @Test func aTabComingBackReadsLastOpenedAgain() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Background", ["a.txt", "b.txt"])
+            let tab = try await harness.open(dir.path)
+            let reads = recording(tab)
+            tab.content.setPaneFilters(Self.neverOpened)
+            #expect(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
+            #expect(names(tab) == ["a.txt", "b.txt"])
+
+            // a.txt is opened in another app while the tab is in the background.
+            reads.answer = { $0.hasSuffix("/a.txt") ? Self.opened : nil }
+            tab.activePane.cameBack(refreshingTree: false)
+            #expect(await waitUntil { reads.asked.count == 2 && names(tab) == ["b.txt"] })
+        }
+
+        // Sidecars shown again by a view that doesn't fold them have their dates read, rather than counting as read
+        // with none: a Never Opened sidecar stays listed.
+        @Test func sidecarsShownAgainHaveTheirDatesRead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Sidecars", ["a.jpg", "b.jpg"])
+            try Data(
+                #"<x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#"><rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="3"/></rdf:RDF></x:xmpmeta>"#
+                    .utf8
+            ).write(to: dir.appendingPathComponent("a.xmp"))
+            let tab = try await harness.open(dir.path)
+            tab.perform(.viewAsPreviewGrid)
+            #expect(await waitUntil { tab.content.mode == .previewGrid })
+            if !tab.content.foldsSidecars { tab.perform(.sidecarsFolded) }
+            #expect(await waitUntil { tab.content.foldsSidecars && !names(tab).contains("a.xmp") })
+            let reads = recording(tab)
+            tab.content.setPaneFilters(Self.neverOpened)
+            #expect(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
+            #expect(!reads.asked[0].contains { $0.hasSuffix("a.xmp") })
+
+            tab.perform(.viewAsDetails)
+            #expect(await waitUntil { tab.content.mode == .details })
+            #expect(await waitUntil { reads.asked.contains { $0.contains { $0.hasSuffix("a.xmp") } } })
+            #expect(await waitUntil { !tab.content.readingDates && names(tab).contains("a.xmp") })
+        }
+
+        // Choices only a later build understands filter nothing and read nothing.
+        @Test func choicesOnlyALaterBuildUnderstandsReadNothing() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Unfamiliar", ["a.txt", "b.jpg"])
+            let tab = try await harness.open(dir.path)
+            let reads = recording(tab)
+            tab.content.setPaneFilters(
+                PaneFilters(
+                    isShown: true, chosen: [.date: ["date:q-2026-Q1"], .rating: ["rating:pick"]],
+                    dateField: .lastOpened))
+            await settle()
+            #expect(reads.asked.isEmpty)
+            #expect(!tab.content.readingDates)
+            #expect(names(tab) == ["a.txt", "b.jpg"])
+        }
+
+        // Date Last Opened is taken from the listing only when the listing was read grouped by it: grouped by it but
+        // shown before that read lands, the items' dates are read rather than taken from what the listing had.
+        @Test func lastOpenedIsTakenFromTheListingOnlyWhenItWasReadForIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "GroupedLater", ["a.txt"])
+            let tab = try await harness.open(dir.path)
+            let reads = recording(tab)
+            reads.answer = { _ in Self.opened }
+            // Grouped by Date Last Opened, the listing not yet read for it: its entries have no group date.
+            tab.content.setView(
+                sortBy: tab.content.sortBy, direction: tab.content.sortDirection,
+                foldersFirst: tab.content.foldersFirst,
+                includeHidden: tab.content.includeHidden, groupBy: .lastOpened)
+            tab.content.setPaneFilters(Self.neverOpened)
+            #expect(await waitUntil { reads.asked.count == 1 && !tab.content.readingDates })
+            #expect(names(tab).isEmpty)
+
+            // The listing read for it says a.txt was never opened: that is taken, and nothing read.
+            tab.content.show(
+                folder: tab.content.folderPath, entries: tab.content.listedWhole, selecting: nil, keepingScroll: true,
+                changedPaths: [], reads: ListingReads(groupRead: .lastOpened))
+            #expect(await waitUntil { names(tab) == ["a.txt"] })
+            #expect(reads.asked.count == 1)
+        }
+
+        // A pane opened on another folder takes the pane's date field, with nothing chosen and the bar hidden.
+        @Test func aPaneOpenedOnAnotherFolderTakesTheDateField() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let first = try folder(harness, "First", ["a.txt"])
+            let second = try folder(harness, "Second", ["b.txt"])
+            let tab = try await harness.open(first.path)
+            tab.content.setPaneFilters(
+                PaneFilters(isShown: true, chosen: [.date: [DateFilterPeriod.none.id]], dateField: .dateTaken))
+            let pane = tab.openSecondPane(at: second.path)
+            #expect(await waitUntil { DiskPath(pane.shownFolderPath) == DiskPath(second.path) })
+            #expect(pane.content.keptFilters == PaneFilters(dateField: .dateTaken))
+        }
+    }
+}

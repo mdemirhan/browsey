@@ -321,6 +321,17 @@ public struct PaneFilters: Codable, Equatable, Sendable {
     public var hasChoices: Bool { !names.isEmpty || !chosen.isEmpty }
     /// The filters are shown and narrow the list.
     public var isFiltering: Bool { isShown && hasChoices }
+    /// What a pane opened from this one takes when it starts without filters (a new tab, a pane on another folder):
+    /// the date field alone, which is the pane's, with nothing chosen and the bar hidden; nil when that is the default.
+    public var takenByNewPane: PaneFilters? {
+        guard dateField != .modified || unknownDateField != nil else { return nil }
+        return PaneFilters(dateField: dateField, unknownDateField: unknownDateField)
+    }
+    /// A Date choice this build understands is made: choices only a later build understands filter nothing, so
+    /// nothing is read for them.
+    public var choosesDates: Bool { chosenIDs(.date).contains { DateFilterPeriod(id: $0) != nil } }
+    /// A Rating choice this build understands is made, as for `choosesDates`.
+    public var choosesRatings: Bool { chosenIDs(.rating).contains { Self.knownExactRatingIDs.contains($0) } }
     /// Worth saving with the pane: shown, with something chosen to bring back, or with a non-default date field.
     public var isKept: Bool { isShown || hasChoices || dateField != .modified || unknownDateField != nil }
 
@@ -470,8 +481,9 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         let ids = chosenIDs(group)
         guard !ids.isEmpty else { return true }
         if group == .date {
-            // An unfamiliar date field from a future version suspends date matching rather than running against Modified.
-            guard unknownDateField == nil else { return true }
+            // An unfamiliar date field from a future version suspends date matching rather than running against Modified;
+            // so do choices only a later build understands, which nothing here can match.
+            guard unknownDateField == nil, choosesDates else { return true }
             if facts.usesDateMs {
                 if let dateMatcher { return dateMatcher.matches(facts.dateMs) }
                 return self.dateMatcher().matches(facts.dateMs)

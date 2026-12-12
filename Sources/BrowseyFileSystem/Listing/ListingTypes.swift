@@ -117,8 +117,8 @@ public struct DirectoryEntry: Sendable, Hashable, Codable {
     public var groupTimeMs: Int64?
     /// Only when listed for groups of tags: the name of the item's first tag; nil for one without tags.
     public var firstTag: String?
-    /// Only when listed sorted or grouped by Date Taken: when the photo was taken, in milliseconds since 1970, or the
-    /// item's creation date where it has none (`DatesTaken`).
+    /// Only when listed sorted or grouped by Date Taken: when the picture or movie was taken, in milliseconds since
+    /// 1970 (`DatesTaken`); nil for anything else and for a file without the date.
     public var dateTakenMs: Int64?
     /// Only when listed with its tags' names (the filter bar shows, or the order or groups are by tags): the names,
     /// A to Z; empty for an item without tags. Nil when not read.
@@ -137,16 +137,35 @@ public struct DirectorySnapshot: Sendable, Hashable, Codable {
     /// The time zone identifier used to convert `DirectoryEntry.dateTakenMs` when this snapshot read Date Taken; nil
     /// when Date Taken was not read for this snapshot.
     public var dateTakenTimeZoneID: String? = nil
+    /// The groups the entries were read for, whose date is each entry's `groupTimeMs`; nil when not said.
+    public var groupRead: DirectoryGroupRead? = nil
 
     public init(
         path: String, parentPath: String?, entries: [DirectoryEntry], modifiedTime: Double? = nil,
-        dateTakenTimeZoneID: String? = nil
+        dateTakenTimeZoneID: String? = nil, groupRead: DirectoryGroupRead? = nil
     ) {
         self.path = path
         self.parentPath = parentPath
         self.entries = entries
         self.modifiedTime = modifiedTime
         self.dateTakenTimeZoneID = dateTakenTimeZoneID
+        self.groupRead = groupRead
+    }
+
+    /// What was read for the entries beyond the folder read itself.
+    public var reads: ListingReads { ListingReads(dateTakenTimeZoneID: dateTakenTimeZoneID, groupRead: groupRead) }
+}
+
+/// What a listing read for its entries beyond the folder read: Date Taken (in which time zone) and the date its groups
+/// are of, so a value is taken from the entries only when the listing was read for it.
+public struct ListingReads: Sendable, Hashable {
+    public var dateTakenTimeZoneID: String?
+    /// The groups' date read for the entries; nil for none, as for a listing that doesn't say.
+    public var groupRead: DirectoryGroupRead?
+
+    public init(dateTakenTimeZoneID: String? = nil, groupRead: DirectoryGroupRead? = nil) {
+        self.dateTakenTimeZoneID = dateTakenTimeZoneID
+        self.groupRead = groupRead == DirectoryGroupRead.none ? nil : groupRead
     }
 }
 

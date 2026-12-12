@@ -88,14 +88,15 @@ public final class DirectoryService: Sendable {
         } ?? []
     }
 
-    /// Reads a slow filter-bar date field (`dateTaken` or `lastOpened`) off the main thread, honouring `cancel` mid-run.
+    /// Reads a filter-bar date field the folder's listing didn't give for `paths` off the main thread, honouring
+    /// `cancel` mid-run.
     @concurrent
     public func filterDates(
-        for items: [FilterDateItem], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel
+        for paths: [String], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel
     ) async -> [Int64?]? {
         let fileSystem = fileSystem
         return await BlockingWork.runUnlessCancelled(qos: .utility) {
-            ExplorerListing.filterDates(items, field: field, timeZone: timeZone, cancel: cancel, fileSystem)
+            ExplorerListing.filterDates(paths, field: field, timeZone: timeZone, cancel: cancel, fileSystem)
         } ?? nil
     }
 

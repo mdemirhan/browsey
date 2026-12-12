@@ -43,20 +43,18 @@ extension ExplorerWindowlessTests {
             return tab
         }
 
-        /// Today, as Date Taken's groups name it.
-        private var today: String {
-            DayGroups(now: Date()).key(milliseconds: Int64(Date().timeIntervalSince1970 * 1000)).group.title
-        }
-
-        // Grouped by Date Taken, each day is a group, the latest first, each counting its items; a file without a
-        // photo's date goes by the day it was made. In the Previews view each day has its title over its rows.
+        // Grouped by Date Taken, each day is a group, the latest first, each counting its items; a photo without the
+        // date and a file that isn't one go in No Date Taken, last, never by the day they were made. In the Previews
+        // view each day has its title over its rows.
         @Test func eachDayIsAGroupWithItsCount() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await open(harness, .viewAsPreviewGrid)
-            await tab.group(by: .groupByDateTaken, expecting: [today, "Fri, May 10, 2024", "Sat, Mar 2, 2024"])
+            await tab.group(
+                by: .groupByDateTaken, expecting: ["Fri, May 10, 2024", "Sat, Mar 2, 2024", "No Date Taken"])
             let groups = tab.content.groups
-            #expect(groups.map(\.group.countText) == ["2 items", "1 item", "2 items"])
-            #expect(Set(tab.content.entries[groups[2].range].map(\.name)) == ["a.jpg", "b.jpg"])
+            #expect(groups.prefix(2).map(\.group.countText) == ["1 item", "2 items"])
+            #expect(Set(tab.content.entries[groups[1].range].map(\.name)) == ["a.jpg", "b.jpg"])
+            #expect(Set(tab.content.entries[groups[2].range].map(\.name)) == ["d.jpg", "e.txt"])
             harness.layout(tab)
             let probe = GridProbe(tab: tab)
             probe.layout()
@@ -66,7 +64,8 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // Sorted by Date Taken, the photos go by when they were taken, newest first as the other dates.
+        // Sorted by Date Taken, the photos go by when they were taken, newest first as the other dates, and what has no
+        // date taken after them.
         @Test func sortedByDateTakenThePhotosGoByWhenTheyWereTaken() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await open(harness, .viewAsIcons)
@@ -74,13 +73,15 @@ extension ExplorerWindowlessTests {
             tab.perform(.sortByDateTaken)
             #expect(
                 await waitUntil {
-                    tab.content.entries.map(\.name).suffix(3) == ["c.jpg", "b.jpg", "a.jpg"]
+                    let names = tab.content.entries.map(\.name)
+                    return names.prefix(3) == ["c.jpg", "b.jpg", "a.jpg"] && Set(names.suffix(2)) == ["d.jpg", "e.txt"]
                 })
             #expect(tab.activePane.shownSortBy == .dateTaken)
             await harness.close()
         }
 
-        // The List's Date Taken column: a photo's date once its header is read, the creation date of anything else.
+        // The List's Date Taken column: a photo's date once its header is read, and none for a photo without the date or
+        // anything else.
         @Test func theColumnShowsWhenEachPhotoWasTaken() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await open(harness, .viewAsDetails)
@@ -88,19 +89,29 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.columnState.columns.contains(.dateTaken))
             let entries = Dictionary(uniqueKeysWithValues: tab.content.entries.map { ($0.name, $0) })
             let text = try #require(entries["e.txt"])
-            #expect(tab.content.dateTaken(of: text) == text.listedCreatedAt)
+            #expect(tab.content.dateTaken(of: text) == nil)
             let photo = try #require(entries["c.jpg"])
             var calendar = Calendar(identifier: .gregorian)
             calendar.timeZone = .current
             let taken = try #require(calendar.date(from: DateComponents(year: 2024, month: 5, day: 10, hour: 12)))
             #expect(await waitUntil { tab.content.dateTaken(of: photo) == taken })
             let undated = try #require(entries["d.jpg"])
-            #expect(await waitUntil { tab.content.dateTaken(of: undated) == undated.listedCreatedAt })
+            // Read with the others: its header has no date, so it has none.
+            #expect(
+                await waitUntil {
+                    if case .read = PreviewFactsCache.shared.known(
+                        DiskPath(undated.path), PreviewFactsCache.Stamp(undated))
+                    {
+                        return true
+                    }
+                    return false
+                })
+            #expect(tab.content.dateTaken(of: undated) == nil)
             await harness.close()
         }
 
-        // A photo found in iCloud only shows its creation date and is read again after the next listing, once it may
-        // have come down; not each time its row is drawn meanwhile.
+        // A photo found in iCloud only shows no date and is read again after the next listing, once it may have come
+        // down; not each time its row is drawn meanwhile.
         @Test func aPhotoInICloudOnlyIsReadAgainAfterTheNextListing() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await open(harness, .viewAsDetails)
@@ -113,9 +124,9 @@ extension ExplorerWindowlessTests {
             // meanwhile: it isn't asked for again until the folder is listed again.
             #expect(await waitUntil { tab.content.dateTaken(of: photo) == taken })
             PreviewFactsCache.shared.keep(.inCloudOnly, of: key, stamp: PreviewFactsCache.Stamp(photo))
-            #expect(tab.content.dateTaken(of: photo) == photo.listedCreatedAt)
+            #expect(tab.content.dateTaken(of: photo) == nil)
             try await Task.sleep(for: .milliseconds(300))
-            #expect(tab.content.dateTaken(of: photo) == photo.listedCreatedAt)
+            #expect(tab.content.dateTaken(of: photo) == nil)
             // Listed again (here by Refresh; a change on the disk lists it again too), it is read again.
             tab.perform(.refreshOrApplySearchSort)
             #expect(await waitUntil { !tab.isNavigating })

@@ -35,8 +35,13 @@ public enum DatesTaken {
         return takenMilliseconds(path, timeZone: timeZone, calendar: &calendar)
     }
 
+    /// Whether a file with this extension can have a date taken, so it is worth reading: anything else has none.
+    public static func hasDateTaken(fileExtension: String) -> Bool {
+        PreviewFacts.kind(ofExtension: fileExtension) == .picture
+    }
+
     private static func isPicturePath(_ path: String) -> Bool {
-        PreviewFacts.kind(ofExtension: String(NodePath.extname(path).dropFirst())) == .picture
+        hasDateTaken(fileExtension: String(NodePath.extname(path).dropFirst()))
     }
 
     private static func calendar(for timeZone: TimeZone, cached: inout Calendar?) -> Calendar {

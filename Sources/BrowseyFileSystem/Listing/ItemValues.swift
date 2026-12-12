@@ -25,24 +25,12 @@ public enum ItemValue: Sendable, Hashable {
     }
 }
 
-/// Minimal listing facts needed to resolve a slow date filter field (`lastOpened` or `dateTaken`) for one item.
-public struct FilterDateItem: Sendable, Hashable {
-    public var path: String
-    public var isSymlink: Bool
-    public var createdMs: Int64?
-
-    public init(path: String, isSymlink: Bool, createdMs: Int64?) {
-        self.path = path
-        self.isSymlink = isSymlink
-        self.createdMs = createdMs
-    }
-}
-
 extension ExplorerListing {
-    /// Reads a slow date field (`dateTaken` or `lastOpened`) for `items`, checking `cancel` between steps and
-    /// returning nil if cancelled so partial results are never published as known nils.
+    /// Reads a date field the folder's listing didn't give for `paths` (Date Taken, Date Last Opened, a link's dates,
+    /// Date Added), checking `cancel` between steps and returning nil if cancelled so partial results are never
+    /// published as known nils.
     static func filterDates(
-        _ items: [FilterDateItem], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel,
+        _ paths: [String], field: DateFilterField, timeZone: TimeZone, cancel: ReadCancel,
         _ fileSystem: any ExplorerFileSystem
     ) -> [Int64?]? {
         if cancel.isCancelled { return nil }
@@ -50,46 +38,36 @@ extension ExplorerListing {
         case .lastOpened:
             let reader = fileSystem.lastOpenedReader()
             var out: [Int64?] = []
-            out.reserveCapacity(items.count)
-            for item in items {
+            out.reserveCapacity(paths.count)
+            for path in paths {
                 if cancel.isCancelled { return nil }
-                out.append(reader(item.path))
+                out.append(reader(path))
             }
             return cancel.isCancelled ? nil : out
         case .dateTaken:
-            let paths = items.map(\.path)
             guard
                 let taken = DatesTaken.readMillisecondsIfNotCancelled(
                     paths, timeZone: timeZone, qos: .utility, cancel: cancel)
             else { return nil }
-            var out: [Int64?] = []
-            out.reserveCapacity(items.count)
-            for (item, photoMs) in zip(items, taken) {
-                if cancel.isCancelled { return nil }
-                if let photoMs {
-                    out.append(photoMs)
-                } else if let created = item.createdMs {
-                    out.append(created)
-                } else if item.isSymlink {
-                    let fallback = ((try? fileSystem.stat(item.path)) ?? (try? fileSystem.lstat(item.path)))?
-                        .birthtimeMs
-                    out.append(fallback)
-                } else {
-                    out.append(nil)
-                }
-            }
-            return cancel.isCancelled ? nil : out
+            // Only when the picture or movie was taken: anything else, and a file without the date, has none.
+            return cancel.isCancelled ? nil : taken
         case .modified, .created:
             var out: [Int64?] = []
-            out.reserveCapacity(items.count)
-            for item in items {
+            out.reserveCapacity(paths.count)
+            for path in paths {
                 if cancel.isCancelled { return nil }
-                let stats = (try? fileSystem.stat(item.path)) ?? (try? fileSystem.lstat(item.path))
+                let stats = (try? fileSystem.stat(path)) ?? (try? fileSystem.lstat(path))
                 out.append(field == .modified ? stats?.mtimeMs : stats?.birthtimeMs)
             }
             return cancel.isCancelled ? nil : out
         case .added:
-            return items.map(\.createdMs)
+            var out: [Int64?] = []
+            out.reserveCapacity(paths.count)
+            for path in paths {
+                if cancel.isCancelled { return nil }
+                out.append(fileSystem.addedMs(path))
+            }
+            return cancel.isCancelled ? nil : out
         }
     }
 
@@ -121,12 +99,8 @@ extension ExplorerListing {
             let reader = fileSystem.lastOpenedReader()
             return paths.map { .number(reader($0)) }
         case .dateTaken:
-            let taken = DatesTaken.readMilliseconds(paths, qos: .utility)
-            return zip(paths, taken).map { path, ms in
-                if let ms { return .number(ms) }
-                let created = ((try? fileSystem.stat(path)) ?? (try? fileSystem.lstat(path)))?.birthtimeMs
-                return .number(created)
-            }
+            // Only when the picture or movie was taken: anything else, and a file without the date, has none.
+            return DatesTaken.readMilliseconds(paths, qos: .utility).map { .number($0) }
         case .tags:
             return paths.map { .text(TagNameList.sorted(fileSystem.tagNames($0), order: .current)) }
         case .kind:

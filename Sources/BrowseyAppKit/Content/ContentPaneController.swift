@@ -27,11 +27,11 @@ struct ContentLoaders {
     var values: @MainActor (_ paths: [String], _ field: ItemValueField) async -> [ItemValue] = { paths, _ in
         paths.map { _ in .number(nil) }
     }
-    /// Reads slow filter-bar date fields (`dateTaken`, `lastOpened`) or unresolved symlink timestamps off the main
-    /// thread with cooperative cancel.
+    /// Reads the filter bar's dates the listing didn't give (Date Taken, Date Last Opened, a link's dates) off the
+    /// main thread with cooperative cancel.
     var filterDates:
-        @MainActor (_ items: [FilterDateItem], _ field: DateFilterField, _ timeZone: TimeZone, _ cancel: ReadCancel)
-            async -> [Int64?]? = { items, _, _, _ in items.map(\.createdMs) }
+        @MainActor (_ paths: [String], _ field: DateFilterField, _ timeZone: TimeZone, _ cancel: ReadCancel)
+            async -> [Int64?]? = { paths, _, _, _ in paths.map { _ in nil } }
     /// Items' Finder tags, names and colors.
     var tags: @MainActor (_ paths: [String]) async -> [DiskPath: [FinderTag]] = { paths in
         await BlockingWork.runUnlessCancelled(qos: .utility) {
@@ -467,7 +467,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         /// The folder's listing whole and its sidecars, while the results have their own.
         var listedWhole: [DirectoryEntry]
         var sidecars: ListingSidecars
-        var dateTakenTimeZoneID: String?
+        var reads: ListingReads
         var loadState: ContentLoadState
         var hiddenItemCount: Int
         var details: PathReadCache<EntryMetadata>
@@ -656,7 +656,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if refolds {
             invalidateListedIndex()
             listed = foldedListing
+            // Other items now, the sidecars come or gone: the Date filter's dates are worked out for them anew.
+            filterListingGeneration &+= 1
+            cachedDateBuckets = nil
+            filterDatesCompletedKey = nil
             reorder()
+            reconcileFilterDateDemand()
         }
         // Into a preview view or the Viewer view: the shared sidecars not read yet are read now, which the stars, the
         // marks and the writes that carry them need.
@@ -811,7 +816,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func show(
         folder path: String, entries whole: [DirectoryEntry], sidecars found: ListingSidecars = .none,
         selecting paths: [String]?, keepingScroll: Bool, changedPaths: [String]? = nil,
-        restoring memory: FolderViewMemory? = nil, dateTakenTimeZoneID: String? = nil
+        restoring memory: FolderViewMemory? = nil, reads: ListingReads = ListingReads()
     ) {
         // A list left undrawn for a filter's keys is drawn whole, whatever changed.
         let redrawWaited = pendingFilterRedraw != nil
@@ -842,7 +847,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
             kept.listedWhole = whole
             kept.sidecars = found
-            kept.dateTakenTimeZoneID = dateTakenTimeZoneID
+            kept.reads = reads
             kept.loadState = .loaded
             // What changed meanwhile is read again once the results close (nil: everything).
             kept.details.markChanged(changedPaths)
@@ -875,7 +880,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let wasWaitingForTags =
             sameFolder && paneFilters.isFiltering && !paneFilters.chosenIDs(.tags).isEmpty && tagsUnread
         let wasWaitingForDates =
-            sameFolder && paneFilters.isFiltering && !paneFilters.chosenIDs(.date).isEmpty && datesUnread
+            sameFolder && paneFilters.isFiltering && paneFilters.choosesDates && datesUnread
         // The same listing read again as it was keeps what is on screen as it is. Adding or dropping `tagNames` alone
         // (when the Tags menu opens or closes) leaves every row visually identical, so `changedPaths` excludes those.
         let kept =
@@ -895,7 +900,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             touchedListed = true
         }
         let preserveFilterDates =
-            sameFolder && unchanged && !touchedListed && listingDateTakenTimeZoneID == dateTakenTimeZoneID
+            sameFolder && unchanged && !touchedListed && listingReads == reads
         if !sameFolder {
             listFilter.clear()
             typedNameEnded()
@@ -920,7 +925,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         if !preserveFilterDates {
             filterListingGeneration &+= 1
-            listingDateTakenTimeZoneID = dateTakenTimeZoneID
+            listingReads = reads
             cachedDateBuckets = nil
             filterDatesCompletedKey = nil
         }
@@ -1145,14 +1150,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if searchDisplay != nil, var kept = keptFolder, sameFolder {
             kept.listedWhole = []
             kept.sidecars = .none
-            kept.dateTakenTimeZoneID = nil
+            kept.reads = ListingReads()
             kept.loadState = .failed(error)
             keptFolder = kept
             return
         }
         container.filterBar.closePopover()
         filterListingGeneration &+= 1
-        listingDateTakenTimeZoneID = nil
+        listingReads = ListingReads()
         endLoading()
         readError = nil
         if !sameFolder {
@@ -1204,7 +1209,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         container.filterBar.closePopover()
         forgetFilterDates()
         filterListingGeneration &+= 1
-        listingDateTakenTimeZoneID = nil
+        listingReads = ListingReads()
         listFilter.clear()
         typedNameEnded()
         hiddenItemCount = 0
@@ -1386,8 +1391,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Monotonic counter bumped on every listing/search/refold transition so stale slow-date completions are dropped.
     private var filterListingGeneration = 0
-    /// Time zone identifier used by `ExplorerListing` when computing `entry.dateTakenMs` for the current listing.
-    private var listingDateTakenTimeZoneID: String?
+    /// What the current listing read for its entries beyond the folder read: Date Taken and its time zone, and the
+    /// date its groups are of, so a date is taken from an entry only when the listing was read for it.
+    private var listingReads = ListingReads()
     /// Folder whose Date popover is open now; nil when closed, so merely having Date Taken selected costs zero I/O.
     private var dateMenuOpenedFolder: DiskPath?
     /// Whether an active Date filter is waiting for unread slow or symlink dates.
@@ -1442,7 +1448,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return false
         }
         let openHere = !folderPath.isEmpty && dateMenuOpenedFolder == DiskPath(folderPath)
-        let activeFilter = paneFilters.isFiltering && !paneFilters.chosenIDs(.date).isEmpty
+        let activeFilter = paneFilters.isFiltering && paneFilters.choosesDates
         return openHere || activeFilter
     }
 
@@ -1516,9 +1522,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         case .added:
             return (true, entry.addedMs)
         case .dateTaken:
-            // Prefer fresh listing-provided EXIF timestamps (when computed in this timezone) over older pane cache.
-            if let listedTaken = entry.dateTakenMs, listingDateTakenTimeZoneID == timeZone.identifier {
-                return (true, listedTaken)
+            // The listing's, when it was read for Date Taken in this time zone: a picture's or a movie's, and none for
+            // anything else or a file without the date.
+            if listingReads.dateTakenTimeZoneID == timeZone.identifier {
+                return (true, entry.dateTakenMs)
             }
             let key = DiskPath(entry.path)
             if filterDatesKeptField == .dateTaken, filterDatesKeptFolder == DiskPath(folderPath),
@@ -1527,16 +1534,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             {
                 return (true, kept.ms)
             }
-            // Non-picture regular files and regular folders never need an EXIF read; they fall back to creation time.
-            if !entry.isSymlink,
-                entry.isDirectoryLike || PreviewFacts.kind(ofExtension: entry.fileExtension) != .picture
-            {
-                return (true, entry.createdMs)
+            // Only a picture or a movie has a date taken: anything else has none, with nothing to read. A link is read,
+            // for what it leads to.
+            if !entry.isSymlink, entry.isDirectoryLike || !DatesTaken.hasDateTaken(fileExtension: entry.fileExtension) {
+                return (true, nil)
             }
             return (false, nil)
         case .lastOpened:
-            // Prefer fresh listing-provided Last Opened values when grouped by Last Opened over older pane cache.
-            if activeGroupBy == .lastOpened {
+            // The listing's, when it was read grouped by Date Last Opened.
+            if listingReads.groupRead == .lastOpened {
                 return (true, entry.groupTimeMs)
             }
             let key = DiskPath(entry.path)
@@ -1572,30 +1578,40 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Prunes or invalidates cached filter dates on a same-folder refresh.
     private func invalidateFilterDatesOnRefresh(changedPaths: [String]?, nextEntries: [DirectoryEntry]) {
-        guard let keptField = filterDatesKeptField else {
-            cancelFilterDateRead()
+        cancelFilterDateRead()
+        guard let keptField = filterDatesKeptField else { return }
+        // Anything may have changed: nothing kept holds. A Date Taken is read again cheaply, the picture's own
+        // version deciding whether its header is read again (`DatesTaken`); a link's stamps are its own, and can't.
+        guard let changedPaths else {
+            filterDatesKept.removeAll()
             return
         }
-        if keptField != .dateTaken {
-            // Last Opened xattrs and symlink targets can change without changing entry mtime or size.
-            if let changedPaths {
-                for path in changedPaths { filterDatesKept.removeValue(forKey: DiskPath(path)) }
-            } else {
-                filterDatesKept.removeAll()
-            }
-        }
+        // The items named changed: Last Opened and a link's target change no field of the listing, so theirs go.
+        let touched = Set(changedPaths.map(DiskPath.init))
         let nextByPath = Dictionary(
             nextEntries.map { (DiskPath($0.path), $0) }, uniquingKeysWith: { first, _ in first })
-        let touched = changedPaths.map { Set($0.map(DiskPath.init)) }
         filterDatesKept = filterDatesKept.filter { key, kept in
-            guard let entry = nextByPath[key] else { return false }
-            if let touched, touched.contains(key) { return false }
+            guard let entry = nextByPath[key], !touched.contains(key) else { return false }
             if keptField == .dateTaken {
                 return kept.modifiedMs == entry.modifiedMs && kept.sizeBytes == entry.sizeBytes
             }
             return true
         }
+    }
+
+    /// The folder went unwatched (its tab in the background) and is shown again: what only a watch keeps current is
+    /// read again when wanted. Date Last Opened and a link's dates change no field of the listing, so a read of it
+    /// can't tell; a Date Taken stays where the picture's own time and size still say it is the one read.
+    func folderWasUnwatched() {
+        guard let keptField = filterDatesKeptField else { return }
         cancelFilterDateRead()
+        if keptField == .dateTaken {
+            filterDatesKept = filterDatesKept.filter { $0.value.modifiedMs != nil || $0.value.sizeBytes != nil }
+        } else {
+            filterDatesKept.removeAll()
+        }
+        filterDatesCompletedKey = nil
+        cachedDateBuckets = nil
     }
 
     /// Single source of truth for starting or cancelling slow-date and symlink-date background reads.
@@ -1631,21 +1647,36 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let cancel = ReadCancel()
         filterDateReadCancel = cancel
         filterDateReadInFlight = resolutionKey
-        let requestItems = wantedEntries.map {
-            FilterDateItem(path: $0.path, isSymlink: $0.isSymlink, createdMs: $0.createdMs)
-        }
+        let requestPaths = wantedEntries.map(\.path)
         let stamps = wantedEntries.map { (key: DiskPath($0.path), modifiedMs: $0.modifiedMs, sizeBytes: $0.sizeBytes) }
         // Capture `loader` before creating the task so the controller is not retained across the `await`.
         let loader = loaders.filterDates
         filterDateReadTask = Task { @MainActor [weak self] in
-            let values = await loader(requestItems, field, tz, cancel)
-            guard let self, !cancel.isCancelled, self.filterDateReadGeneration == generation,
-                self.filterListingGeneration == listingGen, DiskPath(self.folderPath) == folder,
-                self.paneFilters.dateField == field, self.currentTimeZone() == tz, self.searchDisplay == nil,
-                let values, values.count == stamps.count
-            else { return }
+            let values = await loader(requestPaths, field, tz, cancel)
+            guard let self, self.filterDateReadGeneration == generation else { return }
+            // The read now current has answered: it is no longer in flight, whatever its answer.
+            self.filterDateReadCancel = nil
+            self.filterDateReadTask = nil
+            self.filterDateReadInFlight = nil
+            // The time zone counts for Date Taken only, which is read on the camera's clock in it.
+            let stillWanted =
+                !cancel.isCancelled && self.filterListingGeneration == listingGen
+                && DiskPath(self.folderPath) == folder && self.paneFilters.dateField == field
+                && (field != .dateTaken || self.currentTimeZone() == tz) && self.searchDisplay == nil
+            guard stillWanted else {
+                // What it was read for changed meanwhile: what is wanted now is asked for.
+                self.reconcileFilterDateDemand()
+                return
+            }
+            guard let values, values.count == stamps.count else {
+                // No answer: the dates stay unread, and the next demand asks again.
+                self.readingDates = false
+                self.updateFilterBar()
+                self.updateStatus()
+                return
+            }
             if self.filterDatesKeptField != field || self.filterDatesKeptFolder != folder
-                || self.filterDatesKeptTimeZone != tz
+                || (field == .dateTaken && self.filterDatesKeptTimeZone != tz)
             {
                 self.filterDatesKept.removeAll()
                 self.filterDatesKeptField = field
@@ -1656,12 +1687,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 self.filterDatesKept[stamp.key] = KeptFilterDate(
                     modifiedMs: stamp.modifiedMs, sizeBytes: stamp.sizeBytes, ms: ms)
             }
+            self.filterDatesKeptTimeZone = tz
             self.filterDatesCompletedKey = resolutionKey
-            self.filterDateReadCancel = nil
-            self.filterDateReadTask = nil
-            self.filterDateReadInFlight = nil
             self.cachedDateBuckets = nil
-            if self.paneFilters.isFiltering && !self.paneFilters.chosenIDs(.date).isEmpty {
+            if self.paneFilters.isFiltering && self.paneFilters.choosesDates {
                 self.filterChanged(.keptWhereShown(previousPaths: self.entryPaths))
             } else {
                 self.readingDates = false
@@ -1829,7 +1858,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         for groups: Set<FilterGroup>, filters: PaneFilters? = nil, nowDate: Date? = nil, calendar: Calendar? = nil
     ) -> DateFilterMatcher? {
         let active = filters ?? paneFilters
-        guard groups.contains(.date), !active.chosenIDs(.date).isEmpty else { return nil }
+        guard groups.contains(.date), active.choosesDates else { return nil }
         return active.dateMatcher(
             now: nowDate ?? now(), calendar: calendar ?? filterCalendar(), locale: FormatLocale.current)
     }
@@ -1957,9 +1986,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Counts that depend on an unread group (Rating, Tags, or a slow Date field) are shown as unknown until ready.
         let counted = typed.map { matcher in all.filter { matcher.matches($0.name, cache: foldedNames) } } ?? all
         let ratingCountsUnknown =
-            (group == .rating || !paneFilters.chosenIDs(.rating).isEmpty) && counted.contains(where: ratingUnknown)
+            (group == .rating || paneFilters.choosesRatings) && counted.contains(where: ratingUnknown)
         let tagsCountsUnknown = group != .tags && !paneFilters.chosenIDs(.tags).isEmpty && tagsUnread
-        let dateCountsUnknown = group != .date && !paneFilters.chosenIDs(.date).isEmpty && datesUnread
+        let dateCountsUnknown = group != .date && paneFilters.choosesDates && datesUnread
         if ratingCountsUnknown || tagsCountsUnknown || dateCountsUnknown {
             rows = rows.map { row in
                 var row = row
@@ -2429,7 +2458,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             regroup()
         }
         if searchDisplay == nil,
-            dateMenuOpenedFolder != nil || (paneFilters.isFiltering && !paneFilters.chosenIDs(.date).isEmpty)
+            dateMenuOpenedFolder != nil || (paneFilters.isFiltering && paneFilters.choosesDates)
         {
             filterChanged(.keptWhereShown(previousPaths: entryPaths))
         }
@@ -2449,7 +2478,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             regroup()
         }
         if searchDisplay == nil,
-            dateMenuOpenedFolder != nil || (paneFilters.isFiltering && !paneFilters.chosenIDs(.date).isEmpty)
+            dateMenuOpenedFolder != nil || (paneFilters.isFiltering && paneFilters.choosesDates)
         {
             filterChanged(.keptWhereShown(previousPaths: entryPaths))
         }
@@ -2481,10 +2510,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if !filters.chosenIDs(.tags).isEmpty, deferringTags ?? tagsUnread {
             filters.chosen[.tags] = nil
         }
-        if !filters.chosenIDs(.rating).isEmpty, deferringRating ?? readingRatings {
+        if filters.choosesRatings, deferringRating ?? readingRatings {
             filters.chosen[.rating] = nil
         }
-        if !filters.chosenIDs(.date).isEmpty, deferringDate ?? datesUnread {
+        if filters.choosesDates, deferringDate ?? datesUnread {
             filters.chosen[.date] = nil
         }
         return filters
@@ -2498,7 +2527,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         readingDates = false
         // The ratings are read only while a rating is chosen, of a folder: taken off, hidden, or search results shown,
         // what is left to read stops.
-        let ratingChosen = paneFilters.isFiltering && !paneFilters.chosenIDs(.rating).isEmpty && searchDisplay == nil
+        let ratingChosen = paneFilters.isFiltering && paneFilters.choosesRatings && searchDisplay == nil
         if !ratingChosen, !ratingsWaiting.isEmpty || !ratingsKept.isEmpty { forgetRatingsWaiting() }
         reconcileFilterDateDemand()
         guard paneFilters.isFiltering else { return }
@@ -2507,7 +2536,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let ratingDeferred = ratingChosen && readRatings(of: entries)
         readingRatings = ratingDeferred
         // Hold ONLY the Date filter off while a slow or symlink date field is still reading, then apply on completion.
-        let dateDeferred = !paneFilters.chosenIDs(.date).isEmpty && searchDisplay == nil && datesUnread
+        let dateDeferred = paneFilters.choosesDates && searchDisplay == nil && datesUnread
         readingDates = dateDeferred
         let filters = effectiveBarFilters(deferringRating: ratingDeferred, deferringDate: dateDeferred)
         let groups = Set(filters.chosen.keys)
@@ -2631,7 +2660,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             }
             ratingsKept[item.key] = KeptRating(stamp: stamp, rating: item.found.facts?.rating, forNow: forNow)
         }
-        guard ratingsWaiting.isEmpty, searchDisplay == nil, !paneFilters.chosenIDs(.rating).isEmpty else { return }
+        guard ratingsWaiting.isEmpty, searchDisplay == nil, paneFilters.choosesRatings else { return }
         filterChanged(.keptWhereShown(previousPaths: entryPaths))
     }
 
@@ -3018,7 +3047,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             endLoading()
             keptFolder = KeptFolder(
                 filterMode: viewFilterMode, listedWhole: listedWhole, sidecars: sidecars,
-                dateTakenTimeZoneID: listingDateTakenTimeZoneID,
+                reads: listingReads,
                 loadState: settled, hiddenItemCount: hiddenItemCount, details: details,
                 scroll: pane?.scrollPosition ?? (0, 0))
         }
@@ -3113,7 +3142,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if let kept { viewFilterMode = kept.filterMode }
         listedWhole = kept?.listedWhole ?? []
         sidecars = kept?.sidecars ?? .none
-        listingDateTakenTimeZoneID = kept?.dateTakenTimeZoneID
+        listingReads = kept?.reads ?? ListingReads()
         // Narrowed again by what was read of them, the folder's own read under the results having made them anew.
         narrowSharedSidecars()
         // As the pane shows sidecars now, which may have been chosen while the results showed.
@@ -3846,21 +3875,22 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         )
     }
 
+    /// When the item was taken, for the List's column: a picture's or a movie's own date, and none for anything else or
+    /// a file without the date, never a date the file system keeps.
     func dateTaken(of entry: DirectoryEntry) -> Date? {
-        if let taken = entry.listedDateTakenAt { return taken }
-        let created = ListCellText.createdAt(entry, details[entry.path])
+        // A listing read for Date Taken has every item's, none included.
+        if listingReads.dateTakenTimeZoneID != nil { return entry.listedDateTakenAt }
         guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) == .picture else {
-            return created
+            return nil
         }
         let key = DiskPath(entry.path)
         switch PreviewFactsCache.shared.known(key, factsStamp(of: entry, key: key)) {
-        case .read(let facts): return facts?.dateTaken ?? created
+        case .read(let facts): return facts?.dateTaken
         case .forNow(let facts):
-            // Its own date, or its creation date, for now; read again once a new listing may have brought it down, as
-            // Previews reads it, but once a listing, so the rows drawn again as dates come don't ask for it over and
-            // over.
+            // Its own date, if any, for now; read again once a new listing may have brought it down, as Previews reads
+            // it, but once a listing, so the rows drawn again as dates come don't ask for it over and over.
             if datesTakenAskedThisListing.insert(key).inserted { askDateTaken(key, entry) }
-            return facts?.dateTaken ?? created
+            return facts?.dateTaken
         case .unknown:
             datesTakenAskedThisListing.insert(key)
             askDateTaken(key, entry)
@@ -4413,7 +4443,7 @@ extension ContentPaneController {
         } else {
             show(
                 folder: folderPath, entries: listedWhole, sidecars: sidecars, selecting: nil, keepingScroll: true,
-                changedPaths: [], dateTakenTimeZoneID: listingDateTakenTimeZoneID)
+                changedPaths: [], reads: listingReads)
         }
         // The pictures that stayed put gain or lose their mark.
         pane?.refresh(paths: Set(sidecars.byPicture.keys))

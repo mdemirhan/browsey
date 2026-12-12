@@ -84,8 +84,8 @@ import Testing
         #expect(DatesTaken.timeZone(offset: "03:00") == nil && DatesTaken.timeZone(offset: "+3:00") == nil)
     }
 
-    // Sorted or grouped by Date Taken, a listing reads each photo's header: the photos by when they were taken, the
-    // other files by when they were made; with neither, nothing is read.
+    // Sorted or grouped by Date Taken, a listing reads each photo's header: the photos by when they were taken, and a
+    // photo without the date last, with none (never when it was made); with neither, nothing is read.
     @Test func aListingSortedOrGroupedByDateTakenReadsEachItemsDate() async throws {
         let root = try TemporaryDirectory()
         defer { root.remove() }
@@ -97,8 +97,12 @@ import Testing
         let sorted = try await service.snapshot(
             path: root.url.path, sortBy: .dateTaken, sortDirection: .ascending, foldersFirst: false)
         #expect(sorted.entries.map(\.name) == ["c digitized.jpg", "b taken.jpg", "a undated.jpg"])
-        #expect(sorted.entries.allSatisfy { $0.dateTakenMs != nil })
-        #expect(sorted.entries[2].dateTakenMs == sorted.entries[2].createdMs)
+        #expect(sorted.entries[0].dateTakenMs != nil && sorted.entries[1].dateTakenMs != nil)
+        #expect(sorted.entries[2].dateTakenMs == nil)
+        // Descending too, the photo without the date stays last.
+        let descending = try await service.snapshot(
+            path: root.url.path, sortBy: .dateTaken, sortDirection: .descending, foldersFirst: false)
+        #expect(descending.entries.map(\.name) == ["b taken.jpg", "c digitized.jpg", "a undated.jpg"])
         let grouped = try await service.snapshot(path: root.url.path, groupRead: .dateTaken)
         let taken = try #require(grouped.entries.first { $0.name == "b taken.jpg" })
         #expect(taken.groupTimeMs == DatesTaken.takenMilliseconds(taken.path) && taken.groupTimeMs != nil)
@@ -268,8 +272,9 @@ import Testing
         #expect(DatesTaken.readMilliseconds([shot.path], timeZone: utc) == [utcMs])
     }
 
-    // Search values for Date Taken skip file-system stat calls on dated photos and fall back lazily for undated items.
-    @Test func itemValuesDateTakenStatsOnlyWhenPhotoHasNoExifDate() throws {
+    // Search values for Date Taken are only when the photo was taken: none for a photo without the date or a file that
+    // isn't one, and nothing else looked at.
+    @Test func itemValuesDateTakenIsOnlyWhenThePhotoWasTaken() throws {
         let root = try TemporaryDirectory()
         defer { root.remove() }
         let taken = root.appending("taken.jpg")
@@ -286,17 +291,15 @@ import Testing
 
         let values = ExplorerListing.values(
             [taken.path, undated.path, note.path], field: .dateTaken, fake, kinds: KindLabeler(describer: nil))
-        #expect(values[0].number == DatesTaken.takenMilliseconds(taken.path))
-        #expect(values[1].number == (try native.stat(undated.path).birthtimeMs))
-        #expect(values[2].number == (try native.stat(note.path).birthtimeMs))
-        // The dated photo never needed the fallback stat; only the undated photo and text file did.
-        #expect(!fake.lookedUp.contains(taken.path))
-        #expect(fake.lookedUp.contains(undated.path))
-        #expect(fake.lookedUp.contains(note.path))
+        #expect(values[0].number == DatesTaken.takenMilliseconds(taken.path) && values[0].number != nil)
+        #expect(values[1].number == nil)
+        #expect(values[2].number == nil)
+        #expect(fake.lookedUp.isEmpty)
     }
 
-    // Cooperative cancellation stops DatesTaken and filterDates without publishing partial results as known nils.
-    @Test func filterDatesAndDatesTakenRespectCancellationAndFallbacks() throws {
+    // Cooperative cancellation stops DatesTaken and filterDates without publishing partial results as known nils; a
+    // Date Taken is only ever when the picture was taken.
+    @Test func filterDatesAndDatesTakenRespectCancellationAndHaveNoFallbacks() throws {
         let root = try TemporaryDirectory()
         defer { root.remove() }
         let taken = root.appending("taken.jpg")
@@ -312,11 +315,7 @@ import Testing
             DatesTaken.readMillisecondsIfNotCancelled(
                 [taken.path, undated.path], timeZone: .current, cancel: cancelled) == nil)
 
-        let items = [
-            FilterDateItem(path: taken.path, isSymlink: false, createdMs: 111),
-            FilterDateItem(path: undated.path, isSymlink: false, createdMs: 222),
-            FilterDateItem(path: note.path, isSymlink: false, createdMs: 333),
-        ]
+        let items = [taken.path, undated.path, note.path]
         let native = NativeFileSystem()
         #expect(
             ExplorerListing.filterDates(items, field: .dateTaken, timeZone: .current, cancel: cancelled, native) == nil)
@@ -324,15 +323,24 @@ import Testing
             ExplorerListing.filterDates(items, field: .lastOpened, timeZone: .current, cancel: cancelled, native) == nil
         )
 
-        // Uncancelled Date Taken uses EXIF for dated photo and provided createdMs for undated/non-photo without extra stat.
+        // Uncancelled Date Taken is the picture's EXIF date, and none for a picture without it or a file that isn't
+        // one: never its creation date, and nothing else looked at.
         let active = ReadCancel()
         let fake = FakeFileSystem()
         let result = try #require(
             ExplorerListing.filterDates(items, field: .dateTaken, timeZone: .current, cancel: active, fake))
+        #expect(result[0] != nil)
         #expect(result[0] == DatesTaken.takenMilliseconds(taken.path))
-        #expect(result[1] == 222)
-        #expect(result[2] == 333)
+        #expect(result[1] == nil)
+        #expect(result[2] == nil)
         #expect(fake.lookedUp.isEmpty)
+
+        // Date Added is the date added, each item asked.
+        let added = FakeFileSystem()
+        added.addedHandler = { path in path == note.path ? 555 : nil }
+        let addedResult = try #require(
+            ExplorerListing.filterDates(items, field: .added, timeZone: .current, cancel: ReadCancel(), added))
+        #expect(addedResult == [nil, nil, 555])
 
         // Mid-batch cancellation stops symlink stat iteration before reaching later items and returns nil.
         let midCancel = ReadCancel()
@@ -341,11 +349,7 @@ import Testing
             midCancel.cancel()
             return try native.stat(path)
         }
-        let symlinkItems = [
-            FilterDateItem(path: taken.path, isSymlink: true, createdMs: nil),
-            FilterDateItem(path: undated.path, isSymlink: true, createdMs: nil),
-            FilterDateItem(path: note.path, isSymlink: true, createdMs: nil),
-        ]
+        let symlinkItems = [taken.path, undated.path, note.path]
         #expect(
             ExplorerListing.filterDates(symlinkItems, field: .modified, timeZone: .current, cancel: midCancel, midFake)
                 == nil)
@@ -359,10 +363,7 @@ import Testing
             atPath: brokenLink.path, withDestinationPath: root.appending("missing.jpg").path)
         let targetStat = try native.stat(taken.path)
         let brokenLstat = try native.lstat(brokenLink.path)
-        let linkItems = [
-            FilterDateItem(path: liveLink.path, isSymlink: true, createdMs: nil),
-            FilterDateItem(path: brokenLink.path, isSymlink: true, createdMs: nil),
-        ]
+        let linkItems = [liveLink.path, brokenLink.path]
         let resolvedMod = try #require(
             ExplorerListing.filterDates(linkItems, field: .modified, timeZone: .current, cancel: ReadCancel(), native))
         #expect(resolvedMod == [targetStat.mtimeMs, brokenLstat.mtimeMs])

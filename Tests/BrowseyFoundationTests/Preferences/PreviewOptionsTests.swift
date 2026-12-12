@@ -212,7 +212,7 @@ struct PreviewOptionsTests {
         let evening = days.key(milliseconds: try ms(2026, 10, 14, 23))
         #expect(morning.group == evening.group && morning.group.title == "Wed, Oct 14")
         #expect(days.key(milliseconds: try ms(2025, 3, 2, 9)).group.title == "Sun, Mar 2, 2025")
-        #expect(days.key(milliseconds: nil).isLast && days.key(milliseconds: nil).group.title == "No Date")
+        #expect(days.key(milliseconds: nil).isLast && days.key(milliseconds: nil).group.title == "No Date Taken")
         let dayFirst = DayGroups(now: now, calendar: calendar, locale: Locale(identifier: "en_GB"))
         #expect(dayFirst.key(milliseconds: try ms(2025, 3, 2, 9)).group.title == "Sun 2 Mar 2025")
 

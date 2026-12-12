@@ -327,7 +327,8 @@ public enum ExplorerTabs {
         new.view?.contentScroll = overSearchResults ? .zero : activeView?.contentScroll ?? .zero
         new.view?.listFilterQuery = ""
         new.view?.listFilterMode = nil
-        new.view?.paneFilters = nil
+        // Its bar starts empty and hidden, reading the date the pane reads.
+        new.view?.paneFilters = activeView?.paneFilters?.takenByNewPane
         new.view?.folderViewMemories = [:]
         return new
     }
