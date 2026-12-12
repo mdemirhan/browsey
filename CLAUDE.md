@@ -9,6 +9,7 @@ A native macOS file browser and professional photo viewer in Swift and AppKit. I
 - `docs/behavior/`: how the app works today, by area. Read the part that covers what is being changed before changing it, and keep it true.
 - `docs/process/commands.md`: what a new command needs so it is in the menus, the command palette, Help and Settings → Shortcuts. Follow it for every command added.
 - `docs/process/releases.md`: how a release is made, from `/release` to What's New. Follow it for every release.
+- `docs/process/changes.md`: how a change is made, from `/change` to landing: what its size and risk call for, the checks, the reviews, when it lands, the report, and what `/away` changes. Follow it for `/change` and `/away`.
 - `docs/process/reviews.md`: how a review's findings are reported (blocker or not, and why what was left was left). Give it to any reviewer started for one. A review by Gemini runs through `scripts/gemini-review.sh`, and one by ChatGPT through `scripts/codex-review.sh` ("Reviews by other models"), never `agy` or `codex` by hand.
 - Open issues are in `docs/state/known-issues.md` and `docs/state/battery.md`, engineering work left for later in `docs/state/tech-debt.md`; what was learned finding a stalled test run or a permission question is in `docs/process/debugging.md`. `docs/README.md` says what is where.
 
@@ -46,7 +47,7 @@ A native macOS file browser and professional photo viewer in Swift and AppKit. I
 
 ## Working in this repository
 
-- Never commit to `main` until the owner says so. Work in a worktree of its own (`.claude/worktrees/<name>`, branch `claude/<name>`), never in the main checkout, and commit there. When the owner says to land it, it goes onto local `main` by fast-forward or rebase, with no pull requests and no merge commits. Nothing is pushed unless the owner asks (`docs/process/code.md`).
+- Never commit to `main` until the owner says so; `/change` says so unless given `stop` (`docs/process/changes.md`, "Landing"). Work in a worktree of its own (`.claude/worktrees/<name>`, branch `claude/<name>`), never in the main checkout, and commit there. When the owner says to land it, it goes onto local `main` by fast-forward or rebase, with no pull requests and no merge commits. Nothing is pushed unless the owner asks (`docs/process/code.md`).
 - A commit message is a short subject (about 72 characters at most) saying what is now true, a blank line, then the detail in the body (`docs/process/code.md`).
 - A request to delete worktrees or branches covers the ones this session made, however it is worded: others that look idle or merged may be another session's work. List them and ask.
 

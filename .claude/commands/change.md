@@ -1,0 +1,8 @@
+---
+description: Make a change to Browsey, from design to landing, with the checks its size and risk call for
+argument-hint: "[small|large] [critical] [design:codex|gemini|both] [review:none|codex|gemini|both] [qa|no-qa] [stop] [away] <what you want>"
+---
+
+Make this change following `docs/process/changes.md`. Read it, and `docs/principles.md`, before anything else.
+
+What the owner asked, options first: $ARGUMENTS

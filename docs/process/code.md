@@ -11,6 +11,7 @@ They are about the work, not the app: what the app does is decided only in [deci
   Work is done and committed in a worktree of its own (`.claude/worktrees/<name>`, on the branch `claude/<name>`), never in the main checkout, and stays on its branch until the owner says to land it.
   It then lands by fast-forward or rebase, never by a merge commit, and there are no pull requests.
   Replaced on 2026-11-15 landing on local `main` as soon as work was done: the owner wants to look at it first.
+  `/change` is the owner's say-so unless given `stop`: the work lands once "Landing" in [changes.md](changes.md) holds (the owner, 2026-12-12).
 - **Nothing is pushed unless the owner asks.**
   Landing on `main` is local;
   pushing to GitHub is a step of its own.

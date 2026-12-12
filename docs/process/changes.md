@@ -1,0 +1,179 @@
+# Making a change
+
+How a change is made here, from `/change` to landing on `main`, what it is checked with, and what `/away` changes.
+How much of this a change goes through follows from two things: its size, and whether it is critical.
+What stands over it is in [principles.md](../principles.md); how a review is reported, in [reviews.md](reviews.md).
+
+## Starting
+
+- **`/change`, then what is wanted, in the owner's words.**
+  Options before the text set what the defaults below would otherwise choose:
+  `small` or `large`, `critical`, `design:codex|gemini|both`, `review:none|codex|gemini|both`, `qa` or `no-qa`, `stop` (don't land), and `away` (as `/away`).
+  Anything else the owner writes is read as written.
+- **The first message names the size and risk chosen, and the checks that follow from them**, then the work goes on without waiting for an answer.
+- **Large** is a change that needs a plan to hold it together: several parts, more than a day's work, or more than one area of the app.
+  Anything else is small.
+- **Critical** is a change that can lose or damage files, touches undo or the write engine, changes what runs at the same time, changes saved state that must keep loading (settings, tabs, tab and window views), touches permissions or security, or touches a path whose speed people feel (listing, scrolling, opening and filtering folders, previews).
+  These are the release blockers of [reviews.md](reviews.md), caught before they are made.
+
+## What follows from size and risk
+
+| | Small | Large | Critical, any size |
+|---|---|---|---|
+| Design | none | `docs/plans/<name>.md` | a short one, in the checkpoint; the plan too if large |
+| Design review | none | ChatGPT | both |
+| The owner's checkpoint | none | yes | yes |
+| Code review | none | ChatGPT | both |
+| QA agent | none | yes | yes |
+| Hand checks | one look, if it shows | yes | yes |
+
+A large, critical change takes the more of each.
+An option given with `/change` wins over the table.
+
+## The bar
+
+- **A case someone can meet is handled, however rarely they meet it.**
+  The app does an operation millions of times, so how often counts across all of them, by everyone ([principles.md](../principles.md), "Safety is weighed, not absolute").
+  An operation leaves every file whole somewhere at every step, so a power cut, a crash, a full disk or a disk pulled out at any moment loses nothing.
+  For files, the cases also include names that clash by case or accents, a file changed or removed by another app during an operation, permission refused part way, a network share lost, a cancel half-way, and two operations on the same items.
+- **File safety is never traded away.**
+  A way to lose or damage files in a case someone can meet is fixed, or waits for the owner;
+  it is never left on purpose.
+  Only a cost to the ordinary case (a slower common operation, an extra question or step) is the owner's to weigh.
+- **A contrived case** (principles.md: several unusual things lining up at once, a disk that lies, an archive made to do harm) **gets a guard when the guard costs next to nothing**;
+  otherwise it goes to the owner as a choice, with what the guard would cost.
+- **Beyond those, a guard stops at the signs in principles.md**, and what was left goes in the report with how often it would be met, what fixing it would cost, and a recommendation.
+- **When in doubt, the owner is asked**, in the shape principles.md gives.
+- **What a change can make slower or heavier is measured, before and after on this Mac, by the measure for it:**
+  - the main thread, where opening, going back into or filtering folders changes: `scripts/stalls.sh`;
+  - scrolling, where drawing rows or cells changes: `scripts/frame-times.sh`;
+  - work done, where a path runs for every item, or a fix is for speed: a CPU-time test (`CPUTime.measureThread`);
+  - memory, where something is kept per item or cached: the app's footprint in a folder of thousands, and whether it comes back down after leaving the folder;
+  - reads, where a change reads more of each file or reads ahead: the reads per item, which a slow network share shows first;
+  - battery, where work runs in the background or on a timer: CPU and wakeups at rest, as [battery.md](../state/battery.md) measures them;
+  - launch, where something is added at launch: the time to the first window.
+
+  A change that can make none of these worse isn't measured.
+  A slowdown is what someone would notice, not a few percent between runs.
+  A cost to any of them needs the owner's yes;
+  a gain found outside the change goes in the report.
+
+## Design (large or critical)
+
+- Read [decisions.md](../decisions.md) and the [behavior/](../behavior/) pages of the areas changed.
+- **A large change's plan is `docs/plans/<name>.md`, and it is the work's memory.**
+  It holds what someone does and sees when it works, as numbered scenarios, and what must stay as it is;
+  the design;
+  the parts it is built in;
+  the owner's answers, quoted;
+  each review finding and what was done with it;
+  and what was checked.
+  It is kept true in the commits that do the work, and read again after the conversation is compacted or the work is handed over.
+  Once the change lands, the plan moves to [records/](../records/).
+- **The design is reviewed before it is built** when the table or the options call for it;
+  the review scripts see the plan as part of the branch's change.
+- **Then one message to the owner: the checkpoint.**
+  It gives the scenarios;
+  what is the owner's to say (how the app behaves, an entry of decisions.md the design goes against, a new setting and whether it belongs to the pane or the app, a cost to speed or a step added to a common action, work growing past twice the size expected), and any doubt, each put as principles.md says;
+  and which `*GUITests` suites the change would run, for the owner to say when, or whether.
+  Each comes with a recommendation.
+  Work goes on with whatever doesn't wait on the answers.
+
+## Building
+
+- A large change is built in parts;
+  each part builds, passes its tests and is committed.
+- A test is never loosened, and no wait is added, to make it pass.
+- The cases to try are those that apply, with one line in the report on any left out and why:
+  a folder of thousands of items;
+  a folder changed by another app while it is shown;
+  a result that arrives after the pane has moved on;
+  the selection, focus and scroll position kept;
+  two windows, both panes, a tab view;
+  undo;
+  quitting and opening again;
+  light and dark;
+  an external disk;
+  a name with accents.
+
+## Checking
+
+- **A test skipped is not a test passed.**
+  The report counts the tests skipped;
+  without the fixtures, the tests that read them are skipped.
+- **Hand checks are scenarios saved in `build/checks/<name>/`** ([tools/capture/README.md](../../tools/capture/README.md)).
+  They are long runs between views, panes and tabs that check the selection, what moved and what the bars say, with a picture of every change to how the app looks.
+  They are run again after the review fixes.
+- **The QA agent gets the scenarios, the cases above and the bar, not the code**, and writes its own runs from them in the built app.
+  What it finds is weighed like a review's findings.
+- **Before the code reviews, one pass over the diff looks for what can be simpler** (`/simplify` in Claude Code).
+- **The code reviews run side by side** (`scripts/codex-review.sh`, `scripts/gemini-review.sh`).
+  Their brief carries reviews.md, the plan, the parts at risk and the bar above.
+  The checkout isn't edited while Codex reads it.
+  Each finding is checked against the code before anything is fixed.
+  Then `--resume` gives each reviewer the other's findings to weigh.
+  Blockers and findings to fix before a release are fixed, and so is anything a fix brought.
+  A second round, of the fixes only (`--base` at the commit after the first round), comes when the first round led to more than small fixes in one place;
+  there is never a third.
+- **After the fixes, the affected tests and the hand checks run again.**
+
+## Landing
+
+Unless `stop` was given, the change lands once all of these hold:
+
+- nothing waits on the owner;
+- the reviews have nothing left to fix;
+- the branch is rebased on the latest `main`, and a full `scripts/ci.sh` passes on it;
+- the GUI suites the owner said to run have passed.
+
+`main` then moves to the branch by fast-forward, and nothing is pushed.
+A test that fails on `main` as well isn't fixed in the change;
+the report says so.
+When something waits on the owner, or `stop` was given, the work stays on its branch and the report says why.
+
+## While the owner is away
+
+`/away`, or `away` with `/change`, says the owner is away until their next message.
+
+- **Nothing waits for the owner, and the work doesn't stop between its parts**;
+  a background run is waited on, not left.
+- **What the checkpoint or a doubt would have asked is decided instead**, by decisions.md, principles.md and what the owner has said in the conversation.
+  Where files are at stake, the safe answer is taken: a guard can be taken out later, and a lost file can't be brought back.
+  Otherwise, the choice is what is easiest to change later: closest to Finder and the system, the smaller change, no new setting.
+- **Each decision is written in the plan as it is made** (in the report, for a small change): the question as it would have been put, the answer taken and why, and the commit to revert for another.
+- **The GUI suites the change reaches are run**, as the screen is free.
+- **The desktop app is asked to keep the Mac awake** while the work runs.
+- **Still the owner's:** an entry of decisions.md (none is added, changed or gone against; where one stands in the way, the report says so), anything pushed, published or sent, and deleting anything this session didn't make.
+- **A part that would grow past twice its size, or would need a new entry in decisions.md, is set aside**, and the rest is finished.
+- **It lands as "Landing" says**, with nothing set aside counting as nothing waiting on the owner.
+  The report opens with the decisions made for the owner.
+
+## The report
+
+1. What was done, in a few lines.
+2. What was checked and how: the tests run and skipped, the hand checks and what they showed, speed before and after.
+3. What might surprise the owner or someone using the app.
+4. Where the work departed from the plan, and why.
+5. Findings left, in the groups of reviews.md, each with a recommendation, and what was left on purpose.
+6. What was found outside the change and left alone.
+7. What waits on the owner, if anything, and whether the change landed.
+
+A small change's report is the lines of these that apply;
+one made while the owner was away opens with the decisions made.
+
+## Examples
+
+```text
+/change
+Show the folder's item count in the path bar.
+```
+
+```text
+/change large review:both stop
+Tags in the sidebar, each one listing the files that have it.
+```
+
+```text
+/change small critical away
+Make a copy that fails half-way leave the destination as it was.
+```

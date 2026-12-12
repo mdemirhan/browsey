@@ -40,7 +40,7 @@ A finding blocks a release when:
 
 Not blockers: what is rare and harmless, what only looks off, slowness no one would notice, missing tests (unless the path untested is one of the six), docs and comments, and code that goes against a decision without hurting anyone, which is "should fix".
 
-A loss that can't be undone but needs a contrived case (a power cut in a given moment, a disk that lies, an archive made to hurt whoever made it) is not a blocker by itself.
+A loss that can't be undone but needs a contrived case (several unusual things lining up at once, a disk that lies, an archive made to hurt whoever made it: [principles.md](../principles.md)) is not a blocker by itself.
 It goes under "It needs a choice from the owner", with what guarding against it would cost the ordinary case.
 
 ## What was found and not fixed
