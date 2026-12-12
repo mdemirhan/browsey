@@ -104,8 +104,10 @@
                 }
             }
             // Cancelled once it is under way: the hold shares the main actor with this test, so it waits in its pause.
-            let waited = ContinuousClock.now
-            while calls < 2, ContinuousClock.now - waited < .seconds(60) { try await Task.sleep(for: .milliseconds(5)) }
+            // Waited for by the wait's own turns: in a full run the main actor is the bundle's, and a minute of other
+            // tests' layouts there once ran out a wait by the wall clock before the hold had stepped twice
+            // (`docs/process/debugging.md`).
+            #expect(await waitUntil { calls >= 2 })
             task.cancel()
             let atCancel = calls
             let held = try #require(await task.value)

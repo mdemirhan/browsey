@@ -28,6 +28,7 @@ Look once and find the cause:
   A reading of 600 files needs some 25 turns there, each behind everything queued; the wait's own steps of 25 ms came back a second late, and once the wall clock's 30 s were gone it looked once more and gave up, the batch's answer queued right behind it.
   `QuitBackgroundWorkTests.quittingWhileAFolderIsMeasuredEndsAtOnce` ran past its one-minute `timeLimit` so the same day (70 s), its stall samples showing the main thread on other tests' Settings layouts throughout: a time limit that only stops a hang is three minutes now.
   `waitUntil` now counts its own turns (a late one as a few steps) and gives up only after four times its time by the wall clock; the reading's wait says where it stood (`PreviewFactsReading.state`, `BlockingWork.counts`) if it ever stops short again.
+  `HoldStepTests.cancelledItStops` waited for its hold by the wall clock of its own (60 s) and gave up so in a full run on 2026-12-12: every test beside it ended at the same 65.6 s, and the stall sample showed the main thread on other tests' Settings and translucent-text layouts. It waits with `waitUntil` now.
 - A full run of more than about a minute, with nothing else running, means something is wrong.
 - Only one test run goes on at a time on one Mac;
   several at once stall each other.
