@@ -150,7 +150,6 @@ Levels follow [process/reviews.md](../process/reviews.md).
 |---|---|---|---|---|---|---|
 | C1 | Minified single-line files are lexed and colored whole on the main thread, at open and on every key (`SyntaxColoring.swift:387`). (G) | Agree, the worst of the syntax-coloring items | Med (near-hang) | Occasional | M | Med |
 | C2 | Search sort uses ICU compare and category in every comparison, on main, at each 0.12 s poll (`SearchResults.swift:166`). (G) | Agree | Med | Occasional | M | Low–Med: `search-sort.json` must still match |
-| C3 | Filter typing in Previews takes about 150 ms per key at 3,000 items. (C) | Agree; already known (tech-debt "Lists", comment at `ContentPaneController.swift:2052`) | Med | Common in big folders | L | Med |
 | C4 | Grouped grid headers are laid out and redrawn on every scroll tick: `leadingInset` has no equality guard (`GroupHeaderView.swift:21`, `ItemGridPane.swift:171`). (G) | Agree | Low | Common | S | Low |
 | C5 | Clipboard popover measures every item, with no early exit at 420 pt (`ClipboardMenuView.swift:134`). (G) | Agree | Low–Med | Rare (thousands copied) | S | Low |
 | C6 | Whole menu bar rebuilt on every Viewer toggle, just for Rename's key (`MainMenu.swift:184`). (G) | Agree | Low | Common | S | Low |
@@ -170,7 +169,42 @@ Levels follow [process/reviews.md](../process/reviews.md).
 - **Keep the folder view warm across Viewer trips (G).** Recommendation: leave; M effort, medium risk.
 - **Compact path bar give-way order and the Compare header (C).** Cosmetic; the order was chosen on 2026-11-30.
 
-### Phase 4: tests and tooling
+### Phase 4: Previews at small sizes (C3), investigated before anything is built
+
+Taken out of Phase 2 on 2026-12-12, as what Codex measured isn't what is felt.
+- **What was measured:** Codex timed a filter key typed alone in Preview Rows at 64 pt, a maximized window, 3,000 items.
+  The worst main-thread block for such a key was 143–151 ms, against 66–69 ms in List and 84–96 ms in Icons at 32 pt.
+  That time is the redraw of every item on screen for the new list.
+- **Why it isn't felt:**
+  - Typed quickly, keys don't wait for it: from 500 items, a key with another waiting behind it isn't drawn (`ContentPaneController.coalescedFilterMinimum`).
+  - Codex's folder held 235 empty JPEGs and 248 empty PDFs, which take the slower fallback path.
+  - The previews coming in after the list is drawn is the pipeline working as meant, not this cost.
+
+The phase does three things, in order:
+
+1. **Measure and understand.**
+   - Time a single filter key, and a burst, in Preview Grid and Rows at 64, 96, 128 and 160 pt.
+   - Compare with Icons at the same sizes, in a screen-sized and a maximized window.
+   - Use real pictures (the kitchen-sink folders of 1,000, 2,500 and 5,000) alongside a mixed folder.
+   - Split the block into its parts (the list, layout, item views entered and reused, captions, badges, picture lookups), by `scripts/stalls.sh` and `scripts/frame-times.sh`, on demand.
+2. **Question the smallest preview sizes.**
+   Icons go from 32 to 128 pt and the preview views from 64 to 512 pt, so the two overlap from 64 to 128.
+   - What do the preview views give at 64–128 pt that Icons doesn't?
+     - Rows lays pictures out by their shape;
+     - Grid draws each whole in a square;
+     - captions are chosen, with a background;
+     - sidecars are folded;
+     - the facts (date taken, rating) are read for the layout and the filters.
+   - Which of those still tells at those sizes?
+   - What do Finder's Gallery, Photos and Lightroom offer as their smallest?
+   - Should the preview views' smallest size rise (to 96 or 128), and should Icons stay the view for small pictures?
+     A size change is the owner's to decide, and saved sizes below a new minimum need a rule.
+3. **Decide with the numbers.**
+   - If the smallest sizes change, measure again at the new smallest: the cost scales with the items on screen, so it may no longer show.
+   - If it still shows, then fix the redraw.
+     Codex suggested reusing matched indices and row keys, and moving the match onto a snapshot with a generation check.
+
+### Phase 5: tests and tooling
 
 - **A regression test with each fix above**:
   - Undo fuzz with tag and permission actions, and the invariant "unrelated ids keep their path and metadata";
