@@ -100,12 +100,14 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
 
 - **The folder each window shows in front is watched**, so what another app, Terminal or a download changes there shows without a refresh.
   A tab at the back isn't watched: it reads its folder again when it comes back, compares it with what it showed, item by item, by date and size, and draws again and checks the previews of only what changed.
+  The rows found changed have their details (size, dates, permissions) and tags read again, and a picture's stars are read again when its sidecar's date or size changed.
 - **A window that can't be seen stops watching after 1.5 s**: hidden with the app, minimized, or covered whole by other windows (`WindowWatchVisibility`).
   The grace period lets a Space switch, Mission Control or a tab dragged between windows pass without stopping anything.
   The Trash isn't paused, as its watch is one on each disk's Trash, which can't all say when they run again, nor is a window whose tab a floating Info panel describes while that panel can be seen.
   - Paused, the folder's listing kept for a few seconds is let go of when no other window still watches it, or when a change was waiting to be told, so another window opening it meanwhile reads the disk.
 - **A window coming back reads its folders as a tab coming back does.**
-  Once each front pane's watch runs again, that folder's kept listing is let go of and the folder is read again and compared with what the pane shows, item by item: a file edited in place is found by its date and size, and only what changed is drawn again and has its preview checked.
+  Once each front pane's watch runs again, that folder's kept listing is let go of and the folder is read again and compared with what the pane shows, item by item: a file edited in place is found by its date and size, and only what changed is drawn again, has its details read again and has its preview checked.
+  ⌘R reads everything again, the details of every item included.
   The read waits for the watch to run, so nothing changed in between is missed, and it waits, as any change from outside does, while a dialog, a menu, a drag, a rename or a file operation holds the pane's changes.
   - A navigation to another folder under way as the watch runs drops the read; if that navigation fails, the pane reads its folder once the navigations settle, keeping on screen the message saying why the other folder didn't open.
     A read of the folder begun after the watch asked, by a change from outside or a navigation that shows the folder, takes the place of that read.

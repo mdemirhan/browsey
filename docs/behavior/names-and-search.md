@@ -87,14 +87,17 @@ How names are ordered and matched, what search and the filters find, batch renam
     - **A period is chosen as a rule, in or out, the same in every folder**: checking a row puts it in, and unchecking a row inside a period that is in takes it out of it ("2022 except June").
       A row is checked when every day of it holding items here is in, − when some are;
       checking a − row puts it in whole, and unchecking a checked one takes off everything chosen inside it.
+      Unchecking the last checked row inside a period unchecks the period, and so on up, as a tree's checkboxes do: nothing stays chosen that shows no mark here.
+      A period whose days holding items here are all out shows − under "Selected", as it still filters.
       The Recent rows and the row without a date are choices beside the calendar: an item is shown when the calendar puts it in or any of them holds it.
       The bar's button says the choices so: "2022 except June", or "Date · 2" for two.
     - **The date field is the pane's** (the owner, 2026-12-12): kept with the pane, its tab and at quit, and by tab views;
       a new tab and a pane opened from this one take it, with nothing chosen and the bar hidden.
     - **Dates the folder's listing doesn't give are read only when wanted**: Date Last Opened, Date Taken and a link's dates, off the main thread, while the Date menu is open or a date is chosen, and cancelled when no longer wanted.
       While they are read, the Date filter is held off and the menu says "Reading dates…".
-      They are kept while they still hold: a change the watch names reads its items again, one that names none reads them all, a tab coming back from the background reads Last Opened and a link's dates again, and only Date Taken depends on the time zone.
+      They are kept while they still hold: a change the watch names reads its items again, one that names none reads them all, a tab or window coming back reads Last Opened and a link's dates again, and only Date Taken depends on the time zone, so a zone change reads it again.
   - **Clear is always there**, a link, dimmed with nothing to clear, so nothing moves when the first value is chosen;
+    in a menu it is enabled whenever that menu has a choice, though no row here shows it (a value of another build, or a period this folder has no items in);
     it never becomes an icon, as an icon for it reads as a close button.
     A separate ✕ hides the bar.
   - **It is one line, and gives way a step at a time**: the titles of the menus with nothing chosen, the count of items, values as counts, then the names and menus one at a time from the right end into a » menu, as the toolbar's items go, and how a name matches last, rather than all at once.

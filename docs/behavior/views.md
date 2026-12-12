@@ -68,7 +68,10 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
 - **Date Taken is a group, an order and a List column**, and the Date filter's field of that name: when a picture or movie was taken, read from the file, never a date the file system keeps (the owner's decision, 2026-12-12).
   A picture's is from its EXIF (DateTimeOriginal, else DateTimeDigitized), the camera's clock as it showed it, read on this Mac's clock whatever offset the camera wrote (15:00 abroad reads 15:00 here, not moved into this Mac's zone; the Info panel says the offset beside it), read from the file's header with ImageIO's properties and never its pixels.
   A movie's is from its own metadata, read with AVFoundation from its header: QuickTime's creation date as the camera's clock, as a picture's, else the movie header's creation time, which is universal time, shown on this Mac's clock.
-  Anything else has none: a folder, a document, a sidecar, and a picture or movie without the date.
+  A movie whose header takes longer than 10 seconds to read is left unread, not dateless, and read again when next wanted.
+  Anything else has none: a folder, a document, a sidecar, a picture or movie without the date, or with one no clock shows (31 February).
+  Only a file is read, and a link to one is read for what it leads to: a folder named like a picture, or a link to one, has none.
+  Search results read their own.
   A file in iCloud only is not read, so nothing is downloaded for it, and has none until it is downloaded and the folder listed again.
   The order and the groups read it for every item of the folder, only while chosen, as the listing is made ("What the folder on screen needs is read for it" in [app.md](app.md));
   the column, hidden until shown, reads it for the rows on screen off the main thread and fills in as it comes, and is empty for an item with none.
