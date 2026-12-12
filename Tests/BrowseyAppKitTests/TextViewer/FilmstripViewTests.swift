@@ -191,6 +191,66 @@ import Testing
         #expect(await waitUntil(timeout: .seconds(60)) { isRed(2) })
     }
 
+    // The same reading of the folder filtered another way brings back the files it hid as they were, with their
+    // previews kept, not checked again, even through a filter that shared no file with the one before; a file changed
+    // meanwhile is the next reading's to check.
+    @Test func aFilterBringsTheFilesBackWithoutCheckingThemAgain() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        var items: [FilmstripItem] = []
+        for index in 0..<4 {
+            let url = folder.url.appending(path: "\(index).jpg")
+            try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
+            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+        }
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
+        strip.layoutSubtreeIfNeeded()
+        strip.show(items, current: 0, reading: 1)
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 4 })
+        let listing = strip.listingForTests
+        // Down to one file, then to another (nothing in common), then back to all: the same reading throughout.
+        strip.show([items[0]], current: 0, reading: 1)
+        strip.show([items[1]], current: 0, reading: 1)
+        #expect(strip.listingForTests === listing)
+        try TestPictures.writeJPEG(
+            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path))
+        strip.show(items, current: 0, reading: 1)
+        #expect(strip.listingForTests === listing)
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 4 })
+        func isRed(_ index: Int) -> Bool {
+            guard let image = strip.drawnPicture(at: index).cgImage(forProposedRect: nil, context: nil, hints: nil),
+                let color = TestPictures.middleColor(of: image)
+            else { return false }
+            return color.red > color.blue && color.red > color.green
+        }
+        try await Task.sleep(for: .milliseconds(200))
+        #expect(!isRed(2), "kept as it was read")
+    }
+
+    // Hidden, the strip asks for no preview; shown again, it asks for those of its places.
+    @Test func aHiddenStripAsksForNothing() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        var items: [FilmstripItem] = []
+        for index in 0..<4 {
+            let url = folder.url.appending(path: "h\(index).jpg")
+            try TestPictures.writeJPEG(width: 96, height: 64, color: .green, exif: nil, to: url)
+            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+        }
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
+        strip.isHidden = true
+        strip.layoutSubtreeIfNeeded()
+        strip.show(items, current: 0)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(strip.previewPaths.isEmpty)
+        #expect(items.allSatisfy { !IconThumbnails.store.wasAsked(path: $0.path) })
+        // Shown again, as the Viewer shows it: laid out anew.
+        strip.isHidden = false
+        strip.needsLayout = true
+        strip.layoutSubtreeIfNeeded()
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 4 })
+    }
+
     // The previews of places scrolled far away from are let go: the previews' cache keeps them under its budget, and
     // the strip keeps only those of the places it shows.
     @Test func thePreviewsOfPlacesScrolledAwayFromAreLetGo() async throws {

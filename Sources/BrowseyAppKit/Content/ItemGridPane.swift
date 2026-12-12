@@ -97,10 +97,19 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     /// The paths selected, for drawing.
     private(set) var selectedPaths = Set<DiskPath>()
     /// Stands for this reading of the folder: previews are checked against their files once for each
-    /// (`ThumbnailStore.load`). Made anew when the host's reading changes (`ContentPaneHost.readingGeneration`), so a
-    /// filter typed, changed or cleared checks no preview again.
-    private(set) var listing = NSObject()
-    /// The host's reading `listing` stands for.
+    /// (`ThumbnailStore.load`). Follows the host's reading (`ContentPaneHost.readingGeneration`) wherever it is asked
+    /// for, so a filter typed, changed or cleared checks no preview again, and an item made after the folder may have
+    /// changed unseen (a tab come back) checks its own, however the list was drawn since. A host with no reading of
+    /// its own makes one at every list drawn whole (`readEntries`).
+    var listing: NSObject {
+        if let reading = host?.readingGeneration, reading != listingReading {
+            listingObject = NSObject()
+            listingReading = reading
+        }
+        return listingObject
+    }
+    private var listingObject = NSObject()
+    /// The host's reading `listingObject` stands for.
     private var listingReading: Int?
     /// The round of making the items: bumped as every item is made again (`collection.reloadData()`), so that those
     /// not made again in the round are the ones the collection no longer shows (`takeBackDroppedRequests`).
@@ -370,9 +379,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         indexCache = nil
         linearLookupCount = 0
         pathsCache = nil
-        let reading = host?.readingGeneration
-        if reading == nil || reading != listingReading { listing = NSObject() }
-        listingReading = reading
+        if host?.readingGeneration == nil { listingObject = NSObject() }
     }
 
     func adoptEntries() {
@@ -445,10 +452,10 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
             change.takes(keys, to: host.entryKeys)
         else { return false }
         // The same listing: the previews of the items that stay aren't checked against their files again; those of the
-        // files that changed are (`filesChanged`).
-        let sameListing = listing
+        // files that changed are (`filesChanged`). A host with a reading of its own says when it changed (`listing`).
+        let sameListing = listingObject
         readEntries()
-        listing = sameListing
+        listingObject = sameListing
         collection.performBatchUpdates {
             collection.deleteItems(at: Set(change.removed.map { IndexPath(item: $0, section: 0) }))
             collection.insertItems(at: Set(change.inserted.map { IndexPath(item: $0, section: 0) }))
@@ -708,7 +715,17 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         _ collectionView: NSCollectionView, didEndDisplaying item: NSCollectionViewItem,
         forRepresentedObjectAt indexPath: IndexPath
     ) {
-        guard collectionView.indexPath(for: item) == nil else { return }
+        guard collectionView.indexPath(for: item) == nil else {
+            // Told while it still has a place, as AppKit may tell it before or after giving it one: looked at again once
+            // the main loop turns, when it has its place or none.
+            DispatchQueue.main.async { [weak self, weak item] in
+                MainActor.assumeIsolated {
+                    guard let self, let item, self.collection.indexPath(for: item) == nil else { return }
+                    (item as? GridItemView)?.stopAsking()
+                }
+            }
+            return
+        }
         (item as? GridItemView)?.stopAsking()
     }
 

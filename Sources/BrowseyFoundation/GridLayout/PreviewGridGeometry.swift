@@ -9,7 +9,7 @@ import Foundation
 /// - Rows: every picture at the row's height, its width by its own shape; each row is filled to the pane's width by
 ///   growing its height a little (or, where that would grow it more than taking the next picture in would shrink it,
 ///   by shrinking it), and the last row of each group keeps the height chosen. A file whose shape isn't known yet is
-///   a square.
+///   a square, a movie 16:9 (`wide`).
 ///
 /// A caption under the picture takes room below it in both layouts; one over its foot takes none. Each group starts
 /// on a row of its own after its header. Positions are in the scrolling content, from its top left corner.
@@ -274,7 +274,9 @@ public struct PreviewPlaces: Equatable, Sendable {
         let count = aspects.count
         var changed: [Int] = []
         changed.reserveCapacity(changes.count)
-        for (index, aspect) in changes where index >= 0 && index < count && aspects[index] != aspect {
+        // A late shape drawn inside its place goes too: the place is laid out by the shape given, whatever it was.
+        for (index, aspect) in changes
+        where index >= 0 && index < count && (aspects[index] != aspect || lateShapes[index] != nil) {
             aspects[index] = aspect
             lateShapes[index] = nil
             changed.append(index)
@@ -458,30 +460,29 @@ public struct PreviewPlaces: Equatable, Sendable {
     @discardableResult
     public mutating func settleLate(_ index: Int, aspect: Double) -> LateShape {
         guard aspect.isFinite, aspect > 0, let number = row(ofItem: index) else { return .none }
+        let drawnBefore = picture(ofItem: index)
+        /// Nothing moved: the picture is drawn otherwise, or as it was.
+        func drawn() -> LateShape { picture(ofItem: index) == drawnBefore ? .none : .drawn(index) }
         guard metrics.layout == .rows else {
-            let before = aspects[index]
-            aspects[index] = aspect
-            return before.map { abs($0 - aspect) < 0.01 } == true ? .none : .drawn(index)
+            if aspects[index].map({ abs($0 - aspect) >= 0.01 }) ?? true { aspects[index] = aspect }
+            return drawn()
         }
         let row = rows[number]
         let shape = min(Self.aspectRange.upperBound, max(Self.aspectRange.lowerBound, aspect))
         // Against the shape its place was laid out by, its row's widths scaled to fill the pane as they are.
         let laid = rowAspect(index)
+        guard abs(shape - laid) >= 0.01 else {
+            // Its place has its shape, within a rounding: it is known now, as a layout would take it.
+            if aspects[index].map({ abs($0 - aspect) >= 0.01 }) ?? true { aspects[index] = aspect }
+            if lateShapes[index] != nil { lateShapes[index] = nil }
+            return drawn()
+        }
         let width = max(1, (widths[index] * shape / laid).rounded())
         let given = widths[index] - width
         guard given >= 1 else {
-            let late: Double? = abs(shape - laid) < 0.01 ? nil : aspect
-            // Its place has its shape: it is known now, as a layout would take it.
-            if late == nil { aspects[index] = aspect }
-            let before = lateShapes[index]
-            lateShapes[index] = late
-            let same =
-                switch (before, late) {
-                case (nil, nil): true
-                case (let was?, let now?): abs(was - now) < 0.01
-                default: false
-                }
-            return same ? .none : .drawn(index)
+            // Wider, or narrower by less than a point: drawn whole inside its place, laid out by the shape it had.
+            if lateShapes[index].map({ abs($0 - aspect) >= 0.01 }) ?? true { lateShapes[index] = aspect }
+            return drawn()
         }
         widths[index] = width
         for item in (index + 1)..<row.items.upperBound { lefts[item] -= given }
@@ -581,11 +582,13 @@ extension PreviewPlaces: GroupNavigation {
 
 extension PreviewPlaces {
     /// The shape of the pictures `aspects` on average, width over height, as Rows lays them out: each held to
-    /// `aspectRange`, a square where it isn't known yet.
-    public static func meanRowsAspect(_ aspects: [Double?]) -> Double {
+    /// `aspectRange`, a square where it isn't known yet, 16:9 for one of `wide`.
+    public static func meanRowsAspect(_ aspects: [Double?], wide: IndexSet = []) -> Double {
         guard !aspects.isEmpty else { return 1 }
-        let sum = aspects.reduce(0.0) { sum, aspect in
-            sum + min(max(aspect ?? 1, aspectRange.lowerBound), aspectRange.upperBound)
+        var sum = 0.0
+        for (index, aspect) in aspects.enumerated() {
+            let laid = aspect ?? (wide.contains(index) ? wideAspect : 1)
+            sum += min(max(laid, aspectRange.lowerBound), aspectRange.upperBound)
         }
         return sum / Double(aspects.count)
     }
@@ -620,17 +623,18 @@ extension PreviewPlaces {
     /// folder's pictures `aspects`; `size` itself when there is none. Pictures that all fit in one row, which keeps the
     /// size chosen, go a step of points at a time.
     public static func rowsSize(
-        after size: Int, bigger: Bool, aspects: [Double?], width: Double, sizes: ClosedRange<Int>, step: Int
+        after size: Int, bigger: Bool, aspects: [Double?], wide: IndexSet = [], width: Double, sizes: ClosedRange<Int>,
+        step: Int
     ) -> Int {
-        let aspect = meanRowsAspect(aspects)
+        let aspect = meanRowsAspect(aspects, wide: wide)
         if Double(aspects.count) <= picturesPerRow(size: Double(size), aspect: aspect, width: width) {
             return min(max(size + (bigger ? step : -step), sizes.lowerBound), sizes.upperBound)
         }
         var ladder = rowsSizes(aspect: aspect, width: width, sizes: sizes, step: step)
         // Mixed shapes may still hold fewer a row at the largest size than at the last step: then it is one too.
         if let last = ladder.last, last < sizes.upperBound,
-            laidOutPerRow(aspects, size: sizes.upperBound, width: width)
-                < laidOutPerRow(aspects, size: last, width: width) - 0.25
+            laidOutPerRow(aspects, wide: wide, size: sizes.upperBound, width: width)
+                < laidOutPerRow(aspects, wide: wide, size: last, width: width) - 0.25
         {
             ladder.append(sizes.upperBound)
         }
@@ -640,11 +644,16 @@ extension PreviewPlaces {
 
     /// How many pictures a full row holds on average at `size`, laid out, for a few hundred of `aspects` taken evenly
     /// across the folder, so the answer doesn't change as the pane scrolls.
-    static func laidOutPerRow(_ aspects: [Double?], size: Int, width: Double) -> Double {
+    static func laidOutPerRow(_ aspects: [Double?], wide: IndexSet = [], size: Int, width: Double) -> Double {
         let stride = max(1, aspects.count / 300)
-        let sample = Swift.stride(from: 0, to: aspects.count, by: stride).map { aspects[$0] }
+        let taken = Array(Swift.stride(from: 0, to: aspects.count, by: stride))
+        let sample = taken.map { aspects[$0] }
+        var sampleWide = IndexSet()
+        if !wide.isEmpty {
+            for (place, index) in taken.enumerated() where wide.contains(index) { sampleWide.insert(place) }
+        }
         let metrics = Metrics(size: Double(size), layout: .rows, caption: .none, captionPlace: .under)
-        let full = PreviewPlaces(metrics: metrics, width: width, aspects: sample).rows.dropLast()
+        let full = PreviewPlaces(metrics: metrics, width: width, aspects: sample, wide: sampleWide).rows.dropLast()
         guard !full.isEmpty else { return Double(sample.count) }
         return Double(full.reduce(0) { $0 + $1.items.count }) / Double(full.count)
     }

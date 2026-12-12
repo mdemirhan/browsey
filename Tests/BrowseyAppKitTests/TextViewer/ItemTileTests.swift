@@ -41,4 +41,22 @@ struct ItemTileTests {
         #expect(await waitUntil { provider.asked.contains(1024) })
         #expect(provider.asked.filter { $0 == 512 }.count == 1 && provider.asked.contains(1024))
     }
+
+    // A tile taken off the screen is freed, its request with it: the store keeps what stands for the tile's reading
+    // of its file with the preview, which isn't the tile.
+    @Test func aTileTakenOffTheScreenIsFreed() async {
+        let provider = AnsweringProvider()
+        let store = ThumbnailStore(provider: provider, pressure: MemoryPressure())
+        weak var gone: ItemTileView?
+        do {
+            let tile = ItemTileView(path: "/f/clip.mov")
+            tile.start(
+                icon: NSImage(size: NSSize(width: 16, height: 16)), wantsPreview: true, kind: .file, store: store,
+                pixelSize: 256)
+            #expect(await waitUntil { tile.shown != .icon })
+            gone = tile
+        }
+        #expect(await waitUntil { gone == nil })
+        #expect(store.loadedPicture(forPath: "/f/clip.mov") != nil)
+    }
 }

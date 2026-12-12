@@ -319,10 +319,29 @@ public final class ThumbnailStore {
     }
 
     /// The preview kept of the file at `key`, for a pane to lay its place out by before asking for it: looked up by
-    /// the key the pane has, without touching the order previews are let go in. One of a file that changed since is
-    /// the old file's, shown and laid out by until the new one comes, as `load` gives it at once.
+    /// the key the pane has, without touching the order previews are let go in. None for one marked changed
+    /// (`markChanged`), which may be of another file than the one at the path now.
     public func keptPicture(of key: DiskPath) -> ThumbnailPicture? {
-        peekAny(key)?.picture
+        guard let cached = peekAny(key), cached.checkedFor != nil else { return nil }
+        return cached.picture
+    }
+
+    /// Whether the store keeps any preview, to look one up by.
+    public var keepsPictures: Bool { cache.count > 0 || !keptFolders.isEmpty }
+
+    /// Whether the preview kept of the file at `key` was checked against the file for `listing`. An answer `load` gives
+    /// at once otherwise is the one kept from before, shown until the check gives the one to keep: of the file as it
+    /// was, maybe another shape.
+    public func isChecked(_ key: DiskPath, for listing: AnyObject) -> Bool {
+        peekAny(key)?.checkedFor === listing
+    }
+
+    /// Whether the preview kept of the file at `key` is the one a request at `size` for a screen of `screen` and for
+    /// `listing` ends with: checked for it, and made at that size or larger. An answer given at once otherwise is one
+    /// to show meanwhile, which another answer follows.
+    public func isFinal(_ key: DiskPath, size: Int, shownIn screen: ScreenColorSpace?, for listing: AnyObject) -> Bool {
+        guard let cached = peekAny(key) else { return false }
+        return cached.checkedFor === listing && cached.covers(size, in: screen)
     }
 
     /// Lets go of every preview kept (no pane shows them any more); loads under way still answer, and the pictures on

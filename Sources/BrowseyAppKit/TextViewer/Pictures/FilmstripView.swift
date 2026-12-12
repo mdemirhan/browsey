@@ -297,8 +297,10 @@ final class FilmstripView: NSView {
             }
             let listedBefore = Set(before.lazy.map(\.path))
             sameFolder = items.contains { listedBefore.contains($0.path) }
-            let filteredOnly = sameFolder && reading != nil && reading == shownReading
-            strip.show(items, sameFolder: sameFolder, filteredOnly: filteredOnly)
+            // The same reading filtered another way, even to files none of which were listed (another tag, nothing
+            // at all): the previews kept are of the files as they are.
+            let filteredOnly = reading != nil && reading == shownReading
+            strip.show(items, sameFolder: sameFolder || filteredOnly, filteredOnly: filteredOnly)
             listsShown += 1
         } else if items != strip.items {
             strip.retag(all: items)
@@ -525,6 +527,8 @@ final class FilmstripView: NSView {
     var previewCount: Int { strip.previews.count }
     /// The files whose previews are kept, for a test.
     var previewPaths: Set<String> { Set(strip.previews.keys) }
+    /// What the strip's previews are checked against their files for, for a test.
+    var listingForTests: NSObject { strip.listing }
     /// The places a ring's change drew again, in order, for a test, since `forgetRedrawn`, which starts the count: in
     /// the app nothing is kept of them.
     var placesRedrawn: [Int] { strip.redrawn ?? [] }
@@ -673,7 +677,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     /// The icons asked of the window's store, by their key in it.
     private var iconLoads: [String: LoadHandle] = [:]
     /// Stands for this list of files in the previews' cache, which checks a preview against its file once for it.
-    private var listing = NSObject()
+    private(set) var listing = NSObject()
     private var store: ThumbnailStore { IconThumbnails.store }
 
     isolated deinit {
@@ -742,24 +746,33 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             let (a, b) = (onScreen?.contains($0) == true, onScreen?.contains($1) == true)
             return a != b ? a : abs($0 - middle) < abs($1 - middle)
         }
+        let space = ScreenColorSpace.of(window)
+        let listing = self.listing
         for index in order
         where
             (previews[items[index].path] == nil || outdated.contains(items[index].path)
             || standIns.contains(items[index].path)) && loads[items[index].path] == nil
         {
             let item = items[index]
+            let key = DiskPath(item.path)
+            let atOnce = AnswerFlag()
             loads[item.path] = store.load(
-                path: item.path, kind: item.kind, size: size, shownIn: ScreenColorSpace.of(window), listing: listing
+                path: item.path, kind: item.kind, size: size, shownIn: space, listing: listing
             ) {
                 [weak self] picture in
                 guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
-                // Both let go of: a stand-in can be outdated too, its strip resized while its own was made.
-                let wasStandIn = self.standIns.remove(item.path) != nil
-                let wasOutdated = self.outdated.remove(item.path) != nil
-                let standIn = wasStandIn || wasOutdated
+                // The answer it ends with: one given at once otherwise (the picture kept from before, a smaller one) is
+                // shown meanwhile, the place still marked, so a strip hidden before the end asks again as it shows.
+                let final = !atOnce.value || self.store.isFinal(key, size: size, shownIn: space, for: listing)
+                // A stand-in can be outdated too, its strip resized while its own was made: both let go of at the end.
+                let standIn = self.standIns.contains(item.path) || self.outdated.contains(item.path)
+                if final {
+                    self.standIns.remove(item.path)
+                    self.outdated.remove(item.path)
+                }
                 guard let picture else {
                     // None of the strip's own: a stand-in drawn meanwhile goes, for the kind's icon.
-                    if standIn {
+                    if standIn, final {
                         self.previews[item.path] = nil
                         self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
                     }
@@ -768,6 +781,7 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
                 self.previews[item.path] = picture.image
                 self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
             }
+            atOnce.value = false
             // The Preview views' own preview of it, kept already, is drawn until the strip's comes, rather than its
             // kind's icon: coming from Preview Grid or Rows, the strip's first frame has the pictures. Only while the
             // strip's own is being made: a file the store makes none of keeps its icon.
@@ -832,23 +846,29 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             outdated = outdated.filter { shown.contains($0) }
         }
         let size = pixelSize(of: look)
+        let space = ScreenColorSpace.of(window)
+        let listing = self.listing
         for index in range where isChanged(items[index].path) {
             let item = items[index]
-            // Hidden: the old one is kept and marked, and asked for again as the strip shows.
-            guard asks else {
-                if previews[item.path] != nil { outdated.insert(item.path) }
-                continue
-            }
+            // The old one is kept and marked until the new one comes: hidden, it is asked for again as the strip
+            // shows, as it is if the strip is hidden before the answer.
+            if previews[item.path] != nil { outdated.insert(item.path) }
+            guard asks else { continue }
+            let key = DiskPath(item.path)
+            let atOnce = AnswerFlag()
             loads[item.path] = store.load(
-                path: item.path, kind: item.kind, size: size, shownIn: ScreenColorSpace.of(window), listing: listing
+                path: item.path, kind: item.kind, size: size, shownIn: space, listing: listing
             ) {
                 [weak self] picture in
                 guard let self, let picture, self.items.indices.contains(index), self.items[index].path == item.path
                 else { return }
-                self.outdated.remove(item.path)
+                if !atOnce.value || self.store.isFinal(key, size: size, shownIn: space, for: listing) {
+                    self.outdated.remove(item.path)
+                }
                 self.previews[item.path] = picture.image
                 self.setNeedsDisplay(self.rect(of: index).insetBy(dx: -4, dy: -4))
             }
+            atOnce.value = false
         }
     }
 
@@ -1191,3 +1211,9 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         }
     }
 #endif
+
+/// Whether the store's answer is the one it gave at once, while it was asked.
+@MainActor
+private final class AnswerFlag {
+    var value = true
+}

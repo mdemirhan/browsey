@@ -113,10 +113,10 @@ class IconViewController: ItemGridPane {
         previewsInLine = true
         for indexPath in collection.indexPathsForVisibleItems().sorted() {
             let index = indexPath.item
-            guard entries.indices.contains(index), let item = collection.item(at: indexPath) as? ThumbnailItem else {
-                continue
-            }
-            item.previewWanted(now: onScreen?.contains(index) ?? true)
+            guard entries.indices.contains(index), let item = collection.item(at: indexPath) else { continue }
+            // One that took its requests back and is shown all the same asks again.
+            if (item as? GridItemView)?.stoppedAsking == true { configure(item, entry: entries[index], index: index) }
+            (item as? ThumbnailItem)?.previewWanted(now: onScreen?.contains(index) ?? true)
         }
     }
 
