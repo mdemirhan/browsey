@@ -2650,7 +2650,7 @@ extension MainWindowController: ExplorerWindowHandle {
             // is scrolled; the other pane leaves the tree to the active one.
             let keepingTree = !sidebar.model.rootPath.isEmpty
             for pane in panes {
-                pane.viewChanged(keepingTree: pane !== activePane || keepingTree, keepingSelection: true)
+                pane.viewChanged(keepingTree: pane !== activePane || keepingTree, reordered: false)
                 pane.searchStore?.session.hiddenFilesChanged(includeHidden)
             }
         case .refreshOrApplySearchSort:

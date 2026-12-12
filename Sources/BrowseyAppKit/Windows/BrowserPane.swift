@@ -1171,7 +1171,8 @@ final class BrowserPane {
 
     /// `readFailure` is what a folder that can't be read does; by default only the sidebar's favorites, locations and
     /// links open anyway. `quiet`: the folder is on screen and is only read again, so no "Loading…". `keepingSelection`:
-    /// it is read in place, its selection and scroll staying. `arrives`: the pane's first folder counts as gone to (the
+    /// it is read in place, its selection and scroll staying; `reordered`: in another order, which shows the lead in
+    /// its new place, or the top with nothing selected (`ContentPaneController.show`). `arrives`: the pane's first folder counts as gone to (the
     /// one step of its history is there already).
     /// Where the folder on screen is in the history, while a Back, Forward or jump that hasn't arrived yet has moved
     /// the history ahead of it; nil when the two agree.
@@ -1187,7 +1188,8 @@ final class BrowserPane {
     func attemptNavigation(
         to path: String, history move: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
         goToFailure: ((String) -> Void)? = nil, readFailure: ReadFailure? = nil, quiet: Bool = false,
-        keepingSelection: Bool = false, restoringView: Bool = false, arrives: Bool = false, cause: NavigationCause
+        keepingSelection: Bool = false, reordered: Bool = false, restoringView: Bool = false, arrives: Bool = false,
+        cause: NavigationCause
     ) async -> NavigationOutcome {
         // A pane sent somewhere before it was first read takes this as its first read.
         if !loaded {
@@ -1195,7 +1197,7 @@ final class BrowserPane {
             firstRead = .reading
             let outcome = await attemptNavigation(
                 to: path, history: move, open: open, keepingSearch: keepingSearch, goToFailure: goToFailure,
-                readFailure: readFailure, quiet: quiet, keepingSelection: keepingSelection,
+                readFailure: readFailure, quiet: quiet, keepingSelection: keepingSelection, reordered: reordered,
                 restoringView: restoringView, arrives: arrives, cause: cause)
             finishFirstRead(outcome.didOpen)
             return outcome
@@ -1453,7 +1455,7 @@ final class BrowserPane {
             content.show(
                 folder: shownPath, entries: entries, sidecars: sidecars(of: entries),
                 selecting: keepingSelection ? nil : [],
-                keepingScroll: keepingSelection, changedPaths: [], restoring: memory,
+                keepingScroll: keepingSelection, reordered: reordered, changedPaths: [], restoring: memory,
                 reads: snapshot.reads)
             // Before the window draws, so the folder underneath does not flash by. The folder is what they lie over: the
             // tree and the path bar show it.
@@ -1680,7 +1682,7 @@ final class BrowserPane {
         setSort(next.sortBy, next.direction)
     }
 
-    /// Puts the folder in this order: it is read again ("replace"), and the selection is not kept.
+    /// Puts the folder in this order: it is read again ("replace"), and the selection is kept (`viewChanged`).
     func setSort(_ field: SortByPreference, _ direction: SortDirectionPreference) {
         if folderView?.shown.keeps(.sort) == true {
             folderView?.shown.sort = FolderViewSort(by: field, direction: direction)
@@ -1754,12 +1756,10 @@ final class BrowserPane {
     /// The pane's order, Folders First or hidden files changed: the content pane shows it, the folder is read again in
     /// place and the choice is saved with the tab.
     /// `keepingTree`: the tree sees to itself, and the folder read again leaves it alone.
-    /// `keepingSelection`: the items are the same but for the hidden ones, so what is selected stays selected, and
-    /// the list stays where it was scrolled, with the lead item still in view if it was; another order starts at the
-    /// top with nothing selected, but in the Viewer view, which shows the selection: what is on screen stays, in its
-    /// new place in the strip (the owner, 2026-12-05).
-    func viewChanged(keepingTree: Bool = false, keepingSelection: Bool = false) {
-        let keepingSelection = keepingSelection || shownViewMode == .viewer
+    /// What is selected stays selected, as Finder keeps it. `reordered`: another order, which shows the lead in its new
+    /// place, or the top with nothing selected; not (Hidden Files), the same items but for the hidden ones, the list
+    /// staying where it was scrolled with the lead still in view if it was.
+    func viewChanged(keepingTree: Bool = false, reordered: Bool = true) {
         content.setView(
             sortBy: shownSortBy, direction: shownSortDirection, foldersFirst: shownFoldersFirst,
             includeHidden: includeHidden, groupBy: shownGroupBy, groupReversed: shownGroupReversed)
@@ -1774,7 +1774,8 @@ final class BrowserPane {
         let path = folderPath
         holdingTab {
             _ = await $0.attemptNavigation(
-                to: path, history: .replace, open: open, keepingSearch: true, keepingSelection: keepingSelection,
+                to: path, history: .replace, open: open, keepingSearch: true, keepingSelection: true,
+                reordered: reordered,
                 cause: .followingDisk)
         }
     }

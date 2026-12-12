@@ -860,11 +860,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     /// Shows a folder that was read. `selecting` is what to select (those that exist); `keepingScroll` for the same
-    /// folder read again; `restoring` is how the folder looked when it was left (Back, Forward): its selection, trimmed
-    /// to what is still there, and its scroll position.
+    /// folder read again; `reordered`: read again in another order (`newOrderShown`); `restoring` is how the folder
+    /// looked when it was left (Back, Forward): its selection, trimmed to what is still there, and its scroll position.
     func show(
         folder path: String, entries whole: [DirectoryEntry], sidecars found: ListingSidecars = .none,
-        selecting paths: [String]?, keepingScroll: Bool, changedPaths: [String]? = nil,
+        selecting paths: [String]?, keepingScroll: Bool, reordered: Bool = false, changedPaths: [String]? = nil,
         restoring memory: FolderViewMemory? = nil, reads: ListingReads = ListingReads()
     ) {
         // A list left undrawn for a filter's keys is drawn whole, whatever changed.
@@ -1119,11 +1119,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 resanitizeSelection(previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths)
             }
         }
+        let reordered = reordered && sameFolder && memory == nil
+        let atTopForNewOrder = newOrderShown(reordered)
+        let startsAtTop = !keepingScroll || atTopForNewOrder
         closeRenameIfItemLeft()
         // Other groups are another order, whose rows are all drawn again.
         let sameOrderAndGroups = sameFolder && keysVersion == versionBefore
         let regrouped = groups != groupsBefore
-        if let kept, !unchanged, keepingScroll, inlineRename == nil, sameOrderAndGroups, !redrawWaited {
+        if let kept, !unchanged, !startsAtTop, inlineRename == nil, sameOrderAndGroups, !redrawWaited {
             // The same rows in the same order: only the rows of the items that changed visually are drawn again.
             // Adding or dropping `tagNames` alone leaves every row visually unchanged, so adopting the fresh buffer
             // avoids a full-folder reload and thumbnail invalidation when opening or closing the Tags menu.
@@ -1137,7 +1140,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 pane?.reloadRows(paths: reloaded)
             }
             filesChanged(changedPaths, besides: reloaded)
-        } else if let kept, !unchanged, keepingScroll, inlineRename == nil, !regrouped, groups.isEmpty,
+        } else if let kept, !unchanged, !startsAtTop, !reordered, inlineRename == nil, !regrouped, groups.isEmpty,
             !redrawWaited,
             let change = ListChange.between(previousKeys, entryKeys), pane?.apply(change) == true
         {
@@ -1147,12 +1150,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let reloaded = Set(kept.changedPaths.lazy.map(DiskPath.init)).union(customIconPaths).subtracting(inserted)
             if !reloaded.isEmpty { pane?.reloadRows(paths: reloaded) }
             filesChanged(changedPaths, besides: reloaded.union(inserted))
-        } else if !unchanged || !keepingScroll || regrouped || !sameOrderAndGroups || redrawWaited {
+        } else if !unchanged || startsAtTop || regrouped || !sameOrderAndGroups || redrawWaited {
             // Every row drawn again, as a new listing: each preview is checked against its file again.
-            // The same folder in another order (a sort, Folders First, hidden files) starts at its top, and the List
-            // stays where it was scrolled sideways: the column whose header was clicked stays in view.
-            let keptLeft = sameFolder && !keepingScroll && pane is ListViewController ? pane?.scrollPosition.left : nil
-            reloadPane(scrollToTop: !keepingScroll)
+            // The same folder starting at its top (another order with nothing selected) stays where it was scrolled
+            // sideways in the List: the column whose header was clicked stays in view.
+            let keptLeft = sameFolder && startsAtTop && pane is ListViewController ? pane?.scrollPosition.left : nil
+            reloadPane(scrollToTop: startsAtTop)
             // The Viewer's strip keeps the previews of the same folder's items as it is drawn again (a list drawn whole
             // asks for each anew): with nothing said of what changed, they are checked against their files.
             if sameFolder, changedPaths == nil { viewerPane?.filesChanged(paths: nil) }
@@ -1337,7 +1340,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // The same groups the other way round need no read: they are put in order again at once.
         if groupReversed != self.groupReversed {
             self.groupReversed = groupReversed
-            if searchDisplay == nil, !listed.isEmpty { regroup() }
+            if searchDisplay == nil, !listed.isEmpty { regroup(reordered: groupBy != .none) }
         }
         barScaleCache = nil
         pane?.refreshLook()
@@ -2275,6 +2278,27 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
     }
 
+    /// Every row drawn again, at the top when `atTop`, the List staying where it was scrolled sideways.
+    private func reloadPane(atTopKeepingLeft atTop: Bool) {
+        let keptLeft = atTop && pane is ListViewController ? pane?.scrollPosition.left : nil
+        reloadPane(scrollToTop: atTop)
+        if let keptLeft, let top = pane?.scrollPosition.top { pane?.scrollPosition = (top, keptLeft) }
+    }
+
+    /// Another order (a sort, Folders First, other groups or the groups reversed) keeps the selection, as Finder does:
+    /// its lead is brought into view in its new place, asked before the rows are drawn so they are laid out once.
+    /// Whether the list starts at its top instead, with nothing selected.
+    private func newOrderShown(_ reordered: Bool) -> Bool {
+        guard reordered else { return false }
+        if selection.isEmpty {
+            // Where the items that left stood means nothing in another order: the arrow keys start from the top.
+            selection.gapIndex = nil
+            return true
+        }
+        revealCount += 1
+        return false
+    }
+
     /// A selection made while the list waited to be drawn, not told yet.
     private var selectionAnnouncementOwed = false
 
@@ -2569,13 +2593,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     // MARK: Groups
 
-    /// The groups made again over the same items (the day changed, search results grouped otherwise): every row is
-    /// drawn again where the list is scrolled.
-    private func regroup() {
+    /// The groups made again over the same items: every row is drawn again. `reordered`: the groups reversed or search
+    /// results grouped otherwise (`newOrderShown`); not the day or the time zone changing, which keep the order and
+    /// leave the list where it is scrolled.
+    private func regroup(reordered: Bool = false) {
         let previousPaths = entryPaths
         reorder()
         resanitizeSelection(previousPaths: previousPaths)
-        reloadPane(scrollToTop: false)
+        reloadPane(atTopKeepingLeft: newOrderShown(reordered))
         pane?.syncSelection()
         refreshState()
         updateStatus()
@@ -2637,7 +2662,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     func setSearchGroupReversed(_ reversed: Bool) {
         guard reversed != searchGroupReversed else { return }
         searchGroupReversed = reversed
-        if searchDisplay != nil { regroup() }
+        if searchDisplay != nil { regroup(reordered: searchGroupBy != .none) }
     }
 
     /// Search results' Group By: they are grouped again at once, as they carry what their groups need.
@@ -2646,7 +2671,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         searchGroupBy = by
         guard searchDisplay != nil else { return }
         readSearchValues()
-        regroup()
+        regroup(reordered: true)
     }
 
     /// The bar's filters with any unread/deferred groups temporarily suspended, shared by listing, tag-key
@@ -3195,6 +3220,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // narrowed or changed, reads only the results that have no value yet. The same search run again finds the
         // files as they are now: the dates, sizes and tags read for the last run go.
         let runAgain = !newList && searchDisplay?.run != display.run
+        // The results sorted otherwise (their header, Sort By): another order (`newOrderShown`).
+        let resorted =
+            !newList
+            && searchDisplay.map { $0.sortBy != display.sortBy || $0.sortDirection != display.sortDirection } == true
         if searchDisplay.map({ DiskPath($0.rootPath) }) != DiskPath(display.rootPath) || runAgain {
             searchValues.reset()
         }
@@ -3272,9 +3301,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             }
         }
         // The views see the results' columns and order.
-        if newList || keysVersion != versionBefore {
+        if newList || keysVersion != versionBefore || resorted {
             selection = selection.sanitized(entryCount: entryKeys.count, contains: { position(of: $0) != nil })
-            reloadPane(scrollToTop: newList)
+            if newList { reloadPane(scrollToTop: true) } else { reloadPane(atTopKeepingLeft: newOrderShown(resorted)) }
         } else {
             pane?.adoptEntries()
             pane?.refreshLook()

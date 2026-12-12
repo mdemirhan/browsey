@@ -274,6 +274,72 @@ extension ExplorerWindowlessTests {
             #expect(try position(of: lead, tab) == names.count - 1)
             #expect(try leadIsInView(tab))
             #expect(try scroller(tab).scrollOrigin != before)
+
+            // With nothing selected, results put in another order start at the top, also an order that leaves each in
+            // its place: by Category, every one a document, they are by name; then by Name, as they are.
+            tab.content.select(paths: [])
+            tab.content.search?.requestSort(.category)
+            #expect(await waitUntil { tab.content.entries.first?.path == lead })
+            tab.content.pane?.scrollPosition = (top: 4_000, left: 0)
+            harness.layout(tab)
+            let shown = tab.content.entries.map(\.path)
+            tab.content.search?.requestSort(.name)
+            #expect(await waitUntil { (try? self.scroller(tab).scrollOrigin.y) == 0 })
+            #expect(tab.content.entries.map(\.path) == shown)
+            await harness.close()
+        }
+
+        // Another order keeps the selection, as Finder does, with no step in the history, and shows the lead in its new
+        // place though it was scrolled away; with nothing selected, another order starts at the top, also one that
+        // leaves every item in its place (Name to Kind, every file a text file).
+        @Test func aNewSortKeepsTheSelectionAndShowsTheLead() async throws {
+            let (harness, tab, _) = try await open(.viewAsDetails)
+            let other = tab.content.entries[5].path
+            let lead = tab.content.entries[10].path
+            tab.content.select(paths: [other, lead])
+            tab.content.pane?.scrollPosition = (top: 6_000, left: 0)
+            harness.layout(tab)
+            #expect(try !leadIsInView(tab))
+            let history = tab.navigationHistory.paths
+
+            tab.setSort(.name, .desc)
+            #expect(await waitUntil { tab.content.entries.first?.name == "item-399.txt" && !tab.isNavigating })
+            harness.layout(tab)
+            #expect(tab.content.selection.paths == [other, lead])
+            #expect(tab.content.selection.leadPath == lead)
+            #expect(try leadIsInView(tab))
+            #expect(tab.navigationHistory.paths == history)
+
+            tab.content.select(paths: [])
+            tab.content.pane?.scrollPosition = (top: 2_000, left: 0)
+            harness.layout(tab)
+            let shown = tab.content.entries.map(\.path)
+            let redraws = tab.content.wholeRedraws
+            tab.setSort(.kind, .desc)
+            #expect(await waitUntil { tab.content.wholeRedraws > redraws && !tab.isNavigating })
+            harness.layout(tab)
+            #expect(tab.content.entries.map(\.path) == shown)
+            #expect(try scroller(tab).scrollOrigin.y == 0)
+            await harness.close()
+        }
+
+        // A size step while the new order is read leaves the lead out of view, as a step does with the old rows still
+        // on screen: the listing in the new order shows it, from 150 to 249, out of view at either place.
+        @Test func aSizeStepWhileANewOrderIsReadStillShowsTheLead() async throws {
+            let (harness, tab, _) = try await open(.viewAsIcons)
+            let lead = tab.content.entries[150].path
+            tab.content.select(paths: [lead])
+            tab.content.pane?.scrollPosition = (top: 100_000, left: 0)
+            harness.layout(tab)
+            #expect(try !leadIsInView(tab))
+
+            tab.setSort(.name, .desc)
+            tab.perform(.increaseSize)
+            harness.layout(tab)
+            #expect(await waitUntil { tab.content.entries.first?.name == "item-399.txt" && !tab.isNavigating })
+            harness.layout(tab)
+            #expect(try position(of: lead, tab) == 249)
+            #expect(try leadIsInView(tab))
             await harness.close()
         }
 
@@ -443,8 +509,12 @@ struct LeadStaysOnThePaneTests {
         #expect(content.pane.map { $0.scrollPosition.top > 0 || $0.scrollPosition.left > 0 } == true)
     }
 
+    /// The List counts its groups' titles among its rows; the other views count the items.
     private func leadIsInView(_ content: ContentPaneController, _ scroller: any RevealScroller) throws -> Bool {
         let lead = try #require(content.selection.leadPath)
+        if let list = content.pane as? ListViewController {
+            return scroller.isInView(index: try #require(list.row(of: DiskPath(lead))))
+        }
         return scroller.isInView(index: try #require(content.entries.firstIndex { $0.path == lead }))
     }
 
@@ -457,6 +527,91 @@ struct LeadStaysOnThePaneTests {
 
     private func position(of path: String, _ content: ContentPaneController) throws -> Int {
         try #require(content.entries.firstIndex { $0.path == path })
+    }
+
+    /// 200 files `a-…` then 200 `z-…`, grouped by name: the A group, then the Z group.
+    private func lettersGrouped(_ view: ExplorerViewMode) throws -> (ContentPaneController, any RevealScroller) {
+        _ = NSApplication.shared
+        let content = ContentPaneController(
+            mode: view, folderSizes: FolderSizeService.shared.sizes(for: 9_002), loaders: .placeholder)
+        content.view.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        content.setView(sortBy: .name, direction: .asc, foldersFirst: true, includeHidden: false, groupBy: .name)
+        let entries = ["a", "z"].flatMap { letter in
+            (0..<200).map { ContentModelTests.entry(String(format: "\(letter)-%03d.txt", $0)) }
+        }
+        content.show(folder: "/f", entries: entries, selecting: nil, keepingScroll: false)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(content.groups.count == 2)
+        return (content, try #require(content.pane as? any RevealScroller))
+    }
+
+    private func reverseGroups(_ content: ContentPaneController, _ reversed: Bool) {
+        content.setView(
+            sortBy: .name, direction: .asc, foldersFirst: true, includeHidden: false, groupBy: .name,
+            groupReversed: reversed)
+        content.view.layoutSubtreeIfNeeded()
+    }
+
+    // The groups reversed are another order: the lead is shown in its new place though it was scrolled away; with
+    // nothing selected the list starts at its top.
+    @Test(arguments: [ExplorerViewMode.details, .icons])
+    func reversedGroupsShowTheLeadOrStartAtTheTop(_ view: ExplorerViewMode) throws {
+        let (content, scroller) = try lettersGrouped(view)
+        let lead = content.entries[30].path
+        content.select(paths: [lead])
+        content.pane?.scrollPosition = (top: 100_000, left: 0)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(try !leadIsInView(content, scroller))
+        reverseGroups(content, true)
+        #expect(try position(of: lead, content) == 230)
+        #expect(content.selection.paths == [lead])
+        #expect(try leadIsInView(content, scroller))
+
+        content.select(paths: [])
+        content.pane?.scrollPosition = (top: 3_000, left: 0)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(scroller.scrollOrigin.y > 0)
+        reverseGroups(content, false)
+        #expect(scroller.scrollOrigin.y == 0)
+    }
+
+    // Midnight regroups the dates in the same order: the list stays where it is scrolled, nothing selected.
+    @Test func midnightLeavesTheListWhereItIs() throws {
+        let (content, scroller) = try pane(.details)
+        content.setView(sortBy: .name, direction: .asc, foldersFirst: true, includeHidden: false, groupBy: .modified)
+        let anHourAgo = Int64((Date().timeIntervalSince1970 - 3_600) * 1_000)
+        let entries = content.listed.map { entry in
+            var dated = entry
+            dated.modifiedMs = anHourAgo
+            return dated
+        }
+        content.show(folder: "/f", entries: entries, selecting: nil, keepingScroll: true)
+        content.view.layoutSubtreeIfNeeded()
+        content.pane?.scrollPosition = (top: 3_000, left: 0)
+        content.view.layoutSubtreeIfNeeded()
+        let scrolled = scroller.scrollOrigin
+        let redraws = content.wholeRedraws
+        #expect(scrolled.y > 0)
+
+        content.now = { Date().addingTimeInterval(86_400) }
+        content.dayChanged()
+        content.view.layoutSubtreeIfNeeded()
+        // Regrouped: every row drawn again.
+        #expect(content.wholeRedraws > redraws)
+        #expect(scroller.scrollOrigin == scrolled)
+    }
+
+    // Where a selected item that left stood is forgotten by another order, so the arrow keys start from the top.
+    @Test func anotherOrderForgetsWhereTheItemsThatLeftStood() throws {
+        let (content, _) = try pane(.details)
+        let gone = content.entries[200].path
+        content.select(paths: [gone])
+        content.dropFromSelection([gone])
+        #expect(content.selection.gapIndex == 200)
+        let rest = content.listed.filter { $0.path != gone }.reversed()
+        content.setView(sortBy: .name, direction: .desc, foldersFirst: true, includeHidden: false)
+        content.show(folder: "/f", entries: Array(rest), selecting: nil, keepingScroll: true, reordered: true)
+        #expect(content.selection == .empty)
     }
 
     // Items come before the lead: where the view is scrolled it would be out of view.

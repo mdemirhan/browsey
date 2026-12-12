@@ -237,10 +237,9 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // Another order (Folders First goes the same way, `viewChanged`) and Go To the same folder clear the
-        // selection; Refresh and Hidden Files keep it.
-        @Test(arguments: [false, true])
-        func readingAgainWithoutKeepingClearsTheSelection(goToTheSameFolder: Bool) async throws {
+        // Refresh, Hidden Files and another order (Folders First and the groups go the same way, `viewChanged`) keep
+        // the selection, as Finder does; Go To the same folder clears it.
+        @Test func goingToTheSameFolderClearsTheSelectionAndReadingAgainKeepsIt() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
             try "x".write(toFile: tab.folderPath + "/.hidden", atomically: true, encoding: .utf8)
@@ -255,7 +254,13 @@ extension ExplorerWindowlessTests {
             await settle()
             #expect(tab.content.selection.paths == [note.path])
 
-            if goToTheSameFolder { tab.go(to: tab.folderPath) } else { tab.setSort(.name, .desc) }
+            let first = tab.content.entries.first?.path
+            tab.setSort(.name, .desc)
+            #expect(await waitUntil { tab.content.entries.first?.path != first && !tab.isNavigating })
+            await settle()
+            #expect(tab.content.selection.paths == [note.path])
+
+            tab.go(to: tab.folderPath)
             #expect(await waitUntil { tab.content.selection.isEmpty })
             await settle()
             #expect(tab.content.selection.isEmpty)

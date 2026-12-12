@@ -155,6 +155,11 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
 - **A folder opened afresh in the List starts at its top and its left**;
   Back and Forward put back where it was scrolled.
   A rename with Name scrolled out of view scrolls back to the left first.
+- **Another order keeps the selection, as Finder does**, in every view, of a folder or of search results: a sort, Folders First, other groups or the groups reversed.
+  The list is brought to the selection's lead in its new place, however it was scrolled;
+  with nothing selected it starts at its top, the List where it was scrolled sideways.
+  The day or the time zone changing regroups dates in the same order, and the list stays where it is.
+  Hidden files shown or hidden keep a folder's selection and where its list is scrolled, the lead still in view if it was.
 - **The rename field shows the whole name, growing as it is typed**.
   In the Icons, Previews and Compact List views it wraps the name onto lines over the items under it:
   centered under the icon and wider than the label up to 1¾ times its width (at most 320 unless the label is wider) in the Icons view, as wide as the picture's place in the Previews view, at its caption, and as wide as its column, lined up with the name, in the Compact List, up to 8 lines before it scrolls,
@@ -761,7 +766,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Follow shows it when the pane it follows has nothing selected;
     → and ← then select the first and the last item.
     Items that leave the list leaving nothing selected (Move to Trash) have the item that took their place selected, as a step would go on.
-  - **A new order keeps the selection in the Viewer view**: a list starts at the top with nothing selected after another order, but the Viewer shows the selection, and would show "No Selection" after a sort.
+  - **A new order keeps what is shown**, as it keeps the selection in every view, in its new place in the strip.
   - **The status bar is every view's**: on the right the selection's count and size, Calculate for folders, as in every view;
     on the left, in place of the path, only what the item on screen is (a picture's pixels and zoom, a PDF's page, a text's line and format), giving way first;
     with nothing said of it, the path, as in every view.
