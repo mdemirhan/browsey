@@ -43,6 +43,9 @@
 # - A follow-up runs as the review did, through `--resume`, not `agy --conversation <id> --mode plan` by hand: in
 #   plan mode a headless run can't use a command, and one Gemini reached for was refused with no answer at all
 #   (2026-12-12). The copy it read before is gone, so the follow-up's prompt names the new one.
+# - A tool that would ask first ends a headless run then and there, with no report and agy's status still SUCCESS
+#   (its reason is only in <out>.log): so what a review needs is allowed beforehand (`allow` below), and a run that
+#   wrote no report says where to look.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -107,7 +110,12 @@ deny='["command(swift build)", "command(swift test)", "command(swift run)", "com
   "command(xcodebuild)", "command(scripts/ci.sh)", "command(./scripts/ci.sh)", "command(scripts/release.sh)",
   "command(./scripts/release.sh)", "command(scripts/build-app.sh)", "command(./scripts/build-app.sh)",
   "command(scripts/with-test-lock.sh)", "command(./scripts/with-test-lock.sh)"]'
-settings="$(jq -n -c --argjson deny "$deny" '{permissions: {deny: $deny}}')"
+# Reading the copy's own .git is allowed: agy guards it as a sensitive path, asking first even in auto mode, and a
+# headless run can't ask, so a read of .git/HEAD refused ended a follow-up with no report at all (2026-12-12). The
+# rule is relative, as agy matches it against the folder it runs in; `.git/**` or the copy's absolute path didn't
+# match (agy 1.5.30, tried each).
+allow='["read_file(.git/)"]'
+settings="$(jq -n -c --argjson deny "$deny" --argjson allow "$allow" '{permissions: {deny: $deny, allow: $allow}}')"
 
 prompt="You are reviewing the changes in a git checkout at $copy. It is a copy made for this review: the branch's
 commit, with its uncommitted changes and new files as they are in the working checkout.
@@ -165,6 +173,9 @@ jq -R -r 'fromjson? | select(.event? == "result") | .result.response? // empty' 
     >"$out" 2>/dev/null || true
 if ! grep -q '[^[:space:]]' "$out"; then
     echo "scripts/gemini-review.sh: Gemini wrote no report; what it did is in $progress, its log in $out.log" >&2
+    # Why, where agy said: a tool refused for want of asking is the usual one.
+    why="$(grep -v '^[[:space:]]*$' "$out.log" 2>/dev/null | tail -n 1 || true)"
+    [ -z "$why" ] || echo "scripts/gemini-review.sh: agy said: $why" >&2
     exit 1
 fi
 conversation="$(jq -R -n -r '[inputs | fromjson? | select(.event? == "init") | .conversation_id] | first // ""' \
