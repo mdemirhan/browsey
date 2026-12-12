@@ -314,13 +314,18 @@ private final class LightsAsked: @unchecked Sendable {
         settings.rawFiles.show = .embeddedOnly
         let one = ViewerPictures(loader: loader)
         one.settings = settings
+        // The limit runs from the stuck rendering's turn, which comes after this: while less than the limit has gone
+        // since, the next can't have begun. A machine so busy that the limit has gone by the look can't tell.
+        let asked = ContinuousClock.now
         one.show("/share/stuck.dng", modified: nil, fit: .opening, scale: 1)
         #expect(await waitUntil { order.begun == ["/share/stuck.dng"] })
         let other = ViewerPictures(loader: loader)
         other.settings = settings
         other.show("/local/a.dng", modified: nil, fit: .opening, scale: 1)
         try await Task.sleep(for: .milliseconds(300))
-        #expect(order.begun == ["/share/stuck.dng"], "waits its turn before the limit")
+        if ContinuousClock.now - asked < .milliseconds(900) {
+            #expect(order.begun == ["/share/stuck.dng"], "waits its turn before the limit")
+        }
         #expect(await waitUntil { other.main.drawn != nil })
         #expect(order.mostAtOnce == 2)
         held.open()
