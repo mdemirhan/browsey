@@ -5,11 +5,11 @@ import Testing
 
 struct FolderChangeGateTests {
     private typealias Gate = FolderChangeGate
-    private static let folder = "/x"
+    private static let folder: DiskPath = "/x"
 
     private func now(
         opening: Gate.Situation.Opening = .nothing, renaming: Bool = false, writeLocked: Bool = false,
-        folder: String = folder
+        folder: DiskPath = folder
     ) -> Gate.Situation {
         Gate.Situation(folderPath: folder, opening: opening, renaming: renaming, writeLocked: writeLocked)
     }
@@ -111,6 +111,26 @@ struct FolderChangeGateTests {
         #expect(gate.readEnded(now()) == .none)
     }
 
+    // Two items whose names differ only in how an accent is spelled are two items, both read again, and the folder is
+    // told from another by its bytes: a change to "café" spelled the other way is to another folder.
+    @Test func itemsAndFoldersAreToldApartByTheirBytes() {
+        let composed = DiskPath("/x/caf\u{E9}")
+        let decomposed = DiskPath("/x/cafe\u{301}")
+        #expect(composed.string == decomposed.string)
+        var gate = gate()
+        _ = gate.hold(.dialog, true, now())
+        #expect(gate.changed("/x", [composed, decomposed], now()) == .none)
+        #expect(gate.pending?.changedPaths?.count == 2)
+        #expect(gate.hold(.dialog, false, now()) == .read(changedPaths: [composed, decomposed]))
+        _ = gate.readEnded(now())
+
+        let folderComposed = DiskPath("/caf\u{E9}")
+        let folderDecomposed = DiskPath("/cafe\u{301}")
+        #expect(gate.changed(folderDecomposed, nil, now(folder: folderComposed)) == .none)
+        #expect(gate.pending == nil)
+        #expect(gate.changed(folderComposed, nil, now(folder: folderComposed)) == .read(changedPaths: nil))
+    }
+
     // A late end of a wait or a read that the gate no longer counts on changes nothing.
     @Test func aLateRetryOrReadEndWithNothingWaitingDoesNothing() {
         var gate = gate()
@@ -140,6 +160,20 @@ struct FolderChangeGatePendingTests {
         let many = Pending.merging(nil, path: "/x", (0..<600).map { "/x/a\($0)" }, limit: 1_000)
         #expect(many.changedPaths?.count == 600)
         #expect(Pending.merging(many, path: "/x", (0..<600).map { "/x/b\($0)" }, limit: 1_000).changedPaths == nil)
+    }
+
+    // A burst naming "café" spelled both ways keeps both, merged with what waited, and the folder spelled the other way
+    // is another folder whose change takes the place of what waited.
+    @Test func bothSpellingsOfANameInOneBurstAreKept() {
+        let composed = DiskPath("/x/caf\u{E9}")
+        let decomposed = DiskPath("/x/cafe\u{301}")
+        let first = Pending.merging(nil, path: "/x", [composed], limit: 1_000)
+        let both = Pending.merging(first, path: "/x", [decomposed, composed], limit: 1_000)
+        #expect(both.changedPaths == [composed, decomposed])
+        #expect(both.changedPaths?.count == 2)
+        let other = Pending.merging(both, path: DiskPath("/cafe\u{301}"), nil, limit: 1_000)
+        #expect(other.path == DiskPath("/cafe\u{301}"))
+        #expect(Pending.merging(other, path: DiskPath("/caf\u{E9}"), [], limit: 1_000).changedPaths == [])
     }
 
     // What was held back of the folder left doesn't add to a change of the folder come to.

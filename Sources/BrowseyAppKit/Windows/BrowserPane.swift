@@ -623,7 +623,7 @@ final class BrowserPane {
     /// touched (nil: anything in it may have).
     func reload(changedPaths: [String]? = nil) {
         guard loaded, !folderLetGo else { return }
-        updateFolderChanges { $0.changed(folderPath, changedPaths, $1) }
+        updateFolderChanges { $0.changed(DiskPath(folderPath), changedPaths?.map(DiskPath.init), $1) }
     }
 
     /// The folder read again because the app asks, not because of a change from outside: Get Info's item goes.
@@ -727,7 +727,7 @@ final class BrowserPane {
             dropWriteEndRead()
             return
         }
-        if let pending = folderChanges.pending, samePath(pending.path, path) { return }
+        if let pending = folderChanges.pending, pending.path == DiskPath(path) { return }
         writeEndRead = nil
         let made = (waiting.selecting ?? []) + (waiting.naming.map { [$0] } ?? [])
         let unlisted = Array(Set(made.lazy.map(DiskPath.init)).filter { content.listedEntry(at: $0.string) == nil })
@@ -784,7 +784,7 @@ final class BrowserPane {
             ? .nothing : navigationTarget.map { samePath($0, folderPath) } == true ? .thisFolder : .anotherFolder
         // A file operation running here or in another window holds them too (WriteOperations/).
         return FolderChangeGate.Situation(
-            folderPath: folderPath, opening: opening, renaming: content.inlineRename != nil,
+            folderPath: DiskPath(folderPath), opening: opening, renaming: content.inlineRename != nil,
             writeLocked: tab.isWriteLocked)
     }
 
@@ -801,7 +801,8 @@ final class BrowserPane {
             }
         case .read(let changedPaths):
             holdingTab { pane in
-                await pane.quietRead(changedPaths.map { Array($0) })
+                // The paths become text here, where the folder is read.
+                await pane.quietRead(changedPaths.map { $0.map(\.string) })
                 pane.updateFolderChanges { $0.readEnded($1) }
             }
         }
@@ -823,7 +824,7 @@ final class BrowserPane {
         }
         let clearsPendingReconciliation =
             isFullRead && pendingWatchReconciliation == DiskPath(path)
-            && (folderChanges.pending.map { DiskPath($0.path) != DiskPath(path) } ?? true)
+            && (folderChanges.pending.map { $0.path != DiskPath(path) } ?? true)
         switch result {
         case .success(let snapshot):
             listedModifiedTime = snapshot.modifiedTime
@@ -983,7 +984,7 @@ final class BrowserPane {
         if let pending = pendingWatchReconciliation {
             if loaded, !folderLetGo, DiskPath(folderPath) == pending {
                 let alreadyQueuedFull =
-                    folderChanges.pending.map { DiskPath($0.path) == pending && $0.changedPaths == nil } ?? false
+                    folderChanges.pending.map { $0.path == pending && $0.changedPaths == nil } ?? false
                 let alreadyReadingFull =
                     folderChanges.drain == .reading && activeQuietReadIsFull && folderChanges.pending == nil
                 if !alreadyQueuedFull && !alreadyReadingFull {

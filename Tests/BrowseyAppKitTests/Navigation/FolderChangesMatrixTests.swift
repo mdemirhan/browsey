@@ -157,7 +157,7 @@ extension ExplorerWindowlessTests {
             let made = try write("Made Outside.txt", in: tab)
 
             changed(harness, tab, [made])
-            #expect(tab.pendingChange?.changedPaths == [made])
+            #expect(tab.pendingChange?.changedPaths == [DiskPath(made)])
             await settle()
             #expect(probe.reads(of: folder) == 0)
             #expect(tab.content.inlineRename?.path == note.path)

@@ -6,6 +6,10 @@ import Foundation
 /// waits is merged, and read once, as soon as nothing holds it.
 ///
 /// The gate decides; the tab carries out what it is told (`Effect`) and says what happened.
+///
+/// Its folder and the items that changed are paths as the disk spells them, told apart byte for byte (`DiskPath`): two
+/// items whose names differ only in how an accent is spelled both changed, and a change to a folder spelled so is
+/// another folder's. They become text only where the tab reads the folder.
 public struct FolderChangeGate: Equatable, Sendable {
     /// What holds the changes and has no state of its own for the gate to ask: each lets go of its own hold only.
     public enum Hold: Hashable, Sendable {
@@ -21,16 +25,16 @@ public struct FolderChangeGate: Equatable, Sendable {
     /// did not say which items changed, or there are more than the limit.
     public struct Pending: Equatable, Sendable {
         /// The folder that changed.
-        public var path: String
-        public var changedPaths: Set<String>?
+        public var path: DiskPath
+        public var changedPaths: Set<DiskPath>?
 
-        public init(path: String, changedPaths: Set<String>?) {
+        public init(path: DiskPath, changedPaths: Set<DiskPath>?) {
             self.path = path
             self.changedPaths = changedPaths
         }
 
         /// What was waiting of another folder gives way.
-        public static func merging(_ pending: Pending?, path: String, _ paths: [String]?, limit: Int) -> Pending {
+        public static func merging(_ pending: Pending?, path: DiskPath, _ paths: [DiskPath]?, limit: Int) -> Pending {
             guard let pending, pending.path == path else {
                 return Pending(path: path, changedPaths: paths.map(Set.init))
             }
@@ -62,14 +66,14 @@ public struct FolderChangeGate: Equatable, Sendable {
         }
 
         /// The folder on screen.
-        public var folderPath: String
+        public var folderPath: DiskPath
         public var opening: Opening
         /// A name being typed in the list.
         public var renaming: Bool
         /// A file operation running here or in another window.
         public var writeLocked: Bool
 
-        public init(folderPath: String, opening: Opening, renaming: Bool, writeLocked: Bool) {
+        public init(folderPath: DiskPath, opening: Opening, renaming: Bool, writeLocked: Bool) {
             self.folderPath = folderPath
             self.opening = opening
             self.renaming = renaming
@@ -83,7 +87,7 @@ public struct FolderChangeGate: Equatable, Sendable {
         /// Calls `retryElapsed` shortly.
         case scheduleRetry
         /// Reads the folder again in place, for these items (nil: anything in it), then calls `readEnded`.
-        case read(changedPaths: Set<String>?)
+        case read(changedPaths: Set<DiskPath>?)
     }
 
     public private(set) var pending: Pending?
@@ -99,7 +103,7 @@ public struct FolderChangeGate: Equatable, Sendable {
     public var isHeld: Bool { !holds.isEmpty }
 
     /// The folder `path` changed, at `paths` (nil: anything in it may have).
-    public mutating func changed(_ path: String, _ paths: [String]?, _ now: Situation) -> Effect {
+    public mutating func changed(_ path: DiskPath, _ paths: [DiskPath]?, _ now: Situation) -> Effect {
         pending = Pending.merging(pending, path: path, paths, limit: maxChangedPaths)
         return flush(now)
     }
