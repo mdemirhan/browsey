@@ -201,13 +201,43 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.entries.map(\.name) == ["b.txt"] })
             try Data("hello, a longer file".utf8).write(to: URL(fileURLWithPath: a))
             tab.activePane.cameBack(refreshingTree: false)
-            try await Task.sleep(for: .milliseconds(300))
+            // The folder read again under the results, before they close.
+            #expect(
+                await waitUntil {
+                    tab.content.keptFolderListing?.first { $0.name == "a.txt" }?.sizeBytes == 20
+                })
             tab.content.endSearch()
             #expect(
                 await waitUntil {
                     harness.layout(tab)
                     return tab.content.metadata(for: a)?.sizeBytes == 20
                 })
+        }
+
+        // A selected file edited while its tab was in the background, so a filter no longer shows it, is no longer
+        // selected when the tab comes back: a command can't act on what went out of sight.
+        @Test func aSelectedFileFilteredOutWhileUnwatchedIsNoLongerSelected() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Selected", ["a.txt", "b.txt"])
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = .current
+            let noon = try #require(calendar.date(from: DateComponents(year: 2020, month: 1, day: 5, hour: 12)))
+            for name in ["a.txt", "b.txt"] {
+                try FileManager.default.setAttributes(
+                    [.modificationDate: noon], ofItemAtPath: dir.appendingPathComponent(name).path)
+            }
+            let tab = try await harness.open(dir.path)
+            tab.content.setPaneFilters(
+                PaneFilters(isShown: true, chosen: [.date: ["date:d-2020-01-05"]], dateField: .modified))
+            #expect(await waitUntil { names(tab) == ["a.txt", "b.txt"] })
+            let a = dir.appendingPathComponent("a.txt").path
+            tab.content.select(paths: [a])
+            #expect(tab.content.selection.paths == [a])
+            try Data("edited".utf8).write(to: URL(fileURLWithPath: a))
+            tab.activePane.cameBack(refreshingTree: false)
+            #expect(await waitUntil { names(tab) == ["b.txt"] })
+            #expect(tab.content.selection.paths.isEmpty)
         }
 
         // A new order, or groups, reads values for them with the folder: no item changed, so no row's details are read
@@ -224,11 +254,19 @@ extension ExplorerWindowlessTests {
                     harness.layout(tab)
                     return paths.allSatisfy { tab.content.metadata(for: $0) != nil }
                 })
+            var asked: [String] = []
+            let real = tab.content.loaders.metadata
+            tab.content.loaders.metadata = { folder, paths, listedAdded, listedKinds in
+                asked += paths
+                return await real(folder, paths, listedAdded, listedKinds)
+            }
             for command in [AppCommand.sortByDateTaken, .sortBySize, .groupByKind, .groupByDateTaken, .groupByNone] {
                 tab.perform(command)
                 #expect(await waitUntil { !tab.isNavigating })
                 await settle()
-                #expect(tab.content.staleMetadata.isEmpty, "\(command)")
+                harness.layout(tab)
+                await settle()
+                #expect(tab.content.staleMetadata.isEmpty && asked.isEmpty, "\(command): \(asked)")
             }
         }
 
@@ -249,6 +287,13 @@ extension ExplorerWindowlessTests {
             let aGrown = try entry("a.txt", ["sizeBytes": 20, "modifiedMs": 2])
             #expect(ContentPaneController.sameItem(a, aSized))
             #expect(!ContentPaneController.sameItem(aSized, aGrown))
+            // Put back with another Date Added, or its tags renamed where both listings read them: changed.
+            #expect(
+                !ContentPaneController.sameItem(try entry("a.txt", ["addedMs": 1]), try entry("a.txt", ["addedMs": 2])))
+            #expect(
+                !ContentPaneController.sameItem(
+                    try entry("a.txt", ["tagNames": ["Work"]]), try entry("a.txt", ["tagNames": ["Home"]])))
+            #expect(ContentPaneController.sameItem(a, try entry("a.txt", ["tagNames": ["Work"], "addedMs": 2])))
             var known = PathReadCache<EntryMetadata>()
             _ = known.begin(["/f/.hidden.txt"])
             let hidden = try entry(".hidden.txt")
@@ -258,8 +303,8 @@ extension ExplorerWindowlessTests {
             #expect(ContentPaneController.foundChanged(diff, known: known) == ["/f/a.txt", "/f/.hidden.txt"])
         }
 
-        // A movie's date through a link is what it leads to's: a link led elsewhere while its tab was in the background
-        // no longer shows the old movie's date.
+        // A movie's date through a link is what it leads to's: a link led to another movie while its tab was in the
+        // background shows that movie's date.
         @Test func aMovieThroughALinkLedElsewhereLosesItsDate() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -274,15 +319,18 @@ extension ExplorerWindowlessTests {
             let linked = try #require(tab.content.listed.first { $0.name == "link.mov" })
             _ = tab.content.dateTaken(of: linked)
             #expect(await waitUntil { tab.content.dateTaken(of: linked) == taken })
+            // Another movie of the same size, made a year later.
+            let later = Date(timeIntervalSince1970: 1_612_325_106)
+            let other = dir.appendingPathComponent("other.mov")
+            try MovieFixtures.clip(madeAt: later).write(to: other)
             try FileManager.default.removeItem(at: link)
-            try FileManager.default.createSymbolicLink(
-                at: link, withDestinationURL: dir.appendingPathComponent("notes.txt"))
+            try FileManager.default.createSymbolicLink(at: link, withDestinationURL: other)
             tab.activePane.cameBack(refreshingTree: false)
-            await settle()
-            let again = try #require(tab.content.listed.first { $0.name == "link.mov" })
-            #expect(tab.content.dateTaken(of: again) == nil)
-            try await Task.sleep(for: .milliseconds(500))
-            #expect(tab.content.dateTaken(of: again) == nil)
+            #expect(
+                await waitUntil {
+                    guard let again = tab.content.listed.first(where: { $0.name == "link.mov" }) else { return false }
+                    return tab.content.dateTaken(of: again) == later
+                })
         }
 
         // A sidecar edited while no watch looked is found by its time and size on the read that names nothing, and its

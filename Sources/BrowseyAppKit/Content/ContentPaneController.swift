@@ -291,16 +291,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         return touched
     }
 
-    /// Whether two entries of a path are of the item as it was: its kind, its time and size, its permissions, its
-    /// tags' colors and its custom icon, each where both listings gave it. What a listing reads only for an order or
-    /// groups (Date Taken, a group's date, the first tag, a kind's name, a size asked for) is no change of the item, so
-    /// a new order or groups leave its details be.
+    /// Whether two entries of a path are of the item as it was: its kind, its times (Date Added among them) and size,
+    /// its permissions, its tags (their colors, and their names where both listings read them) and its custom icon,
+    /// each where both listings gave it. What a listing reads only for an order or groups (Date Taken, a group's date,
+    /// the first tag, a kind's name, a size asked for) is no change of the item, so a new order or groups leave its
+    /// details be.
     static func sameItem(_ left: DirectoryEntry, _ right: DirectoryEntry) -> Bool {
         func same<V: Equatable>(_ one: V?, _ other: V?) -> Bool { one == nil || other == nil || one == other }
         return left.kind == right.kind && left.isSymlink == right.isSymlink
             && same(left.modifiedMs, right.modifiedMs) && same(left.sizeBytes, right.sizeBytes)
-            && same(left.createdMs, right.createdMs) && same(left.permissionMode, right.permissionMode)
-            && left.tagColors == right.tagColors && left.hasCustomIcon == right.hasCustomIcon
+            && same(left.createdMs, right.createdMs) && same(left.addedMs, right.addedMs)
+            && same(left.permissionMode, right.permissionMode) && same(left.tagNames, right.tagNames)
+            && left.tagColors == right.tagColors && left.tagColor == right.tagColor
+            && left.hasCustomIcon == right.hasCustomIcon
     }
 
     /// The items a read of their folder found changed on disk, though no change named them: those listed before that
@@ -490,6 +493,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private static let foldedNamesFloor = 1_000
     private(set) var search: ContentSearchContext?
     private var keptFolder: KeptFolder?
+    /// The folder's listing kept under search results, for when they close.
+    var keptFolderListing: [DirectoryEntry]? { keptFolder?.listedWhole }
 
     private struct KeptFolder {
         var filterMode: NameMatchMode
@@ -894,6 +899,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 tags.markChanged(onDisk)
                 loaders.forgetCachedDetails(path, onDisk)
             }
+            // The folder's movies' dates are kept by path: those that changed go, as for the folder on screen.
+            if let changedPaths {
+                doubtMovieDates(Set((changedPaths + onDisk).lazy.map(DiskPath.init)), andUnstamped: true)
+            } else {
+                forgetMovieDates()
+            }
             return
         }
         let sidecarsBefore = sidecars
@@ -944,6 +955,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         let preserveFilterDates =
             sameFolder && unchanged && !touchedListed && listingReads == reads
+        // What the read found changed though no change named it (a tab or window coming back, which no watch kept
+        // current: `foundChanged`), counted as named from here on.
+        let found = sameFolder && changedPaths != nil ? kept.map { Self.foundChanged($0, known: details) } ?? [] : []
+        let changedOrFound = changedPaths.map { $0 + found }
         if !sameFolder {
             listFilter.clear()
             typedNameEnded()
@@ -956,11 +971,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             if !ratingsWaiting.isEmpty || !ratingsKept.isEmpty { forgetRatingsWaiting() }
             hiddenItemCount = 0
         } else {
-            // The items that changed have their details read again, and those being read are read once more after.
-            // What the read found changed though no change named it (a tab or window coming back, which no watch kept
-            // current) is read again too (`foundChanged`).
-            let found = changedPaths == nil ? [] : kept.map { Self.foundChanged($0, known: details) } ?? []
-            details.markChanged(changedPaths.map { $0 + found })
+            // The items that changed have their details read again, and those being read are read once more after; so
+            // are those the read found changed.
+            details.markChanged(changedOrFound)
             if changedPaths != nil, !found.isEmpty {
                 tags.markChanged(found)
                 loaders.forgetCachedDetails(path, found)
@@ -1073,7 +1086,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 paneFilters.isFiltering, !selection.isEmpty
             {
                 let previouslyShown = Set(previousKeys)
-                let changedSetForSelection = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
+                let changedSetForSelection = changedOrFound.map { Set($0.lazy.map(DiskPath.init)) }
                 let next = selection.sanitized(
                     entryCount: entryKeys.count,
                     contains: { key in
@@ -1088,7 +1101,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             } else {
                 let changedOutOfSight =
                     sameFolder && paneFilters.isFiltering
-                    && selectedHidden(among: changedPaths.map { Set($0.map(DiskPath.init)) })
+                    && selectedHidden(among: changedOrFound.map { Set($0.map(DiskPath.init)) })
                 resanitizeSelection(
                     previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths,
                     keepingHidden: !changedOutOfSight)
@@ -1673,6 +1686,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if !links.isEmpty {
             details.markChanged(Array(links))
             loaders.forgetCachedDetails(folderPath, Array(links))
+        }
+        // Under search results, the folder's own, kept for when they close.
+        if searchDisplay != nil, var kept = keptFolder {
+            let keptLinks = Array(kept.listedWhole.lazy.filter(\.isSymlink).map(\.path))
+            if !keptLinks.isEmpty {
+                kept.details.markChanged(keptLinks)
+                keptFolder = kept
+                loaders.forgetCachedDetails(folderPath, keptLinks)
+            }
         }
         doubtMovieDates([], andUnstamped: true)
         guard let keptField = filterDatesKeptField else { return }
@@ -2556,9 +2578,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // read for Date Taken (its order, its groups) is read again in the new zone, the folder's under search results
         // too, and so are the results' own.
         forgetMovieDates()
+        // The folder ordered or grouped by Date Taken is read again whatever its listing says: one read under way
+        // began in the old zone, and the listing it brings doesn't say it read Date Taken until it comes.
         let zoneID = currentTimeZone().identifier
         let folderReads = searchDisplay == nil ? listingReads : keptFolder?.reads
-        if let readIn = folderReads?.dateTakenTimeZoneID, readIn != zoneID {
+        let readsTaken = sortBy == .dateTaken || groupBy == .dateTaken
+        if readsTaken || folderReads?.dateTakenTimeZoneID.map({ $0 != zoneID }) == true {
             onNeedsReadingAgain?()
         }
         if searchDisplay != nil, searchValues.fields.contains(.dateTaken) {
@@ -4057,15 +4082,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var movieDatesDoubted = Set<DiskPath>()
 
     /// The movies of `keys` may have changed though their time and size didn't: what was read of them goes, and a read
-    /// of them under way is let answer for them no longer. `andUnstamped`: so are those read with no time or size (a
-    /// link's, which are what it leads to's).
+    /// of them under way is let answer for them no longer. `andUnstamped`: so are those read with no time of their own
+    /// (a link's, whose size, when an order by size gives one, is what it leads to's).
     private func doubtMovieDates(_ keys: Set<DiskPath>, andUnstamped: Bool = false) {
-        let unstamped = MovieStamp(modifiedMs: nil, sizeBytes: nil)
         movieDatesTaken = movieDatesTaken.filter { key, kept in
-            kept.date != nil && !keys.contains(key) && !(andUnstamped && kept.stamp == unstamped)
+            kept.date != nil && !keys.contains(key) && !(andUnstamped && kept.stamp.modifiedMs == nil)
         }
         guard movieDatesRead != nil else { return }
-        for (key, stamp) in movieDatesWanted where keys.contains(key) || (andUnstamped && stamp == unstamped) {
+        for (key, stamp) in movieDatesWanted where keys.contains(key) || (andUnstamped && stamp.modifiedMs == nil) {
             movieDatesDoubted.insert(key)
         }
     }
@@ -4081,12 +4105,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let zone = currentTimeZone()
         Task { @MainActor [weak self] in
             await Task.yield()
-            self?.movieDatesDoubted.removeAll()
-            guard let asked = self?.movieDatesWanted.map({ ($0.key, $0.value) }), !asked.isEmpty, !cancel.isCancelled
-            else {
-                if self?.movieDatesRead?.generation == generation { self?.movieDatesRead = nil }
-                return
-            }
+            guard let asked = self?.movieDatesAsked(generation: generation, cancel: cancel) else { return }
             let paths = asked.map(\.0.string)
             let read = await BlockingWork.runUnlessCancelled(qos: .utility) {
                 DatesTaken.readMillisecondsIfNotCancelled(paths, timeZone: zone, qos: .utility, cancel: cancel)
@@ -4106,6 +4125,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             self.pane?.refresh(paths: Set(asked.map(\.0)))
             if !self.movieDatesWanted.isEmpty { self.readMovieDatesSoon() }
         }
+    }
+
+    /// What the read of `generation` asks for, as it begins: nil, touching nothing, when it was stopped or replaced
+    /// meanwhile (the doubts are the read under way's), or when nothing is wanted any longer.
+    private func movieDatesAsked(generation: Int, cancel: ReadCancel) -> [(DiskPath, MovieStamp)]? {
+        guard movieDatesRead?.generation == generation, !cancel.isCancelled else { return nil }
+        movieDatesDoubted.removeAll()
+        let asked = movieDatesWanted.map { ($0.key, $0.value) }
+        guard !asked.isEmpty else {
+            movieDatesRead = nil
+            return nil
+        }
+        return asked
     }
 
     /// The movies' dates go, and their read stops: the folder left, or the time zone changed.

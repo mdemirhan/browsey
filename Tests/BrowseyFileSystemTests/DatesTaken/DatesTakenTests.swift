@@ -547,4 +547,26 @@ import Testing
         #expect(DatesTaken.taken(fromMovieDate: "2023-02-31T10:00:00+0300") == nil)
         #expect(DatesTaken.taken(fromMovieDate: "2023-02-28T10:00:00+0300")?.local == "2023-02-28T10:00:00")
     }
+
+    // A camera's clock kept as a clock time reads, in any zone, as the clock time read there does, across a change of
+    // the clocks too, and quickly for a large folder.
+    @Test func aClockTimeReadsInAnyZoneAsTheTimeItself() throws {
+        let newYork = try #require(TimeZone(identifier: "America/New_York"))
+        let tokyo = try #require(TimeZone(identifier: "Asia/Tokyo"))
+        // An ordinary time, the hour the clocks skip in spring, and the hour they show twice in autumn.
+        for local in ["2026-10-14T09:12:30", "2026-03-08T02:30:00", "2026-11-01T01:30:00", "1999-12-31T23:59:59"] {
+            let clock = try #require(DatesTaken.clockMilliseconds(local: local))
+            for zone in [newYork, tokyo, TimeZone.gmt] {
+                #expect(
+                    DatesTaken.milliseconds(clockMs: clock, timeZone: zone)
+                        == DatesTaken.milliseconds(local: local, timeZone: zone), "\(local) in \(zone.identifier)")
+            }
+        }
+        let clocks = (0..<50_000).map { Int64($0) * 3_600_000 + 1_600_000_000_000 }
+        let measured = CPUTime.measureThread {
+            clocks.reduce(Int64(0)) { $0 &+ (DatesTaken.milliseconds(clockMs: $1, timeZone: newYork) ?? 0) }
+        }
+        #expect(measured.value != 0)
+        #expect(measured.seconds < 0.5, "\(measured.seconds) s for 50,000 dates")
+    }
 }

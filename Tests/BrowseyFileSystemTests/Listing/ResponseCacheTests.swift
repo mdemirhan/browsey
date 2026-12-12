@@ -184,6 +184,9 @@ struct ResponseCacheTests {
             ListingKey(path: "/dir"), ListingKey(path: "/dir", includeHidden: true),
             ListingKey(path: "/dir", sortBy: .size), ListingKey(path: "/dir", sortDirection: .descending),
             ListingKey(path: "/dir", foldersFirst: false),
+            // Date Taken read in two time zones: a zone change never gets the other's listing.
+            ListingKey(path: "/dir", sortBy: .dateTaken, timeZoneID: "Europe/Paris"),
+            ListingKey(path: "/dir", sortBy: .dateTaken, timeZoneID: "Asia/Tokyo"),
         ]
         for key in keys {
             _ = await cache.directorySnapshot(key) {

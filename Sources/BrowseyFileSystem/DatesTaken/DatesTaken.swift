@@ -378,21 +378,38 @@ public enum DatesTaken {
         milliseconds(local: local, timeZone: .gmt)
     }
 
-    /// The clock time `clockMs` (`clockMilliseconds(local:)`) read in `timeZone`, as `milliseconds(local:)` reads one.
+    /// The clock time `clockMs` (`clockMilliseconds(local:)`) read in `timeZone`, as `milliseconds(local:)` reads one:
+    /// its parts taken in UTC and put together again in `timeZone`.
     static func milliseconds(clockMs: Int64, timeZone: TimeZone) -> Int64? {
-        var utc = Calendar(identifier: .gregorian)
-        utc.timeZone = .gmt
-        let parts = utc.dateComponents(
+        let parts = utcCalendar.dateComponents(
             [.year, .month, .day, .hour, .minute, .second],
             from: Date(timeIntervalSince1970: Double(clockMs) / 1000))
         guard let year = parts.year, let month = parts.month, let day = parts.day, let hour = parts.hour,
             let minute = parts.minute, let second = parts.second
         else { return nil }
-        var calendar = Calendar(identifier: .gregorian)
-        calendar.timeZone = timeZone
         return milliseconds(
-            local: String(format: "%04d-%02d-%02dT%02d:%02d:%02d", year, month, day, hour, minute, second),
-            calendar: calendar)
+            [year, month, day, hour, minute, second], calendar: zoneCalendars.withLock { $0.calendar(for: timeZone) })
+    }
+
+    private static let utcCalendar: Calendar = {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .gmt
+        return calendar
+    }()
+
+    /// The calendar of the zone last asked for, made again only when another is.
+    private static let zoneCalendars = OSAllocatedUnfairLock(initialState: ZoneCalendar())
+
+    private struct ZoneCalendar {
+        var made: Calendar?
+
+        mutating func calendar(for timeZone: TimeZone) -> Calendar {
+            if let made, made.timeZone == timeZone { return made }
+            var calendar = Calendar(identifier: .gregorian)
+            calendar.timeZone = timeZone
+            made = calendar
+            return calendar
+        }
     }
 
     static func milliseconds(local: String, timeZone: TimeZone) -> Int64? {
@@ -402,7 +419,11 @@ public enum DatesTaken {
     }
 
     private static func milliseconds(local: String, calendar: Calendar) -> Int64? {
-        let parts = local.split { $0 == "-" || $0 == "T" || $0 == ":" }.compactMap { Int($0) }
+        milliseconds(local.split { $0 == "-" || $0 == "T" || $0 == ":" }.compactMap { Int($0) }, calendar: calendar)
+    }
+
+    /// The year, month, day, hour, minute and second `parts` in `calendar`'s zone; nil for six parts no clock shows.
+    private static func milliseconds(_ parts: [Int], calendar: Calendar) -> Int64? {
         guard parts.count == 6 else { return nil }
         // A date no clock shows (the 13th month, 25 o'clock, 31 February) is no date, rather than rolled into another.
         guard (1...12).contains(parts[1]), (1...31).contains(parts[2]), (0...23).contains(parts[3]),

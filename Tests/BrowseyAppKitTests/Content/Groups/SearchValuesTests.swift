@@ -51,6 +51,19 @@ struct SearchValuesTests {
         #expect(values.fields.isEmpty)
     }
 
+    // Values that no longer hold (Date Taken after the time zone changed) go, and the next need reads them again.
+    @Test func valuesForgottenAreReadAgain() async {
+        let reader = Reader()
+        let (values, _) = store(reader)
+        values.need([.dateTaken], paths: ["/a"])
+        #expect(await waitUntil { values.value(.dateTaken, of: "/a") != nil })
+        values.forget(.dateTaken)
+        #expect(values.value(.dateTaken, of: "/a") == nil && values.fields.isEmpty)
+        values.need([.dateTaken], paths: ["/a"])
+        #expect(await waitUntil { values.value(.dateTaken, of: "/a") != nil })
+        #expect(reader.asked.count == 2)
+    }
+
     // Many results are read a batch at a time, and the order and groups are made again once, when the read ends: a
     // read quicker than the interval moves no row before that.
     @Test func manyResultsAreReadInBatchesAndToldOnceAtTheEnd() async {
