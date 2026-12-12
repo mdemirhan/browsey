@@ -3,11 +3,42 @@ import Foundation
 
 /// The folder sizes known. All are kept, with no cap: a measurement's sizes are what the folders inside it show,
 /// and one let go would show none until the folder holding it is measured again. Only when macOS says memory is
-/// very short are they all let go (`removeAll`, which `FolderSizeJobs` asks for). Measuring the home folder
-/// stores hundreds of thousands, so folders are stored in a compact chunked path-prefix arena (fixed-size nodes,
-/// contiguous UTF-8 component name slab, doubly linked sibling lists, and an intrusive hash table) rather than
-/// duplicating full path strings and per-parent sets. Node IDs are compact 32-bit indices (`Int32.max` hard
-/// structural-node ceiling) to keep each node at 64 bytes and bucket entries at 4 bytes.
+/// very short are they all let go (`removeAll`, which `FolderSizeJobs` asks for).
+///
+/// Measuring a home folder stores about 176,000 sizes, and a large disk a million or more, all kept while the app
+/// runs, so how they are kept is most of what folder sizes cost in memory. They are kept as a tree of folder names
+/// in a few large blocks of memory, not as a path string for each folder. Kept as a dictionary from each path to
+/// its size, with a set of the paths directly inside each folder to walk down from it, 1,000,000 folders like a
+/// home folder's (paths of 163 bytes on average, 10 folders deep) took 507 MB in use and 572 MB of the process's
+/// footprint; kept here, 85 MB and 93 MB, about 6 times less (176,000 folders: 73 MB to 13 MB; 100,000: 51 MB to
+/// 8 MB). Of the dictionary's 507 MB, 278 MB were path strings, one for each folder and another for each folder
+/// holding one (made as the key of its set), 160 MB the dictionary of sizes, and 68 MB the sets and their own
+/// dictionary. Storing a million is 3.3 times as fast here (1.98 s to 0.61 s). One `get` is a quarter to a third
+/// slower (0.43 µs against 0.32 µs), as it hashes the path one name at a time; `forEachPresent`, which answers what
+/// the views ask for (`FolderSizeJobs.probeMany`, the folders of a listing), is a fifth faster (0.24 µs a folder
+/// against 0.29 µs). The measurement, how it was made and what could skew it are in `docs/records/folder-size-cache/`.
+///
+/// What each part buys:
+/// - A folder is a node of 64 bytes, its size, the device and the links to its parent, its children, its
+///   siblings and the next node of its hash bucket, in blocks of 16,384 nodes (1 MiB) allocated as the cache
+///   grows: nothing allocated for each folder. A node is named by its index, 32 bits, so a link takes 4 bytes,
+///   and a folder's children are a list linked through its nodes, from which a child is taken in constant time.
+/// - A node keeps its own name only, not its path, in a slab of names in 1 MiB blocks with no string object for
+///   each; a path is put together again by walking up its parents (`entries`). A name let go leaves its bytes
+///   dead in the slab; once more than 1 MiB of them are dead, and more than are live, the live names are copied
+///   into new blocks and the old ones freed (`compactSlabIfNeeded`), so measuring again and again doesn't grow it.
+/// - One hash table from a parent and a name to the node, chained through the nodes themselves (`hashNext`), with
+///   4-byte buckets: no dictionary keyed by strings, and no set of children for each folder. It doubles when
+///   three quarters full (`rehashIfNeeded`).
+/// - A write's recording (`startRecording`) is a generation number stamped in each node stored while it runs,
+///   not a set of paths: a new write adds one to the number, and a size is the write's when the two are equal.
+/// - What doesn't fit a node's fields (counts past 4 billion, a device number or measurement past 32 bits, a
+///   partial reason past the three known) goes to `wideStats`, and a name over 65,535 bytes to `oversizedNames`:
+///   nothing is lost, and the node stays 64 bytes for every ordinary folder.
+/// - `forEachPresent` keeps the folder it last found (a parent cursor), so a listing's folders, siblings one after
+///   another, are each found by hashing their own name only; that is why it is faster though one `get` is slower.
+/// - When the last size is forgotten, the blocks, the buckets and the free list grown are given back
+///   (`resetEmptyStorageIfNeeded`), as `removeAll` gives them back.
 public final class FolderSizeCache {
     // 64-byte fixed node record: zero heap allocations per folder and O(1) sibling unlinking.
     private struct Node {
