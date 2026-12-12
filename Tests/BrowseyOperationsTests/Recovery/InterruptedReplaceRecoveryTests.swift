@@ -108,6 +108,23 @@ struct RecoveringInterruptedReplacesTests {
         }
     }
 
+    // The folder it was moved from gone since: the only copy isn't left hidden, it gets a visible name beside where
+    // it went.
+    @Test func givesAMovedItemAVisibleNameWhenItsOldFolderIsGone() throws {
+        try withPlaces { root in
+            let interrupted = entry(root, moved: true, staged: true)
+            try Disk.write(interrupted.stagingPath, "moved")
+            try Disk.write(interrupted.finalPath, "old")
+            try FileManager.default.removeItem(atPath: root + "/src")
+
+            let outcomes = recoverInterruptedReplaces([interrupted], NativeWriteFileSystem())
+
+            #expect(outcomes.map(\.outcome) == [.keptVisible(path: root + "/dst/report copy.txt")])
+            #expect(Disk.read(root + "/dst/report copy.txt") == "moved")
+            #expect(Disk.read(interrupted.finalPath) == "old")
+        }
+    }
+
     @Test func finishesACompleteCopyWhoseOldItemAlreadyWentToTheTrash() throws {
         try withPlaces { root in
             let interrupted = entry(root, staged: true)

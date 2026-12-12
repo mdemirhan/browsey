@@ -88,7 +88,8 @@ struct TrashItemTests {
 
         let error = failure { try trashItem("/Volumes/Image/a.txt") }
 
-        #expect(error?.code == nil)
+        // Said as a disk that can only be read: an Undo drops the step for good rather than trying it again.
+        #expect(error?.code == .errno(EROFS))
         #expect(error?.message == "“a.txt” couldn’t be moved to the Trash because its disk is read-only.")
     }
 
@@ -157,13 +158,35 @@ struct TrashItemTests {
         let error = failure { try trashItem("/Volumes/USB/a.txt") }
 
         #expect(error?.message == reason.message)
-        #expect(error?.code != .noTrash)
+        // A disk that can only be read keeps its errno, which tells an Undo to drop the step; a failure that may pass
+        // has none of its own.
+        #expect(error?.code == (errnum == EROFS ? .errno(EROFS) : nil))
     }
 
     @Test func givesTheTrashsReasonForAnItemThatIsGone() {
         let trashItem = makeTrashItem(devices: [home: startupDev]) { _ in throw refusal }
 
-        #expect(failure { try trashItem("/Volumes/Share/a.txt") }?.message == refusal.message)
+        let error = failure { try trashItem("/Volumes/Share/a.txt") }
+        #expect(error?.message == refusal.message)
+        #expect(error?.code == .errno(ENOENT))
+    }
+
+    // A look at the item that fails for another reason than its being gone (a share that stopped answering, no
+    // permission) doesn't take it for gone: an Undo keeps the step for a later try.
+    @Test(arguments: [EACCES, EIO])
+    func aLookThatFailsIsntTakenForAnItemGone(errnum: Int32) {
+        let trashItem = TrashItem(
+            trash: { _ in throw refusal },
+            lstat: { path in
+                if path == home { return WriteServiceStats(type: .directory, dev: startupDev) }
+                throw OperationError("can't look", code: .errno(errnum))
+            },
+            getFlags: { _ in 0 }, homePath: home)
+
+        let error = failure { try trashItem("/Volumes/Share/a.txt") }
+
+        #expect(error?.message == refusal.message)
+        #expect(error?.code == nil)
     }
 
     // Without a sentence of its own, the failure names the item.

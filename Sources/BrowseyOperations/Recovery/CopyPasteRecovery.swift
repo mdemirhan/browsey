@@ -392,7 +392,9 @@ private func recoverEntry(
             try moveUnlocked(fileSystem, entry.stagingPath, entry.finalPath)
             return .finished(path: entry.finalPath)
         }
-        if !captureFingerprint(fileSystem, entry.sourcePath).exists {
+        // Back where it came from, while its folder is there: one gone since leaves it visible beside where it went,
+        // never hidden as the only copy.
+        if !captureFingerprint(fileSystem, entry.sourcePath).exists, folderIsThere(fileSystem, entry.sourcePath) {
             try moveUnlocked(fileSystem, entry.stagingPath, entry.sourcePath)
             return .restored(path: entry.sourcePath)
         }

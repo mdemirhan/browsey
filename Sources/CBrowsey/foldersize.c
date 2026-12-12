@@ -304,7 +304,9 @@ static void init_attrlist(void) {
   g_attrlist.bitmapcount = ATTR_BIT_MAP_COUNT;
   /* Attributes returned in bitmap bit order (lowest first):
      ATTR_CMN_NAME (bit 0), then ATTR_CMN_OBJTYPE (bit 3). */
-  g_attrlist.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_NAME | ATTR_CMN_OBJTYPE;
+  /* ATTR_CMN_ERROR: an entry the disk can't describe says so in its own record, packed first, rather than its
+     attributes being missing unsaid. */
+  g_attrlist.commonattr = ATTR_CMN_RETURNED_ATTRS | ATTR_CMN_NAME | ATTR_CMN_OBJTYPE | ATTR_CMN_ERROR;
   /* Folders only, after the common attributes: whether one is mounted on. */
   g_attrlist.dirattr = ATTR_DIR_MOUNTSTATUS;
   /* File attrs in bit order: ATTR_FILE_ALLOCSIZE (bit 2, 0x04)
@@ -374,6 +376,19 @@ static process_dir_result_t process_dir(int dirfd, walk_dir_t *dir, thread_arg_t
       attribute_set_t returned;
       memcpy(&returned, p, sizeof(returned));
       p += sizeof(returned);
+
+      /* ATTR_CMN_ERROR -- uint32_t, packed before every other attribute: an entry the disk couldn't describe is
+         left out, and the folder's totals say something is. */
+      if (returned.commonattr & ATTR_CMN_ERROR) {
+        uint32_t entry_error;
+        memcpy(&entry_error, p, sizeof(entry_error));
+        p += sizeof(entry_error);
+        if (entry_error != 0) {
+          mark_partial(dir, BROWSEY_PARTIAL_READ_ERROR);
+          ptr += entry_len;
+          continue;
+        }
+      }
 
       /* ATTR_CMN_NAME (bit 0) -- attrreference_t (8 bytes) */
       const char *name = NULL;
@@ -820,20 +835,38 @@ int browsey_item_size_of(const char *path, browsey_item_size *out) {
     return 0;
   }
   out->kind = BROWSEY_ITEM_FILE;
-  /* The same attributes the walk reads, in bitmap bit order: ALLOCSIZE, then DATALENGTH. */
+  /* An attribute the disk doesn't give counts as nothing, as the walk counts it, so a total adjusted by this item
+     takes away what the walk added and no more. */
+  out->disk_bytes = 0;
+  out->size_bytes = 0;
+  /* The same attributes the walk reads, in bitmap bit order: ALLOCSIZE, then DATALENGTH, each read only where the
+     disk says it gave it (ATTR_CMN_RETURNED_ATTRS): one it didn't give would leave the other read from the wrong
+     place. */
   struct attrlist list;
   memset(&list, 0, sizeof(list));
   list.bitmapcount = ATTR_BIT_MAP_COUNT;
+  list.commonattr = ATTR_CMN_RETURNED_ATTRS;
   list.fileattr = ATTR_FILE_ALLOCSIZE | ATTR_FILE_DATALENGTH;
   struct {
     uint32_t length;
-    off_t alloc_size;
-    off_t data_length;
+    attribute_set_t returned;
+    char attributes[2 * sizeof(off_t)];
   } __attribute__((aligned(4), packed)) buf;
+  memset(&buf, 0, sizeof(buf));
   if (getattrlist(path, &list, &buf, sizeof(buf), FSOPT_NOFOLLOW) != 0) {
     return errno;
   }
-  out->disk_bytes = (int64_t)buf.alloc_size;
-  out->size_bytes = (int64_t)buf.data_length;
+  const char *field = buf.attributes;
+  if (buf.returned.fileattr & ATTR_FILE_ALLOCSIZE) {
+    off_t alloc_size;
+    memcpy(&alloc_size, field, sizeof(alloc_size));
+    field += sizeof(alloc_size);
+    out->disk_bytes = (int64_t)alloc_size;
+  }
+  if (buf.returned.fileattr & ATTR_FILE_DATALENGTH) {
+    off_t data_length;
+    memcpy(&data_length, field, sizeof(data_length));
+    out->size_bytes = (int64_t)data_length;
+  }
   return 0;
 }

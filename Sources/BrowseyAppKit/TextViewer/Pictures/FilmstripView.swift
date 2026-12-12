@@ -816,7 +816,8 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     private var drawnRange = 0..<0
 
     override func draw(_ dirtyRect: NSRect) {
-        let accent = NSColor.controlAccentColor
+        // The accent Settings chose, as the selection's pill and the badges are drawn in: the system's unless one is.
+        let accent = NSColor(AppearanceModel.shared.theme.accent.solidButton)
         for index in shownRange {
             let place = rect(of: index)
             // With its name below and its pill, which reach past the place.

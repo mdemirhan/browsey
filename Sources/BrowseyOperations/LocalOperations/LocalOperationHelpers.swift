@@ -97,6 +97,9 @@ enum LocalOperations {
         if errorCode(error) == .noTrash {
             return "\u{201C}\(name)\u{201D} couldn\u{2019}t be moved to the Trash because its disk has no Trash."
         }
+        // The sentence `TrashItem` wrote about what the Trash said (its `cause`), even where it keeps an errno for Undo
+        // (a disk that can only be read): the errno's general words would say less.
+        if let said = error as? OperationError, said.cause != nil, !said.message.isEmpty { return said.message }
         let described = describeCopyPasteError(error)
         return described.isEmpty ? "\u{201C}\(name)\u{201D} couldn\u{2019}t be moved to the Trash." : described
     }

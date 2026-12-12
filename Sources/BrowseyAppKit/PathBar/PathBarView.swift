@@ -7,7 +7,8 @@ final class PathSegmentView: NSView, TextStyleSource {
     var path = ""
     var isActive = false { didSet { applyColors() } }
     var isDisabled = false
-    var onClick: ((NSEvent) -> Void)?
+    /// A press, with the keys held for it (⌘ opens the folder in a new tab).
+    var onClick: ((NSEvent.ModifierFlags) -> Void)?
     var onDoubleClick: (() -> Void)?
     private var isHovered = false { didSet { applyColors() } }
 
@@ -91,13 +92,15 @@ final class PathSegmentView: NSView, TextStyleSource {
 
     override func mouseUp(with event: NSEvent) {
         guard bounds.contains(convert(event.locationInWindow, from: nil)) else { return }
-        onClick?(event)
+        onClick?(event.modifierFlags)
         if event.clickCount == 2 { onDoubleClick?() }
     }
 
+    /// VoiceOver's press is a plain one: it comes with no mouse event, and the event last handled may have held ⌘,
+    /// which would open a tab.
     override func accessibilityPerformPress() -> Bool {
-        guard let onClick, let event = NSApp.currentEvent else { return false }
-        onClick(event)
+        guard let onClick else { return false }
+        onClick([])
         return true
     }
 }
@@ -292,7 +295,7 @@ final class PathBarView: NSView {
                     label: segment.label, path: segment.path,
                     tooltip: segment.path.isEmpty ? segment.label : segment.path,
                     active: isActive)
-                view.onClick = { [weak self] event in self?.segmentClicked(segment, event) }
+                view.onClick = { [weak self] keys in self?.segmentClicked(segment, keys) }
                 view.onDoubleClick = { [weak self] in self?.segmentDoubleClicked() }
             case .collapsed(let hidden):
                 let title = PathBarModel.showHiddenLabel(hidden)
@@ -356,9 +359,9 @@ final class PathBarView: NSView {
 
     // MARK: Pointer
 
-    private func segmentClicked(_ segment: PathbarSegment, _ event: NSEvent) {
+    private func segmentClicked(_ segment: PathbarSegment, _ keys: NSEvent.ModifierFlags) {
         guard !segment.path.isEmpty else { return }
-        if event.modifierFlags.contains(.command) {
+        if keys.contains(.command) {
             onOpenInNewTab(segment.path)
             return
         }

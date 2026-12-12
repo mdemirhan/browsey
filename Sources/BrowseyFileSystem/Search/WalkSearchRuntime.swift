@@ -326,6 +326,13 @@ public final class WalkSearchRuntime: @unchecked Sendable {
     /// The threads a walk uses unless told otherwise.
     public static var defaultThreads: Int { Int(browsey_search_default_threads()) }
 
+    /// Whether a search from `rootPath` leaves out `/Volumes` and `/System/Volumes`: from `/` and from `/System`, where
+    /// they hold the other disks and the startup disk's data volume, which the firmlinks already reach. Walked from
+    /// `/System`, `/System/Volumes/Data` would be the whole of the user's data a second time.
+    static func skipsSystemVolumes(from rootPath: String) -> Bool {
+        rootPath == "/" || rootPath == "/System"
+    }
+
     public init(threads: Int = 0, limit: Int = SearchLimits.resultLimit) {
         self.threads = threads
         self.limit = limit
@@ -351,7 +358,8 @@ public final class WalkSearchRuntime: @unchecked Sendable {
             threads: threads > 0 ? threads : Self.defaultThreads)
         let options = browsey_search_options(
             recursive: request.recursive ? 1 : 0, include_hidden: request.includeHidden ? 1 : 0,
-            skip_git: request.skipGitFolders ? 1 : 0, skip_system_volumes: rootPath == "/" ? 1 : 0,
+            skip_git: request.skipGitFolders ? 1 : 0,
+            skip_system_volumes: Self.skipsSystemVolumes(from: rootPath) ? 1 : 0,
             threads: Int32(threads), qos_class: 0, include_links: conditions.wantsLinks ? 1 : 0)
         let handle = browsey_search_create(
             rootPath, options, Self.match, Self.keep, Self.folderDone, Unmanaged.passUnretained(walk).toOpaque())

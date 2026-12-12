@@ -57,11 +57,16 @@ struct MarkdownImages: Sendable {
 
     /// The picture at `url`, upright and its longer side at most `side`, with what it takes in memory decoded, nil
     /// when that is more than `room`; a drawing (SVG, PDF) as the system draws it, which takes next to nothing until
-    /// it is drawn. A link is read as the file it leads to.
+    /// it is drawn. A link is read as the file it leads to. One in iCloud only isn't read, as a read would download
+    /// it: the Preview of a file isn't the place to fetch what it shows, as HTML's isn't.
     private nonisolated static func picture(at url: URL, room: Int) -> (NSImage, Int)? {
         let target = QuickLookThumbnailRenderer.linkTarget(of: url)
         let values = try? target.resourceValues(forKeys: [.isRegularFileKey, .contentTypeKey])
         guard values?.isRegularFile == true else { return nil }
+        var info = stat()
+        guard let path = DiskPath(urlSpelling: target)?.string, stat(path, &info) == 0,
+            info.st_flags & UInt32(SF_DATALESS) == 0
+        else { return nil }
         // Four bytes a pixel, as it is decoded: known from the file's header, before any of it is decoded.
         if let pixels = QuickLookThumbnailRenderer.imagePixels(target, side: side), pixels * 4 > room { return nil }
         if let image = QuickLookThumbnailRenderer.decodedImage(target, side: side) {

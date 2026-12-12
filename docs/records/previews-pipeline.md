@@ -188,6 +188,7 @@ A RAW of 37 MP or fewer is made whole at once (it took 0.02 to 0.07 s more whole
 a larger one zoomed in to half its pixels or more has the area shown made first (0.35 s against 0.64 s whole, a 50 MP A1), then its whole once it is moved or has rested half a second, so a step before then begins no rendering that can't be stopped.
 The size of what is on screen is bounded by those rules: about 150 MB for a RAW on an 8 GB Mac, 200 MB at 50 MP, 400 MB with light above white.
 A whole is made by the loader one RAW at a time with the RAWs rendered ahead, and drawn only once the view is still, as handing 150 to 400 MB to the screen takes the frame it is handed on.
+RAWs are rendered one at a time, as each takes near 1 GB; one held past 20 s (its disk stopped answering) lets the next go beside it, three at most, so a share that stopped holds back its own RAWs and not those another window shows.
 With More, a RAW auto-adjusted is not rendered whole with its picture: its whole comes by a step of its own once the picture rests, as its adjustment comes from that picture.
 
 ## Parts of large pictures in the Viewer

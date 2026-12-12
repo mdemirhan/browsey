@@ -180,6 +180,25 @@ import Testing
         }
     }
 
+    // A deep path in UTF-8 comes out whole while it fits on the disk: its length is counted as written, not three
+    // bytes for every byte.
+    @Test func aLongPathThatFitsComesOut() async throws {
+        try await withUndoFolder { root, trashDir in
+            let parts = ["a", "b", "c", "d"].map { String(repeating: $0, count: 200) }
+            let folder = "deep/" + parts.joined(separator: "/")
+            try FileManager.default.createDirectory(atPath: "\(root)/\(folder)", withIntermediateDirectories: true)
+            try UndoDisk.write("\(root)/\(folder)/note.txt", "deep")
+            try UndoDisk.write("\(root)/deep/top.txt", "top")
+            _ = try Self.run("/usr/bin/tar", ["-czf", "\(root)/deep.tar.gz", "deep"], in: root)
+            try FileManager.default.removeItem(atPath: "\(root)/deep")
+            let t = UndoTest(root: root, trashDir: trashDir)
+            let end = try await Self.extract(t, ["\(root)/deep.tar.gz"])
+            #expect(end.status == .completed)
+            #expect(try Self.text("\(root)/\(folder)/note.txt") == "deep")
+            await t.shutDown()
+        }
+    }
+
     @Test func aSingleCompressedFileBecomesTheFileUnderItsOwnName() async throws {
         try await withUndoFolder { root, trashDir in
             try UndoDisk.write("\(root)/notes.txt", "hello")

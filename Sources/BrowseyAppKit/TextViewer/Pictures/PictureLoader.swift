@@ -357,10 +357,54 @@ final class PictureLoader {
     private var forgotten: [PictureKey: Int] = [:]
     /// What the file shown asks for, which a job begun for it ahead of need, asking for less, goes on to.
     private var shownWants: (key: PictureKey, wants: PictureWants)?
-    /// A RAW is being rendered, by a job or for a part at its own pixels: one at a time, as one takes near 1 GB.
-    private var rendersRaw = false
-    /// The parts at their own pixels waiting for the RAW rendered before them to end.
-    private var partsWaiting: [CheckedContinuation<Void, Never>] = []
+    /// The RAWs being rendered, by a job (its id) or for a part at its own pixels (a negative number), and since when:
+    /// one at a time, as one takes near 1 GB. One held past `rawTurnStuckAfter` (its disk stopped answering) lets the
+    /// next go, as a file held lets the next go in the facts' reading, up to `mostRawTurns` in all: a dead share
+    /// holds back its own RAWs, not every window's.
+    private var rawTurns: [Int: ContinuousClock.Instant] = [:]
+    /// How long a RAW's rendering holds the turn before the next may go beside it; a rendering takes 0.5 to 4 s.
+    var rawTurnStuckAfter: Duration = .seconds(20)
+    /// The most renderings at once, those held past `rawTurnStuckAfter` among them.
+    static let mostRawTurns = 3
+    private var nextPartTurn = -1
+    /// The parts at their own pixels waiting for the RAW rendered before them to end, each with its turn's number:
+    /// given the turn as the one before lets it go, so no work takes it in between.
+    private var partsWaiting: [(turn: Int, wake: CheckedContinuation<Void, Never>)] = []
+
+    /// Whether a RAW's rendering may begin now: none is rendered but those held past the limit, and there is room.
+    private var rawTurnFree: Bool {
+        let now = ContinuousClock.now
+        return rawTurns.count < Self.mostRawTurns && !rawTurns.values.contains { now - $0 <= rawTurnStuckAfter }
+    }
+
+    /// `turn` takes the RAW turn; once it has held it past the limit, the next may go, which is looked at then.
+    private func takeRawTurn(_ turn: Int) {
+        rawTurns[turn] = .now
+        let after = rawTurnStuckAfter
+        Task { [weak self] in
+            try? await Task.sleep(for: after + .milliseconds(10))
+            guard let self, self.rawTurns[turn] != nil else { return }
+            self.rawTurnMayBeFree()
+        }
+    }
+
+    /// `turn` lets the RAW turn go: a part waiting goes next, else the work waiting.
+    private func releaseRawTurn(_ turn: Int) {
+        rawTurns[turn] = nil
+        rawTurnMayBeFree()
+    }
+
+    /// Gives the turn to the first part waiting, if it is free, else lets the work waiting take it.
+    private func rawTurnMayBeFree() {
+        guard rawTurnFree else { return }
+        if !partsWaiting.isEmpty {
+            let part = partsWaiting.removeFirst()
+            takeRawTurn(part.turn)
+            part.wake.resume()
+            return
+        }
+        pump()
+    }
 
     private struct Job {
         let id: Int
@@ -371,7 +415,7 @@ final class PictureLoader {
         var wants: PictureWants
         var ahead: Bool
         let generation: Int
-        /// It renders a RAW, and holds the one turn for that (`rendersRaw`).
+        /// It renders a RAW, and holds a RAW turn for that (`rawTurns`).
         var rendersRaw = false
         /// How many times memory had been very short as it began (`criticalCount`).
         var criticalAtStart = 0
@@ -937,7 +981,7 @@ final class PictureLoader {
                 continue
             }
             next.rendersRaw = Self.rendersRaw(next.step, kept: kept)
-            if next.rendersRaw { rendersRaw = true }
+            if next.rendersRaw { takeRawTurn(next.id) }
             next.criticalAtStart = criticalCount
             let job = next
             running.append(job)
@@ -966,11 +1010,17 @@ final class PictureLoader {
     /// rendering of its own. The file shown's work waiting for room stays first, and is taken back if it is stepped
     /// past before it begins (`keep(only:)`).
     private func nextJob() -> Int? {
-        let shownBusy = running.filter { !$0.ahead }.count
+        // A rendering held past the limit (its disk stopped answering) takes no room of the work at once, so it
+        // doesn't hold back other files' pictures either; `mostRunning` still bounds all of it.
+        let now = ContinuousClock.now
+        let counted = running.filter { job in
+            rawTurns[job.id].map { now - $0 <= rawTurnStuckAfter } ?? true
+        }
+        let shownBusy = counted.filter { !$0.ahead }.count
         func mayStart(_ job: Job) -> Bool {
-            guard (job.ahead ? running.count : shownBusy) < atOnce, running.count < mostRunning else { return false }
+            guard (job.ahead ? counted.count : shownBusy) < atOnce, running.count < mostRunning else { return false }
             guard Self.rendersRaw(job.step, kept: cache.peek(job.key)) else { return true }
-            guard !rendersRaw, partsWaiting.isEmpty else { return false }
+            guard rawTurnFree, partsWaiting.isEmpty else { return false }
             return !job.ahead || job.key == shown || !shownAwaitsRendering
         }
         return pending.firstIndex { $0.key == shown && !$0.ahead && mayStart($0) }
@@ -994,33 +1044,29 @@ final class PictureLoader {
     /// Runs `part`, a RAW's part at its own pixels for the file shown, once no other RAW is rendered: before any
     /// rendering ahead that waits.
     func renderingPart<T: Sendable>(_ part: @escaping @Sendable () -> T) async -> T {
-        if rendersRaw {
-            await withCheckedContinuation { partsWaiting.append($0) }
+        let turn = nextPartTurn
+        nextPartTurn -= 1
+        // After the parts already waiting, in their order.
+        if rawTurnFree, partsWaiting.isEmpty {
+            takeRawTurn(turn)
+        } else {
+            // Given the turn as the one before lets it go (`rawTurnMayBeFree`).
+            await withCheckedContinuation { partsWaiting.append((turn, $0)) }
         }
-        rendersRaw = true
         let made = await PictureWork.run(part)
-        renderEnded()
+        releaseRawTurn(turn)
         return made
-    }
-
-    /// A RAW's rendering ended: a part waiting goes next, else the work waiting.
-    private func renderEnded() {
-        if !partsWaiting.isEmpty {
-            partsWaiting.removeFirst().resume()
-            return
-        }
-        rendersRaw = false
-        pump()
     }
 
     private func finished(_ job: Job, _ result: PictureMade) {
         running.removeAll { $0.id == job.id }
         if job.rendersRaw {
-            // The next RAW's rendering may begin, a part waiting first.
-            if !partsWaiting.isEmpty {
-                partsWaiting.removeFirst().resume()
-            } else {
-                rendersRaw = false
+            // The next RAW's rendering may begin, a part waiting first; the work waiting is begun as this ends.
+            rawTurns[job.id] = nil
+            if rawTurnFree, !partsWaiting.isEmpty {
+                let part = partsWaiting.removeFirst()
+                takeRawTurn(part.turn)
+                part.wake.resume()
             }
         }
         // The file changed on disk while this was made: what it made is of the file as it was. It was asked for

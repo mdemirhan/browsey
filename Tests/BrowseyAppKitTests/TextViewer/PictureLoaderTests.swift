@@ -282,6 +282,106 @@ private final class LightsAsked: @unchecked Sendable {
         #expect(Set(order.begun) == ["/shown.dng", "/a.dng", "/b.dng", "/c.dng"])
     }
 
+    // A RAW's rendering held past the limit (its disk stopped answering) lets the next RAW's go beside it: a dead share
+    // in one window doesn't hold back the RAW another window shows. Before the limit, the next waits its turn.
+    @Test func aRenderingHeldPastTheLimitLetsTheNextGo() async throws {
+        let order = Order()
+        let held = Gate()
+        let image = try #require(TestPictures.image(width: 8, height: 8, color: .green))
+        let work: PictureLoader.Work = { job in
+            var made = job.kept
+            switch job.step {
+            case .first:
+                let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: true)
+                made.header = header
+                made.headerTried = true
+                made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
+                if job.wants.embedded { made.embeddedTried = true }
+            case .render:
+                order.begin(job.path)
+                if job.path == "/share/stuck.dng" { held.wait() }
+                order.end()
+                made.rendered = DecodedPicture(image: image, isHDR: false)
+                made.renderTried = true
+            case .whole:
+                break
+            }
+            return PictureMade(made)
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        loader.rawTurnStuckAfter = .seconds(1)
+        var settings = TextViewerSettings()
+        settings.rawFiles.show = .embeddedOnly
+        let one = ViewerPictures(loader: loader)
+        one.settings = settings
+        one.show("/share/stuck.dng", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { order.begun == ["/share/stuck.dng"] })
+        let other = ViewerPictures(loader: loader)
+        other.settings = settings
+        other.show("/local/a.dng", modified: nil, fit: .opening, scale: 1)
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(order.begun == ["/share/stuck.dng"], "waits its turn before the limit")
+        #expect(await waitUntil { other.main.drawn != nil })
+        #expect(order.mostAtOnce == 2)
+        held.open()
+        #expect(await waitUntil { loader.workCount == 0 })
+    }
+
+    // Renderings held past the limit take no room of the work at once: two of them on a share that stopped don't hold
+    // back another window's JPEG.
+    @Test func renderingsHeldPastTheLimitDontHoldBackOtherPictures() async throws {
+        let order = Order()
+        let held = Gate()
+        let image = try #require(TestPictures.image(width: 8, height: 8, color: .green))
+        let work: PictureLoader.Work = { job in
+            var made = job.kept
+            switch job.step {
+            case .first:
+                let isRaw = job.path.hasSuffix(".dng")
+                let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: isRaw)
+                made.header = header
+                made.headerTried = true
+                made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
+                if job.wants.embedded { made.embeddedTried = true }
+                if !isRaw {
+                    order.begin(job.path)
+                    order.end()
+                    made.rendered = DecodedPicture(image: image, isHDR: false)
+                    made.renderTried = true
+                }
+            case .render:
+                order.begin(job.path)
+                held.wait()
+                order.end()
+                made.rendered = DecodedPicture(image: image, isHDR: false)
+                made.renderTried = true
+            case .whole:
+                break
+            }
+            return PictureMade(made)
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        loader.rawTurnStuckAfter = .milliseconds(300)
+        var settings = TextViewerSettings()
+        settings.rawFiles.show = .embeddedOnly
+        var viewers: [ViewerPictures] = []
+        for path in ["/share/x.dng", "/share/y.dng"] {
+            let viewer = ViewerPictures(loader: loader)
+            viewer.settings = settings
+            viewer.show(path, modified: nil, fit: .opening, scale: 1)
+            viewers.append(viewer)
+        }
+        #expect(await waitUntil { Set(order.begun) == ["/share/x.dng", "/share/y.dng"] })
+        let local = ViewerPictures(loader: loader)
+        local.settings = settings
+        local.show("/local/c.jpg", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { order.begun.contains("/local/c.jpg") })
+        held.open()
+        held.open()
+        #expect(await waitUntil { loader.workCount == 0 })
+        #expect(viewers.count == 2)
+    }
+
     // A picture that isn't a RAW has one picture: Embedded JPEG Only decodes it, shown or far ahead, as the other
     // settings do.
     @Test func aJPEGIsDecodedWhateverTheRawSettingAsks() async throws {

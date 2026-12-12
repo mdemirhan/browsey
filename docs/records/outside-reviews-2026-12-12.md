@@ -86,6 +86,36 @@ Levels follow [process/reviews.md](../process/reviews.md).
     They are no longer read or looked up, and go as the store trims.
     Recommendation: leave; a purge would make every folder's facts be read again once.
 
+### Phase 1 (2026-12-12)
+
+- **Built**, each with a test where one can be made:
+  - **B3:** a moved item's only copy goes back to its old folder only while that folder is there; otherwise it gets a visible numbered name beside where it went, and the notice names it.
+  - **B4:** the Trash wrapper keeps `ENOENT` (only where the look says the item is gone), `ENOTDIR` and `EROFS`, so an Undo drops such a step rather than retrying it, with the Trash's own sentence kept.
+  - **B8:** the Viewer's RAW render turn lets the next rendering go beside one held past 20 s, three at most.
+    A rendering held that long takes no room of the work at once, so other files' pictures aren't held back.
+  - **B9:** Markdown pictures in iCloud only aren't read.
+  - **B10:** the filmstrip's selection ring uses the Settings accent.
+  - **B11:** a VoiceOver press on a path-bar segment is a plain one; the sidebar chevron doesn't turn under Reduce Motion.
+  - **B12:**
+    - the folder-size walk asks for each entry's own error, and leaves such an entry out as a read error;
+    - the single-file size read takes only the attributes the disk gave, a missing one counting as nothing, as in the walk;
+    - an archive name is budgeted by its written length;
+    - a search from `/System` skips `/System/Volumes`;
+    - a folder watch starts in the blocking-work lane, never if stopped before its turn, its stop attached on the worker.
+  - **B13:** a PDF search stops when its view goes.
+  - **B14:** the README's Undo line and privacy.md (Undo is kept only while Browsey runs; the previews' caches) are corrected.
+- **Reviewed by Astra 6.3 (high) and Gemini 4 Neon (high)**; no blockers.
+  Every finding of both was fixed, apart from those below.
+- **Left:**
+  - **A file the folder-size walk left out on a read error can be subtracted from a total that never held it, if it later becomes readable and is deleted** (Astra).
+    Rare. Recommendation: leave; a remeasure puts it right, and invalidating every partial total would cost more.
+  - **Each RAW render starts a timer task that sleeps 20 s and is not cancelled when the render ends** (Gemini).
+    Harmless: it holds the loader weakly and does nothing for a turn already given back.
+- **Couldn't be tested here:**
+  - B9 (a file in iCloud only can't be made in a test);
+  - the folder walk's per-entry error;
+  - the watch start on a share that stopped answering.
+
 ## Findings that stand, by phase
 
 ### Phase 0: do first (all small; crash, privacy and other people's data) — done, see above
@@ -100,7 +130,7 @@ Levels follow [process/reviews.md](../process/reviews.md).
 | A6 | Markdown opens any URL scheme on one click (`MarkdownLink.swift:25`); HTML blocks only four schemes (`ViewerWebPreview.swift:315`). (G) | Agree | Med (security) | Rare | S | Low | — |
 | A7 | A single package extracted beside a same-named one becomes `App.app 2`, which is a plain folder (`CreateFolderOperation.swift:75`). (G) | Agree | Med | Occasional | S | Low | — |
 
-### Phase 1: cheap correctness and hardening (a few days, a day of it tests)
+### Phase 1: cheap correctness and hardening (a few days, a day of it tests) — done, see above
 
 | # | Finding (source) | Verdict | Sev | Rarity | Effort | Risk |
 |---|---|---|---|---|---|---|

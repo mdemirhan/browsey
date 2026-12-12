@@ -161,6 +161,7 @@ it fails only when nothing can be measured.
   - a sub-folder gone, replaced by a file or a link, gone with a folder above it, or renamed before the walk reached it (*changed*);
   - a sub-folder with no permission to read, counted as an empty folder, as now (*no access*);
   - a listing that breaks part way, or a sub-folder that can't be opened for another reason (an I/O error, too many files open): what was read is counted (*read error*).
+  - an item the disk lists but can't describe (its own error in the listing, `ATTR_CMN_ERROR`): left out of the totals (*read error*).
 - **Failed**: the folder itself is gone, isn't a folder, or can't be opened or listed at all, or the walk can't start (no threads, no memory).
   With what failed as its message.
 - **Stopped** stays apart from both, as now.

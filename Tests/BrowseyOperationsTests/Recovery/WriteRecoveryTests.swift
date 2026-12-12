@@ -182,6 +182,40 @@ struct WriteRecoveryTests {
     }
 
     // Once the disk is back the item is put in place, and the person told.
+    // A moved item whose name and old place are both taken is kept under a name of its own beside where it went, and
+    // said so by that name: at start as a notice, at a retry as what is in place.
+    @Test func aMovedItemKeptUnderANameOfItsOwnIsNamedSo() throws {
+        try withJournal { root, journal in
+            let folder = (root as NSString).lastPathComponent
+            let kept = createEntry(root, "kept", moved: true)
+            try Disk.write(kept.stagingPath, "moved")
+            try Disk.write(kept.finalPath, "theirs")
+            try Disk.write(kept.sourcePath, "another")
+            try journal.add(.replace(kept))
+
+            let atStart = recoverWrites(journal, NativeWriteFileSystem(), logger: RecordingLogger().logger)
+
+            #expect(
+                atStart.notices == [
+                    "\u{201C}kept.txt\u{201D} was being moved into \u{201C}\(folder)\u{201D} when Browsey stopped, and another item had its name there. It is in \u{201C}\(folder)\u{201D} as \u{201C}kept copy.txt\u{201D}."
+                ])
+            #expect(Disk.read(root + "/kept copy.txt") == "moved")
+            #expect(Disk.read(kept.finalPath) == "theirs")
+
+            let again = createEntry(root, "again", moved: true)
+            try Disk.write(again.stagingPath, "moved again")
+            try Disk.write(again.finalPath, "theirs")
+            try Disk.write(again.sourcePath, "another")
+            try journal.add(.replace(again))
+
+            let onRetry = recoverWrites(
+                journal, NativeWriteFileSystem(), logger: RecordingLogger().logger, entryIds: [again.id], retry: true)
+
+            #expect(
+                onRetry.finished == ["\u{201C}again copy.txt\u{201D} is in place now, in \u{201C}\(folder)\u{201D}."])
+        }
+    }
+
     @Test func finishesAWaitingEntryOnARetryAndSaysSo() throws {
         try withJournal { root, journal in
             let waiting = createEntry(root, "waiting", moved: true)

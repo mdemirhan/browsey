@@ -388,6 +388,28 @@ import Testing
         await coordinator.shutDown()
     }
 
+    // An item on a disk that can only be read says so in the Trash's own sentence, not the general words for its
+    // errno, and isn't offered for deleting for good.
+    @Test func anItemOnADiskThatCanOnlyBeReadSaysSo() async throws {
+        let trashItem = TrashItem(
+            trash: { _ in throw NativeError(message: "It can't go to the Trash.", code: .errno(ENOTSUP)) },
+            lstat: { path in WriteServiceStats(type: .file, dev: path == home ? 1 : 50) },
+            getFlags: { _ in 0 }, homePath: home, diskHasTrash: { _ in false }, isReadOnly: { _ in true })
+        let fileSystem = TestLocalFileSystem.stub()
+        fileSystem.trashImpl = { try trashItem($0) }
+        let coordinator = WriteCoordinator.local(fileSystem, homePath: home)
+        let window = TestWindow()
+
+        try await coordinator.trash(paths: ["/Volumes/Image/a.txt"], window: window)
+        let end = await window.ended("write-op-1")
+
+        #expect(
+            end.result?.items.first?.error
+                == "\u{201C}a.txt\u{201D} couldn\u{2019}t be moved to the Trash because its disk is read-only.")
+        #expect(end.result?.items.first?.noTrash == false)
+        await coordinator.shutDown()
+    }
+
     // Move to Trash through the app's TrashItem: only what it marks as being on a disk with no Trash (ENOTSUP, or no
     // code on a disk taken to have none, never on the startup disk) is offered for deleting for good; a locked item
     // says so, and any other reason is the Trash's own.

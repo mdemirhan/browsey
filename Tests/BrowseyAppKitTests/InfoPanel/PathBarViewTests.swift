@@ -70,8 +70,8 @@ struct PathBarViewTests {
         view.onNavigate = { navigated.append($0) }
         view.onEdit = { edits += 1 }
         let demo = try segment(view)
-        demo.onClick?(try up(1))
-        demo.onClick?(try up(2))
+        demo.onClick?(try up(1).modifierFlags)
+        demo.onClick?(try up(2).modifierFlags)
         demo.onDoubleClick?()
         #expect(edits == 1)
 
@@ -79,7 +79,7 @@ struct PathBarViewTests {
         let other = bar("/Users/demo/Projects", width: 600)
         var otherNavigated: [String] = []
         other.onNavigate = { otherNavigated.append($0) }
-        try segment(other).onClick?(try up(1))
+        try segment(other).onClick?(try up(1).modifierFlags)
         #expect(await waitUntil { otherNavigated == ["/Users/demo"] })
         #expect(navigated.isEmpty)
         #expect(edits == 1)
@@ -97,7 +97,7 @@ struct PathBarViewTests {
                 with: .leftMouseUp, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: 0, context: nil,
                 eventNumber: 0,
                 clickCount: 1, pressure: 0))
-        segment.onClick?(event)
+        segment.onClick?(event.modifierFlags)
         #expect(navigated.isEmpty)
         #expect(await waitUntil { navigated == ["/Users/demo"] })
         var tabs: [String] = []
@@ -107,7 +107,7 @@ struct PathBarViewTests {
                 with: .leftMouseUp, location: .zero, modifierFlags: [.command], timestamp: 0, windowNumber: 0,
                 context: nil,
                 eventNumber: 0, clickCount: 1, pressure: 0))
-        segment.onClick?(command)
+        segment.onClick?(command.modifierFlags)
         #expect(tabs == ["/Users/demo"])
     }
 }

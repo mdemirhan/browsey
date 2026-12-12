@@ -90,17 +90,26 @@ import Testing
         #expect(!picker.symbols.contains { $0.icon.symbolName == "wifi" })
     }
 
+    // With Reduce Motion on, the chevron doesn't turn: it is where the row is at once.
+    @Test func theChevronDoesntTurnWithReduceMotion() {
+        let chevron = SidebarChevronView()
+        chevron.expanded = true
+        chevron.turnToWhereItIs(reduceMotion: true)
+        #expect(!chevron.isTurning)
+        #expect(chevron.rotation == .pi / 2)
+    }
+
     // The disclosure chevron turns over 120 ms, ending where the row is.
     @Test func theChevronTurnsToWhereItIs() async {
         let chevron = SidebarChevronView()
         chevron.expanded = true
         #expect(chevron.rotation == .pi / 2)
-        chevron.turnToWhereItIs()
+        chevron.turnToWhereItIs(reduceMotion: false)
         #expect(chevron.isTurning)
         #expect(chevron.rotation == 0)
         #expect(await waitUntil { !chevron.isTurning })
         #expect(chevron.rotation == .pi / 2)
-        chevron.turnToWhereItIs()
+        chevron.turnToWhereItIs(reduceMotion: false)
         chevron.expanded = false
         #expect(!chevron.isTurning)
         #expect(chevron.rotation == 0)
@@ -111,7 +120,7 @@ import Testing
     @Test func aChevronGoneWhileItTurnsStopsItsTimer() async throws {
         var chevron: SidebarChevronView? = SidebarChevronView()
         chevron?.expanded = true
-        chevron?.turnToWhereItIs()
+        chevron?.turnToWhereItIs(reduceMotion: false)
         let timer = try #require(chevron?.turnTimer)
         weak let gone = chevron
         chevron = nil

@@ -152,6 +152,15 @@ private func waitUntil(seconds: Double, _ condition: () -> Bool) async throws ->
 
     // MARK: What a search says when it can't run
 
+    // A search from / or from /System leaves out the other disks and the startup disk's data volume, which the
+    // firmlinks reach already; from anywhere else, as asked.
+    @Test func theSystemVolumesAreLeftOutFromTheRootAndFromSystem() {
+        #expect(WalkSearchRuntime.skipsSystemVolumes(from: "/"))
+        #expect(WalkSearchRuntime.skipsSystemVolumes(from: "/System"))
+        #expect(!WalkSearchRuntime.skipsSystemVolumes(from: "/System/Volumes"))
+        #expect(!WalkSearchRuntime.skipsSystemVolumes(from: "/Users"))
+    }
+
     @Test func aPatternThatIsntValidIsAnErrorAndSearchesNothing() throws {
         let runtime = WalkSearchRuntime()
         defer { runtime.close() }

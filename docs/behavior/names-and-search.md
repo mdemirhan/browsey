@@ -125,6 +125,7 @@ How names are ordered and matched, what search and the filters find, batch renam
   A search lists the disk live, in the app, and hands each name to the search's matcher (`SearchNameMatch`);
   nothing is bundled, started or indexed for it.
   How the walk reads the disk, and why, is in [records/search-walk.md](../records/search-walk.md).
+  A search from `/` or from `/System` leaves out `/Volumes` and `/System/Volumes`, the other disks and the startup disk's data volume, which the firmlinks already reach: from `/System`, `/System/Volumes/Data` would be the whole of the user's data a second time.
   - A search says why it would find nothing, rather than run: a Plain Text Name search with a "/" in a word the name must hold (no name has one), and a Glob or Regex that only finds names starting with a dot while hidden items are left out.
     A Glob or Regex search is refused as finding nothing only where the pattern leaves no doubt: a slash in a set or beside a choice, or a leading dot that may be absent, is searched for, since it can find names.
     A glob that starts with `**/` is matched against the name without it.

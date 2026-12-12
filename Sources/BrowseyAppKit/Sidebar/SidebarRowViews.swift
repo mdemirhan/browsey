@@ -208,8 +208,15 @@ final class SidebarChevronView: SidebarPlainView {
     /// How long the chevron takes to turn, easing in and out.
     private static let turnDuration = 0.12
 
-    /// The row just opened or closed: the chevron, set where it ends, turns there from where it was.
-    func turnToWhereItIs() {
+    /// The row just opened or closed: the chevron, set where it ends, turns there from where it was; with Reduce
+    /// Motion on, it is simply there, as the rows that open under it are.
+    func turnToWhereItIs(reduceMotion: Bool = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion) {
+        guard !reduceMotion else {
+            turnTimer?.invalidate()
+            turnTimer = nil
+            rotation = expanded ? .pi / 2 : 0
+            return
+        }
         let end: CGFloat = expanded ? .pi / 2 : 0
         let start: CGFloat = expanded ? 0 : .pi / 2
         let began = ProcessInfo.processInfo.systemUptime

@@ -64,7 +64,15 @@ public struct TrashItem: Sendable {
             }
             let message = errorMessage(error)
             let reason = message.isEmpty ? nil : message
-            let item = try? lstat(path)
+            // Gone only where the look says so: a disk that stopped answering, or no permission, isn't.
+            let looked = Result { try lstat(path) }
+            let item = try? looked.get()
+            let gone: Bool
+            if case .failure(let failure) = looked {
+                gone = [.errno(ENOENT), .errno(ENOTDIR)].contains(errorCode(failure))
+            } else {
+                gone = false
+            }
             let home = try? lstat(homePath)
             let onStartupDisk = item?.dev != nil && home?.dev != nil && item?.dev == home?.dev
             let code = errorCode(error)
@@ -73,10 +81,15 @@ public struct TrashItem: Sendable {
             let name = NodePath.basename(path)
             if item != nil, isReadOnly?(path) == true {
                 throw OperationError(
-                    "“\(name)” couldn’t be moved to the Trash because its disk is read-only.", cause: error)
+                    "“\(name)” couldn’t be moved to the Trash because its disk is read-only.", code: .errno(EROFS),
+                    cause: error)
             }
             if onStartupDisk || item == nil || !mayHaveNoTrash {
-                throw OperationError(reason ?? "“\(name)” couldn’t be moved to the Trash.")
+                // An item gone, or a disk that can only be read, keeps its errno, so an Undo drops the step rather
+                // than trying it again; any other failure is the Trash's own sentence, which may pass.
+                let kept: ErrorCode? =
+                    gone ? .errno(ENOENT) : [.errno(ENOTDIR), .errno(EROFS)].contains(code) ? code : nil
+                throw OperationError(reason ?? "“\(name)” couldn’t be moved to the Trash.", code: kept, cause: error)
             }
             throw OperationError(
                 "“\(name)” couldn’t be moved to the Trash. This disk may not have a Trash.",

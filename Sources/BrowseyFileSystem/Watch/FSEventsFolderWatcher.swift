@@ -22,18 +22,29 @@ public enum FSEventsFolderWatcher {
         onFail: @escaping @MainActor () -> Void, onStart: (@MainActor () -> Void)? = nil
     ) -> @Sendable () -> Void {
         let start = DeferredStart()
-        // Finding the folder's real path reads the disk, which may not answer.
-        DispatchQueue.global(qos: .utility).async {
-            if let stop = openStream(path: path, onDisk: disk, onChange: onChange, onFail: onFail) {
+        // Finding the folder's real path reads the disk, which may not answer: in the lane for calls that may block
+        // (`BlockingWork`), so folders on a share that stopped hold its threads, not the system's. A watch stopped
+        // before its turn never starts; one stopped as it starts is stopped as its stream is there, on the worker, so
+        // no event of it is told after.
+        let opening = Task {
+            let opened = await BlockingWork.runUnlessCancelled(qos: .utility) { () -> Bool in
+                guard !start.isCancelled,
+                    let stop = openStream(path: path, onDisk: disk, onChange: onChange, onFail: onFail)
+                else { return false }
                 start.attach(stop)
-                if let onStart {
-                    DispatchQueue.main.async { MainActor.assumeIsolated { if !start.isCancelled { onStart() } } }
-                }
-            } else if !start.isCancelled {
-                DispatchQueue.main.async { MainActor.assumeIsolated { if !start.isCancelled { onFail() } } }
+                return true
+            }
+            guard let opened, !start.isCancelled else { return }
+            if opened {
+                onStart?()
+            } else {
+                onFail()
             }
         }
-        return { start.cancel() }
+        return {
+            start.cancel()
+            opening.cancel()
+        }
     }
 
     /// The stop function of a stream being started elsewhere: stopping before it is there stops it on arrival.

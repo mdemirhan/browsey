@@ -170,10 +170,17 @@ static int safe_name(const char *name, char *buffer, size_t size) {
         int skip = part_length == 0 || (part_length == 1 && part[0] == '.');
         if (!skip) {
             if (length == 0 && part_length == 8 && memcmp(part, "__MACOSX", 8) == 0) return NAME_REFUSED;
-            // Room for every byte written as three, the slash and the end.
-            if (length + part_length * 3 + 2 > size) return NAME_REFUSED;
-            if (length > 0) buffer[length++] = '/';
+            // Room for the part as it is written (a byte that isn't UTF-8 as three), the slash and the end: a long
+            // name in UTF-8 fits as long as it does on the disk.
             const unsigned char *bytes = (const unsigned char *)part;
+            size_t written = 0;
+            for (size_t at = 0; at < part_length;) {
+                size_t count = utf8_length(bytes + at, part_length - at);
+                written += count == 0 ? 3 : count;
+                at += count == 0 ? 1 : count;
+            }
+            if (length + written + 2 > size) return NAME_REFUSED;
+            if (length > 0) buffer[length++] = '/';
             size_t index = 0;
             while (index < part_length) {
                 size_t count = utf8_length(bytes + index, part_length - index);

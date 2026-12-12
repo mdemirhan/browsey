@@ -281,6 +281,12 @@ private func recoverReplaces(
             report.notices.append(
                 "\u{201C}\(name)\u{201D} was being moved into \u{201C}\(basenameOf(dirnameOf(entry.stagingPath)))\u{201D} when Browsey stopped, and that folder is no longer where it was. If the folder was moved or renamed, \u{201C}\(name)\u{201D} is in it under the hidden name \u{201C}\(basenameOf(entry.stagingPath))\u{201D}."
             )
+        case .keptVisible(let path) where !retry:
+            // Neither of its places was free: it is under a name of its own beside where it went, said at start, as it
+            // isn't where the person would look. (At a retry, the line below names it.)
+            report.notices.append(
+                "\u{201C}\(name)\u{201D} was being moved into \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} when Browsey stopped, and another item had its name there. It is in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D} as \u{201C}\(basenameOf(path))\u{201D}."
+            )
         case .nothingLeft, .finished, .restored, .keptVisible, .foundInPlace, .removedCopy:
             break
         }
@@ -288,8 +294,10 @@ private func recoverReplaces(
         details["path"] = outcome.outcome.path
         logger.info("[browsey] recovered an interrupted replace", details)
         if retry && entry.moved, let path = outcome.outcome.path {
+            // Named as it is now: one kept beside its taken name has a name of its own.
             report.finished.append(
-                "\u{201C}\(name)\u{201D} is in place now, in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D}.")
+                "\u{201C}\(basenameOf(path))\u{201D} is in place now, in \u{201C}\(basenameOf(dirnameOf(path)))\u{201D}."
+            )
         }
         // A folder being moved to another disk, put in place whole: its original wasn't removed yet, and is still
         // where it was.

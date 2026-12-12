@@ -254,6 +254,13 @@ final class ViewerPDFView: PDFView {
         onFindChange()
     }
 
+    /// Gone mid-search (the viewer put away), the search stops and its observers go: the document, which may be kept
+    /// elsewhere, would otherwise go on looking through every page for no one.
+    isolated deinit {
+        for observer in findObservers { NotificationCenter.default.removeObserver(observer) }
+        if isFinding { document?.cancelFindString() }
+    }
+
     /// Stops looking, and takes the marks away.
     func stopFinding() {
         for observer in findObservers { NotificationCenter.default.removeObserver(observer) }

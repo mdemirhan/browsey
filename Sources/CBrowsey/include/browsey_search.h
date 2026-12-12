@@ -14,8 +14,8 @@ typedef struct {
     int include_hidden;
     /// Items named `.git`, and what is inside them.
     int skip_git;
-    /// The search is of "/": /Volumes and /System/Volumes are left out, as other disks are searched from their own top
-    /// and the data volume is reached through the firmlinks.
+    /// The search is of "/" or "/System": /Volumes and /System/Volumes are left out, as other disks are searched from
+    /// their own top and the data volume is reached through the firmlinks.
     int skip_system_volumes;
     /// Worker threads; 0 for the default.
     int threads;
