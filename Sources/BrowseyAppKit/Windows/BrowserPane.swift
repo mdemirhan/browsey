@@ -664,8 +664,15 @@ final class BrowserPane {
     private var writeEndRead: WriteEndRead?
     /// A folder whose resumed watch asked for it to be read again (`FolderWatches.watch`'s `reconcileOnStart`), until a
     /// read of it answers: that read can be dropped while another folder is being opened, and that opening can fail,
-    /// leaving this folder on screen.
+    /// leaving this folder on screen. Answered by a read of the folder begun after it was asked for, by `quietRead` or
+    /// by a navigation that shows the folder (`readsBegun` above `reconciliationAfterRead`).
     private(set) var pendingWatchReconciliation: DiskPath?
+    /// How many reads of the pane's folders were begun, in place or by a navigation, as each begins.
+    private var readsBegun = 0
+    /// `readsBegun` when `pendingWatchReconciliation` was set: a read numbered past it began after.
+    private var reconciliationAfterRead = 0
+    /// The number of the `quietRead` under way, if one is.
+    private var quietReadUnderWay: Int?
     /// Failed-navigation `readError` displayed over the surviving folder when a reconciliation replay starts, kept
     /// across that replay if nothing else cleared or replaced it meanwhile.
     private var reconciliationPreservedReadError: FolderReadError?
@@ -679,6 +686,18 @@ final class BrowserPane {
     func noteWatchReconciliationDispatched(for path: DiskPath) {
         guard loaded, !folderLetGo, DiskPath(folderPath) == path else { return }
         pendingWatchReconciliation = path
+        reconciliationAfterRead = readsBegun
+    }
+
+    /// A read of a folder begins: its number.
+    private func beginRead() -> Int {
+        readsBegun += 1
+        return readsBegun
+    }
+
+    /// Whether the read numbered `read`, of `path`, answers the read the watch asked for.
+    private func answersReconciliation(_ read: Int, of path: DiskPath) -> Bool {
+        pendingWatchReconciliation == path && read > reconciliationAfterRead
     }
 
     /// The pane's next read of `waiting.folder` shows a write's end: what the write made is selected then, and the
@@ -818,6 +837,9 @@ final class BrowserPane {
     /// A folder read again in place: the selection, scroll and details stay; the error clears when the answer arrives.
     private func quietRead(_ changedPaths: [String]?) async {
         let path = folderPath
+        let readNumber = beginRead()
+        quietReadUnderWay = readNumber
+        defer { if quietReadUnderWay == readNumber { quietReadUnderWay = nil } }
         let result = await readFolder(path, view: folderView)
         guard isInTab else { return }
         // The folder was left meanwhile: the user's folder wins. A folder being opened settles what waits for a
@@ -826,10 +848,12 @@ final class BrowserPane {
             if !isNavigating { dropWriteEndRead() }
             return
         }
-        // Any read of the folder compares it with what is shown, item by item, which is what the watch asked for.
+        // Any read of the folder begun after the watch asked compares it with what is shown, item by item, which is
+        // what it asked for: a change naming items that arrived meanwhile doesn't keep it owed. A full one waiting for
+        // the folder does, and answers it as it is read.
         let clearsPendingReconciliation =
-            pendingWatchReconciliation == DiskPath(path)
-            && (folderChanges.pending.map { $0.path != DiskPath(path) } ?? true)
+            answersReconciliation(readNumber, of: DiskPath(path))
+            && !(folderChanges.pending.map { $0.path == DiskPath(path) && $0.changedPaths == nil } ?? false)
         switch result {
         case .success(let snapshot):
             listedModifiedTime = snapshot.modifiedTime
@@ -988,11 +1012,11 @@ final class BrowserPane {
         guard navigationsAsked == 0, !isNavigating else { return }
         if let pending = pendingWatchReconciliation {
             if loaded, !folderLetGo, DiskPath(folderPath) == pending {
-                // A read of the folder waiting or under way answers it. Otherwise it is read again, as the watch asked:
-                // compared with what is shown, item by item. The listing kept of it needn't be let go of: the watch
-                // has run since the read was asked for, and lets go of it at any change.
+                // A read of the folder waiting, or one under way begun since it was asked for, answers it. Otherwise it
+                // is read again, as the watch asked: compared with what is shown, item by item. The listing kept of it
+                // needn't be let go of: the watch has run since the read was asked for, and lets go of it at any change.
                 let alreadyQueued = folderChanges.pending.map { $0.path == pending } ?? false
-                let alreadyReading = folderChanges.drain == .reading
+                let alreadyReading = quietReadUnderWay.map { $0 > reconciliationAfterRead } ?? false
                 if !alreadyQueued && !alreadyReading {
                     reconciliationPreservedReadError = content.readError
                     reload(changedPaths: [])
@@ -1217,6 +1241,7 @@ final class BrowserPane {
         // Looked up by the path as it was asked for, before the read, which needs the order the view keeps.
         var view = opensAnotherFolder ? folderViewUse(for: path).map(FolderViewOnScreen.init) : folderView
         content.beginLoading(quiet: quiet)
+        var readNumber = beginRead()
         var read = await readFolder(path, view: view)
         guard token == navigationToken else { return .superseded }
         // What an earlier launch saved under another spelling of the path this listing gives (a view, a favorite, its
@@ -1239,6 +1264,7 @@ final class BrowserPane {
                 let sameOrder = readOrder(real, at: snapshot.path) == readOrder(view, at: snapshot.path)
                 view = real
                 if !sameOrder {
+                    readNumber = beginRead()
                     read = await readFolder(snapshot.path, view: real)
                     guard token == navigationToken else { return .superseded }
                 }
@@ -1320,6 +1346,11 @@ final class BrowserPane {
         // What the pane was started with is for the folder it was started on, not one that took its place.
         let carried = arrivesWhereItWas ? carriedView : nil
         folderPath = shownPath
+        // A read of the folder the watch asked to be read again, begun since, answers it.
+        if answersReconciliation(readNumber, of: DiskPath(shownPath)) {
+            pendingWatchReconciliation = nil
+            reconciliationPreservedReadError = nil
+        }
         folderLetGo = false
         placeTaken = false
         // The Viewer view on screen as the pane leaves the folder: read before the folder's view on screen gives way to

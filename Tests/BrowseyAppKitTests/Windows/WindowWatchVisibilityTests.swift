@@ -1061,6 +1061,203 @@ private final class WatchIntegrationRig {
         }
     }
 
+    /// The folder at `path` as a listing spells it.
+    private func real(_ path: String) throws -> DiskPath { DiskPath(try NativeFileSystem().realpath(path)) }
+
+    /// A rig on a disk whose reads the test holds, its window paused while `note.txt` grows in place, then shown again
+    /// with its watch's start held: the window's pane owes a read of `/Alpha` once that start is let go.
+    private func pausedAndGrown(by bytes: Int) async throws -> (
+        rig: WatchIntegrationRig, disk: GatedWatchFileSystem, tab: MainWindowController, initialSize: Int64
+    ) {
+        let disk = GatedWatchFileSystem()
+        let rig = try WatchIntegrationRig(fileSystem: disk)
+        let alphaPath = rig.folder.appending("Alpha").path
+        let notePath = rig.folder.appending("Alpha/note.txt").path
+        let (group, tab) = try await rig.openWindow(at: alphaPath)
+        let initialSize = try #require(tab.activePane.content.listedEntry(at: notePath)?.sizeBytes)
+        var visible = false
+        rig.windows.isGroupVisibleForWatching = { _ in visible }
+        rig.windows.groupVisibilityChanged(group)
+        rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
+        #expect(rig.activeWatches.isEmpty)
+        let handle = try FileHandle(forWritingTo: URL(fileURLWithPath: notePath))
+        handle.seekToEndOfFile()
+        handle.write(Data(repeating: 0x64, count: bytes))
+        try handle.close()
+        rig.holdsStarts = true
+        visible = true
+        rig.windows.groupVisibilityChanged(group)
+        return (rig, disk, tab, initialSize)
+    }
+
+    // The read owed is answered by a navigation that goes elsewhere: the pane no longer shows the folder.
+    @Test func aNavigationElsewhereEndsTheReadOwed() async throws {
+        let (rig, disk, tab, _) = try await pausedAndGrown(by: 32)
+        defer {
+            disk.releaseAll()
+            rig.close()
+        }
+        let pane = tab.activePane
+        let alphaPath = rig.folder.appending("Alpha").path
+        let betaPath = rig.folder.appending("Beta").path
+        disk.hold(betaPath)
+        pane.go(to: betaPath, cause: .command)
+        #expect(await waitUntil { disk.isWaiting(on: betaPath) && pane.isNavigating })
+        #expect(rig.fireNextStart(for: pane.shownFolderPath))
+        #expect(try pane.pendingWatchReconciliation == real(alphaPath))
+        let alphaReads = disk.reads(of: alphaPath)
+
+        disk.release(betaPath)
+        #expect(await waitUntil { !pane.isNavigating && pane.folderChangeGateIsIdle })
+        #expect(try DiskPath(pane.shownFolderPath) == real(betaPath))
+        #expect(pane.pendingWatchReconciliation == nil)
+        await settle()
+        #expect(disk.reads(of: alphaPath) == alphaReads)
+    }
+
+    // Two navigations in a row, the second taking over from the first: the one that arrives ends the read owed, and
+    // the folder left isn't read again.
+    @Test func twoNavigationsInARowEndTheReadOwed() async throws {
+        let (rig, disk, tab, _) = try await pausedAndGrown(by: 32)
+        defer {
+            disk.releaseAll()
+            rig.close()
+        }
+        let pane = tab.activePane
+        let alphaPath = rig.folder.appending("Alpha").path
+        let betaPath = rig.folder.appending("Beta").path
+        let gammaPath = rig.folder.appending("Gamma").path
+        try FileManager.default.createDirectory(atPath: gammaPath, withIntermediateDirectories: true)
+        disk.hold(betaPath, refuseOnRelease: true)
+        pane.go(to: betaPath, cause: .command)
+        #expect(await waitUntil { disk.isWaiting(on: betaPath) && pane.isNavigating })
+        #expect(rig.fireNextStart(for: pane.shownFolderPath))
+        #expect(pane.pendingWatchReconciliation != nil)
+        let alphaReads = disk.reads(of: alphaPath)
+
+        disk.hold(gammaPath)
+        pane.go(to: gammaPath, cause: .command)
+        #expect(await waitUntil { disk.isWaiting(on: gammaPath) })
+        disk.release(betaPath)
+        disk.release(gammaPath)
+        #expect(await waitUntil { !pane.isNavigating && pane.folderChangeGateIsIdle })
+        #expect(try DiskPath(pane.shownFolderPath) == real(gammaPath))
+        #expect(pane.pendingWatchReconciliation == nil)
+        await settle()
+        #expect(disk.reads(of: alphaPath) == alphaReads)
+    }
+
+    // Sent back to the folder it owes a read of while another is being opened, the pane reads it, which answers the
+    // read owed: the edit made while paused shows, and the folder isn't read once more when the navigations settle.
+    @Test func aNavigationBackToTheSameFolderAnswersTheReadOwed() async throws {
+        let (rig, disk, tab, initialSize) = try await pausedAndGrown(by: 48)
+        defer {
+            disk.releaseAll()
+            rig.close()
+        }
+        let pane = tab.activePane
+        let alphaPath = rig.folder.appending("Alpha").path
+        let betaPath = rig.folder.appending("Beta").path
+        let notePath = rig.folder.appending("Alpha/note.txt").path
+        disk.hold(betaPath)
+        pane.go(to: betaPath, cause: .command)
+        #expect(await waitUntil { disk.isWaiting(on: betaPath) && pane.isNavigating })
+        #expect(rig.fireNextStart(for: pane.shownFolderPath))
+        #expect(pane.pendingWatchReconciliation != nil)
+
+        // Held, the gate keeps any read asked for waiting, where the test sees it.
+        pane.holdFolderChanges(.dialog, true)
+        pane.go(to: alphaPath, cause: .command)
+        #expect(
+            await waitUntil {
+                pane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 48
+                    && pane.pendingWatchReconciliation == nil
+            })
+        disk.release(betaPath)
+        #expect(await waitUntil { !pane.isNavigating })
+        await settle()
+        #expect(pane.pendingChange == nil)
+        pane.holdFolderChanges(.dialog, false)
+        #expect(await waitUntil { pane.folderChangeGateIsIdle })
+    }
+
+    // The read under way that answers the read owed ends it even though a change naming an item arrived meanwhile; a
+    // change saying anything may have changed, waiting for the folder, keeps it owed until that full read is made.
+    @Test func theReadThatAnswersEndsTheReadOwedThoughAChangeNamingAnItemArrived() async throws {
+        let (rig, disk, tab, initialSize) = try await pausedAndGrown(by: 16)
+        defer {
+            disk.releaseAll()
+            rig.close()
+        }
+        let pane = tab.activePane
+        let alphaPath = rig.folder.appending("Alpha").path
+        let notePath = rig.folder.appending("Alpha/note.txt").path
+        let otherPath = rig.folder.appending("Alpha/other.txt").path
+
+        // A change naming an item arrives while the read the watch asked for is under way.
+        disk.hold(alphaPath)
+        #expect(rig.fireNextStart(for: pane.shownFolderPath))
+        #expect(await waitUntil { disk.isWaiting(on: alphaPath) })
+        pane.reload(changedPaths: [otherPath])
+        #expect(pane.pendingChange?.changedPaths == [DiskPath(otherPath)])
+        pane.holdFolderChanges(.dialog, true)
+        disk.release(alphaPath)
+        #expect(await waitUntil { pane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 16 })
+        #expect(await waitUntil { pane.pendingWatchReconciliation == nil })
+        pane.holdFolderChanges(.dialog, false)
+        #expect(await waitUntil { pane.folderChangeGateIsIdle })
+
+        // Paused and back again, a full change arriving meanwhile keeps the read owed until it is read.
+        let group = try #require(tab.group)
+        rig.windows.isGroupVisibleForWatching = { _ in false }
+        rig.windows.groupVisibilityChanged(group)
+        rig.scheduler.advance(by: WindowWatchVisibility.pauseDelayMilliseconds)
+        rig.windows.isGroupVisibleForWatching = { _ in true }
+        rig.windows.groupVisibilityChanged(group)
+        disk.hold(alphaPath)
+        #expect(rig.fireNextStart(for: pane.shownFolderPath))
+        #expect(await waitUntil { disk.isWaiting(on: alphaPath) })
+        pane.reload(changedPaths: nil)
+        pane.holdFolderChanges(.dialog, true)
+        let readsBefore = disk.reads(of: alphaPath)
+        disk.release(alphaPath)
+        #expect(await waitUntil { disk.reads(of: alphaPath) == readsBefore + 1 })
+        await settle()
+        #expect(pane.pendingChange?.changedPaths == nil)
+        #expect(pane.content.listedEntry(at: notePath)?.sizeBytes == initialSize + 16)
+        #expect(pane.pendingWatchReconciliation != nil)
+        pane.holdFolderChanges(.dialog, false)
+        #expect(await waitUntil { pane.folderChangeGateIsIdle && pane.pendingWatchReconciliation == nil })
+    }
+
+    // A read begun before the watch asked doesn't answer it: what changed between its start and the watch running
+    // could be missed by it.
+    @Test func aReadBegunBeforeTheWatchAskedDoesNotAnswerIt() async throws {
+        let (rig, disk, tab, _) = try await pausedAndGrown(by: 8)
+        defer {
+            disk.releaseAll()
+            rig.close()
+        }
+        let pane = tab.activePane
+        let alphaPath = rig.folder.appending("Alpha").path
+        let notePath = rig.folder.appending("Alpha/note.txt").path
+
+        disk.hold(alphaPath)
+        pane.reload(changedPaths: [notePath])
+        #expect(await waitUntil { disk.isWaiting(on: alphaPath) })
+        #expect(rig.fireNextStart(for: pane.shownFolderPath))
+        #expect(pane.pendingWatchReconciliation != nil)
+        // The watch's read waits behind the one under way; holding the gate keeps it waiting once that ends.
+        pane.holdFolderChanges(.dialog, true)
+        let readsBefore = disk.reads(of: alphaPath)
+        disk.release(alphaPath)
+        #expect(await waitUntil { disk.reads(of: alphaPath) == readsBefore + 1 && pane.pendingChange != nil })
+        await settle()
+        #expect(pane.pendingWatchReconciliation != nil)
+        pane.holdFolderChanges(.dialog, false)
+        #expect(await waitUntil { pane.folderChangeGateIsIdle && pane.pendingWatchReconciliation == nil })
+    }
+
     @Test func pausingWatchEvictsSharedWarmCacheSoSecondWindowSeesInPlaceEdit() async throws {
         let rig = try WatchIntegrationRig()
         defer { rig.close() }
