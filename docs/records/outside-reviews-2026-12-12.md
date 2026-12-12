@@ -242,6 +242,13 @@ The phase does three things, in order:
    - If it still shows, then fix the redraw.
      Codex suggested reusing matched indices and row keys, and moving the match onto a snapshot with a generation check.
 
+Steps 1 and 2 were measured on 2026-12-12: [previews-at-small-sizes/](previews-at-small-sizes/).
+- Rows at 64 pt costs about 1.5 times Icons at 32 pt a filter key, with Grid at 64 between them.
+- At 128 pt both are within 15 ms of Icons.
+- The time is spread over the items on screen; the list itself is 2–4% of it.
+
+Step 3 waits for the owner.
+
 ### Phase 5: tests and tooling
 
 - **A regression test with each fix above**:
