@@ -1,12 +1,12 @@
 #!/bin/bash
-# Usage: scripts/stalls.sh [--views icons,list,compact,previews] [--runs <n>] [--cold] [--out <file>] [--against <file>] [<folder>[:<views>]...]
+# Usage: scripts/stalls.sh [--views icons,list,compact,previews,rows,grid] [--runs <n>] [--cold] [--out <file>] [--against <file>] [<folder>[:<views>]...]
 #
 # Measures on demand how long the main thread is held while large folders are opened, gone back into and filtered: the
 # blocks scrolling's frame times never see (docs/process/code.md, "Speed is measured on demand, in the worst cases").
 # For each folder (the fixture large/files-3000 if none is named) and each view at its smallest size (Icons 32 pt, the
-# List with five columns, the Compact List 160 pt, the Previews view 64 pt in Rows, measured only when named; a folder
-# followed by :icons,compact is measured in those alone), in a
-# maximized window, each run:
+# List with five columns, the Compact List 160 pt; the Previews view 64 pt in Rows as `previews` or `rows`, or in Grid as
+# `grid`, measured only when named), or at the size named after it (`icons@96`, `rows@128`, `grid@160`; a folder
+# followed by :icons,compact is measured in those alone), in a maximized window, each run:
 #   - launches into the folder, as a window kept maximized on it opens, and quits after 6 s;
 #   - starts on its parent, goes in for the first time, scrolls 8,000 points down and back, flicks 20,000 points down and
 #     back in 0.5 s (about 40 a frame, as a trackpad's flick is at its start), goes out and in again, Back, Forward,
@@ -25,7 +25,7 @@ set -Eeuo pipefail
 CALLER_DIR="${PWD}"
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${ROOT_DIR}"
-USAGE="Usage: scripts/stalls.sh [--views icons,list,compact,previews] [--runs <n>] [--cold] [--out <file>] [--against <file>] [<folder>[:<views>]...]"
+USAGE="Usage: scripts/stalls.sh [--views icons,list,compact,previews,rows,grid] [--runs <n>] [--cold] [--out <file>] [--against <file>] [<folder>[:<views>]...]"
 
 die() {
     echo "$1" >&2
@@ -61,7 +61,7 @@ while [[ $# -gt 0 ]]; do
             # A folder's own views follow it after a colon.
             own=""
             path="$1"
-            if [[ "$1" =~ ^(.+):((icons|list|compact|previews)(,(icons|list|compact|previews))*)$ ]]; then
+            if [[ "$1" =~ ^(.+):(((icons|list|compact|previews|rows|grid)(@[0-9]+)?)(,(icons|list|compact|previews|rows|grid)(@[0-9]+)?)*)$ ]]; then
                 path="${BASH_REMATCH[1]}"
                 own="${BASH_REMATCH[2]}"
             fi
@@ -72,10 +72,8 @@ while [[ $# -gt 0 ]]; do
     shift
 done
 [[ "${RUNS}" =~ ^[1-9][0-9]*$ ]] || die "--runs takes a number of runs."
-for view in ${VIEWS//,/ }; do
-    [[ "${view}" =~ ^(icons|list|compact|previews)$ ]] || die "No view called ${view}: icons, list, compact or previews."
-done
 command -v bun >/dev/null || die "Bun isn't installed: the runs are written and read with tools/stalls/stalls.ts (https://bun.sh)."
+for view in ${VIEWS//,/ }; do bun tools/stalls/stalls.ts check-view "${view}" || die "${USAGE}"; done
 [[ -z "${AGAINST}" || -r "${AGAINST}" ]] || die "${AGAINST} can't be read."
 if [[ ${#FOLDERS[@]} -eq 0 ]]; then
     FIXTURE="${BROWSEY_DEV_CACHE:-${HOME}/Library/Caches/browsey-dev}/fixtures/large/files-3000"
@@ -157,7 +155,17 @@ mkdir -p "$(dirname "${OUT}")"
 echo "Measuring ${#FOLDERS[@]} folder(s), ${VIEWS//,/, }, ${RUNS} run(s) each, behind the test lock..."
 args=(--views "${VIEWS}" --runs "${RUNS}")
 [[ "${COLD}" == 0 ]] || args+=(--cold)
-scripts/with-test-lock.sh scripts/stalls.sh "${args[@]}" "${FOLDERS[@]}" --measure || die "The runs failed."
+# Each run of a folder in a view takes about a minute (a launch of 6 s, then the scenario's steps and waits): the lock is
+# taken for that long, so a watch on it doesn't take the runs for a stalled test.
+cases=0
+for folder in "${FOLDERS[@]}"; do
+    views="${VIEWS}"
+    [[ "${folder}" != *:* ]] || views="${folder##*:}"
+    for _ in ${views//,/ }; do cases=$((cases + 1)); done
+done
+minutes=$((cases * RUNS * 3 / 2 + 5))
+scripts/with-test-lock.sh --expect "${minutes}" --why "scripts/stalls.sh: ${cases} cases, ${RUNS} runs each" \
+    scripts/stalls.sh "${args[@]}" "${FOLDERS[@]}" --measure || die "The runs failed."
 
 printf '\nThe main thread on %s, in ms; a frame at 120 Hz is 8.3 ms.\n' "$(sysctl -n hw.model)"
 echo "Busy is the sum of its blocks of 8 ms or more; settled is when the last of 16 ms or more ended; drawn is when the"

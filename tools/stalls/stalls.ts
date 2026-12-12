@@ -7,13 +7,18 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
 
-type View = "icons" | "list" | "compact" | "previews";
-const views: Record<View, { viewMode: string; label: string }> = {
-  icons: { viewMode: "icons", label: "Icons 32 pt" },
-  list: { viewMode: "details", label: "List, 5 columns" },
-  compact: { viewMode: "list", label: "Compact List 160 pt" },
-  previews: { viewMode: "previewRows", label: "Previews 64 pt, Rows" },
-};
+/** A view to measure, by name, at its smallest size unless `@<points>` follows (`icons@96`, `rows@128`, `grid@64`). */
+type View = string;
+const kinds = {
+  icons: { viewMode: "icons", label: (size: number) => `Icons ${size} pt`, range: [32, 128] },
+  list: { viewMode: "details", label: () => "List, 5 columns", range: undefined },
+  compact: { viewMode: "list", label: () => "Compact List 160 pt", range: undefined },
+  // "previews" is Rows, as it always was.
+  previews: { viewMode: "previewRows", label: (size: number) => `Previews ${size} pt, Rows`, range: [64, 512] },
+  rows: { viewMode: "previewRows", label: (size: number) => `Previews ${size} pt, Rows`, range: [64, 512] },
+  grid: { viewMode: "previewGrid", label: (size: number) => `Previews ${size} pt, Grid`, range: [64, 512] },
+} as const;
+type Kind = keyof typeof kinds;
 
 /** The smallest sizes, where a screen holds the most items. */
 const smallest = {
@@ -26,11 +31,38 @@ const smallest = {
   },
 };
 
-/** One window, maximized, on `folder` in `view` at its smallest size: what a launch into the folder brings back. */
+/** `view`'s kind, its view mode, label and the sizes it is shown at; it exits with a message for a name it doesn't know. */
+function parseView(view: View) {
+  const match = /^(icons|list|compact|previews|rows|grid)(?:@([0-9]+))?$/.exec(view);
+  if (!match) throw new Error(`No view called ${view}: icons, list, compact, previews, rows or grid, with @<points> for a size.`);
+  const kind = match[1] as Kind;
+  const spec = kinds[kind];
+  const sizes = structuredClone(smallest);
+  let size = kind === "icons" ? sizes.iconSize : sizes.previewPointSizes.rows;
+  if (match[2] !== undefined) {
+    if (!spec.range) throw new Error(`${kind} has no size to choose.`);
+    size = Number(match[2]);
+    if (size < spec.range[0] || size > spec.range[1]) {
+      throw new Error(`${kind} goes from ${spec.range[0]} to ${spec.range[1]} pt, not ${size}.`);
+    }
+  }
+  if (kind === "icons") sizes.iconSize = size;
+  if (kind === "grid") sizes.previewPointSizes.grid = size;
+  if (kind === "rows" || kind === "previews") sizes.previewPointSizes.rows = size;
+  return { kind, viewMode: spec.viewMode, label: spec.label(size), sizes };
+}
+
+/** One window, maximized, on `folder` in `view` at its size: what a launch into the folder brings back. */
 function profile(dir: string, folder: string, view: View) {
   mkdirSync(dir, { recursive: true });
-  const preferences = { viewMode: views[view].viewMode, ...smallest };
-  const tab = { path: folder, viewMode: views[view].viewMode, viewSizes: smallest };
+  const { viewMode, sizes } = parseView(view);
+  const preferences = { viewMode, ...sizes };
+  // A tab keeps its sizes under its own names: the previews' as `previewSizes`.
+  const tab = {
+    path: folder,
+    viewMode,
+    viewSizes: { iconSize: sizes.iconSize, compactListWidth: sizes.compactListWidth, previewSizes: sizes.previewPointSizes },
+  };
   const state = {
     preferences,
     windows: [
@@ -135,7 +167,7 @@ function launchNumbers(events: Event[]): Numbers {
 /** How many previews each view's queue makes at once, which its "previews" marks carry: the Icons view's
  * (`ThumbnailLoadQueue.iconLoads`) and the Previews view's (`ThumbnailLoadQueue.maxConcurrentLoads`). A run's own view's
  * queue says when its previews are all in; another's would say when another view's were. */
-const previewQueues: Partial<Record<string, number>> = { icons: 16, previews: 4 };
+const previewQueues: Partial<Record<string, number>> = { icons: 16, previews: 4, rows: 4, grid: 4 };
 
 function navigationNumbers(events: Event[], measured: Measured, report: any, view?: string): Numbers {
   const numbers: Numbers = {};
@@ -172,7 +204,7 @@ function navigationNumbers(events: Event[], measured: Measured, report: any, vie
     if (name === "five keys at once" || name === "filter cleared") delete numbers[`${prefix} settled`];
     if (name === "first entry") {
       // The view's previews: the last time its own queue had none left.
-      const queue = view === undefined ? undefined : previewQueues[view];
+      const queue = view === undefined ? undefined : previewQueues[view.split("@")[0]];
       const idle = events.filter(
         (e) => e.ev === "previews" && (queue === undefined || e.queue === queue) && e.t >= step.t && e.t < next,
       );
@@ -234,7 +266,13 @@ function summarize(runsDir: string, out: string, against?: string) {
 function table(cases: Case[], before: Case[]) {
   for (const now of cases) {
     const then = before.find((c) => c.folder === now.folder && c.view === now.view);
-    const label = views[now.view as View]?.label ?? now.view;
+    const label = (() => {
+      try {
+        return parseView(now.view).label;
+      } catch {
+        return now.view;
+      }
+    })();
     console.log(`\n${now.folder}, ${label} (median of ${now.runs})`);
     const width = Math.max(...Object.keys(now.numbers).map((n) => n.length));
     const header = then ? `${"".padEnd(width)}  ${"before".padStart(7)}  ${"now".padStart(7)}  change` : "";
@@ -255,7 +293,16 @@ function table(cases: Case[], before: Case[]) {
 const [command, ...rest] = process.argv.slice(2);
 switch (command) {
   case "profile":
-    profile(rest[0], rest[1], rest[2] as View);
+    profile(rest[0], rest[1], rest[2]);
+    break;
+  case "check-view":
+    // Exits with the reason for a view it can't measure.
+    try {
+      parseView(rest[0]);
+    } catch (error) {
+      console.error((error as Error).message);
+      process.exit(1);
+    }
     break;
   case "scenario":
     scenario(rest[0], rest[1]);
