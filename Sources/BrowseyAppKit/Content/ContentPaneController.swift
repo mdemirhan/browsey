@@ -406,6 +406,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     private var details = PathReadCache<EntryMetadata>()
     /// Items that changed on disk: they keep what is shown until their details are read again.
     var staleMetadata: Set<String> { Set(details.stale.map(\.string)) }
+    /// Items whose details are being read, and those a read found nothing for.
+    var readingMetadata: Set<String> { Set(details.reading.map(\.string)) }
+    var unansweredMetadata: Set<String> { Set(details.unanswered.map(\.string)) }
     /// Details asked for and not sent yet: they go together, a batch per folder, once the rows have all asked.
     private var metadataQueue: [String] = []
     /// The Date Added and the kind of the folder's rows asked for by their entries, as their listing gave them, until

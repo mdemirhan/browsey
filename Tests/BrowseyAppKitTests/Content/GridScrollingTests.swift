@@ -96,6 +96,17 @@ extension ExplorerWindowlessTests {
 
             // Wait for initial viewport metadata so mid-scroll arrivals clearly come from scroll requests.
             #expect(await waitUntil { tab.content.metadata(for: tab.content.entries[0].path) != nil })
+            // What was asked for during the scroll, by row, to say why a row went without its details.
+            let rowOf = Dictionary(uniqueKeysWithValues: tab.content.entries.enumerated().map { ($1.path, $0) })
+            var asked: [String] = []
+            let real = tab.content.loaders.metadata
+            tab.content.loaders.metadata = { folder, paths, listedAdded, listedKinds in
+                let rows = paths.compactMap { rowOf[$0] }
+                asked.append("\(rows.min() ?? -1)...\(rows.max() ?? -1)")
+                let answer = await real(folder, paths, listedAdded, listedKinds)
+                asked.append("answered \(rows.min() ?? -1)...\(rows.max() ?? -1): \(answer.count)")
+                return answer
+            }
 
             // Simulate a continuous 120ms live trackpad scroll (10ms frame cadence — would starve a 65ms debounce).
             NotificationCenter.default.post(name: NSScrollView.willStartLiveScrollNotification, object: list.scroll)
@@ -110,7 +121,14 @@ extension ExplorerWindowlessTests {
             // While live scroll is STILL active, mid-scroll rows must already have streamed metadata without waiting
             // for didEndLiveScrollNotification.
             let midEntry = tab.content.entries[120]
-            #expect(await waitUntil { tab.content.metadata(for: midEntry.path) != nil })
+            #expect(
+                await waitUntil { tab.content.metadata(for: midEntry.path) != nil },
+                """
+                reading \(tab.content.readingMetadata.contains(midEntry.path)), \
+                stale \(tab.content.staleMetadata.contains(midEntry.path)), \
+                unanswered \(tab.content.unansweredMetadata.contains(midEntry.path)), \
+                near screen \(list.entriesNearScreen.map(String.init(describing:)) ?? "none"), asked \(asked)
+                """)
             #expect(tab.content.isActivelyScrolling)
 
             // One final step right after the last tick, then end live scroll: the final resting viewport must load.
