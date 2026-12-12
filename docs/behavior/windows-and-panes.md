@@ -101,8 +101,9 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
 - **The folder each window shows in front is watched**, so what another app, Terminal or a download changes there shows without a refresh.
   A tab at the back isn't watched: it reads its folder again when it comes back, compares it with what it showed, item by item, by date and size, and draws again and checks the previews of only what changed.
   The rows found changed have their details (size, dates, permissions) and tags read again, and a picture's stars are read again when its sidecar's date or size changed.
-  Found changed means the item itself, its dates (Date Added among them), size, kind, permissions or tags, never what was read with it for an order or groups, so a new order leaves the details be; an item listed again whose details were read before (a hidden file shown again) is read again, and so is a link's, which has no date of its own.
-  A selected item a filter no longer shows once it changed is no longer selected, as when a watch names it.
+  Found changed means the item itself, its dates (Date Added among them), size, kind, permissions or tags, and its group's date or first tag between listings grouped alike, never what was read with it for an order or other groups, so a new order leaves the details be; an item listed again whose details were read before (a hidden file shown again) is read again, and so is a link's, which has no date of its own.
+  The tags read of the rows are read again too, as the rows on screen ask: a tag renamed in another app keeps its color, which is all the listing can tell.
+  A selected item the filter showed before the read and hides after it is no longer selected, as when a watch names it; one selected outside the filter on purpose and unchanged stays.
   Search results over the folder keep it so too: its rows found changed show their new details as the results close.
 - **A window that can't be seen stops watching after 1.5 s**: hidden with the app, minimized, or covered whole by other windows (`WindowWatchVisibility`).
   The grace period lets a Space switch, Mission Control or a tab dragged between windows pass without stopping anything.

@@ -705,6 +705,15 @@ public struct PaneFilters: Codable, Equatable, Sendable {
             case .day(let day): dayCounts[day] ?? 0
             }
         }
+        // The periods a rule putting in a period that holds items here is at or inside, made once for the menu.
+        var chosenInside = Set<CalendarPeriod>()
+        for (rule, included) in dates.rules where included && !tree.days(in: rule).isEmpty {
+            var period: CalendarPeriod? = rule
+            while let current = period {
+                chosenInside.insert(current)
+                period = current.parent
+            }
+        }
         func marks(_ period: CalendarPeriod) -> (checked: Bool, mixed: Bool) {
             let days = tree.days(in: period)
             let inside = days.reduce(0) { $0 + (dates.isIncluded($1) ? 1 : 0) }
@@ -729,12 +738,7 @@ public struct PaneFilters: Codable, Equatable, Sendable {
             // Chosen by a rule of its own or of a period inside it that holds items here, though none of its days here
             // is in ("2022 except June" where 2022 is only June; "June except the 10th" in a year shown whole): mixed,
             // never unmarked, as it still filters, and open, so what is chosen shows.
-            row.isMixed =
-                mark.mixed
-                || (!mark.checked
-                    && dates.rules.contains { rule, included in
-                        included && period.contains(rule) && !tree.days(in: rule).isEmpty
-                    })
+            row.isMixed = mark.mixed || (!mark.checked && chosenInside.contains(period))
             row.depth = depth
             row.parentID = parent
             row.hasChildren = !children.isEmpty

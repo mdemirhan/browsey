@@ -240,6 +240,34 @@ extension ExplorerWindowlessTests {
             #expect(tab.content.selection.paths.isEmpty)
         }
 
+        // The rows' tags are read again as a tab comes back: one renamed in another app keeps its color, and changes
+        // nothing a read of the folder compares.
+        @Test func aTabComingBackReadsItsTagsAgain() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let dir = try folder(harness, "Tagged", ["a.txt", "b.txt"])
+            let a = dir.appendingPathComponent("a.txt").path
+            try FinderTags.write([FinderTag(name: "Draft", color: .red)], to: a)
+            let tab = try await harness.open(dir.path)
+            tab.perform(.viewAsDetails)
+            tab.perform(.showTagsColumn)
+            func tagNames() -> [String]? {
+                tab.content.listedEntry(at: a).flatMap { tab.content.tags(for: $0) }?.map(\.name)
+            }
+            #expect(
+                await waitUntil {
+                    harness.layout(tab)
+                    return tagNames() == ["Draft"]
+                })
+            try FinderTags.write([FinderTag(name: "Final", color: .red)], to: a)
+            tab.activePane.cameBack(refreshingTree: false)
+            #expect(
+                await waitUntil {
+                    harness.layout(tab)
+                    return tagNames() == ["Final"]
+                })
+        }
+
         // A new order, or groups, reads values for them with the folder: no item changed, so no row's details are read
         // again.
         @Test func aNewOrderOrGroupsLeavesTheDetailsBe() async throws {
@@ -260,12 +288,22 @@ extension ExplorerWindowlessTests {
                 asked += paths
                 return await real(folder, paths, listedAdded, listedKinds)
             }
-            for command in [AppCommand.sortByDateTaken, .sortBySize, .groupByKind, .groupByDateTaken, .groupByNone] {
+            let steps: [(AppCommand, (MainWindowController) -> Bool)] = [
+                (.sortByDateTaken, { $0.content.listingReads.dateTakenTimeZoneID != nil }),
+                (
+                    .sortBySize,
+                    { $0.activePane.shownSortBy == .size && $0.content.listingReads.dateTakenTimeZoneID == nil }
+                ),
+                (.groupByKind, { $0.content.listingReads.groupRead == .kind }),
+                (.groupByDateTaken, { $0.content.listingReads.groupRead == .dateTaken }),
+                (.groupByNone, { $0.content.listingReads.groupRead == nil }),
+            ]
+            for (command, listed) in steps {
                 tab.perform(command)
-                #expect(await waitUntil { !tab.isNavigating })
-                await settle()
+                #expect(await waitUntil { listed(tab) && !tab.isNavigating }, "\(command)")
                 harness.layout(tab)
-                await settle()
+                // Long enough for the rows on screen to have asked for any details they would.
+                try await Task.sleep(for: .milliseconds(300))
                 #expect(tab.content.staleMetadata.isEmpty && asked.isEmpty, "\(command): \(asked)")
             }
         }
@@ -294,12 +332,18 @@ extension ExplorerWindowlessTests {
                 !ContentPaneController.sameItem(
                     try entry("a.txt", ["tagNames": ["Work"]]), try entry("a.txt", ["tagNames": ["Home"]])))
             #expect(ContentPaneController.sameItem(a, try entry("a.txt", ["tagNames": ["Work"], "addedMs": 2])))
+            // A group's date or first tag counts only between listings grouped alike: opened since, or retagged.
+            let opened = try entry("a.txt", ["groupTimeMs": 5, "firstTag": "Draft"])
+            let openedAgain = try entry("a.txt", ["groupTimeMs": 9, "firstTag": "Ready"])
+            #expect(!ContentPaneController.sameItem(opened, openedAgain, sameGroups: true))
+            #expect(ContentPaneController.sameItem(opened, openedAgain))
             var known = PathReadCache<EntryMetadata>()
             _ = known.begin(["/f/.hidden.txt"])
             let hidden = try entry(".hidden.txt")
             let fresh = try entry("new.txt")
             let diff = DirectoryListingDiff.keepUnchanged(
-                shown: [aSized], next: [aGrown, hidden, fresh], path: \.path, sameItem: ContentPaneController.sameItem)
+                shown: [aSized], next: [aGrown, hidden, fresh], path: \.path,
+                sameItem: { ContentPaneController.sameItem($0, $1) })
             #expect(ContentPaneController.foundChanged(diff, known: known) == ["/f/a.txt", "/f/.hidden.txt"])
         }
 
@@ -315,6 +359,13 @@ extension ExplorerWindowlessTests {
             try FileManager.default.createSymbolicLink(at: link, withDestinationURL: clip)
             let tab = try await harness.open(dir.path)
             tab.perform(.viewAsDetails)
+            // In size order, which gives the link its movie's size and no time of its own.
+            tab.perform(.sortBySize)
+            #expect(
+                await waitUntil {
+                    let link = tab.content.listed.first { $0.name == "link.mov" }
+                    return tab.activePane.shownSortBy == .size && link?.sizeBytes != nil && link?.modifiedMs == nil
+                })
             let taken = Date(timeIntervalSince1970: 1_580_702_706)
             let linked = try #require(tab.content.listed.first { $0.name == "link.mov" })
             _ = tab.content.dateTaken(of: linked)

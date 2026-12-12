@@ -293,11 +293,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     /// Whether two entries of a path are of the item as it was: its kind, its times (Date Added among them) and size,
     /// its permissions, its tags (their colors, and their names where both listings read them) and its custom icon,
-    /// each where both listings gave it. What a listing reads only for an order or groups (Date Taken, a group's date,
-    /// the first tag, a kind's name, a size asked for) is no change of the item, so a new order or groups leave its
-    /// details be.
-    static func sameItem(_ left: DirectoryEntry, _ right: DirectoryEntry) -> Bool {
+    /// each where both listings gave it; with `sameGroups` (both listings grouped alike), its group's date (Date Last
+    /// Opened among them) and first tag too. What a listing reads only for an order or other groups (Date Taken, a
+    /// group's date, the first tag, a kind's name, a size asked for) is no change of the item, so a new order or groups
+    /// leave its details be.
+    static func sameItem(_ left: DirectoryEntry, _ right: DirectoryEntry, sameGroups: Bool = false) -> Bool {
         func same<V: Equatable>(_ one: V?, _ other: V?) -> Bool { one == nil || other == nil || one == other }
+        if sameGroups, left.groupTimeMs != right.groupTimeMs || left.firstTag != right.firstTag { return false }
         return left.kind == right.kind && left.isSymlink == right.isSymlink
             && same(left.modifiedMs, right.modifiedMs) && same(left.sizeBytes, right.sizeBytes)
             && same(left.createdMs, right.createdMs) && same(left.addedMs, right.addedMs)
@@ -887,7 +889,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 ? []
                 : Self.foundChanged(
                     DirectoryListingDiff.keepUnchanged(
-                        shown: kept.listedWhole, next: whole, path: \.path, sameItem: Self.sameItem),
+                        shown: kept.listedWhole, next: whole, path: \.path,
+                        sameItem: { [sameGroups = kept.reads.groupRead == reads.groupRead] in
+                            Self.sameItem($0, $1, sameGroups: sameGroups)
+                        }),
                     known: kept.details)
             kept.listedWhole = whole
             kept.sidecars = found
@@ -899,6 +904,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 tags.markChanged(onDisk)
                 loaders.forgetCachedDetails(path, onDisk)
             }
+            readAgainIfReadInAnotherZone(path, reads)
             // The folder's movies' dates are kept by path: those that changed go, as for the folder on screen.
             if let changedPaths {
                 doubtMovieDates(Set((changedPaths + onDisk).lazy.map(DiskPath.init)), andUnstamped: true)
@@ -930,17 +936,15 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // The items shown: without the sidecars while the pane folds them into their pictures.
         let newEntries = foldedListing
         endLoading()
-        let wasWaitingForTags =
-            sameFolder && paneFilters.isFiltering && !paneFilters.chosenIDs(.tags).isEmpty && tagsUnread
-        let wasWaitingForDates =
-            sameFolder && paneFilters.isFiltering && paneFilters.choosesDates && datesUnread
         // The same listing read again as it was keeps what is on screen as it is. Adding or dropping `tagNames` alone
         // (when the Tags menu opens or closes) leaves every row visually identical, so `changedPaths` excludes those.
         let kept =
             sameFolder
             ? DirectoryListingDiff.keepUnchanged(
                 shown: listed, next: newEntries, path: \.path, visuallyEqual: Self.visuallyEqual,
-                sameItem: Self.sameItem) : nil
+                sameItem: { [sameGroups = listingReads.groupRead == reads.groupRead] in
+                    Self.sameItem($0, $1, sameGroups: sameGroups)
+                }) : nil
         let unchanged = kept?.isUnchanged == true
         let touchedListed: Bool
         if let changedPaths {
@@ -999,6 +1003,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             cachedDateTree = nil
             filterDatesCompletedKey = nil
         }
+        readAgainIfReadInAnotherZone(path, reads)
         folderPath = path
         settle(.loaded)
         let touched =
@@ -1077,14 +1082,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             }
             setSelection(ContentSelection.of(existing), notify: true)
         } else {
-            // A selected item that changed on disk (another app's tags) and that the bar's filters now hide leaves the
-            // selection, as one the filters come to hide does; one selected outside the filter on purpose (renamed,
-            // pasted) and unchanged stays. When a deferred Tags or Date filter resolves as a replacement listing
-            // supplies the missing facts, reconcile per path so newly hidden selections drop while selections
-            // deliberately outside another filter remain.
-            if (wasWaitingForTags && !tagsUnread) || (wasWaitingForDates && !datesUnread),
-                paneFilters.isFiltering, !selection.isEmpty
-            {
+            // A selected item the bar's filters now hide leaves the selection, per path, when it changed on disk
+            // (another app's tags), or when the bar showed it before this read: what the read brought hid it (a date
+            // or a tag no watch told of), whatever the read named. One selected outside the filter on purpose
+            // (renamed, pasted) and unchanged stays.
+            if sameFolder, paneFilters.isFiltering, !selection.isEmpty {
                 let previouslyShown = Set(previousKeys)
                 let changedSetForSelection = changedOrFound.map { Set($0.lazy.map(DiskPath.init)) }
                 let next = selection.sanitized(
@@ -1096,15 +1098,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                         if let changedSetForSelection { return !changedSetForSelection.contains(key) }
                         return false
                     },
-                    previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths)
+                    previousPaths: orderBefore ?? previousPaths)
                 setSelection(next, notify: true)
             } else {
-                let changedOutOfSight =
-                    sameFolder && paneFilters.isFiltering
-                    && selectedHidden(among: changedOrFound.map { Set($0.map(DiskPath.init)) })
-                resanitizeSelection(
-                    previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths,
-                    keepingHidden: !changedOutOfSight)
+                resanitizeSelection(previousPaths: sameFolder ? orderBefore ?? previousPaths : previousPaths)
             }
         }
         closeRenameIfItemLeft()
@@ -1680,6 +1677,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         cancelFilterDateRead()
         filterDatesCompletedKey = nil
         cachedDateTree = nil
+        // Tags read of the rows may have changed with nothing the listing can tell (a tag renamed in another app keeps
+        // its color): they are read again as the rows on screen ask.
+        tags.markChanged(nil)
         // A link's details and a movie's date through one are what it leads to's, which its listing can't say
         // changed: they are read again.
         let links = listed.lazy.filter(\.isSymlink).map(\.path)
@@ -3172,6 +3172,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         if searchDisplay.map({ DiskPath($0.rootPath) }) != DiskPath(display.rootPath) || runAgain {
             searchValues.reset()
         }
+        // The same search run again finds the files as they are now: a movie through a link, which a walk gives no
+        // time of its own, is read again.
+        if runAgain { doubtMovieDates([], andUnstamped: true) }
         if newList {
             if !filter.isEmpty {
                 listFilter.clear()
@@ -4127,6 +4130,20 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
     }
 
+    /// A listing read for Date Taken in a zone no longer this Mac's (the zone changed while it was read, on the way to
+    /// another folder too) is read again, once for the folder and zone, so it can't stand nor be asked for over and
+    /// over when the read can't be in this zone.
+    private func readAgainIfReadInAnotherZone(_ folder: String, _ reads: ListingReads) {
+        let zoneID = currentTimeZone().identifier
+        guard let readIn = reads.dateTakenTimeZoneID, readIn != zoneID else { return }
+        let asked = (DiskPath(folder), zoneID)
+        guard readAgainInZone.map({ $0 != asked }) ?? true else { return }
+        readAgainInZone = asked
+        onNeedsReadingAgain?()
+    }
+
+    private var readAgainInZone: (DiskPath, String)?
+
     /// What the read of `generation` asks for, as it begins: nil, touching nothing, when it was stopped or replaced
     /// meanwhile (the doubts are the read under way's), or when nothing is wanted any longer.
     private func movieDatesAsked(generation: Int, cancel: ReadCancel) -> [(DiskPath, MovieStamp)]? {
@@ -4292,14 +4309,6 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         guard any, searchDisplay == nil, !paneFilters.chosenIDs(.tags).isEmpty else { return }
         // What its new tags hide leaves the selection, so no key acts on an item out of sight (Tags…, the colors).
         filterChanged(.keptWhereShown(previousPaths: entryPaths))
-    }
-
-    /// Whether a selected item the list doesn't show is among `changed` (nil: every item changed).
-    private func selectedHidden(among changed: Set<DiskPath>?) -> Bool {
-        selection.paths.contains { path in
-            let key = DiskPath(path)
-            return position(of: path) == nil && listedIndex(of: key) != nil && changed.map { $0.contains(key) } ?? true
-        }
     }
 
     // MARK: Folder sizes
