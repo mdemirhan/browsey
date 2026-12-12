@@ -35,7 +35,7 @@ public enum DirectorySortKey: String, Sendable, Hashable, Codable, CaseIterable 
     case lastOpened
     /// When each item was made (Date Created), as the folder read gives it.
     case created
-    /// When each photo was taken, read for each item (`DatesTaken`); its creation date for anything else.
+    /// When each picture or movie was taken, read for each item (`DatesTaken`); none for anything else, which goes last.
     case dateTaken
     /// The names of each item's tags, read for each item.
     case tags

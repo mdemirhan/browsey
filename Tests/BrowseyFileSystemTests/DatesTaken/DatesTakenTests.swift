@@ -535,4 +535,15 @@ import Testing
             #expect(!DatesTaken.hasDateTaken(fileExtension: fileExtension), "\(fileExtension)")
         }
     }
+
+    // A date no clock shows (31 February, the 13th month, 25 o'clock) is no date taken, for a picture's EXIF and a
+    // movie's own date alike, so Batch Rename never puts one in a name.
+    @Test func aDateNoClockShowsIsNoDateTaken() {
+        #expect(DatesTaken.localDate(fromExif: "2023:02:31 10:00:00") == nil)
+        #expect(DatesTaken.localDate(fromExif: "2023:13:01 10:00:00") == nil)
+        #expect(DatesTaken.localDate(fromExif: "2023:02:28 25:00:00") == nil)
+        #expect(DatesTaken.localDate(fromExif: "2024:02:29 10:00:00") == "2024-02-29T10:00:00")
+        #expect(DatesTaken.taken(fromMovieDate: "2023-02-31T10:00:00+0300") == nil)
+        #expect(DatesTaken.taken(fromMovieDate: "2023-02-28T10:00:00+0300")?.local == "2023-02-28T10:00:00")
+    }
 }

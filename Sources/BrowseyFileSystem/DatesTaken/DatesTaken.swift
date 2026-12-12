@@ -124,7 +124,9 @@ public enum DatesTaken {
     ) -> Int64?? {
         guard let kind = readKind(ofPath: path) else { return .some(nil) }
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return .some(nil) }
+        // A folder or a link to one named like a picture has none, and isn't handed to ImageIO or AVFoundation.
+        guard stat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0
+        else { return .some(nil) }
         let version = Version(info)
         let key = DiskPath(path)
         if let known = knownDates.withLock({ $0.read(key) }), known.version == version {
@@ -154,14 +156,16 @@ public enum DatesTaken {
     private static func knownLocal(_ path: String, calendar cached: inout Calendar?) -> String?? {
         guard let kind = readKind(ofPath: path) else { return nil }
         var info = stat()
-        guard stat(path, &info) == 0, info.st_flags & UInt32(SF_DATALESS) == 0 else { return nil }
+        guard stat(path, &info) == 0, info.st_mode & S_IFMT == S_IFREG, info.st_flags & UInt32(SF_DATALESS) == 0
+        else { return nil }
         let version = Version(info)
         let key = DiskPath(path)
         let calendar = calendar(for: .current, cached: &cached)
         if let known = knownDates.withLock({ $0.read(key) }), known.version == version {
             return .some(known.taken?.local(calendar))
         }
-        let read = readTaken(path, kind, cancel: nil) ?? nil
+        // A read that gave no answer in time knows nothing: none for now, kept for no version.
+        guard let read = readTaken(path, kind, cancel: nil) else { return .some(nil) }
         knownDates.withLock { cache in
             if let current = cache.read(key), current.version == version {
                 // Keep a same-version entry written concurrently (for example with converted milliseconds).
@@ -224,9 +228,9 @@ public enum DatesTaken {
         if dated.count == 1 {
             let index = dated[0]
             var cached: Calendar?
-            guard let ms = takenMilliseconds(paths[index], timeZone: timeZone, calendar: &cached, cancel: cancel)
-            else { return nil }
-            results[index] = ms
+            // A read that gave no answer without being stopped knows nothing: none for now, read again next time.
+            results[index] =
+                takenMilliseconds(paths[index], timeZone: timeZone, calendar: &cached, cancel: cancel) ?? nil
             return cancel?.isCancelled == true ? nil : results
         }
         let collected = OSAllocatedUnfairLock(initialState: [[(Int, Int64?)]]())
@@ -237,9 +241,10 @@ public enum DatesTaken {
             for position in stride(from: worker, to: dated.count, by: workers) {
                 if cancel?.isCancelled == true { return }
                 let index = dated[position]
-                guard let ms = takenMilliseconds(paths[index], timeZone: timeZone, calendar: &cached, cancel: cancel)
-                else { return }
-                localResults.append((index, ms))
+                // A read that gave no answer without being stopped knows nothing: none for now, read again next time.
+                let ms = takenMilliseconds(paths[index], timeZone: timeZone, calendar: &cached, cancel: cancel)
+                if ms == nil, cancel?.isCancelled == true { return }
+                localResults.append((index, ms ?? nil))
             }
             if cancel?.isCancelled == true { return }
             let batch = localResults
@@ -410,6 +415,12 @@ public enum DatesTaken {
         // Cameras that don't know the date write zeros, or spaces.
         if bytes.starts(with: Array("0000".utf8)) { return nil }
         func part(_ range: Range<Int>) -> String { String(decoding: bytes[range], as: UTF8.self) }
+        // A date no clock shows (the 13th month, 31 February, 25 o'clock) is no date, for every reader of it alike.
+        guard let year = Int(part(0..<4)), let month = Int(part(5..<7)), let day = Int(part(8..<10)),
+            let hour = Int(part(11..<13)), let minute = Int(part(14..<16)), let second = Int(part(17..<19)),
+            CivilDay(year: year, month: month, day: day).isValid, (0...23).contains(hour), (0...59).contains(minute),
+            (0...60).contains(second)
+        else { return nil }
         return "\(part(0..<4))-\(part(5..<7))-\(part(8..<10))T\(part(11..<13)):\(part(14..<16)):\(part(17..<19))"
     }
 

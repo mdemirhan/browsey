@@ -1559,9 +1559,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             {
                 return (true, kept.ms)
             }
-            // Only a picture or a movie has a date taken: anything else has none, with nothing to read. A link is read,
-            // for what it leads to.
-            if !entry.isSymlink, entry.isDirectoryLike || !DatesTaken.hasDateTaken(fileExtension: entry.fileExtension) {
+            // Only a picture or a movie has a date taken, told by its name as the listing tells it, a link's too (whose
+            // date is what it leads to's): anything else has none, with nothing to read.
+            if entry.isDirectoryLike || !DatesTaken.hasDateTaken(fileExtension: entry.fileExtension) {
                 return (true, nil)
             }
             return (false, nil)
@@ -1628,15 +1628,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// read again when wanted. Date Last Opened and a link's dates change no field of the listing, so a read of it
     /// can't tell; a Date Taken stays where the picture's own time and size still say it is the one read.
     func folderWasUnwatched() {
-        guard let keptField = filterDatesKeptField else { return }
+        // A read under way began before the folder went unwatched: its answers may be from before.
         cancelFilterDateRead()
+        filterDatesCompletedKey = nil
+        cachedDateTree = nil
+        guard let keptField = filterDatesKeptField else { return }
         if keptField == .dateTaken {
-            filterDatesKept = filterDatesKept.filter { $0.value.modifiedMs != nil || $0.value.sizeBytes != nil }
+            // A link has no time of its own in the listing: what it leads to may be another picture now.
+            filterDatesKept = filterDatesKept.filter { $0.value.modifiedMs != nil }
         } else {
             filterDatesKept.removeAll()
         }
-        filterDatesCompletedKey = nil
-        cachedDateTree = nil
     }
 
     /// Single source of truth for starting or cancelling slow-date and symlink-date background reads.
