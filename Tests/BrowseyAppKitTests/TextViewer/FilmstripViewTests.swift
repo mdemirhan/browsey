@@ -259,6 +259,37 @@ import Testing
         #expect(await waitUntil(timeout: .seconds(60)) { isRed(2) })
     }
 
+    // The folder read again, the strip showing the same items: its previews are checked against the files for the new
+    // reading, the old ones shown until their checks answer; a file changed while its tab was away shows as it is.
+    @Test func aNewReadingChecksTheStripsPreviewsAgain() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        var items: [FilmstripItem] = []
+        for index in 0..<3 {
+            let url = folder.url.appending(path: "n\(index).jpg")
+            try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
+            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+        }
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
+        strip.layoutSubtreeIfNeeded()
+        strip.show(items, current: 0, reading: 1)
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 3 })
+        let listing = strip.listingForTests
+        try await Task.sleep(for: .milliseconds(50))
+        try TestPictures.writeJPEG(
+            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[1].path))
+        strip.show(items, current: 0, reading: 2)
+        #expect(strip.listingForTests !== listing)
+        #expect(strip.previewPaths.count == 3, "the old ones shown meanwhile")
+        func isRed(_ index: Int) -> Bool {
+            guard let image = strip.drawnPicture(at: index).cgImage(forProposedRect: nil, context: nil, hints: nil),
+                let color = TestPictures.middleColor(of: image)
+            else { return false }
+            return color.red > color.blue && color.red > color.green
+        }
+        #expect(await waitUntil(timeout: .seconds(60)) { isRed(1) })
+    }
+
     // Hidden, the strip asks for no preview; shown again, it asks for those of its places.
     @Test func aHiddenStripAsksForNothing() async throws {
         let folder = try TemporaryDirectory()
@@ -276,9 +307,9 @@ import Testing
         try await Task.sleep(for: .milliseconds(300))
         #expect(strip.previewPaths.isEmpty)
         #expect(items.allSatisfy { !IconThumbnails.store.wasAsked(path: $0.path) })
-        // Shown again, as the Viewer shows it: laid out anew.
+        // Shown again, as the Viewer shows it: it lays itself out anew, and asks.
         strip.isHidden = false
-        strip.needsLayout = true
+        #expect(strip.needsLayout)
         strip.layoutSubtreeIfNeeded()
         #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 4 })
     }

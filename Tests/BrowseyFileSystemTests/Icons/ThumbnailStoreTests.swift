@@ -216,44 +216,48 @@ private func request(
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
         let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
-        var answers: [(Bool, Bool)] = []
+        var answers: [(picture: Bool, final: Bool)] = []
         let first = Listing()
         func ask(_ listing: Listing) {
             store.load(path: "/a.mov", kind: .file, size: 256, listing: listing) { picture, final in
                 answers.append((picture != nil, final))
             }
         }
+        /// The answers from the `from`th on, once there are `count` of them.
+        func answered(_ count: Int, from start: Int) async throws -> [(picture: Bool, final: Bool)] {
+            await pollUntil { answers.count >= count }
+            try #require(answers.count == count)
+            return Array(answers[start...])
+        }
         ask(first)
-        #expect(answers.count == 1 && answers[0] == (false, false))
+        #expect(try await answered(1, from: 0).map(\.final) == [false])
         await pollUntil { provider.calls.count == 1 }
         provider.release(ThumbnailResponse(version: "1", unchanged: false, picture: picture()))
-        await pollUntil { answers.count == 2 }
-        #expect(answers[1] == (true, true))
+        #expect(try await answered(2, from: 1).map { [$0.picture, $0.final] } == [[true, true]])
         // Kept and checked for this listing: final at once, nothing asked.
         ask(first)
-        #expect(answers.count == 3 && answers[2] == (true, true))
+        #expect(try await answered(3, from: 2).map { [$0.picture, $0.final] } == [[true, true]])
         #expect(provider.calls.count == 1)
         // Another listing: what was kept at once, then the check.
         let second = Listing()
         ask(second)
-        #expect(answers.count == 4 && answers[3] == (true, false))
+        #expect(try await answered(4, from: 3).map { [$0.picture, $0.final] } == [[true, false]])
         await pollUntil { provider.calls.count == 2 }
         provider.release(ThumbnailResponse(version: "1", unchanged: true, picture: nil))
-        await pollUntil { answers.count == 5 }
-        #expect(answers[4] == (true, true))
-        // Changed while it was read: what was read, not final.
+        #expect(try await answered(5, from: 4).map { [$0.picture, $0.final] } == [[true, true]])
+        // Changed while it was read: what was read, not final, then the file checked again for the same request.
         let third = Listing()
         ask(third)
         await pollUntil { provider.calls.count == 3 }
         store.markChanged([DiskPath("/a.mov")])
         provider.release(ThumbnailResponse(version: "2", unchanged: false, picture: picture()))
-        await pollUntil { answers.count == 7 }
-        #expect(answers[6] == (true, false))
-        // Asked again for the same listing, it is checked again.
-        ask(third)
         await pollUntil { provider.calls.count == 4 }
         provider.release(ThumbnailResponse(version: "2", unchanged: true, picture: nil))
-        await pollUntil { answers.last.map { $0 == (true, true) } ?? false }
+        await pollUntil { answers.last.map { $0.final } ?? false }
+        let changed = Array(answers[5...])
+        #expect(changed.first.map { [$0.picture, $0.final] } == [true, false])
+        #expect(changed.last.map { [$0.picture, $0.final] } == [true, true])
+        #expect(changed.dropLast().allSatisfy { !$0.final })
         await idle(queue)
     }
 
@@ -990,7 +994,7 @@ private func request(
     }
 
     // A file changed while its preview was being made is not answered by that load for a later listing: it is read
-    // again.
+    // again. The first request, whose answer the change came under, is checked again for it too.
     @Test func aLoadOfAFileSinceChangedDoesntAnswerALaterListing() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue(maxConcurrent: 1)
@@ -1006,6 +1010,10 @@ private func request(
         await pollUntil { provider.calls.count == 2 }
         await pollUntil { queue.queuedCount == 0 && queue.activeCount == 1 }
         provider.release(ThumbnailResponse(version: "2:2", unchanged: false, picture: picture()))
+        // The first request's check, of the file as the later read found it.
+        await pollUntil { provider.calls.count == 3 }
+        #expect(provider.calls[2].knownVersion == "2:2")
+        provider.release(ThumbnailResponse(version: "2:2", unchanged: true, picture: nil))
         await idle(queue)
         #expect(later.last != nil)
     }
@@ -1118,7 +1126,8 @@ private func request(
     }
 
     // A file named as changed while its preview was being made may have changed after it was read: the preview is
-    // given, and checked again the next time it is asked for.
+    // given, then checked again for the same request; found as it was, it is kept, and asked for again it answers at
+    // once.
     @Test func aLoadUnderWayWhenItsFileChangesIsCheckedAgain() async {
         let provider = ScriptedProvider()
         let queue = ThumbnailLoadQueue()
@@ -1129,14 +1138,16 @@ private func request(
         await pollUntil { provider.calls.count == 1 }
         store.markChanged(["/Users/demo/photo.jpeg"])
         provider.release(ThumbnailResponse(version: "10:20", unchanged: false, picture: picture()))
-        await idle(queue)
-        #expect(receiver.last != nil)
-
-        _ = request(store, "/Users/demo/photo.jpeg", listing: listing, into: receiver)
         await pollUntil { provider.calls.count == 2 }
+        #expect(receiver.last != nil)
         #expect(provider.calls[1].knownVersion == "10:20")
         provider.release(ThumbnailResponse(version: "10:20", unchanged: true, picture: nil))
         await idle(queue)
+
+        _ = request(store, "/Users/demo/photo.jpeg", listing: listing, into: receiver)
+        await idle(queue)
+        #expect(provider.calls.count == 2)
+        #expect(receiver.last != nil)
     }
 
     // Of two loads of one file, the one asked for later read the file later: the earlier one ending last never puts

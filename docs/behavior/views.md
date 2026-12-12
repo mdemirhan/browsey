@@ -433,6 +433,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     **An item the view no longer shows takes back the preview it asked for** (Icons, Preview Grid and Preview Rows alike): an item a filter took out, scrolled away from or dropped by another size, and every item of a view switched or a pane closed.
     AppKit keeps such items ready for other places, and their previews, still asked for, were made before those on screen: a filter typed a key at a time made the previews of every list it went through.
     A preview being made when it is taken back is stopped; one made already stays in memory, so the item shown again has it at once.
+    A file that changes while its preview is being made shows what was read, and is checked again at once for the item that asked.
     **A preview kept is checked against its file once for each reading of the folder** (its date and size, which a file changed differs by), not at each key typed in the filter: a filter typed, changed or cleared, its mode and the bar's filters narrow the same reading.
     Every other redraw of the list is a new reading (another order, the folder read again in full, Refresh), and so is a folder that may have changed while its tab was away (a file come down from iCloud, which keeps its date and size): an item drawn after it checks its preview, however the list was drawn since.
     The pages ahead of the scroll load before they show, the way the pane last scrolled, and fewer the other way, so the rows a scroll brings in have their pictures;
@@ -1302,8 +1303,9 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
       It has no button in the default bar, which is full enough (Show in Toolbar can tick one), and no key, as none was asked for;
       Settings → Shortcuts can give it one.
     - **The filmstrip** shows the folder's items under the file shown, after the filter bar's choices and in the list's order, each with its tags at the top right of its place, whatever the place draws, on a dark backdrop as Preview Grid's.
-      A filter changed brings back the files it hid with their previews kept, not checked again, as the list's views do, even through a filter that showed none of them; a file that came under a name another had, with the folder read again, is checked.
-      A place whose preview is being checked again, or made at a new size, keeps the old one until the new one comes, and asks again if the strip is hidden before then.
+      A filter changed brings back the files it hid with their previews kept, not checked again, as the list's views do, even through a filter that showed none of them;
+      the folder read again (a change in it, a tab come back), the strip checks its previews against the files once for that reading, the old ones shown until their checks answer.
+      A place whose preview is being checked again, or made at a new size, keeps the old one until the new one comes, and asks again if the strip is hidden before then; shown again, the strip asks for its places' previews at once.
       Hidden (turned off, or the bars hidden in full screen), it asks for no preview, and asks again for those of its places as it shows.
       Opening the Viewer view asks for the strip's first previews ahead only while the strip is on, and takes them back if the view doesn't come up.
       The tags are on the strip, as under the picture they took room from it, and on the place's corner rather than the picture's, unlike Preview Grid, as a strip's places are small and side by side: the tags line up and cover less of each picture, as they already sat on a file's icon.

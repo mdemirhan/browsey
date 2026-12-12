@@ -1446,11 +1446,6 @@ final class PreviewsViewController: IconViewController {
     /// them until a new preview says otherwise, which is laid out with the rows after it (`freshKeys`), as a changed
     /// picture's shape is.
     private func forgetLearnedShapes(of paths: Set<DiskPath>?) {
-        // A file named as changed may have another header now: its shape is the header's again only once its facts are
-        // read again (`factsRead`), and its preview's meanwhile.
-        if let paths, !headerShaped.isEmpty {
-            for key in paths { if let index = index(of: key) { headerShaped.remove(index) } }
-        }
         guard !learnedShapes.isEmpty else { return }
         guard let paths else {
             freshKeys.formUnion(learnedShapes.keys)
@@ -1732,6 +1727,9 @@ final class PreviewsViewController: IconViewController {
         var known: [DiskPath] = []
         for key in paths {
             guard let index = coldIndices?[key] ?? listed?[key], entries.indices.contains(index) else { continue }
+            // Changed in place, it may have another header now: its shape is the header's again once its facts are
+            // read again (`factsRead`), and its preview's meanwhile.
+            headerShaped.remove(index)
             let entry = entries[index]
             guard !entry.isDirectoryLike, PreviewFacts.kind(ofExtension: entry.fileExtension) != nil else { continue }
             let read = factsWanted(entry, key: key)

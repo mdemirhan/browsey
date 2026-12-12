@@ -301,11 +301,13 @@ final class FilmstripView: NSView {
             // at all): the previews kept are of the files as they are.
             let filteredOnly = reading != nil && reading == shownReading
             strip.show(items, sameFolder: sameFolder || filteredOnly, filteredOnly: filteredOnly)
+            // The same folder read again: what it kept is checked against the files for the new reading.
+            if sameFolder, !filteredOnly, reading != nil, shownReading != nil { strip.readingChanged() }
             listsShown += 1
         } else {
             if items != strip.items { strip.retag(all: items) }
-            // The same items of another reading of the folder: the files hidden from them may have changed since.
-            if reading != shownReading { strip.readingChanged() }
+            // The same items of another reading of the folder: they may have changed since, unseen.
+            if reading != nil, shownReading != nil, reading != shownReading { strip.readingChanged() }
         }
         let moved = current != strip.current
         strip.current = current
@@ -436,8 +438,11 @@ final class FilmstripView: NSView {
         strip.askForShown()
     }
 
+    /// Shown again, it asks for the previews of its places once laid out at the size it has now (`layout`): hidden,
+    /// it asked for none, and its places may have moved meanwhile (steps taken while it was off).
     override func viewDidUnhide() {
         super.viewDidUnhide()
+        needsLayout = true
         if !centersOnLayout { strip.askForShown() }
     }
 
@@ -598,12 +603,15 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
 
     /// Items given anew of the folder shown already, whose previews stay (`show(_:sameFolder:)`).
     private var keepsListing = false
-    /// The files shown since the folder was last read, whose previews kept are of the files as they are now.
-    private var shownThisReading = Set<String>()
-
-    /// The folder was read again and the strip shows the same items: they are what this reading has shown.
+    /// The folder was read again: the strip checks its previews against the files for the new reading, as the list's
+    /// views do (`ContentPaneHost.readingGeneration`), keeping each on screen until its check answers, and asks for
+    /// those of its places shown. A filter changed afterwards keeps that reading's checks.
     func readingChanged() {
-        shownThisReading = Set(items.lazy.map(\.path))
+        for handle in loads.values { handle.cancel() }
+        loads = [:]
+        listing = NSObject()
+        outdated.formUnion(previews.keys)
+        askForShown()
     }
 
     /// Shows `next`: of the folder shown already (`sameFolder`), keeping the previews of the items still listed;
@@ -614,20 +622,10 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         // that had that name (one moved to the Trash and another put in its place): its preview kept is checked
         // against it, as for a folder read anew. A filter changed alone brings back the files it hid as they were,
         // but for those not shown since the folder was last read, which may have changed before that, unseen.
-        if sameFolder {
-            let came: Set<DiskPath>
-            if filteredOnly {
-                came = Set(next.lazy.filter { !self.shownThisReading.contains($0.path) }.map { DiskPath($0.path) })
-            } else {
-                let before = Dictionary(items.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
-                came = Set(next.lazy.filter { before[$0.path] != $0.icon }.map { DiskPath($0.path) })
-            }
+        if sameFolder, !filteredOnly {
+            let before = Dictionary(items.lazy.map { ($0.path, $0.icon) }) { first, _ in first }
+            let came = Set(next.lazy.filter { before[$0.path] != $0.icon }.map { DiskPath($0.path) })
             if !came.isEmpty { store.markChanged(came) }
-        }
-        if filteredOnly {
-            shownThisReading.formUnion(next.lazy.map(\.path))
-        } else {
-            shownThisReading = Set(next.lazy.map(\.path))
         }
         keepsListing = sameFolder
         items = next

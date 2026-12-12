@@ -421,7 +421,7 @@ public final class ThumbnailStore {
     /// or the answer that it has none. One given at once otherwise is one to show meanwhile (the picture kept from
     /// before the file was checked, a smaller one), and another answer follows; a load another listing began answers
     /// first with its picture, then the check for this one. A load the file changed under as it was read (`markChanged`)
-    /// answers with what it read, not final, and the file is checked again as it is next asked for.
+    /// answers with what it read, not final, then with the file checked again.
     @discardableResult
     public func load(
         path: String, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize,
@@ -557,6 +557,11 @@ public final class ThumbnailStore {
             // later read found another version of, which are checked again as they are next asked for.
             let checked = thumbnail.checkedFor != nil
             for waiter in load.waiters where !waiter.cancelled {
+                // Not checked: the file is checked again for the request that asked, which this answer only shows
+                // meanwhile, as a later listing's request is.
+                if !checked, waiter.recheck == nil {
+                    waiter.recheck = (kind, load.size, load.space, load.listing, waiter.isAhead)
+                }
                 // A request of a later listing is checked for it now: this answer is only its first.
                 waiter.completion(thumbnail.picture, checked && waiter.recheck == nil)
                 // One of a later listing: the file is checked for it now, which costs a look at the file unless it
