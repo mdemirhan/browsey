@@ -25,6 +25,9 @@
 #   finding, no folder listing and no command, so Gemini guessed paths, and up to 70% of a run's reads were of files
 #   that don't exist (103 of 243 in one run); a run took 7 to 15 minutes. A worktree was weighed for the copy and
 #   left: it shares the repository's branches, tags and stash, which a git command in it could change.
+#   Looked at again with agy 1.5.30 (2026-12-12): its modes are still accept-edits, auto and plan, and `--sandbox`
+#   still lets a command write in its own folder, so the copy stays. Codex, whose sandbox refuses every write, reviews
+#   the checkout itself (scripts/codex-review.sh).
 # - No build or test runs: one test run at a time on this Mac (CLAUDE.md), and a review needs neither. The prompt
 #   says so, and the commands that would are denied (`deny` below), so one tried anyway is refused, not run.
 # - The prompt asks it to work itself: a headless run ends with Gemini's own answer, so one that handed its reading to
@@ -32,7 +35,9 @@
 # - `--output-format stream-json`, so a run can be watched: plain text output comes all at once, at the end, and a run
 #   that stalled or went astray showed nothing for half an hour (2026-12-07). The report is the stream's last event,
 #   `result`, whose `response` is the answer the text output would have been. Paths in it that name the copy are
-#   written as this checkout's.
+#   written as this checkout's. Weighed again (2026-12-12) against `--output-format json`, one object at the end:
+#   kept, as the stream alone shows a run stalled within minutes, marks each tool refused or failed (how the reads of
+#   files that don't exist were found), and its `init` event gives the conversation's id for questions afterwards.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

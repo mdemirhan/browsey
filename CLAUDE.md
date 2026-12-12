@@ -9,7 +9,7 @@ A native macOS file browser and professional photo viewer in Swift and AppKit. I
 - `docs/behavior/`: how the app works today, by area. Read the part that covers what is being changed before changing it, and keep it true.
 - `docs/process/commands.md`: what a new command needs so it is in the menus, the command palette, Help and Settings → Shortcuts. Follow it for every command added.
 - `docs/process/releases.md`: how a release is made, from `/release` to What's New. Follow it for every release.
-- `docs/process/reviews.md`: how a review's findings are reported (blocker or not, and why what was left was left). Give it to any reviewer started for one. A review by Gemini runs through `scripts/gemini-review.sh` ("Reviews by other models"), never `agy` by hand.
+- `docs/process/reviews.md`: how a review's findings are reported (blocker or not, and why what was left was left). Give it to any reviewer started for one. A review by Gemini runs through `scripts/gemini-review.sh`, and one by ChatGPT through `scripts/codex-review.sh` ("Reviews by other models"), never `agy` or `codex` by hand.
 - Open issues are in `docs/state/known-issues.md` and `docs/state/battery.md`, engineering work left for later in `docs/state/tech-debt.md`; what was learned finding a stalled test run or a permission question is in `docs/process/debugging.md`. `docs/README.md` says what is where.
 
 ## Commands
