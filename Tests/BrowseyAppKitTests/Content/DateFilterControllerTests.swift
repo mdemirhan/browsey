@@ -441,11 +441,29 @@ extension ExplorerWindowlessTests {
             popover.view.filter.stringValue = ""
             popover.filterChanged()
 
+            // With nothing highlighted, ← and → in a short list are taken quietly.
+            popover.view.table.deselectAll(nil)
+            if !popover.view.hasFilter { #expect(popover.view.command(#selector(NSResponder.moveRight(_:)))) }
+
             // A choice refused, the menu full, says why where the keys' hint is.
             refused = true
             let today = try #require(popover.view.items.first { $0.row?.value.title == "Today" }?.row)
             popover.choose(today)
             #expect(filters.chosenIDs(.date) == ["date:m-2025-07"])
+        }
+
+        // Clear follows what is chosen, though no row shows a mark: an exception that leaves nothing in here.
+        @Test func clearFollowsWhatIsChosenThoughNoRowShowsIt() {
+            let rows = [
+                FilterMenuRow(
+                    value: FilterValue(id: "date:d-2022-06-10", title: "Fri, Jun 10", rank: []), count: 1,
+                    isChosen: false, section: .offered)
+            ]
+            let popover = FilterChoicesPopover(
+                group: .date, rows: { rows }, hasChoices: { true }, onToggle: { _ in true }, onClearGroup: {},
+                dateField: { .modified }, onChooseDateField: { _ in })
+            popover.refresh(keeping: nil)
+            #expect(popover.view.clear.isEnabled)
         }
 
         // MARK: Midnight & time zone rollover without Group By + pane persistence

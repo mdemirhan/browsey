@@ -21,6 +21,8 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     private let rows: () -> [FilterMenuRow]
     /// Whether this menu's values are still being read from disk.
     private let isLoading: () -> Bool
+    /// Whether anything is chosen in this menu, whatever its rows show: Clear follows it.
+    private let hasChoices: (() -> Bool)?
     /// A value chosen or taken off; false when it can't be chosen.
     private let onToggle: (String) -> Bool
     private let onClearGroup: () -> Void
@@ -34,6 +36,8 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     /// past its closing or a change of field.
     private(set) var expanded = Set<String>()
     private var seededExpansion = false
+    /// The rows as last counted: opening a row or typing in the field shows them again without counting the folder.
+    private var counted: [FilterMenuRow] = []
 
     static let width: CGFloat = 250
     static let rowHeight: CGFloat = TagsPopover.rowHeight
@@ -43,12 +47,14 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     /// `keys`: the tag keys' keys by tag, shown on Tags' rows; the other menus have none.
     init(
         group: FilterGroup, rows: @escaping () -> [FilterMenuRow], isLoading: @escaping () -> Bool = { false },
+        hasChoices: (() -> Bool)? = nil,
         onToggle: @escaping (String) -> Bool, onClearGroup: @escaping () -> Void, keys: [String: String] = [:],
         dateField: (() -> DateFilterField?)? = nil, onChooseDateField: ((DateFilterField) -> Void)? = nil
     ) {
         self.group = group
         self.rows = rows
         self.isLoading = isLoading
+        self.hasChoices = hasChoices
         self.onToggle = onToggle
         self.onClearGroup = onClearGroup
         self.keys = keys
@@ -95,7 +101,7 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     /// The rows counted again, narrowed by what the field holds; the value `id` stays highlighted. The Date menu's tree
     /// shows the rows whose rows above are all opened; while a name is typed in the field, its top rows alone, those
     /// the name matches.
-    func refresh(keeping id: String?) {
+    func refresh(keeping id: String?, recount: Bool = true) {
         let hadFilter = view.hasFilter
         let responderBefore = view.window?.firstResponder
         let filterOwnedFocus =
@@ -103,7 +109,8 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
             || (responderBefore as? NSTextView)?.delegate as AnyObject? === view.filter
         let listOwnedFocus = responderBefore === view
         if let dateField { view.selectDateField(dateField()) }
-        let all = rows()
+        if recount { counted = rows() }
+        let all = counted
         let loading = isLoading()
         if !seededExpansion, !loading, !all.isEmpty {
             // Opened on what is partly chosen, so a choice inside a row is never out of sight.
@@ -118,7 +125,8 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
         let opened = Self.opened(all, expanded: expanded)
         let shown = matcher.map { matcher in tops.filter { matcher.matches($0.value.title) } } ?? opened
         view.show(
-            shown, filtering: filtering, anyChosen: all.contains { $0.isChosen || $0.isMixed }, loading: loading,
+            shown, filtering: filtering, anyChosen: hasChoices?() ?? all.contains { $0.isChosen || $0.isMixed },
+            loading: loading,
             expanded: matcher == nil ? expanded : [], disclosures: matcher == nil && all.contains(where: \.hasChildren),
             keeping: id)
         // As tall as the rows opened (and any section headings) need, whatever the field leaves: it doesn't jump while
@@ -154,12 +162,12 @@ final class FilterChoicesPopover: NSObject, NSPopoverDelegate {
     func setExpanded(_ id: String, _ open: Bool) {
         guard expanded.contains(id) != open else { return }
         if open { expanded.insert(id) } else { expanded.remove(id) }
-        refresh(keeping: id)
+        refresh(keeping: id, recount: false)
     }
 
     /// What the field holds changed: the first value left is highlighted, for Return to take, as in Tags….
     func filterChanged() {
-        refresh(keeping: nil)
+        refresh(keeping: nil, recount: false)
         if !view.filter.stringValue.isEmpty { view.selectFirst() }
     }
 
@@ -535,8 +543,10 @@ final class FilterChoicesView: NSView, NSTableViewDataSource, NSTableViewDelegat
             if let row = highlighted { owner?.choose(row) }
             return true
         case #selector(NSResponder.moveRight(_:)), #selector(NSResponder.moveLeft(_:)):
-            // The Date menu's tree, unless a name typed in the field has the caret to move.
-            guard disclosures, filter.stringValue.isEmpty, let row = highlighted else { return false }
+            // The Date menu's tree, unless a name typed in the field has the caret to move; with nothing highlighted,
+            // a short list takes the key and does nothing, as ↑ and ↓ do at an end.
+            guard disclosures, filter.stringValue.isEmpty else { return false }
+            guard let row = highlighted else { return !hasFilter }
             let open = expanded.contains(row.value.id)
             if selector == #selector(NSResponder.moveRight(_:)) {
                 guard row.hasChildren else { return true }
@@ -650,6 +660,7 @@ final class FilterChoiceCell: NSTableCellView {
         key.stringValue = ""
         mark.stringValue = ""
         disclosure.isHidden = true
+        disclosureRoom = false
         depth = 0
         dotRoom = tags
         dot.isHidden = true

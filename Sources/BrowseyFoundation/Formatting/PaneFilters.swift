@@ -473,28 +473,52 @@ public struct PaneFilters: Codable, Equatable, Sendable {
     }
 
     /// The Date menu's row `id` checked or unchecked, as a click does. A calendar period is checked when every day of
-    /// it that holds items in `tree` is in (the period's own days with no `tree`): checking one takes off every rule
-    /// at or under it and puts it in unless what it is part of already does; unchecking one takes them off and puts it
-    /// out (an exception) when what it is part of puts it in. Any other value is chosen or taken off. False when it
-    /// can't be, the menu holding as many as are kept.
+    /// it that holds items in `tree` is in (the period's own rule with no `tree`, or none of its days here): checking
+    /// one takes off every rule at or under it and puts it in unless what it is part of already does; unchecking one
+    /// takes them off and puts it out (an exception) when what it is part of puts it in. Unchecking the last of a
+    /// period's days in here unchecks that period too, as a tree's checkboxes do, so nothing chosen is left that shows
+    /// no mark. Any other value is chosen or taken off. False, and nothing changed, when it can't be: the menu would
+    /// hold more than are kept.
     @discardableResult
     public mutating func toggleDate(_ id: String, tree: DateFilterTree?, selection: DateSelection) -> Bool {
         guard case .period(let period, _)? = DateChoice(id: id) else { return toggle(id, in: .date) }
-        let days = tree?.days(in: period) ?? []
-        let isIn =
-            days.isEmpty
-            ? (selection.rules[period] ?? selection.inheritsIncluded(period)) : days.allSatisfy(selection.isIncluded)
-        let inherited = selection.inheritsIncluded(period)
-        var ids = chosenIDs(.date).filter { other in
-            guard case .period(let rule, _)? = DateChoice(id: other) else { return true }
-            return !period.contains(rule)
+        var ids = chosenIDs(.date)
+        var rules = selection.rules
+        func days(_ period: CalendarPeriod) -> [CivilDay] { tree?.days(in: period) ?? [] }
+        func isIn(_ period: CalendarPeriod) -> Bool {
+            let here = days(period)
+            guard !here.isEmpty else {
+                return rules[period] ?? DateSelection.inheritsIncluded(period, rules: rules)
+            }
+            return here.allSatisfy { DateSelection.isIncluded($0, rules: rules) }
         }
-        // In or out as wanted: a rule of its own only where what it is part of says otherwise.
-        let wanted = !isIn
-        if wanted != inherited {
-            guard ids.count < Self.savedLimit else { return false }
-            ids.append(DateChoice.period(period, included: wanted).id)
+        // In or out as wanted: every rule at or under it goes, and one of its own only where what it is part of says
+        // otherwise.
+        func set(_ period: CalendarPeriod, in wanted: Bool) {
+            ids.removeAll { other in
+                guard case .period(let rule, _)? = DateChoice(id: other) else { return false }
+                return period.contains(rule)
+            }
+            rules = rules.filter { !period.contains($0.key) }
+            if wanted != DateSelection.inheritsIncluded(period, rules: rules) {
+                ids.append(DateChoice.period(period, included: wanted).id)
+                rules[period] = wanted
+            }
         }
+        let wanted = !isIn(period)
+        set(period, in: wanted)
+        if !wanted {
+            var taken = period
+            while let owner = DateSelection.includingPeriod(above: taken, rules: rules) {
+                let here = days(owner)
+                guard !here.isEmpty, !here.contains(where: { DateSelection.isIncluded($0, rules: rules) }) else {
+                    break
+                }
+                set(owner, in: false)
+                taken = owner
+            }
+        }
+        guard ids.count <= Self.savedLimit else { return false }
         chosen[.date] = ids.isEmpty ? nil : ids
         return true
     }
@@ -547,9 +571,12 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         guard !ids.isEmpty else { return true }
         if group == .date {
             // An unfamiliar date field from a future version suspends date matching rather than running against Modified;
-            // so do choices only a later build understands, which nothing here can match.
-            guard unknownDateField == nil, choosesDates else { return true }
-            if facts.usesDateMs { return (dates ?? dateSelection()).matches(facts.dateMs) }
+            // so do choices only a later build understands, which nothing here can match. The selection made for the
+            // pass says so once, rather than each item reading the choices again.
+            guard unknownDateField == nil else { return true }
+            let selection = dates ?? dateSelection()
+            guard selection.choosesAny else { return true }
+            if facts.usesDateMs { return selection.matches(facts.dateMs) }
         }
         if group == .rating {
             let known = ids.filter { Self.knownExactRatingIDs.contains($0) }
@@ -614,6 +641,8 @@ public struct PaneFilters: Codable, Equatable, Sendable {
             FilterMenuRow(value: $0, count: counts[$0.id] ?? 0, isChosen: ids.contains($0.id), section: .offered)
         }
         for id in ids where values[id] == nil {
+            // An exception is part of the period it is taken out of, not a value of its own.
+            if group == .date, case .period(_, false)? = DateChoice(id: id) { continue }
             let title =
                 chosenTitles[id]
                 ?? Self.fallbackTitle(id, dateField: dateField, now: now, calendar: calendar, locale: locale)
@@ -728,7 +757,8 @@ public struct PaneFilters: Codable, Equatable, Sendable {
                 row = FilterMenuRow(
                     value: FilterValue(id: id, title: title, rank: []), count: section == .missing ? 0 : count(period),
                     isChosen: section == .missing || mark.checked, section: section)
-                row.isMixed = section == .selected && mark.mixed
+                // Chosen, though not every day of it here is in: mixed, never unmarked.
+                row.isMixed = section == .selected && !mark.checked
             case .period(_, false)?:
                 continue
             case .recent(let span)?:
@@ -776,20 +806,14 @@ public struct PaneFilters: Codable, Equatable, Sendable {
         let ids = chosenIDs(.date)
         var rules: [CalendarPeriod: Bool] = [:]
         for id in ids { if case .period(let period, let included)? = DateChoice(id: id) { rules[period] = included } }
-        // The period an exception is taken out of: the nearest one above it that is in.
-        func nearestIn(above period: CalendarPeriod) -> CalendarPeriod? {
-            var above = period.parent
-            while let current = above {
-                if let rule = rules[current] { return rule ? current : nil }
-                above = current.parent
-            }
-            return nil
-        }
+        let dayFirst =
+            locale == FormatLocale.current ? DateFilter.currentWritesDayFirst : DateGroups.writesDayFirst(locale)
+        // Each exception under the period it is taken out of: the nearest one above it that is in.
         var exceptions: [CalendarPeriod: [CalendarPeriod]] = [:]
         for id in ids {
-            guard case .period(let period, false)? = DateChoice(id: id), let owner = nearestIn(above: period) else {
-                continue
-            }
+            guard case .period(let period, false)? = DateChoice(id: id),
+                let owner = DateSelection.includingPeriod(above: period, rules: rules)
+            else { continue }
             exceptions[owner, default: []].append(period)
         }
         var titles: [String] = []
@@ -801,7 +825,7 @@ public struct PaneFilters: Codable, Equatable, Sendable {
                     title +=
                         " except "
                         + out.sorted { $0.idBody < $1.idBody }
-                        .map { DateFilterTree.title($0, under: period) }.joined(separator: ", ")
+                        .map { DateFilterTree.title($0, under: period, dayFirst: dayFirst) }.joined(separator: ", ")
                 }
                 titles.append(title)
             case .period(_, false)?:

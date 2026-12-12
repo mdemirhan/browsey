@@ -417,6 +417,7 @@ final class ListFilterBarView: PaneBannerBar, TextStyleSource {
         let popover = FilterChoicesPopover(
             group: group, rows: { [weak self] in self?.menuRows(group) ?? [] },
             isLoading: { [weak self] in self?.isGroupLoading(group) ?? false },
+            hasChoices: { [weak self] in !(self?.state.filters.chosenIDs(group).isEmpty ?? true) },
             onToggle: { [weak self] id in self?.onToggleValue(group, id) ?? false },
             onClearGroup: { [weak self] in self?.onClearGroup(group) },
             keys: group == .tags ? tagKeyLabels() : [:],

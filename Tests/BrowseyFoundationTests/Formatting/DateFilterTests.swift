@@ -328,6 +328,70 @@ struct DateFilterTests {
         #expect(elsewhere.chosenIDs(.date).isEmpty)
     }
 
+    // Unchecking the last of a period's checked rows here unchecks the period, as a tree's checkboxes do: nothing is
+    // left chosen that shows no mark. A period chosen elsewhere none of whose days here is in shows mixed, not blank.
+    @Test func uncheckingTheLastCheckedRowUnchecksItsPeriod() {
+        let times =
+            [Self.ms(2022, 6, 10), Self.ms(2022, 7, 10)] + (0..<16).map { Self.ms(2021, 1 + $0 % 12, 1 + $0 / 12) }
+        let tree = Self.tree(times, now: Self.now)
+        var filters = PaneFilters(isShown: true)
+        func toggle(_ period: CalendarPeriod) {
+            let selection = filters.dateSelection(
+                now: Self.now, finder: CivilDayFinder(calendar: Self.utcCalendar(), now: Self.now))
+            let done = filters.toggleDate(
+                DateChoice.period(period, included: true).id, tree: tree, selection: selection)
+            #expect(done)
+        }
+        toggle(.year(2022))
+        toggle(.month(year: 2022, month: 6))
+        #expect(filters.chosenIDs(.date) == ["date:y-2022", "date:not-m-2022-06"])
+        toggle(.month(year: 2022, month: 7))
+        #expect(filters.chosenIDs(.date).isEmpty)
+        // Inside a year put in by a rule above none: unchecking every day of a month takes the month out, then the year.
+        let shoot = Self.tree([Self.ms(2020, 5, 5), Self.ms(2020, 5, 6)] + times, now: Self.now)
+        var days = PaneFilters(isShown: true, chosen: [.date: ["date:y-2020"]])
+        for day in ["date:d-2020-05-05", "date:d-2020-05-06"] {
+            let selection = days.dateSelection(
+                now: Self.now, finder: CivilDayFinder(calendar: Self.utcCalendar(), now: Self.now))
+            let done = days.toggleDate(day, tree: shoot, selection: selection)
+            #expect(done)
+        }
+        #expect(days.chosenIDs(.date).isEmpty)
+        // "2022 except June" in a folder whose 2022 is only June: Selected shows 2022 mixed, as it filters here.
+        let june = [Self.fact("a", ms: Self.ms(2022, 6, 10)), Self.fact("b", ms: Self.ms(2022, 6, 11))]
+        let excepted = PaneFilters(isShown: true, chosen: [.date: ["date:y-2022", "date:not-m-2022-06"]])
+        let rows = excepted.menu(.date, items: june, now: Self.now, calendar: Self.utcCalendar())
+        let selected = rows.filter { $0.section == .selected }
+        #expect(selected.map(\.value.title) == ["2022"] && selected[0].isMixed && !selected[0].isChosen)
+    }
+
+    // Before 1583 the calendar is the Julian one, as the system's is there: a Julian 29 February is a day of its own,
+    // with its weekday, and a row of it is understood when chosen.
+    @Test func daysBeforeFifteenEightyThreeAreTheCalendars() {
+        let calendar = Self.utcCalendar()
+        let finder = CivilDayFinder(calendar: calendar, now: Self.now)
+        let leap = Self.ms(1500, 2, 29, calendar: calendar)
+        #expect(finder.day(of: leap) == Self.day(1500, 2, 29))
+        #expect(Self.day(1500, 2, 29).isValid && !Self.day(1700, 2, 29).isValid)
+        #expect(DateChoice(id: "date:d-1500-02-29") == .period(.day(Self.day(1500, 2, 29)), included: true))
+        #expect(
+            DateFilterTree.title(.day(Self.day(1582, 10, 4)), now: Self.now, calendar: calendar) == "Thu, Oct 4, 1582")
+        #expect(
+            DateFilterTree.title(.day(Self.day(1582, 10, 15)), now: Self.now, calendar: calendar) == "Fri, Oct 15, 1582"
+        )
+        #expect(
+            DateFilterTree.title(.day(Self.day(1066, 10, 14)), now: Self.now, calendar: calendar) == "Sat, Oct 14, 1066"
+        )
+    }
+
+    // While the dates are read, the menu lists what is chosen with unknown counts, an exception within its period
+    // rather than a row of its own.
+    @Test func theMenuWhileReadingLeavesExceptionsOut() {
+        let filters = PaneFilters(isShown: true, chosen: [.date: ["date:y-2022", "date:not-m-2022-06"]])
+        let rows = filters.menu(.date, items: [], now: Self.now, calendar: Self.utcCalendar())
+        #expect(rows.map(\.value.id) == ["date:y-2022"])
+    }
+
     // A menu holds at most as many values as are read back: one more is refused, not cut at the next launch.
     @Test func aChoiceBeyondWhatIsKeptIsRefused() {
         var filters = PaneFilters(isShown: true, chosen: [.tags: (0..<100).map { "tag:t\($0)" }])

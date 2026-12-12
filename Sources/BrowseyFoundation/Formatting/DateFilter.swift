@@ -122,12 +122,31 @@ public struct CivilDay: Hashable, Comparable, Sendable {
             && day <= Self.days(inYear: year, month: month)
     }
 
+    /// The days of a month as the calendar of the Date filter counts them: by the Julian rule before 1583, as the
+    /// system's Gregorian calendar does there.
     public static func days(inYear year: Int, month: Int) -> Int {
         switch month {
-        case 2: (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 ? 29 : 28
-        case 4, 6, 9, 11: 30
-        default: 31
+        case 2:
+            let leap = year < 1583 ? year % 4 == 0 : (year % 4 == 0 && year % 100 != 0) || year % 400 == 0
+            return leap ? 29 : 28
+        case 4, 6, 9, 11:
+            return 30
+        default:
+            return 31
         }
+    }
+
+    /// Its weekday, 0 for Sunday to 6 for Saturday: in the Julian calendar before 15 October 1582, as the system's
+    /// calendar has it.
+    public var weekday: Int {
+        if (year, month, day) < (1582, 10, 15) {
+            // The Julian day number, by the Julian calendar's formula; integer division truncates, as it requires.
+            let julianDay =
+                367 * year - (7 * (year + 5001 + (month - 9) / 7)) / 4 + (275 * month) / 9 + day + 1_729_777
+            return (julianDay + 1) % 7
+        }
+        // 1970-01-01 was a Thursday.
+        return ((number % 7) + 7 + 4) % 7
     }
 
     public static func < (left: CivilDay, right: CivilDay) -> Bool {
@@ -153,8 +172,13 @@ public final class CivilDayFinder {
     /// The day `date` falls on.
     public func day(of date: Date) -> CivilDay { day(of: date.epochMilliseconds64) }
 
+    /// From here on (1583, two days in, so in every zone) the calendar is the extended Gregorian one the fast way counts
+    /// in; before it, the calendar is asked.
+    private static let fastFromMs = Int64(CivilDay(year: 1583, month: 1, day: 3).number) * 86_400_000
+
     /// The day `ms` falls on.
     public func day(of ms: Int64) -> CivilDay {
+        guard ms >= Self.fastFromMs else { return calendarDay(ms) }
         let (quotient, remainder) = (ms + guessOffsetMs).quotientAndRemainder(dividingBy: 86_400_000)
         var guess = CivilDay(number: Int(remainder < 0 ? quotient - 1 : quotient))
         // A zone's offset changes by hours at most, so the guess is a day or two out at worst; a calendar that isn't
@@ -173,6 +197,10 @@ public final class CivilDayFinder {
             }
             return guess
         }
+        return calendarDay(ms)
+    }
+
+    private func calendarDay(_ ms: Int64) -> CivilDay {
         let parts = calendar.dateComponents(
             [.year, .month, .day], from: Date(timeIntervalSince1970: Double(ms) / 1_000))
         return CivilDay(year: parts.year ?? 1970, month: parts.month ?? 1, day: parts.day ?? 1)
@@ -430,7 +458,13 @@ public final class DateSelection {
     }
 
     /// Whether the calendar rules put `day` in: the deepest rule over it decides.
-    public func isIncluded(_ day: CivilDay) -> Bool {
+    public func isIncluded(_ day: CivilDay) -> Bool { Self.isIncluded(day, rules: rules) }
+
+    /// Whether the rules of the periods `period` is part of (not its own) put it in.
+    public func inheritsIncluded(_ period: CalendarPeriod) -> Bool { Self.inheritsIncluded(period, rules: rules) }
+
+    /// Whether `rules` put `day` in: the deepest rule over it decides, and none means out.
+    public static func isIncluded(_ day: CivilDay, rules: [CalendarPeriod: Bool]) -> Bool {
         guard !rules.isEmpty else { return false }
         if let rule = rules[.day(day)] { return rule }
         if let rule = rules[.month(year: day.year, month: day.month)] { return rule }
@@ -438,13 +472,23 @@ public final class DateSelection {
     }
 
     /// Whether the rules of the periods `period` is part of (not its own) put it in.
-    public func inheritsIncluded(_ period: CalendarPeriod) -> Bool {
+    public static func inheritsIncluded(_ period: CalendarPeriod, rules: [CalendarPeriod: Bool]) -> Bool {
         var above = period.parent
         while let current = above {
             if let rule = rules[current] { return rule }
             above = current.parent
         }
         return false
+    }
+
+    /// The nearest period above `period` whose rule puts it in; nil when an exception comes first, or none.
+    public static func includingPeriod(above period: CalendarPeriod, rules: [CalendarPeriod: Bool]) -> CalendarPeriod? {
+        var above = period.parent
+        while let current = above {
+            if let rule = rules[current] { return rule ? current : nil }
+            above = current.parent
+        }
+        return nil
     }
 
     /// The 3.x group an item dated `ms` falls in, when such groups are chosen.
@@ -617,7 +661,7 @@ public struct DateFilterTree {
 
     static func dayTitle(_ day: CivilDay, withYear: Bool, dayFirst: Bool) -> String {
         let month = DateGroups.shortMonthNames[day.month - 1]
-        let weekday = DayGroups.shortWeekdayNames[(day.number % 7 + 7 + 4) % 7]
+        let weekday = DayGroups.shortWeekdayNames[day.weekday]
         let title = dayFirst ? "\(weekday) \(day.day) \(month)" : "\(weekday), \(month) \(day.day)"
         guard withYear else { return title }
         return dayFirst ? "\(title) \(day.year)" : "\(title), \(day.year)"
