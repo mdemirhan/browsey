@@ -28,35 +28,58 @@ struct NameKeys {
         hasKey.append(order.appendSortKey(of: name, to: &bytes))
     }
 
-    /// Compares names for sorting; the closure given to `body` takes the positions of two names and answers
-    /// negative, zero or positive. Names the order holds equal are told apart by their text (`NameOrder.compareText`).
-    func withComparator<R>(_ body: (_ compare: (Int, Int) -> Int) -> R) -> R {
-        let total = Int32(bytes.count)
-        return bytes.withUnsafeBufferPointer { bytes in
+    /// The keys as they are read while sorting, with the names whose keys the order couldn't make.
+    private struct Buffers {
+        let bytes: UnsafeBufferPointer<UInt8>
+        let starts: UnsafeBufferPointer<Int32>
+        let hasKey: UnsafeBufferPointer<Bool>
+        let names: UnsafeBufferPointer<String>
+        let order: NameOrder
+
+        /// The names at `left` and `right` as the order puts them, those it holds equal coming out equal.
+        func ordered(_ left: Int, _ right: Int) -> Int {
+            guard hasKey[left] && hasKey[right] else { return order.compare(names[left], names[right]) }
+            let total = bytes.count
+            let leftStart = Int(starts[left])
+            let rightStart = Int(starts[right])
+            let leftEnd = left + 1 < starts.count ? Int(starts[left + 1]) : total
+            let rightEnd = right + 1 < starts.count ? Int(starts[right + 1]) : total
+            let leftLength = leftEnd - leftStart
+            let rightLength = rightEnd - rightStart
+            let common = min(leftLength, rightLength)
+            if common > 0, let base = bytes.baseAddress {
+                let result = memcmp(base + leftStart, base + rightStart, common)
+                if result != 0 { return result < 0 ? -1 : 1 }
+            }
+            return leftLength == rightLength ? 0 : leftLength < rightLength ? -1 : 1
+        }
+    }
+
+    private func withBuffers<R>(_ body: (Buffers) -> R) -> R {
+        bytes.withUnsafeBufferPointer { bytes in
             starts.withUnsafeBufferPointer { starts in
                 hasKey.withUnsafeBufferPointer { hasKey in
                     names.withUnsafeBufferPointer { names in
-                        body { left, right in
-                            if hasKey[left] && hasKey[right] {
-                                let leftStart = Int(starts[left])
-                                let rightStart = Int(starts[right])
-                                let leftEnd = Int(left + 1 < starts.count ? starts[left + 1] : total)
-                                let rightEnd = Int(right + 1 < starts.count ? starts[right + 1] : total)
-                                let leftLength = leftEnd - leftStart
-                                let rightLength = rightEnd - rightStart
-                                let common = min(leftLength, rightLength)
-                                if common > 0, let base = bytes.baseAddress {
-                                    let result = memcmp(base + leftStart, base + rightStart, common)
-                                    if result != 0 { return result < 0 ? -1 : 1 }
-                                }
-                                if leftLength != rightLength { return leftLength < rightLength ? -1 : 1 }
-                                return NameOrder.compareText(names[left], names[right])
-                            }
-                            let compared = order.compare(names[left], names[right])
-                            return compared != 0 ? compared : NameOrder.compareText(names[left], names[right])
-                        }
+                        body(Buffers(bytes: bytes, starts: starts, hasKey: hasKey, names: names, order: order))
                     }
                 }
+            }
+        }
+    }
+
+    /// Compares names as the order puts them, those it holds equal coming out equal; the closure given to `body` takes
+    /// the positions of two names and answers negative, zero or positive.
+    func withOrderComparator<R>(_ body: (_ compare: (Int, Int) -> Int) -> R) -> R {
+        withBuffers { buffers in body { buffers.ordered($0, $1) } }
+    }
+
+    /// Compares names for sorting; the closure given to `body` takes the positions of two names and answers
+    /// negative, zero or positive. Names the order holds equal are told apart by their text (`NameOrder.compareText`).
+    func withComparator<R>(_ body: (_ compare: (Int, Int) -> Int) -> R) -> R {
+        withBuffers { buffers in
+            body { left, right in
+                let compared = buffers.ordered(left, right)
+                return compared != 0 ? compared : NameOrder.compareText(buffers.names[left], buffers.names[right])
             }
         }
     }

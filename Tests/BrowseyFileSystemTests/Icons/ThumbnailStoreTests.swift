@@ -32,10 +32,17 @@ private final class ScriptedProvider: ThumbnailProviding, @unchecked Sendable {
 
     func response(path: String, size: Int, knownVersion: String?) async -> ThumbnailResponse {
         let call = Call(path: path, size: size, knownVersion: knownVersion)
-        lock.withLock { recorded.append(call) }
-        if let respond { return respond(call) }
+        if let respond {
+            lock.withLock { recorded.append(call) }
+            return respond(call)
+        }
+        // The call is noted with its waiter, at once: a test that sees the call and releases it then always finds
+        // the waiter, however late this task runs.
         return await withCheckedContinuation { continuation in
-            lock.withLock { waiting.append(continuation) }
+            lock.withLock {
+                recorded.append(call)
+                waiting.append(continuation)
+            }
         }
     }
 

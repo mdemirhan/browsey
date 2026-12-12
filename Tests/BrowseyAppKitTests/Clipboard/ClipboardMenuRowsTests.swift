@@ -67,6 +67,26 @@ import Testing
         list.mouseUp(with: try event(.leftMouseUp, end ?? y))
     }
 
+    // The menu is as wide as its widest name, wherever that name is in the list, up to its widest: a long name after
+    // many short ones widens it, and once a name makes it as wide as it may be, the names after it don't change that.
+    @Test func theMenuIsAsWideAsItsWidestNameUpToItsWidest() throws {
+        func width(_ names: [String]) throws -> Double {
+            let state = ClipboardRules.set(.copy, names.map { "/f/" + $0 }, capturedAt: "t")
+            let menu = ClipboardMenuView(summary: try #require(ClipboardRules.describe(state)), pasteHint: "")
+            return menu.fittingSize(viewportWidth: 1200).width
+        }
+        let short = (0..<500).map { "\($0).txt" }
+        let long = "A name long enough to make the menu wider than its narrowest.txt"
+        let longer = String(repeating: "A much longer name ", count: 10) + ".txt"
+        let narrowest = try width(short)
+        let alone = try width([long])
+        #expect(alone > narrowest)
+        #expect(try width(short + [long]) == alone)
+        let widest = try width([longer])
+        #expect(widest == ClipboardLayout.Menu.maxWidth)
+        #expect(try width([longer] + short + [long]) == widest)
+    }
+
     // Scrolled so that a row straddles the pinned heading's bottom, the row shows only below the heading.
     @Test func rowsDoNotShowBehindThePinnedHeading() throws {
         let (menu, list, _) = try longMenu()

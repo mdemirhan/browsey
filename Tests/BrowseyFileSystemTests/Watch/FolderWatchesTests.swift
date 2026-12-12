@@ -15,10 +15,13 @@ final class ManualScheduler: FolderWatchScheduler {
     private(set) var time = 0.0
     private var timers: [Timer] = []
     private var nextID = 0
+    /// How many timers were set.
+    private(set) var scheduled = 0
 
     func now() -> Double { time }
 
     func schedule(afterMilliseconds milliseconds: Double, _ work: @escaping @MainActor () -> Void) -> () -> Void {
+        scheduled += 1
         nextID += 1
         let id = nextID
         timers.append(Timer(id: id, due: time + milliseconds, work: work))
@@ -170,6 +173,25 @@ struct FolderWatchesTests {
         #expect(harness.changes.count == 1)
         #expect(harness.changes.first?.windowID == 7)
         #expect(harness.changes.first?.change == FolderChange(path: "/a", changedPaths: ["/a/one.txt", "/a/two.txt"]))
+    }
+
+    // A burst of changes sets one timer, not one for each change: a change while it runs moves when the window is told,
+    // as the timer is set again for what is left once it fires before the burst has settled.
+    @Test func aBurstOfChangesSetsTheTimerOnce() {
+        let harness = Harness()
+        harness.watches.watch(windowID: 7, path: "/a")
+        let before = harness.scheduler.scheduled
+        for index in 0..<500 { harness.change("/a", "file-\(index % 50).txt") }
+        #expect(harness.scheduler.scheduled == before + 1)
+        harness.scheduler.advance(by: 200)
+        harness.change("/a", "late.txt")
+        // Due 250 ms after the first changes; the late one moves it to 250 ms after itself.
+        harness.scheduler.advance(by: 100)
+        #expect(harness.changes.isEmpty)
+        #expect(harness.scheduler.scheduled == before + 2)
+        harness.scheduler.advance(by: 150)
+        #expect(harness.changes.count == 1)
+        #expect(harness.changes.first?.change.changedPaths?.count == 51)
     }
 
     @Test func tellsOfAFolderThatKeepsChangingOnceASecond() {

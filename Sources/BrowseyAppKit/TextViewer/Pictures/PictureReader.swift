@@ -612,20 +612,16 @@ struct PictureAnalysis: @unchecked Sendable {
 
     /// Focus peaking's marks of `image`, its shape, made at its own size up to `peakingSide`; nil with nothing marked.
     static func focusMarks(of image: CGImage) -> CGImage? {
-        guard let source = pixels(of: image, longestSide: peakingSide) else { return nil }
-        var marks = Data(count: source.width * source.height * 4)
-        let marked = marks.withUnsafeMutableBytes { target in
-            source.data.withUnsafeBytes { rgba in
-                // A new `Data` is zeroed: the marks are clear already.
-                FocusPeaking.draw(
-                    rgba: rgba, width: source.width, height: source.height, bytesPerRow: source.width * 4, into: target,
-                    cleared: true)
-            }
+        // Bound as the one owner of the pixels, so writing the marks into them copies nothing.
+        guard case (var marks, let width, let height)? = pixels(of: image, longestSide: peakingSide) else { return nil }
+        // The marks are made in the picture's pixels, in place: one picture's worth of memory, not two.
+        let marked = marks.withUnsafeMutableBytes { rgba in
+            FocusPeaking.mark(rgba: rgba, width: width, height: height, bytesPerRow: width * 4)
         }
         guard marked > 0, let provider = CGDataProvider(data: marks as CFData) else { return nil }
         return CGImage(
-            width: source.width, height: source.height, bitsPerComponent: 8, bitsPerPixel: 32,
-            bytesPerRow: source.width * 4, space: CGColorSpaceCreateDeviceRGB(),
+            width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32,
+            bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
             bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.premultipliedLast.rawValue), provider: provider,
             decode: nil, shouldInterpolate: false, intent: .defaultIntent)
     }

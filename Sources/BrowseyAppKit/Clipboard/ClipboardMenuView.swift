@@ -130,8 +130,15 @@ final class ClipboardMenuView: NSView {
         var content = layout.headerPaddingHorizontal * 2 + title.textWidth + layout.headerGap + hint.textWidth
         if !breakdown.isHidden { content = max(content, layout.headerPaddingHorizontal * 2 + breakdown.textWidth) }
         if !note.isHidden { content = max(content, layout.headerPaddingHorizontal * 2 + note.textWidth) }
+        content = max(content, clear.naturalWidth)
+        if !copyAgain.isHidden { content = max(content, copyAgain.naturalWidth) }
+        if !putBack.isHidden { content = max(content, putBack.naturalWidth) }
+        let maxWidth = min(layout.maxWidth, viewportWidth - layout.viewportInset)
+        // Each item's name is measured until one makes the menu as wide as it may be: no name after it can widen it,
+        // so thousands of items cut or copied aren't all measured each time it opens.
         let font = ChromeColors.font(size: DesignTokens.typeScale.body)
         for item in summary.items {
+            if content + 2 * Self.inset >= maxWidth { break }
             let name = ceil((item.name as NSString).size(withAttributes: [.font: font]).width)
             content = max(
                 content,
@@ -139,10 +146,6 @@ final class ClipboardMenuView: NSView {
                     + ClipboardMenuItemRow.noteWidth(item) + 2 * layout.removeSize + layout.itemPaddingTrailing
                     + (model.scrolls ? layout.scrollbarWidth : 0))
         }
-        content = max(content, clear.naturalWidth)
-        if !copyAgain.isHidden { content = max(content, copyAgain.naturalWidth) }
-        if !putBack.isHidden { content = max(content, putBack.naturalWidth) }
-        let maxWidth = min(layout.maxWidth, viewportWidth - layout.viewportInset)
         let width = max(layout.minWidth, min(maxWidth, content + 2 * Self.inset))
         return NSSize(width: width, height: totalHeight)
     }

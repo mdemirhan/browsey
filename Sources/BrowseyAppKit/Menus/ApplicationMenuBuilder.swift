@@ -45,6 +45,39 @@ enum ApplicationMenuBuilder {
     /// View ▸ Command Palette…, which the menu opens itself rather than the window.
     static let commandPaletteItemID = ShortcutCommandID.showCommandPalette.rawValue
 
+    /// The key a command's item shows: its first key with ⌘ or ⌃, else a key the window handles.
+    nonisolated static func menuKey(_ id: ShortcutCommandID, options: ApplicationMenuOptions) -> MenuKeyEquivalent? {
+        chosenKey(id, options: options) ?? windowKey(id, options: options)
+    }
+
+    /// The menu shows and listens for a command's first key that has ⌘ or ⌃. A key without either (Space for
+    /// Quick Look, F2 for Rename) is handled by the window: as a menu key it would be taken from text fields and
+    /// dialogs.
+    nonisolated static func chosenKey(_ id: ShortcutCommandID, options: ApplicationMenuOptions) -> MenuKeyEquivalent? {
+        Shortcuts.menuShortcut(options.shortcuts[id] ?? []).flatMap(MenuKeyEquivalent.parse)
+    }
+
+    /// A command's key without ⌘ or ⌃ (F2 for Rename, F5 and F6 for the other pane), which the window handles:
+    /// the item shows it, and the menu bar never takes it (`ApplicationMainMenu`), so a text field keeps it.
+    /// Unmodified menu-tracking keys (Return, Space, Escape, Tab, arrows) are left off `NSMenuItem.keyEquivalent`,
+    /// as Finder leaves Return off Rename, so pressing Return or Space in an open menu activates the highlighted
+    /// item instead of firing that command.
+    nonisolated static func windowKey(_ id: ShortcutCommandID, options: ApplicationMenuOptions) -> MenuKeyEquivalent? {
+        if id == .renameSelection, options.returnKeyAction == .rename { return nil }
+        guard let first = options.shortcuts[id]?.first, !first.contains("Cmd"), !first.contains("Ctrl"),
+            let key = MenuKeyEquivalent.parse(first), !key.conflictsWithOpenMenuTracking
+        else { return nil }
+        return key
+    }
+
+    /// Sets `item`, a command's item, to the key it shows for `options`, as `build` would: a change of what Return
+    /// does changes Rename's key alone, which is set in place rather than the menu bar built again.
+    static func setKey(of item: NSMenuItem, _ id: ShortcutCommandID, options: ApplicationMenuOptions) {
+        item.keyEquivalent = ""
+        item.keyEquivalentModifierMask = []
+        menuKey(id, options: options)?.apply(to: item)
+    }
+
     static func build(target: MenuCommandRouter, options: ApplicationMenuOptions = .init()) -> BuiltApplicationMenu {
         let context = Context(target: target, options: options)
         let main = ApplicationMainMenu(title: "")
@@ -432,24 +465,8 @@ enum ApplicationMenuBuilder {
             ShortcutCommands.defaultBindings[id]?.first.flatMap(MenuKeyEquivalent.parse)
         }
 
-        /// The menu shows and listens for a command's first key that has ⌘ or ⌃. A key without either (Space for
-        /// Quick Look, F2 for Rename) is handled by the window: as a menu key it would be taken from text fields and
-        /// dialogs.
         private func chosenKey(_ id: ShortcutCommandID) -> MenuKeyEquivalent? {
-            Shortcuts.menuShortcut(options.shortcuts[id] ?? []).flatMap(MenuKeyEquivalent.parse)
-        }
-
-        /// A command's key without ⌘ or ⌃ (F2 for Rename, F5 and F6 for the other pane), which the window handles:
-        /// the item shows it, and the menu bar never takes it (`ApplicationMainMenu`), so a text field keeps it.
-        /// Unmodified menu-tracking keys (Return, Space, Escape, Tab, arrows) are left off `NSMenuItem.keyEquivalent`,
-        /// as Finder leaves Return off Rename, so pressing Return or Space in an open menu activates the highlighted
-        /// item instead of firing that command.
-        private func windowKey(_ id: ShortcutCommandID) -> MenuKeyEquivalent? {
-            if id == .renameSelection, options.returnKeyAction == .rename { return nil }
-            guard let first = options.shortcuts[id]?.first, !first.contains("Cmd"), !first.contains("Ctrl"),
-                let key = MenuKeyEquivalent.parse(first), !key.conflictsWithOpenMenuTracking
-            else { return nil }
-            return key
+            ApplicationMenuBuilder.chosenKey(id, options: options)
         }
 
         private func apply(_ key: MenuKeyEquivalent?, to item: NSMenuItem) {
@@ -468,7 +485,7 @@ enum ApplicationMenuBuilder {
             if let fixed {
                 apply(fixedKey(fixed), to: item)
             } else if let shortcutID = ShortcutCommandID(rawValue: type.rawValue) {
-                apply(chosenKey(shortcutID) ?? windowKey(shortcutID), to: item)
+                apply(ApplicationMenuBuilder.menuKey(shortcutID, options: options), to: item)
             }
             register(item, id: type.rawValue)
             return item

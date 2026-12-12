@@ -24,6 +24,9 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
     }
     /// Over this many UTF-16 units the text is shown without colors.
     var colorLimit = 10 * 1024 * 1024
+    /// A line longer than this many UTF-16 units, a carriage return ending it not counted, is shown without colors and
+    /// passes the lexer's state on as it came in (`SyntaxLexer.longestLine`).
+    nonisolated static let longestColoredLine = SyntaxLexer.longestLine
 
     /// Where each line starts, by UTF-16 offset: the first is 0.
     private(set) var lineStarts: [Int] = [0]
@@ -192,7 +195,9 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
                 var end = starts[index + 1] - 1
                 if end > start && all[end - 1] == 13 { end -= 1 }
                 let length = max(0, end - start)
-                state = lexer.endState(UnsafeBufferPointer(rebasing: all[start..<(start + length)]), from: state)
+                if length <= longestColoredLine {
+                    state = lexer.endState(UnsafeBufferPointer(rebasing: all[start..<(start + length)]), from: state)
+                }
                 if checkCancellation {
                     linesSinceCheck += 1
                     unitsSinceCheck += length
@@ -255,13 +260,16 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         let first = line(at: range.location)
         let oldEnd = range.location + range.length - delta
         // The lines the edit made: those starting in what it put in.
+        // Found by the text's own search, not copied out and gone through: the range told of is the whole paragraph
+        // the edit is in, which for a minified file is all of its megabytes at every key.
         var inserted: [Int] = []
-        let scanStart = range.location
         let scanEnd = min(range.location + range.length, length)
-        if scanEnd > scanStart {
-            var units = [UInt16](repeating: 0, count: scanEnd - scanStart)
-            text.getCharacters(&units, range: NSRange(location: scanStart, length: scanEnd - scanStart))
-            for (offset, unit) in units.enumerated() where unit == 10 { inserted.append(scanStart + offset + 1) }
+        var from = range.location
+        while from < scanEnd {
+            let found = text.range(of: "\n", options: .literal, range: NSRange(location: from, length: scanEnd - from))
+            if found.location == NSNotFound { break }
+            inserted.append(found.location + 1)
+            from = found.location + 1
         }
         let insertedLines = inserted.count
         // The first line after what the edit took the place of, found by halves from the edit's line.
@@ -329,8 +337,17 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         }
     }
 
+    /// Whether the line at `range` is short enough to color: its length up to `longestColoredLine`, a carriage return
+    /// ending it not counted, as the states of the whole text count it.
+    private static func colorsLine(_ range: NSRange, in text: NSString) -> Bool {
+        range.length <= longestColoredLine
+            || (range.length == longestColoredLine + 1 && text.character(at: NSMaxRange(range) - 1) == 13)
+    }
+
+    /// The lexer's state after the line at `range`: as it came in for a line too long to color.
     private func endState(_ range: NSRange, text: NSString, from state: LexState) -> LexState {
-        withLine(range, text: text) { lexer.endState($0, from: state) }
+        guard Self.colorsLine(range, in: text) else { return state }
+        return withLine(range, text: text) { lexer.endState($0, from: state) }
     }
 
     private func withLine<T>(_ range: NSRange, text: NSString, _ body: (UnsafeBufferPointer<UInt16>) -> T) -> T {
@@ -360,6 +377,15 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         colorVisible()
     }
 
+    /// Whether any of `range` has a color: its first run without one reaching its end says none does.
+    private static func hasColor(_ manager: NSLayoutManager, in range: NSRange) -> Bool {
+        guard range.length > 0 else { return false }
+        var plain = NSRange()
+        let color = manager.temporaryAttribute(
+            .foregroundColor, atCharacterIndex: range.location, longestEffectiveRange: &plain, in: range)
+        return color != nil || NSMaxRange(plain) < NSMaxRange(range)
+    }
+
     private func clearColors() {
         colored = []
         guard let manager = textView?.layoutManager, let length = textView?.textStorage?.length else { return }
@@ -387,8 +413,15 @@ final class SyntaxColoring: NSObject, NSTextStorageDelegate {
         for index in first...last where !colored.contains(index) {
             let range = lineRange(index, length: text.length)
             tokens.removeAll(keepingCapacity: true)
-            _ = withLine(range, text: text) { lexer.lex($0, from: states[index], into: &tokens) }
-            manager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
+            // A line too long to color is shown as it is, though it may have had colors before it grew: they are taken
+            // away only where it has some, as taking them from the whole of a line of megabytes has the layout manager
+            // draw all of it again, at every key typed in it.
+            if Self.colorsLine(range, in: text) {
+                _ = withLine(range, text: text) { lexer.lex($0, from: states[index], into: &tokens) }
+                manager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
+            } else if Self.hasColor(manager, in: range) {
+                manager.removeTemporaryAttribute(.foregroundColor, forCharacterRange: range)
+            }
             for token in tokens {
                 manager.addTemporaryAttribute(
                     .foregroundColor, value: NSColor(theme.color(for: token.kind)),

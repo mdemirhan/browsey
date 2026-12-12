@@ -179,13 +179,16 @@ public final class MainMenu {
         router.onNewWindowFromOtherWindow = openNewWindowFromFront
     }
 
-    /// The window in front shows `mode`: built again if Return does something else there, so Rename shows ↩ only
-    /// where Return renames. Settings sets Return apart for Previews; in the Viewer view Return is the file's.
-    private func follow(_ mode: ExplorerViewMode) {
+    /// The window in front shows `mode`: where Return does something else there, Rename's key is set again in place,
+    /// so Rename shows its key only where Return doesn't rename (Settings sets Return apart for Previews; in the Viewer
+    /// view Return is the file's). Only that item changes: the menu bar isn't built again for it.
+    func follow(_ mode: ExplorerViewMode) {
         let before = shownReturn
         builtMode = mode
-        guard shownReturn != before else { return }
-        DispatchQueue.main.async { [weak self] in MainActor.assumeIsolated { self?.build() } }
+        guard shownReturn != before, let rename = index?.item(AppCommand.renameSelection.rawValue) else { return }
+        ApplicationMenuBuilder.setKey(
+            of: rename, .renameSelection,
+            options: ApplicationMenuOptions(shortcuts: shortcuts(), returnKeyAction: shownReturn))
     }
 
     /// What Return does in the view the menu is built for: Settings' choice for its views, the file's in the Viewer

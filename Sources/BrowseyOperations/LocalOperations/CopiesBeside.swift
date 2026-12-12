@@ -20,10 +20,11 @@ extension LocalOperations {
     /// the next start removes one a crash left. Blocks on the disk: call it off the main thread.
     static func copyFile(
         _ source: String, to destination: String, _ fileSystem: any LocalWriteFileSystem, stop: StopSignal? = nil,
-        journal: (any WriteJournal)? = nil
+        journal: (any WriteJournal)? = nil, foldersChecked: FoldersChecked = FoldersChecked()
     ) -> MadeCopy {
         do {
-            try copyUnderHiddenName(source, to: destination, fileSystem, stop: stop, journal: journal)
+            try copyUnderHiddenName(
+                source, to: destination, fileSystem, stop: stop, journal: journal, foldersChecked: foldersChecked)
         } catch {
             if isAbortError(error) {
                 return stoppedCopies([source])[0]
@@ -48,7 +49,7 @@ extension LocalOperations {
     /// `destination`, failing with EEXIST where an item has that name. Whatever fails, the hidden copy is removed.
     private static func copyUnderHiddenName(
         _ source: String, to destination: String, _ fileSystem: some LocalWriteFileSystem, stop: StopSignal?,
-        journal: (any WriteJournal)?
+        journal: (any WriteJournal)?, foldersChecked: FoldersChecked
     ) throws {
         // A name taken already is said at once, as a paste's is, with no copy made only to be cleared away again (on
         // a disk near full, the copy would fail first and say so in place of the name taken). The rename below still
@@ -57,8 +58,9 @@ extension LocalOperations {
             throw NativeError(message: "EEXIST: \(destination)", code: .errno(EEXIST), path: destination)
         }
         // A folder that takes items but lets none be renamed or removed (a drop box) would keep the hidden copy for
-        // good: nothing is made there. Two lookups of the folder, against the copy's tenths of a millisecond.
-        try fileSystem.assertItemsCanLeave(NodePath.dirname(destination))
+        // good: nothing is made there. Two lookups of the folder, once for a run's copies into it: each a trip on a
+        // share.
+        try foldersChecked.assertItemsCanLeave(NodePath.dirname(destination), fileSystem)
         let hidden = try temporarySiblingPath(fileSystem, destination)
         // A large file is written down first, as a paste's is: cut short by a crash, the copy would take up space
         // under a hidden name, unseen, until the next start removes it. Small ones (a sidecar is a few kilobytes)
@@ -196,14 +198,31 @@ extension LocalOperations {
         journal: (any WriteJournal)? = nil
     ) -> [MadeCopy] {
         var made: [MadeCopy] = []
+        let foldersChecked = FoldersChecked()
         for (index, copy) in copies.enumerated() {
             if signal.isStopped {
                 made += stoppedCopies(copies[index...].map(\.source))
                 break
             }
-            made.append(copyFile(copy.source, to: copy.destination, fileSystem, stop: signal, journal: journal))
+            made.append(
+                copyFile(
+                    copy.source, to: copy.destination, fileSystem, stop: signal, journal: journal,
+                    foldersChecked: foldersChecked))
         }
         return made
+    }
+
+    /// The folders a run of copies found to let items be renamed and removed (`assertItemsCanLeave`), each asked once
+    /// for the run. Used on the run's one thread.
+    final class FoldersChecked {
+        private var checked = Set<NameKeys.Exact>()
+
+        func assertItemsCanLeave(_ folder: String, _ fileSystem: some LocalWriteFileSystem) throws {
+            let key = NameKeys.Exact(folder)
+            guard !checked.contains(key) else { return }
+            try fileSystem.assertItemsCanLeave(folder)
+            checked.insert(key)
+        }
     }
 
     /// The copies of `sources` a stop kept from being made: nothing of them is left.

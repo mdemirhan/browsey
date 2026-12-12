@@ -1130,7 +1130,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Between a bracket and its closer it puts the closer on a line of its own at the opener's indent.
     A closing bracket typed with only the indent before it on its line goes back to the indent of the line above where that line opened the block, else a level less than that line's, never further right than it was;
     so a closer typed after Backspace has taken the indent back already stays where it is.
-    A bracket in a string or a comment opens nothing, by the coloring's own lexing.
+    A bracket in a string or a comment opens nothing, by the coloring's own lexing; nor does one ending a line too long to color (a minified file's), which isn't lexed.
     Tab with a selection over more than one line, or on a list item not in a quote, indents those lines a level, and Shift-Tab takes the selected lines, or the caret's, a level out, each one step of Undo;
     lines selected with nothing in them are left as they are.
     Otherwise Tab types the file's indent: spaces to the next stop in a file indented with spaces, a tab elsewhere.
@@ -1507,6 +1507,10 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Text, a PDF or a movie with a selection of its own copies that.
   - **Highlighting is the app's own lexer**, a line at a time with a state carried between lines;
     no dependency.
+    **A line longer than 20,000 UTF-16 units (its line break, a CR of CRLF included, not counted) is shown without colors**, the state going through it as it came in, as VS Code does past 20,000 characters: a minified file's one line of megabytes was lexed and colored whole at every look and every key, two seconds a key, and no line written by hand is that long.
+    A character outside the Basic Multilingual Plane (most emoji) is two units, so a line of 10,001 such characters is past it.
+    Typing in such a line costs the coloring next to nothing: the line breaks an edit makes are found by the text's own search, as the paragraph AppKit says an edit is in is all of the line.
+    The editing rules don't lex it either, for the block an opener at its end would start: Return in it keeps its indent and never goes deeper, and a closing bracket typed on the line after it stays where it is typed; a list in it goes on as in any line.
   - **Code inside other text is colored as its own language**: a `<script>` as JavaScript and a `<style>` as CSS, or as their `lang` or `type` names (`lang="ts"`, `type="application/ld+json"`), in HTML, Vue and Svelte;
     a Markdown fence, a reST code block, an AsciiDoc `[source,…]` block, an Org `#+BEGIN_SRC` block and a Typst raw block as the language they name.
     Only one level: code inside that code is its text.

@@ -1,3 +1,4 @@
+import BrowseyTestSupport
 import Foundation
 import Testing
 
@@ -61,7 +62,10 @@ import Testing
         let lineStart = text.lineRange(for: NSRange(location: location, length: 0)).location
         var state = LexState.normal
         for line in text.substring(to: lineStart).split(separator: "\n", omittingEmptySubsequences: false).dropLast() {
-            let units = Array(line.utf16)
+            var units = Array(line.utf16)
+            if units.last == 0x0D { units.removeLast() }
+            // A line too long to lex passes the state on as it came in, as the coloring has it.
+            guard units.count <= SyntaxLexer.longestLine else { continue }
             state = units.withUnsafeBufferPointer { lexer.endState($0, from: state) }
         }
         return state
@@ -220,6 +224,42 @@ import Testing
         // A colon opens only in Python and YAML.
         #expect(try press(.newline, "case .a:|", "swift") == "case .a:\n|")
         #expect(try press(.newline, "x = {'a': 1}|", "python") == "x = {'a': 1}\n|")
+    }
+
+    // A line too long to lex (a minified file's) opens no block: Return keeps its indent, and a closer after it is
+    // typed as it is. One of the longest lexed still opens one.
+    @Test func aLineTooLongToLexOpensNoBlock() throws {
+        let longest = String(repeating: "x", count: SyntaxLexer.longestLine - 2) + " {"
+        let past = "x" + longest
+        #expect((longest as NSString).length == SyntaxLexer.longestLine)
+        #expect(try press(.newline, longest + "|", "swift") == longest + "\n\t|")
+        #expect(try press(.newline, past + "|", "swift") == past + "\n|")
+        #expect(try press(.newline, "\t" + past + "|", "swift") == "\t" + past + "\n\t|")
+        #expect(try press(.type("}"), longest + "\n\t|", "swift") == longest + "\n}|")
+        #expect(try press(.type("}"), past + "\n\t|", "swift") == nil)
+        // A selection of many short lines, longer than that in all, replaced by Return: the line it starts on is
+        // measured, which opens its block as ever.
+        let many = String(repeating: "abc\n", count: SyntaxLexer.longestLine / 4 + 10)
+        #expect(try press(.newline, "if ok {‹" + many + "›}", "swift") == "if ok {\n\t|\n}")
+        // A CR ending the line isn't counted, as the coloring doesn't count it: a CRLF line, or a last line with a
+        // CR of its own.
+        #expect(try press(.newline, longest + "|\r\nx", "swift") == longest + "\n\t|\r\nx")
+        #expect(try press(.newline, longest + "|\r", "swift") == longest + "\n\t|\r")
+        #expect(try press(.newline, past + "|\r", "swift") == past + "\n|\r")
+    }
+
+    // Return and a closer by a minified file's line of megabytes read nothing of it: a key costs about what it does
+    // anywhere, where lexing the line for the block it might open took over a second at each.
+    @Test func returnAndACloserByALineOfMegabytesCostLittle() throws {
+        let line = String(repeating: "var a=1;/* x */", count: 150_000)
+        let rules = TextEditRules(language: try #require(TextLanguage.with(id: "javascript")), indentation: nil)
+        let text = (line + "\n\t") as NSString
+        let (_, spent) = CPUTime.measureThread {
+            _ = TextEditing.newline(
+                in: text, selection: NSRange(location: (line as NSString).length, length: 0), rules: rules)
+            _ = TextEditing.closer("}", in: text, selection: NSRange(location: text.length, length: 0), rules: rules)
+        }
+        #expect(spent < 0.3, "\(spent) s")
     }
 
     @Test func aCloserTypedAloneOnALineGoesALevelBack() throws {

@@ -12,59 +12,72 @@ public enum FocusPeaking {
     /// The mark: a bright green, unlike Exposure Warnings' red and blue, opaque, premultiplied RGBA in memory order.
     public static let mark = UInt32(littleEndian: 0xFF40_FF20)
 
-    /// Writes into `marks` (4 bytes a pixel, premultiplied RGBA, `width * 4` a row) the marks of `width` by `height`
-    /// pixels of `rgba`, `bytesPerRow` apart: `mark` on each edge at `edgeLevel` or steeper, clear elsewhere. The
-    /// picture's outermost pixels, which have no neighbors on one side, are never marked. Returns how many were.
-    /// `cleared`: `marks` is clear already (zeroed memory, as a new `Data` is), so it isn't cleared again.
+    /// Replaces `width` by `height` pixels of `rgba` (4 bytes a pixel, its rows `bytesPerRow` apart) with their
+    /// marks, in place: `mark` (premultiplied RGBA) on each edge at `level` or steeper, clear elsewhere. The picture's
+    /// outermost pixels, which have no neighbors on one side, are never marked; bytes past a row's pixels are left
+    /// alone. Returns how many were marked.
+    ///
+    /// The marks take the picture's place as the filter passes down it: each row's light is read into a ring of three
+    /// rows before any of the rows it is compared with are written over, so the marks are those of the picture as it
+    /// was, and no second picture's worth of memory is held while they are made.
     @discardableResult
-    public static func draw(
-        rgba: UnsafeRawBufferPointer, width: Int, height: Int, bytesPerRow: Int,
-        into marks: UnsafeMutableRawBufferPointer, level: Int = edgeLevel, cleared: Bool = false
+    public static func mark(
+        rgba: UnsafeMutableRawBufferPointer, width: Int, height: Int, bytesPerRow: Int, level: Int = edgeLevel
     ) -> Int {
-        guard width > 0, height > 0, marks.count >= width * height * 4,
-            rgba.count >= bytesPerRow * (height - 1) + width * 4
+        guard width > 0, height > 0, bytesPerRow >= width * 4,
+            rgba.count >= bytesPerRow * (height - 1) + width * 4, let base = rgba.baseAddress
         else { return 0 }
-        let source = rgba.bindMemory(to: UInt8.self)
-        // Written a pixel at a time by unaligned stores: a few pixels' marks may be held where a UInt32 can't be bound.
-        func setMark(_ index: Int, _ value: UInt32) {
-            marks.storeBytes(of: value, toByteOffset: index * 4, as: UInt32.self)
+        // Read and written as raw bytes, whatever the memory is bound to; rows may start anywhere, so pixels are written
+        // by unaligned stores, never through a bound UInt32.
+        let pixels = base
+        func clear(row: Int) { memset(pixels + row * bytesPerRow, 0, width * 4) }
+        guard width > 2, height > 2 else {
+            for row in 0..<height { clear(row: row) }
+            return 0
         }
-        // The luminance of each pixel, read once, a byte each.
-        var light = [UInt8](repeating: 0, count: width * height)
-        for row in 0..<height {
-            var at = row * bytesPerRow
-            let start = row * width
-            for column in 0..<width {
-                light[start + column] = UInt8(
-                    (77 * Int32(source[at]) + 150 * Int32(source[at + 1]) + 29 * Int32(source[at + 2])) >> 8)
-                at += 4
-            }
-        }
-        if !cleared, let start = marks.baseAddress { memset(start, 0, width * height * 4) }
-        guard width > 2, height > 2 else { return 0 }
         let threshold = Int32(level)
         var marked = 0
-        light.withUnsafeBufferPointer { bytes in
-            func lum(_ index: Int) -> Int32 { Int32(bytes[index]) }
+        var ring = [UInt8](repeating: 0, count: width * 3)
+        ring.withUnsafeMutableBufferPointer { ring in
+            let light = ring.baseAddress!
+            // The light of row `row`, (77 R + 150 G + 29 B) / 256, into the ring's slot for it.
+            func read(row: Int) {
+                let from = pixels + row * bytesPerRow
+                let into = light + (row % 3) * width
+                for column in 0..<width {
+                    let at = column * 4
+                    let red = Int32(from.load(fromByteOffset: at, as: UInt8.self))
+                    let green = Int32(from.load(fromByteOffset: at + 1, as: UInt8.self))
+                    let blue = Int32(from.load(fromByteOffset: at + 2, as: UInt8.self))
+                    into[column] = UInt8((77 * red + 150 * green + 29 * blue) >> 8)
+                }
+            }
+            read(row: 0)
+            read(row: 1)
+            clear(row: 0)
             for row in 1..<(height - 1) {
-                let above = (row - 1) * width
-                let here = row * width
-                let below = (row + 1) * width
+                read(row: row + 1)
+                let above = light + ((row - 1) % 3) * width
+                let here = light + (row % 3) * width
+                let below = light + ((row + 1) % 3) * width
+                let target = pixels + row * bytesPerRow
+                target.storeBytes(of: 0, as: UInt32.self)
                 for column in 1..<(width - 1) {
                     let left = column - 1
                     let right = column + 1
                     let x =
-                        (lum(above + right) + 2 * lum(here + right) + lum(below + right))
-                        - (lum(above + left) + 2 * lum(here + left) + lum(below + left))
+                        (Int32(above[right]) + 2 * Int32(here[right]) + Int32(below[right]))
+                        - (Int32(above[left]) + 2 * Int32(here[left]) + Int32(below[left]))
                     let y =
-                        (lum(below + left) + 2 * lum(below + column) + lum(below + right))
-                        - (lum(above + left) + 2 * lum(above + column) + lum(above + right))
-                    if abs(x) + abs(y) >= threshold {
-                        setMark(here + column, mark)
-                        marked += 1
-                    }
+                        (Int32(below[left]) + 2 * Int32(below[column]) + Int32(below[right]))
+                        - (Int32(above[left]) + 2 * Int32(above[column]) + Int32(above[right]))
+                    let steep = abs(x) + abs(y) >= threshold
+                    target.storeBytes(of: steep ? mark : 0, toByteOffset: column * 4, as: UInt32.self)
+                    if steep { marked += 1 }
                 }
+                target.storeBytes(of: 0, toByteOffset: (width - 1) * 4, as: UInt32.self)
             }
+            clear(row: height - 1)
         }
         return marked
     }

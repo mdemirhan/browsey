@@ -105,28 +105,32 @@ public enum StartupTabs {
             favoritesExpanded: tab.favoritesExpanded, locationsExpanded: tab.locationsExpanded)
     }
 
+    /// The folders `waitingTabs` looks at for `tabs`, in the order it asks for them: each tab's, and its second pane's.
+    static func askedPaths(_ tabs: [StartupTab]) -> [String] {
+        tabs.flatMap { tab in [tab.path] + (secondPanePath(of: tab).map { [$0] } ?? []) }
+    }
+
+    /// The folder of `tab`'s second pane, where it has one.
+    private static func secondPanePath(of tab: StartupTab) -> String? {
+        guard let path = tab.secondPane?.path, !path.isEmpty else { return nil }
+        return path
+    }
+
     /// The tabs that wait unread behind the one in front, as they open: one whose folder is gone is left out (nil).
     /// One with two panes whose first pane's folder is gone, and whose second pane's is there, stays, with that pane
-    /// alone. `keeps` says of each folder whether a tab may wait on it, all of them asked at once.
+    /// alone. `keeps` says of each folder whether a tab may wait on it, all of them asked at once (`askedPaths`).
     public static func waitingTabs(_ tabs: [StartupTab], homePath: String, keeps: ([String]) -> [Bool]) -> [StartupTab?]
     {
-        var paths: [String] = []
-        var asked: [(first: Int, second: Int?)] = []
-        for tab in tabs {
-            let first = paths.count
-            paths.append(tab.path)
-            guard let second = tab.secondPane?.path, !second.isEmpty else {
-                asked.append((first, nil))
-                continue
-            }
-            asked.append((first, paths.count))
-            paths.append(second)
-        }
-        let kept = keeps(paths)
-        return zip(tabs, asked).map { tab, index in
-            if kept[index.first] { return tab }
-            guard let second = index.second, kept[second] else { return nil }
-            return onSecondPane(tab, homePath: homePath)
+        let kept = keeps(askedPaths(tabs))
+        var next = 0
+        return tabs.map { tab in
+            let first = kept[next]
+            next += 1
+            guard secondPanePath(of: tab) != nil else { return first ? tab : nil }
+            let second = kept[next]
+            next += 1
+            if first { return tab }
+            return second ? onSecondPane(tab, homePath: homePath) : nil
         }
     }
 

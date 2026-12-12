@@ -17,9 +17,9 @@ final class GroupHeaderView: NSView {
     /// The height of a grid's header, its hairline included.
     static let gridHeight: CGFloat = 40
 
-    /// Where the title starts.
+    /// Where the title starts. Set again to the same at every step of a scroll (`pinned`), which lays out nothing.
     var leadingInset: CGFloat = 12 {
-        didSet { needsLayout = true }
+        didSet { if leadingInset != oldValue { needsLayout = true } }
     }
 
     /// The List's space above the title, in the title's own row: the title is in the middle of what is left.

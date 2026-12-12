@@ -87,6 +87,9 @@ public final class FolderWatches {
         var stop: (@Sendable () -> Void)?
         var cancelTimer: (() -> Void)?
         var burstStartedAt: Double?
+        // When the latest change of the burst came: the timer, set once for the burst, is set again for what is left
+        // of the wait when it fires before the changes have settled, rather than at every change.
+        var lastChangeAt: Double?
         // Nil once more changed than is worth naming.
         var changedNames: [String]? = []
         // The names in `changedNames`, byte for byte: two items named alike but for an accent's spelling both changed.
@@ -300,6 +303,7 @@ public final class FolderWatches {
         watch.cancelTimer?()
         watch.cancelTimer = nil
         watch.burstStartedAt = nil
+        watch.lastChangeAt = nil
         let names = watch.changedNames
         watch.changedNames = []
         watch.changedNameSet = []
@@ -329,15 +333,33 @@ public final class FolderWatches {
                 watch.changedNameSet = []
             }
         }
+        let time = dependencies.scheduler.now()
+        if watch.burstStartedAt == nil { watch.burstStartedAt = time }
+        watch.lastChangeAt = time
+        // One timer for the burst: a change while it runs moves only when the burst has settled.
+        if !watch.hasTimer { scheduleTell(windowID, watch, at: time) }
+    }
+
+    /// When the window is told of the burst under way: once it has been quiet for `settleMilliseconds` since its latest
+    /// change, and at most `maxWaitMilliseconds` after its first, so a folder that never stops changing is still told.
+    private func tellDue(_ watch: Watch) -> Double? {
+        guard let first = watch.burstStartedAt, let last = watch.lastChangeAt else { return nil }
+        return min(last + Self.settleMilliseconds, first + Self.maxWaitMilliseconds)
+    }
+
+    /// Sets the timer for when the burst is due (`tellDue`), from `now`; as it fires, the window is told, or the timer
+    /// set again for what is left if a change came meanwhile.
+    private func scheduleTell(_ windowID: Int, _ watch: Watch, at now: Double) {
+        guard let due = tellDue(watch) else { return }
         let scheduler = dependencies.scheduler
-        let time = scheduler.now()
-        let burstStartedAt = watch.burstStartedAt ?? time
-        watch.burstStartedAt = burstStartedAt
-        watch.cancelTimer?()
-        let wait = max(0, min(Self.settleMilliseconds, burstStartedAt + Self.maxWaitMilliseconds - time))
-        watch.cancelTimer = scheduler.schedule(afterMilliseconds: wait) { [weak self, weak watch] in
+        watch.cancelTimer = scheduler.schedule(afterMilliseconds: max(0, due - now)) { [weak self, weak watch] in
             guard let self, let watch else { return }
-            self.tell(windowID, watch)
+            let now = scheduler.now()
+            if let due = self.tellDue(watch), now < due {
+                self.scheduleTell(windowID, watch, at: now)
+            } else {
+                self.tell(windowID, watch)
+            }
         }
     }
 

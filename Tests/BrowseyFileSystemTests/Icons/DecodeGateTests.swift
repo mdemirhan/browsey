@@ -129,15 +129,11 @@ import os
         alsoHung.release(1)
         #expect(await second.value == 1)
         #expect(await third.value == 3)
-        // The first returns at last: no place more than the one there is.
+        // The first returns at last: no place more than the one there is. (Counted, not watched: a decode run now
+        // would give its place up again 0.2 s on, as it should, so how many ran at once would depend on the clock.)
         hung.release(1)
         #expect(await stuck.value == 1)
-        #expect(gate.stalledCount == 0)
-        let held = Held()
-        let tasks = (0..<3).map { _ in Task { await gate.run { held.work() } } }
-        await pollUntil { held.running == 1 && gate.waitingCount == 2 }
-        #expect(held.most == 1)
-        held.release(3)
-        for task in tasks { _ = await task.value }
+        #expect(gate.stalledCount == 0 && gate.waitingCount == 0)
+        #expect(gate.freeCount == 1)
     }
 }

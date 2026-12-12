@@ -174,8 +174,27 @@ import Testing
             (Array("/private/tmp/project".utf8), FSEventStreamEventFlags(kFSEventStreamEventFlagRootChanged)),
             (Array("/private/tmp/project/after.txt".utf8), 0),
         ])
+        // A change whose name isn't known stands for every change of the batch: one is told, and nothing else.
         #expect(mixed.failed)
-        #expect(mixed.names == ["direct.txt", nil, nil, "after.txt"])
+        #expect(mixed.names == [nil])
+
+        // 3. Each name once, in the order it first came: a file written in pieces is many events of one name.
+        let repeated = runBatch([
+            (Array("/private/tmp/project/a.txt".utf8), 0),
+            (Array("/private/tmp/project/a.txt".utf8), 0),
+            (Array("/private/tmp/project/b.txt".utf8), 0),
+            (Array("/private/tmp/project/a.txt".utf8), 0),
+        ])
+        #expect(repeated.names == ["a.txt", "b.txt"] && !repeated.failed)
+
+        // 4. Two names alike but for their accents' encoding are two files, each told as the disk spells it.
+        let composed = Array("/private/tmp/project/caf\u{E9}.txt".utf8)
+        let decomposed = Array("/private/tmp/project/cafe\u{301}.txt".utf8)
+        let twins = runBatch([(composed, 0), (decomposed, 0), (composed, 0)])
+        #expect(
+            twins.names.map { $0.map { Array($0.utf8) } } == [
+                Array("caf\u{E9}.txt".utf8), Array("cafe\u{301}.txt".utf8),
+            ])
     }
 
     @MainActor

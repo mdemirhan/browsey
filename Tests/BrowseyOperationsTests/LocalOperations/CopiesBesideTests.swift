@@ -132,6 +132,28 @@ struct CopiesBesideTests {
         }
     }
 
+    // A run of copies into one folder asks once whether items can leave it (each a trip on a share), not once a copy;
+    // copies into another folder ask for that one.
+    @Test func aRunOfCopiesAsksOnceAFolderWhetherItemsCanLeaveIt() throws {
+        try withTemporaryDirectory(prefix: "copies-beside") { root in
+            let source = root.appending("shared.xmp").path
+            try Files.write(source, "sidecar")
+            try FileManager.default.createDirectory(atPath: root.path + "/other", withIntermediateDirectories: true)
+            let disk = UndoTestFileSystem(trashDir: root.path)
+            let asked = Locked<[String]>([])
+            disk.assertItemsCanLeaveImpl = { folder in asked.mutate { $0.append(NodePath.basename(folder)) } }
+
+            let made = LocalOperations.copyFiles(
+                [
+                    (source, root.path + "/a.xmp"), (source, root.path + "/b.xmp"), (source, root.path + "/c.xmp"),
+                    (source, root.path + "/other/d.xmp"),
+                ], disk, signal: StopSignal())
+
+            #expect(made.map(\.item.status) == [.completed, .completed, .completed, .completed])
+            #expect(asked.value == [NodePath.basename(root.path), "other"])
+        }
+    }
+
     // A copy the stop reaches is said not made, and leaves nothing; so are the copies after it.
     @Test func aStoppedCopyIsSaidNotMadeAndLeavesNothing() throws {
         try withTemporaryDirectory(prefix: "copies-beside") { root in

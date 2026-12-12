@@ -116,6 +116,42 @@ Levels follow [process/reviews.md](../process/reviews.md).
   - the folder walk's per-entry error;
   - the watch start on a share that stopped answering.
 
+### Phase 2 (2026-12-12)
+
+- **Built**, each with its tests, measured before and after (CPU time of the thread, debug build unless said):
+
+  | | Case | Before | After |
+  |---|---|---|---|
+  | C1 | 20 keys typed in a 2.2 MB minified line | 40.6 s | 2.8 s (2.7 s with no coloring at all) |
+  | C1 | Return, and a `}` on the next line, by that line | 1.65 s each | 7 ms each |
+  | C2 | 50,000 results sorted | 226 ms | 113 ms |
+  | C2 | A poll's 500 merged into 50,000 | 6.9 ms (by walking) | 2.3 ms |
+  | C2 | 50,000 merged into 50,000 | 27 ms (by walking) | 29 ms |
+  | C6 | Rename's key when the Viewer opens or closes | 1.7 ms (menu bar built) | 0.009 ms |
+  | C12 | Focus peaking of an 11-megapixel picture (optimized) | 26 ms, 56 MB besides | 21 ms, 8 KB besides |
+
+  - **C1:** a line past 20,000 UTF-16 units (its CR uncounted) is shown without colors, the lexer's state going through it, as VS Code does; the edit's line breaks are found by the text's own search; the editing rules don't lex such a line either (Return keeps its indent, a closer after it is typed as is).
+    *For the owner:* such a line looks plain now; that is the trade.
+  - **C2:** results sorted by keys made once; a batch merged by doubling steps then halving, or by a walk when it is a quarter of the results or more, each the quicker on its side.
+  - **C4:** a group header given the same inset lays nothing out. **C5:** the clipboard popover stops measuring at its widest.
+  - **C6:** Rename's key is set in place.
+  - **C7:** a rename's or New Folder with Selection's sidecar copies ask once a folder whether items can leave it (Duplicate's already did). The other half, no progress ticker for a file under 4 MB, was taken out again: a small copy on a slow share would show the file before it and bytes standing still, for some 20 µs a file saved.
+  - **C8:** a watch batch hands on each name once, byte for byte (two encodings of an accent are two names), and a burst sets its settle timer once.
+  - **C9:** a picture's file is opened once for its thumbnail and its decoding.
+  - **C10:** a launch asks every restored window's waiting folders at once, each folder once, the looks in the blocking work's lane (so a share that stopped answering holds no more threads than other reads), those not begun when the half second is up never begun.
+  - **C12:** the marks are made in the picture's own pixels as the filter passes down it, the same marks pixel for pixel; how they are shown is unchanged (a mask layer would have cut the kept marks to a quarter, but Core Animation's `render(in:)` draws no masks, which the automation's snapshots and the guide's pictures use).
+- **C11 is taken out again.** Letting a folder's listing say that a picture has *no* sidecar is right only while that folder is watched and its listing current, and the reviews found that word outliving the watch in several ways: a stream that failed to start or died, a closed tab or split (kept alive by a read), a split opened from a cached listing (whose time is never compared), a tab back within the listing cache's three seconds. C11 lent that word to the Viewer's and Info's ratings and labels; a fix of each way in turn found the next. The question is now Phase 3's.
+- **Reviewed by Astra 6.3 (high) and Gemini 4 Neon (high), three rounds**: round one found no blocker and seven should-fix (the accent twins in a watch batch, the CRLF limit, a background tab's listing, a picture named after another, one folder with two answers at launch, the large-batch merge, the editing rules' long lines), all fixed; round two found two blockers in those fixes (the Viewer and Convert Images disagreeing on a RAW's turn, Return over a large selection), which taking out C11 and measuring the caret's line ended.
+  The third, of the whole phase: Gemini found nothing; Astra found a CR ending a last line counted by the editing rules and not the coloring, the small-copy ticker (taken out, above), and the launch's looks unbounded; all fixed, with the tests it asked for.
+- **Found on the way, older than this phase** (left as they were; for the owner):
+  - **The RAW turn trusts the listing the same way** (as it did before this phase), so the watch-lifecycle gaps above can leave a RAW's Icons picture unturned until its folder is read again. Rare; it is the same question as C11.
+  - **The folder-change gate keeps changed paths as `Set<String>`**, so two encodings of an accent changed at once are one (`FolderChangeGate.swift`); against "paths are compared byte for byte". Recommendation: carry `DiskPath` through it.
+  - **A picture named after a file that isn't a picture** (`scan.pdf.jpg` beside `scan.pdf.xmp`), and **one named after another picture** (`IMG.ARW.JPG` reading `IMG.ARW.xmp` on disk): the listing and the look on disk pair them differently, and a rewritten such sidecar may not refresh what the Viewer shows. Recommendation: settle which picture such a sidecar is for, once, and use it everywhere.
+  - **Opening any text file in the Viewer logs "This NSLayoutConstraint is being configured with a constant that exceeds internal limits"** (main logs it too). Harmless so far; worth finding.
+- **Full CI runs failed twice, neither on this phase's code:**
+  - once on load: a test process was starved for 60 s while a debug app built beside it and another session's tests ran, and `HoldStepTests.cancelledItStops` waited its 60 s for two steps;
+  - once on two races in tests, both fixed: the thumbnail tests' scripted provider noted a call before its waiter, so a release between the two was lost (`ThumbnailStoreTests`); and `DecodeGateTests` watched for one decode running within the 0.2 s before the gate rightly gave its place up, which a loaded Mac missed (it now counts the places).
+
 ## Findings that stand, by phase
 
 ### Phase 0: do first (all small; crash, privacy and other people's data) — done, see above
@@ -144,7 +180,7 @@ Levels follow [process/reviews.md](../process/reviews.md).
 | B13 | PDF find observers are not removed when the viewer goes mid-search, so the search runs on (`ViewerPDFView.swift`). (G) | Agree | Low | Occasional | S | Low |
 | B14 | README "Anything you do, ⌘Z takes back" (`README.md:31`) and privacy.md (Undo is not in the journal; the preview and facts caches stay after eject) need correcting. (C) | Agree. "Universal search" is not in the README. | Low | Common | S | Low |
 
-### Phase 2: speed (measure with `scripts/stalls.sh` and `scripts/frame-times.sh` before and after)
+### Phase 2: speed (measure with `scripts/stalls.sh` and `scripts/frame-times.sh` before and after) — done but C11, see above
 
 | # | Finding (source) | Verdict | Sev | Rarity | Effort | Risk |
 |---|---|---|---|---|---|---|
@@ -161,6 +197,8 @@ Levels follow [process/reviews.md](../process/reviews.md).
 | C12 | Focus Peaking: about 100 MB transient memory and a scalar Sobel filter; vImage would fix it. (G) | Agree | Low | Occasional | S–M | Low |
 
 ### Phase 3: questions for the owner (each with my recommendation)
+
+- **May a folder's listing say that a picture has no sidecar (C11, and the RAW turn today)?** It saves 4 looks a picture for XMP and 24 for other apps' sidecars, each a trip on a share, but is right only while the folder is watched and its listing current. Two ways: (a) the watch tells exactly when a pane's listing is current (stream confirmed live and its time compared, or the folder read since), withdrawing it on every stop, pause, failure and close: precise, but a state machine across `FolderWatches`, the panes and the listing cache; (b) each answer checks the folder's modified time against the listing's, one `stat` a picture instead of 28: simple and robust whatever the watch does, but a disk whose times are whole seconds (HFS+, FAT, some shares) can miss a sidecar made in the same second as the listing was read. Recommendation: (b), with the listing's time read before its entries, and a listing whose folder changed within two seconds of being read never trusted.
 
 - **A "Clear cached previews" control.** It is a new setting, so it is the app's. Recommendation: yes, and say in privacy.md that previews stay after eject.
 - **Flush the app state before renaming it into place.** Contrived, but it costs next to nothing. Recommendation: do it.

@@ -116,19 +116,26 @@ import UniformTypeIdentifiers
         private let lock = NSLock()
         private var embeddedCalls: [String] = []
         private var decodedCalls: [String] = []
+        private var openCalls: [String] = []
+        /// The files opened, each once for what it holds of itself and its image both.
+        var opened: [String] { lock.withLock { openCalls } }
         var embedded: [String] { lock.withLock { embeddedCalls } }
         var decoded: [String] { lock.withLock { decodedCalls } }
         var total: Int { lock.withLock { embeddedCalls.count + decodedCalls.count } }
 
         var reader: PicturePreviewRenderer.Reader {
             PicturePreviewRenderer.Reader(
-                embedded: { url, side, turn in
-                    self.lock.withLock { self.embeddedCalls.append(url.lastPathComponent) }
-                    return PicturePreviewRenderer.embedded(url, side: side, turn: turn)
+                open: { url in
+                    self.lock.withLock { self.openCalls.append(url.lastPathComponent) }
+                    return PicturePreviewRenderer.open(url)
                 },
-                decoded: { url, side, turn in
-                    self.lock.withLock { self.decodedCalls.append(url.lastPathComponent) }
-                    return PicturePreviewRenderer.decoded(url, side: side, turn: turn)
+                embedded: { opened, side, turn in
+                    self.lock.withLock { self.embeddedCalls.append(opened.url.lastPathComponent) }
+                    return PicturePreviewRenderer.embedded(opened, side: side, turn: turn)
+                },
+                decoded: { opened, side, turn in
+                    self.lock.withLock { self.decodedCalls.append(opened.url.lastPathComponent) }
+                    return PicturePreviewRenderer.decoded(opened, side: side, turn: turn)
                 })
         }
     }
@@ -229,11 +236,15 @@ import UniformTypeIdentifiers
         #expect(await renderer.renderThumbnail(path: raw.path, size: 256) != nil)
         #expect(counted.decoded == ["photo.jpg"])
         #expect(counted.embedded == ["photo.jpg", "photo.heic", "DSC_0004.dng"])
+        // Each file opened once, the JPEG read for what it holds of itself and decoded from the one opening.
+        #expect(counted.opened == ["photo.jpg", "photo.heic", "DSC_0004.dng"])
         for path in [pdf, notes, broken] {
             #expect(await renderer.renderThumbnail(path: path.path, size: 256) == nil)
         }
         #expect(quickLook.paths == [pdf.path, notes.path, broken.path])
-        #expect(counted.embedded.last == "broken.cr3" && counted.decoded.last == "broken.cr3")
+        // A file ImageIO can't open is opened once, and neither read nor decoded: Quick Look is asked.
+        #expect(counted.opened.last == "broken.cr3")
+        #expect(!counted.embedded.contains("broken.cr3") && !counted.decoded.contains("broken.cr3"))
         #expect(
             PicturePreviewRenderer.isPicture(extension: "JPG") && PicturePreviewRenderer.isPicture(extension: "dng"))
         #expect(

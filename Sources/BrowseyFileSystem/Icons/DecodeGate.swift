@@ -38,6 +38,8 @@ final class DecodeGate: Sendable {
     var waitingCount: Int { state.withLock { $0.waiting.count } }
     /// How many gave up their place without returning, for a test.
     var stalledCount: Int { state.withLock { $0.stalled.count } }
+    /// The places free now, for tests.
+    var freeCount: Int { state.withLock { $0.free } }
 
     /// Runs `work` off the caller once it is its turn; nil, without running it, when the task is cancelled by then.
     func run<T: Sendable>(_ work: @escaping @Sendable () -> T?) async -> T? {

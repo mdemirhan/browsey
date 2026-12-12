@@ -116,6 +116,135 @@ private func result(_ path: String, kind: BrowseyFileSystem.EntryKind = .file) -
     }
 }
 
+/// Names drawn to put the order to the test: case, accents stored composed and decomposed, numbers by value, the
+/// same name in several folders, names the order holds equal, and a few of each category.
+private func manyResults(_ count: Int, seed: UInt64) -> [SearchResultItem] {
+    var generator = SeededGenerator(seed: seed)
+    let stems = ["file", "File", "fiLe", "café", "cafe\u{301}", "Zebra", "apa", "åsna", "öga", "x", "X", "report 2"]
+    let numbers = ["", "1", "01", "2", "10", "002", "100"]
+    let extensions = ["txt", "jpg", "JPG", "swift", "pdf", "zip", "", "mov", "md"]
+    let folders = ["/a", "/a/b", "/A", "/z", "/caf\u{e9}", "/cafe\u{301}"]
+    return (0..<count).map { _ in
+        let stem = stems.randomElement(using: &generator)!
+        let number = numbers.randomElement(using: &generator)!
+        let ext = extensions.randomElement(using: &generator)!
+        let folder = folders.randomElement(using: &generator)!
+        let name = ext.isEmpty ? stem + number : "\(stem)\(number).\(ext)"
+        return result("\(folder)/\(name)", kind: Bool.random(using: &generator) ? .file : .directory)
+    }
+    .enumerated().map { index, item in
+        // Which result it is, told apart from another of the very same path, or of the same path spelled otherwise.
+        var marked = item
+        marked.modifiedMs = Int64(index)
+        return marked
+    }
+}
+
+/// The order a sort gives, worked out by its rule, comparison by comparison: the key's order (the category first for
+/// Category), then by name the paths as the order puts them, then the paths' text.
+private func referenceSort(
+    _ items: [SearchResultItem], by sortBy: SearchResultsSortByPreference, direction: SortDirectionPreference,
+    order: NameOrder
+) -> [SearchResultItem] {
+    func compare(_ left: SearchResultItem, _ right: SearchResultItem) -> Int {
+        if sortBy == .category {
+            let categories = FileCategory.compare(
+                SearchResults.category(of: left), SearchResults.category(of: right),
+                compareWords: order.compareWords)
+            if categories != 0 { return categories }
+        }
+        if sortBy == .path {
+            let paths = order.compare(left.path, right.path)
+            if paths != 0 { return paths }
+        } else {
+            let names = order.compare(left.name, right.name)
+            if names != 0 { return names }
+            let paths = order.compare(left.path, right.path)
+            if paths != 0 { return paths }
+        }
+        return NameOrder.compareText(left.path, right.path)
+    }
+    let sign = direction == .asc ? 1 : -1
+    return items.indices.sorted { left, right in
+        let compared = compare(items[left], items[right]) * sign
+        return compared != 0 ? compared < 0 : left < right
+    }.map { items[$0] }
+}
+
+@Suite struct SearchResultsSortKeysTests {
+    // Sorted by each result's key, made once, the results come in the very order the rule gives comparison by
+    // comparison, in every order and direction, with the system's collator and without it.
+    @Test(arguments: [
+        NameOrder.current, NameOrder(localeIdentifier: "sv_SE"),
+        NameOrder(localeIdentifier: "en_US", systemCollator: false),
+    ])
+    func aSortByKeysGivesTheOrderOfTheRule(order: NameOrder) {
+        for seed in UInt64(1)...6 {
+            let items = manyResults(400, seed: seed)
+            for sortBy: SearchResultsSortByPreference in [.name, .path, .category, .size, .kind] {
+                for direction: SortDirectionPreference in [.asc, .desc] {
+                    #expect(
+                        SearchResults.sort(items, by: sortBy, direction: direction, order: order).map(\.modifiedMs)
+                            == referenceSort(items, by: sortBy, direction: direction, order: order).map(\.modifiedMs),
+                        "seed \(seed), \(sortBy), \(direction)")
+                }
+            }
+        }
+    }
+
+    // Results that stream in batches, each sorted and merged into those before, come in the order a sort of them all
+    // gives, equal ones in the order they came: as a search shows them while it runs. Batches of every size, from one
+    // result to as many as are shown already.
+    @Test func batchesMergedInGiveTheOrderOfOneSort() {
+        let order = NameOrder.current
+        for seed in UInt64(1)...6 {
+            var generator = SeededGenerator(seed: seed &* 31)
+            let all = manyResults(seed < 4 ? 600 : 3_000, seed: seed)
+            for sortBy: SearchResultsSortByPreference in [.name, .path, .category] {
+                for direction: SortDirectionPreference in [.asc, .desc] {
+                    var shown: [SearchResultItem] = []
+                    var start = 0
+                    while start < all.count {
+                        let size = Int.random(in: 1...max(1, seed < 4 ? 80 : shown.count + 1), using: &generator)
+                        let batch = Array(all[start..<min(all.count, start + size)])
+                        shown = SearchResults.merge(
+                            shown, SearchResults.sort(batch, by: sortBy, direction: direction, order: order),
+                            by: sortBy, direction: direction, order: order)
+                        start += size
+                    }
+                    #expect(
+                        shown.map(\.modifiedMs)
+                            == SearchResults.sort(all, by: sortBy, direction: direction, order: order).map(\.modifiedMs),
+                        "seed \(seed), \(sortBy), \(direction)")
+                }
+            }
+        }
+    }
+
+    // A result of the very path of one shown comes after it, and one the order puts first or last goes there, as do
+    // a batch wholly before and one wholly after those shown.
+    @Test func aMergeKeepsWhatCameFirstFirstAndReachesBothEnds() {
+        let order = NameOrder.current
+        func marked(_ path: String, _ mark: Int64) -> SearchResultItem {
+            var item = result(path)
+            item.modifiedMs = mark
+            return item
+        }
+        let shown = [marked("/b/m.txt", 1), marked("/b/n.txt", 2), marked("/b/p.txt", 3)]
+        let merged = SearchResults.merge(
+            shown, [marked("/b/a.txt", 4), marked("/b/n.txt", 5), marked("/b/z.txt", 6)], by: .name, direction: .asc,
+            order: order)
+        #expect(merged.map(\.modifiedMs) == [4, 1, 2, 5, 3, 6])
+        let before = SearchResults.merge(shown, [marked("/b/a.txt", 7)], by: .name, direction: .asc, order: order)
+        #expect(before.map(\.modifiedMs) == [7, 1, 2, 3])
+        let after = SearchResults.merge(
+            shown, [marked("/b/x.txt", 8), marked("/b/y.txt", 9)], by: .name, direction: .asc, order: order)
+        #expect(after.map(\.modifiedMs) == [1, 2, 3, 8, 9])
+        #expect(SearchResults.merge([], shown, by: .name, direction: .asc, order: order) == shown)
+        #expect(SearchResults.merge(shown, [], by: .name, direction: .asc, order: order) == shown)
+    }
+}
+
 @Suite struct SearchResultsHelperTests {
     private func match(
         _ query: String, _ mode: SearchPatternModePreference, _ scope: SearchMatchScopePreference, in text: String

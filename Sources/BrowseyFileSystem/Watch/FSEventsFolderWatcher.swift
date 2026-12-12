@@ -240,6 +240,12 @@ public enum FSEventsFolderWatcher {
     ) -> (names: [String?], failed: Bool) {
         var names: [String?] = []
         var failed = false
+        // Each name once, as the disk spells it (two names alike but for their accents' encoding are two files): a
+        // file written in pieces is many events of one name, each of which would otherwise be handed to the main
+        // actor. One whose name isn't known stands for every change of the batch, after which only the folder's
+        // own going is looked for.
+        var seen = Set<BrowseyFoundation.NameKeys.Exact>()
+        var unknown = false
         for index in 0..<count {
             let flags = Int(eventFlags[index])
             // The folder itself was moved, renamed or removed, or its path changed: the watch is over.
@@ -252,19 +258,20 @@ public enum FSEventsFolderWatcher {
                 & (kFSEventStreamEventFlagMustScanSubDirs | kFSEventStreamEventFlagUserDropped
                     | kFSEventStreamEventFlagKernelDropped | kFSEventStreamEventFlagEventIdsWrapped) != 0
             {
-                names.append(nil)
+                unknown = true
                 continue
             }
+            if unknown { continue }
             switch matchEventPath(rawPaths[index], rootBytes: rootBytes, rootName: rootName) {
             case .ignore:
                 break
             case .name(let name):
-                names.append(name)
+                if seen.insert(BrowseyFoundation.NameKeys.Exact(name)).inserted { names.append(name) }
             case .rescan:
-                names.append(nil)
+                unknown = true
             }
         }
-        return (names, failed)
+        return (unknown ? [nil] : names, failed)
     }
 
     /// The stream, stopped once.

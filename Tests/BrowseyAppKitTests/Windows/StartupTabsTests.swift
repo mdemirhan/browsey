@@ -169,6 +169,35 @@ import Testing
         expect(tab, path: "/Users/demo/Documents", root: "/Users/demo", favorite: "/Users/demo/Documents")
     }
 
+    // The folders a launch looks at beforehand for its windows' waiting tabs are those the waiting tabs' rule asks
+    // about, in its order: each tab's, and its second pane's where it has one.
+    @Test func theFoldersAskedBeforehandAreThoseTheWaitingTabsAskFor() {
+        let home = "/Users/demo"
+        func tab(_ path: String) -> StartupTab {
+            StartupTab(
+                path: path, rootPath: home, favoritePath: nil, viewMode: .list, searchViewMode: .details,
+                sortBy: .name, sortDirection: .asc, includeHidden: false, foldersFirst: true, favoritesExpanded: false,
+                locationsExpanded: true)
+        }
+        var twoPanes = tab("/Users/demo/one")
+        twoPanes.secondPane = OpenPanePreference(
+            path: "/Users/demo/two", viewMode: .icons, searchViewMode: .list, sortBy: .name, sortDirection: .asc,
+            includeHidden: false, foldersFirst: true)
+        var emptySecond = tab("/Users/demo/three")
+        emptySecond.secondPane = OpenPanePreference(
+            path: "", viewMode: .icons, searchViewMode: .list, sortBy: .name, sortDirection: .asc,
+            includeHidden: false, foldersFirst: true)
+        let tabs = [tab("/Users/demo/a"), twoPanes, emptySecond, tab("/Volumes/Backup/b")]
+        var asked: [String] = []
+        _ = StartupTabs.waitingTabs(tabs, homePath: home) { paths in
+            asked = paths
+            return paths.map { _ in true }
+        }
+        #expect(
+            asked == ["/Users/demo/a", "/Users/demo/one", "/Users/demo/two", "/Users/demo/three", "/Volumes/Backup/b"])
+        #expect(StartupTabs.askedPaths(tabs) == asked)
+    }
+
     // MARK: The tabs a window starts with
 
     private static func savedTab(_ path: String?, _ change: (inout OpenTabPreference) -> Void = { _ in })

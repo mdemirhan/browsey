@@ -28,6 +28,7 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
     var chmodImpl: ((String, UInt32) throws -> Void)?
     var openArchiveImpl: ((String) throws -> Int32)?
     var copyFileImpl: ((String, String, StopSignal?) throws -> Void)?
+    var assertItemsCanLeaveImpl: ((String) throws -> Void)?
 
     /// The disk, with a Trash that is the folder `trashDir`.
     init(trashDir: String) {
@@ -113,7 +114,10 @@ final class UndoTestFileSystem: UndoFileSystem, @unchecked Sendable {
         return try base.trash(path)
     }
     func canModifyFolder(_ path: String) throws { try base.canModifyFolder(path) }
-    func assertItemsCanLeave(_ folder: String) throws { try base.assertItemsCanLeave(folder) }
+    func assertItemsCanLeave(_ folder: String) throws {
+        if let assertItemsCanLeaveImpl = impl(\.assertItemsCanLeaveImpl) { return try assertItemsCanLeaveImpl(folder) }
+        try base.assertItemsCanLeave(folder)
+    }
     func flushToDisk(_ path: String, wholeDisk: Bool) throws { try base.flushToDisk(path, wholeDisk: wholeDisk) }
     func writeNewFile(_ path: String, _ contents: Data) throws { try base.writeNewFile(path, contents) }
     func itemSize(_ path: String) throws -> ItemSize {

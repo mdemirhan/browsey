@@ -25,16 +25,20 @@ import os
 /// frames up at the smallest sizes. It is kept on disk in a space of its own, whatever the screen (`keptSpace`), and one
 /// read back from the disk cache is drawn in the screen's space too, as the screen may be another.
 public struct PicturePreviewRenderer: ThumbnailRendering {
-    /// How a picture is read from its file: what it holds of itself, large enough, and its image decoded at a size,
-    /// turned as a sidecar says where one does (nil: as the file's own orientation says). A test's counts its calls.
+    /// How a picture is read from its file, opened once (`open`): what it holds of itself, large enough, and its image
+    /// decoded at a size, turned as a sidecar says where one does (nil: as the file's own orientation says). A test's
+    /// counts its calls.
     public struct Reader: Sendable {
-        public var embedded: @Sendable (URL, Int, UInt8?) -> CGImage?
-        public var decoded: @Sendable (URL, Int, UInt8?) -> CGImage?
+        public var open: @Sendable (URL) -> OpenedPicture?
+        public var embedded: @Sendable (OpenedPicture, Int, UInt8?) -> CGImage?
+        public var decoded: @Sendable (OpenedPicture, Int, UInt8?) -> CGImage?
 
         public init(
-            embedded: @escaping @Sendable (URL, Int, UInt8?) -> CGImage?,
-            decoded: @escaping @Sendable (URL, Int, UInt8?) -> CGImage?
+            open: @escaping @Sendable (URL) -> OpenedPicture? = { PicturePreviewRenderer.open($0) },
+            embedded: @escaping @Sendable (OpenedPicture, Int, UInt8?) -> CGImage?,
+            decoded: @escaping @Sendable (OpenedPicture, Int, UInt8?) -> CGImage?
         ) {
+            self.open = open
             self.embedded = embedded
             self.decoded = decoded
         }
@@ -42,6 +46,22 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         public static let imageIO = Reader(
             embedded: { PicturePreviewRenderer.embedded($0, side: $1, turn: $2) },
             decoded: { PicturePreviewRenderer.decoded($0, side: $1, turn: $2) })
+    }
+
+    /// A picture's file opened by ImageIO, and its main picture (a HEIC's primary image, an animation's first frame):
+    /// what it holds of itself and its image are read from the one opening, its header parsed once, though the second
+    /// waits its turn to be decoded. ImageIO's sources are used from one thread at a time, as each step is.
+    public final class OpenedPicture: @unchecked Sendable {
+        /// The file opened.
+        public let url: URL
+        let source: CGImageSource
+        let index: Int
+
+        init(url: URL, source: CGImageSource, index: Int) {
+            self.url = url
+            self.source = source
+            self.index = index
+        }
     }
 
     private let quickLook: any ThumbnailRendering
@@ -136,14 +156,16 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         }
         guard !Task.isCancelled else { return nil }
         // What the file holds of itself is read at once; its image, which takes hundreds of megabytes and every core
-        // for a while for a large one, two at most at once.
-        var made =
-            await BlockingWork.runUnlessCancelled {
-                reader.embedded(url, side, turn).flatMap { Self.made($0, shownIn: space.space) }
-            } ?? nil
-        if made == nil, !Task.isCancelled {
+        // for a while for a large one, two at most at once. Both from the one opening of the file.
+        let read =
+            await BlockingWork.runUnlessCancelled { () -> (OpenedPicture?, Made?) in
+                guard let opened = reader.open(url) else { return (nil, nil) }
+                return (opened, reader.embedded(opened, side, turn).flatMap { Self.made($0, shownIn: space.space) })
+            } ?? (nil, nil)
+        var made = read.1
+        if made == nil, let opened = read.0, !Task.isCancelled {
             made = await QuickLookThumbnailRenderer.decodes.run {
-                reader.decoded(url, side, turn).flatMap { Self.made($0, shownIn: space.space) }
+                reader.decoded(opened, side, turn).flatMap { Self.made($0, shownIn: space.space) }
             }
         }
         // Quick Look doesn't know a sidecar's turn: a picture ImageIO can't make isn't turned.
@@ -232,7 +254,12 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     /// has); nil when it hasn't one that large, or ImageIO can't read it. Nothing of the image itself is decoded. A
     /// sidecar's `turn` takes the place of the file's own orientation.
     static func embedded(_ url: URL, side: Int, turn: UInt8? = nil) -> CGImage? {
-        guard let (source, index) = source(url) else { return nil }
+        open(url).flatMap { embedded($0, side: side, turn: turn) }
+    }
+
+    /// `embedded` of the file opened.
+    static func embedded(_ opened: OpenedPicture, side: Int, turn: UInt8? = nil) -> CGImage? {
+        let (source, index) = (opened.source, opened.index)
         let properties = CGImageSourceCopyPropertiesAtIndex(source, index, nil) as? [CFString: Any]
         let longest = max(
             properties?[kCGImagePropertyPixelWidth] as? Int ?? 0, properties?[kCGImagePropertyPixelHeight] as? Int ?? 0)
@@ -259,7 +286,12 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     /// decoded at a fraction of their size where that is enough. A sidecar's `turn` takes the place of the file's own
     /// orientation.
     static func decoded(_ url: URL, side: Int, turn: UInt8? = nil) -> CGImage? {
-        guard let (source, index) = source(url) else { return nil }
+        open(url).flatMap { decoded($0, side: side, turn: turn) }
+    }
+
+    /// `decoded` of the file opened.
+    static func decoded(_ opened: OpenedPicture, side: Int, turn: UInt8? = nil) -> CGImage? {
+        let (source, index) = (opened.source, opened.index)
         let options: [CFString: Any] = [
             kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceCreateThumbnailWithTransform: turn == nil,
             kCGImageSourceThumbnailMaxPixelSize: side, kCGImageSourceShouldCacheImmediately: true,
@@ -271,12 +303,12 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         return turn.map { PictureTurn.turned(image, orientation: $0) } ?? image
     }
 
-    /// The file's image source and its main picture: a HEIC's primary image, an animation's first frame.
-    private static func source(_ url: URL) -> (CGImageSource, Int)? {
+    /// The file opened by ImageIO with its main picture; nil for one it can't read.
+    public static func open(_ url: URL) -> OpenedPicture? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, [kCGImageSourceShouldCache: false] as CFDictionary),
             CGImageSourceGetCount(source) > 0
         else { return nil }
-        return (source, CGImageSourceGetPrimaryImageIndex(source))
+        return OpenedPicture(url: url, source: source, index: CGImageSourceGetPrimaryImageIndex(source))
     }
 
     /// Whether files of the extension are pictures ImageIO reads, found once per extension: of a kind of image ImageIO

@@ -75,6 +75,13 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
         public var workArea: (WindowBounds) -> WindowBounds
         /// Something the menu shows changed: which windows are open, which is in front, whether they are on screen.
         public var windowsChanged: () -> Void = {}
+        /// Opens the windows a launch brings back (`open`), for `records`, the first given the launch's folder: what
+        /// they all need from the disk may be looked at once beforehand.
+        public var openingStartupWindows:
+            (_ records: [StoredExplorerWindow], _ startupFolderPath: String?, _ open: () -> Void) -> Void = {
+                _, _, open in
+                open()
+            }
         public var scheduler: any FolderWatchScheduler
 
         public init(
@@ -165,17 +172,20 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
             }
             startup.opened = []
         }
-        for (index, record) in records.enumerated() {
-            let window = open(
-                record,
-                launch: ExplorerLaunchContext(startupFolderPath: index == 0 ? startupFolderPath : nil), place: .back)
-            if record.bounds.maximized { window.maximizeBeforeShowing() }
-            startup.pending.insert(window.windowID)
-            startup.opened.append((Weak(window), record.bounds.maximized))
-            let windowID = window.windowID
-            window.events.readyToShow = { [startup] in
-                startup.pending.remove(windowID)
-                if startup.pending.isEmpty { showAll() }
+        host.openingStartupWindows(records, startupFolderPath) {
+            for (index, record) in records.enumerated() {
+                let window = open(
+                    record,
+                    launch: ExplorerLaunchContext(startupFolderPath: index == 0 ? startupFolderPath : nil),
+                    place: .back)
+                if record.bounds.maximized { window.maximizeBeforeShowing() }
+                startup.pending.insert(window.windowID)
+                startup.opened.append((Weak(window), record.bounds.maximized))
+                let windowID = window.windowID
+                window.events.readyToShow = { [startup] in
+                    startup.pending.remove(windowID)
+                    if startup.pending.isEmpty { showAll() }
+                }
             }
         }
         // A window whose first folder never comes isn't waited for.

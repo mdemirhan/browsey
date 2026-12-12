@@ -131,6 +131,102 @@ struct SyntaxColoringTests {
         return difference == nil
     }
 
+    /// Whether any of `range` of `view`'s text has a color of its own.
+    private func hasColor(_ view: NSTextView, in range: NSRange) throws -> Bool {
+        let manager = try #require(view.layoutManager)
+        var location = range.location
+        while location < NSMaxRange(range) {
+            var effective = NSRange()
+            if manager.temporaryAttribute(.foregroundColor, atCharacterIndex: location, effectiveRange: &effective)
+                != nil
+            {
+                return true
+            }
+            location = max(location + 1, NSMaxRange(effective))
+        }
+        return false
+    }
+
+    /// A minified line of code longer than any line written by hand, with a comment opened in it that a line written
+    /// after it doesn't see.
+    private let minified = String(repeating: "var a=1;/* x */", count: 1_500) + "/* open"
+
+    // A line longer than the longest colored is shown without colors, and the lexer's state goes through it as it came
+    // in: the lines around it are colored as they read on their own, a comment it opens closing nothing after it.
+    @Test func aLineTooLongToColorIsShownWithoutColorsAndPassesItsStateOn() throws {
+        #expect(minified.utf16.count > SyntaxColoring.longestColoredLine)
+        let (view, coloring) = try laidOut("let before = 1\n" + minified + "\nlet after = 2")
+        let text = view.string as NSString
+        let long = coloring.lineRange(1, length: text.length)
+        #expect(long.length == minified.utf16.count)
+        #expect(try !hasColor(view, in: long))
+        #expect(coloring.states == [.normal, .normal, .normal])
+        #expect(try hasColor(view, in: text.range(of: "let before")))
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+        // The line after it, once in view, reads as code: the comment the long line opens closes nothing.
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring, atLine: 2))
+        #expect(try hasColor(view, in: text.range(of: "let after")))
+    }
+
+    // A line of the longest colored ended by a carriage return as well as a line break is colored, and passes on the
+    // state it ends in, as the whole text's states count it: the return isn't a unit of the line, also once it is
+    // typed in.
+    @Test func aLineOfTheLongestColoredEndedByCRLFIsColoredAndPassesItsStateOn() throws {
+        let opens = String(repeating: "x", count: SyntaxColoring.longestColoredLine - 7) + "/* open"
+        #expect(opens.utf16.count == SyntaxColoring.longestColoredLine)
+        let (view, coloring) = try laidOut("let a = 1\r\n" + opens + "\r\nlet after = 2")
+        let text = { view.string as NSString }
+        #expect(coloring.lineRange(1, length: text().length).length == SyntaxColoring.longestColoredLine + 1)
+        #expect(try hasColor(view, in: text().range(of: "/* open")))
+        #expect(coloring.states[2] != .normal, "the comment it opens goes on")
+        // Typed in, the line keeps its length: its state is worked out again as the whole text's would be.
+        edit(view, NSRange(location: text().range(of: "/* open").location - 1, length: 1), "y")
+        #expect(coloring.states[2] != .normal)
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring, atLine: 2))
+    }
+
+    // A line typed past the longest colored loses its colors, and gets them back once shortened again; the lines after
+    // it keep theirs as they read.
+    @Test func aLineGrowingPastTheLongestColoredAndBackLosesAndRegainsItsColors() throws {
+        let line = "let value = \"text\" // note"
+        let (view, coloring) = try laidOut(line + "\nlet after = 2")
+        let firstLine = { coloring.lineRange(0, length: (view.string as NSString).length) }
+        #expect(try hasColor(view, in: firstLine()))
+        let added = String(repeating: "x", count: SyntaxColoring.longestColoredLine)
+        edit(view, NSRange(location: (line as NSString).length, length: 0), added)
+        #expect(try !hasColor(view, in: firstLine()))
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+        edit(view, NSRange(location: (line as NSString).length, length: (added as NSString).length), "")
+        #expect(try hasColor(view, in: firstLine()))
+        #expect(try colorsAreThoseOfTheTextAnew(view, coloring))
+    }
+
+    // Typing in a minified file of megabytes on one line costs the coloring next to nothing a key: the line isn't lexed
+    // or colored at each key, nor the paragraph AppKit tells of copied out to look for line breaks, which took two
+    // seconds a key. Measured against the same typing with no coloring, as AppKit's own laying out of such a line is
+    // most of what a key costs.
+    @Test func typingInAMinifiedLineOfMegabytesCostsTheColoringLittle() async throws {
+        let text = String(repeating: "var a=1;/* x */", count: 150_000)
+        func typed(_ view: NSTextView) -> Double {
+            view.setSelectedRange(NSRange(location: 1_000_000, length: 0))
+            return CPUTime.measureThread {
+                for _ in 0..<20 { view.insertText("q", replacementRange: view.selectedRange()) }
+            }.seconds
+        }
+        let (plain, _) = try laidOut(text)
+        plain.textStorage?.delegate = nil
+        let withoutColors = typed(plain)
+        let (view, coloring) = try laidOut(text)
+        // As in the viewer: a text this large has its states worked out off the main thread before keys come.
+        #expect(await waitUntil(timeout: .seconds(60)) { !coloring.states.isEmpty })
+        #expect(coloring.lineStarts.count == 1)
+        let withColors = typed(view)
+        #expect(
+            withColors < withoutColors * 1.5 + 0.2,
+            "20 keys: \(withColors) s colored, \(withoutColors) s without")
+    }
+
     /// 60 lines of code, a comment of four lines, 16 of code, a line that ends a comment, and 60 of code.
     private let commentedCode: String = {
         let code = { (name: String, count: Int) in (0..<count).map { "let \(name)\($0) = \"text\"" } }

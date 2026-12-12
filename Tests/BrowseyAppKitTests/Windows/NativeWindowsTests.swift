@@ -5,6 +5,7 @@ import BrowseyOperations
 import BrowseyTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import BrowseyAppKit
 
@@ -407,6 +408,28 @@ extension ExplorerWindowlessTests {
             }
             held.signal()
             #expect(kept == [true, false, true])
+        }
+
+        // Waiting tabs on more folders of a stalled share than the blocking work runs at once: the check answers in its
+        // wait all the same, keeping them, holds no more threads than that work may, and the looks still in line when
+        // it answers are never begun.
+        @Test func manyWaitingTabsOnAStalledShareHoldNoMoreThreadsThanBlockingWorkMay() async {
+            let limit = BlockingWork.limit(for: .userInitiated)
+            let begun = OSAllocatedUnfairLock(initialState: 0)
+            let held = DispatchSemaphore(value: 0)
+            let paths = (0..<(limit + 40)).map { "/Volumes/Stalled/folder \($0)" }
+            let started = ContinuousClock.now
+            let kept = ScreenGeometry.keepsWaitingTabs(paths, wait: 0.3) { _ in
+                begun.withLock { $0 += 1 }
+                return held.wait(timeout: .now() + 10) == .success
+            }
+            #expect(ContinuousClock.now - started < .seconds(2))
+            #expect(kept == Array(repeating: true, count: paths.count))
+            #expect(begun.withLock { $0 } <= limit)
+            // Let go, the stalled looks end; those that were waiting their turn when the check answered stay unbegun.
+            for _ in 0..<paths.count { held.signal() }
+            try? await Task.sleep(for: .milliseconds(300))
+            #expect(begun.withLock { $0 } <= limit)
         }
 
         // A restored tab waiting behind the front one, whose first pane's folder is gone and whose second pane showed a

@@ -314,7 +314,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   <img src="screenshots/markdown-pane.png" alt="A project folder on the left with README.md selected, and the right pane rendering the Markdown with headings, bullet points, a table, and numbered steps" width="900">
 </p>
 
-- **Syntax-highlighted code and in-place editing**: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks.
+- **Syntax-highlighted code and in-place editing**: highlights nearly 80 languages and formats, including embedded scripts/styles inside HTML, Vue, Svelte, and Markdown code blocks. A line longer than 20,000 characters, as in a minified file, is shown without colors and gets no automatic indent after a bracket, so typing in it stays quick.
   Switch between Read and Edit with the bar's button, Return or `Esc`; the next file opens in the same mode. `⌘S` saves in the background, so a slow or stalled network share never freezes the app (the bar says *Saving…* while it takes long). Read mode scrolls smoothly with the arrow keys, `⌘↑` and `⌘↓` go to the top and the end, and Browsey asks before discarding unsaved edits.
   Editing keeps your place: Return keeps the line's indent and continues a list (`-`, `*`, `+`, `•`, numbers counting up and `- [ ]` checkboxes, in Markdown, plain text, logs, reStructuredText, AsciiDoc, Org and Typst, and `>` quotes in Markdown, plain text and logs).
   Return on an empty item ends the list, or takes a nested one a level out.

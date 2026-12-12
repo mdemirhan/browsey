@@ -27,10 +27,10 @@ import os
 
         var reader: PicturePreviewRenderer.Reader {
             PicturePreviewRenderer.Reader(
-                embedded: { url, side, turn in PicturePreviewRenderer.embedded(url, side: side, turn: turn) },
-                decoded: { url, side, turn in
+                embedded: { opened, side, turn in PicturePreviewRenderer.embedded(opened, side: side, turn: turn) },
+                decoded: { opened, side, turn in
                     self.lock.withLock { self.made += 1 }
-                    return PicturePreviewRenderer.decoded(url, side: side, turn: turn)
+                    return PicturePreviewRenderer.decoded(opened, side: side, turn: turn)
                 })
         }
     }

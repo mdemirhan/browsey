@@ -105,7 +105,10 @@ public enum TextEditing {
             return plain("\n" + item.next)
         }
 
-        if rules.indentsAfterOpeners, let opener = lastOpener(before, rules: rules, lineState: lineState) {
+        // A line too long to lex (`SyntaxLexer.longestLine`) opens nothing: Return keeps its indent. The caret's line
+        // is measured, the one a selection starts on, however many lines the selection takes.
+        let lexable = lexedLength(of: text, lineStart: lineStart) <= SyntaxLexer.longestLine
+        if rules.indentsAfterOpeners, lexable, let opener = lastOpener(before, rules: rules, lineState: lineState) {
             let deeper = indent + rules.unit
             let trimmed = after.drop { $0 == " " || $0 == "\t" }
             if let first = trimmed.first, first == closer(of: opener) {
@@ -280,13 +283,16 @@ public enum TextEditing {
         while above > 0 {
             let line = text.lineRange(for: NSRange(location: above - 1, length: 0))
             let content = rest(of: text, from: line.location)
-            if text.substring(with: content).contains(where: { $0 != " " && $0 != "\t" }) {
+            if text.rangeOfCharacter(from: Self.notBlank, options: [], range: content).location != NSNotFound {
                 previous = content
                 break
             }
             above = line.location
         }
-        guard let previous else { return nil }
+        // One too long to lex (`SyntaxLexer.longestLine`) isn't read for the block it opens: the bracket is typed as is.
+        guard let previous, lexedLength(of: text, lineStart: previous.location) <= SyntaxLexer.longestLine else {
+            return nil
+        }
         let previousText = text.substring(with: previous)
         let previousIndent = String(previousText.prefix { $0 == " " || $0 == "\t" })
         let opens = lastOpener(previousText, rules: rules, lineState: lineState(previous.location)) != nil
@@ -300,6 +306,18 @@ public enum TextEditing {
     }
 
     // MARK: Lines
+
+    /// Anything but a space or a tab.
+    private static let notBlank = CharacterSet(charactersIn: " \t").inverted
+
+    /// How much of the line from `lineStart` the lexer reads: its line break left out, and a CR ending it (a last line
+    /// ending in one, or a line of a file broken by CRs alone), as the coloring counts a line for
+    /// `SyntaxLexer.longestLine`.
+    static func lexedLength(of text: NSString, lineStart: Int) -> Int {
+        let line = rest(of: text, from: lineStart)
+        guard line.length > 0, text.character(at: NSMaxRange(line) - 1) == 0x0D else { return line.length }
+        return line.length - 1
+    }
 
     /// From `location` to the end of its line, the line break left out.
     static func rest(of text: NSString, from location: Int) -> NSRange {
@@ -344,7 +362,10 @@ public enum TextEditing {
     static func listsApply(_ text: NSString, lineStart: Int, rules: TextEditRules, lineState: LexState) -> Bool {
         guard rules.continuesLists else { return false }
         guard inBlock(lineState) else { return true }
-        let units = Array(text.substring(with: rest(of: text, from: lineStart)).utf16)
+        // A line too long to lex (`SyntaxLexer.longestLine`) ends in the block it started in, as its colors have it.
+        let line = rest(of: text, from: lineStart)
+        guard lexedLength(of: text, lineStart: lineStart) <= SyntaxLexer.longestLine else { return false }
+        let units = Array(text.substring(with: line).utf16)
         let lexer = SyntaxLexer(language: rules.language)
         return !inBlock(units.withUnsafeBufferPointer { lexer.endState($0, from: lineState) })
     }

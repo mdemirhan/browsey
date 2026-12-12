@@ -49,6 +49,10 @@ enum ScreenGeometry {
     /// They are looked at side by side off the main thread, so a tab on a disk that stopped answering (a network
     /// share gone quiet) holds up the window at most `wait`, not until the disk gives up; such a tab is kept, and
     /// goes to the nearest folder that is there when it is shown.
+    ///
+    /// The looks go through the app's lane of blocking work, so a launch of many windows on such a share holds no
+    /// more threads than any other reads would (`BlockingWork`); those that haven't begun when the wait is over are
+    /// never begun.
     static func keepsWaitingTabs(
         _ paths: [String], wait: Double = 0.5,
         isFolder: @escaping @Sendable (String) -> Bool = { ScreenGeometry.isFolder($0) }
@@ -56,13 +60,17 @@ enum ScreenGeometry {
         guard !paths.isEmpty else { return [] }
         let answers = OSAllocatedUnfairLock<[Bool?]>(initialState: Array(repeating: nil, count: paths.count))
         let looked = DispatchGroup()
-        for (index, path) in paths.enumerated() {
-            DispatchQueue.global(qos: .userInitiated).async(group: looked) {
-                let folder = isFolder(path)
-                answers.withLock { $0[index] = folder }
+        let looks = paths.enumerated().map { index, path in
+            looked.enter()
+            return Task.detached(priority: .userInitiated) {
+                if let folder = await BlockingWork.runUnlessCancelled(qos: .userInitiated, { isFolder(path) }) {
+                    answers.withLock { $0[index] = folder }
+                }
+                looked.leave()
             }
         }
         _ = looked.wait(timeout: .now() + wait)
+        for look in looks { look.cancel() }
         return answers.withLock { $0.map { $0 ?? true } }
     }
 }
@@ -212,6 +220,21 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
             store: store,
             createWindow: { [unowned self] record, launch in makeGroup(record, launch: launch) },
             workArea: { ScreenGeometry.workArea(for: $0) })
+        // The waiting tabs of every window a launch brings back are looked at together, side by side off the main
+        // thread, before any window opens: a share that stopped answering holds the launch `keepsWaitingTabs`'s wait
+        // once, not once for each window.
+        host.openingStartupWindows = { [unowned self] records, startupFolderPath, open in
+            let paths = records.enumerated().flatMap { index, record in
+                StartupTabs.askedPaths(
+                    waitingStartups(
+                        record,
+                        launch: ExplorerLaunchContext(startupFolderPath: index == 0 ? startupFolderPath : nil)
+                    ).waiting)
+            }
+            startupAnswers = waitingAnswersByFolder(paths)
+            defer { startupAnswers = nil }
+            open()
+        }
         host.windowsChanged = { [unowned self] in onWindowsChanged() }
         controller = ExplorerWindowController(host: host, quit: quit)
         watchVisibility.onPauseStateChanged = { [weak self] groupID, _ in
@@ -467,22 +490,53 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
 
     // MARK: Opening
 
-    private func makeGroup(_ record: StoredExplorerWindow, launch: ExplorerLaunchContext) -> ExplorerTabGroup {
+    /// Whether each of `paths` may stay as a waiting tab (`ScreenGeometry.keepsWaitingTabs`); a test gives its own.
+    var keepsWaitingTabs: ([String]) -> [Bool] = { ScreenGeometry.keepsWaitingTabs($0) }
+    /// While a launch opens its windows, what was found of their waiting tabs' folders, all looked at once
+    /// (`Host.openingStartupWindows`), by their bytes.
+    private var startupAnswers: [DiskPath: Bool]?
+
+    /// `keepsWaitingTabs` for `paths`, as found for the launch where it was looked at, the rest looked at now.
+    private func waitingAnswers(_ paths: [String]) -> [Bool] {
+        let known = startupAnswers ?? [:]
+        let missing = paths.filter { known[DiskPath($0)] == nil }
+        let found = missing.isEmpty ? [:] : waitingAnswersByFolder(missing)
+        return paths.map { known[DiskPath($0)] ?? found[DiskPath($0)] ?? true }
+    }
+
+    /// `keepsWaitingTabs` asked once for each folder of `paths`, by its bytes: tabs waiting on one folder, in one
+    /// window or several, are one look, and have one answer.
+    private func waitingAnswersByFolder(_ paths: [String]) -> [DiskPath: Bool] {
+        var seen = Set<DiskPath>()
+        let folders = paths.filter { seen.insert(DiskPath($0)).inserted }
+        return Dictionary(uniqueKeysWithValues: zip(folders.map(DiskPath.init), keepsWaitingTabs(folders)))
+    }
+
+    /// The tabs `record` opens with, as `launch` resolves them, the one in front among them, and those that wait.
+    private func waitingStartups(_ record: StoredExplorerWindow, launch: ExplorerLaunchContext) -> (
+        startups: [StartupTab], active: Int, waiting: [StartupTab], waitingIndexes: [Int]
+    ) {
         let preferences = store.windowPreferences(record.id)
         let resolved = StartupTabs.resolve(
             preferences, homePath: home, startupFolderPath: launch.startupFolderPath, restoreTabs: launch.restoreTabs)
-        // A waiting tab whose folder is gone is dropped, unless its second pane's folder is there: then it waits with
-        // that pane alone. The one in front reads its own, and opens Home if it can't.
         let startups = resolved.tabs.map { StartupTabs.withoutRemovedFavorite($0, preferences) }
         let waiting = startups.indices.filter { $0 != resolved.activeIndex }
-        let kept = StartupTabs.waitingTabs(waiting.map { startups[$0] }, homePath: home) {
-            ScreenGeometry.keepsWaitingTabs($0)
-        }
+        return (startups, resolved.activeIndex, waiting.map { startups[$0] }, waiting)
+    }
+
+    private func makeGroup(_ record: StoredExplorerWindow, launch: ExplorerLaunchContext) -> ExplorerTabGroup {
+        let preferences = store.windowPreferences(record.id)
+        // A waiting tab whose folder is gone is dropped, unless its second pane's folder is there: then it waits with
+        // that pane alone. The one in front reads its own, and opens Home if it can't.
+        let opening = waitingStartups(record, launch: launch)
+        let startups = opening.startups
+        let waiting = opening.waitingIndexes
+        let kept = StartupTabs.waitingTabs(opening.waiting, homePath: home) { waitingAnswers($0) }
         let waits = Dictionary(uniqueKeysWithValues: zip(waiting, kept))
         var tabs: [StartupTab] = []
         var active = 0
         for (index, startup) in startups.enumerated() {
-            if index == resolved.activeIndex {
+            if index == opening.active {
                 active = tabs.count
                 tabs.append(startup)
             } else if let waitingTab = waits[index] ?? nil {

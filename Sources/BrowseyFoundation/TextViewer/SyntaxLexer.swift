@@ -113,6 +113,13 @@ public struct LexState: Hashable, Sendable {
 public struct SyntaxLexer: Sendable {
     public let language: TextLanguage
 
+    /// The longest line lexed, in UTF-16 units, its line break left out: a longer one is shown without colors, the
+    /// lexer's state going through it as it came in, and the editing rules read nothing of it (no indent after an
+    /// opener it ends with), as VS Code does past 20,000 characters. A minified file's one line (a `.min.js`, a JSON of
+    /// megabytes) was otherwise lexed whole at every look and every key, which held the main thread near to a hang.
+    /// No line written by hand is that long.
+    public static let longestLine = 20_000
+
     public init(language: TextLanguage) {
         self.language = language
     }
