@@ -1,6 +1,6 @@
 ---
-description: The owner is away: decide what is the owner's to decide, within the framework, and report each decision at the end
-argument-hint: "[anything to say before leaving]"
+description: Work on without me until my next message; decide what's mine within the framework, report each decision
+argument-hint: "[note]"
 ---
 
 The owner is away until their next message. Follow "While the owner is away" in `docs/process/changes.md` from now on, for the work under way and what follows from it.
