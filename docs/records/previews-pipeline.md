@@ -10,10 +10,8 @@ The pictures' shapes, exposures, pages and dates are read from their files' head
 The files in view are read at the pictures' priority, so their reads don't wait behind the pictures' on a slow disk.
 A file that holds the reading past 0.3 s (a share that stopped answering) lets another reader go on with the list, up to four, and what was read before it is told at once;
 so the files behind a late file aren't late.
-A camera's RAWs are read one at a time, the other files beside them by a second reader.
-Reading a RAW's facts goes through macOS's RAW decoder, in which the app crashed with several reads at once (the RAW lock of "The views that read no facts" in views.md), while a JPEG, a HEIC or a PDF doesn't.
-A RAW held past 0.3 s lets the next RAW go, as any file held does.
-Each kind is read in the list's order, the files in view first.
+Two readers read the list, a camera's RAWs as any other file, in the list's order, the files in view first.
+Until 2026-12-12 RAWs were read one at a time, after a crash in macOS's RAW decoder that no test reproduced since ([the investigation](raw-reads-at-once/README.md)).
 
 ## The facts kept on disk
 

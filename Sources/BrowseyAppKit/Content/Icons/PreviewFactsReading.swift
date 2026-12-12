@@ -121,13 +121,12 @@ final class PreviewFactsCache {
 
 /// Reads the facts of a pane's pictures, off the main thread and outside Swift's shared pool (`BlockingWork`), as a
 /// disk may stop answering. A list is looked up first in the facts kept on disk (`PreviewFactsDiskStore`), then read
-/// in its order by two readers: a camera's RAWs one at a time, as macOS's RAW decoder crashed with several at once,
-/// and the other files beside them (the owner, 2026-12-07). Another goes on with the list, up to four, when a file
-/// holds every reader past `stuckAfter`, a RAW's included, and what was read before it is told at once. The files to
-/// read first (those in view, as the pane
-/// scrolls) go before the rest, at the pictures' priority, and are told a frame's worth at a time; the rest at a low
-/// priority, told every tenth of a second. A new list takes the place of what was left of the last, so what is read is
-/// always the folder on screen's; `pause` holds the list where it is while the pane is out of sight, and `stop` ends it.
+/// in its order by two readers (`readersAtOnce`), a camera's RAWs as any other file. Another goes on with the list, up
+/// to four, when a file holds every reader past `stuckAfter`, and what was read before it is told at once. The files to
+/// read first (those in view, as the pane scrolls) go before the rest, at the pictures' priority, and are told a
+/// frame's worth at a time; the rest at a low priority, told every tenth of a second. A new list takes the place of
+/// what was left of the last, so what is read is always the folder on screen's; `pause` holds the list where it is
+/// while the pane is out of sight, and `stop` ends it.
 @MainActor
 final class PreviewFactsReading {
     struct Wanted: Sendable {
@@ -140,9 +139,6 @@ final class PreviewFactsReading {
         /// The file as the folder read gave it: one asked for again with another stamp (changed in place, or still
         /// being copied in when it was first read) is read again.
         var version: Version { Version(key: key, stamp: stamp) }
-
-        /// Whether it is a camera's RAW, which is read one at a time.
-        var isRaw: Bool { PicturePreviewRenderer.isRaw(extension: String(NodePath.extname(path).dropFirst())) }
     }
 
     struct Version: Hashable, Sendable {
@@ -158,19 +154,23 @@ final class PreviewFactsReading {
         var found: PreviewFacts.Found
     }
 
-    /// What is left to read, shared with the threads that read it. The files wait in two lanes: a camera's RAWs, read
-    /// one at a time (macOS's RAW decoder crashed with several reads at once, `OwnXMPReads`), and every other file,
-    /// which a second reader reads beside them, as it doesn't go through that decoder.
+    /// What is left to read, shared with the threads that read it: the list, and the files to read first.
     private final class Queue: Sendable {
         struct Lane {
-            /// The files, each with its place in the order they were asked for, across both lanes.
-            var items: [(wanted: Wanted, order: Int)] = []
+            var items: [Wanted] = []
             var next = 0
 
             /// The next file not read or being read, those before it passed; nil when there is none.
-            mutating func peek(_ taken: Set<Version>) -> (wanted: Wanted, order: Int)? {
-                while next < items.count, taken.contains(items[next].wanted.version) { next += 1 }
+            mutating func peek(_ taken: Set<Version>) -> Wanted? {
+                while next < items.count, taken.contains(items[next].version) { next += 1 }
                 return next < items.count ? items[next] : nil
+            }
+
+            /// The next file not read or being read, taken from it.
+            mutating func take(_ taken: Set<Version>) -> Wanted? {
+                guard let one = peek(taken) else { return nil }
+                next += 1
+                return one
             }
 
             /// Whether files wait in it, read or not: a look that costs nothing.
@@ -180,54 +180,11 @@ final class PreviewFactsReading {
             var left: Lane { Lane(items: Array(items[next...]), next: 0) }
         }
 
-        struct Lanes {
-            var raws = Lane()
-            var others = Lane()
-
-            var hasMore: Bool { raws.hasMore || others.hasMore }
-
-            /// What is left of both, from their next files.
-            var left: Lanes { Lanes(raws: raws.left, others: others.left) }
-
-            /// Puts `wanted` at the end, each in its lane, numbered from `order` on.
-            mutating func append(_ wanted: [Wanted], order: inout Int) {
-                for item in wanted {
-                    if item.isRaw {
-                        raws.items.append((item, order))
-                    } else {
-                        others.items.append((item, order))
-                    }
-                    order += 1
-                }
-            }
-
-            /// The next file a reader may read now: the one asked for first of the next RAW, while one may be read, and
-            /// the next other file. Taken from its lane.
-            mutating func take(_ taken: Set<Version>, rawIsFree: Bool) -> (wanted: Wanted, isRaw: Bool)? {
-                let raw = rawIsFree ? raws.peek(taken) : nil
-                let other = others.peek(taken)
-                if let raw, other.map({ raw.order < $0.order }) ?? true {
-                    raws.next += 1
-                    return (raw.wanted, true)
-                }
-                guard let other else { return nil }
-                others.next += 1
-                return (other.wanted, false)
-            }
-
-            /// Whether a file is left that a reader may read now.
-            mutating func hasOne(_ taken: Set<Version>, rawIsFree: Bool) -> Bool {
-                others.peek(taken) != nil || (rawIsFree && raws.peek(taken) != nil)
-            }
-        }
-
         struct State {
             /// Which list is being read: a hop of an earlier one stops at its next file, and what it read is dropped.
             var generation = 0
-            var list = Lanes()
-            var first = Lanes()
-            /// The place the next file asked for takes in the order.
-            var order = 0
+            var list = Lane()
+            var first = Lane()
             /// Those read or being read, of this list, each as it was asked for.
             var taken = Set<Version>()
             var paused = false
@@ -237,19 +194,16 @@ final class PreviewFactsReading {
             var lookingUp = false
             /// The readers reading a file now: which, and since when.
             var busy: [Int: (since: ContinuousClock.Instant, key: DiskPath)] = [:]
-            /// The reader reading a RAW now, and since when: the next RAW waits for it, unless it has held it past
-            /// `stuckAfter` (its disk stopped answering), when the next goes on as any file does past a stuck one. Kept
-            /// across lists, as the read of a list replaced still runs to its end.
-            var readingRaw: (reader: Int, since: ContinuousClock.Instant)?
             /// What was read and not yet told, of this list.
             var read: [(Wanted, PreviewFacts.Found)] = []
 
             /// Whether files are to be looked up on disk, or are being: none is read until they are.
             var looksUp: Bool { lookingUp || !toLookUp.isEmpty }
 
-            /// Whether a RAW may be read now.
-            func rawIsFree(_ stuckAfter: Duration, now: ContinuousClock.Instant) -> Bool {
-                readingRaw.map { now - $0.since > stuckAfter } ?? true
+            /// Whether a file is left to read, of those to read first or the list.
+            mutating func hasOne() -> Bool {
+                let taken = self.taken
+                return first.peek(taken) != nil || list.peek(taken) != nil
             }
         }
 
@@ -257,53 +211,43 @@ final class PreviewFactsReading {
 
         var generation: Int { state.withLock { $0.generation } }
 
-        /// The next file of `generation` for `reader` to read, and whether it is one to read first; nil once there is
-        /// none it may read now (a RAW waits while another is read), or the list was replaced, paused or stopped.
-        func take(_ generation: Int, reader: Int, stuckAfter: Duration) -> (wanted: Wanted, first: Bool)? {
+        /// The next file of `generation` to read, and whether it is one to read first; nil once there is none, or the
+        /// list was replaced, paused or stopped.
+        func take(_ generation: Int) -> (wanted: Wanted, first: Bool)? {
             state.withLock { state in
                 // Files added to be looked up on disk are, before any is read: the reader goes back to look them up.
                 guard state.generation == generation, !state.paused, !state.looksUp else { return nil }
-                let now = ContinuousClock.now
-                let rawIsFree = state.rawIsFree(stuckAfter, now: now)
                 let taken = state.taken
-                let next: (wanted: Wanted, isRaw: Bool)
+                let next: Wanted
                 let first: Bool
-                if let one = state.first.take(taken, rawIsFree: rawIsFree) {
+                if let one = state.first.take(taken) {
                     (next, first) = (one, true)
-                } else if let one = state.list.take(taken, rawIsFree: rawIsFree) {
+                } else if let one = state.list.take(taken) {
                     (next, first) = (one, false)
                 } else {
                     return nil
                 }
-                state.taken.insert(next.wanted.version)
-                if next.isRaw { state.readingRaw = (reader, now) }
-                return (next.wanted, first)
+                state.taken.insert(next.version)
+                return (next, first)
             }
         }
 
         /// Whether a reader has work of `generation` now: files to look up on disk that no reader is looking up, or a
-        /// file to read, one left that isn't a RAW or a RAW while none is read.
-        func hasWork(_ generation: Int, stuckAfter: Duration) -> Bool {
+        /// file to read.
+        func hasWork(_ generation: Int) -> Bool {
             state.withLock { state in
                 guard state.generation == generation, !state.paused, !state.lookingUp else { return false }
-                if !state.toLookUp.isEmpty { return true }
-                let rawIsFree = state.rawIsFree(stuckAfter, now: .now)
-                let taken = state.taken
-                return state.first.hasOne(taken, rawIsFree: rawIsFree) || state.list.hasOne(taken, rawIsFree: rawIsFree)
+                return !state.toLookUp.isEmpty || state.hasOne()
             }
         }
 
-        /// How many readers `generation` reads with now: two while files that aren't RAWs are left, one for RAWs while
-        /// one may be read (none while another reader's is, an earlier list's too), and one while files are looked up
-        /// on disk.
-        func readersWanted(_ generation: Int, stuckAfter: Duration) -> Int {
+        /// How many readers `generation` reads with now: `readers` while files are left, and one while files are
+        /// looked up on disk.
+        func readersWanted(_ generation: Int, readers: Int) -> Int {
             state.withLock { state in
                 guard state.generation == generation, !state.paused else { return 0 }
                 if state.looksUp { return 1 }
-                let taken = state.taken
-                if state.first.others.peek(taken) != nil || state.list.others.peek(taken) != nil { return 2 }
-                guard state.rawIsFree(stuckAfter, now: .now) else { return 0 }
-                return state.first.raws.peek(taken) != nil || state.list.raws.peek(taken) != nil ? 1 : 0
+                return state.hasOne() ? readers : 0
             }
         }
 
@@ -311,7 +255,7 @@ final class PreviewFactsReading {
         func firstAreTaken() -> Bool {
             state.withLock { state in
                 let taken = state.taken
-                return state.first.raws.peek(taken) == nil && state.first.others.peek(taken) == nil
+                return state.first.peek(taken) == nil
             }
         }
 
@@ -343,12 +287,9 @@ final class PreviewFactsReading {
             }
         }
 
-        /// `reader` reads a file from now; nil once it is done with it, which lets the next RAW go if it read one.
+        /// `reader` reads a file from now; nil once it is done with it.
         func setBusy(_ reader: Int, _ file: (since: ContinuousClock.Instant, key: DiskPath)?) {
-            state.withLock { state in
-                state.busy[reader] = file
-                if file == nil, state.readingRaw?.reader == reader { state.readingRaw = nil }
-            }
+            state.withLock { $0.busy[reader] = file }
         }
 
         /// The files being read for longer than `limit`.
@@ -393,10 +334,7 @@ final class PreviewFactsReading {
         func hasMore(_ generation: Int) -> Bool {
             state.withLock { state in
                 guard state.generation == generation, !state.paused else { return false }
-                if state.looksUp { return true }
-                let taken = state.taken
-                return state.first.raws.peek(taken) != nil || state.first.others.peek(taken) != nil
-                    || state.list.raws.peek(taken) != nil || state.list.others.peek(taken) != nil
+                return state.looksUp || state.hasOne()
             }
         }
     }
@@ -408,8 +346,8 @@ final class PreviewFactsReading {
     /// Told what was found of the files read, in a batch.
     var onRead: ([Read]) -> Void = { _ in }
     private let queue = Queue()
-    /// The readers, by number: two while files that aren't RAWs are left, one for RAWs alone, and another for each
-    /// that a file holds past `stuckAfter`.
+    /// The readers, by number: `readersAtOnce` while files are left, and another for each that a file holds past
+    /// `stuckAfter`.
     private var tasks: [Int: Task<Void, Never>] = [:]
     private var nextReader = 0
     /// How long a batch of what was read waits to be told, at most.
@@ -422,6 +360,9 @@ final class PreviewFactsReading {
     /// files behind one stuck are read in time. And how many read at most.
     var stuckAfter: Duration = .milliseconds(300)
     static let mostReaders = 4
+    /// How many read the list at once while no file holds them: two read a folder of RAWs about 1.7 times as fast as
+    /// one. A test reads with one to see the order files are read in.
+    var readersAtOnce = 2
 
     init(
         cache: PreviewFactsCache = .shared,
@@ -452,10 +393,8 @@ final class PreviewFactsReading {
     /// The reading as it is now, for a test that waited too long.
     var state: String {
         let left = queue.state.withLock { state in
-            "generation \(state.generation), \(state.list.raws.next) of \(state.list.raws.items.count) RAWs and "
-                + "\(state.list.others.next) of \(state.list.others.items.count) others taken, "
-                + "\(state.first.raws.next + state.first.others.next) of "
-                + "\(state.first.raws.items.count + state.first.others.items.count) first, paused \(state.paused)"
+            "generation \(state.generation), \(state.list.next) of \(state.list.items.count) taken, "
+                + "\(state.first.next) of \(state.first.items.count) first, paused \(state.paused)"
         }
         return "\(stage) after \(batchesTold) batches; \(left); \(tasks.count) readers"
     }
@@ -467,10 +406,8 @@ final class PreviewFactsReading {
         let lookUp = disk != nil
         queue.state.withLock { state in
             state.generation += 1
-            state.order = 0
-            state.list = Queue.Lanes()
-            state.list.append(wanted, order: &state.order)
-            state.first = Queue.Lanes()
+            state.list = Queue.Lane(items: wanted)
+            state.first = Queue.Lane()
             state.taken = []
             state.toLookUp = lookUp ? wanted : []
             state.lookingUp = false
@@ -484,8 +421,7 @@ final class PreviewFactsReading {
     /// the pane scrolls. Those already read as they are are passed over, and those of the list stay in it.
     func readFirst(_ wanted: [Wanted]) {
         queue.state.withLock { state in
-            state.first = Queue.Lanes()
-            state.first.append(wanted, order: &state.order)
+            state.first = Queue.Lane(items: wanted)
         }
         start()
     }
@@ -501,9 +437,9 @@ final class PreviewFactsReading {
             // Files the Rating filter asks for are those whose facts aren't known: read before for this list, the facts
             // kept of them were let go of since (macOS short of memory), and they are read again.
             if lookingUp { state.taken.subtract(wanted.map(\.version)) }
-            state.list.append(wanted, order: &state.order)
+            state.list.items.append(contentsOf: wanted)
             state.first = state.first.left
-            state.first.append(wanted, order: &state.order)
+            state.first.items.append(contentsOf: wanted)
         }
         start()
     }
@@ -523,8 +459,8 @@ final class PreviewFactsReading {
         tasks = [:]
         queue.state.withLock { state in
             state.generation += 1
-            state.list = Queue.Lanes()
-            state.first = Queue.Lanes()
+            state.list = Queue.Lane()
+            state.first = Queue.Lane()
             state.taken = []
             state.toLookUp = []
             state.lookingUp = false
@@ -534,8 +470,7 @@ final class PreviewFactsReading {
     }
 
     /// Reads, a batch a hop off the main thread, until the list is read, replaced, paused or stopped: the list looked
-    /// up on disk first, then by two readers while files that aren't RAWs are left (RAWs are read one at a time, the
-    /// others beside them), and another for each file that holds the readers past `stuckAfter`.
+    /// up on disk first, then by two readers, and another for each file that holds the readers past `stuckAfter`.
     private func start() {
         guard queue.hasMore(queue.generation) else { return }
         addReaders()
@@ -543,10 +478,10 @@ final class PreviewFactsReading {
     }
 
     /// As many readers as the files left want (`Queue.readersWanted`): one may have stopped when there was nothing it
-    /// could read, a RAW waiting for another's.
+    /// could read.
     private func addReaders() {
         let generation = queue.generation
-        while tasks.count < queue.readersWanted(generation, stuckAfter: stuckAfter) { addReader() }
+        while tasks.count < queue.readersWanted(generation, readers: readersAtOnce) { addReader() }
     }
 
     /// Whether the watch for stuck reads goes on: one at a time.
@@ -557,7 +492,6 @@ final class PreviewFactsReading {
         let generation = queue.generation
         let read = self.read
         let disk = self.disk
-        let stuckAfter = self.stuckAfter
         let number = nextReader
         nextReader += 1
         tasks[number] = Task { [weak self] in
@@ -570,12 +504,12 @@ final class PreviewFactsReading {
                     }
                     queue.lookedUp(generation)
                     guard let self else { return }
-                    // A list replaced: what waited for this reader's files, a RAW of the new list, may go now.
+                    // A list replaced: the new list's readers start.
                     guard queue.generation == generation else { return self.start() }
                     self.keep(found, record: false)
                     // The readers the files left want, now that they may be read.
                     self.addReaders()
-                    guard queue.hasWork(generation, stuckAfter: stuckAfter) else {
+                    guard queue.hasWork(generation) else {
                         self.tasks[number] = nil
                         return
                     }
@@ -585,15 +519,15 @@ final class PreviewFactsReading {
                 // waits behind the pictures'. The rest of the folder at a low one.
                 await BlockingWork.run(qos: queue.firstWait() ? .userInitiated : .utility) {
                     Self.readBatch(
-                        queue: queue, generation: generation, reader: number, stuckAfter: stuckAfter, read: read)
+                        queue: queue, generation: generation, reader: number, read: read)
                 }
                 guard let self else { return }
                 guard queue.generation == generation else { return self.start() }
                 self.stage = "keeping a batch"
                 self.batchesTold += 1
                 self.keep(queue.takeRead(), record: true)
-                // Nothing it can read now (RAWs left, one read by another reader): it stops, and the other reads on.
-                guard queue.hasWork(generation, stuckAfter: stuckAfter) else {
+                // Nothing left for it to read now: it stops, and the other reads on.
+                guard queue.hasWork(generation) else {
                     self.tasks[number] = nil
                     return
                 }
@@ -602,8 +536,7 @@ final class PreviewFactsReading {
     }
 
     /// While it reads, or files wait, looks every tenth of a second whether one file holds every reader: then another
-    /// goes on. Files that waited for a RAW being read (by a list's reader before, or one held past `stuckAfter`) get
-    /// the reader they want once it may read them.
+    /// goes on. The files left get the readers they want, one having stopped with nothing it could read.
     private func watchForStuckReads() {
         watching = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { [weak self] in
@@ -650,13 +583,12 @@ final class PreviewFactsReading {
     /// Reads files of the list until a tenth of a second has gone, the files to read first are read, or there are no
     /// more: on a thread of its own, which a disk that stops answering holds alone.
     private nonisolated static func readBatch(
-        queue: Queue, generation: Int, reader: Int, stuckAfter: Duration,
-        read: (String, [String]) -> PreviewFacts.Found
+        queue: Queue, generation: Int, reader: Int, read: (String, [String]) -> PreviewFacts.Found
     ) {
         let began = ContinuousClock.now
         // When the first file to read first was taken.
         var firstSince: ContinuousClock.Instant?
-        while let next = queue.take(generation, reader: reader, stuckAfter: stuckAfter) {
+        while let next = queue.take(generation) {
             if next.first, firstSince == nil { firstSince = .now }
             queue.setBusy(reader, (.now, next.wanted.key))
             let found = read(next.wanted.path, next.wanted.sidecars)

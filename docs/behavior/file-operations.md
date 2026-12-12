@@ -375,7 +375,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
     a picture that fails keeps none of the others from it;
     and Stop begins no more pictures and writes nothing more, those being encoded told as not reached.
   - **A camera's RAW is converted with no other RAW beside it**, pictures of other kinds going on beside it within the four (two).
-    macOS's RAW decoder crashed the app with several RAWs read at once (why facts are read one RAW at a time, in [views.md](views.md)), and a RAW's rendering takes near a gigabyte while it runs;
+    a RAW's rendering takes near a gigabyte while it runs (macOS's RAW decoder also crashed the app once with several RAWs read at once, not reproduced since: [the investigation](../records/raw-reads-at-once/README.md));
     the four at once were measured on JPEG and HEIC photos only.
     Pictures are begun in the selection's order, so a RAW waiting for the one before it holds back what comes after it too.
 

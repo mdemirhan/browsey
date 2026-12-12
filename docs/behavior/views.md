@@ -356,7 +356,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     where every reader is held (a share that stopped answering), the first row waiting on screen shows at once with the files not read yet as squares.
     **A pane gone past the rows waiting** (a jump deep into a folder never seen, Back to a place far down it) shows them laid out with the shapes known, and moves them as the rest come: waiting would leave its screen empty until every shape above it is read.
     Grid waits for nothing, as no shape moves its squares.
-    **A camera's RAWs are read one at a time, the other files beside them by a second reader**: reading a RAW's facts goes through macOS's RAW decoder, in which the app crashed with several reads at once (the RAW lock of "The views that read no facts"), while a JPEG, a HEIC or a PDF doesn't.
+    **Two readers read a folder's files, a camera's RAWs as any other file**: two read a folder of RAWs about 1.7 times as fast as one.
+    The app crashed once in macOS's RAW decoder with three reads at once, but many reads at once didn't crash it again in any test ([the investigation](../records/raw-reads-at-once/README.md)), and the pictures of the Previews view go through the same decoder four at a time.
     How the readers share the list is in [the previews' pipeline](../records/previews-pipeline.md).
     **The facts read are kept on disk between launches**: the shape, the exposure, the pages and the date taken of each file, beside the previews' cache, checked against each file's modification time and size, so a folder seen before is laid out once, at once, after a relaunch too.
     Nothing is kept for a folder on an encrypted volume other than the cache's own, as for the previews, asked each time.

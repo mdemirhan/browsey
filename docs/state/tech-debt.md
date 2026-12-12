@@ -100,8 +100,6 @@ Looked at again only when the reason stops holding.
   Keeping each sidecar's pictures on the clipboard would settle it there too, at the cost of a field on every item kept and saved.
 - **A picture in the previews' disk cache waits its turn among those made four at once, as one made anew does.**
   A lane of their own would show the kept half of a folder part kept in about 20 ms rather than 0.05 to 1 s (measured on 24 MP JPEGs, HEICs and PNGs), but the screen would be whole no sooner, and the lane would have to keep everything the queue does (stopping, reading ahead, aliases, a file changed since).
-- **One reader reads a camera's RAWs, one at a time.**
-  A second reader for RAWs read a folder of them about 1.7 times as fast (2.9–4.1 ms a RAW to 1.7–2.4 ms), but would read two RAWs at once, which crashed macOS's RAW decoder.
 - **The Viewer's first Space isn't made ahead.**
   Making it ahead was tried and taken out: less machinery for the first Space's 130 ms.
 - **The Viewer makes only the file shown whole, not the next one ahead.**

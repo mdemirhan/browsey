@@ -1,0 +1,165 @@
+# Gemini and Codex reviews, checked against the code (2026-12-12)
+
+Every claim in both reviews was checked against HEAD `7cd09d92` by reading the code only. Nothing was built or run.
+Six read-only agents checked them, one area each, and the deciding lines were checked again by hand.
+Levels follow [process/reviews.md](../process/reviews.md).
+
+**Tags**
+
+- **Sev**: how bad it is when it happens.
+  - **Crit**: a crash, or a file lost for good.
+  - **High**: someone else's data overwritten, or a privacy promise broken.
+  - **Med**: the wrong item acted on but recoverable, a visible hang or jank, or a misleading result.
+  - **Low**: minor speed, cosmetic, or a cost to the developers.
+- **Rarity**: Common / Occasional / Rare / Contrived.
+  Contrived means it needs a power cut at a given moment, a race measured in microseconds, or a hostile file.
+- **Effort**: S is under half a day, M is 1–2 days, L is several days.
+- **Risk**: how likely the fix is to break something else.
+
+## Summary of agreement
+
+- **There are no release blockers at the repository's own bar.**
+  The RAW-decoder exposure (A1) was the one possible exception; it could not be reproduced ([raw-reads-at-once/README.md](raw-reads-at-once/README.md)).
+- **Codex** found fewer issues but went deeper, and its central theme is right.
+  The weak point is how the app decides that an item on disk is still the item the user meant (Save, Undo, Replace, thumbnails).
+  But most of its identity races are real only on paper; see "Considered, not worth doing".
+  - It over-rates its three "release blockers".
+    The Undo case is recoverable.
+    The permanent Replace race is dropped.
+    The put-back save race is mostly caught by the file watcher.
+  - Its strongest point is one it only touched on: ordinary Save never checks what is on disk at the moment it writes.
+    On an SMB share, where the watcher doesn't see other machines' writes, that silently replaces a colleague's version.
+  - Its recovery disk-mismatch finding (R4) is overstated.
+    Every action it worries about is gated on a hidden name that ends in 8–12 random hex digits.
+- **Gemini** covers far more ground, and most of its facts are correct.
+  - Its severities are inflated: about a dozen "High" or "Critical" items are minor speed costs or recoverable.
+  - About ten claims are wrong or already decided (see the last section).
+  - It missed Codex's real data-safety finding (Save on a share).
+  - Its best catches are:
+    - RAW reads with no gate in Date Taken;
+    - the encrypted-disk leak;
+    - the package extracted as `App.app 2`;
+    - links of any scheme opened from previews;
+    - the filmstrip's two accent colors;
+    - the menu bar rebuilt on every Viewer toggle (true, despite the tech-debt line, which is about menu enablement).
+- **Neither review caught this:** `WriteServiceFileSystem.swift:214` falls back to flushing the parent folder on any failure to open the file, not only for links.
+  A copied file that can't be read (mode 000) is then reported as flushed, and the original on the other disk is deleted.
+  (A second, Undo's second look numbering a name taken mid-run without asking, is real but not worth doing: B5 below.)
+
+## Findings that stand, by phase
+
+### Phase 0: do first (all small; crash, privacy and other people's data)
+
+| # | Finding (source) | Verdict | Sev | Rarity | Effort | Risk | Breaks decisions.md |
+|---|---|---|---|---|---|---|---|
+| A1 | RAW metadata read 4-wide in `DatesTaken.swift:158,190`, with no RAW gate. `OwnXMPReads.swift:10` records a crash with three such reads at once. (G) | **Investigated; don't gate.** The crash is a rare race inside Apple's RawCamera, not reproduced in about 1.4 million reads, 600 cold launches or 43 runs of the build that crashed, and the Previews thumbnails already enter the same RawCamera step four at a time. See [raw-reads-at-once/README.md](raw-reads-at-once/README.md). | Crit | Rare, unreproduced | — | — | — |
+| A2 | Encrypted disk: (1) preview facts follow a symlink but check only the link's folder's volume (`PreviewFactsDiskStore.swift:300`); (2) an unknown encryption answer is taken as unencrypted (`PreviewDiskCache.swift:569`, `?? false`). (G) | Agree | High | Rare | S | Low | "Nothing read from an encrypted disk is kept on another disk" |
+| A3 | Text Save: (1) put-back calls `replaceItemAt` on whatever is now at the path (`ViewerFile.swift:186`); (2) ordinary Save carries no expected version, so on shares another machine's version is replaced unseen. (C, widened) | Agree | High | Occasional on shares, rare locally | S | Low: one `stat` before the write | — (an unknown version, not unsaved edits) |
+| A4 | Cross-disk move flush: `open` failing for any reason flushes the parent instead (`WriteServiceFileSystem.swift:214`), and the original is then deleted. Separately, the journal falls back to `fsync` after any `F_FULLFSYNC` failure (`FileWriteJournal.swift:261`). (C, widened) | Agree | Crit | Contrived (power cut) | S | Low | "A move to another disk deletes the original only once the copy is written out" |
+| A5 | Permission and tag Undo compare the current kind with itself (`UndoPlan.swift:601,635`), and the records keep no kind (`UndoLog.swift:105,153`). A folder that replaced a file can get the file's mode, e.g. 0644. (G + C) | Agree. Not a race but a slip: the check does nothing. The harm is small and can be undone, so fix it in passing. | Low–Med | Rare | S | Low: `itemKind` is optional, so old histories still decode | — |
+| A6 | Markdown opens any URL scheme on one click (`MarkdownLink.swift:25`); HTML blocks only four schemes (`ViewerWebPreview.swift:315`). (G) | Agree | Med (security) | Rare | S | Low | — |
+| A7 | A single package extracted beside a same-named one becomes `App.app 2`, which is a plain folder (`CreateFolderOperation.swift:75`). (G) | Agree | Med | Occasional | S | Low | — |
+
+### Phase 1: cheap correctness and hardening (a few days, a day of it tests)
+
+| # | Finding (source) | Verdict | Sev | Rarity | Effort | Risk |
+|---|---|---|---|---|---|---|
+| B3 | Recovery: if the source folder is gone, the staged only copy stays hidden. The user is told, but it isn't moved to a visible sibling (`CopyPasteRecovery.swift:395`). (G) | Partly | Med | Rare | S | Low |
+| B4 | The Trash wrapper drops errno (EROFS, ENOENT, EACCES), so an Undo on a read-only disk stays on top of the stack (`TrashItem.swift`, `UndoExecution.swift:362`). (G) | Agree, minor | Low | Rare | S | Low–Med: error wording |
+| B8 | A RAW render turn has no stall timeout, so one dead share stops sharp RAWs in every window (`PictureLoader.swift`). (G) | Agree. The turn is for memory (about 1 GB a render), so letting the next one go past a stuck one risks memory, not the crash. | Med | Rare | S–M | Low–Med |
+| B9 | Markdown pictures in iCloud only are downloaded (`MarkdownImages.swift:61`), unlike HTML. (G) | Agree | Low | Occasional | S | Low |
+| B10 | The filmstrip ring uses the system accent and the pill uses the Settings accent (`FilmstripView.swift:819` vs `:1005`). (G) | Agree | Low | Common with a custom accent | S | Low |
+| B11 | Path-bar press through VoiceOver needs `NSApp.currentEvent` (`PathBarView.swift:98`), and a stale ⌘ can open a tab. The sidebar chevron ignores Reduce Motion. (G) | Agree; cheap under the VoiceOver decision | Low | Rare | S | Low |
+| B12 | Native and archive hardening: `foldersize.c` buffer not zeroed and no `RETURNED_ATTRS`; no `ATTR_CMN_ERROR` in bulk reads; archive path budget ×3 for every byte; search of `/System` walks the Data volume; watch start `realpath` outside `BlockingWork`. (G) | Agree, minor | Low | Rare | S each | Low (`ATTR_CMN_ERROR` byte layout: Low–Med) |
+| B13 | PDF find observers are not removed when the viewer goes mid-search, so the search runs on (`ViewerPDFView.swift`). (G) | Agree | Low | Occasional | S | Low |
+| B14 | README "Anything you do, ⌘Z takes back" (`README.md:31`) and privacy.md (Undo is not in the journal; the preview and facts caches stay after eject) need correcting. (C) | Agree. "Universal search" is not in the README. | Low | Common | S | Low |
+
+### Phase 2: speed (measure with `scripts/stalls.sh` and `scripts/frame-times.sh` before and after)
+
+| # | Finding (source) | Verdict | Sev | Rarity | Effort | Risk |
+|---|---|---|---|---|---|---|
+| C1 | Minified single-line files are lexed and colored whole on the main thread, at open and on every key (`SyntaxColoring.swift:387`). (G) | Agree, the worst of the syntax-coloring items | Med (near-hang) | Occasional | M | Med |
+| C2 | Search sort uses ICU compare and category in every comparison, on main, at each 0.12 s poll (`SearchResults.swift:166`). (G) | Agree | Med | Occasional | M | Low–Med: `search-sort.json` must still match |
+| C3 | Filter typing in Previews takes about 150 ms per key at 3,000 items. (C) | Agree; already known (tech-debt "Lists", comment at `ContentPaneController.swift:2052`) | Med | Common in big folders | L | Med |
+| C4 | Grouped grid headers are laid out and redrawn on every scroll tick: `leadingInset` has no equality guard (`GroupHeaderView.swift:21`, `ItemGridPane.swift:171`). (G) | Agree | Low | Common | S | Low |
+| C5 | Clipboard popover measures every item, with no early exit at 420 pt (`ClipboardMenuView.swift:134`). (G) | Agree | Low–Med | Rare (thousands copied) | S | Low |
+| C6 | Whole menu bar rebuilt on every Viewer toggle, just for Rename's key (`MainMenu.swift:184`). (G) | Agree | Low | Common | S | Low |
+| C7 | Per-file copy ticker: queue, timer and sync barrier, about 5–20 µs each. Plus per-root `assertItemsCanLeave`, not cached. (G, C's 1,000-file numbers) | Agree; Gemini over-rates it | Low | Common | S | Low |
+| C8 | Watcher bursts: a string decoded and the timer reset per event; dedupe and deliver once per batch (`FSEventsFolderWatcher.swift:226`, `FolderWatches.swift:316`). (G) | Partly | Low | Occasional | S | Low |
+| C9 | Previews cold path: two image sources per picture, two thumbnail-size redraws, no pre-probed path. (G) | Partly; the redraws are thumbnail-size, not full | Low | Common | M | Low |
+| C10 | Waiting tabs wait 0.5 s on main per window when a share has stopped answering (`ExplorerWindows.swift:52`). (C) | Agree | Med | Rare | M | Med: tab order and the "folders gone" notice |
+| C11 | Third-party sidecar probes: 24–28 `lstat` calls per picture shown (`XMPLookup.swift:44`); use `SidecarIndex`. (G) | Agree | Low (visible on shares) | Occasional | S–M | Low |
+| C12 | Focus Peaking: about 100 MB transient memory and a scalar Sobel filter; vImage would fix it. (G) | Agree | Low | Occasional | S–M | Low |
+
+### Phase 3: questions for the owner (each with my recommendation)
+
+- **A "Clear cached previews" control.** It is a new setting, so it is the app's. Recommendation: yes, and say in privacy.md that previews stay after eject.
+- **Flush the app state before renaming it into place.** Contrived, but it costs next to nothing. Recommendation: do it.
+- **Preview facts keyed by `String` rather than `DiskPath` (Codex I4).** This also changes the cache's on-disk format, which the 3.x read rule applies to. Recommendation: do it with the next facts format change.
+- **External-disk Trash watching from the disk's root (G).** Recommendation: leave until measured, as not pausing is deliberate.
+- **Keep the folder view warm across Viewer trips (G).** Recommendation: leave; M effort, medium risk.
+- **Compact path bar give-way order and the Compare header (C).** Cosmetic; the order was chosen on 2026-11-30.
+
+### Phase 4: tests and tooling
+
+- **A regression test with each fix above**:
+  - Undo fuzz with tag and permission actions, and the invariant "unrelated ids keep their path and metadata";
+  - Save with a delayed write into the gap (the seam in `ViewerSaveWindowTests`);
+  - the A4 flush on an unreadable file;
+- **The fixed-sleep count is now about 147** against the 119 in tech-debt. Update the count. Convert `PictureLoaderTests.swift:711,723` to the existing `workCount` and `drainMainQueue` pattern.
+- **`accent.json`** (32,349 lines; Electron metadata; asserts 9–10 of 41 keys): strip the keys never read. Cutting cases needs the owner's yes.
+- **`MetricsTests`** mirrors the constants by reflection: replace it with invariants.
+- **`affected-tests.sh`**: count extended types in source files too, still under the 25% rule.
+- **A release record of which gated suites ran** (GUI, FAT/exFAT/HFS images, large files). (C)
+- **Controller decomposition**: opportunistic only, as Codex says, not a project of its own.
+
+## A1 investigated: do RAW reads at once crash?
+
+No: see [raw-reads-at-once/README.md](raw-reads-at-once/README.md). The crash was a rare race inside Apple's RawCamera, not reproduced in about 1.4 million reads, 600 cold launches or 43 runs of the build that crashed. Date Taken is left ungated, and the Previews facts reader reads RAWs with two readers since.
+
+## Considered, not worth doing
+
+The test: does a change that really happens lose something Undo or the Trash can't bring back?
+These findings are real in the code but pass only on paper.
+
+An item does change identity while looking the same, constantly, but nearly always it is still the same thing to the user:
+- apps save by writing a new file and renaming it over the old (TextEdit, Xcode, VS Code, Photoshop, every document app);
+- `git checkout` deletes and recreates files under the same names;
+- sync clients (iCloud, Dropbox, Drive) replace files on download;
+- builds recreate their folders (`rm -rf build && make`).
+
+A strict file-id check turns these into refusals far more often than it catches a real swap.
+File ids also aren't guaranteed to stay the same on SMB shares or FAT-formatted disks across a remount, which is where most of these races would need to happen.
+The one identity case kept is A3: another Mac editing the same file on a share, which the watcher can't see.
+
+| # | Finding (source) | What has to line up | What is lost if it does |
+|---|---|---|---|
+| B1 | Permanent Replace checks a count and the folder's identity, not a list of every item (`ReplacedItem.swift:93`). (C, G) | A folder Replace on a disk with no Trash (in practice a share); the delete-for-good question open; something writing inside that exact folder in those seconds; and the change one-in, one-out, since an item added or removed is caught by the count. | A file inside a folder the user chose to replace, most likely a newer save of a file being replaced anyway. Finder does no check at all here. |
+| B2 | Replace: a name taken after the old item was trashed goes back to the question instead of a visible numbered name (`StagedPlacement.swift:225`). (G) | Another program creating the same name in the moment between the Trash and the place. | Nothing: the user is asked again. |
+| B5 | Undo numbers a name taken mid-run without asking (`WriteCoordinatorUndo.swift:181`, `UndoExecution.swift:595`). (G, widened) | A name taken during a long Undo. | Nothing: the item comes back under a numbered name. |
+| B6 | A failed journal quarantine rename is ignored (`FileWriteJournal.swift:179`). (C) | A journal the app can't read, and then a rename in its own folder failing. | The unreadable copy may be written over by the next write, but the app couldn't read anything from it anyway. |
+| B7 | The thumbnail version is `mtime:size` with no inode (`FileThumbnailService.swift:302`). (C) | A different picture arriving under the same name with its date kept (`rsync -a`, `cp -p`, unzip) and the same size to the byte. | A stale thumbnail until the file changes again. |
+| U2 | Undo's relaxed identity for plain folders. (C) Codex reproduced a folder that replaced the original being moved. | Something replacing the moved folder at its new place before ⌘Z. | Nothing: the wrong folder is moved, and that move can be undone. An exact id would refuse Undo on shares and FAT disks whose ids change across a remount. |
+| U5 | Deep folder stamps for Undo. (G) | A change deep inside a folder between the action and ⌘Z. | Nothing: the Trash brings the folder back; a deep walk would be slow on shares. |
+| R4 | Recovery with a known disk mismatch. (C) | A leftover on another disk whose hidden name ends in the same 8–12 random hex digits. | Practically impossible: those names gate every action. |
+
+## Claims I disagree with, and why
+
+| Claim | Why not |
+|---|---|
+| G: Viewer discards Vision results each step | Faces are kept per file and handed between slots (`PictureSlot.swift:1311`), and scoring is capped app-wide. |
+| G: Convert Images pins 300–500 MB of outputs | Bounded to 4 waiting outputs, 2 for AVIF (`ConvertImagesOperation.swift:104`). |
+| G: folder sizes wake every window at 50 Hz | The drain runs on main every 20 ms, but windows are told at most every 0.5 s (`WindowFolderSizes.swift:44`). Low. |
+| G: hard links double-counted | Already documented (`behavior/file-operations.md:133`), under "Folder sizes are best effort". |
+| G: 128 KB ZIP buffer per file; ICU collators leaked; folder-size join parks a thread | Trivial, or not true: the only collator is a `static let`, and the join blocks nothing. |
+| G: List reload to the end on insert | `reloadData(forRowIndexes:)` touches only the rows AppKit holds. |
+| G: wide CSV measures every column | Measures the 4 longest of 200 sampled fields per column. |
+| G: Finder ZIP `__MACOSX` gives a false "left out" | Probably not: libarchive's Mac extensions fold those entries into their items first. Settle it with one `#expect(note == false)`. |
+| G: goldens over the 10-random-case cap | None found over 10. |
+| G: 40 filesystem test doubles | About 31 conformances, mostly small probes. The six full in-memory file systems are in tech-debt. |
+| G: iCloud download through alias resolution | Reads only the small alias file. |
+| G: path bar 250 ms, private view-class matching, Increase Contrast, `ResponseCache` coalescing, Trash watches not pausing | Already weighed and left (tech-debt, battery.md). |
+| G: "Critical" and "High" labels on U1, U2, R2, R3, R6, the quit trim | Recoverable, contrived or minor (see the tables). |
+| C: three release blockers | None meets the reviews.md bar. A3 is kept at its real level; the permanent Replace race (B1) is dropped. |
+| C: recovery mismatch (R4); journal state stale after a failed folder flush | The random hex names gate R4. A superset in the journal is harmless. |
+| C: VoiceOver audit "before broad distribution" | decisions.md: VoiceOver is not a target, and cheap fixes are taken. So B11 only. |
