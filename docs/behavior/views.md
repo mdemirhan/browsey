@@ -72,7 +72,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   Anything else has none: a folder, a document, a sidecar, a picture or movie without the date, or with one no clock shows (31 February).
   Only a file is read, and a link to one is read for what it leads to: a folder named like a picture, or a link to one, has none.
   Search results read their own, and each new walk of a search, another query's too, reads a movie's through a link again as the link first comes in it, for the column, the order and the groups, as a walk gives a link no time of its own.
-  A time zone change reads every date taken again in the new zone, a picture's in the column too, whose camera's clock is kept as a clock time.
+  A time zone change reads every date taken again in the new zone, a picture's in the column too, whose camera's clock is kept as a clock time;
+  a folder under a message that another couldn't be opened keeps the message, and is read in the new zone at its next read.
   A listing read in the zone that was the Mac's as the zone changed is read again once, when the pane has opened what it was sent to, and only if it still shows that folder and no message that a folder couldn't be opened (the folder behind one is read in the new zone at its next read);
   it is not read again for that folder and zone until a listing comes in the Mac's own zone or with no Date Taken.
   Grouped by Date Taken, a picture's group date in another zone is no change of the picture: its details are kept.

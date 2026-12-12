@@ -2607,7 +2607,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let zoneID = currentTimeZone().identifier
         let folderReads = searchDisplay == nil ? listingReads : keptFolder?.reads
         let readsTaken = sortBy == .dateTaken || groupBy == .dateTaken
-        if readsTaken || folderReads?.dateTakenTimeZoneID.map({ $0 != zoneID }) == true {
+        // Not under a message saying a folder couldn't be opened, which the read would take away: the folder behind it
+        // is read in this zone at its next read.
+        if readError == nil, readsTaken || folderReads?.dateTakenTimeZoneID.map({ $0 != zoneID }) == true {
             onNeedsReadingAgain?()
         }
         if searchDisplay != nil, searchValues.fields.contains(.dateTaken) {
@@ -3220,15 +3222,22 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let versionBefore = keysVersion
         // The results whole and their sidecars, paired by folder as a folder's listing is, with those of their
         // pictures the walk found; without the sidecars while the results' own choice folds them.
-        listedWhole = display.results.map(SearchResults.entry)
         // A result with no time of its own (a link) may lead elsewhere since another walk read it: its Date Taken, read
         // for the order and groups, is read again as it first comes in each walk, whichever of the walk's updates brings
-        // it, as the column's is. The walk's later updates keep what was read.
+        // it, as the column's is; the walk's later updates keep what was read. They are noted as the results are taken
+        // in, in the same pass, whether or not Date Taken is read yet, so a value read later in the walk stays.
         if newWalk { unstampedThisWalk.removeAll() }
-        let unstampedNew = Set(
-            listedWhole.lazy.filter { $0.modifiedMs == nil }.map { DiskPath($0.path) }
-        ).subtracting(unstampedThisWalk)
-        unstampedThisWalk.formUnion(unstampedNew)
+        var whole: [DirectoryEntry] = []
+        whole.reserveCapacity(display.results.count)
+        var unstampedNew = Set<DiskPath>()
+        for item in display.results {
+            whole.append(SearchResults.entry(item))
+            if item.modifiedMs == nil {
+                let key = DiskPath(item.path)
+                if unstampedThisWalk.insert(key).inserted { unstampedNew.insert(key) }
+            }
+        }
+        listedWhole = whole
         searchValues.forget(.dateTaken, paths: unstampedNew)
         if newList || runAgain { resultsPairing = ResultsPairing() }
         // Run again, the results are found as they are now: what was read of a sidecar with no time and size holds no
@@ -3283,6 +3292,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let kept = keptFolder
         restoredScroll = nil
         searchValues.reset()
+        unstampedThisWalk.removeAll()
         searchDisplay = nil
         search = nil
         keptFolder = nil

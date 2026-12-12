@@ -286,7 +286,8 @@ extension ExplorerWindowlessTests {
         }
 
         // A read asked for by a listing in another zone, while the pane is sent elsewhere, reads that folder only if the
-        // pane ends in it: not the folder it went on to, and not under the message of one it couldn't open.
+        // pane ends in it: not the folder it went on to, and not under the message of one it couldn't open, which a
+        // change of time zone leaves too.
         @Test func aZoneReadWaitingForNavigationReadsOnlyItsOwnFolder() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -309,8 +310,13 @@ extension ExplorerWindowlessTests {
             tab.content.onListingReadInAnotherZone = { folder in
                 if DiskPath(folder) == DiskPath(first.path) { real(folder) }
             }
-            func settle() async throws {
-                #expect(await waitUntil { !tab.isNavigating && pane.folderChangeGateIsIdle })
+            // In `folder`, nothing being opened or read: then long enough for a read asked for to have begun.
+            func settle(in folder: URL) async throws {
+                #expect(
+                    await waitUntil {
+                        DiskPath(pane.folderPath) == DiskPath(folder.path) && !tab.isNavigating
+                            && pane.folderChangeGateIsIdle
+                    })
                 try await Task.sleep(for: .milliseconds(300))
                 #expect(pane.folderChangeGateIsIdle)
             }
@@ -319,17 +325,22 @@ extension ExplorerWindowlessTests {
             var begun = pane.readsBegun
             pane.go(to: next.path, cause: .command)
             pane.readAgainInThisZone(first.path)
-            try await settle()
+            try await settle(in: next)
             #expect(DiskPath(pane.folderPath) == DiskPath(next.path))
             #expect(pane.readsBegun == begun + 1)
             // Back, then to a folder that can't be read: the message stays, and nothing is read for the zone.
             await tab.navigate(to: first.path)
-            try await settle()
+            try await settle(in: first)
             begun = pane.readsBegun
             pane.go(to: locked.path, cause: .command)
             pane.readAgainInThisZone(first.path)
             #expect(await waitUntil { tab.content.readError != nil })
-            try await settle()
+            try await settle(in: first)
+            #expect(tab.content.readError != nil)
+            #expect(pane.readsBegun == begun + 1)
+            // The time zone changing under that message leaves it, and reads nothing.
+            tab.content.timeZoneChanged()
+            try await settle(in: first)
             #expect(tab.content.readError != nil)
             #expect(pane.readsBegun == begun + 1)
         }
