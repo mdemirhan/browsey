@@ -417,10 +417,11 @@ public final class ThumbnailStore {
             standInAtLeast: standInAtLeast, completion: { picture, _ in completion(picture) })
     }
 
-    /// As `load`, telling with each answer whether it is the request's last (`final`): the preview checked against
-    /// the file for `listing` at the size asked, or none, or the end of a load another request ended. One given at once
-    /// otherwise is one to show meanwhile (the picture kept from before the file was checked, a smaller one), and
-    /// another answer follows; a load another listing began answers first with its picture, then the check for this one.
+    /// As `load`, telling with each answer whether it is final: the preview checked against the file at the size asked,
+    /// or the answer that it has none. One given at once otherwise is one to show meanwhile (the picture kept from
+    /// before the file was checked, a smaller one), and another answer follows; a load another listing began answers
+    /// first with its picture, then the check for this one. A load the file changed under as it was read (`markChanged`)
+    /// answers with what it read, not final, and the file is checked again as it is next asked for.
     @discardableResult
     public func load(
         path: String, kind: IconEntryKind, size: Int = ThumbnailStore.pixelSize,
@@ -552,9 +553,12 @@ public final class ThumbnailStore {
                 }
                 self.keep(thumbnail, for: key)
             }
+            // The last answer is one checked against the file: not one the file changed under as it was read, nor one a
+            // later read found another version of, which are checked again as they are next asked for.
+            let checked = thumbnail.checkedFor != nil
             for waiter in load.waiters where !waiter.cancelled {
                 // A request of a later listing is checked for it now: this answer is only its first.
-                waiter.completion(thumbnail.picture, waiter.recheck == nil)
+                waiter.completion(thumbnail.picture, checked && waiter.recheck == nil)
                 // One of a later listing: the file is checked for it now, which costs a look at the file unless it
                 // changed.
                 if let recheck = waiter.recheck, !waiter.cancelled {

@@ -227,6 +227,38 @@ import Testing
         #expect(!isRed(2), "kept as it was read")
     }
 
+    // The folder read again while a filter hides some of its files, the strip showing the same items: a file the
+    // filter hid, brought back after, is checked against the file, which may have changed meanwhile.
+    @Test func aFileHiddenWhileTheFolderWasReadAgainIsCheckedAsItComesBack() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        var items: [FilmstripItem] = []
+        for index in 0..<3 {
+            let url = folder.url.appending(path: "r\(index).jpg")
+            try TestPictures.writeJPEG(width: 96, height: 64, color: .blue, exif: nil, to: url)
+            items.append(FilmstripItem(path: url.path, icon: IconEntry(path: url.path), tagColors: []))
+        }
+        let strip = FilmstripView(frame: NSRect(x: 0, y: 0, width: 600, height: FilmstripView.thickness))
+        strip.layoutSubtreeIfNeeded()
+        strip.show(items, current: 0, reading: 1)
+        #expect(await waitUntil(timeout: .seconds(60)) { strip.previewPaths.count == 3 })
+        let shown = [items[0], items[1]]
+        strip.show(shown, current: 0, reading: 1)
+        try await Task.sleep(for: .milliseconds(50))
+        try TestPictures.writeJPEG(
+            width: 128, height: 64, color: .red, exif: nil, to: URL(fileURLWithPath: items[2].path))
+        // Read again, the same two shown; then the filter cleared.
+        strip.show(shown, current: 0, reading: 2)
+        strip.show(items, current: 0, reading: 2)
+        func isRed(_ index: Int) -> Bool {
+            guard let image = strip.drawnPicture(at: index).cgImage(forProposedRect: nil, context: nil, hints: nil),
+                let color = TestPictures.middleColor(of: image)
+            else { return false }
+            return color.red > color.blue && color.red > color.green
+        }
+        #expect(await waitUntil(timeout: .seconds(60)) { isRed(2) })
+    }
+
     // Hidden, the strip asks for no preview; shown again, it asks for those of its places.
     @Test func aHiddenStripAsksForNothing() async throws {
         let folder = try TemporaryDirectory()

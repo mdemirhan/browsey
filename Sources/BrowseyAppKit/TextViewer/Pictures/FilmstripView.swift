@@ -302,8 +302,10 @@ final class FilmstripView: NSView {
             let filteredOnly = reading != nil && reading == shownReading
             strip.show(items, sameFolder: sameFolder || filteredOnly, filteredOnly: filteredOnly)
             listsShown += 1
-        } else if items != strip.items {
-            strip.retag(all: items)
+        } else {
+            if items != strip.items { strip.retag(all: items) }
+            // The same items of another reading of the folder: the files hidden from them may have changed since.
+            if reading != shownReading { strip.readingChanged() }
         }
         let moved = current != strip.current
         strip.current = current
@@ -599,6 +601,11 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
     /// The files shown since the folder was last read, whose previews kept are of the files as they are now.
     private var shownThisReading = Set<String>()
 
+    /// The folder was read again and the strip shows the same items: they are what this reading has shown.
+    func readingChanged() {
+        shownThisReading = Set(items.lazy.map(\.path))
+    }
+
     /// Shows `next`: of the folder shown already (`sameFolder`), keeping the previews of the items still listed;
     /// otherwise as a new list, each preview asked for anew and checked against its file. `filteredOnly`: the same
     /// reading of the folder filtered another way, whose items are the files they were.
@@ -767,17 +774,20 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
             || standIns.contains(items[index].path)) && loads[items[index].path] == nil
         {
             let item = items[index]
+            let answered = AnsweredAtOnce()
             loads[item.path] = store.load(
                 path: item.path, kind: item.kind, size: size, shownIn: space, listing: listing
             ) {
                 [weak self] picture, final in
+                if final { answered.value = true }
                 guard let self, self.items.indices.contains(index), self.items[index].path == item.path else { return }
                 self.take(picture, final: final, for: item.path, at: index)
             }
             // The Preview views' own preview of it, kept already, is drawn until the strip's comes, rather than its
             // kind's icon: coming from Preview Grid or Rows, the strip's first frame has the pictures. Only while the
-            // strip's own is being made: a file the store makes none of keeps its icon.
-            if previews[item.path] == nil, store.wasAsked(path: item.path),
+            // strip's own is being made: a file the store makes none of keeps its icon, and so does one it said at
+            // once it has none of.
+            if previews[item.path] == nil, !answered.value, store.wasAsked(path: item.path),
                 let kept = PreviewThumbnails.store.loadedPicture(forPath: item.path)
             {
                 previews[item.path] = kept.image
@@ -1216,3 +1226,9 @@ private final class FilmstripStrip: NSView, NSViewToolTipOwner {
         }
     }
 #endif
+
+/// Whether the store gave its last answer while it was asked.
+@MainActor
+private final class AnsweredAtOnce {
+    var value = false
+}

@@ -208,6 +208,55 @@ private func request(
         #expect(provider.calls.last == .init(path: "/a.png", space: p3, knownVersion: nil))
     }
 
+    // Each answer says whether it is final: a preview kept and checked for the listing is, at once; one asked for the
+    // first time answers nothing at once, not final, then its picture, final; one kept from another listing answers
+    // it at once, not final, then the check for this one; a load the file changed under as it was read answers with
+    // what it read, not final, and the next request checks it again.
+    @Test func eachAnswerSaysWhetherItIsFinal() async throws {
+        let provider = ScriptedProvider()
+        let queue = ThumbnailLoadQueue()
+        let store = ThumbnailStore(provider: provider, queue: queue, pressure: MemoryPressure())
+        var answers: [(Bool, Bool)] = []
+        let first = Listing()
+        func ask(_ listing: Listing) {
+            store.load(path: "/a.mov", kind: .file, size: 256, listing: listing) { picture, final in
+                answers.append((picture != nil, final))
+            }
+        }
+        ask(first)
+        #expect(answers.count == 1 && answers[0] == (false, false))
+        await pollUntil { provider.calls.count == 1 }
+        provider.release(ThumbnailResponse(version: "1", unchanged: false, picture: picture()))
+        await pollUntil { answers.count == 2 }
+        #expect(answers[1] == (true, true))
+        // Kept and checked for this listing: final at once, nothing asked.
+        ask(first)
+        #expect(answers.count == 3 && answers[2] == (true, true))
+        #expect(provider.calls.count == 1)
+        // Another listing: what was kept at once, then the check.
+        let second = Listing()
+        ask(second)
+        #expect(answers.count == 4 && answers[3] == (true, false))
+        await pollUntil { provider.calls.count == 2 }
+        provider.release(ThumbnailResponse(version: "1", unchanged: true, picture: nil))
+        await pollUntil { answers.count == 5 }
+        #expect(answers[4] == (true, true))
+        // Changed while it was read: what was read, not final.
+        let third = Listing()
+        ask(third)
+        await pollUntil { provider.calls.count == 3 }
+        store.markChanged([DiskPath("/a.mov")])
+        provider.release(ThumbnailResponse(version: "2", unchanged: false, picture: picture()))
+        await pollUntil { answers.count == 7 }
+        #expect(answers[6] == (true, false))
+        // Asked again for the same listing, it is checked again.
+        ask(third)
+        await pollUntil { provider.calls.count == 4 }
+        provider.release(ThumbnailResponse(version: "2", unchanged: true, picture: nil))
+        await pollUntil { answers.last.map { $0 == (true, true) } ?? false }
+        await idle(queue)
+    }
+
     // A store drops the least recently used previews once those it keeps would take more than its budget.
     @Test func aMemoryLimitDropsTheOldestPreviewsFirst() async {
         let provider = ScriptedProvider { _ in ThumbnailResponse(version: "1", unchanged: false, picture: picture()) }

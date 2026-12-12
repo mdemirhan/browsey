@@ -1430,12 +1430,12 @@ final class PreviewsViewController: IconViewController {
         if !unplacedShapes.isEmpty { placeShapesSoon() }
     }
 
-    /// The next pages' previews are checked again too.
     override func filesWillBeDrawnChanged(paths: Set<DiskPath>) {
         forgetLearnedShapes(of: paths)
         super.filesWillBeDrawnChanged(paths: paths)
     }
 
+    /// The next pages' previews are checked again too.
     override func filesChanged(paths: Set<DiskPath>?) {
         forgetLearnedShapes(of: paths)
         super.filesChanged(paths: paths)
@@ -1446,6 +1446,11 @@ final class PreviewsViewController: IconViewController {
     /// them until a new preview says otherwise, which is laid out with the rows after it (`freshKeys`), as a changed
     /// picture's shape is.
     private func forgetLearnedShapes(of paths: Set<DiskPath>?) {
+        // A file named as changed may have another header now: its shape is the header's again only once its facts are
+        // read again (`factsRead`), and its preview's meanwhile.
+        if let paths, !headerShaped.isEmpty {
+            for key in paths { if let index = index(of: key) { headerShaped.remove(index) } }
+        }
         guard !learnedShapes.isEmpty else { return }
         guard let paths else {
             freshKeys.formUnion(learnedShapes.keys)
