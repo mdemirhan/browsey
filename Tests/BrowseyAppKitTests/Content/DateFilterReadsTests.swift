@@ -242,7 +242,7 @@ extension ExplorerWindowlessTests {
 
         // A listing read for Date Taken in another zone than this Mac's is read again once, not over and over; one read
         // with no Date Taken ends that, so the next change of zone is read again too. Asked for while a folder opens
-        // through a link, the read is begun once the listing has said the folder is the one on screen.
+        // through a link, the read waits for the folder to be open rather than going.
         @Test func aListingReadInAnotherZoneIsReadAgainOnce() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -276,10 +276,10 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.listingReads.dateTakenTimeZoneID == nil && !tab.isNavigating })
             tab.perform(.sortByDateTaken)
             #expect(await waitUntil { asked == 2 })
-            // Through another folder to this one by a link: the read it asks for as it opens is begun, in place.
+            // Through another folder to this one by a link: the read it asks for as it opens is begun once it is open.
             await tab.navigate(to: other.path)
-            #expect(await waitUntil { asked == 3 && !tab.isNavigating })
-            try await Task.sleep(for: .milliseconds(100))
+            // Every read asked for so far done, none waiting to be tried again: what follows is the link's alone.
+            #expect(await waitUntil { asked == 3 && !tab.isNavigating && pane.folderChangeGateIsIdle })
             begun = pane.readsBegun
             await tab.navigate(to: link.path)
             #expect(await waitUntil { asked == 4 && pane.readsBegun >= begun + 2 && !tab.isNavigating })
@@ -444,7 +444,7 @@ extension ExplorerWindowlessTests {
         }
 
         // A movie's date through a link, which a search's walk gives no time of its own, is read again by each new walk
-        // of a search, another query's too; the same walk's results again keep it.
+        // of a search, another query's too, for the column and for the groups; the same walk's results again keep it.
         @Test func aNewSearchReadsAgainAMovieThroughALink() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
@@ -463,9 +463,13 @@ extension ExplorerWindowlessTests {
             func linkDate() -> Date? {
                 tab.content.listed.first { $0.name == "link.mov" }.flatMap { tab.content.dateTaken(of: $0) }
             }
+            // Grouped by Date Taken, which reads it for every result.
+            func groupValue() -> Int64? { tab.content.searchValues.value(.dateTaken, of: link.path)?.number }
+            tab.content.setSearchGroupBy(.dateTaken)
             tab.content.showSearch(results("search:clip", run: 1))
             let taken = Date(timeIntervalSince1970: 1_580_702_706)
-            #expect(await waitUntil { linkDate() == taken })
+            #expect(await waitUntil { linkDate() == taken && groupValue() != nil })
+            let groupedFirst = groupValue()
             let later = Date(timeIntervalSince1970: 1_612_325_106)
             let other = dir.appendingPathComponent("other.mov")
             try MovieFixtures.clip(madeAt: later).write(to: other)
@@ -474,9 +478,10 @@ extension ExplorerWindowlessTests {
             // The same walk's results again: the date read stays.
             tab.content.showSearch(results("search:clip", run: 1))
             try await Task.sleep(for: .milliseconds(200))
-            #expect(linkDate() == taken)
+            #expect(linkDate() == taken && groupValue() == groupedFirst)
             tab.content.showSearch(results("search:mov", run: 2))
             #expect(await waitUntil { linkDate() == later })
+            #expect(await waitUntil { groupValue().map { $0 != groupedFirst } == true })
         }
 
         // A sidecar edited while no watch looked is found by its time and size on the read that names nothing, and its

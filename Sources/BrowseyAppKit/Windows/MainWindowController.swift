@@ -1666,8 +1666,11 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         content.onNeedsTagNames = { [weak pane] in pane?.reload(changedPaths: []) }
         // The listing kept for a few seconds is of its time zone (`ListingKey.timeZoneID`): a read in the new one
-        // reads the disk.
-        content.onNeedsReadingAgain = { [weak pane] in pane?.reload(changedPaths: []) }
+        // reads the disk. One asked for as a folder opens waits for it to be open: until then, a read in place of a
+        // folder reached by another spelling of its path (through a link) counts for another folder, and goes.
+        content.onNeedsReadingAgain = { [weak pane] in
+            pane?.whenNavigationSettles { [weak pane] in pane?.reload(changedPaths: []) }
+        }
         // A viewer's bar says its file's tags as they are read.
         content.onTagsRead = { [weak self] in self?.viewersTagsRead() }
         content.onScrollIdle = { [weak self] in

@@ -3188,7 +3188,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Each walk finds the files as they are now, another query's as much as the same search run again: a movie
         // through a link, which a walk gives no time of its own, is read again. The same walk's results, as more come,
         // keep what was read.
-        if searchDisplay?.run != display.run { doubtMovieDates([], andUnstamped: true) }
+        let newWalk = searchDisplay?.run != display.run
+        if newWalk { doubtMovieDates([], andUnstamped: true) }
         if newList {
             if !filter.isEmpty {
                 listFilter.clear()
@@ -3209,6 +3210,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // The results whole and their sidecars, paired by folder as a folder's listing is, with those of their
         // pictures the walk found; without the sidecars while the results' own choice folds them.
         listedWhole = display.results.map(SearchResults.entry)
+        // A new walk's results with no time of their own (links) may lead elsewhere now: their Date Taken, read for
+        // the order and groups, is read again, as the column's is.
+        if newWalk, searchValues.fields.contains(.dateTaken) {
+            searchValues.forget(
+                .dateTaken, paths: Set(listedWhole.lazy.filter { $0.modifiedMs == nil }.map { DiskPath($0.path) }))
+        }
         if newList || runAgain { resultsPairing = ResultsPairing() }
         // Run again, the results are found as they are now: what was read of a sidecar with no time and size holds no
         // longer.

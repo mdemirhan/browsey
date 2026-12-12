@@ -70,6 +70,20 @@ final class SearchValues {
         stop(field)
     }
 
+    /// The values of `field` read for `paths` no longer hold (a result with no time of its own, which a new walk can't
+    /// tell changed): they go, the others stay. A read under way of any of them stops, as its answer may be from
+    /// before; what needs the field asks again, and only for what has no value.
+    func forget(_ field: ItemValueField, paths: Set<DiskPath>) {
+        guard known[field] != nil, !paths.isEmpty else { return }
+        if let out = inFlight[field], !out.isDisjoint(with: paths) {
+            reading[field]?.cancel()
+            reading[field] = nil
+            waiting[field] = nil
+            inFlight[field] = nil
+        }
+        for path in paths { known[field]?[path] = nil }
+    }
+
     /// Other results (a search of another folder, the results put away): everything goes.
     func reset() {
         for field in Array(known.keys) { stop(field) }

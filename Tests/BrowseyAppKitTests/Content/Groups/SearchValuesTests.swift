@@ -64,6 +64,42 @@ struct SearchValuesTests {
         #expect(reader.asked.count == 2)
     }
 
+    // Values that no longer hold for some results go, the others stay; a read under way of one of them stops, so its
+    // answer from before doesn't land, and the next need reads only what has no value.
+    @Test func valuesForgottenForSomeResultsAreReadAgainForThemAlone() async {
+        let reader = Reader()
+        let (values, _) = store(reader)
+        values.need([.dateTaken], paths: ["/a", "/bb"])
+        #expect(await waitUntil { values.value(.dateTaken, of: "/bb") != nil })
+        values.forget(.dateTaken, paths: [DiskPath("/a")])
+        #expect(values.value(.dateTaken, of: "/a") == nil && values.value(.dateTaken, of: "/bb") == .number(3))
+        values.need([.dateTaken], paths: ["/a", "/bb"])
+        #expect(await waitUntil { values.value(.dateTaken, of: "/a") != nil })
+        #expect(reader.asked.map(\.paths) == [["/a", "/bb"], ["/a"]])
+        // Another field, or a path not read, changes nothing.
+        values.forget(.size, paths: [DiskPath("/a")])
+        values.forget(.dateTaken, paths: [DiskPath("/zz")])
+        #expect(values.value(.dateTaken, of: "/a") == .number(2))
+    }
+
+    @Test func aReadUnderWayOfAResultForgottenStops() async {
+        var release: CheckedContinuation<Void, Never>?
+        var asked: [[String]] = []
+        let values = SearchValues(read: { paths, _ in
+            asked.append(paths)
+            if asked.count == 1 { await withCheckedContinuation { release = $0 } }
+            return paths.map { _ in .number(Int64(asked.count)) }
+        })
+        values.need([.dateTaken], paths: ["/a"])
+        #expect(await waitUntil { release != nil })
+        values.forget(.dateTaken, paths: [DiskPath("/a")])
+        release?.resume()
+        values.need([.dateTaken], paths: ["/a"])
+        #expect(await waitUntil { values.value(.dateTaken, of: "/a") != nil })
+        // The answer is the read begun after it was forgotten.
+        #expect(values.value(.dateTaken, of: "/a") == .number(2))
+    }
+
     // Many results are read a batch at a time, and the order and groups are made again once, when the read ends: a
     // read quicker than the interval moves no row before that.
     @Test func manyResultsAreReadInBatchesAndToldOnceAtTheEnd() async {
