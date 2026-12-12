@@ -1,5 +1,6 @@
 #!/bin/bash
 # Usage: scripts/gemini-review.sh --brief <file> --out <file> [--base <commit>] [--model <model>]
+#        scripts/gemini-review.sh --resume <conversation> --brief <file> --out <file>
 #
 # A review by Gemini, through the Antigravity CLI (`agy`), of this checkout's changes since <base> (where the branch
 # left main, by default), committed or not. The brief says what to review and how to report
@@ -8,9 +9,10 @@
 #
 # What it does as it goes is written beside the report, a line a step: <out>.progress (the time, then each file read,
 # search, folder listed or command run, each one refused or failed marked so with why, and how the run ended), which
-# `tail -f` or a watch shows; <out>.events.jsonl has every event agy sent. The conversation's id is in both, for
-# questions about the report afterwards:
-#   agy --conversation <id> --mode plan -p "Why is finding 3 a blocker?"
+# `tail -f` or a watch shows; <out>.events.jsonl has every event agy sent. The conversation's id is in both and in the
+# script's last line, for questions about the report afterwards: `--resume <conversation>` sends the brief as a
+# follow-up in that conversation (a question about the report, or other reviewers' findings to weigh), in a new copy
+# with the same tools and sandbox.
 #
 # Why it is run this way, so no one has to find out again:
 # - Gemini reviews a copy of the checkout, not the checkout: a clone of the repository at HEAD, its remote removed,
@@ -38,22 +40,27 @@
 #   written as this checkout's. Weighed again (2026-12-12) against `--output-format json`, one object at the end:
 #   kept, as the stream alone shows a run stalled within minutes, marks each tool refused or failed (how the reads of
 #   files that don't exist were found), and its `init` event gives the conversation's id for questions afterwards.
+# - A follow-up runs as the review did, through `--resume`, not `agy --conversation <id> --mode plan` by hand: in
+#   plan mode a headless run can't use a command, and one Gemini reached for was refused with no answer at all
+#   (2026-12-12). The copy it read before is gone, so the follow-up's prompt names the new one.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 brief=""
 out=""
 base=""
+resume=""
 model="gemini-4-neon-high"
 while [ $# -gt 0 ]; do
     case "$1" in
-    --brief | --out | --base | --model)
+    --brief | --out | --base | --model | --resume)
         [ $# -ge 2 ] || { echo "scripts/gemini-review.sh: $1 needs a value" >&2; exit 2; }
         case "$1" in
         --brief) brief="$2" ;;
         --out) out="$2" ;;
         --base) base="$2" ;;
         --model) model="$2" ;;
+        --resume) resume="$2" ;;
         esac
         shift
         ;;
@@ -119,6 +126,16 @@ after it never reaches the report. Name files by their path in the repository (\
 folder.
 
 $(cat "$brief")"
+resuming=()
+if [ -n "$resume" ]; then
+    resuming=(--conversation "$resume")
+    prompt="This follows the review you made earlier in this conversation. The copy of the checkout you read then is
+gone; the same commit is now at $copy, made the same way, so read files there (paths in the repository are as before).
+As before: review only, change no file, work yourself, don't build or run tests, and name files by their path in the
+repository. Changes under review are still those since $base.
+
+$(cat "$brief")"
+fi
 
 events="$out.events.jsonl"
 progress="$out.progress"
@@ -139,7 +156,7 @@ progress_lines='
     elif .event == "result" then "\($at) ended: \(.result.status)"
     else empty end) catch empty'
 {
-    (cd "$copy" && agy -p "$prompt" --model "$model" --mode auto --sandbox --settings "$settings" \
+    (cd "$copy" && agy ${resuming[@]+"${resuming[@]}"} -p "$prompt" --model "$model" --mode auto --sandbox --settings "$settings" \
         --print-timeout 0 --output-format stream-json 2>"$out.log") \
         | tee "$events" | { jq --unbuffered -R -r "$progress_lines" || cat >/dev/null; } >"$progress"
 } || true
