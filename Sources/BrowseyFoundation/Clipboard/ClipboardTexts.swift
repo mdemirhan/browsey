@@ -328,6 +328,10 @@ extension ClipboardTexts {
         if !report.insideListed.isEmpty {
             parts.append("\(named(report.insideListed.map(\.path))) left off, inside a folder on the clipboard")
         }
+        if !report.insideReplaced.isEmpty {
+            // Their folder came off the clipboard in this Add (Use These), so it isn't named.
+            parts.append("\(named(report.insideReplaced)) left off")
+        }
         if !report.alreadyThere.isEmpty {
             parts.append("\(named(report.alreadyThere)) already on it")
         }

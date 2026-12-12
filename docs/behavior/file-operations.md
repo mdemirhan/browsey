@@ -224,6 +224,8 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
     The items gathered are one job.
     A list of copied items only stays, to be pasted again, as after Finder's Copy.
   - **A folder and an item inside it are never both on the list**: adding the folder takes the item off, and adding an item inside a listed folder is refused, naming the folder.
+    When Use These in the same Add takes that folder off for another of its name, the item is still left off, and the toast says so without naming the folder ("“note.txt” left off"):
+    adding it would need its name weighed against the rest again.
   - **A list built with Add and replaced by ⌘C or ⌘X can be put back once**, from the toast and then the clipboard list's footer, until the next Copy or Cut or a quit.
     It is in neither the menus nor the palette, as no one looks for it once the moment has passed;
     a list never added to is replaced without it.

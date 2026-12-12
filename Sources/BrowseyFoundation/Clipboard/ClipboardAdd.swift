@@ -72,7 +72,11 @@ public struct ClipboardAddReport: Equatable, Sendable {
     public var alreadyThere: [String]
     /// Items that came off as they are inside a folder added.
     public var absorbed: [String]
+    /// Items inside a folder that is still on the clipboard: left off, as they go with it.
     public var insideListed: [(path: String, folder: String)]
+    /// Items inside a folder that was on the clipboard until this Add took it off for another of its name (Use
+    /// These): left off, as their names were never weighed against the rest.
+    public var insideReplaced: [String]
     /// Items added beside another of their name: pasted under a name of their own.
     public var keptBoth: [String]
     /// Items that came off for one added of their name (Use This One).
@@ -87,7 +91,7 @@ public struct ClipboardAddReport: Equatable, Sendable {
             && samePaths(lhs.alreadyThere, rhs.alreadyThere) && samePaths(lhs.absorbed, rhs.absorbed)
             && samePaths(lhs.insideListed.map(\.path), rhs.insideListed.map(\.path))
             && samePaths(lhs.insideListed.map(\.folder), rhs.insideListed.map(\.folder))
-            && samePaths(lhs.keptBoth, rhs.keptBoth)
+            && samePaths(lhs.insideReplaced, rhs.insideReplaced) && samePaths(lhs.keptBoth, rhs.keptBoth)
             && samePaths(lhs.replacedOnClipboard, rhs.replacedOnClipboard) && samePaths(lhs.leftOff, rhs.leftOff)
             && lhs.startedClipboard == rhs.startedClipboard
     }
@@ -160,7 +164,7 @@ extension ClipboardRules {
     ) -> (clipboard: CopyPasteClipboard, report: ClipboardAddReport) {
         var report = ClipboardAddReport(
             mode: plan.mode, added: [], switched: plan.switched, alreadyThere: plan.alreadyThere,
-            absorbed: [], insideListed: plan.insideListed, keptBoth: [], replacedOnClipboard: [],
+            absorbed: [], insideListed: plan.insideListed, insideReplaced: [], keptBoth: [], replacedOnClipboard: [],
             leftOff: [], startedClipboard: !clipboard.hasItems)
         // Items inside a folder the plan adds come off only once that folder is on: one left off (Don't Add) or
         // replaced by a later one of its name (Use This One) leaves them where they are. Until then their names were
@@ -232,6 +236,14 @@ extension ClipboardRules {
             picks = picks.indices.compactMap { kept[$0] ? picks[$0] : nil }
             let planned = Set(plan.added.map(ExactKey.init))
             report.replacedOnClipboard.removeAll { planned.contains(ExactKey($0)) }
+            // An item left off as it is inside a folder on the clipboard is told so only while that folder is on it.
+            // Adding it now would need its name weighed against everything again, so it stays off.
+            if !report.insideListed.isEmpty && !report.replacedOnClipboard.isEmpty {
+                let replaced = Set(report.replacedOnClipboard.map(ExactKey.init))
+                report.insideReplaced = report.insideListed.filter { replaced.contains(ExactKey($0.folder)) }
+                    .map(\.path)
+                report.insideListed.removeAll { replaced.contains(ExactKey($0.folder)) }
+            }
         }
         // What is inside a folder now on the clipboard comes off: it goes with the folder.
         let addedKeys = Set(report.added.map(ExactKey.init))

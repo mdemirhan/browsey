@@ -141,6 +141,50 @@ struct ClipboardShelfTests {
         #expect(inside.added == ["/r/d.txt"])
     }
 
+    /// An item inside a folder on the clipboard is told of as inside it only while the folder stays on. When Use These
+    /// takes that folder off for another of its name, the item is still left off, as its name was never weighed, and
+    /// the toast doesn't name the folder that is gone.
+    @Test func anItemInsideAFolderUseTheseTookOffIsLeftOffWithoutNamingTheFolder() {
+        let copied = ClipboardRules.set(.copy, ["/a/Photos", "/c/Docs"], capturedAt: Self.t1)
+        let plan = ClipboardRules.planAdd(copied, .copy, ["/a/Photos/note.txt", "/c/Docs/x.txt", "/b/Photos"])
+        #expect(plan.insideListed.map(\.path) == ["/a/Photos/note.txt", "/c/Docs/x.txt"])
+        #expect(plan.clashes == [ClipboardNameClash(path: "/b/Photos", otherPath: "/a/Photos")])
+
+        let (replaced, replacedReport) = ClipboardRules.applyAdd(
+            plan, to: copied, answer: .useThisOne, stamp: Self.t2)
+        #expect(replaced.sourcePaths == ["/c/Docs", "/b/Photos"])
+        #expect(replacedReport.replacedOnClipboard == ["/a/Photos"])
+        #expect(replacedReport.insideListed.map(\.path) == ["/c/Docs/x.txt"])
+        #expect(replacedReport.insideListed.map(\.folder) == ["/c/Docs"])
+        #expect(replacedReport.insideReplaced == ["/a/Photos/note.txt"])
+        #expect(
+            ClipboardTexts.addMessage(replacedReport, clipboard: replaced)
+                == "Added \u{201C}Photos\u{201D} to copy \u{B7} \u{201C}Photos\u{201D} came off the clipboard"
+                + " \u{B7} \u{201C}x.txt\u{201D} left off, inside a folder on the clipboard"
+                + " \u{B7} \u{201C}note.txt\u{201D} left off \u{B7} 2 items copied")
+
+        // Kept beside it, the folder stays on: the item is left off as inside it.
+        let (both, bothReport) = ClipboardRules.applyAdd(plan, to: copied, answer: .keepBoth, stamp: Self.t2)
+        #expect(both.sourcePaths == ["/a/Photos", "/c/Docs", "/b/Photos"])
+        #expect(bothReport.insideListed.map(\.path) == ["/a/Photos/note.txt", "/c/Docs/x.txt"])
+        #expect(bothReport.insideListed.map(\.folder) == ["/a/Photos", "/c/Docs"])
+        #expect(bothReport.insideReplaced.isEmpty)
+        #expect(
+            ClipboardTexts.addMessage(bothReport, clipboard: both)
+                == "Added \u{201C}Photos\u{201D} to copy, renamed on paste \u{B7} 2 items left off, inside a folder on"
+                + " the clipboard \u{B7} 3 items copied")
+
+        // Not added, the folder stays on, and the toast names it.
+        let alone = ClipboardRules.planAdd(copied, .copy, ["/a/Photos/note.txt", "/b/Photos"])
+        let (declined, declinedReport) = ClipboardRules.applyAdd(alone, to: copied, answer: .dontAdd, stamp: Self.t2)
+        #expect(declined == copied)
+        #expect(declinedReport.insideListed.map(\.folder) == ["/a/Photos"])
+        #expect(declinedReport.insideReplaced.isEmpty)
+        #expect(
+            ClipboardTexts.addMessage(declinedReport, clipboard: declined)
+                == "\u{201C}note.txt\u{201D} is inside \u{201C}Photos\u{201D}, which is on the clipboard")
+    }
+
     /// What Copy records of each item is kept for the icons of the list.
     @Test func anAddKeepsWhatIsKnownOfEachItem() {
         let plan = ClipboardRules.planAdd(mixed, .copy, ["/c/Folder"], entries: ["/c/Folder": file(.directory)])
