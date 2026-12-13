@@ -814,7 +814,8 @@ private final class LightsAsked: @unchecked Sendable {
 
         // Back on the display without it: kept as made.
         loader.load("/bright.heic", wants: on(hdr: false), ahead: false)
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await waitUntil { loader.workCount == 0 })
+        await drainMainQueue()
         #expect(asked.all == [false, true])
         #expect(loader.versions(of: "/bright.heic")?.madeHDR == true)
         loader.stopListening("/bright.heic", token)
@@ -826,7 +827,8 @@ private final class LightsAsked: @unchecked Sendable {
         #expect(await loaded(plainLoader, "/plain.jpg") { $0.renderTried } != nil)
         var plainHeard: [PictureVersions] = []
         let plainToken = plainLoader.load("/plain.jpg", wants: on(hdr: true), ahead: false) { plainHeard.append($0) }
-        try await Task.sleep(for: .milliseconds(100))
+        #expect(await waitUntil { plainLoader.workCount == 0 })
+        await drainMainQueue()
         #expect(plainAsked.all == [false])
         #expect(plainHeard.count == 1 && plainHeard.first?.standsIn == false)
         plainLoader.stopListening("/plain.jpg", plainToken)
