@@ -112,4 +112,16 @@ No blockers.
 
 ## Checked
 
-(As it is done.)
+- `scripts/ci.sh`, full, on the commit landed: 8,320 tests in passing runs, none failing, 54 skipped (GUI, large-file and release-only suites, as every run skips them); the build with no warnings, format, `url-paths`, `old-name`, `key-window`.
+  A first full run failed one test, `PictureToolsWindowTests.aSidecarChangedReachesAPictureViewedBeforeAndOneMadeAhead`: it called the viewer's `sidecarsChanged` before the folder was read again, an order the app never takes; it now tells the window the folder changed.
+- New tests, each failing without what it checks where that could be shown: the looks under each app's names, a disk that ignores case looked in once, the listing's sidecars standing for the looks (order, own folder, links, files gone, names), an exported picture looked for by name, a disk of this Mac's standing for the looks, a hidden sidecar left out noted by the listing, the unified Trash listing several folders, the pane's listed sidecars (and none once unwatched, until read again), the loader carrying them through each step and dropping them when two askers differ.
+- By hand (`build/checks/sidecar-lookup/`, a debug build, before and after the review's fixes): stars and label in Info and the Viewer from a sidecar named after the stem (A, ★★★★ Green) and after the whole name (D, ★); a sidecar written while the Viewer showed its picture (B, none, then ★★★); one hidden by its flag (C, ★★★★★).
+- QA (Claude Opus 5.5, in the built app, scripted runs only, `build/qa/`): eight scenarios, all passed, compared pixel for pixel with `main` before the change where they could be: every sidecar kind and name, a sidecar written, changed, rewritten at the same size and removed while shown or beside the picture shown, the Viewer opened 0–400 ms after an XMP was written (10 tries), hidden XMPs, search results, 1,200 JPEGs with XMPs beside half (grid scrolling 1.3 ms median a frame, 4.4 ms at worst), two panes and two windows, names with accents in both encodings and spaces. Only the Info panels of the four files no longer read (`.dop` by its stem, `.cos`, `.acr`, `.AAE` by the whole name) differed from `main`.
+- Speed: a look at a name that isn't there measured 2.3 µs on this Mac's disk; a picture's looks by name go from 28 to 8 (16 on a disk that tells case apart), and none in a folder of this Mac's own disks but one at each sidecar found. A folder read asks the mount table, `statfs` and `pathconf` once more (this Mac's disks only), off the main thread. Not measured with `scripts/stalls.sh`: nothing on the main thread changed but a dictionary lookup a picture.
+
+## Left, older than the change
+
+- A sidecar hidden by its flag written, changed or removed while its folder is shown reaches Info but not the Viewer's stars, and the Previews views show no stars from a hidden sidecar (QA, the same on `main`).
+- A sidecar changed while search results are shown reaches Info but not the Viewer's stars (QA, the same on `main`).
+- Saved edits don't check `photoshop:SidecarForExtension` (Astra).
+- A folder read again under search results doesn't tell the loader its pictures' sidecars changed (Neon).
