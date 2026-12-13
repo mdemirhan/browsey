@@ -1749,4 +1749,41 @@ private final class LightsAsked: @unchecked Sendable {
         #expect(await waitUntil { seen.withLock { $0["/shown.dng first"]?.count == 2 } })
         #expect(seen.withLock { $0["/shown.dng first"]?.last } == .some(["shown.dng.xmp"]))
     }
+
+    // A picture asked for again while its work waits, with other sidecars (another pane's listing, or none), has them
+    // looked for beside it: which listing is current can't be told.
+    @Test func aPictureAskedForWithOtherSidecarsHasThemLookedFor() async throws {
+        let held = Gate()
+        let seen = OSAllocatedUnfairLock(initialState: [String: [[String]?]]())
+        let work: PictureLoader.Work = { job in
+            seen.withLock { $0[job.path, default: []].append(job.sidecars?.map(\.name)) }
+            if job.path.hasPrefix("/held") { held.wait() }
+            var made = job.kept
+            let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: false)
+            made.header = header
+            made.headerTried = true
+            made.embeddedTried = true
+            made.renderTried = true
+            made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
+            return PictureMade(made)
+        }
+        let entry = try JSONDecoder().decode(
+            DirectoryEntry.self,
+            from: Data(
+                #"{"path":"/x.xmp","name":"x.xmp","fileExtension":"xmp","kind":"file","isHidden":false,"isSymlink":false}"#
+                    .utf8))
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let asked = wants(embedded: false, rendered: false)
+        // As many held as are made at once: the next waits.
+        for index in 0..<PictureLoader.concurrentWork { loader.load("/held\(index).jpg", wants: asked, ahead: true) }
+        #expect(await waitUntil { seen.withLock { $0.count } == PictureLoader.concurrentWork })
+        loader.load("/x.jpg", wants: asked, ahead: true, sidecars: [entry])
+        loader.load("/x.jpg", wants: asked, ahead: true, sidecars: nil)
+        loader.load("/y.jpg", wants: asked, ahead: true, sidecars: [entry])
+        loader.load("/y.jpg", wants: asked, ahead: true, sidecars: [entry])
+        for _ in 0..<PictureLoader.concurrentWork { held.open() }
+        #expect(await waitUntil { loader.workCount == 0 && seen.withLock { $0["/y.jpg"] != nil } })
+        #expect(seen.withLock { $0["/x.jpg"] } == [nil])
+        #expect(seen.withLock { $0["/y.jpg"] } == [["x.xmp"]])
+    }
 }

@@ -1079,7 +1079,7 @@ final class BrowserPane {
         // Which items are sidecars of which pictures, worked out with the listing and away from the main thread.
         if case .success(let snapshot) = read {
             let found = await ListingSidecars.make(
-                snapshot.entries, folder: snapshot.path, leftOutHiddenSidecar: snapshot.leftOutHiddenSidecar)
+                snapshot.entries, folder: snapshot.path, holdsEverySidecar: snapshot.holdsEverySidecar)
             readSidecars.append((snapshot.entries, found))
             if readSidecars.count > 4 { readSidecars.removeFirst() }
         }

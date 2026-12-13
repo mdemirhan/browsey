@@ -1728,6 +1728,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         readingCount &+= 1
         // A read under way began before the folder went unwatched: its answers may be from before.
         cancelFilterDateRead()
+        // The listing may not have the sidecars written meanwhile: a picture's are looked for beside it until the
+        // folder is read again (`listedSidecars`).
+        sidecars.answersLookups = false
         filterDatesCompletedKey = nil
         cachedDateTree = nil
         // Tags read of the rows may have changed with nothing the listing can tell (a tag renamed in another app keeps
@@ -1742,12 +1745,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         }
         // Under search results, the folder's own, kept for when they close.
         if searchDisplay != nil, var kept = keptFolder {
+            kept.sidecars.answersLookups = false
             let keptLinks = Array(kept.listedWhole.lazy.filter(\.isSymlink).map(\.path))
             if !keptLinks.isEmpty {
                 kept.details.markChanged(keptLinks)
-                keptFolder = kept
                 loaders.forgetCachedDetails(folderPath, keptLinks)
             }
+            keptFolder = kept
         }
         doubtMovieDates([], andUnstamped: true)
         guard let keptField = filterDatesKeptField else { return }

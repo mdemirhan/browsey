@@ -180,7 +180,7 @@ public struct XMPSummary: Equatable, Sendable {
         caption = pick(.caption) { $0.caption }
         creators = pick(.creator) { nonEmpty($0.creators) } ?? []
         copyright = pick(.copyright) { $0.copyright }
-        // The editing apps' files (a `.acr`, a `.dop`…) name the app where no XMP does. Beside an XMP that names
+        // The editing apps' files (a `.dop`, an `.on1`…) name the app where no XMP does. Beside an XMP that names
         // another, or beside each other, they are several apps' files, not a disagreement about who edited it.
         let edits = packets.filter(\.fields.hasDevelopSettings)
         if let first = edits.first {

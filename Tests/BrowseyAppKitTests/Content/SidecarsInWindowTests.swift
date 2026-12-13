@@ -383,6 +383,14 @@ extension ExplorerWindowlessTests {
             #expect(listed("IMG_0002.JPG") == ["IMG_0002.JPG.xmp"])
             #expect(listed("IMG_0004.JPG") == [])
             #expect(listed("IMG_0009.JPG") == nil)
+            // Not watched for a while (its tab at the back, its window hidden): looked for beside the pictures until the
+            // folder is read again.
+            tab.content.folderWasUnwatched()
+            #expect(listed("IMG_0003.ARW") == nil)
+            tab.services.directoryService.cache.clear()
+            window.harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: nil))
+            #expect(await waitUntil { listed("IMG_0003.ARW") == ["IMG_0003.xmp"] })
             await fold(window)
             #expect(listed("IMG_0001.JPG") == ["IMG_0001.xmp"])
             try await search("JPG", in: tab)

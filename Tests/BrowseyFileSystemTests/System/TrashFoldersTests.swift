@@ -55,6 +55,9 @@ struct TrashFoldersTests {
                 "/Users/me/.Trash/a.txt", "/Volumes/Photos/.Trashes/501/a.txt", "/Volumes/Photos/.Trashes/501/b.txt",
             ])
         #expect(snapshot.entries.map(\.name) == ["a.txt", "a.txt", "b.txt"])
+        // Its names are paired as one folder's though they are of several: not a listing that holds every sidecar of
+        // its pictures.
+        #expect(snapshot.listsSeveralFolders == true && !snapshot.holdsEverySidecar)
     }
 
     @Test func aSortOtherThanNameLinesUpWithTheItemsOfEveryDisk() async throws {
@@ -169,6 +172,7 @@ struct TrashFoldersTests {
         }
         let snapshot = try await service(fake).snapshot(path: "/Users/me")
         #expect(snapshot.entries.map(\.path) == ["/Users/me/a.txt"])
+        #expect(snapshot.listsSeveralFolders == false && snapshot.holdsEverySidecar)
     }
 }
 

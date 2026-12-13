@@ -75,6 +75,7 @@ public enum XMPLookup {
     ) -> [String] {
         let wholeKey = BrowseyFoundation.NameKeys.nameKey(name, caseSensitive: false)
         var ranked: [(rank: Int, path: String)] = []
+        var seen = Set<UInt64>()
         for entry in listed {
             let spelled = (entry.name as NSString).pathExtension
             let lowered = spelled.lowercased()
@@ -86,8 +87,9 @@ public enum XMPLookup {
             let base = (entry.name as NSString).deletingPathExtension
             let naming: SidecarNaming =
                 BrowseyFoundation.NameKeys.nameKey(base, caseSensitive: false) == wholeKey ? .wholeName : .stem
+            // One file by two names (a hard link) once, as a look by name finds it.
             guard let namingRank = OtherSidecars.namings(ofExtension: lowered).firstIndex(of: naming),
-                regularFile(entry.path) != nil
+                let inode = regularFile(entry.path), seen.insert(inode).inserted
             else { continue }
             ranked.append(((extensionRank * 2 + namingRank) * 2 + (spelled == lowered ? 0 : 1), entry.path))
         }

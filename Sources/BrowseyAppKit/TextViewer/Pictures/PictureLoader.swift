@@ -419,8 +419,8 @@ final class PictureLoader {
         var wants: PictureWants
         var ahead: Bool
         let generation: Int
-        /// The picture's sidecars as the one asking had them (`PictureJob.sidecars`).
-        let sidecars: [DirectoryEntry]?
+        /// The picture's sidecars as the one asking had them (`PictureJob.sidecars`); nil once two asking had other ones.
+        var sidecars: [DirectoryEntry]?
         /// It renders a RAW, and holds a RAW turn for that (`rawTurns`).
         var rendersRaw = false
         /// How many times memory had been very short as it began (`criticalCount`).
@@ -901,6 +901,9 @@ final class PictureLoader {
             // Asked for again, now for the file shown: it goes first, with what the file shown asks for.
             pending[index].wants = pending[index].wants.union(wants)
             if !ahead { pending[index].ahead = false }
+            // Asked with other sidecars (another pane's listing, read at another moment, or none): which is current
+            // can't be told, so they are looked for beside the picture.
+            if pending[index].sidecars != sidecars { pending[index].sidecars = nil }
         } else if running.contains(where: { $0.key == key && $0.step == step }) {
             // Running already, with what was asked as it began: what is asked now is kept for when it ends, which goes
             // on to it (a whole asked for while its picture at the screen's size is made).

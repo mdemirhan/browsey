@@ -21,10 +21,12 @@ struct ListingSidecars: Sendable {
     /// shows changes no stamp. The facts read leave a sidecar out that names another picture's extension.
     let byName: [DiskPath: [DirectoryEntry]]
     /// Whether `byName` says which sidecars each picture of the listing has, so a look for them takes them from it
-    /// rather than looking beside the picture (`XMPLookup`): made by `make` from a folder's listing whole, on a disk
-    /// whose listing can stand for the looks (`XMPLookup.listingAnswers`), with no sidecar left out as hidden. Not
-    /// `none` (no pairing made for the listing), nor search results' pairing, made from what the search found.
-    let answersLookups: Bool
+    /// rather than looking beside the picture (`XMPLookup`): made by `make` from one folder's listing whole
+    /// (`DirectorySnapshot.holdsEverySidecar`), on a disk whose listing can stand for the looks
+    /// (`XMPLookup.listingAnswers`), and while the folder is watched since (`ContentPaneController.folderWasUnwatched`
+    /// sets it false until the folder is read again). Not `none` (no pairing made for the listing), nor search results'
+    /// pairing, made from what the search found.
+    var answersLookups: Bool
 
     static let none = ListingSidecars(folded: [], byPicture: [:], picturesOf: [:], caseSensitive: false)
 
@@ -83,12 +85,12 @@ struct ListingSidecars: Sendable {
     /// The sidecars of the listing of `folder`, worked out away from the main thread: whether its disk tells case
     /// apart is asked of the system once (`pathconf`), and whether its listing can stand for the looks beside its
     /// pictures (`XMPLookup.listingAnswers`: the mount table, then the disk, a few calls whatever the folder holds),
-    /// which a sidecar left out as hidden (`leftOutHiddenSidecar`, nil where the read didn't say) keeps it from.
+    /// only where every sidecar of its pictures is among `entries` (`holdsEverySidecar`).
     static func make(
-        _ entries: [DirectoryEntry], folder: String, leftOutHiddenSidecar: Bool? = nil
+        _ entries: [DirectoryEntry], folder: String, holdsEverySidecar: Bool = false
     ) async -> ListingSidecars {
         await Task.detached(priority: .userInitiated) {
-            let answers = leftOutHiddenSidecar == false && XMPLookup.listingAnswers(forFolder: folder)
+            let answers = holdsEverySidecar && XMPLookup.listingAnswers(forFolder: folder)
             // Most folders have no file with a sidecar's extension: nothing more is asked of the disk for them.
             guard entries.contains(where: { SidecarIndex.extensions.contains($0.fileExtension) }) else {
                 return ListingSidecars(

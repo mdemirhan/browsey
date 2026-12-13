@@ -94,6 +94,22 @@ For a picture `IMG.ARW`, `XMPLookup` looked at each of 7 extensions (`xmp`, then
 | — | Saved edits don't check `SidecarForExtension` | Older than the change | Left; in the report | Real, rare |
 | — | iCloud download with an unchanged stamp; tied XMPs' order in Previews | Older than the change | Left; in the report | — |
 
+## Neon's review of the code (gemini-4-neon-high)
+
+No blockers.
+
+| # | Finding | Checked in the code | Done | Real, contrived or wrong |
+|---|---|---|---|---|
+| 1 | The unified Trash: the pairing of several Trash folders' names as one folder's can drop a picture's own sidecar named after its whole name | Read: `SidecarIndex` keeps the first picture of a whole name | A listing of several folders doesn't stand for the looks (`DirectorySnapshot.listsSeveralFolders`); test | Real, rare |
+| 2 | A tab come back to the front, or a window shown again, trusts a listing its folder wasn't watched for, until it is read again; the shared loader keeps what it made of it | Read: `cameBack` reads again after drawing, and a tab sent back drops that read | `folderWasUnwatched` sets `answersLookups` false until the folder is read again; test fails without it | Real, uncommon |
+| 3 | A picture's waiting work joined by an asker with other sidecars keeps the first's | Read | Sidecars that differ are looked for beside the picture; test fails without it | Real, rare |
+| 4 | Two panes on one folder: the Viewer of the pane that hasn't read the folder again yet is asked anew with its listing of before | Read | Left: its own read follows at once and makes it again | Real, harmless |
+| 5 | `scene.blend` beside `scene.blend.png` and `scene.blend.xmp`: the listing leaves the XMP unpaired | Read | Left: as the folding has it | Contrived |
+| — | A hard-linked sidecar under two names counted twice from the listing | Read | Taken once, as by name | Contrived, free |
+| — | A comment naming `.acr` as read | Read | Fixed | — |
+| — | `pathconf` asked twice for a folder with sidecars | Read | Left | Harmless |
+| — | A folder read again under search results doesn't tell the loader its pictures' sidecars changed | Older than the change | Left; in the report | Real, rare |
+
 ## Checked
 
 (As it is done.)

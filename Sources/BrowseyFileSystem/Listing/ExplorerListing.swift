@@ -485,7 +485,8 @@ enum ExplorerListing {
             path: directoryPath, parentPath: DiskPath(directoryPath) == DiskPath(parent) ? nil : parent,
             entries: sorted,
             modifiedTime: modifiedTime,
-            dateTakenTimeZoneID: takenTimeZoneID, groupRead: groupRead, leftOutHiddenSidecar: leftOutHiddenSidecar)
+            dateTakenTimeZoneID: takenTimeZoneID, groupRead: groupRead, leftOutHiddenSidecar: leftOutHiddenSidecar,
+            listsSeveralFolders: folders.count > 1)
     }
 
     /// The size a listing gives an item: a file's, a link to a folder's own (see readEntrySize); nil for a folder,
