@@ -212,6 +212,30 @@ extension ExplorerWindowlessTests {
             #expect(tab.openTab.secondPane?.viewSizes?.pictureTools == leftTools)
         }
 
+        // A second pane closed with ⌘\ keeps its own tools and RAW options for Tab View Options, which shows them
+        // where Two Panes would bring it back.
+        @Test func aClosedSecondPaneKeepsItsToolsForTabViews() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tabWithPictures(harness)
+            let right = tab.openSecondPane(at: real(harness))
+            await arrived(right)
+            let viewer = try await view("p.jpg", in: right, of: tab, harness)
+            #expect(viewer.runPictureCommand(.viewerHistogram))
+            #expect(viewer.runPictureCommand(.viewerFilmstrip))
+            #expect(await tab.closeViewer(in: right))
+            let raw = RawFilesOptions(show: .rawOnly, savedEdits: true)
+            right.changeOwnSettings { $0.rawFiles = raw }
+            let tools = try #require(right.viewSizes?.pictureTools)
+            #expect(tools.histogram && !tools.filmstrip)
+            tab.focusPane(tab.panes[0])
+            tab.closeOtherPane()
+            #expect(!tab.showsTwoPanes)
+            let closed = try #require(tab.tabViewState.closedPane)
+            #expect(closed.pictureTools == tools)
+            #expect(closed.rawFiles == raw)
+        }
+
         // Kept at quit and brought back at launch, each pane's own.
         @Test func theToolsComeBackAtLaunch() async throws {
             let harness = try ExplorerHarness.windowless()
