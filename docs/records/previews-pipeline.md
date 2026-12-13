@@ -7,6 +7,8 @@ How previews and the Viewer's pictures are made, cached and read ahead, with the
 ## Reading the pictures' facts
 
 The pictures' shapes, exposures, pages and dates are read from their files' headers (ImageIO's properties, never the pixels) off the main thread and outside Swift's shared pool.
+A movie's shape is read from its header too, with AVFoundation (its first video track's size, turned as it is shown), awaited on the reader's thread with the read's task on a dispatch queue at the reader's priority (`AwaitedRead`), as the movies' dates taken are; following no reference of a reference movie.
+Measured on this Mac (2026-12-13): a median 0.5 to 0.7 ms a movie once AVFoundation is loaded (6 ms the first), 202 movies of a test folder in 151 ms, a 30-minute 60 fps clip whose 435 KB header is at the end in 0.55 ms; against 18 ms for the Quick Look preview a movie's shape came from before, which waited its turn behind the pictures'. A read given up after 10 seconds, or no longer wanted as the list was replaced, is unanswered: read again by the next reading, never kept on disk.
 The files in view are read at the pictures' priority, so their reads don't wait behind the pictures' on a slow disk.
 A file that holds the reading past 0.3 s (a share that stopped answering) lets another reader go on with the list, up to four, and what was read before it is told at once;
 so the files behind a late file aren't late.
@@ -32,6 +34,7 @@ A file that isn't a picture shows its icon if its preview hasn't come in a fifth
 ## Sizes asked and pages read ahead
 
 Previews are asked for at a square twice the size in Rows (which a picture up to twice as wide as high fills at the row's height) and the size in Grid, at most the screen's longer side, in steps of 256 pixels, again once a new size has rested a quarter of a second.
+A picture that fills a Rows place of another shape (a panorama past 8:1, a strip past 1:3, cropped to its middle) is asked for as much more as its middle needs to cover the place, up to 2048 pixels, the largest the disk keeps; an item whose place turns into such a crop (the pane resized, Grid switched to Rows) asks again.
 Four are asked at once.
 Pages ahead load the way the pane last scrolled, and fewer the other way: two and one at Standard, four and two with More ("Use more memory, disk and processor for speed"), More's further pages only as far as half the previews' memory holds them and the screen, so the pictures read ahead don't push each other out.
 One page ahead where a page holds more than 120, as at the smallest sizes, where the pictures coming in held the scroll's frames up: 32% of a slow scroll's frames were late at 64 pt in a folder of 20,000 JPEGs with two pages ahead, 21% with one, 15% with none.

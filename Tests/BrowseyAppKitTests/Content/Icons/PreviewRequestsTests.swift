@@ -361,8 +361,8 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A movie's shape learned from its preview stays while the folder's reading does: a filter that hides it and
-        // is cleared lays it out at its shape at once, with no late move; Refresh, finding it as it was, moves
+        // A movie's shape learned from its preview (one whose header says none) stays while the folder's reading does:
+        // a filter that hides it and is cleared lays it out at its shape at once, with no late shape to take in; Refresh, finding it as it was, moves
         // nothing; another reading lays it out by its preview kept, before any is asked for.
         @Test func aMoviesShapeIsKeptAcrossFiltersAndReadings() async throws {
             let harness = try ExplorerHarness.windowless()
@@ -372,12 +372,14 @@ extension ExplorerWindowlessTests {
             let (tab, probe, pane) = try await open(harness, names, view: .viewAsPreviewRows, store: store)
             let previews = try #require(pane as? PreviewsViewController)
             func movie() -> Int? { tab.content.entries.firstIndex { $0.name == "phone.mov" } }
+            // Its header unreadable (not a movie), its shape is its preview's, drawn inside its place at first.
             #expect(
                 await waitUntil {
                     probe.layout()
-                    return movie().map { abs(laidOut(previews, $0) - 9.0 / 16) < 0.05 } ?? false
+                    return movie().flatMap { previews.places.aspect(ofItem: $0) }.map { abs($0 - 9.0 / 16) < 0.01 }
+                        ?? false
                 })
-            let moves = previews.lateLayouts
+            let moves = previews.lateSettles
             filter("x", tab, harness, probe)
             // Its preview let go of meanwhile (memory short): the shape learned stays.
             store.dropCached()
@@ -386,7 +388,7 @@ extension ExplorerWindowlessTests {
             #expect(abs(laidOut(previews, index) - 9.0 / 16) < 0.05, "laid out at its shape at once")
             try await Task.sleep(for: .milliseconds(300))
             probe.layout()
-            #expect(previews.lateLayouts == moves)
+            #expect(previews.lateSettles == moves)
             #expect(abs(laidOut(previews, index) - 9.0 / 16) < 0.05)
 
             tab.perform(.refreshOrApplySearchSort)
@@ -394,7 +396,7 @@ extension ExplorerWindowlessTests {
             try await Task.sleep(for: .milliseconds(300))
             probe.layout()
             #expect(abs(laidOut(previews, try #require(movie())) - 9.0 / 16) < 0.05)
-            #expect(previews.lateLayouts == moves)
+            #expect(previews.lateSettles == moves)
 
             tab.content.folderWasUnwatched()
             previews.reload(scrollToTop: false)
@@ -418,7 +420,11 @@ extension ExplorerWindowlessTests {
                 probe.layout()
                 return laidOut(previews, index)
             }
-            #expect(await waitUntil { abs(shape() - 9.0 / 16) < 0.05 })
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return previews.places.aspect(ofItem: index).map { abs($0 - 9.0 / 16) < 0.01 } ?? false
+                })
             // Edited into a film's shape, wider than its place: laid out by it with the rows after it.
             provider.change("film.mov", to: 2.0)
             previews.filesChanged(paths: [key])
@@ -431,8 +437,8 @@ extension ExplorerWindowlessTests {
         }
 
         // Shapes that come together, as the items of a screen are made with their previews kept, are taken in at once:
-        // one layout for them all.
-        @Test func lateShapesThatComeTogetherAreLaidOutOnce() async throws {
+        // one pass for them all.
+        @Test func lateShapesThatComeTogetherAreTakenInOnce() async throws {
             let harness = try ExplorerHarness.windowless()
             let provider = GatedPreviewProvider(open: true)
             let store = store(provider)
@@ -445,13 +451,13 @@ extension ExplorerWindowlessTests {
                     return probe.previewItems.count == names.count
                 })
             try await Task.sleep(for: .milliseconds(200))
-            let before = previews.lateLayouts
+            let before = previews.lateSettles
             for entry in tab.content.entries.prefix(6) {
                 previews.pictureShapeKnown(of: DiskPath(entry.path), size: NSSize(width: 100, height: 200))
             }
-            #expect(await waitUntil { previews.lateLayouts > before })
+            #expect(await waitUntil { previews.lateSettles > before })
             try await Task.sleep(for: .milliseconds(100))
-            #expect(previews.lateLayouts == before + 1)
+            #expect(previews.lateSettles == before + 1)
             await harness.close()
         }
     }

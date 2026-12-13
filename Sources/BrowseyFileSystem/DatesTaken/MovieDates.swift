@@ -22,37 +22,20 @@ import Foundation
 enum MovieDates {
     /// The date taken of the movie at `url`; `.some(nil)` when it has none or can't be read, nil when `cancel` was
     /// tripped first, or no answer came within `patience` (a share that stopped answering, a file AVFoundation hangs
-    /// on), and the read was let go with nothing known. AVFoundation answers asynchronously: the answer is awaited here,
-    /// on the caller's thread, one of `BlockingWork`'s, which a read that never ends would otherwise hold for good. The
-    /// read's task runs on a dispatch queue rather than Swift's shared pool, so it goes on even while every thread of
-    /// that pool waits.
+    /// on), and the read was let go with nothing known (`AwaitedRead`).
     static func taken(_ url: URL, cancel: ReadCancel?, patience: Double = patience) -> DatesTaken.Taken?? {
-        let answer = Answer()
-        let done = DispatchSemaphore(value: 0)
-        let read = Task(executorPreference: DispatchQueue.global(qos: .userInitiated)) {
-            answer.set(await taken(url))
-            done.signal()
-        }
-        // Waited in steps, so a read no longer wanted lets go of its thread at once; the task is cancelled too, which
-        // tells AVFoundation to stop (`taken(_:)`).
-        let givesUp = DispatchTime.now() + patience
-        while done.wait(timeout: min(.now() + 0.05, givesUp)) == .timedOut {
-            if cancel?.isCancelled == true || DispatchTime.now() >= givesUp {
-                read.cancel()
-                return nil
-            }
-        }
-        return .some(answer.value)
+        AwaitedRead.wait(patience: patience, isCancelled: { cancel?.isCancelled == true }, { await taken(url) })
     }
 
-    /// How long a movie's header is waited for: far longer than any header takes (half a millisecond on a disk of this
-    /// Mac, a few hundred over a slow share), so only a read that will never end is let go.
-    static let patience = 10.0
+    /// How long a movie's header is waited for (`AwaitedRead.moviePatience`).
+    static let patience = AwaitedRead.moviePatience
 
     /// The date taken of the movie at `url`, as the type's comment says; nil for none. A cancel of the task tells
     /// AVFoundation to stop loading, as a load under way doesn't look at the task itself.
     static func taken(_ url: URL) async -> DatesTaken.Taken? {
-        let asset = AVURLAsset(url: url)
+        // No reference of a reference movie is followed, to another file or to the network.
+        let asset = AVURLAsset(
+            url: url, options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
         return await withTaskCancellationHandler {
             await taken(asset)
         } onCancel: {
@@ -82,12 +65,4 @@ enum MovieDates {
     /// 0001-01-01T00:00:00Z and 9999-12-31T23:59:59.999Z, in milliseconds since 1970.
     private static let firstMoment = -62_135_596_800_000.0
     private static let lastMoment = 253_402_300_799_999.0
-
-    /// The answer, handed from the read's task to the waiting thread.
-    private final class Answer: @unchecked Sendable {
-        private let lock = NSLock()
-        private var taken: DatesTaken.Taken?
-        var value: DatesTaken.Taken? { lock.withLock { taken } }
-        func set(_ value: DatesTaken.Taken?) { lock.withLock { taken = value } }
-    }
 }

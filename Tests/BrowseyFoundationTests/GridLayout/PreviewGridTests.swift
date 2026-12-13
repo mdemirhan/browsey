@@ -57,12 +57,12 @@ struct PreviewGridTests {
         #expect(captions[0].x == place.x && captions[0].width == place.width)
     }
 
-    // In Rows a picture beyond the shapes laid out stands on its place's foot too, its caption on the row's line.
-    @Test func rowsPicturesBeyondTheShapesStandOnTheirFoot() throws {
+    // In Rows a picture beyond the shapes laid out fills its place, its caption on the row's line.
+    @Test func rowsPicturesBeyondTheShapesFillTheirPlace() throws {
         let places = PreviewPlaces(metrics: metrics(.rows), width: 2400, aspects: [1.5, 20, 1.5])
         let panorama = try #require(places.picture(ofItem: 1))
         let room = try #require(places.pictureRoom(ofItem: 1))
-        #expect(panorama.maxY == room.maxY && panorama.height < room.height)
+        #expect(panorama == room)
         #expect(places.rows.count == 1)
         let captions = try (0..<3).map { try #require(places.caption(ofItem: $0)) }
         #expect(Set(captions.map(\.y)).count == 1)
@@ -147,16 +147,182 @@ struct PreviewGridTests {
     }
 
     // A file whose shape isn't known is a square; a panorama past the widest shape Rows lays out keeps a row of a
-    // sensible height and is drawn whole inside its place.
-    @Test func anUnknownShapeIsASquareAndAnExtremeOneIsDrawnWholeInsideItsPlace() throws {
+    // sensible height and fills its place, its middle shown; a strip past the tallest, a third as wide as high.
+    @Test func anUnknownShapeIsASquareAndAnExtremeOneFillsItsPlace() throws {
         let square = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: [nil])
         #expect(square.place(ofItem: 0)?.width == 160)
         let panorama = PreviewPlaces(metrics: metrics(.rows), width: 1600, aspects: [20, 1])
-        let room = try #require(panorama.place(ofItem: 0))
-        let picture = try #require(panorama.picture(ofItem: 0))
-        // Laid out as eight times as wide as high, and the picture whole inside that.
+        let room = try #require(panorama.pictureRoom(ofItem: 0))
+        // Laid out as eight times as wide as high, and the picture filling that.
         #expect(abs(room.width / panorama.rows[0].pictureHeight - 8) < 0.1)
-        #expect(picture.width == room.width && picture.height < panorama.rows[0].pictureHeight)
+        #expect(panorama.drawing(ofItem: 0)?.picture == room && panorama.drawing(ofItem: 0)?.fills == true)
+        #expect(panorama.reach(ofItem: 0) == room)
+        let strip = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: [1.0 / 500])
+        let tall = try #require(strip.pictureRoom(ofItem: 0))
+        #expect(abs(tall.width - 160.0 / 3) <= 1 && strip.picture(ofItem: 0) == tall)
+    }
+
+    // A picture whose pixels are known is drawn at most twice them, or at an icon's size where that is larger: filling
+    // its place where it can, otherwise whole on its place's foot, its place about as wide as it is drawn.
+    @Test(arguments: [
+        // width, height in pixels; the size; whether it fills; the picture drawn, width and height.
+        (12000.0, 400.0, 192.0, true, 1536.0, 192.0),
+        (12000, 400, 512, true, 4096, 512),
+        (3700, 100, 192, true, 1536, 192),
+        (3700, 100, 512, false, 4096, 111),
+        (468, 60, 192, false, 936, 120),
+        (88, 31, 192, false, 176, 62),
+        (16, 16, 192, false, 128, 128),
+        (1, 500, 192, false, 2, 192),
+        (600, 400, 192, true, 288, 192),
+    ])
+    func aPictureIsDrawnAtMostTwiceItsPixelsOrAnIconsSize(
+        width: Double, height: Double, size: Double, fills: Bool, drawnWidth: Double, drawnHeight: Double
+    ) throws {
+        let pixels = PreviewPlaces.PixelSize(width: width, height: height)
+        let places = PreviewPlaces(
+            metrics: metrics(.rows, size: size, caption: .none), width: 5000, aspects: [width / height],
+            pixels: [pixels])
+        let drawn = try #require(places.drawing(ofItem: 0))
+        let room = try #require(places.pictureRoom(ofItem: 0))
+        #expect(abs(drawn.picture.width - drawnWidth) <= 1 && abs(drawn.picture.height - drawnHeight) <= 1)
+        // On its place's foot, in the middle across.
+        #expect(
+            drawn.picture.maxY == room.maxY
+                && abs(drawn.picture.x + drawn.picture.width / 2 - room.x - room.width / 2) <= 1)
+        if fills {
+            #expect(drawn.fills && drawn.picture == room && drawn.square == nil)
+        } else {
+            // Its place as wide as it is drawn, or as an icon; its row, alone, as high as it is drawn, or half the size.
+            #expect(abs(room.width - max(drawnWidth, (size * 2 / 3).rounded())) <= 2)
+            #expect(room.height == max(drawnHeight, size / 2).rounded() || room.height == size)
+            // Drawn smaller than its place, or filling a place made exactly its own by its row coming down.
+            #expect(drawn.limited || drawn.picture == room)
+            if drawn.limited {
+                #expect(drawn.square?.maxY == room.maxY)
+            }
+        }
+    }
+
+    // A small picture with captions over the pictures keeps its caption below it inside its place, the picture and
+    // its icon's square above it, so neither is hidden; a drag's box takes it on the picture (thickened where thin)
+    // or the caption, each apart, never on the empty room beside them.
+    @Test func aSmallPicturesCaptionIsBelowItWithCaptionsOnTop() throws {
+        let favicon = PreviewPlaces.PixelSize(width: 16, height: 16)
+        let banner = PreviewPlaces.PixelSize(width: 468, height: 60)
+        let places = PreviewPlaces(
+            metrics: metrics(.rows, size: 192, caption: .name, place: .over), width: 2000, aspects: [1, 7.8],
+            pixels: [favicon, banner])
+        let room = try #require(places.pictureRoom(ofItem: 0))
+        let drawn = try #require(places.drawing(ofItem: 0))
+        let caption = try #require(drawn.caption)
+        #expect(drawn.captionBelow && drawn.limited)
+        #expect(drawn.picture.width == 128 && drawn.picture.height == 128)
+        #expect(drawn.picture.maxY == caption.y - PreviewPlaces.captionGap && caption.maxY == room.maxY)
+        #expect(drawn.square == drawn.picture)
+        #expect(caption.x == room.x && caption.width == room.width)
+        let wide = try #require(places.drawing(ofItem: 1))
+        let square = try #require(wide.square)
+        #expect(wide.picture.width == 936 && square.width == 128 && square.maxY == wide.picture.maxY)
+        // Drawn thicker than a third of the row, it takes clicks on itself.
+        #expect(places.reach(ofItem: 1) == wide.picture)
+        func hit(_ left: Double, _ top: Double, _ right: Double, _ bottom: Double) -> [String] {
+            places.hits(
+                box: DragSelectionBox(left: left, top: top, right: right, bottom: bottom), entryPaths: ["a", "b"]
+            )
+            .map(\.path)
+        }
+        #expect(hit(wide.picture.x + 2, wide.picture.y + 2, wide.picture.x + 4, wide.picture.y + 4) == ["b"])
+        #expect(hit(caption.x + 2, caption.y + 2, caption.x + 4, caption.y + 4) == ["a"])
+        // Above the banner: nothing drawn, nothing taken.
+        let wing = wide.picture.x + 20
+        #expect(hit(wing, square.y + 2, wing + 4, wide.picture.y - 6) == [])
+    }
+
+    // A picture drawn whole and too thin for its ring, marks and a caption over it (a panorama in Grid, a strip) is
+    // taken as one drawn smaller than its place: its caption below it inside its square with captions On Top, and an
+    // icon's square for its marks. A photo of a usual shape keeps its caption on top.
+    @Test func aThinPictureKeepsItsCaptionBelowAndItsMarksOnTheSquare() throws {
+        let places = PreviewPlaces(
+            metrics: metrics(.grid, caption: .name, place: .over), width: 1000, aspects: [30, 1.0 / 80, 1.5])
+        let square = try #require(places.pictureRoom(ofItem: 0))
+        let panorama = try #require(places.drawing(ofItem: 0))
+        let caption = try #require(panorama.caption)
+        #expect(panorama.limited && panorama.captionBelow && panorama.square != nil)
+        #expect(caption.maxY == square.maxY && panorama.picture.maxY <= caption.y)
+        let strip = try #require(places.drawing(ofItem: 1))
+        #expect(strip.limited && strip.captionBelow && strip.caption != nil)
+        let photo = try #require(places.drawing(ofItem: 2))
+        #expect(!photo.limited && !photo.captionBelow)
+    }
+
+    // A row whose pictures are all drawn smaller than their places is as high as its tallest, never under half the
+    // size chosen, its places as wide as laid out; a row with a photo in it keeps the height it was laid out at.
+    @Test func aRowOfSmallPicturesIsAsHighAsItsTallest() throws {
+        let button = PreviewPlaces.PixelSize(width: 88, height: 31)
+        let favicon = PreviewPlaces.PixelSize(width: 16, height: 16)
+        let buttons = PreviewPlaces(
+            metrics: metrics(.rows, size: 192, caption: .none), width: 600,
+            aspects: Array(repeating: 88.0 / 31, count: 6),
+            pixels: Array(repeating: button, count: 6))
+        #expect(buttons.rows[0].pictureHeight == 96)
+        let drawn = try #require(buttons.drawing(ofItem: 0))
+        #expect(
+            drawn.picture.width == 176 && drawn.picture.height == 62 && drawn.picture.maxY == buttons.rows[0].top + 96)
+        let icons = PreviewPlaces(
+            metrics: metrics(.rows, size: 192, caption: .none), width: 600, aspects: Array(repeating: 1, count: 6),
+            pixels: Array(repeating: favicon, count: 6))
+        #expect(icons.rows[0].pictureHeight == 128)
+        #expect(icons.drawing(ofItem: 0)?.picture.height == 128)
+        // With names over the pictures, room for the name below them too.
+        let named = PreviewPlaces(
+            metrics: metrics(.rows, size: 192, caption: .name, place: .over), width: 600,
+            aspects: Array(repeating: 1, count: 6), pixels: Array(repeating: favicon, count: 6))
+        #expect(named.rows[0].pictureHeight == 128 + PreviewPlaces.captionGap + PreviewPlaces.nameLineHeight)
+        // A photo among them: the row as laid out.
+        let mixed = PreviewPlaces(
+            metrics: metrics(.rows, size: 192, caption: .none), width: 2000, aspects: [88.0 / 31, 1.5, 88.0 / 31],
+            pixels: [button, PreviewPlaces.PixelSize(width: 3000, height: 2000), button])
+        #expect(mixed.rows[0].pictureHeight >= 160)
+    }
+
+    // A shorter row keeps what the row of the size chosen showed: a caption that fitted still fits, a small picture
+    // keeps the size the icon's allowance gives it, a banner stays whole when captions come on; and in Grid at the
+    // smallest size an ordinary wide photo keeps its details over it, as there is no room below it.
+    @Test func aShorterRowKeepsItsCaptionsAndItsPicturesSizes() throws {
+        let wide = PreviewPlaces(
+            metrics: metrics(.rows, size: 96, caption: .details, place: .over), width: 2000, aspects: [4],
+            pixels: [PreviewPlaces.PixelSize(width: 64, height: 16)])
+        #expect(wide.drawing(ofItem: 0)?.caption != nil)
+        let small = PreviewPlaces(
+            metrics: metrics(.rows, size: 192, caption: .name, place: .over), width: 2000, aspects: [4],
+            pixels: [PreviewPlaces.PixelSize(width: 32, height: 8)])
+        let drawn = try #require(small.drawing(ofItem: 0))
+        #expect(drawn.picture.width == 128 && drawn.picture.height == 32)
+        let banner = PreviewPlaces(
+            metrics: metrics(.rows, size: 192, caption: .name, place: .over), width: 824, aspects: [10],
+            pixels: [PreviewPlaces.PixelSize(width: 600, height: 60)])
+        let whole = try #require(banner.drawing(ofItem: 0))
+        #expect(!whole.fills && abs(whole.picture.width / whole.picture.height - 10) < 0.2)
+        let grid = PreviewPlaces(
+            metrics: metrics(.grid, size: 64, caption: .details, place: .over), width: 1000, aspects: [1.6],
+            pixels: [PreviewPlaces.PixelSize(width: 1600, height: 1000)])
+        let photo = try #require(grid.drawing(ofItem: 0))
+        #expect(photo.caption != nil && !photo.captionBelow && !photo.limited)
+    }
+
+    // In Grid a small picture is drawn twice its pixels, or as an icon, on its square's foot; a large one as before.
+    @Test func gridDrawsASmallPictureAtMostTwiceItsPixels() throws {
+        let places = PreviewPlaces(
+            metrics: metrics(.grid), width: 1000, aspects: [1, 4.0 / 3],
+            pixels: [
+                PreviewPlaces.PixelSize(width: 64, height: 64), PreviewPlaces.PixelSize(width: 2000, height: 1500),
+            ])
+        let small = try #require(places.drawing(ofItem: 0))
+        let square = try #require(places.pictureRoom(ofItem: 0))
+        #expect(small.picture.width == 128 && small.picture.maxY == square.maxY && small.limited)
+        let large = try #require(places.drawing(ofItem: 1))
+        #expect(large.picture.width == 160 && large.picture.height == 120 && !large.limited && large.square == nil)
     }
 
     // A caption under takes room below the picture in Rows too, as wide as the picture.
@@ -258,32 +424,25 @@ struct PreviewGridTests {
         }
     }
 
-    // A picture whose shape came after its row was shown changes its own row alone. Narrower than its place, it takes
-    // its width and the pictures after it in the row move left, the row ending short; the row keeps its height and
-    // the other rows don't move.
-    @Test func aLateNarrowerPictureTakesItsWidthAndTheRestOfItsRowMovesLeft() throws {
+    // A picture whose shape came after its row was shown, narrower than its place, is drawn whole inside it, standing
+    // on its foot in the middle across: no place moves, so the row keeps its edge at the pane's right.
+    @Test func aLateNarrowerPictureIsDrawnWholeInsideItsPlace() throws {
         var places = PreviewPlaces(
             metrics: metrics(.rows, caption: .none), width: 1000, aspects: [1, 1, 1, 1, 1, 1.5, 1.5, 1.5, 1.5])
         let before = places
-        let row = try #require(places.row(ofItem: 1))
-        let items = places.rows[row].items
-        let width = try #require(places.place(ofItem: 1)?.width)
-        let height = places.rows[row].pictureHeight
-        let moved = places.settleLate(1, aspect: 0.5)
-        #expect(moved == .moved(1..<items.upperBound))
-        let narrowed = try #require(places.place(ofItem: 1))
-        // Half its square's width, as its row's widths were scaled to fill the pane.
-        #expect(narrowed.width == (width * 0.5).rounded())
-        let given = width - narrowed.width
-        for item in items where item > 1 {
-            #expect(places.place(ofItem: item)?.x == before.place(ofItem: item).map { $0.x - given })
-            #expect(places.place(ofItem: item)?.width == before.place(ofItem: item)?.width)
-        }
-        #expect(places.place(ofItem: 0) == before.place(ofItem: 0))
-        #expect(places.rows[row].pictureHeight == height)
-        for item in items.upperBound..<9 { #expect(places.place(ofItem: item) == before.place(ofItem: item)) }
+        let room = try #require(places.pictureRoom(ofItem: 1))
+        #expect(places.settleLate(1, aspect: 0.5) == .drawn(1))
+        for item in 0..<9 { #expect(places.place(ofItem: item) == before.place(ofItem: item)) }
         #expect(places.contentHeight == before.contentHeight)
-        #expect(places.aspect(ofItem: 1) == 0.5 && places.picture(ofItem: 1) == places.pictureRoom(ofItem: 1))
+        let picture = try #require(places.picture(ofItem: 1))
+        #expect(picture.height == room.height && picture.width == (room.height / 2).rounded())
+        #expect(picture.maxY == room.maxY && abs(picture.x + picture.width / 2 - room.x - room.width / 2) <= 1)
+        #expect(places.aspect(ofItem: 1) == 0.5)
+        // A small picture that came late is drawn no larger than the rule allows inside its place.
+        #expect(places.settleLate(3, aspect: 1, pixels: PreviewPlaces.PixelSize(width: 16, height: 16)) == .drawn(3))
+        let small = try #require(places.drawing(ofItem: 3))
+        #expect(small.picture.width < (places.pictureRoom(ofItem: 3)?.width ?? 0) && small.limited)
+        #expect(places.place(ofItem: 3) == before.place(ofItem: 3))
     }
 
     // As wide or wider than its place, a late picture keeps its place and is drawn whole inside it, standing on its
@@ -331,11 +490,8 @@ struct PreviewGridTests {
         #expect(places.settleLate(2, aspect: 1) == .drawn(2))
         #expect(places.picture(ofItem: 2) == places.pictureRoom(ofItem: 2))
         #expect(places.settleLate(2, aspect: 2.4) == .drawn(2))
-        guard case .moved = places.settleLate(2, aspect: 0.5) else {
-            Issue.record("a narrower shape moves its row")
-            return
-        }
-        #expect(places.place(ofItem: 2)?.width == (width * 0.5).rounded())
+        #expect(places.settleLate(2, aspect: 0.5) == .drawn(2))
+        #expect(places.place(ofItem: 2)?.width == width)
 
         var wide = PreviewPlaces(metrics: metrics(.rows), width: 1000, aspects: Array(repeating: 1, count: 9))
         wide.settleLate(4, aspect: 2)
@@ -612,17 +768,14 @@ struct PreviewGridTests {
         #expect(hit(0, 0, 1000, 400) == ["a", "b"])
     }
 
-    // A panorama past the widest shape laid out is drawn thin, but takes a click and a drag's box as one of the widest
-    // shape would: in Rows its whole place, in Grid the foot of its square as tall as a picture eight times as wide.
-    // A picture of a usual shape takes them on what is drawn.
-    @Test func aPanoramaBeyondTheShapesReachesAsOneOfTheWidest() throws {
+    // A panorama past the widest shape laid out fills its place in Rows, which takes a click and a drag's box. In
+    // Grid it is drawn whole and thin, and takes them on itself thickened upward from its foot to a third of its
+    // square, never under 32 points; a strip, to each side of its middle. A picture drawn thick enough takes them on
+    // what is drawn, the room above a wide photo staying empty space.
+    @Test func aThinPictureTakesClicksOnItselfThickenedToAThirdOfItsRow() throws {
         let rows = PreviewPlaces(metrics: metrics(.rows), width: 1600, aspects: [40, 1])
         let room = try #require(rows.pictureRoom(ofItem: 0))
-        let drawn = try #require(rows.picture(ofItem: 0))
-        #expect(drawn.height < room.height / 4)
-        let reached = try #require(rows.reach(ofItem: 0))
-        #expect(abs(reached.width - room.width) <= 1 && abs(reached.height - room.height) <= 1)
-        #expect(reached.maxY == drawn.maxY)
+        #expect(rows.reach(ofItem: 0) == room)
         #expect(rows.reach(ofItem: 1) == rows.picture(ofItem: 1))
         func hit(_ places: PreviewPlaces, _ top: Double, _ bottom: Double, _ left: Double, _ right: Double) -> [String]
         {
@@ -635,10 +788,113 @@ struct PreviewGridTests {
 
         let grid = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: [40, 2])
         let square = try #require(grid.pictureRoom(ofItem: 0))
+        let drawn = try #require(grid.picture(ofItem: 0))
         let reach = try #require(grid.reach(ofItem: 0))
-        #expect(reach.width == square.width && reach.height == square.width / 8 && reach.maxY == square.maxY)
-        #expect(grid.reach(ofItem: 1) == grid.picture(ofItem: 1))
+        #expect(drawn.height < 10)
+        #expect(reach.width == square.width && abs(reach.height - square.height / 3) < 0.01)
+        #expect(reach.maxY == square.maxY)
+        // In the thickened area, above the drawn strip: taken; above it, in the square: empty space.
+        #expect(hit(grid, square.maxY - 40, square.maxY - 38, square.x + 2, square.x + 4) == ["a"])
         #expect(hit(grid, square.y + 2, square.y + 4, square.x + 2, square.x + 4) == [])
+        // A 2:1 photo, 80 points high in its 160 square, takes clicks on itself alone.
+        #expect(grid.reach(ofItem: 1) == grid.picture(ofItem: 1))
+        // A strip a fourth as wide as high, to each side of its middle.
+        let tall = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: [0.25])
+        let strip = try #require(tall.picture(ofItem: 0))
+        let wider = try #require(tall.reach(ofItem: 0))
+        #expect(abs(wider.width - 160.0 / 3) < 0.01 && wider.height == strip.height)
+        #expect(abs((wider.x + wider.width / 2) - (strip.x + strip.width / 2)) < 0.5)
+        // At the smallest size, never thinner than 32 points.
+        let small = PreviewPlaces(metrics: metrics(.rows, size: 64, caption: .none), width: 1000, aspects: [1.0 / 500])
+        let place = try #require(small.pictureRoom(ofItem: 0))
+        #expect(small.reach(ofItem: 0) == place)
+        let thin = PreviewPlaces.thickened(
+            GridRect(x: 10, y: 60, width: 64, height: 4), least: PreviewPlaces.reach(full: 64),
+            in: GridRect(x: 10, y: 0, width: 64, height: 64))
+        #expect(thin.height == 32 && thin.maxY == 64)
+    }
+
+    // A picture drawn whole in a place laid out about as wide as it is drawn, as a small one is, isn't cropped when the
+    // row shrinks: a banner keeps its sides. With captions over the pictures, one whose half-height picture would fill
+    // what is left above its caption is drawn whole there too.
+    @Test func aLimitedPictureIsNeverCroppedByItsRow() throws {
+        let banner = PreviewPlaces.PixelSize(width: 468, height: 60)
+        let shrunk = PreviewPlaces(
+            metrics: metrics(.rows, size: 192, caption: .none), width: 492, aspects: [7.8, 8], pixels: [banner, nil])
+        let drawn = try #require(shrunk.drawing(ofItem: 0))
+        #expect(!drawn.fills && abs(drawn.picture.width / drawn.picture.height - 7.8) < 0.1)
+        let half = PreviewPlaces.PixelSize(width: 180, height: 90)
+        let onTop = PreviewPlaces(
+            metrics: metrics(.rows, size: 192, caption: .name, place: .over), width: 2000, aspects: [2], pixels: [half])
+        let whole = try #require(onTop.drawing(ofItem: 0))
+        #expect(!whole.fills && abs(whole.picture.width / whole.picture.height - 2) < 0.05)
+        // In a row too low for its caption below and half of it for the picture, no caption, the picture whole.
+        let low = PreviewPlaces(
+            metrics: metrics(.rows, size: 64, caption: .details, place: .over), width: 280,
+            aspects: [1.0 / 500, 8], pixels: [PreviewPlaces.PixelSize(width: 1, height: 500), nil])
+        let crowded = try #require(low.drawing(ofItem: 0))
+        #expect(crowded.caption == nil && crowded.picture.height > 0)
+    }
+
+    // Make Bigger and Make Smaller step through every number of pictures a full row holds, in a folder of small
+    // buttons, whose places depend on the row's height, and in a folder that alternates panoramas and squares in order.
+    @Test func theStepsGoByTheRowsOfSmallPicturesAndOrderedFolders() {
+        let buttons = Array(repeating: Double?(88.0 / 31), count: 60)
+        let pixels = Array(
+            repeating: PreviewPlaces.PixelSize?(PreviewPlaces.PixelSize(width: 88, height: 31)), count: 60)
+        func held(_ size: Int) -> Int {
+            Int(PreviewPlaces.laidOutPerRow(buttons, pixels: pixels, size: size, width: 1000).rounded())
+        }
+        var size = 64
+        var counts = [held(64)]
+        while true {
+            let next = PreviewPlaces.rowsSize(
+                after: size, bigger: true, aspects: buttons, pixels: pixels, width: 1000, sizes: 64...512, step: 8)
+            guard next > size else { break }
+            size = next
+            counts.append(held(size))
+        }
+        // Up to the fewest a row the sizes allow.
+        #expect(counts.last == held(512))
+        // Each step holds fewer a row than the one before, by one where the sizes allow.
+        #expect(zip(counts, counts.dropFirst()).allSatisfy { $0 > $1 })
+        #expect(zip(counts, counts.dropFirst()).filter { $0 - $1 > 1 }.isEmpty, "\(counts)")
+        // Back down, the same steps.
+        var down = 512
+        var back: [Int] = []
+        while true {
+            let next = PreviewPlaces.rowsSize(
+                after: down, bigger: false, aspects: buttons, pixels: pixels, width: 1000, sizes: 64...512, step: 8)
+            guard next < down else { break }
+            down = next
+            back.append(down)
+        }
+        #expect(down == 64)
+
+        var mixed: [Double?] = []
+        var mixedPixels: [PreviewPlaces.PixelSize?] = []
+        for index in 0..<1200 {
+            mixed.append(index % 2 == 0 ? 8 : 1)
+            mixedPixels.append(
+                index % 2 == 0
+                    ? PreviewPlaces.PixelSize(width: 16000, height: 2000)
+                    : PreviewPlaces.PixelSize(width: 3000, height: 3000))
+        }
+        let bigger = PreviewPlaces.rowsSize(
+            after: 192, bigger: true, aspects: mixed, pixels: mixedPixels, width: 1200, sizes: 64...512, step: 8)
+        #expect(bigger > 192)
+
+        // From the default size, a step holds another number a row, never the same pictures at another size.
+        let squares = Array(repeating: Double?(1), count: 20)
+        let large = Array(
+            repeating: PreviewPlaces.PixelSize?(PreviewPlaces.PixelSize(width: 3000, height: 3000)), count: 20)
+        let held = PreviewPlaces.laidOutPerRow(squares, pixels: large, size: 192, width: 1000, all: true)
+        let up = PreviewPlaces.rowsSize(
+            after: 192, bigger: true, aspects: squares, pixels: large, width: 1000, sizes: 64...512, step: 8)
+        let smaller = PreviewPlaces.rowsSize(
+            after: 192, bigger: false, aspects: squares, pixels: large, width: 1000, sizes: 64...512, step: 8)
+        #expect(PreviewPlaces.laidOutPerRow(squares, pixels: large, size: up, width: 1000, all: true) < held)
+        #expect(PreviewPlaces.laidOutPerRow(squares, pixels: large, size: smaller, width: 1000, all: true) > held)
     }
 
     // A picture thinner than its place can show, a strip a pixel across and hundreds long, is drawn two points across,

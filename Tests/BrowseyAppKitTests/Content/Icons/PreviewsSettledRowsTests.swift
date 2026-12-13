@@ -140,9 +140,9 @@ extension ExplorerWindowlessTests {
         }
 
         // A file whose read takes longer than the wait shows as a square, its row shown with it, and the rows after
-        // go on as theirs come; the files behind it in the list aren't late, as another reader goes on to them. When it comes, narrower, it takes its width and the rest of its row slides left; the
-        // other rows don't move.
-        @Test func aLateFileShowsAsASquareAndTakesItsShapeInItsRowAlone() async throws {
+        // go on as theirs come; the files behind it in the list aren't late, as another reader goes on to them. When
+        // its shape comes, narrower, it is drawn whole inside its square, and no place moves.
+        @Test func aLateFileShowsAsASquareAndIsDrawnInsideItWhenItsShapeComes() async throws {
             let wait = PreviewsViewController.lateAfter
             PreviewsViewController.lateAfter = 0.2
             let gate = FactsGate()
@@ -167,23 +167,19 @@ extension ExplorerWindowlessTests {
             #expect((0..<16).filter { $0 != 1 }.allSatisfy { laidOut.aspect(ofItem: $0) != nil })
             #expect(laidOut.aspect(ofItem: 1) == nil)
             let row = try #require(laidOut.row(ofItem: 1))
-            let items = laidOut.rows[row].items
             let square = try #require(laidOut.place(ofItem: 1))
             // Laid out as a square, its row's widths scaled to fill the pane.
             #expect(abs(square.width / laidOut.rows[row].pictureHeight - 1) < 0.1)
             gate.release([names[1]])
             #expect(await waitUntil { previews.places.aspect(ofItem: 1) == 0.5 })
             let now = previews.places
-            let narrowed = try #require(now.place(ofItem: 1))
-            #expect(narrowed.width < square.width - 10 && narrowed.x == square.x && narrowed.y == square.y)
-            let given = square.width - narrowed.width
-            for item in items where item > 1 {
-                #expect(now.place(ofItem: item)?.x == laidOut.place(ofItem: item).map { $0.x - given })
-            }
-            for item in 0..<16 where !items.contains(item) {
-                #expect(now.place(ofItem: item) == laidOut.place(ofItem: item))
-            }
-            #expect(now.picture(ofItem: 1) == now.pictureRoom(ofItem: 1))
+            // Narrower, it is drawn whole inside its square, which doesn't move, nor does any other place: the row
+            // keeps its edge at the pane's right.
+            #expect(now.place(ofItem: 1) == square)
+            for item in 0..<16 { #expect(now.place(ofItem: item) == laidOut.place(ofItem: item)) }
+            let picture = try #require(now.picture(ofItem: 1))
+            let room = try #require(now.pictureRoom(ofItem: 1))
+            #expect(picture.width < room.width - 10 && picture.height == room.height && picture.maxY == room.maxY)
             await harness.close()
         }
 

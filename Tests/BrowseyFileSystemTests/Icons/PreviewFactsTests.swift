@@ -91,6 +91,48 @@ import UniformTypeIdentifiers
     }
 
     // Only pictures and PDFs are read; a file that isn't what its extension says, or isn't there, has none.
+    // A movie's shape is its first video track's as it is shown: a phone's portrait clip, its frame written sideways
+    // and turned by its transform, is upright. Its kind is the movies' category's.
+    @Test func aMoviesShapeIsItsFrameAsShown() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let wide = root.appending("wide.mov")
+        try await TestMovies.write(wide, width: 64, height: 36)
+        let portrait = root.appending("portrait.mp4")
+        try await TestMovies.write(
+            portrait, type: .mp4, width: 64, height: 36, transform: CGAffineTransform(rotationAngle: .pi / 2))
+        #expect(PreviewFacts.kind(ofExtension: "MOV") == .movie && PreviewFacts.kind(ofExtension: "mkv") == .movie)
+        #expect(PreviewFacts.kind(ofExtension: "ts") != .movie)
+        let shown = try #require(readFacts(wide.path))
+        #expect(shown.width == 64 && shown.height == 36)
+        let upright = try #require(readFacts(portrait.path))
+        #expect(upright.width == 36 && upright.height == 64)
+        // A movie has no size in pixels it is drawn no larger than: only a bitmap has.
+        #expect(!PreviewFacts.hasPixelSize(extension: "mov") && PreviewFacts.hasPixelSize(extension: "png"))
+        #expect(!PreviewFacts.hasPixelSize(extension: "svg") && !PreviewFacts.hasPixelSize(extension: "pdf"))
+    }
+
+    // A movie AVFoundation can't read, or one of a movie's name that is a folder, has none, kept as such; a read given
+    // up, or no longer wanted, is unanswered: read again, never kept as having none.
+    @Test func aMovieThatCantBeReadHasNoneAndOneGivenUpIsUnanswered() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        try Data("not a movie".utf8).write(to: root.appending("broken.mov"))
+        try Data("not a movie".utf8).write(to: root.appending("clip.mkv"))
+        try FileManager.default.createDirectory(at: root.appending("package.mov"), withIntermediateDirectories: true)
+        #expect(PreviewFacts.find(root.appending("broken.mov").path) == .none)
+        #expect(PreviewFacts.find(root.appending("clip.mkv").path) == .none)
+        #expect(PreviewFacts.find(root.appending("package.mov").path) == .none)
+        // Gone as it is read (a share that stopped, a file moved away a moment): read again, never kept as none.
+        #expect(PreviewFacts.find(root.appending("gone.mov").path) == .unanswered)
+        #expect(!PreviewFacts.Found.unanswered.mayBeKept && PreviewFacts.Found.none.mayBeKept)
+        let movie = root.appending("clip.mov")
+        try await TestMovies.write(movie)
+        #expect(PreviewFacts.find(movie.path, isCancelled: { true }) == .unanswered)
+        #expect(PreviewFacts.find(movie.path, moviePatience: 0) == .unanswered)
+        #expect(PreviewFacts.Found.unanswered.facts == nil)
+    }
+
     @Test func otherFilesHaveNoFacts() throws {
         let root = try TemporaryDirectory()
         defer { root.remove() }

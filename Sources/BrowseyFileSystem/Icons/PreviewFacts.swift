@@ -1,3 +1,4 @@
+import AVFoundation
 import BrowseyFoundation
 import CoreGraphics
 import Foundation
@@ -6,9 +7,10 @@ import ImageIO
 /// What the Previews view knows of a picture before its preview comes, read from the file's header and never from its
 /// pixels: its shape upright, which Rows lays the picture out by, the exposure its caption's details show, and the
 /// rating and turn its XMP gives it (its sidecars' and its own); for a PDF, its first page's shape and how many pages it
-/// has. A file whose data is in iCloud only is not read, so nothing is downloaded for it.
+/// has; for a movie, its first video track's shape upright. A file whose data is in iCloud only is not read, so nothing is
+/// downloaded for it.
 public struct PreviewFacts: Sendable, Hashable {
-    /// Upright, in pixels (a PDF's page in points).
+    /// Upright, in pixels (a PDF's page in points, a movie's frame as it is shown).
     public var width: Double
     public var height: Double
     /// "1/250 s · f/8 · ISO 100"; nil for a picture without them.
@@ -50,37 +52,57 @@ public struct PreviewFacts: Sendable, Hashable {
 
     /// The kinds of file whose facts are read.
     public enum Kind: Sendable {
-        case picture, pdf
+        case picture, pdf, movie
     }
 
-    /// The kind of a file of this extension whose facts can be read: a picture or a PDF, as its category says; nil for
-    /// any other.
+    /// The kind of a file of this extension whose facts can be read: a picture, a PDF or a movie, as its category says;
+    /// nil for any other.
     public static func kind(ofExtension fileExtension: String) -> Kind? {
         guard !fileExtension.isEmpty else { return nil }
         switch FileCategory.of(fileExtension: fileExtension, isFolder: false) {
         case .pictures: return .picture
         case .pdfs: return .pdf
+        case .movies: return .movie
         default: return nil
         }
     }
 
+    /// Whether a picture of this extension has a size in pixels that is its own, which it is drawn no larger than
+    /// allows: a bitmap's; not a drawing's that scales (an SVG, an EPS), which is drawn at any size.
+    public static func hasPixelSize(extension fileExtension: String) -> Bool {
+        kind(ofExtension: fileExtension) == .picture && !scalingExtensions.contains(fileExtension.lowercased())
+    }
+
+    private static let scalingExtensions: Set<String> = ["svg", "svgz", "eps", "epsf", "epsi", "ai", "emf", "wmf"]
+
     /// What a read of a file's facts found.
     public enum Found: Sendable, Hashable {
         case facts(PreviewFacts)
-        /// No picture or PDF, or one that can't be read.
+        /// No picture, PDF or movie, or one that can't be read.
         case none
         /// Its data is in iCloud only, and reading it would download it: it is read again once it may have come.
         case inCloudOnly
+        /// Its read was given up (a share that stopped answering, a header AVFoundation hung on) or no longer wanted:
+        /// nothing is known of it for now, and it is read again, as a file in iCloud only is. Never kept on disk.
+        case unanswered
         /// The picture's own facts, read while a sidecar of it is in iCloud only, which reading would download: its
         /// shape, exposure and date for now, without what that sidecar says (its stars, a RAW's turn). Not kept as
         /// what the picture has: it is read again as a file in iCloud only is, and never kept on disk.
         case forNow(PreviewFacts)
 
+        /// Whether it may be kept on disk: final facts, or none.
+        public var mayBeKept: Bool {
+            switch self {
+            case .facts, .none: true
+            case .inCloudOnly, .unanswered, .forNow: false
+            }
+        }
+
         /// The facts it gives, final or for now.
         public var facts: PreviewFacts? {
             switch self {
             case .facts(let facts), .forNow(let facts): facts
-            case .none, .inCloudOnly: nil
+            case .none, .inCloudOnly, .unanswered: nil
             }
         }
     }
@@ -90,14 +112,19 @@ public struct PreviewFacts: Sendable, Hashable {
     /// in iCloud only. A picture's own XMP comes from the header already open, at no measurable cost. A sidecar in
     /// iCloud only (`inCloudOnly`, asked of the disk; a test's stands for one) isn't read either: the picture's facts
     /// without it are facts for now (`Found.forNow`). Only a sidecar whose contents are read (an XMP, a `.pp3`) holds
-    /// them back so: one only named (an editing app's file, a camera's thumbnail) says the same in iCloud as here.
+    /// them back so: one only named (an editing app's file, a camera's thumbnail) says the same in iCloud as here. A
+    /// movie's header is read with AVFoundation, awaited here (`AwaitedRead`) until `isCancelled` says it is no longer
+    /// wanted, or for `moviePatience` at most: either way it is unanswered.
     public static func find(
         _ path: String, sidecars: [String] = [],
-        inCloudOnly: (String) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) }
+        inCloudOnly: (String) -> Bool = { QuickLookThumbnailRenderer.isInCloudOnly($0) },
+        isCancelled: @escaping @Sendable () -> Bool = { false }, moviePatience: Double = AwaitedRead.moviePatience
     ) -> Found {
         guard let kind = kind(ofExtension: String(NodePath.extname(path).dropFirst())) else { return .none }
         var info = stat()
-        guard stat(path, &info) == 0 else { return .none }
+        // A movie the disk doesn't answer for (a share that stopped, a file moved away a moment) is read again rather
+        // than kept as having none: one really gone leaves the next listing anyway.
+        guard stat(path, &info) == 0 else { return kind == .movie ? .unanswered : .none }
         guard info.st_flags & UInt32(SF_DATALESS) == 0 else { return .inCloudOnly }
         let url = DiskPath(path).url(isDirectory: false)
         switch kind {
@@ -107,7 +134,40 @@ public struct PreviewFacts: Sendable, Hashable {
             return here.count == sidecars.count ? .facts(facts) : .forNow(facts)
         case .pdf:
             return pdf(url).map(Found.facts) ?? .none
+        case .movie:
+            // A movie package (a folder) or a pipe of a movie's name isn't handed to AVFoundation.
+            guard info.st_mode & S_IFMT == S_IFREG else { return .none }
+            guard let size = AwaitedRead.wait(patience: moviePatience, isCancelled: isCancelled, { await movie(url) })
+            else { return .unanswered }
+            return size.map { .facts(PreviewFacts(width: $0.width, height: $0.height)) } ?? .none
         }
+    }
+
+    /// A movie's first video track's shape, as it is shown (turned by its transform); nil for a movie with no video
+    /// track, or one AVFoundation can't open. Its header alone is read (its `moov` box, wherever it is in the file).
+    /// No reference of a reference movie is followed, to another file or to the network: the app makes no connection
+    /// of its own. A cancel of the task tells AVFoundation to stop loading.
+    static func movie(_ url: URL) async -> MovieSize? {
+        let asset = AVURLAsset(
+            url: url, options: [AVURLAssetReferenceRestrictionsKey: AVAssetReferenceRestrictions.forbidAll.rawValue])
+        return await withTaskCancellationHandler {
+            guard let track = try? await asset.loadTracks(withMediaType: .video).first,
+                let (natural, transform) = try? await track.load(.naturalSize, .preferredTransform)
+            else { return nil }
+            let shown = CGRect(origin: .zero, size: natural).applying(transform).standardized.size
+            let width = Double(shown.width)
+            let height = Double(shown.height)
+            guard width.isFinite, height.isFinite, width > 0, height > 0 else { return nil }
+            return MovieSize(width: width, height: height)
+        } onCancel: {
+            asset.cancelLoading()
+        }
+    }
+
+    /// A movie's frame as it is shown.
+    struct MovieSize: Sendable {
+        var width: Double
+        var height: Double
     }
 
     private static func picture(_ url: URL, name: String, sidecars: [String]) -> PreviewFacts? {

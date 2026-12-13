@@ -4,6 +4,7 @@
 import AppKit
 import BrowseyFileSystem
 import BrowseyFoundation
+import BrowseyTestSupport
 import Foundation
 import ImageIO
 import Testing
@@ -130,10 +131,11 @@ extension ExplorerWindowlessTests {
                     from: NSPoint(x: picture.minX - 4, y: picture.midY),
                     to: NSPoint(x: picture.minX + 6, y: picture.midY + 8))
                     == ["a.png"])
-            // Through the empty space above it, across the place's whole width.
+            // Through the empty space above it, across the place's whole width, short of the few points around the
+            // picture where a click would still take it.
             #expect(
                 drag(
-                    from: NSPoint(x: place.minX + 2, y: place.minY + 2), to: NSPoint(x: place.maxX, y: picture.minY - 2)
+                    from: NSPoint(x: place.minX + 2, y: place.minY + 2), to: NSPoint(x: place.maxX, y: picture.minY - 8)
                 )
                     == [])
             // On its caption, under the picture.
@@ -506,7 +508,7 @@ extension ExplorerWindowlessTests {
 
         // A shape learned from a preview, of a file whose header says none, gives way to that of a new preview of
         // another shape, as a document edited has; one read from a picture's header stands whatever a preview shows.
-        // Its row shows already, so it changes that row alone: wider, drawn whole in its square; narrower, its width.
+        // Its row shows already, so its place stays: wider or narrower, it is drawn whole in its square.
         @Test func aShapeLearnedFromAPreviewFollowsANewPreview() async throws {
             let harness = try ExplorerHarness.windowless()
             let folder = try harness.makeFolder(named: "Learned", files: 0)
@@ -533,11 +535,12 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { previews.places.aspect(ofItem: 0) == 1.5 })
             #expect(previews.places.place(ofItem: 0) == square)
             #expect(previews.places.picture(ofItem: 0) != previews.places.pictureRoom(ofItem: 0))
-            // A rounding's worth changes nothing; another shape is taken: narrower, it takes its own width.
+            // A rounding's worth changes nothing; another shape is taken: narrower, it is drawn whole inside its place,
+            // which still doesn't move.
             previews.pictureShapeKnown(of: document, size: NSSize(width: 301, height: 200))
             previews.pictureShapeKnown(of: document, size: NSSize(width: 200, height: 300))
-            #expect(await waitUntil { abs(aspect(0) - 2.0 / 3) < 0.05 })
-            #expect(previews.places.place(ofItem: 0)?.y == square?.y)
+            #expect(await waitUntil { previews.places.aspect(ofItem: 0).map { abs($0 - 2.0 / 3) < 0.01 } ?? false })
+            #expect(previews.places.place(ofItem: 0) == square)
             // The picture's header said 3:1: a preview of another shape doesn't move it.
             previews.pictureShapeKnown(of: DiskPath(try path(tab, "b.png")), size: NSSize(width: 200, height: 200))
             try await Task.sleep(for: .milliseconds(300))
@@ -662,7 +665,8 @@ extension ExplorerWindowlessTests {
             PreviewsViewController.farShapesWait = 0.6
             let harness = try ExplorerHarness.windowless()
             let names = (0..<150).map { String(format: "%03d.png", $0) }
-            let (_, _, previews) = try await openPictures(harness, names, width: 40, height: 20, shown: 2)
+            // Pictures with the pixels to fill their places, so each is laid out by its own shape.
+            let (_, _, previews) = try await openPictures(harness, names, width: 400, height: 200, shown: 2)
             let last = names.count - 1
             func isPlaced(_ index: Int) -> Bool {
                 let places = previews.places
@@ -930,8 +934,8 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // A panorama wider than the shapes Rows lays out is drawn whole and a few points tall in its place, its name on
-        // top over it; it takes a click and a drag's box across its whole place, not only on that thin strip.
+        // A panorama wider than the shapes Rows lays out fills its place, its middle shown, its name on top over it; it
+        // takes a click and a drag's box across its whole place.
         @Test func aPanoramaInRowsTakesAClickOnItsWholePlace() async throws {
             let harness = try ExplorerHarness.windowless()
             let (tab, probe, previews) = try await openPictures(harness, ["a.png"], width: 4000, height: 100)
@@ -942,13 +946,112 @@ extension ExplorerWindowlessTests {
             let collection = previews.collection
             let place = item.view.frame
             let drawn = item.view.convert(item.pictureFrame, to: collection)
-            #expect(drawn.height < place.height / 4)
+            #expect(drawn == place)
             #expect(previews.itemIndex(at: NSPoint(x: place.midX, y: place.minY + 4)) == 0)
             #expect(previews.itemIndex(at: NSPoint(x: place.minX + 4, y: place.midY)) == 0)
             let box = DragSelectionBox(
                 left: Double(place.minX + 2), top: Double(place.minY + 2), right: Double(place.midX),
                 bottom: Double(place.minY + 6))
             #expect(previews.marqueeHits(box: box, sizes: [:]).count == 1)
+            await harness.close()
+        }
+
+        // A picture far smaller than its place is drawn at most twice its pixels, or as an icon, on its place's foot,
+        // its name below it with captions On Top too; it takes a click on itself, thickened to a third of its row where
+        // thinner, and nothing else of its place does. The rename field goes over its caption.
+        @Test func aSmallPictureKeepsItsCaptionBelowAndTakesClicksOnItself() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = try harness.makeFolder(named: "Small", files: 0)
+            try writePicture(folder.appendingPathComponent("a.png"), width: 16, height: 16)
+            try writePicture(folder.appendingPathComponent("b.png"), width: 88, height: 31)
+            let tab = try await harness.open(folder.path)
+            tab.perform(.viewAsPreviewRows)
+            tab.perform(.previewCaptionName)
+            tab.perform(.previewCaptionsOver)
+            let probe = GridProbe(tab: tab)
+            #expect(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
+            harness.layout(tab)
+            let previews = try #require(probe.pane as? PreviewsViewController)
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return ["a.png", "b.png"].allSatisfy { probe.previewItems[$0]?.picture.image != nil }
+                })
+            probe.layout()
+            let collection = previews.collection
+            for (name, width, height) in [("a.png", 128.0, 128.0), ("b.png", 176.0, 62.0)] {
+                let item = try #require(probe.previewItems[name])
+                item.view.layoutSubtreeIfNeeded()
+                let index = try #require(tab.content.entries.firstIndex { $0.name == name })
+                let place = item.view.frame
+                let drawn = item.view.convert(item.pictureFrame, to: collection)
+                #expect(abs(drawn.width - width) <= 1 && abs(drawn.height - height) <= 1, "\(name) drawn \(drawn)")
+                let caption = try #require(item.captionFrame).offsetBy(dx: place.minX, dy: place.minY)
+                #expect(caption.minY >= drawn.maxY, "\(name)'s caption below its picture")
+                #expect(abs(caption.maxY - place.maxY) <= 1)
+                #expect(abs(previews.renameFrame(at: index).minY - (caption.minY - 2)) <= 1)
+                // On the picture; on it thickened to 64 points above its foot (the button, 62 high); above, empty space.
+                #expect(previews.itemIndex(at: NSPoint(x: drawn.midX, y: drawn.midY)) == index)
+                #expect(previews.itemIndex(at: NSPoint(x: drawn.midX, y: drawn.maxY - 63)) == index)
+                // Above it, in its place (the row as high as its tallest picture, the favicon): empty space.
+                if drawn.minY - place.minY > 8 {
+                    #expect(previews.itemIndex(at: NSPoint(x: place.midX, y: place.minY + 2)) == nil)
+                }
+                // Its row came down to its tallest picture: no empty band over them.
+                #expect(place.height <= 128 + 20 + 1)
+            }
+            await harness.close()
+        }
+
+        // In Grid a panorama drawn a few points high in its square takes a click and a drag's box on itself thickened
+        // upward to a third of the square, and the room above that stays empty space.
+        @Test func aThinPanoramaInGridTakesAClickAboveItsSliver() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (_, probe, previews) = try await openPictures(
+                harness, ["a.png"], width: 4000, height: 100, layout: .grid)
+            let item = try #require(probe.previewItems["a.png"])
+            item.view.layoutSubtreeIfNeeded()
+            let collection = previews.collection
+            let place = item.view.frame
+            let drawn = item.view.convert(item.pictureFrame, to: collection)
+            #expect(drawn.height < 10)
+            let above = NSPoint(x: drawn.midX, y: drawn.maxY - drawn.width / 3 + 6)
+            #expect(previews.itemIndex(at: above) == 0)
+            #expect(previews.itemIndex(at: NSPoint(x: drawn.midX, y: place.minY + 4)) == nil)
+            let box = DragSelectionBox(
+                left: Double(drawn.minX + 4), top: Double(above.y - 2), right: Double(drawn.minX + 8),
+                bottom: Double(above.y + 2))
+            #expect(previews.marqueeHits(box: box, sizes: [:]).count == 1)
+            await harness.close()
+        }
+
+        // A movie is laid out by its header's shape as a picture is, upright: a phone's portrait clip is narrow from
+        // the first, and its preview's shape doesn't move it.
+        @Test func aMovieIsLaidOutByItsHeadersShape() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = try harness.makeFolder(named: "Clips", files: 0)
+            try await TestMovies.write(
+                folder.appendingPathComponent("portrait.mov"), width: 64, height: 36,
+                transform: CGAffineTransform(rotationAngle: .pi / 2))
+            try writePicture(folder.appendingPathComponent("wide.png"), width: 900, height: 300)
+            let tab = try await harness.open(folder.path)
+            tab.perform(.viewAsPreviewRows)
+            let probe = GridProbe(tab: tab)
+            #expect(await waitUntil { tab.content.entries.count == 2 && probe.pane != nil })
+            harness.layout(tab)
+            let previews = try #require(probe.pane as? PreviewsViewController)
+            let index = try #require(tab.content.entries.firstIndex { $0.name == "portrait.mov" })
+            func shape() -> Double {
+                probe.layout()
+                let places = previews.places
+                guard let place = places.place(ofItem: index), let row = places.row(ofItem: index) else { return 0 }
+                return place.width / places.rows[row].pictureHeight
+            }
+            #expect(await waitUntil { abs(shape() - 36.0 / 64) < 0.02 })
+            previews.pictureShapeKnown(
+                of: DiskPath(tab.content.entries[index].path), size: NSSize(width: 16, height: 9))
+            try await Task.sleep(for: .milliseconds(200))
+            #expect(abs(shape() - 36.0 / 64) < 0.02)
             await harness.close()
         }
 

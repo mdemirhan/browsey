@@ -10,6 +10,8 @@ import Foundation
 ///   growing its height a little (or, where that would grow it more than taking the next picture in would shrink it,
 ///   by shrinking it), and the last row of each group keeps the height chosen. A file whose shape isn't known yet is
 ///   a square, a movie 16:9 (`wide`).
+/// - Either way a picture whose size in pixels is known is drawn at most `enlargesAtMost` times it, or at an icon's
+///   size where that is larger (`drawing(aspect:pixels:in:iconSide:mayFill:)`).
 ///
 /// A caption under the picture takes room below it in both layouts; one over its foot takes none. Each group starts
 /// on a row of its own after its header. Positions are in the scrolling content, from its top left corner.
@@ -62,9 +64,20 @@ public struct PreviewPlaces: Equatable, Sendable {
     /// picture's sides and foot.
     public static let overFadeRise = 14.0
     public static let overInset = 6.0
-    /// The shapes a picture is laid out at in Rows, widest and tallest: one beyond is drawn whole inside a place of
-    /// this shape, so a panorama or a strip doesn't make a row a few points tall.
-    public static let aspectRange = 0.2...8.0
+    /// The fewest points a side of a picture has to carry its ring, tags and badges on it, and to be taken as drawn
+    /// thick enough: thinner, it is drawn as one smaller than its room (`ItemDrawing.limited`).
+    public static let leastMarkedSide = 24.0
+    /// The shapes a picture is laid out at in Rows, widest and tallest: one beyond fills a place of this shape, its
+    /// middle shown, so a panorama or a strip doesn't make a row a few points tall.
+    public static let aspectRange = (1.0 / 3)...8.0
+    /// How thick at least, across its thin side, what takes a click on a picture is: a third of the row's height or of
+    /// the square's side, never under `leastReach` points (the owner, 2026-12-13).
+    public static let reachShare = 1.0 / 3
+    public static let leastReach = 32.0
+    /// How much larger than its pixels, a point a pixel, a picture is drawn at most, unless an icon's size is larger.
+    public static let enlargesAtMost = 2.0
+    /// The least a row of pictures all drawn smaller than their places comes down to, of the size chosen (`shortened`).
+    public static let leastRowShare = 0.5
 
     /// The height of a caption's text.
     public static func captionHeight(_ caption: PreviewCaption) -> Double {
@@ -83,6 +96,11 @@ public struct PreviewPlaces: Equatable, Sendable {
         public var items: Range<Int>
         /// The group it is in; 0 when nothing is grouped.
         public var group: Int
+        /// It came down to its small pictures' height (`shortened`): they are drawn whole in it, never cropped to the
+        /// shape their shorter places happen to have.
+        public var shortened = false
+        /// Its pictures' height as laid out, before it came down (`shortened`): where it fills the pane's width.
+        public var laidHeight: Double?
     }
 
     /// A group: where its header is, and its rows.
@@ -103,25 +121,35 @@ public struct PreviewPlaces: Equatable, Sendable {
     private var rowOf: [Int32] = []
     /// Each item's shape (width over height) where known, held to `aspectRange` for Rows.
     private var aspects: [Double?]
+    /// Each picture's own size in pixels where known (a bitmap's, read from its header); empty for none.
+    private var pixels: [PixelSize?]
     /// The items Rows lays out at `wideAspect` while their shape isn't known, rather than as squares: movies, most of
     /// which are that shape, so most never move as their shape comes.
     private let wide: IndexSet
     /// The shapes of pictures that came after their row was shown, and which their place, laid out by another shape,
-    /// doesn't have (`settleLate`): each is drawn whole inside its place.
-    private var lateShapes: [Int: Double] = [:]
+    /// doesn't have (`settleLate`): each is drawn whole inside its place, with its size in pixels where known.
+    private var lateShapes: [Int: LateDrawn] = [:]
+
+    private struct LateDrawn: Equatable, Sendable {
+        var aspect: Double
+        var pixels: PixelSize?
+    }
     /// Whether the items are in groups, each with its header.
     private let isGrouped: Bool
     public private(set) var contentHeight = 0.0
 
-    /// `aspects`: each item's picture's shape, width over height, nil where it isn't known. `groupCounts`: how many
-    /// items each group holds, in order; nil when nothing is grouped. `wide`: the items Rows lays out at `wideAspect`
-    /// while their shape isn't known.
+    /// `aspects`: each item's picture's shape, width over height, nil where it isn't known. `pixels`: each picture's own
+    /// size, where it has one known, in the same order; empty for none. `groupCounts`: how many items each group holds,
+    /// in order; nil when nothing is grouped. `wide`: the items Rows lays out at `wideAspect` while their shape isn't
+    /// known.
     public init(
-        metrics: Metrics, width: Double, aspects: [Double?], groupCounts: [Int]? = nil, wide: IndexSet = []
+        metrics: Metrics, width: Double, aspects: [Double?], pixels: [PixelSize?] = [], groupCounts: [Int]? = nil,
+        wide: IndexSet = []
     ) {
         self.metrics = metrics
         self.width = max(1, width)
         self.aspects = aspects
+        self.pixels = pixels.count == aspects.count ? pixels : []
         self.wide = wide
         let count = aspects.count
         lefts = Array(repeating: 0, count: count)
@@ -185,11 +213,36 @@ public struct PreviewPlaces: Equatable, Sendable {
     /// The shape Rows lays a movie out at while its own isn't known: 16:9, most movies'.
     public static let wideAspect = 16.0 / 9.0
 
-    /// An item's shape as Rows lays it out: a square where it isn't known, `wideAspect` for one of `wide`.
+    /// An item's shape as Rows lays it out (`layoutAspect`).
     private func rowAspect(_ index: Int) -> Double {
-        let aspect = aspects[index] ?? (wide.contains(index) ? Self.wideAspect : 1)
-        guard aspect.isFinite, aspect > 0 else { return 1 }
-        return min(Self.aspectRange.upperBound, max(Self.aspectRange.lowerBound, aspect))
+        let aspect = aspects[index]
+        return Self.layoutAspect(
+            aspect: aspect, pixels: pixels.isEmpty ? nil : pixels[index], wide: aspect == nil && wide.contains(index),
+            size: metrics.size)
+    }
+
+    /// A picture's shape as Rows lays it out at the row height `size`: its own, held to `aspectRange`; a square where
+    /// it isn't known, `wideAspect` for a movie (`wide`). A picture that would be drawn smaller than such a place (its
+    /// pixels too few to fill it, `drawing`) is laid out as wide as it would be drawn, or as an icon, whichever is
+    /// wider, so its place is about as wide as what it shows.
+    static func layoutAspect(aspect: Double?, pixels: PixelSize?, wide: Bool, size: Double) -> Double {
+        let own = aspect ?? (wide ? wideAspect : 1)
+        guard own.isFinite, own > 0 else { return 1 }
+        let shape = held(own)
+        guard let pixels, size > 0 else { return shape }
+        // Nearly every photo has the pixels to fill its place: it is laid out by its shape, worked out no further.
+        let width = Double(pixels.width)
+        let height = Double(pixels.height)
+        if width > 0, height > 0, max(shape * size / width, size / height) <= enlargesAtMost { return shape }
+        let room = GridRect(x: 0, y: 0, width: shape * size, height: size)
+        let drawn = drawing(aspect: own, pixels: pixels, in: room, iconSide: size * 2 / 3, mayFill: true)
+        guard drawn.limited else { return shape }
+        return held(max(drawn.picture.width, size * 2 / 3) / size)
+    }
+
+    /// `aspect` held to `aspectRange`.
+    static func held(_ aspect: Double) -> Double {
+        min(aspectRange.upperBound, max(aspectRange.lowerBound, aspect))
     }
 
     /// Lays out the rows of `items` from the first of them, at `start`. `meets`, asked of each row's first item past
@@ -241,7 +294,7 @@ public struct PreviewPlaces: Equatable, Sendable {
     private mutating func closeRow(_ items: Range<Int>, height: Double, fills: Bool, group: Int, top: Double)
         -> Double
     {
-        let pictureHeight = max(1, height.rounded(.down))
+        var pictureHeight = max(1, height.rounded(.down))
         let gaps = Self.gap * Double(items.count - 1)
         let natural = items.reduce(0.0) { $0 + rowAspect($1) * pictureHeight }
         // Rounding the height down left the row a little short of the pane's width: the widths make it up.
@@ -256,8 +309,38 @@ public struct PreviewPlaces: Equatable, Sendable {
             rowOf[item] = Int32(rows.count)
             left = right + Self.gap
         }
-        rows.append(Row(top: top, pictureHeight: pictureHeight, items: items, group: group))
+        let laid = pictureHeight
+        let shorter = shortened(items, height: pictureHeight)
+        if let shorter { pictureHeight = shorter }
+        rows.append(
+            Row(
+                top: top, pictureHeight: pictureHeight, items: items, group: group, shortened: shorter != nil,
+                laidHeight: shorter == nil ? nil : laid))
         return top + extent(pictureHeight) + Self.gap
+    }
+
+    /// The height of a row in Rows whose every picture is drawn smaller than its place (`drawing`, its pixels too few):
+    /// its tallest picture's, with room for a caption below it where captions are over the pictures, and never under
+    /// `leastRowShare` of the size chosen (the owner, 2026-12-13), so a row of small pictures has no empty band over
+    /// them. Its places keep their widths. Nil for a row with any other picture, or with nothing to take off.
+    private func shortened(_ items: Range<Int>, height: Double) -> Double? {
+        guard metrics.layout == .rows, !pixels.isEmpty, !items.isEmpty else { return nil }
+        var tallest = 0.0
+        for item in items {
+            guard let size = pixels[item] else { return nil }
+            let room = GridRect(x: 0, y: 0, width: widths[item], height: height)
+            let drawn = Self.drawing(
+                aspect: aspects[item], pixels: size, in: room,
+                iconSide: Self.enlargingSide(of: room, full: metrics.size),
+                mayFill: true)
+            guard drawn.limited else { return nil }
+            tallest = max(tallest, drawn.picture.height)
+        }
+        let onTop = metrics.captionPlace == .over && metrics.caption != .none
+        let caption = onTop ? Self.captionGap + Self.captionHeight(metrics.caption) : 0
+        // Never so low that a caption below its pictures would leave them under half the row (`drawing(ofItem:)`).
+        let shorter = max((metrics.size * Self.leastRowShare).rounded(), tallest + caption, caption * 2)
+        return shorter < height ? shorter : nil
     }
 
     // MARK: New shapes
@@ -271,13 +354,24 @@ public struct PreviewPlaces: Equatable, Sendable {
     /// changed besides moving: those to draw again.
     @discardableResult
     public mutating func reshape(_ changes: [(index: Int, aspect: Double?)]) -> Range<Int> {
+        reshape(changes.map { (index: $0.index, aspect: $0.aspect, pixels: nil) })
+    }
+
+    /// `reshape`, each change with the picture's size in pixels too, which is a change of its own at the same shape.
+    @discardableResult
+    public mutating func reshape(_ changes: [(index: Int, aspect: Double?, pixels: PixelSize?)]) -> Range<Int> {
         let count = aspects.count
         var changed: [Int] = []
         changed.reserveCapacity(changes.count)
+        if pixels.isEmpty, changes.contains(where: { $0.pixels != nil }) {
+            pixels = Array(repeating: nil, count: count)
+        }
         // A late shape drawn inside its place goes too: the place is laid out by the shape given, whatever it was.
-        for (index, aspect) in changes
-        where index >= 0 && index < count && (aspects[index] != aspect || lateShapes[index] != nil) {
+        for (index, aspect, size) in changes where index >= 0 && index < count {
+            let had = pixels.isEmpty ? nil : pixels[index]
+            guard aspects[index] != aspect || had != size || lateShapes[index] != nil else { continue }
             aspects[index] = aspect
+            if !pixels.isEmpty { pixels[index] = size }
             lateShapes[index] = nil
             changed.append(index)
         }
@@ -312,7 +406,9 @@ public struct PreviewPlaces: Equatable, Sendable {
                         || changed[nextChange] == row.items.upperBound && row.items.upperBound < group.items.upperBound)
                 guard hasChange else {
                     // As it was, moved.
-                    let moved = Row(top: top, pictureHeight: row.pictureHeight, items: row.items, group: number)
+                    let moved = Row(
+                        top: top, pictureHeight: row.pictureHeight, items: row.items, group: number,
+                        shortened: row.shortened, laidHeight: row.laidHeight)
                     if rows.count != nextOld { for item in row.items { rowOf[item] = Int32(rows.count) } }
                     rows.append(moved)
                     // Summed as a new layout sums it, so the two come out the same to the last bit.
@@ -361,7 +457,7 @@ public struct PreviewPlaces: Equatable, Sendable {
 
     /// The shape an item's picture is drawn by, width over height; nil where it isn't known.
     public func aspect(ofItem index: Int) -> Double? {
-        if let late = lateShapes[index] { return late }
+        if let late = lateShapes[index] { return late.aspect }
         return aspects.indices.contains(index) ? aspects[index] : nil
     }
 
@@ -379,58 +475,199 @@ public struct PreviewPlaces: Equatable, Sendable {
         return GridRect(x: lefts[index], y: row.top, width: widths[index], height: row.pictureHeight)
     }
 
-    /// Where an item's picture is drawn: its place's picture room in Rows (the picture filling it, or whole inside it
-    /// when its shape is beyond `aspectRange`); in Grid, the picture whole inside its square. Either way a picture
-    /// that doesn't fill its room stands on the room's foot, in the middle across, as Finder sets icons on a line, so
-    /// the captions of a row are on one line under them. A picture whose shape isn't known yet takes the whole room.
-    public func picture(ofItem index: Int) -> GridRect? {
-        guard let room = pictureRoom(ofItem: index) else { return nil }
-        if let late = lateShapes[index] { return Self.fitted(aspect: late, in: room, onFoot: true) }
-        guard let aspect = aspects[index], aspect.isFinite, aspect > 0 else { return room }
-        if metrics.layout == .rows, Self.aspectRange.contains(aspect) { return room }
-        return Self.fitted(aspect: aspect, in: room, onFoot: true)
+    /// What an item draws where (`ItemDrawing`), worked out once for the item itself, a click, a drag's box and the
+    /// rename field alike: its picture in its room by `drawing(aspect:pixels:in:iconSide:mayFill:)`, filling it in Rows
+    /// where it can (one that came late is drawn whole inside it); for a picture drawn smaller than it (`limited`), the
+    /// icon's square and the caption below it inside the place, with captions over the picture too.
+    public func drawing(ofItem index: Int) -> ItemDrawing? {
+        guard let room = pictureRoom(ofItem: index), let place = place(ofItem: index) else { return nil }
+        let late = lateShapes[index]
+        let aspect = late?.aspect ?? aspects[index]
+        let size = late.map(\.pixels) ?? (pixels.isEmpty ? nil : pixels[index])
+        let row = rowOf.indices.contains(index) ? rows[Int(rowOf[index])] : nil
+        let mayFill = metrics.layout == .rows && late == nil && row?.shortened != true
+        // The icon's size goes by the size chosen (a row's height in Rows, a square's side in Grid), so a row made
+        // shorter for its small pictures (`shortened`) draws them as the row of the size chosen would.
+        let full = metrics.layout == .rows ? metrics.size : room.height
+        var drawn = Self.drawing(
+            aspect: aspect, pixels: size, in: room, iconSide: Self.enlargingSide(of: room, full: full), mayFill: mayFill
+        )
+        var pictureRoom = room
+        let inside = Self.captionGap + Self.captionHeight(metrics.caption)
+        // One drawn whole and thin (a panorama in Grid, a strip, one that came late) is taken as one drawn smaller
+        // than its room: too thin to carry its ring, its marks or a caption on top, it has them around it, on the
+        // icon's square and below it.
+        let onTop = metrics.captionPlace == .over && metrics.caption != .none
+        // A caption below the picture, inside its place, leaves the picture half of the room at least.
+        let roomBelow = room.height - inside >= room.height / 2
+        // Too low for a caption over its foot (the caption and the inset under it), it goes below, where it fits.
+        let thin =
+            min(drawn.picture.width, drawn.picture.height) < Self.leastMarkedSide
+            || (onTop && roomBelow && drawn.picture.height < Self.captionHeight(metrics.caption) + Self.overInset)
+        // A row shortened for its pictures holds only pictures drawn smaller than the row of the size chosen: each is
+        // still one, though its shorter place may fit it exactly.
+        if !drawn.fills, thin || row?.shortened == true { drawn.limited = true }
+        // Its caption below it inside its place, as an icon's or a document's page's, the picture above it, drawn
+        // whole; in a row too low to leave the picture half of it, none (a narrow pane at the smallest size, details).
+        let below = drawn.limited && onTop
+        let captioned = !below || roomBelow
+        if below, captioned {
+            pictureRoom.height = room.height - inside
+            drawn = Self.drawing(
+                aspect: aspect, pixels: size, in: pictureRoom,
+                iconSide: Self.enlargingSide(of: pictureRoom, full: full), mayFill: false)
+            drawn.limited = true
+        }
+        let square = drawn.limited ? Self.iconSquare(in: pictureRoom, full: full) : nil
+        let reach = Self.thickened(drawn.picture, least: Self.reach(full: full), in: pictureRoom)
+        var caption: GridRect?
+        if metrics.caption != .none, captioned {
+            let height = Self.captionHeight(metrics.caption)
+            if metrics.captionPlace == .under || below {
+                caption = GridRect(
+                    x: place.x, y: pictureRoom.maxY + Self.captionGap, width: place.width, height: height)
+            } else {
+                let inset = Self.overInset
+                let picture = drawn.picture
+                caption = GridRect(
+                    x: picture.x + inset, y: picture.maxY - inset - height, width: max(0, picture.width - inset * 2),
+                    height: height)
+            }
+        }
+        return ItemDrawing(
+            picture: drawn.picture, fills: drawn.fills, limited: drawn.limited, square: square, reach: reach,
+            caption: caption, captionBelow: metrics.captionPlace == .under || below)
     }
 
-    /// Where an item takes a click or a drag's box: its picture as drawn, or for a picture beyond `aspectRange` as
-    /// much of its room as one of the nearest shape laid out would cover (`reach(of:aspect:in:)`).
-    public func reach(ofItem index: Int) -> GridRect? {
-        guard let picture = picture(ofItem: index) else { return nil }
-        guard let aspect = aspect(ofItem: index), let room = pictureRoom(ofItem: index) else { return picture }
-        return Self.reach(of: picture, aspect: aspect, in: room)
+    /// How thick at least what takes a click on a picture is, in a row or square `full` high (`reachShare`,
+    /// `leastReach`).
+    public static func reach(full: Double) -> Double { max(full * reachShare, leastReach) }
+
+    /// What takes a click on a picture drawn at `drawn` in `room`: the picture, thickened across a side thinner than
+    /// `least` to `least` (no more than the room has), a wide one upward from its foot, a tall one to each side of its
+    /// middle, so a panorama or a strip drawn a few points thin isn't taken only on its name. One drawn thick enough
+    /// takes it on itself alone.
+    public static func thickened(_ drawn: GridRect, least: Double, in room: GridRect) -> GridRect {
+        var rect = drawn
+        let tall = min(least, room.height)
+        if rect.height < tall {
+            rect.y = max(room.y, drawn.maxY - tall)
+            rect.height = drawn.maxY - rect.y
+        }
+        let wide = min(least, room.width)
+        if rect.width < wide {
+            let middle = drawn.x + drawn.width / 2
+            rect.x = min(max(room.x, middle - wide / 2), room.x + room.width - wide)
+            rect.width = wide
+        }
+        return rect
     }
 
-    /// Where a picture drawn at `drawn`, of `aspect`, in `room` takes a click: what is drawn, and for a shape beyond
-    /// `aspectRange` the room a picture of the nearest shape in it would take, standing on the same foot. A panorama
-    /// drawn a few points tall in its Rows place takes a click on the whole place, as wide as it is and as tall as a
-    /// picture eight times as wide as high, rather than on a sliver.
-    public static func reach(of drawn: GridRect, aspect: Double, in room: GridRect) -> GridRect {
-        guard aspect.isFinite, aspect > 0, !aspectRange.contains(aspect) else { return drawn }
-        let nearest = min(max(aspect, aspectRange.lowerBound), aspectRange.upperBound)
-        let shape = fitted(aspect: nearest, in: room, onFoot: true)
-        let left = min(drawn.x, shape.x)
-        let top = min(drawn.y, shape.y)
+    /// What an item draws where, in the scrolling content.
+    public struct ItemDrawing: Equatable, Sendable {
+        /// The picture as drawn.
+        public var picture: GridRect
+        /// It fills its room, cropped where its shape is another (Rows).
+        public var fills: Bool
+        /// It is drawn smaller than its room would draw it, its pixels too few (`drawing`): it keeps its caption below
+        /// it.
+        public var limited: Bool
+        /// The icon's square of a limited picture: where its icon goes while it has no picture, and its marks where it
+        /// is too small to carry them.
+        public var square: GridRect?
+        /// What takes a click on it, its caption below aside (`thickened`).
+        public var reach: GridRect
+        /// Its caption: under the room, below inside the place, or over the picture's foot; nil with no captions.
+        public var caption: GridRect?
+        /// Whether the caption is below the picture (under its room, or inside its place), not over it.
+        public var captionBelow: Bool
+    }
+
+    /// Where an item's picture is drawn (`drawing(ofItem:)`).
+    public func picture(ofItem index: Int) -> GridRect? { drawing(ofItem: index)?.picture }
+
+    /// Where an item's caption is (`drawing(ofItem:)`). Nil with no captions.
+    public func caption(ofItem index: Int) -> GridRect? { drawing(ofItem: index)?.caption }
+
+    /// Where an item takes a click or a drag's box, besides its caption below (`ItemDrawing.reach`).
+    public func reach(ofItem index: Int) -> GridRect? { drawing(ofItem: index)?.reach }
+
+    /// A picture's own size in pixels, a point a pixel, as its header says: what it is drawn no larger than
+    /// `enlargesAtMost` times, unless an icon's size is larger.
+    public struct PixelSize: Equatable, Sendable {
+        public var width: Float
+        public var height: Float
+
+        public init(width: Double, height: Double) {
+            self.width = Float(width)
+            self.height = Float(height)
+        }
+    }
+
+    /// How a picture is drawn in its room.
+    public struct Drawn: Equatable, Sendable {
+        public var picture: GridRect
+        public var fills: Bool
+        public var limited: Bool
+    }
+
+    /// How a picture of `aspect`, `pixels` in size where known, is drawn in `room`:
+    /// - **filling it** (`mayFill`, Rows), cropped to its middle where its shape is another, where that enlarges it no
+    ///   more than the most it may be (`enlargesAtMost` times its pixels, or as large as an icon's square of
+    ///   `iconSide`, whichever is larger), and where its pixels aren't known;
+    /// - **otherwise whole inside it**, as large as it fits and that most allow, standing on its foot in the middle
+    ///   across. One drawn smaller than it would fill (Rows) or fit (Grid) is `limited`.
+    /// One whose shape isn't known takes the room.
+    public static func drawing(
+        aspect: Double?, pixels: PixelSize?, in room: GridRect, iconSide: Double, mayFill: Bool
+    ) -> Drawn {
+        guard let pixels, pixels.width > 0, pixels.height > 0 else {
+            guard !mayFill, let aspect, aspect.isFinite, aspect > 0 else {
+                return Drawn(picture: room, fills: mayFill, limited: false)
+            }
+            return Drawn(picture: fitted(aspect: aspect, in: room, onFoot: true), fills: false, limited: false)
+        }
+        let width = Double(pixels.width)
+        let height = Double(pixels.height)
+        let most = max(enlargesAtMost, iconSide / max(width, height))
+        // It fills a place of its own shape (held to `aspectRange`, within the points the rows' rounding moves it), not
+        // one laid out about as wide as it is drawn whole, which cropping would cut into.
+        let shape = held(aspect ?? width / height)
+        let ownShape = abs(room.width - shape * room.height) <= shape + 3
+        if mayFill, ownShape, max(room.width / width, room.height / height) <= most {
+            return Drawn(picture: room, fills: true, limited: false)
+        }
+        let fit = min(room.width / width, room.height / height)
+        let scale = min(fit, most)
+        let limited = mayFill || scale < fit * 0.999
+        let drawnWidth = min(room.width, max(min(thinnest, room.width), (width * scale).rounded()))
+        let drawnHeight = min(room.height, max(min(thinnest, room.height), (height * scale).rounded()))
+        let picture = GridRect(
+            x: (room.x + (room.width - drawnWidth) / 2).rounded(), y: room.y + room.height - drawnHeight,
+            width: drawnWidth, height: drawnHeight)
+        return Drawn(picture: picture, fills: false, limited: limited)
+    }
+
+    /// The side a picture too small for its place may be enlarged to, in `room` of a row or square `full` high: two
+    /// thirds of `full`, no wider than the room. Not bounded by the room's height, as the picture's fitting in the room
+    /// bounds it there already, so a row made shorter doesn't shrink a picture it has room for.
+    static func enlargingSide(of room: GridRect, full: Double) -> Double {
+        max(0, min(room.width, full * 2 / 3).rounded(.down))
+    }
+
+    /// The side of the icon's square in `room`, in a row or square `full` high: two thirds of `full`, no wider or
+    /// higher than the room.
+    static func iconSide(of room: GridRect, full: Double) -> Double {
+        max(0, min(room.width, room.height, full * 2 / 3).rounded(.down))
+    }
+
+    /// The icon's square in `room`: what a file with no picture would show its icon in, standing on the room's foot in
+    /// its middle across.
+    static func iconSquare(in room: GridRect, full: Double) -> GridRect {
+        let side = iconSide(of: room, full: full)
         return GridRect(
-            x: left, y: top, width: max(drawn.maxX, shape.maxX) - left, height: max(drawn.maxY, shape.maxY) - top)
-    }
-
-    /// Where an item's caption is: under its picture's room, on one line with the rest of its row, as wide as the
-    /// place; or over the picture's foot, as wide as the picture. Nil with no captions.
-    public func caption(ofItem index: Int) -> GridRect? {
-        guard metrics.caption != .none, let place = place(ofItem: index), let picture = picture(ofItem: index),
-            let room = pictureRoom(ofItem: index)
-        else {
-            return nil
-        }
-        let height = Self.captionHeight(metrics.caption)
-        switch metrics.captionPlace {
-        case .under:
-            return GridRect(x: place.x, y: room.maxY + Self.captionGap, width: place.width, height: height)
-        case .over:
-            let inset = Self.overInset
-            return GridRect(
-                x: picture.x + inset, y: picture.maxY - inset - height, width: max(0, picture.width - inset * 2),
-                height: height)
-        }
+            x: (room.x + (room.width - side) / 2).rounded(), y: (room.y + room.height - side).rounded(), width: side,
+            height: side)
     }
 
     /// `room` with a picture of `aspect` whole inside it, in its middle, or standing on its foot (`onFoot`). A picture
@@ -469,48 +706,38 @@ public struct PreviewPlaces: Equatable, Sendable {
         case none
         /// The item's picture is drawn otherwise, in the place it had: nothing moves.
         case drawn(Int)
-        /// These items' places moved: the item's own and those after it in its row.
-        case moved(Range<Int>)
     }
 
-    /// The shape of a picture that came after its row was shown, `aspect`: its row stays as it is but for it, so
-    /// nothing shown moves but in its own row. Narrower than its place in Rows, it takes its own width, and the
-    /// pictures after it in the row move left by what it gave up, the row ending short of the pane's edge; as wide or
-    /// wider, it keeps its place and is drawn whole inside it, standing on its foot. The rows and groups after it
-    /// don't move. The shape its place was laid out by is kept apart from a wider one drawn inside it, which a later
-    /// shape is measured against.
+    /// The shape of a picture that came after its row was shown, `aspect`, with its size in pixels where known: its
+    /// place stays as it is, and so does every other, so nothing shown moves. In Rows a picture of another shape than
+    /// its place's, narrower or wider, is drawn whole inside it, standing on its foot, until the next layout gives it a
+    /// place of its own shape; the rows and groups after it don't move. The shape its place was laid out by is kept
+    /// apart from the one drawn inside it, which a later shape is measured against.
     @discardableResult
-    public mutating func settleLate(_ index: Int, aspect: Double) -> LateShape {
-        guard aspect.isFinite, aspect > 0, let number = row(ofItem: index) else { return .none }
-        let drawnBefore = picture(ofItem: index)
+    public mutating func settleLate(_ index: Int, aspect: Double, pixels size: PixelSize? = nil) -> LateShape {
+        guard aspect.isFinite, aspect > 0, row(ofItem: index) != nil else { return .none }
+        let drawnBefore = drawing(ofItem: index)
         /// Nothing moved: the picture is drawn otherwise, or as it was.
-        func drawn() -> LateShape { picture(ofItem: index) == drawnBefore ? .none : .drawn(index) }
+        func drawn() -> LateShape { drawing(ofItem: index) == drawnBefore ? .none : .drawn(index) }
         guard metrics.layout == .rows else {
             if aspects[index].map({ abs($0 - aspect) >= 0.01 }) ?? true { aspects[index] = aspect }
+            if size != nil, pixels.isEmpty { pixels = Array(repeating: nil, count: aspects.count) }
+            if !pixels.isEmpty { pixels[index] = size }
             return drawn()
         }
-        let row = rows[number]
-        let shape = min(Self.aspectRange.upperBound, max(Self.aspectRange.lowerBound, aspect))
-        // Against the shape its place was laid out by, its row's widths scaled to fill the pane as they are.
+        let had = pixels.isEmpty ? nil : pixels[index]
+        // Laid out by its shape already, within a rounding: known now, as a layout would take it.
         let laid = rowAspect(index)
-        guard abs(shape - laid) >= 0.01 else {
-            // Its place has its shape, within a rounding: it is known now, as a layout would take it.
+        if abs(Self.layoutAspect(aspect: aspect, pixels: size, wide: false, size: metrics.size) - laid) < 0.01,
+            had == size
+        {
             if aspects[index].map({ abs($0 - aspect) >= 0.01 }) ?? true { aspects[index] = aspect }
             if lateShapes[index] != nil { lateShapes[index] = nil }
             return drawn()
         }
-        let width = max(1, (widths[index] * shape / laid).rounded())
-        let given = widths[index] - width
-        guard given >= 1 else {
-            // Wider, or narrower by less than a point: drawn whole inside its place, laid out by the shape it had.
-            if lateShapes[index].map({ abs($0 - aspect) >= 0.01 }) ?? true { lateShapes[index] = aspect }
-            return drawn()
-        }
-        widths[index] = width
-        for item in (index + 1)..<row.items.upperBound { lefts[item] -= given }
-        aspects[index] = aspect
-        lateShapes[index] = nil
-        return .moved(index..<row.items.upperBound)
+        let late = LateDrawn(aspect: aspect, pixels: size)
+        if lateShapes[index] != late { lateShapes[index] = late }
+        return drawn()
     }
 
     // MARK: Finding
@@ -552,20 +779,16 @@ public struct PreviewPlaces: Equatable, Sendable {
     }
 
     /// What a drag-to-select's box touches: an item is touched where it takes a click (`reach(ofItem:)`) or on its
-    /// caption under it. `box` is in the scrolling content.
+    /// caption below its picture, each apart. `box` is in the scrolling content.
     public func hits(box: DragSelectionBox, entryPaths: [String]) -> [DragSelectionHit] {
         var hits: [DragSelectionHit] = []
         for index in items(from: box.top, to: box.bottom) where entryPaths.indices.contains(index) {
-            guard let picture = reach(ofItem: index) else { continue }
-            var touched = picture
-            if metrics.captionPlace == .under, let caption = caption(ofItem: index) {
-                touched = GridRect(
-                    x: min(picture.x, caption.x), y: picture.y,
-                    width: max(picture.maxX, caption.maxX) - min(picture.x, caption.x), height: caption.maxY - picture.y
-                )
-            }
-            let rect = DragSelectionBox(left: touched.x, top: touched.y, right: touched.maxX, bottom: touched.maxY)
-            if box.intersects(rect) { hits.append(DragSelectionHit(path: entryPaths[index], rect: rect)) }
+            guard let drawn = drawing(ofItem: index) else { continue }
+            var areas = [drawn.reach]
+            if drawn.captionBelow, let caption = drawn.caption { areas.append(caption) }
+            let touched = areas.map { DragSelectionBox(left: $0.x, top: $0.y, right: $0.maxX, bottom: $0.maxY) }
+            guard let first = touched.first(where: box.intersects) else { continue }
+            hits.append(DragSelectionHit(path: entryPaths[index], rect: first))
         }
         return hits
     }
@@ -609,8 +832,7 @@ extension PreviewPlaces {
         guard !aspects.isEmpty else { return 1 }
         var sum = 0.0
         for (index, aspect) in aspects.enumerated() {
-            let laid = aspect ?? (wide.contains(index) ? wideAspect : 1)
-            sum += min(max(laid, aspectRange.lowerBound), aspectRange.upperBound)
+            sum += layoutAspect(aspect: aspect, pixels: nil, wide: aspect == nil && wide.contains(index), size: 0)
         }
         return sum / Double(aspects.count)
     }
@@ -645,9 +867,14 @@ extension PreviewPlaces {
     /// folder's pictures `aspects`; `size` itself when there is none. Pictures that all fit in one row, which keeps the
     /// size chosen, go a step of points at a time.
     public static func rowsSize(
-        after size: Int, bigger: Bool, aspects: [Double?], wide: IndexSet = [], width: Double, sizes: ClosedRange<Int>,
-        step: Int
+        after size: Int, bigger: Bool, aspects: [Double?], pixels: [PixelSize?] = [], wide: IndexSet = [],
+        width: Double, sizes: ClosedRange<Int>, step: Int
     ) -> Int {
+        if pixels.count == aspects.count, pixels.contains(where: { $0 != nil }) {
+            return sizedRowsSize(
+                after: size, bigger: bigger, aspects: aspects, pixels: pixels, wide: wide, width: width, sizes: sizes,
+                step: step)
+        }
         let aspect = meanRowsAspect(aspects, wide: wide)
         if Double(aspects.count) <= picturesPerRow(size: Double(size), aspect: aspect, width: width) {
             return min(max(size + (bigger ? step : -step), sizes.lowerBound), sizes.upperBound)
@@ -664,19 +891,95 @@ extension PreviewPlaces {
         return next ?? size
     }
 
-    /// How many pictures a full row holds on average at `size`, laid out, for a few hundred of `aspects` taken evenly
-    /// across the folder, so the answer doesn't change as the pane scrolls.
-    static func laidOutPerRow(_ aspects: [Double?], wide: IndexSet = [], size: Int, width: Double) -> Double {
-        let stride = max(1, aspects.count / 300)
-        let taken = Array(Swift.stride(from: 0, to: aspects.count, by: stride))
-        let sample = taken.map { aspects[$0] }
+    /// `rowsSize` for a folder with pictures whose places depend on the row height (`layoutAspect`), a small
+    /// picture's being as wide as it is drawn: the pictures a full row holds are counted at every size of `step`, laid
+    /// out, and each count's step is the size at which its full rows come out nearest the size itself (where the
+    /// pictures fill the pane's width at about that height, as `rowsSizes` puts its steps, so a last row, which keeps
+    /// the size, is about as high as the rows above it); the smallest size is the first. A step goes to another count,
+    /// never to a size that holds the same pictures a row; Make Smaller ends at the smallest size, as the slider does.
+    /// Pictures that all fit in one row go a step of points at a time.
+    static func sizedRowsSize(
+        after size: Int, bigger: Bool, aspects: [Double?], pixels: [PixelSize?], wide: IndexSet, width: Double,
+        sizes: ClosedRange<Int>, step: Int
+    ) -> Int {
+        let sample = sampled(aspects, pixels: pixels, wide: wide)
+        func rows(_ height: Int) -> (count: Int, height: Double) {
+            let laid = laidOutRows(
+                sample.aspects, pixels: sample.pixels, wide: sample.wide, size: height, width: width, all: true)
+            return (Int(laid.perRow.rounded()), laid.height)
+        }
+        if rows(size).count >= aspects.count {
+            return min(max(size + (bigger ? step : -step), sizes.lowerBound), sizes.upperBound)
+        }
+        // Each count's size: the smallest size for the first, then the one whose rows come out nearest it.
+        var ladder: [(size: Int, count: Int, off: Double)] = []
+        var height = sizes.lowerBound
+        while height <= sizes.upperBound {
+            let laid = rows(height)
+            let off = abs(laid.height - Double(height))
+            if let last = ladder.last, last.count == laid.count {
+                if ladder.count > 1, off < last.off { ladder[ladder.count - 1] = (height, laid.count, off) }
+            } else {
+                ladder.append((height, laid.count, off))
+            }
+            height += max(1, step)
+        }
+        let now = rows(size).count
+        if bigger { return ladder.first { $0.size > size && $0.count < now }?.size ?? size }
+        return ladder.last { $0.size < size && $0.count > now }?.size ?? sizes.lowerBound
+    }
+
+    /// A few hundred of the pictures, in runs of neighbours taken evenly across the folder, so the layout of a sample
+    /// holds the shapes that sit together in it, as an ordered folder has them, and doesn't change as the pane scrolls.
+    static func sampled(_ aspects: [Double?], pixels: [PixelSize?] = [], wide: IndexSet = [])
+        -> (aspects: [Double?], pixels: [PixelSize?], wide: IndexSet)
+    {
+        let runs = 10
+        let run = 30
+        var taken: [Int] = []
+        if aspects.count <= runs * run {
+            taken = Array(aspects.indices)
+        } else {
+            for number in 0..<runs {
+                let start = number * aspects.count / runs
+                taken.append(contentsOf: start..<min(aspects.count, start + run))
+            }
+        }
         var sampleWide = IndexSet()
         if !wide.isEmpty {
             for (place, index) in taken.enumerated() where wide.contains(index) { sampleWide.insert(place) }
         }
+        let samplePixels = pixels.count == aspects.count ? taken.map { pixels[$0] } : []
+        return (taken.map { aspects[$0] }, samplePixels, sampleWide)
+    }
+
+    /// How many pictures a full row holds on average at `size`, laid out, for a few hundred of `aspects` taken evenly
+    /// across the folder, so the answer doesn't change as the pane scrolls.
+    static func laidOutPerRow(
+        _ aspects: [Double?], pixels: [PixelSize?] = [], wide: IndexSet = [], size: Int, width: Double,
+        all: Bool = false
+    ) -> Double {
+        laidOutRows(aspects, pixels: pixels, wide: wide, size: size, width: width, all: all).perRow
+    }
+
+    /// How many pictures a full row holds on average at `size`, laid out, and how high those rows come out; of a
+    /// sample of `aspects` (`sampled`), or all of them.
+    static func laidOutRows(
+        _ aspects: [Double?], pixels: [PixelSize?] = [], wide: IndexSet = [], size: Int, width: Double,
+        all: Bool = false
+    ) -> (perRow: Double, height: Double) {
+        let (sample, samplePixels, sampleWide) =
+            all ? (aspects, pixels, wide) : sampled(aspects, pixels: pixels, wide: wide)
         let metrics = Metrics(size: Double(size), layout: .rows, caption: .none, captionPlace: .under)
-        let full = PreviewPlaces(metrics: metrics, width: width, aspects: sample, wide: sampleWide).rows.dropLast()
-        guard !full.isEmpty else { return Double(sample.count) }
-        return Double(full.reduce(0) { $0 + $1.items.count }) / Double(full.count)
+        let full = PreviewPlaces(
+            metrics: metrics, width: width, aspects: sample, pixels: samplePixels, wide: sampleWide
+        ).rows.dropLast()
+        guard !full.isEmpty else { return (Double(sample.count), Double(size)) }
+        let count = Double(full.count)
+        return (
+            // A row of small pictures measured at the height it was laid out at, where it fills the pane.
+            Double(full.reduce(0) { $0 + $1.items.count }) / count,
+            full.reduce(0) { $0 + ($1.laidHeight ?? $1.pictureHeight) } / count
+        )
     }
 }

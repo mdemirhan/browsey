@@ -79,7 +79,7 @@ import Testing
 
     /// A reading by one reader, whose order a test can see, or by `readers` as the app's two.
     private func reading(_ reads: Reads, cache: PreviewFactsCache, readers: Int = 1) -> (PreviewFactsReading, Told) {
-        let reading = PreviewFactsReading(cache: cache) { path, _ in reads(path) }
+        let reading = PreviewFactsReading(cache: cache) { path, _, _ in reads(path) }
         reading.readersAtOnce = readers
         // A file held here stays one reader's, however long a busy run takes: no other goes on past it, but where a
         // test says so.
@@ -297,7 +297,7 @@ import Testing
         defer { directory.remove() }
         let first = diskStore(directory)
         let reads = Reads()
-        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: first)
+        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: first)
         earlier.read(wanted(["a.jpg", "b.jpg", "c.jpg"]))
         #expect(await waitUntil { !earlier.isReading })
         #expect(reads.read.count == 3)
@@ -305,7 +305,8 @@ import Testing
 
         let laterReads = Reads()
         let cache = PreviewFactsCache()
-        let later = PreviewFactsReading(cache: cache, read: { path, _ in laterReads(path) }, disk: diskStore(directory))
+        let later = PreviewFactsReading(
+            cache: cache, read: { path, _, _ in laterReads(path) }, disk: diskStore(directory))
         let told = Told()
         later.onRead = { told.batches.append($0.map(\.key.name)) }
         var changed = stamped("c.jpg")
@@ -329,7 +330,7 @@ import Testing
         defer { directory.remove() }
         let first = diskStore(directory)
         let reads = Reads()
-        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: first)
+        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: first)
         earlier.read(wanted(["a.jpg"]))
         #expect(await waitUntil { !earlier.isReading })
         var bare = stamped("a.jpg")
@@ -362,7 +363,7 @@ import Testing
             .init(stamp: PreviewFactsDiskStore.Stamp(earlier.stamp), found: .facts(PreviewFacts(width: 3, height: 2))))
         store.flush()
         let reads = Reads()
-        let reading = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: store)
+        let reading = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: store)
         reading.read([
             .init(plain, key: DiskPath(plain.path), sidecars: []), earlier,
             .init(turned, key: DiskPath(turned.path), sidecars: [sidecar]),
@@ -385,7 +386,7 @@ import Testing
         try FileManager.default.createSymbolicLink(atPath: folder + "/b.jpg", withDestinationPath: folder + "/a.jpg")
         let store = diskStore(directory)
         let reads = Reads()
-        let reading = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: store)
+        let reading = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: store)
         let listed = wanted(["a.jpg", "b.jpg"]).map { item in
             PreviewFactsReading.Wanted(
                 key: DiskPath(folder + "/" + item.key.name), path: folder + "/" + item.key.name, stamp: item.stamp)
@@ -406,14 +407,14 @@ import Testing
         defer { directory.remove() }
         let first = diskStore(directory)
         let reads = Reads()
-        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _ in reads(path) }, disk: first)
+        let earlier = PreviewFactsReading(cache: PreviewFactsCache(), read: { path, _, _ in reads(path) }, disk: first)
         earlier.read(wanted(["a.jpg", "b.jpg", "c.jpg"]))
         #expect(await waitUntil { !earlier.isReading })
         first.flush()
 
         let laterReads = Reads()
         let later = PreviewFactsReading(
-            cache: PreviewFactsCache(), read: { path, _ in laterReads(path) }, disk: diskStore(directory))
+            cache: PreviewFactsCache(), read: { path, _, _ in laterReads(path) }, disk: diskStore(directory))
         let told = Told()
         later.onRead = { told.batches.append($0.map(\.key.name)) }
         later.add(wanted(["a.jpg", "b.jpg"]), lookingUp: true)

@@ -2862,7 +2862,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let forNow: Bool
             switch item.found {
             case .facts, .none: forNow = false
-            case .forNow, .inCloudOnly: forNow = true
+            case .forNow, .inCloudOnly, .unanswered: forNow = true
             }
             ratingsKept[item.key] = KeptRating(stamp: stamp, rating: item.found.facts?.rating, forNow: forNow)
         }

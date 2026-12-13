@@ -22,13 +22,14 @@ extension ExplorerWindowlessTests {
             try Data(packet.utf8).write(to: url)
         }
 
-        /// A shoot: three pictures, rated five, two and none by their sidecars, one rejected, and a note.
+        /// A shoot: three pictures, rated five, two and none by their sidecars, one rejected, and a note. The pictures
+        /// have the pixels to fill their places, so their captions may go on top of them.
         private func shoot(_ harness: ExplorerHarness) throws -> String {
             let folder = harness.folder.url.appendingPathComponent("Shoot")
             try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
             for name in ["a", "b", "c", "d"] {
                 try TestPictures.writeJPEG(
-                    width: 40, height: 30, color: .red, to: folder.appendingPathComponent("\(name).jpg"))
+                    width: 400, height: 300, color: .red, to: folder.appendingPathComponent("\(name).jpg"))
             }
             try sidecar(folder.appendingPathComponent("a.xmp"), rating: 5)
             try sidecar(folder.appendingPathComponent("b.xmp"), rating: 2)

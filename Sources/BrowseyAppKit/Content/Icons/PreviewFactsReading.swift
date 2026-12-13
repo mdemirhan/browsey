@@ -85,7 +85,7 @@ final class PreviewFactsCache {
         switch found.found {
         case .facts(let facts): return .read(facts)
         case .none: return .read(nil)
-        case .inCloudOnly: return .forNow(nil)
+        case .inCloudOnly, .unanswered: return .forNow(nil)
         case .forNow(let facts): return .forNow(facts)
         }
     }
@@ -106,7 +106,7 @@ final class PreviewFactsCache {
         guard let found = kept.read(key) else { return nil }
         switch found.found {
         case .facts(let facts), .forNow(let facts): return .some(facts)
-        case .none, .inCloudOnly: return .some(nil)
+        case .none, .inCloudOnly, .unanswered: return .some(nil)
         }
     }
 
@@ -369,7 +369,10 @@ final class PreviewFactsReading {
     }
 
     private let cache: PreviewFactsCache
-    private let read: @Sendable (String, [String]) -> PreviewFacts.Found
+    /// Reads a file's facts, given its sidecars and whether its read is still wanted (a movie's waits on AVFoundation,
+    /// and lets go once the list is replaced or stopped).
+    typealias ReadFacts = @Sendable (String, [String], @escaping @Sendable () -> Bool) -> PreviewFacts.Found
+    private let read: ReadFacts
     /// Where the facts read are kept between launches, looked up before any file is read; nil keeps none.
     private let disk: PreviewFactsDiskStore?
     /// Told what was found of the files read, in a batch.
@@ -395,7 +398,7 @@ final class PreviewFactsReading {
 
     init(
         cache: PreviewFactsCache = .shared,
-        read: @escaping @Sendable (String, [String]) -> PreviewFacts.Found = { PreviewFacts.find($0, sidecars: $1) },
+        read: @escaping ReadFacts = { PreviewFacts.find($0, sidecars: $1, isCancelled: $2) },
         disk: PreviewFactsDiskStore? = nil
     ) {
         self.cache = cache
@@ -623,7 +626,7 @@ final class PreviewFactsReading {
     /// `checksLinks`: each file and its sidecars are looked at as they are read, for a link the folder's listing
     /// didn't show (a file replaced by one since), whose facts aren't kept on disk.
     private nonisolated static func readBatch(
-        queue: Queue, generation: Int, reader: Int, checksLinks: Bool, read: (String, [String]) -> PreviewFacts.Found
+        queue: Queue, generation: Int, reader: Int, checksLinks: Bool, read: ReadFacts
     ) {
         let began = ContinuousClock.now
         // When the first file to read first was taken.
@@ -632,8 +635,11 @@ final class PreviewFactsReading {
             if next.first, firstSince == nil { firstSince = .now }
             queue.setBusy(reader, (.now, next.wanted.key))
             var wanted = next.wanted
-            let found = read(wanted.path, wanted.sidecars)
-            if checksLinks, !wanted.isLink, ([wanted.path] + wanted.sidecars).contains(where: isLink) {
+            let found = read(wanted.path, wanted.sidecars) { queue.generation != generation }
+            // Looked at for a link only where what was found may be kept on disk, and still wanted.
+            if checksLinks, !wanted.isLink, found.mayBeKept, queue.generation == generation,
+                ([wanted.path] + wanted.sidecars).contains(where: isLink)
+            {
                 wanted.isLink = true
             }
             queue.setBusy(reader, nil)

@@ -13,8 +13,16 @@ struct PreviewItemLook: Equatable {
     var captionFrame: NSRect?
     var captionPlace: PreviewCaptionPlace
     var captions: PreviewCaption
-    /// The picture fills its room (Rows), or sits whole inside it (Grid, and a shape Rows can't lay out).
+    /// The picture fills its room (Rows), or sits whole inside it (Grid, one that came late, one too small to fill it).
     var fills: Bool
+    /// The picture is drawn smaller than its room would draw it, its pixels too few (`PreviewPlaces.drawing`): `picture`
+    /// is where it is drawn, and its caption is below it.
+    var limited = false
+    /// A limited picture's icon's square: where its icon goes while it has no picture, and its marks where it is too
+    /// small to carry them.
+    var square: NSRect?
+    /// How thick at least what takes a click on the picture is (`PreviewPlaces.reach(full:)`).
+    var leastReach: CGFloat = 0
     /// The details line, for captions that show it.
     var details: String?
     /// The format's badge, where the folder has more than one format.
@@ -461,6 +469,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private var look: PreviewItemLook?
     private var iconRequest: LoadHandle?
     private var thumbnailRequest: LoadHandle?
+    /// The pixels the picture was last asked for at (`PreviewsViewController.previewPixelSize`).
+    private var askedSize: Int?
     private var isConfiguring = false
     /// The file whose picture is drawn, and whose icon.
     private var picturePath: DiskPath?
@@ -533,6 +543,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         iconWait = nil
         key = nil
         itemIndex = nil
+        askedSize = nil
     }
 
     // MARK: Showing an entry
@@ -572,6 +583,10 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         look = pane.itemLook(for: entry, key: key, at: index ?? itemIndex)
         if picturePath == key { picture.setFills(look?.fills ?? true) }
         applyLook(pane: pane, entry: entry, key: key)
+        // Cropped now (Grid switched to Rows, another size), it asks for more of its pixels.
+        if !stoppedAsking, let at = index ?? itemIndex, let asked = askedSize, pane.previewPixelSize(at: at) > asked {
+            loadThumbnail(entry, key: key, index: at, pane: pane)
+        }
     }
 
     func previewWanted(now: Bool) {
@@ -584,6 +599,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     func loadThumbnail(_ entry: DirectoryEntry, key: DiskPath, index: Int?, pane: IconViewController) {
         guard let pane = pane as? PreviewsViewController else { return }
         // The request before goes once the new one is made: for the same file, the load under way answers both.
+        askedSize = nil
         let before = thumbnailRequest
         defer { before?.cancel() }
         thumbnailRequest = nil
@@ -601,7 +617,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         }
         // The size and the screen's colour space first, then what is kept: a picture kept for a screen of another
         // space is given meanwhile, so the picture drawn of the file stays until the new one comes.
-        let size = pane.thumbnailPixelSize
+        let size = index.map(pane.previewPixelSize(at:)) ?? pane.thumbnailPixelSize
+        askedSize = size
         let space = pane.thumbnailScreenSpace
         let unknown = !store.isKept(path: entry.path)
         let keepsPicture = unknown && picturePath == key
@@ -852,8 +869,8 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private var captionOff = false
     /// A caption on top of a picture too narrow to carry it, left off as Photos leaves it off small pictures.
     private var captionCrowded = false
-    /// What takes a click, in the item's view: what is drawn, the picture or the icon, a picture beyond the shapes
-    /// laid out as one at their edge (`PreviewPlaces.reach(of:aspect:in:)`).
+    /// What takes a click, in the item's view, besides its caption: what is drawn, the picture thickened where it is
+    /// thin (`PreviewPlaces.thickened`), or the icon.
     private(set) var reachFrame = NSRect.zero
 
     /// Whether a caption on top fits a picture drawn `width` wide: its name's start and its details' first fact.
@@ -861,6 +878,9 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     static let onTopLeastWidth: CGFloat = 64
     /// The room between the name and a mark beside it on its line.
     static let markGap: CGFloat = 4
+    /// The fewest points a side of a limited picture has to carry the ring, the tags and the badges on it: smaller, the
+    /// ring goes around it and the marks on the icon's square (`PreviewPlaces.leastMarkedSide`).
+    static let leastMarkedSide = CGFloat(PreviewPlaces.leastMarkedSide)
     /// How narrow a name gets before the sidecars' badge beside it gives way.
     static let leastNameWidth: CGFloat = 40
 
@@ -876,7 +896,9 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     }
 
     private var captionOnTop: Bool {
-        guard let look, look.captionPlace == .over, look.captionFrame != nil, iconView.isHidden else { return false }
+        guard let look, look.captionPlace == .over, look.captionFrame != nil, iconView.isHidden, !look.limited else {
+            return false
+        }
         return picturePath != nil ? pictureIsOpaque : showsPictureKind
     }
 
@@ -890,27 +912,31 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         let gap = CGFloat(PreviewPlaces.captionGap)
         // A caption that would be on top of what isn't a picture goes below it, inside the place.
         let belowInside = look.captionPlace == .over && look.captionFrame != nil && !onTop
-        var pictureRoom = room
-        if belowInside { pictureRoom.size.height = max(0, room.height - gap - captionHeight) }
+        // A limited picture is drawn where the places put it, its caption below it inside its place already.
+        var pictureRoom = look.limited && look.place != .zero ? look.place : room
+        if belowInside { pictureRoom.size.height = max(0, pictureRoom.height - gap - captionHeight) }
         // A picture whose shape is known sits whole in its room unless it fills it.
-        var shown = pictureRoom
-        var reach = pictureRoom
+        var shown = look.limited ? look.picture : pictureRoom
         // It stands on its room's foot, as the places put pictures, so the captions of a row are on one line.
-        if picturePath != nil, pictureSize.width > 0, pictureSize.height > 0, !look.fills || belowInside {
+        if !look.limited, picturePath != nil, pictureSize.width > 0, pictureSize.height > 0,
+            !look.fills || belowInside
+        {
             let aspect = Double(pictureSize.width / pictureSize.height)
-            let fitted = PreviewPlaces.fitted(aspect: aspect, in: GridRect(pictureRoom), onFoot: true)
-            shown = NSRect(fitted)
-            // What takes a click goes by the whole room the places gave the picture, its foot where the picture's is.
-            var place = look.place == .zero ? pictureRoom : look.place
-            place.size.height = max(0, pictureRoom.maxY - place.minY)
-            reach = NSRect(PreviewPlaces.reach(of: fitted, aspect: aspect, in: GridRect(place)))
+            // One that fills its place cropped (a panorama past the shapes laid out) fills what is left of it above
+            // its caption, rather than shrinking to a strip.
+            let crops = look.fills && !PreviewPlaces.aspectRange.contains(aspect)
+            if !crops {
+                shown = NSRect(PreviewPlaces.fitted(aspect: aspect, in: GridRect(pictureRoom), onFoot: true))
+            }
         }
         picture.frame = shown
         placeholder.frame = shown
         // An icon is two thirds of its room's shorter side, standing on the room's foot in its middle, as Finder sets
         // icons on a line: its caption is on the line of its row's.
         var icon: NSRect
-        if look.captionFrame != nil, !onTop {
+        if look.limited, let square = look.square {
+            icon = square
+        } else if look.captionFrame != nil, !onTop {
             let side = min(room.width, room.height) * 2 / 3
             let fit = min(side, pictureRoom.height)
             icon = NSRect(
@@ -920,30 +946,44 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             icon = NSRect(x: room.midX - side / 2, y: room.midY - side / 2, width: side, height: side)
         }
         iconView.frame = icon
-        // What is drawn: the selection, the format, the tags and the clipboard's badge go on it.
+        // What is drawn: the selection goes on it, and the format, the tags and the clipboard's badge where it holds
+        // them; on a picture too small to, they go on the icon's square, where its icon would be.
         let drawn = iconView.isHidden ? shown : icon
-        reachFrame = iconView.isHidden ? reach : icon
-        // The ring on the edge of what is drawn, and the gap inside it, so neither reaches past the place.
-        ring.frame = drawn
-        ringGapView?.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
-        let inset: CGFloat = drawn.width < 80 ? 3 : 5
+        let tiny = iconView.isHidden && look.limited && min(shown.width, shown.height) < Self.leastMarkedSide
+        let marked = tiny ? icon : drawn
+        // Thickened within the whole room the places gave the picture (not the picture's own frame, which in Grid is
+        // what is drawn), its foot where the picture's is.
+        var reachRoom = look.place == .zero ? pictureRoom : look.place
+        reachRoom.size.height = max(0, pictureRoom.maxY - reachRoom.minY)
+        reachFrame =
+            iconView.isHidden
+            ? NSRect(PreviewPlaces.thickened(GridRect(shown), least: Double(look.leastReach), in: GridRect(reachRoom)))
+            : icon
+        // The ring on the edge of what is drawn, and the gap inside it, so neither reaches past the place; around a
+        // picture too small to show under them, just outside it, reaching at most a few points into the gap around its
+        // place (narrower than the gap), never over the picture nor the next place.
+        let around = Self.ringWidth + Self.ringGap
+        let ringed = tiny ? shown.insetBy(dx: -around, dy: -around) : drawn
+        ring.frame = ringed
+        ringGapView?.frame = ringed.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
+        let inset: CGFloat = marked.width < 80 ? 3 : 5
         if showsBadge {
             let size = badge.badgeSize
             badge.frame = PictureLabel.onWholePixels(
-                NSRect(x: drawn.minX + inset, y: drawn.minY + inset, width: size.width, height: size.height),
+                NSRect(x: marked.minX + inset, y: marked.minY + inset, width: size.width, height: size.height),
                 scale: scale)
         }
-        var right = drawn.maxX - inset
+        var right = marked.maxX - inset
         if !clipboardBadge.isHidden {
             let size = CGFloat(DesignTokens.iconGrid.clipboardBadgeSize)
-            clipboardBadge.frame = NSRect(x: right - size, y: drawn.minY + inset, width: size, height: size)
+            clipboardBadge.frame = NSRect(x: right - size, y: marked.minY + inset, width: size, height: size)
             right -= size + 4
         }
         if !tagBackdrop.isHidden {
             let padding: CGFloat = 3
             let width = tagDots.dotsWidth + padding * 2
             let height = TagDotsView.diameter + padding * 2
-            tagBackdrop.frame = NSRect(x: right - width, y: drawn.minY + inset, width: width, height: height)
+            tagBackdrop.frame = NSRect(x: right - width, y: marked.minY + inset, width: width, height: height)
             tagBackdrop.layer?.cornerRadius = height / 2
             tagDots.frame = NSRect(x: padding, y: padding, width: tagDots.dotsWidth, height: TagDotsView.diameter)
         }
@@ -995,7 +1035,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         let onLine = look.captionFrame != nil && !captionCrowded
         let starsOnLine = onLine && onTop
         ratingMark.onLine = starsOnLine
-        ratingMark.narrow = starsOnLine || drawn.width < PreviewRatingLabel.narrowWidth
+        ratingMark.narrow = starsOnLine || marked.width < PreviewRatingLabel.narrowWidth
         // The rename field covers the line, and the marks on it.
         ratingMark.isHidden = ratingMark.rating == nil || (starsOnLine && captionOff)
         sidecarMark.lineColors = onLine ? lineColors(onTop: onTop, pill: pill) : nil
@@ -1011,13 +1051,15 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         // The name's line with the marks beside it, in the item's coordinates: asked for only where a mark sits on it,
         // as it measures the name.
         func line() -> NSRect { caption.lineFrame.offsetBy(dx: caption.frame.minX, dy: caption.frame.minY) }
-        let footBottom = drawn.maxY - inset
+        // On a wide thin picture's icon's square, the marks at its foot go above the picture and its ring, not on it.
+        let wideThin = tiny && shown.width > shown.height
+        let footBottom = (wideThin ? min(marked.maxY, ringed.minY) : marked.maxY) - inset
         if !ratingMark.isHidden {
             let size = ratingMark.badgeSize
             let frame =
                 starsOnLine
                 ? NSRect(x: line().minX, y: line().midY - size.height / 2, width: size.width, height: size.height)
-                : NSRect(x: drawn.minX + inset, y: footBottom - size.height, width: size.width, height: size.height)
+                : NSRect(x: marked.minX + inset, y: footBottom - size.height, width: size.width, height: size.height)
             ratingMark.frame = PictureLabel.onWholePixels(frame, scale: scale)
         }
         if sidecarsOnLine {
@@ -1032,7 +1074,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             let size = sidecarMark.badgeSize
             sidecarMark.frame = PictureLabel.onWholePixels(
                 NSRect(
-                    x: drawn.maxX - inset - size.width, y: footBottom - size.height, width: size.width,
+                    x: marked.maxX - inset - size.width, y: footBottom - size.height, width: size.width,
                     height: size.height),
                 scale: scale)
         }
@@ -1061,7 +1103,17 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
             if let index = resolved {
                 let entry = pane.entries[index]
                 let next = pane.itemLook(for: entry, key: key, at: index)
-                if next != look { look = next }
+                if next != look {
+                    look = next
+                    // A row too low for a small picture's caption below it has none: it may go or come back.
+                    captionOff = next?.captionFrame == nil || pane.renamingPath == key
+                    // Another place (the pane resized): the picture may fill it now, or no longer, and a crop asks
+                    // for more of its pixels.
+                    if picturePath == key { picture.setFills(next?.fills ?? true) }
+                    if !stoppedAsking, let asked = askedSize, pane.previewPixelSize(at: index) > asked {
+                        loadThumbnail(entry, key: key, index: index, pane: pane)
+                    }
+                }
             }
         }
         layoutParts()
@@ -1110,13 +1162,13 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         iconWait?.cancel()
         iconWait = nil
         stoppedAsking = true
+        askedSize = nil
     }
 
-    /// A press is on the item on its picture's room, or on its caption under it.
     /// The parts that take a click, in the item's view: what is drawn (the picture, or the icon, a few points around
-    /// it so a small one is easy to hit; a panorama or a strip beyond the shapes laid out as one at their edge, so one
-    /// drawn a few points thin isn't taken only on its name) and the caption's text under it, as Finder's icons take
-    /// clicks; the room around them is the view's empty space.
+    /// it so a small one is easy to hit), a thin picture thickened to at least a third of its row's height or square's
+    /// side (`PreviewPlaces.thickened`), so one drawn a few points thin isn't taken only on its name; and the caption's
+    /// text under it, as Finder's icons take clicks. The room around them is the view's empty space.
     var clickAreas: [NSRect] {
         guard look != nil else { return [] }
         var areas = [reachFrame.insetBy(dx: -Self.clickSlack, dy: -Self.clickSlack)]
