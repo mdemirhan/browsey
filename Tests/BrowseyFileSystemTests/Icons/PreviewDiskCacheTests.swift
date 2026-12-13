@@ -245,6 +245,25 @@ import os
         return sources
     }
 
+    // Cleared, the cache keeps no picture and takes no space; what is made after it is kept again, its folders made
+    // anew, and the next walk counts it from nothing.
+    @Test func aClearedCacheKeepsNothingAndKeepsWhatComesAfter() async throws {
+        let setup = try setup()
+        defer { setup.root.remove() }
+        let sources = try await fill(setup, count: 3)
+        #expect(await setup.cache.bytesOnDisk() > 0)
+        await setup.cache.clear()
+        #expect(await setup.cache.bytesOnDisk() == 0)
+        #expect(sources.allSatisfy { setup.cache.read($0, bucket: 256) == nil })
+        let photo = setup.root.appending("after.jpg")
+        try writePhoto(photo, .red)
+        _ = await setup.renderer.renderThumbnail(path: photo.path, size: 256)
+        setup.cache.waitForWork()
+        let source = try #require(PreviewDiskCache.source(ofPath: photo.path))
+        #expect(setup.cache.read(source, bucket: 256) != nil)
+        #expect(setup.cache.trimNow().bytes == (await setup.cache.bytesOnDisk()))
+    }
+
     // Past its limit, a walk removes the least recently used until 80% of it is left, the newest kept; it runs on the
     // cache's queue, never the main thread, which a walk asked of it directly refuses.
     @Test @MainActor func trimmingKeepsTheNewestWithinTheLimitOffTheMainThread() async throws {

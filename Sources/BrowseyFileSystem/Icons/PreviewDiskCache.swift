@@ -379,6 +379,28 @@ public final class PreviewDiskCache: Sendable {
         if delay > 0 { queue.asyncAfter(deadline: .now() + delay, execute: walk) } else { queue.async(execute: walk) }
     }
 
+    /// Removes every entry, after the writes asked for so far; the writes after it keep pictures again. On the cache's
+    /// queue: no entry is written half into an emptied folder.
+    public func clear() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            queue.async {
+                CacheFormats.empty(self.directory)
+                self.state.withLock {
+                    $0.knownTotal = 0
+                    $0.writtenSinceCheck = 0
+                }
+                done.resume()
+            }
+        }
+    }
+
+    /// The space the entries take on disk, after the writes asked for so far.
+    public func bytesOnDisk() async -> Int {
+        await withCheckedContinuation { (done: CheckedContinuation<Int, Never>) in
+            queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory)) }
+        }
+    }
+
     /// Waits until the writes and trims asked for so far are done: for a test.
     public func waitForWork() {
         queue.sync {}

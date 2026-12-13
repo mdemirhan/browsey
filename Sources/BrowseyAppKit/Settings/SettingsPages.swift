@@ -26,6 +26,11 @@ final class SettingsPageView: NSView {
     let theme: Theme
     /// The Shortcuts tab's view, whose search field goes beside the title.
     private(set) var shortcuts: ShortcutSettingsView?
+    /// The Previews tab's row of the previews kept on disk, its Clear button, and the reading of their size under way.
+    private(set) var cachedPreviewsRow: SettingsRowView?
+    private(set) var clearCachedPreviewsButton: SettingsButton?
+    private var cachedPreviewsReading: Task<Void, Never>?
+    private var clearingCachedPreviews = false
 
     init(tab: SettingsTab, host: any SettingsPageHost, theme: Theme) {
         self.tab = tab
@@ -43,6 +48,10 @@ final class SettingsPageView: NSView {
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
+
+    isolated deinit {
+        cachedPreviewsReading?.cancel()
+    }
 
     override var isFlipped: Bool { true }
 
@@ -229,10 +238,66 @@ final class SettingsPageView: NSView {
             kinds.card.add(row(kind.label, kind.detail, control))
             onRefresh { control.isOn = !$0.iconPreviewKindsOff.contains(kind) }
         }
+        buildCachedPreviews()
     }
 
     @objc private func restorePreviewKinds(_ sender: Any?) {
         update { $0.iconPreviewKindsOff = [] }
+    }
+
+    /// The previews and facts kept on disk, how much they take, and a button that removes them.
+    private func buildCachedPreviews() {
+        let cached = section("Cached Previews")
+        let clear = SettingsButton(title: "Clear", theme: theme)
+        clear.setAccessibilityLabel("Clear cached previews")
+        clear.setAccessibilityIdentifier("settings.cachedPreviews.clear")
+        clear.isEnabled = false
+        clear.target = self
+        clear.action = #selector(clearCachedPreviews(_:))
+        let row = row("Previews kept on disk", Self.cachedPreviewsDescription(bytes: nil), clear)
+        cached.card.add(row)
+        cachedPreviewsRow = row
+        clearCachedPreviewsButton = clear
+        readCachedPreviewsSize()
+    }
+
+    /// What the row says of the previews kept on disk: what they are, and what they take once that is known.
+    static func cachedPreviewsDescription(bytes: Int?) -> String {
+        let what =
+            "Previews and the shapes, dates and ratings of pictures are kept so that folders you’ve seen show at "
+            + "once. Previews of a disk that isn’t encrypted stay after you eject it."
+        guard let bytes else { return what }
+        if bytes == 0 { return what + " None are kept now." }
+        // The number and its unit kept on one line.
+        let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+            .replacingOccurrences(of: " ", with: "\u{00A0}")
+        return what + " They take \(size)."
+    }
+
+    /// Reads what the previews kept on disk take, in the background, and shows it; Clear is on once there are some.
+    private func readCachedPreviewsSize() {
+        guard let services = host?.services else { return }
+        cachedPreviewsReading?.cancel()
+        cachedPreviewsReading = Task { @MainActor [weak self] in
+            let bytes = await services.cachedPreviewsBytes()
+            guard let self, !Task.isCancelled else { return }
+            cachedPreviewsRow?.setDescription(Self.cachedPreviewsDescription(bytes: bytes))
+            clearCachedPreviewsButton?.isEnabled = bytes > 0 && !clearingCachedPreviews
+            host?.pageLayoutChanged()
+        }
+    }
+
+    @objc private func clearCachedPreviews(_ sender: Any?) {
+        guard let services = host?.services, !clearingCachedPreviews else { return }
+        clearingCachedPreviews = true
+        clearCachedPreviewsButton?.isEnabled = false
+        cachedPreviewsReading?.cancel()
+        Task { @MainActor [weak self] in
+            await services.clearCachedPreviews()
+            guard let self else { return }
+            clearingCachedPreviews = false
+            readCachedPreviewsSize()
+        }
     }
 
     // MARK: Files

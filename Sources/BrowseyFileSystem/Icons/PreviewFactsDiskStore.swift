@@ -236,6 +236,30 @@ public final class PreviewFactsDiskStore: Sendable {
         }
     }
 
+    /// Removes every folder's facts, those waiting to be written too; facts found after it are kept again. On the
+    /// store's queue, after the writes under way.
+    public func clear() async {
+        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+            queue.async {
+                self.state.withLock {
+                    $0.pending = [:]
+                    $0.writing = [:]
+                    $0.writtenSinceCheck = 0
+                    $0.bytesSinceCheck = 0
+                }
+                CacheFormats.empty(self.directory)
+                done.resume()
+            }
+        }
+    }
+
+    /// The space the folders' files take on disk, after the writes under way.
+    public func bytesOnDisk() async -> Int {
+        await withCheckedContinuation { (done: CheckedContinuation<Int, Never>) in
+            queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory)) }
+        }
+    }
+
     /// Writes what waits now, on the calling thread: for a test, and at quit.
     public func flush() {
         queue.sync { writePending() }

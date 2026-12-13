@@ -21,17 +21,54 @@ public enum CacheFormats {
     /// they were before their formats were named, and each `<name>-<n>` with `n` below `format`. Never one of a newer
     /// format, which a newer build beside this one writes, nor anything else in `parent`.
     public static func olderFolders(_ name: String, format: Int, in parent: DiskPath) -> [DiskPath] {
+        folders(name, in: parent).filter { folder in
+            folder.name == name || (Self.format(of: folder.name, cache: name) ?? format) < format
+        }
+    }
+
+    /// Every folder in `parent` of the cache `name`, of any format: the one named `name` alone and each `<name>-<n>`.
+    public static func folders(_ name: String, in parent: DiskPath) -> [DiskPath] {
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: parent.string) else { return [] }
         return names.sorted().compactMap { child in
+            guard child == name || format(of: child, cache: name) != nil else { return nil }
             let path = parent.appending(child)
             var info = stat()
             guard lstat(path.string, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return nil }
-            if child == name { return path }
-            let prefix = name + "-"
-            guard child.hasPrefix(prefix), let number = Int(child.dropFirst(prefix.count)),
-                String(number) == child.dropFirst(prefix.count), number >= 0, number < format
-            else { return nil }
             return path
+        }
+    }
+
+    /// The format a folder named `child` is of, as a folder of the cache `name`; nil for any other name.
+    static func format(of child: String, cache name: String) -> Int? {
+        let prefix = name + "-"
+        guard child.hasPrefix(prefix) else { return nil }
+        let digits = child.dropFirst(prefix.count)
+        guard let number = Int(digits), number >= 0, String(number) == digits else { return nil }
+        return number
+    }
+
+    /// The space the files in `folder`, and in the folders in it, take on disk, whole blocks; 0 for one not there.
+    /// Walks it: off the main thread.
+    public static func bytes(in folder: DiskPath) -> Int {
+        let keys: [URLResourceKey] = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey]
+        guard
+            let walk = FileManager.default.enumerator(
+                at: folder.url(isDirectory: true), includingPropertiesForKeys: keys, options: [])
+        else { return 0 }
+        var total = 0
+        for case let url as URL in walk {
+            guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else {
+                continue
+            }
+            total += values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0
+        }
+        return total
+    }
+
+    /// Removes everything in `folder`, leaving it: a cache's writes make the folders in it again as they need them.
+    public static func empty(_ folder: DiskPath) {
+        for child in (try? FileManager.default.contentsOfDirectory(atPath: folder.string)) ?? [] {
+            try? FileManager.default.removeItem(atPath: folder.appending(child).string)
         }
     }
 

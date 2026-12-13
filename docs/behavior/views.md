@@ -451,6 +451,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   - **The disk cache** (`PreviewDiskCache`): previews are kept on disk in the user's Caches (`~/Library/Caches/app.browsey.mac/Previews-2/`, the facts in `PreviewFacts-5/` beside it), so a folder seen before shows at once, after a relaunch too.
     Each cache's folder is named with the format of what is in it (`CacheFormats`): a build that writes another format starts a folder of its own, and 20 s after launch the folders of older formats are removed, the one named `Previews` alone of the builds before included, each once no build has written it for a day (an older build may be running beside this one); never a newer format's, and never in a test or a timed run.
     The facts take 100 MB of disk at most, beside their 20,000 folders, the least recently used going first.
+    **Settings → Previews ▸ Previews kept on disk** says what the previews and facts take on disk, every format's folder counted, read in the background as the page opens; **Clear** removes them all, after the writes under way, those of other formats too, and is off while there are none.
+    What is on screen stays, in memory; what is made after it is kept again.
     Nothing is written beside the pictures, so it serves disks and shares that can't be written;
     the system may empty it when space is short.
     A rename or a move on the same volume keeps a picture's entry;

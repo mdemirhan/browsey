@@ -22,6 +22,9 @@ final class SettingsRecorder {
     var colorPickerStarts: [String] = []
     /// The tags Spotlight answers are in use on this Mac, for the tag keys' pickers.
     var tagsInUse: [FinderTag] = []
+    /// The space the previews kept on disk take, and how many times they were cleared.
+    var cachedPreviewsBytes = 0
+    var cachedPreviewsCleared = 0
 
     /// Every change so far, merged.
     var saved: [String: JSONNode] { patches.reduce(into: [:]) { $0.merge($1) { _, new in new } } }
@@ -60,6 +63,11 @@ enum SettingsTestKit {
         services.knownTags = { [] }
         services.tagsInUse = { recorder.tagsInUse }
         services.tagColorNames = { colorNames }
+        services.cachedPreviewsBytes = { recorder.cachedPreviewsBytes }
+        services.clearCachedPreviews = {
+            recorder.cachedPreviewsCleared += 1
+            recorder.cachedPreviewsBytes = 0
+        }
         let controller = SettingsWindowController(
             tab: tab,
             load: {

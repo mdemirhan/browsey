@@ -94,6 +94,37 @@ enum PreviewThumbnails {
         return named.isEmpty && Bundle.main.bundleIdentifier == AppStatePaths.bundleID
     }
 
+    /// The folders of the previews and facts kept on disk other than the ones written now: those of other formats, in
+    /// the app's own caches only.
+    private static func otherFormatsFolders() -> [DiskPath] {
+        guard cachesAreTheApps else { return [] }
+        let caches = AppStatePaths.caches()
+        let own: Set<DiskPath> = [diskCache.directory, factsDisk.directory]
+        return [AppStatePaths.previewsCacheName, AppStatePaths.previewFactsCacheName]
+            .flatMap { CacheFormats.folders($0, in: caches) }
+            .filter { !own.contains($0) }
+    }
+
+    /// The space the previews and facts kept on disk take, those of other formats too (Settings → Previews). Walks
+    /// them in the background.
+    static func cachedBytes() async -> Int {
+        let (pictures, facts, others) = (diskCache, factsDisk, otherFormatsFolders())
+        let elsewhere = await Task.detached(priority: .utility) { others.reduce(0) { $0 + CacheFormats.bytes(in: $1) } }
+            .value
+        return await pictures.bytesOnDisk() + facts.bytesOnDisk() + elsewhere
+    }
+
+    /// Removes the previews and facts kept on disk, those of other formats too (Settings → Previews): what is on
+    /// screen stays, and what is made from now on is kept again.
+    static func clearCached() async {
+        let (pictures, facts, others) = (diskCache, factsDisk, otherFormatsFolders())
+        await pictures.clear()
+        await facts.clear()
+        await Task.detached(priority: .utility) {
+            for folder in others { try? FileManager.default.removeItem(atPath: folder.string) }
+        }.value
+    }
+
     /// How long after launch the caches' older formats are removed, as the walks wait for the first window's pictures.
     private static let olderFormatsAfter: TimeInterval = 20
 
