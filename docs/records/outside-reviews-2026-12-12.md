@@ -188,6 +188,26 @@ changed during a walk walked again, and Settings' size and "being kept" state.
 - **A size can count one entry twice** where HFS+ renames a write over an entry within the second a walk passes it.
 - **A Quick Look fallback picture of a RAW isn't turned** though its version carries the sidecar's turn (older).
 
+### Phase 5 (2026-12-13)
+
+Built, each reviewed by Gemini 4 Neon (high) and GPT 6.3 Astra (high) in two rounds, with no blocker left:
+- **Regression tests** for Phase 1's fixes: the undo fuzz changes tags and permissions too, and checks that items no
+  operation was about keep their path and metadata, and that a tag or permission change changes only its items; a Save
+  refused for a file written between its check and its write; a move whose copy can't be opened written out with its
+  whole disk before the original goes, and the original kept where that fails.
+- **Fixed sleeps** counted again by a stated rule (157, from 119; the old count, by the same rule, was 116), two in
+  `PictureLoaderTests` turned into waits on the loader's work.
+- **`MetricsTests`** checks what the design's lengths keep to (orders, limits, fits) in place of typing them again.
+- **`accent.json`** holds only what its test reads, all 622 cases kept (32,349 lines to 18,664), and the test fails on a
+  key it doesn't read.
+- **`affected-tests.sh`** counts the types a source file extends, each part of a dotted name, under the quarter rule.
+- **A release keeps a record of the tests it ran** (`build/logs/release-X.Y.Z-tests.txt`): each bundle's run and
+  skipped, the real windows', a test skipped only where no run ran it, a missing results file named, the gates it ran
+  with. `releases.md` says to read it.
+
+Found on the way and fixed: `rawsAreReadByTwoReaders` took one reader's start for granted, and failed on a busy Mac
+(docs/process/debugging.md). Controller decomposition stays opportunistic, as the phase said.
+
 ## Findings that stand, by phase
 
 ### Phase 0: do first (all small; crash, privacy and other people's data) — done, see above
@@ -232,7 +252,7 @@ changed during a walk walked again, and Settings' size and "being kept" state.
 | C11 | Third-party sidecar probes: 24–28 `lstat` calls per picture shown (`XMPLookup.swift:44`); use `SidecarIndex`. (G) | Agree | Low (visible on shares) | Occasional | S–M | Low |
 | C12 | Focus Peaking: about 100 MB transient memory and a scalar Sobel filter; vImage would fix it. (G) | Agree | Low | Occasional | S–M | Low |
 
-### Phase 3: questions for the owner (each with my recommendation)
+### Phase 3: questions for the owner (each with my recommendation) — answered and built, see above
 
 - **May a folder's listing say that a picture has no sidecar (C11, and the RAW turn today)?** It saves 4 looks a picture for XMP and 24 for other apps' sidecars, each a trip on a share, but is right only while the folder is watched and its listing current. Two ways: (a) the watch tells exactly when a pane's listing is current (stream confirmed live and its time compared, or the folder read since), withdrawing it on every stop, pause, failure and close: precise, but a state machine across `FolderWatches`, the panes and the listing cache; (b) each answer checks the folder's modified time against the listing's, one `stat` a picture instead of 28: simple and robust whatever the watch does, but a disk whose times are whole seconds (HFS+, FAT, some shares) can miss a sidecar made in the same second as the listing was read. Recommendation: (b), with the listing's time read before its entries, and a listing whose folder changed within two seconds of being read never trusted.
 
@@ -311,7 +331,7 @@ filter and movies changing shape: [preview-requests-and-shapes/](preview-request
 filter took out are no longer made, a filter checks no preview kept again, shapes learned from previews are kept for the
 reading of the folder, and a movie is laid out 16:9 until its shape is known.
 
-### Phase 5: tests and tooling
+### Phase 5: tests and tooling — done, see above
 
 - **A regression test with each fix above**:
   - Undo fuzz with tag and permission actions, and the invariant "unrelated ids keep their path and metadata";
