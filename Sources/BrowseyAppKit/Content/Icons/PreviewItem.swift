@@ -1002,24 +1002,28 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         var sidecarsOnLine = onLine && showsSidecars && !captionOff
         caption.leadingRoom = starsOnLine && !ratingMark.isHidden ? ratingMark.badgeSize.width + Self.markGap : 0
         caption.trailingRoom = sidecarsOnLine ? sidecarMark.badgeSize.width + Self.markGap : 0
-        // The sidecars' badge gives way before the name is down to a few letters.
-        if sidecarsOnLine, caption.nameRoom < min(caption.nameWidth, Self.leastNameWidth) {
+        // The sidecars' badge gives way before the name is down to a few letters. The name is measured only where its
+        // room is short of that, as measuring a marked name lays it out.
+        if sidecarsOnLine, caption.nameRoom < Self.leastNameWidth, caption.nameRoom < caption.nameWidth {
             sidecarsOnLine = false
             caption.trailingRoom = 0
         }
-        let line = caption.lineFrame.offsetBy(dx: caption.frame.minX, dy: caption.frame.minY)
+        // The name's line with the marks beside it, in the item's coordinates: asked for only where a mark sits on it,
+        // as it measures the name.
+        func line() -> NSRect { caption.lineFrame.offsetBy(dx: caption.frame.minX, dy: caption.frame.minY) }
         let footBottom = drawn.maxY - inset
         if !ratingMark.isHidden {
             let size = ratingMark.badgeSize
             let frame =
                 starsOnLine
-                ? NSRect(x: line.minX, y: line.midY - size.height / 2, width: size.width, height: size.height)
+                ? NSRect(x: line().minX, y: line().midY - size.height / 2, width: size.width, height: size.height)
                 : NSRect(x: drawn.minX + inset, y: footBottom - size.height, width: size.width, height: size.height)
             ratingMark.frame = PictureLabel.onWholePixels(frame, scale: scale)
         }
         if sidecarsOnLine {
             // After the name below the picture; at the line's right end on its foot.
             let size = sidecarMark.badgeSize
+            let line = line()
             let right = onTop ? caption.frame.maxX : line.maxX
             sidecarMark.frame = PictureLabel.onWholePixels(
                 NSRect(x: right - size.width, y: line.midY - size.height / 2, width: size.width, height: size.height),
