@@ -493,10 +493,22 @@ import Testing
         reads.hold("/f/a.arw")
         reading.read(wanted(["a.arw", "b.arw", "c.jpg", "d.arw"]))
         #expect(await waitUntil { Set(told.all) == ["b.arw", "c.jpg", "d.arw"] })
-        #expect(reads.most.raws == 2, "a RAW read beside the one held")
         reads.letGo()
         #expect(await waitUntil { !reading.isReading })
         #expect(Set(told.all) == ["a.arw", "b.arw", "c.jpg", "d.arw"] && told.all.count == 4)
+
+        // Two RAWs held as they are read: both readers are in one at once. Waited for by the reads begun, not by when
+        // the others were told, which a busy Mac can have one reader finish before the other has begun.
+        let both = Reads()
+        let (twice, _) = self.reading(both, cache: PreviewFactsCache(), readers: 2)
+        both.hold("/f/e.arw")
+        both.hold("/f/f.arw")
+        twice.read(wanted(["e.arw", "f.arw"]))
+        #expect(await waitUntil { Set(both.read) == ["/f/e.arw", "/f/f.arw"] })
+        #expect(both.most.raws == 2, "two RAWs read at once")
+        both.letGo()
+        both.letGo()
+        #expect(await waitUntil { !twice.isReading })
     }
 
     // With two readers the files in view still go first: both readers, held, take them next once let go, and nothing
