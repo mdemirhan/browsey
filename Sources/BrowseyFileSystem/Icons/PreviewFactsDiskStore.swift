@@ -46,14 +46,21 @@ public final class PreviewFactsDiskStore: Sendable {
         }
     }
 
-    /// The folder's file as written.
+    /// The folder's file as written: its files in a list, each with its name, as a dictionary's keys would take two
+    /// names that differ only in how an accent is written for one.
     private struct Folder: Codable {
         var version: Int
         var path: String
-        var files: [String: File]
+        var files: [File]
+
+        /// The files by name, compared byte by byte.
+        var byName: [DiskPath: File] {
+            Dictionary(files.map { (DiskPath($0.name), $0) }, uniquingKeysWith: { _, last in last })
+        }
     }
 
     private struct File: Codable {
+        var name: String
         var modified: Int64?
         var size: Int64?
         var width: Double?
@@ -65,7 +72,8 @@ public final class PreviewFactsDiskStore: Sendable {
         var rating: Int8?
         var turn: UInt8?
 
-        init(_ kept: Kept) {
+        init(name: String, _ kept: Kept) {
+            self.name = name
             modified = kept.stamp.modifiedMs
             size = kept.stamp.sizeBytes
             sidecars = kept.stamp.sidecars == 0 ? nil : kept.stamp.sidecars
@@ -99,7 +107,9 @@ public final class PreviewFactsDiskStore: Sendable {
     /// 3: a camera's own rating of 0 no longer unrates a picture (`XMPSummary`): the ratings kept by 2 are read again.
     /// 4: the date taken is the camera's clock (`PreviewFacts.takenClockMs`), no longer a moment in the time zone it
     /// was read in: the dates kept by 3 are read again.
-    static let formatVersion = 4
+    /// 5: the files in a list, each with its name, told apart byte by byte: two names that differ only in how an
+    /// accent is written each have their own facts.
+    static let formatVersion = 5
     /// How long writes wait after the last fact came, so a folder's facts go in together, and how long at most while
     /// they keep coming.
     let writeAfter: TimeInterval
@@ -114,9 +124,9 @@ public final class PreviewFactsDiskStore: Sendable {
     private struct State {
         var limit: Int
         /// The facts waiting to be written, by folder, then by file name.
-        var pending: [String: [String: Kept]] = [:]
+        var pending: [DiskPath: [DiskPath: Kept]] = [:]
         /// Those being written now, which a load in the meantime finds as it would the file written.
-        var writing: [String: [String: Kept]] = [:]
+        var writing: [DiskPath: [DiskPath: Kept]] = [:]
         var writeWaits = false
         /// When the first and the last of the facts waiting came (system uptime).
         var firstPending: TimeInterval = 0
@@ -165,22 +175,20 @@ public final class PreviewFactsDiskStore: Sendable {
 
     // MARK: Reading
 
-    /// What is kept of the folder's files, by name; nothing for a folder not kept or not seen. Reads a file: off the
-    /// main thread.
-    public func load(folder: String) -> [String: Kept] {
+    /// What is kept of the folder's files, by name (a `DiskPath` of the name alone, told apart byte by byte); nothing
+    /// for a folder not kept or not seen. Reads a file: off the main thread.
+    public func load(folder: String) -> [DiskPath: Kept] {
         guard keeps(folder: folder) else { return [:] }
+        let key = DiskPath(folder)
         let file = filePath(folder: folder)
-        var kept: [String: Kept] = [:]
-        if let data = try? Data(contentsOf: file.url(isDirectory: false)),
-            let stored = try? PropertyListDecoder().decode(Folder.self, from: data),
-            stored.version == Self.formatVersion, stored.path == folder
-        {
+        var kept: [DiskPath: Kept] = [:]
+        if let stored = read(file, folder: key) {
             touch(file)
             kept.reserveCapacity(stored.files.count)
-            for (name, file) in stored.files { kept[name] = file.kept }
+            for file in stored.files { kept[DiskPath(file.name)] = file.kept }
         }
         // Written since, not yet on disk, or being written: the newer, those waiting the newest.
-        let (writing, pending) = state.withLock { ($0.writing[folder] ?? [:], $0.pending[folder] ?? [:]) }
+        let (writing, pending) = state.withLock { ($0.writing[key] ?? [:], $0.pending[key] ?? [:]) }
         for (name, file) in writing { kept[name] = file }
         for (name, file) in pending { kept[name] = file }
         return kept
@@ -197,7 +205,7 @@ public final class PreviewFactsDiskStore: Sendable {
         }
         let uptime = ProcessInfo.processInfo.systemUptime
         let start = state.withLock { state -> Bool in
-            state.pending[folder, default: [:]][name] = kept
+            state.pending[DiskPath(folder), default: [:]][DiskPath(name)] = kept
             state.lastPending = uptime
             guard !state.writeWaits else { return false }
             state.writeWaits = true
@@ -228,14 +236,14 @@ public final class PreviewFactsDiskStore: Sendable {
     }
 
     private func writePending() {
-        let pending = state.withLock { state -> [String: [String: Kept]] in
+        let pending = state.withLock { state -> [DiskPath: [DiskPath: Kept]] in
             state.writeWaits = false
             state.writing = state.pending
             defer { state.pending = [:] }
             return state.pending
         }
         guard !pending.isEmpty else { return }
-        for (folder, files) in pending where keeps(folder: folder) {
+        for (folder, files) in pending where keeps(folder: folder.string) {
             write(folder: folder, files: files)
         }
         state.withLock { $0.writing = [:] }
@@ -248,21 +256,26 @@ public final class PreviewFactsDiskStore: Sendable {
         if trim { trimNow() }
     }
 
-    private func write(folder: String, files: [String: Kept]) {
-        let file = filePath(folder: folder)
-        var stored =
-            (try? Data(contentsOf: file.url(isDirectory: false))).flatMap {
-                try? PropertyListDecoder().decode(Folder.self, from: $0)
-            }
-            .flatMap { $0.version == Self.formatVersion && $0.path == folder ? $0 : nil }
-            ?? Folder(version: Self.formatVersion, path: folder, files: [:])
+    /// The file of `folder` at `file`, as this version writes it.
+    private func read(_ file: DiskPath, folder: DiskPath) -> Folder? {
+        guard let data = try? Data(contentsOf: file.url(isDirectory: false)),
+            let stored = try? PropertyListDecoder().decode(Folder.self, from: data),
+            stored.version == Self.formatVersion, DiskPath(stored.path) == folder
+        else { return nil }
+        return stored
+    }
+
+    private func write(folder: DiskPath, files: [DiskPath: Kept]) {
+        let file = filePath(folder: folder.string)
+        var byName = read(file, folder: folder)?.byName ?? [:]
         // Files gone from the folder since go, so a folder whose files come and go doesn't keep every one it ever held.
         // Only on a disk of this Mac's: the folder is listed on the queue quit waits on, and a share that stopped
         // answering would hold quit there; a share's folder keeps what it had, within the store's limit.
-        if !stored.files.isEmpty, onLocalDisk(folder) == true, let names = Self.names(inFolder: folder) {
-            stored.files = stored.files.filter { names.contains($0.key) }
+        if !byName.isEmpty, onLocalDisk(folder.string) == true, let names = Self.names(inFolder: folder.string) {
+            byName = byName.filter { names.contains($0.key.string) }
         }
-        for (name, kept) in files { stored.files[name] = File(kept) }
+        for (name, kept) in files { byName[name] = File(name: name.string, kept) }
+        let stored = Folder(version: Self.formatVersion, path: folder.string, files: Array(byName.values))
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
         guard let data = try? encoder.encode(stored) else { return }
@@ -274,7 +287,8 @@ public final class PreviewFactsDiskStore: Sendable {
     }
 
     /// The names in `folder` now, as its listing gives them; nil when it can't be listed to its end (gone, or a disk
-    /// that stopped answering), so nothing kept is let go on a guess.
+    /// that stopped answering), so nothing kept is let go on a guess. Compared as `String`s, a name written with its
+    /// accents another way is the same: a file is let go only once nothing in its folder may be it.
     static func names(inFolder folder: String) -> Set<String>? {
         guard let listing = opendir(folder) else { return nil }
         defer { closedir(listing) }

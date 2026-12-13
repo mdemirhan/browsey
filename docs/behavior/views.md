@@ -379,6 +379,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     The app crashed once in macOS's RAW decoder with three reads at once, but many reads at once didn't crash it again in any test ([the investigation](../records/raw-reads-at-once/README.md)), and the pictures of the Previews view go through the same decoder four at a time.
     How the readers share the list is in [the previews' pipeline](../records/previews-pipeline.md).
     **The facts read are kept on disk between launches**: the shape, the exposure, the pages and the date taken of each file, beside the previews' cache, checked against each file's modification time and size, so a folder seen before is laid out once, at once, after a relaunch too.
+    Files and folders are told apart byte by byte: two names that differ only in how an accent is written (a share or a disk that keeps both) each have their own facts. A file's facts are let go, at its folder's next write, only once nothing in the folder may be it, its name written either way.
     Nothing is kept for a folder on an encrypted volume other than the cache's own, as for the previews, asked each time.
     Nor for a link, or a picture whose sidecar is one, as the listing gives it or as found when it is read (a file replaced by a link since), nor looked up for one: what it leads to may be on an encrypted disk, which the look at the link's own folder wouldn't see.
     A disk of this Mac's that doesn't say whether it is encrypted is taken for one, here and for the previews; a share isn't.

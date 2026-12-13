@@ -208,6 +208,50 @@ import os
         #expect(store.load(folder: folder).keys.sorted() == ["b.jpg"])
     }
 
+    // Two files whose names differ only in how an accent is written (a disk that keeps both, a share's) each have their
+    // own facts, kept apart in memory and in the file written, and a folder named so is its own.
+    @Test func namesWrittenTwoWaysKeepTheirOwnFacts() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let (composed, decomposed) = ("Caf\u{E9}.jpg", "Cafe\u{301}.jpg")
+        #expect(composed == decomposed && DiskPath(composed) != DiskPath(decomposed))
+        let other = PreviewFactsDiskStore.Stamp(modifiedMs: 1, sizeBytes: 2)
+        let folder = "/p/Trip"
+        let first = store(directory)
+        first.record(folder: folder, name: composed, .init(stamp: stamp, found: .facts(facts)))
+        first.record(folder: folder, name: decomposed, .init(stamp: other, found: .none))
+        #expect(first.load(folder: folder).count == 2)
+        first.flush()
+        let kept = store(directory).load(folder: folder)
+        #expect(kept.count == 2)
+        #expect(kept[DiskPath(composed)] == .init(stamp: stamp, found: .facts(facts)))
+        #expect(kept[DiskPath(decomposed)] == .init(stamp: other, found: .none))
+        // The folder named the other way is another folder.
+        #expect(store(directory).load(folder: "/p/Caf\u{E9}").isEmpty)
+        first.record(folder: "/p/Cafe\u{301}", name: "a.jpg", .init(stamp: stamp, found: .none))
+        first.flush()
+        #expect(store(directory).load(folder: "/p/Caf\u{E9}").isEmpty)
+        #expect(store(directory).load(folder: "/p/Cafe\u{301}").count == 1)
+    }
+
+    // A folder's file written by an older format is a miss, its facts read again, and the next write replaces it.
+    @Test func anOlderFormatsFileIsAMiss() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        let store = store(directory)
+        let folder = "/p/Trip"
+        let url = store.fileURL(folder: folder)
+        try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let older: [String: Any] = [
+            "version": 4, "path": folder, "files": ["a.jpg": ["modified": 1_700_000_000_000, "size": 4096]],
+        ]
+        try PropertyListSerialization.data(fromPropertyList: older, format: .binary, options: 0).write(to: url)
+        #expect(store.load(folder: folder).isEmpty)
+        store.record(folder: folder, name: "b.jpg", .init(stamp: stamp, found: .none))
+        store.flush()
+        #expect(store.load(folder: folder).keys.sorted() == ["b.jpg"])
+    }
+
     // Past its limit of folders, the least recently written or read go first, down to 80% of it.
     @Test func theOldestFoldersGoFirstPastTheLimit() throws {
         let directory = try TemporaryDirectory()

@@ -596,16 +596,19 @@ final class PreviewFactsReading {
     private nonisolated static func lookUp(
         _ list: [Wanted], in disk: PreviewFactsDiskStore, queue: Queue, generation: Int
     ) -> [(Wanted, PreviewFacts.Found)] {
-        var byFolder: [String: [Wanted]] = [:]
+        // By folder, told apart byte by byte as the facts on disk are.
+        var byFolder: [DiskPath: [Wanted]] = [:]
         // A link's facts aren't looked up: kept by an earlier version, they may be of a file on an encrypted disk.
-        for wanted in list where !wanted.isLink { byFolder[NodePath.dirname(wanted.path), default: []].append(wanted) }
+        for wanted in list where !wanted.isLink {
+            byFolder[DiskPath(NodePath.dirname(wanted.path)), default: []].append(wanted)
+        }
         var found: [(Wanted, PreviewFacts.Found)] = []
         for (folder, files) in byFolder {
             guard queue.generation == generation else { return [] }
-            let kept = disk.load(folder: folder)
+            let kept = disk.load(folder: folder.string)
             guard !kept.isEmpty else { continue }
             for wanted in files {
-                guard let entry = kept[NodePath.basename(wanted.path)],
+                guard let entry = kept[DiskPath(NodePath.basename(wanted.path))],
                     entry.stamp == PreviewFactsDiskStore.Stamp(wanted.stamp)
                 else { continue }
                 found.append((wanted, entry.found))
