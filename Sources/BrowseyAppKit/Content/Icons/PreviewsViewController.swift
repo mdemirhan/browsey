@@ -48,9 +48,7 @@ enum PreviewThumbnails {
         if let named = ProcessInfo.processInfo.environment["BROWSEY_PREVIEWS_CACHE"], !named.isEmpty {
             return DiskPath(named + "-facts")
         }
-        if Bundle.main.bundleIdentifier == AppStatePaths.bundleID {
-            return AppStatePaths.previewsCache().parent.appending("PreviewFacts")
-        }
+        if cachesAreTheApps { return AppStatePaths.previewFactsCache() }
         let temporary =
             DiskPath(urlSpelling: FileManager.default.temporaryDirectory) ?? DiskPath(NSTemporaryDirectory())
         return temporary.appending("browsey-preview-facts-\(ProcessInfo.processInfo.processIdentifier)")
@@ -60,7 +58,7 @@ enum PreviewThumbnails {
         if let named = ProcessInfo.processInfo.environment["BROWSEY_PREVIEWS_CACHE"], !named.isEmpty {
             return DiskPath(named)
         }
-        if Bundle.main.bundleIdentifier == AppStatePaths.bundleID { return AppStatePaths.previewsCache() }
+        if cachesAreTheApps { return AppStatePaths.previewsCache() }
         let temporary =
             DiskPath(urlSpelling: FileManager.default.temporaryDirectory) ?? DiskPath(NSTemporaryDirectory())
         return temporary.appending("browsey-previews-\(ProcessInfo.processInfo.processIdentifier)")
@@ -86,6 +84,27 @@ enum PreviewThumbnails {
         apply(memory)
         diskCache.walkSoon()
         factsDisk.walkSoon()
+        if cachesAreTheApps { removeOlderFormatsSoon() }
+    }
+
+    /// Whether the caches are the app's own, in `~/Library/Caches`: not a test's, nor a timed run's
+    /// (`BROWSEY_PREVIEWS_CACHE`).
+    private static var cachesAreTheApps: Bool {
+        let named = ProcessInfo.processInfo.environment["BROWSEY_PREVIEWS_CACHE"] ?? ""
+        return named.isEmpty && Bundle.main.bundleIdentifier == AppStatePaths.bundleID
+    }
+
+    /// How long after launch the caches' older formats are removed, as the walks wait for the first window's pictures.
+    private static let olderFormatsAfter: TimeInterval = 20
+
+    /// Removes the folders of the caches' older formats in the background, a while after launch (`CacheFormats`).
+    private static func removeOlderFormatsSoon() {
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + olderFormatsAfter) {
+            let caches = AppStatePaths.caches()
+            CacheFormats.removeOlder(AppStatePaths.previewsCacheName, format: Int(PreviewDiskCache.format), in: caches)
+            CacheFormats.removeOlder(
+                AppStatePaths.previewFactsCacheName, format: PreviewFactsDiskStore.formatVersion, in: caches)
+        }
     }
 }
 

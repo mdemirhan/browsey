@@ -116,6 +116,9 @@ public final class PreviewDiskCache: Sendable {
         var trimWaits = false
     }
 
+    /// The format of the entries written, which names the app's folder of them (`AppStatePaths.previewsCache`).
+    public static var format: UInt16 { EntryHeader.format }
+
     /// The folder the entries are in.
     public let directory: DiskPath
     private let state: OSAllocatedUnfairLock<State>

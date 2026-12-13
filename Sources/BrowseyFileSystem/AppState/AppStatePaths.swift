@@ -17,14 +17,34 @@ public enum AppStatePaths {
         return base.appendingPathComponent(bundleID, isDirectory: true)
     }
 
-    /// `~/Library/Caches/<bundle id>/Previews`: the Previews view's pictures kept on disk (`PreviewDiskCache`).
-    public static func previewsCache(bundleID: String = bundleID, caches: DiskPath? = nil) -> DiskPath {
+    /// `~/Library/Caches/<bundle id>`: the app's caches, each in a folder of its own.
+    public static func caches(bundleID: String = bundleID, caches: DiskPath? = nil) -> DiskPath {
         let base =
             caches
             ?? FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask).first.flatMap {
                 DiskPath(urlSpelling: $0)
             } ?? DiskPath.home.appending("Library/Caches")
-        return base.appending(bundleID).appending("Previews")
+        return base.appending(bundleID)
+    }
+
+    /// The name of the previews' pictures kept on disk (`PreviewDiskCache`), whose folder is named with their format
+    /// (`CacheFormats`).
+    public static let previewsCacheName = "Previews"
+    /// The name of the pictures' facts kept on disk (`PreviewFactsDiskStore`), whose folder is named with their format.
+    public static let previewFactsCacheName = "PreviewFacts"
+
+    /// `~/Library/Caches/<bundle id>/Previews-<format>`: the previews' pictures kept on disk (`PreviewDiskCache`).
+    public static func previewsCache(bundleID: String = bundleID, caches: DiskPath? = nil) -> DiskPath {
+        CacheFormats.folder(
+            previewsCacheName, format: Int(PreviewDiskCache.format),
+            in: Self.caches(bundleID: bundleID, caches: caches))
+    }
+
+    /// `~/Library/Caches/<bundle id>/PreviewFacts-<format>`: the pictures' facts kept on disk (`PreviewFactsDiskStore`).
+    public static func previewFactsCache(bundleID: String = bundleID, caches: DiskPath? = nil) -> DiskPath {
+        CacheFormats.folder(
+            previewFactsCacheName, format: PreviewFactsDiskStore.formatVersion,
+            in: Self.caches(bundleID: bundleID, caches: caches))
     }
 
     /// `app-state.json` in the user data folder.

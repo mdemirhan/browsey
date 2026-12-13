@@ -109,7 +109,7 @@ public final class PreviewFactsDiskStore: Sendable {
     /// was read in: the dates kept by 3 are read again.
     /// 5: the files in a list, each with its name, told apart byte by byte: two names that differ only in how an
     /// accent is written each have their own facts.
-    static let formatVersion = 5
+    public static let formatVersion = 5
     /// How long writes wait after the last fact came, so a folder's facts go in together, and how long at most while
     /// they keep coming.
     let writeAfter: TimeInterval
@@ -120,6 +120,8 @@ public final class PreviewFactsDiskStore: Sendable {
     static let trimTarget = 0.8
     /// How many folders are written between looks at the count.
     static let checkEvery = 200
+    /// How many bytes of facts are written between looks at the size.
+    static let checkEveryBytes = 20 << 20
 
     private struct State {
         var limit: Int
@@ -132,10 +134,13 @@ public final class PreviewFactsDiskStore: Sendable {
         var firstPending: TimeInterval = 0
         var lastPending: TimeInterval = 0
         var writtenSinceCheck = 0
+        var bytesSinceCheck = 0
         var trimWaits = false
     }
 
     public let directory: DiskPath
+    /// The space the folders' files take on disk at most, beside their count.
+    let byteLimit: Int
     private let state: OSAllocatedUnfairLock<State>
     private let queue: DispatchQueue
     private let now: @Sendable () -> TimeInterval
@@ -144,12 +149,12 @@ public final class PreviewFactsDiskStore: Sendable {
     private let onLocalDisk: @Sendable (String) -> Bool?
     private let firstWalkAfter: TimeInterval
 
-    /// A store in `directory` of `limit` folders at most. `now` is the clock its dates are read by; `ownVolume` the
+    /// A store in `directory` of `limit` folders at most, taking `byteLimit` bytes of disk at most. `now` is the clock its dates are read by; `ownVolume` the
     /// token of the volume it is on (found from `directory` when nil); `encrypted` says whether a folder's volume is
     /// encrypted (a test's stands for one); `onLocalDisk` whether a folder is on a disk of this Mac's rather than a
     /// share, nil when that can't be told (by the mount table when nil); `firstWalkAfter` how long after `walkSoon` the first trim waits.
     public init(
-        directory: DiskPath, limit: Int = 20_000,
+        directory: DiskPath, limit: Int = 20_000, byteLimit: Int = 100 << 20,
         now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 }, ownVolume: String? = nil,
         encrypted: (@Sendable (String) -> Bool)? = nil,
         onLocalDisk: (@Sendable (String) -> Bool?)? = nil, firstWalkAfter: TimeInterval = 30,
@@ -158,6 +163,7 @@ public final class PreviewFactsDiskStore: Sendable {
         self.writeAfter = writeAfter
         self.writeWithin = writeWithin
         self.directory = directory
+        self.byteLimit = byteLimit
         state = OSAllocatedUnfairLock(initialState: State(limit: limit))
         queue = DispatchQueue(label: "browsey.previews.facts", qos: .utility)
         self.now = now
@@ -243,14 +249,19 @@ public final class PreviewFactsDiskStore: Sendable {
             return state.pending
         }
         guard !pending.isEmpty else { return }
+        var written = 0
         for (folder, files) in pending where keeps(folder: folder.string) {
-            write(folder: folder, files: files)
+            written += write(folder: folder, files: files)
         }
+        let bytes = written
         state.withLock { $0.writing = [:] }
         let trim = state.withLock { state -> Bool in
             state.writtenSinceCheck += pending.count
-            guard state.writtenSinceCheck >= Self.checkEvery else { return false }
+            state.bytesSinceCheck += bytes
+            guard state.writtenSinceCheck >= Self.checkEvery || state.bytesSinceCheck >= Self.checkEveryBytes
+            else { return false }
             state.writtenSinceCheck = 0
+            state.bytesSinceCheck = 0
             return true
         }
         if trim { trimNow() }
@@ -265,7 +276,9 @@ public final class PreviewFactsDiskStore: Sendable {
         return stored
     }
 
-    private func write(folder: DiskPath, files: [DiskPath: Kept]) {
+    /// Writes the facts of `folder`'s `files` into its file, with what it kept of the others; the bytes written.
+    @discardableResult
+    private func write(folder: DiskPath, files: [DiskPath: Kept]) -> Int {
         let file = filePath(folder: folder.string)
         var byName = read(file, folder: folder)?.byName ?? [:]
         // Files gone from the folder since go, so a folder whose files come and go doesn't keep every one it ever held.
@@ -278,12 +291,16 @@ public final class PreviewFactsDiskStore: Sendable {
         let stored = Folder(version: Self.formatVersion, path: folder.string, files: Array(byName.values))
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .binary
-        guard let data = try? encoder.encode(stored) else { return }
+        guard let data = try? encoder.encode(stored) else { return 0 }
         let bucket = file.parent
         try? FileManager.default.createDirectory(at: bucket.url(isDirectory: true), withIntermediateDirectories: true)
         let temporary = bucket.appending(".\(file.name).\(UUID().uuidString)")
-        guard (try? data.write(to: temporary.url(isDirectory: false))) != nil else { return }
-        if rename(temporary.string, file.string) != 0 { try? FileManager.default.removeItem(atPath: temporary.string) }
+        guard (try? data.write(to: temporary.url(isDirectory: false))) != nil else { return 0 }
+        if rename(temporary.string, file.string) != 0 {
+            try? FileManager.default.removeItem(atPath: temporary.string)
+            return 0
+        }
+        return data.count
     }
 
     /// The names in `folder` now, as its listing gives them; nil when it can't be listed to its end (gone, or a disk
@@ -382,21 +399,27 @@ public final class PreviewFactsDiskStore: Sendable {
         }
     }
 
-    /// Removes the least recently written or read folders past `limit`, down to `trimTarget` of it: on the store's
-    /// queue.
+    /// Removes the least recently written or read folders past `limit`, or past `byteLimit` of disk, down to
+    /// `trimTarget` of both: on the store's queue. A file's size is the space it takes on disk, whole blocks.
     func trimNow() {
         let limit = self.limit
-        let keys: [URLResourceKey] = [.contentModificationDateKey, .isRegularFileKey]
+        let keys: [URLResourceKey] = [
+            .contentModificationDateKey, .isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
+        ]
         guard
             let walk = FileManager.default.enumerator(
                 at: directory.url(isDirectory: true), includingPropertiesForKeys: keys, options: [])
         else { return }
-        var files: [(url: URL, date: TimeInterval)] = []
+        var files: [(url: URL, date: TimeInterval, bytes: Int)] = []
+        var total = 0
         let stale = now() - 60 * 60
         for case let url as URL in walk {
-            let date = (try? url.resourceValues(forKeys: Set(keys)))?.contentModificationDate?.timeIntervalSince1970
+            let values = try? url.resourceValues(forKeys: Set(keys))
+            let date = values?.contentModificationDate?.timeIntervalSince1970
             if url.pathExtension == "facts" {
-                files.append((url, date ?? 0))
+                let bytes = values?.totalFileAllocatedSize ?? values?.fileAllocatedSize ?? 0
+                files.append((url, date ?? 0, bytes))
+                total += bytes
             } else if url.lastPathComponent.hasPrefix("."), url.lastPathComponent.contains(".facts."),
                 (date ?? 0) < stale
             {
@@ -404,9 +427,15 @@ public final class PreviewFactsDiskStore: Sendable {
                 try? FileManager.default.removeItem(at: url)
             }
         }
-        guard files.count > limit else { return }
+        guard files.count > limit || total > byteLimit else { return }
         files.sort { $0.date < $1.date }
-        let keep = Int(Double(limit) * Self.trimTarget)
-        for file in files.prefix(files.count - keep) { try? FileManager.default.removeItem(at: file.url) }
+        let (keepCount, keepBytes) = (Int(Double(limit) * Self.trimTarget), Int(Double(byteLimit) * Self.trimTarget))
+        var (count, bytes) = (files.count, total)
+        for file in files {
+            guard count > keepCount || bytes > keepBytes else { break }
+            try? FileManager.default.removeItem(at: file.url)
+            count -= 1
+            bytes -= file.bytes
+        }
     }
 }

@@ -11,12 +11,14 @@ import os
 
 @Suite struct PreviewFactsDiskStoreTests {
     private func store(
-        _ directory: TemporaryDirectory, limit: Int = 100, encrypted: (@Sendable (String) -> Bool)? = { _ in false },
+        _ directory: TemporaryDirectory, limit: Int = 100, byteLimit: Int = 100 << 20,
+        encrypted: (@Sendable (String) -> Bool)? = { _ in false },
         ownVolume: String? = "own", now: @escaping @Sendable () -> TimeInterval = { Date().timeIntervalSince1970 },
         onLocalDisk: @escaping @Sendable (String) -> Bool? = { _ in true }
     ) -> PreviewFactsDiskStore {
         PreviewFactsDiskStore(
-            directory: DiskPath(directory.url.appending(path: "facts").path), limit: limit, now: now,
+            directory: DiskPath(directory.url.appending(path: "facts").path), limit: limit, byteLimit: byteLimit,
+            now: now,
             ownVolume: ownVolume, encrypted: encrypted, onLocalDisk: onLocalDisk)
     }
 
@@ -250,6 +252,36 @@ import os
         store.record(folder: folder, name: "b.jpg", .init(stamp: stamp, found: .none))
         store.flush()
         #expect(store.load(folder: folder).keys.sorted() == ["b.jpg"])
+    }
+
+    // Past its limit of disk, counted in the blocks the files take, the least recently written or read go first, down
+    // to 80% of it, however few the folders.
+    @Test func theOldestFoldersGoFirstPastTheLimitOfDisk() throws {
+        let directory = try TemporaryDirectory()
+        defer { directory.remove() }
+        // Each folder's file of a hundred files takes a few blocks; ten take a little more than the limit.
+        let names = (0..<100).map { "picture-\($0)-with-a-longer-name.jpg" }
+        let probe = store(directory)
+        for name in names { probe.record(folder: "/p/probe", name: name, .init(stamp: stamp, found: .facts(facts))) }
+        probe.flush()
+        let blocks = try #require(
+            try probe.fileURL(folder: "/p/probe").resourceValues(forKeys: [.totalFileAllocatedSizeKey])
+                .totalFileAllocatedSize)
+        try FileManager.default.removeItem(at: probe.fileURL(folder: "/p/probe"))
+        let store = store(directory, byteLimit: blocks * 10 - 1)
+        for number in 0..<10 {
+            for name in names {
+                store.record(folder: "/p/\(number)", name: name, .init(stamp: stamp, found: .facts(facts)))
+            }
+            store.flush()
+            try FileManager.default.setAttributes(
+                [.modificationDate: Date(timeIntervalSinceNow: Double(number - 20) * 60)],
+                ofItemAtPath: store.fileURL(folder: "/p/\(number)").path)
+        }
+        store.trimNow()
+        let left = (0..<10).filter { FileManager.default.fileExists(atPath: store.fileURL(folder: "/p/\($0)").path) }
+        // 80% of a limit of just under ten files' blocks keeps seven.
+        #expect(left == Array(3..<10))
     }
 
     // Past its limit of folders, the least recently written or read go first, down to 80% of it.
