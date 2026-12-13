@@ -15,9 +15,9 @@ import os
 /// - **What**: a JPEG at 0.8 of each picture ImageIO made (a PNG for one with transparency), one for each file and
 ///   size step (`buckets`): a request is made at the step at or above it, so nearby sizes share one file, drawn
 ///   scaled.
-/// - **Where**: `~/Library/Caches/<the app's id>/Previews-2/` (the format, `CacheFormats`), in 256 folders by a hash of the name, so none holds tens
-///   of thousands of files. Nothing is written beside the pictures, so it serves disks and shares that can't be
-///   written, and the system may empty it when space is short.
+/// - **Where**: `~/Library/Caches/<the app's id>/Previews-2/` (its format: `CacheFormats`), in 256 folders by a hash
+///   of the name, so none holds tens of thousands of files. Nothing is written beside the pictures, so it serves disks
+///   and shares that can't be written, and the system may empty it when space is short.
 /// - **Key**: the file's volume (its UUID) and file ID, and the step: a rename or a move on the same volume keeps
 ///   it. Each file holds the version it was made from (the source's file ID, its modification time to the
 ///   nanosecond and its size), checked on every read: a file changed is made again and its entry replaced, never shown
@@ -111,15 +111,9 @@ public final class PreviewDiskCache: Sendable {
         var knownTotal: Int?
         var writtenSinceCheck = 0
         var pendingBytes = 0
-        /// The writes taken since the last clear and not done yet: those a clear dropped don't count.
-        var pendingWrites = 0
         /// Until when nothing is written, after a failure (system uptime).
         var restUntil: TimeInterval = 0
         var trimWaits = false
-        /// Moved on by each clear: a write begun before it puts nothing in place after it.
-        var generation = 0
-        /// A clear is walking the entries: no write is taken until it is done, so none is caught half way.
-        var clearing = false
     }
 
     /// The format of the entries written, which names the app's folder of them (`AppStatePaths.previewsCache`).
@@ -221,7 +215,7 @@ public final class PreviewDiskCache: Sendable {
     /// Whether `name`, in the folder of entries `bucket`, is one of the cache's entries as it writes them
     /// (`entryPath`): `<volume>-<file id>-<size>`, the volume a UUID or `m` and its hash, the file id in hex, the size
     /// one of `buckets`, in the folder its name's hash puts it in; or a write's temporary file (`.tmp-<UUID>`). What
-    /// its walks, trims and clears take, and nothing else.
+    /// its trims and the removal of its older formats take, and nothing else.
     public static func isEntry(bucket: String, name: String) -> Bool {
         if name.wholeMatch(of: temporaryName) != nil { return true }
         guard let match = name.wholeMatch(of: entryName), let size = Int(match.output.3), buckets.contains(size),
@@ -300,48 +294,30 @@ public final class PreviewDiskCache: Sendable {
         guard keeps(source) else { return }
         let bytes = picture.image.bytesPerRow * picture.image.height
         let uptime = ProcessInfo.processInfo.systemUptime
-        let generation = state.withLock { state -> Int? in
-            guard !state.clearing, uptime >= state.restUntil, state.pendingBytes + bytes <= Self.pendingLimit else {
-                return nil
-            }
+        let admitted = state.withLock { state -> Bool in
+            guard uptime >= state.restUntil, state.pendingBytes + bytes <= Self.pendingLimit else { return false }
             state.pendingBytes += bytes
-            state.pendingWrites += 1
-            return state.generation
+            return true
         }
-        guard let generation else { return }
+        guard admitted else { return }
         queue.async {
-            defer {
-                self.state.withLock { state in
-                    state.pendingBytes -= bytes
-                    // A clear since it was taken started the count again without it.
-                    if state.generation == generation { state.pendingWrites -= 1 }
-                }
-            }
-            self.store(picture, of: source, path: path, bucket: bucket, generation: generation)
+            defer { self.state.withLock { $0.pendingBytes -= bytes } }
+            self.store(picture, of: source, path: path, bucket: bucket)
         }
     }
 
-    private func store(_ picture: Picture, of source: Source, path: String, bucket: Int, generation: Int) {
+    private func store(_ picture: Picture, of source: Source, path: String, bucket: Int) {
         // Changed while it was read, the picture may be of either version: it isn't kept. The turn is the sidecar's,
         // not the file's, so the file is checked as it is with the turn it was made with.
-        // Dropped by a clear while it waited: not even its file is looked at, which a share can hold.
-        guard isCurrent(generation), var current = Self.source(ofPath: path), current.volume == source.volume else {
-            return
-        }
+        guard var current = Self.source(ofPath: path), current.volume == source.volume else { return }
         current.turn = source.turn
-        // A clear since it was asked for (while the file was looked at on a share that stopped answering): nothing of it
-        // is made or written.
-        guard current.sameVersion(as: source), isCurrent(generation), let payload = Self.encoded(picture) else {
-            return
-        }
+        guard current.sameVersion(as: source), let payload = Self.encoded(picture) else { return }
         var entry = EntryHeader(source: source, bucket: bucket, picture: picture, payload: payload.count).data
         entry.append(payload)
         let destination = entryPath(source, bucket: bucket)
-        guard put(entry, at: destination, generation: generation) else { return }
+        guard put(entry, at: destination) else { return }
         let written = entry.count
         let walk = state.withLock { state -> Bool in
-            // A clear since it was put in place removed it: it counts for nothing written since.
-            guard state.generation == generation else { return false }
             state.writtenSinceCheck += written
             guard state.writtenSinceCheck >= Self.checkEvery else { return false }
             if let known = state.knownTotal, known + state.writtenSinceCheck <= state.limit {
@@ -369,7 +345,7 @@ public final class PreviewDiskCache: Sendable {
 
     /// Writes `entry` to a temporary file beside `destination` and renames it into place; false when it couldn't be,
     /// after which nothing is written for a while if the disk is full or the folder can't be written.
-    private func put(_ entry: Data, at destination: String, generation: Int) -> Bool {
+    private func put(_ entry: Data, at destination: String) -> Bool {
         let folder = NodePath.dirname(destination)
         let temporary = NodePath.join(folder, ".tmp-\(UUID().uuidString)")
         var descriptor = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o644)
@@ -379,13 +355,7 @@ public final class PreviewDiskCache: Sendable {
             descriptor = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o644)
         }
         guard descriptor >= 0 else {
-            failed(errno, generation: generation)
-            return false
-        }
-        // Not a byte of the picture is written once a clear came: the file opened is removed again.
-        guard isCurrent(generation) else {
-            close(descriptor)
-            unlink(temporary)
+            failed(errno)
             return false
         }
         let written = entry.withUnsafeBytes { buffer -> Int in
@@ -399,42 +369,20 @@ public final class PreviewDiskCache: Sendable {
         }
         let error = errno
         close(descriptor)
-        guard written == entry.count else {
+        guard written == entry.count, rename(temporary, destination) == 0 else {
+            let renameError = errno
             unlink(temporary)
-            failed(error, generation: generation)
+            failed(written == entry.count ? renameError : error)
             return false
         }
-        // Put in place only while no clear came since the write began: checked and renamed under the lock a clear moves
-        // the generation on under, so a clear's walk finds the entry, or no entry comes after it.
-        enum Placed {
-            case placed, cleared
-            case failed(Int32)
-        }
-        let placed = state.withLock { state -> Placed in
-            guard state.generation == generation else { return .cleared }
-            return rename(temporary, destination) == 0 ? .placed : .failed(errno)
-        }
-        switch placed {
-        case .placed:
-            return true
-        case .cleared:
-            unlink(temporary)
-            return false
-        case .failed(let renameError):
-            unlink(temporary)
-            failed(renameError, generation: generation)
-            return false
-        }
+        return true
     }
 
-    /// A write that failed for want of room or of permission rests the writes for a while; any other fails alone, and so
-    /// does one a clear came during (`generation`), which may have made the room or removed the folder it wrote to.
-    private func failed(_ error: Int32, generation: Int) {
+    /// A write that failed for want of room or of permission rests the writes for a while; any other fails alone.
+    private func failed(_ error: Int32) {
         guard [ENOSPC, EDQUOT, EACCES, EPERM, EROFS, ENOENT, ENOTDIR].contains(error) else { return }
         let until = ProcessInfo.processInfo.systemUptime + Self.restAfterFailure
-        state.withLock { state in
-            if state.generation == generation { state.restUntil = until }
-        }
+        state.withLock { $0.restUntil = until }
     }
 
     // MARK: Trimming
@@ -452,51 +400,6 @@ public final class PreviewDiskCache: Sendable {
             self.trimNow()
         }
         if delay > 0 { queue.asyncAfter(deadline: .now() + delay, execute: walk) } else { queue.async(execute: walk) }
-    }
-
-    /// Removes every entry, and lets writes go on at once after a failure for want of room. A write taken before it
-    /// writes nothing after it (`store`, `put`), none is taken while it walks the entries, and the writes after it keep
-    /// pictures again. Not on the cache's queue, which a
-    /// write to a share that stopped answering can hold while it looks at its file: a clear waits for nothing. Whether
-    /// every entry went (`CacheFormats.empty`).
-    public func clear() async -> Bool {
-        state.withLock {
-            $0.generation += 1
-            $0.pendingWrites = 0
-            $0.clearing = true
-            $0.restUntil = 0
-        }
-        let directory = self.directory
-        let emptied = await Task.detached(priority: .userInitiated) {
-            CacheFormats.empty(directory, isEntry: Self.isEntry)
-        }.value
-        state.withLock {
-            // Emptied, it holds nothing, as no write was taken meanwhile; else what is left is known at the next walk.
-            $0.knownTotal = emptied ? 0 : nil
-            $0.writtenSinceCheck = 0
-            $0.clearing = false
-        }
-        return emptied
-    }
-
-    /// Whether pictures wait to be written since the last clear, or are being written. Takes the cache's lock, which a
-    /// write holds across its rename: off the main thread.
-    public var hasUnwritten: Bool { state.withLock { $0.pendingWrites > 0 } }
-
-    /// The space the entries take on disk; nil where it can't be read. Not on the cache's queue, as `clear`.
-    public func bytesOnDisk() async -> Int? {
-        let directory = self.directory
-        return await Task.detached(priority: .utility) {
-            CacheFormats.bytes(in: directory, isEntry: Self.isEntry)
-        }.value
-    }
-
-    /// Whether no clear came since a write of `generation` was taken.
-    private func isCurrent(_ generation: Int) -> Bool { state.withLock { $0.generation == generation } }
-
-    /// Runs `body` on the cache's queue, holding the writes after it until it returns: for a test.
-    func holdQueueForTests(_ body: @escaping @Sendable () -> Void) {
-        queue.async(execute: body)
     }
 
     /// Waits until the writes and trims asked for so far are done: for a test.
@@ -517,17 +420,12 @@ public final class PreviewDiskCache: Sendable {
     public func trimNow() -> Walk {
         walked?(Thread.isMainThread)
         guard !Thread.isMainThread else { return Walk(bytes: 0, removed: 0) }
-        // Only the cache's own entries, as a clear takes them (`CacheFormats.entries`): nothing else in its folders, and
-        // nothing through a link put in place of one. Those it finds are trimmed, all of them found or not.
-        // Not while a clear walks the entries: it owns them, and what is left is known once it is done.
-        let (generation, clearing) = state.withLock { ($0.generation, $0.clearing) }
-        guard !clearing else { return Walk(bytes: 0, removed: 0) }
-        let inventory = CacheFormats.entries(in: directory, isEntry: Self.isEntry)
+        // Only the cache's own entries (`CacheFormats.entries`): nothing else in its folders, and nothing through a link.
         var entries: [CacheFormats.Entry] = []
         var total = 0
         let oldTemporary = Int(now() - 60 * 60)
-        for entry in inventory?.entries ?? [] {
-            // A write's temporary file, however its name is spelled: every entry's own name begins with its volume.
+        for entry in CacheFormats.entries(in: directory, isEntry: Self.isEntry) {
+            // A write's temporary file: every entry's own name begins with its volume.
             if NodePath.basename(entry.path).hasPrefix(".") {
                 if entry.used < oldTemporary { unlink(entry.path) }
                 continue
@@ -537,8 +435,7 @@ public final class PreviewDiskCache: Sendable {
         }
         let limit = self.limit
         var removed = 0
-        // A clear came during the walk: what it found is gone, and nothing is trimmed after it.
-        if total > limit, isCurrent(generation) {
+        if total > limit {
             let target = Int(Double(limit) * Self.trimTarget)
             entries.sort { $0.used < $1.used }
             for entry in entries {
@@ -550,12 +447,8 @@ public final class PreviewDiskCache: Sendable {
             }
         }
         let kept = total
-        let known = inventory?.complete == true
         state.withLock {
-            // What it holds is known only from a walk that found every entry, and no clear since it began; the next
-            // walk waits for the next writes all the same.
-            guard $0.generation == generation else { return }
-            $0.knownTotal = known ? kept : nil
+            $0.knownTotal = kept
             $0.writtenSinceCheck = 0
         }
         return Walk(bytes: kept, removed: removed)

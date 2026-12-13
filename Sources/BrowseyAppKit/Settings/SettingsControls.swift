@@ -13,11 +13,6 @@ protocol SettingsSized: NSView {
     var preferredSize: NSSize { get }
 }
 
-/// A push button at the end of a row, the size of its title.
-final class SettingsButton: SystemButton, SettingsSized {
-    var preferredSize: NSSize { intrinsicContentSize }
-}
-
 /// The text styles of Settings.
 @MainActor
 enum SettingsStyle {

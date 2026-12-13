@@ -245,54 +245,6 @@ import os
         return sources
     }
 
-    // Cleared, the cache keeps no picture and takes no space; what is made after it is kept again, its folders made
-    // anew, and the next walk counts it from nothing.
-    @Test func aClearedCacheKeepsNothingAndKeepsWhatComesAfter() async throws {
-        let setup = try setup()
-        defer { setup.root.remove() }
-        let sources = try await fill(setup, count: 3)
-        #expect((await setup.cache.bytesOnDisk() ?? 0) > 0)
-        #expect(await setup.cache.clear())
-        #expect(await setup.cache.bytesOnDisk() == 0)
-        #expect(sources.allSatisfy { setup.cache.read($0, bucket: 256) == nil })
-        let photo = setup.root.appending("after.jpg")
-        try writePhoto(photo, .red)
-        _ = await setup.renderer.renderThumbnail(path: photo.path, size: 256)
-        setup.cache.waitForWork()
-        let source = try #require(PreviewDiskCache.source(ofPath: photo.path))
-        #expect(setup.cache.read(source, bucket: 256) != nil)
-        #expect(setup.cache.trimNow().bytes == (await setup.cache.bytesOnDisk()))
-    }
-
-    // A clear waits for no write: one held on the cache's queue (as by a share that stopped answering) puts nothing in
-    // place once the clear came, and the writes asked for after it keep pictures again.
-    @Test func aClearWaitsForNoWriteAndAWriteFromBeforeItKeepsNothing() async throws {
-        let setup = try setup()
-        defer { setup.root.remove() }
-        let photo = setup.root.appending("held.jpg")
-        try writePhoto(photo, .red)
-        let source = try #require(PreviewDiskCache.source(ofPath: photo.path))
-        let image = try #require(
-            CGImageSourceCreateWithURL(photo as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
-        let picture = PreviewDiskCache.Picture(image: image, isOpaque: true, averageColor: nil)
-        let held = DispatchSemaphore(value: 0)
-        setup.cache.holdQueueForTests { held.wait() }
-        setup.cache.write(picture, of: source, path: photo.path, bucket: 256)
-        #expect(setup.cache.hasUnwritten)
-        #expect(await setup.cache.clear())
-        // The write the clear dropped waits for nothing to be kept: none is said to be waiting.
-        #expect(!setup.cache.hasUnwritten)
-        held.signal()
-        setup.cache.waitForWork()
-        #expect(setup.cache.read(source, bucket: 256) == nil)
-        // Not a byte of it was left behind, nor a temporary file.
-        #expect(
-            CacheFormats.entries(in: setup.cache.directory, isEntry: PreviewDiskCache.isEntry)?.entries.isEmpty == true)
-        setup.cache.write(picture, of: source, path: photo.path, bucket: 256)
-        setup.cache.waitForWork()
-        #expect(setup.cache.read(source, bucket: 256) != nil)
-    }
-
     // Past its limit, a walk removes the least recently used until 80% of it is left, the newest kept; it runs on the
     // cache's queue, never the main thread, which a walk asked of it directly refuses.
     @Test @MainActor func trimmingKeepsTheNewestWithinTheLimitOffTheMainThread() async throws {

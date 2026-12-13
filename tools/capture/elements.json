@@ -161,7 +161,6 @@
     "settings title": {"swift": "settings.title"},
     "appearance option": {"swift": "settings.appearance"},
     "accent swatch": {"swift": "settings.accent", "labelled": true},
-    "settings clear previews button": {"swift": "settings.cachedPreviews.clear"},
     "settings switch": {"swift": "settings.switch", "labelled": true},
     "shortcut search field": {"swift": "settings.shortcuts.search"},
     "shortcut key search": {"swift": "settings.shortcuts.keySearch"},

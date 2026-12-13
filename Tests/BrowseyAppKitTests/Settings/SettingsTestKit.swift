@@ -22,21 +22,6 @@ final class SettingsRecorder {
     var colorPickerStarts: [String] = []
     /// The tags Spotlight answers are in use on this Mac, for the tag keys' pickers.
     var tagsInUse: [FinderTag] = []
-    /// The space the previews kept on disk take (nil: it can't be read), how many times they were cleared, and the
-    /// bytes a clear leaves (nil: all of them go, else the clear says it left some).
-    var cachedPreviewsBytes: Int? = 0
-    var cachedPreviewsCleared = 0
-    var cachedPreviewsLeft: Int?
-    /// A clear under way waits for this, when set, before it ends; whether one is under way; whether the last left some.
-    var cachedPreviewsClearGate: AsyncGate?
-    var cachedPreviewsClearing = false
-    /// Whether some wait to be written.
-    var cachedPreviewsWriting = false
-    /// How many times the size was read.
-    var cachedPreviewsReads = 0
-    /// Opened once the last clear is done and has said what it left.
-    var cachedPreviewsClearDone: AsyncGate?
-    var cachedPreviewsClearFailed = false
 
     /// Every change so far, merged.
     var saved: [String: JSONNode] { patches.reduce(into: [:]) { $0.merge($1) { _, new in new } } }
@@ -75,24 +60,6 @@ enum SettingsTestKit {
         services.knownTags = { [] }
         services.tagsInUse = { recorder.tagsInUse }
         services.tagColorNames = { colorNames }
-        services.cachedPreviews = {
-            recorder.cachedPreviewsReads += 1
-            // As the app's: after a clear under way, with what it left.
-            await recorder.cachedPreviewsClearDone?.wait()
-            return (recorder.cachedPreviewsBytes, recorder.cachedPreviewsClearFailed, recorder.cachedPreviewsWriting)
-        }
-        services.clearCachedPreviews = {
-            recorder.cachedPreviewsCleared += 1
-            let done = AsyncGate()
-            recorder.cachedPreviewsClearDone = done
-            recorder.cachedPreviewsClearing = true
-            await recorder.cachedPreviewsClearGate?.wait()
-            recorder.cachedPreviewsBytes = recorder.cachedPreviewsLeft ?? 0
-            recorder.cachedPreviewsClearFailed = recorder.cachedPreviewsLeft != nil
-            recorder.cachedPreviewsClearing = false
-            done.open()
-        }
-        services.clearingCachedPreviews = { recorder.cachedPreviewsClearing }
         let controller = SettingsWindowController(
             tab: tab,
             load: {

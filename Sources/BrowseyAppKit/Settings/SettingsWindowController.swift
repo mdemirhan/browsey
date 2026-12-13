@@ -141,8 +141,6 @@ public final class SettingsWindowController: PageWindowController, SettingsPageH
     public override func windowDidBecomeKey(_ notification: Notification) {
         super.windowDidBecomeKey(notification)
         checkMissingApps(force: true)
-        // The previews kept on disk may have grown or been cleared since the page opened.
-        settingsView.page?.readCachedPreviewsSize()
     }
 
     public override func windowWillClose(_ notification: Notification) {

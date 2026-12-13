@@ -448,10 +448,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         quit.hooks.flushStore = { [weak self] in
             self?.store?.flush()
-            // The facts of pictures read in the last moment, which wait to go in with the rest of their folder's; not
-            // while the cached previews are being cleared, whose queue the facts share: the store is flushed again
-            // after the shutdown, which waits for the clear.
-            if PreviewThumbnails.clearing == nil { PreviewThumbnails.factsDisk.flush() }
+            // The facts of pictures read in the last moment, which wait to go in with the rest of their folder's.
+            PreviewThumbnails.factsDisk.flush()
         }
         quit.hooks.shutDown = { [weak self] in
             // The running operation stops (not Empty Trash), waited for up to 15 s; the folder sizes stop measuring.
@@ -463,12 +461,6 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             self?.folderWatches?.stopAll()
             // No search goes on walking the disk while the app quits.
             SearchRuntime.shared.close()
-            // Cached previews being cleared go whole before the app does, as they were asked to; after the running
-            // operation was told to stop, which nothing holds up.
-            if let clearing = PreviewThumbnails.clearing {
-                _ = await clearing.value
-                PreviewThumbnails.factsDisk.flush()
-            }
             self?.logger?.info("[browsey] app stop", .context(["phase": .string("before-quit")]))
             self?.logger?.flush()
         }

@@ -24,8 +24,7 @@ To work the way you set it up, Browsey keeps a few things on your Mac, in its ow
 - the record of the file operations under way, which a paste interrupted by a crash or a power cut relies on (what Undo can take back is kept only while Browsey runs);
 - small pictures of your files and what was read of them (their size, date taken and rating), so a folder seen before shows at once.
   They stay after a disk is ejected, except those of an encrypted disk other than the one Browsey's caches are on (your startup disk, unless your home folder is elsewhere), which are never kept.
-  The pictures are in your Caches folder, which macOS may empty when space is short.
-  Settings → Previews shows how much space they take, and Clear removes them;
+  The pictures are in your Caches folder, which macOS may empty when space is short;
 - if you choose it, the windows and tabs to restore at the next launch;
 - a log of what it did, with the names of the files it worked on, kept to trace a problem.
 

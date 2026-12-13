@@ -237,34 +237,6 @@ public final class PreviewFactsDiskStore: Sendable {
         }
     }
 
-    /// Removes every folder's facts, those waiting to be written too; facts found after it are kept again. On the
-    /// store's queue, after the writes under way. Whether every one went (`CacheFormats.empty`).
-    public func clear() async -> Bool {
-        await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
-            queue.async {
-                self.state.withLock {
-                    $0.pending = [:]
-                    $0.writing = [:]
-                    $0.writtenSinceCheck = 0
-                    $0.bytesSinceCheck = 0
-                }
-                done.resume(returning: CacheFormats.empty(self.directory, isEntry: Self.isEntry))
-            }
-        }
-    }
-
-    /// Whether facts wait to be written, or are being written: the store holds more than its files say.
-    public var hasUnwritten: Bool { state.withLock { !$0.pending.isEmpty || !$0.writing.isEmpty } }
-
-    /// The space the folders' files take on disk; nil where it can't be read. Not on the store's queue, which quit
-    /// flushes and waits on: a walk of thousands of files holds nothing up.
-    public func bytesOnDisk() async -> Int? {
-        let directory = self.directory
-        return await Task.detached(priority: .utility) {
-            CacheFormats.bytes(in: directory, isEntry: Self.isEntry)
-        }.value
-    }
-
     /// Writes what waits now, on the calling thread: for a test, and at quit.
     public func flush() {
         queue.sync { writePending() }
@@ -383,7 +355,7 @@ public final class PreviewFactsDiskStore: Sendable {
 
     /// Whether `name`, in the folder of entries `bucket`, is one of the store's files as it writes them (`filePath`):
     /// `<hash>.facts`, the hash 16 hex digits whose last two name the folder it is in, or a write's temporary file
-    /// (`.<hash>.facts.<UUID>`). What its trims and clears take, and nothing else.
+    /// (`.<hash>.facts.<UUID>`). What its trims and the removal of its older formats take, and nothing else.
     public static func isEntry(bucket: String, name: String) -> Bool {
         let hash: Substring
         if let match = name.wholeMatch(of: fileName) {
@@ -450,9 +422,8 @@ public final class PreviewFactsDiskStore: Sendable {
     /// Removes the least recently written or read folders past `limit`, or past `byteLimit` of disk, down to
     /// `trimTarget` of both: on the store's queue. A file's size is the space it takes on disk, whole blocks.
     func trimNow() {
-        // Only the store's own files, in its folders of entries, as a clear takes them: nothing else under its folder,
-        // whatever it is named. Those it finds are trimmed, all of them found or not.
-        guard let found = CacheFormats.entries(in: directory, isEntry: Self.isEntry)?.entries else { return }
+        // Only the store's own files, in its folders of entries: nothing else under its folder, whatever it is named.
+        let found = CacheFormats.entries(in: directory, isEntry: Self.isEntry)
         let stale = Int(now()) - 60 * 60
         var files: [CacheFormats.Entry] = []
         var total = 0

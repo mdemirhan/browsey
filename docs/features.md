@@ -244,7 +244,6 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   With *Show the format on pictures* turned on in Settings → Previews (off at first), in a folder with pictures in more than one format, each picture shows its format (RAW, JPG, HEIC); Finder tags appear as colored dots.
 - **Fast loading and disk cache**: each tile displays the picture's average color immediately and fades the image in over it.
   Photos and camera RAWs (via their embedded JPEG) are read directly and cached on disk (1 GB by default, or up to 2 GB with *Use more memory, disk and processor for speed* set to More in Settings → General), so revisited folders appear instantly even after relaunch.
-  Settings → Previews ▸ *Previews kept on disk* shows the space the previews and the facts read from pictures take; Clear removes them, and they are made again as folders are opened.
   Documents, videos, and cloud-only files display Quick Look previews.
 - **Background Behind Pictures** (View menu, status-bar options, toolbar view menu): choose Window, Neutral Gray (18% gray), or Black per preview mode;
   the Viewer has its own.

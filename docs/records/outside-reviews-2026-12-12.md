@@ -178,6 +178,13 @@ fixes, each answered: a write held by a share no longer holds a clear (generatio
 inventory as Clear, case and accent spellings a disk takes for one, links in place of folders or entries, a folder
 changed during a walk walked again, and Settings' size and "being kept" state.
 
+**Clear Cached Previews taken out again, 2026-12-13.** The owner: the previews kept after a disk is ejected are no
+concern of theirs, and the button was the most complex and riskiest code of Phase 3. Its row in Settings, the caches'
+clear, their size, the generations and "being kept" state it needed, the walks' second looks, case spellings and
+completeness went with it, and quit no longer waits for a clear. Kept: the formats' folders and the removal of the
+older ones (by each cache's own entries, never through a link), the facts' 100 MB limit, and both trims taking only
+their own entries. The "left" items below about a clear no longer apply.
+
 **Left, for the owner:**
 - **A folder of entries swapped for a link between a walk's checks and its removals** could have matching files
   removed through the link. Closing it means walking and removing through open folder descriptors (`openat`,
