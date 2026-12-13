@@ -484,6 +484,25 @@ final class ViewerTextView: NSTextView {
     }
 }
 
+/// The viewer text's scroll view. The line numbers lie over the text's clip view, which AppKit insets by their width;
+/// as that width changes (the text bigger or smaller, a line count gaining a digit, Line Numbers turned on or off) it
+/// changes the inset but not where the clip view is scrolled, so the text ran under the numbers or left a gap beside
+/// them. The text shown at the left edge stays there instead.
+final class ViewerTextScrollView: NSScrollView {
+    override func tile() {
+        let clip = contentView
+        let shownAtLeft = clip.bounds.origin.x + clip.contentInsets.left
+        super.tile()
+        let inset = clip.contentInsets
+        let lowest = -inset.left
+        let highest = max(lowest, (documentView?.frame.width ?? 0) - clip.bounds.width + inset.right)
+        let x = min(max(lowest, shownAtLeft - inset.left), highest)
+        guard abs(clip.bounds.origin.x - x) > 0.5 else { return }
+        clip.scroll(to: NSPoint(x: x, y: clip.bounds.origin.y))
+        reflectScrolledClipView(clip)
+    }
+}
+
 /// The line numbers beside the text, from the coloring's line starts.
 final class LineNumberRuler: NSRulerView {
     weak var coloring: SyntaxColoring?

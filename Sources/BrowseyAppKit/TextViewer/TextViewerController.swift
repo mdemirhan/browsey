@@ -272,7 +272,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
     private let body = ViewerBodyView()
     /// The bar that says the file changed on disk or went while edited, made the first time it is needed.
     private var conflictBarIfMade: ViewerConflictBar?
-    let scrollView = NSScrollView()
+    let scrollView = ViewerTextScrollView()
     let textView: ViewerTextView
     private var ruler: LineNumberRuler!
     private var coloring: SyntaxColoring!
