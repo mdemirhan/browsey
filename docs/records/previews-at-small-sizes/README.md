@@ -156,6 +156,59 @@ The busy time of a key is from the same run's stall log.
   What sets it apart is that a screen holds about 2.4 times the items of Icons at 64, and each item has a picture and a caption to fit.
 - **Automation's checks** (`AutomationRunner.settle`, which looks for the view settling) are the measurement's own cost, not the app's.
 
+## Measured again, 2026-12-13
+
+On main after the preview requests work ([preview-requests-and-shapes/](../preview-requests-and-shapes/)) and Phase 3,
+the same way (`scripts/stalls.sh`, median of 3 runs, maximized window, optimized build with DEBUG), with the screen
+locked (the owner away): the main thread's numbers stand, the frame numbers are of a display that was off.
+The owner kept 64 pt as the preview views' smallest size (2026-12-13), so what is left is whether to make the redraw
+at that size cheaper.
+
+### 2500-files
+
+| View | entry busy | entry biggest | previews in | scroll late % | flick median | key busy | key biggest | five keys | cleared |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Icons 32 | 163 | 93 | 280 | 23 | 16.3 | 79 | 87 | 75 | 102 |
+| Icons 64 | 130 | 63 | 448 | 5 | 9.3 | 54 | 70 | 58 | 77 |
+| Rows 64 | 190 | 131 | 1372 | 48 | 29.2 | 126 | 151 | 86 | 129 |
+| Grid 64 | 177 | 117 | 916 | 37 | 19.6 | 102 | 129 | 85 | 106 |
+| Rows 96 | 145 | 49 | 656 | 12 | 13 | 73 | 94 | 81 | 98 |
+| Grid 96 | 124 | 69 | 748 | 9 | 10.7 | 63 | 86 | 70 | 82 |
+| Rows 128 | 114 | 51 | 644 | 3 | 7.5 | 53 | 64 | 70 | 72 |
+| Grid 128 | 112 | 54 | 476 | 3 | 6.3 | 52 | 63 | 67 | 72 |
+
+### 1000-files
+
+| View | entry busy | entry biggest | previews in | scroll late % | flick median | key busy | key biggest | five keys | cleared |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Icons 32 | 161 | 93 | 263 | 30 | 7.9 | 74 | 95 | 54 | 111 |
+| Icons 64 | 129 | 66 | 405 | 6 | 7.8 | 53 | 77 | 49 | 84 |
+| Rows 64 | 198 | 124 | 931 | 48 | 3 | 108 | 144 | 66 | 124 |
+| Grid 64 | 176 | 116 | 819 | 37 | 14.8 | 87 | 112 | 58 | 105 |
+| Rows 128 | 118 | 49 | 583 | 1 | 7.6 | 47 | 60 | 57 | 88 |
+| Grid 128 | 117 | 59 | 513 | 1 | 6.3 | 51 | 63 | 56 | 82 |
+
+
+Where a filter key's time goes, sampled as before ([profile-filter-keys.sh](profile-filter-keys.sh), 2500-files):
+
+| View | a typed key | a Backspace | list | item views made, configured | of which preview lookups | of which item layout | collection layout | captions drawn | rest | automation's checks |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Rows 64 | 129 ms | 100 ms | 2% | 22% | 2% | 11% | 29% | 16% | 22% | 8% |
+| Grid 64 | 99 ms | 76 ms | 2% | 20% | 3% | 8% | 26% | 15% | 28% | 9% |
+| Icons 32 | 78 ms | 65 ms | 3% | 18% | 3% | 6% | 26% | 10% | 33% | 11% |
+| Icons 64 | 61 ms | 45 ms | 4% | 16% | 2% | 7% | 18% | 9% | 39% | 13% |
+| Rows 128 | 65 ms | 49 ms | 4% | 21% | 1% | 9% | 15% | 15% | 38% | 8% |
+
+- **Since 2026-12-12**, Rows at 64 is a little cheaper a key (126 ms, was 141) and its previews still take longest to
+  come in (1.4 s on 2500-files); Grid at 64 and Icons are as they were.
+- **Collection layout** (the grid's reload but the items' own making) is now the largest part in Rows and Grid at 64.
+  Most of it is AppKit's: `reloadData` takes every item off the screen and puts one back for each place in view,
+  adding it as a subview and setting its frame (in Rows at 64, of 685 samples in the reload, about 220 add subviews and
+  200 set frames, beside 295 making and configuring the items).
+- **Captions** (`PictureLabel.updateLayer`, fitting each name to its room) are 15–16% of a key in Rows and Grid at
+  every size, against 9–10% in Icons.
+- **Rows at 96** already costs about what Icons at 32 does (73 ms a key, 12% late frames in scrolling).
+
 ## Seen on the way
 
 - **Rows at 128 and 160 pt in the RAW folder has a second wave of previews.**
