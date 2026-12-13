@@ -173,12 +173,13 @@ Tests that assert a constant, restate the code, or test only a test double.
 BrowseyFoundationTests (paths under `Tests/BrowseyFoundationTests/`):
 
 - `About/AboutInfoTests.swift:38`, `ContextMenu/ToastsTests.swift:46`, `Commands/ApplicationMenuTests.swift:260`, `Clipboard/CopyPasteClipboardTests.swift:94`, `Layout/PaneWidthsTests.swift:19`, `Preferences/AppPreferencesTests.swift:24-36`, `Preferences/ViewSizeTests.swift:56`, `Contracts/CopyPasteChoicesTests.swift:74`: constants.
-- `Design/MetricsTests.swift:129`, `GridLayout/FlowListLayoutTests.swift:17`, `GridLayout/IconGridLayoutTests.swift:19-29`: covered by the layout goldens in the same folders.
+- `GridLayout/FlowListLayoutTests.swift:17`, `GridLayout/IconGridLayoutTests.swift:19-29`: covered by the layout goldens in the same folders.
 - `Commands/ShortcutPolicyTests.swift:225` (its own comment says the compiler checks it).
 - `Commands/ShortcutTargetsTests.swift`, all 7: covered by `CommandAvailabilityGoldenTests`.
   Confirm case by case.
 - `Navigation/DirectoryListingDiffTests.swift:41-44`: an unused private class.
-- Ask the owner before touching `Design/MetricsTests.swift:93` and `:116` and `Commands/ShortcutsTests.swift:360`: they copy every design token and every default key, which may be a deliberate ledger.
+- Ask the owner before touching `Commands/ShortcutsTests.swift:360`: it copies every default key, which may be a deliberate ledger.
+  `Design/MetricsTests.swift` copied every design token too; since 2026-12-13 it checks what the tokens must keep to instead (limits that hold their defaults, scales in order, parts that fit what holds them).
 
 BrowseyFileSystemTests (under `Tests/BrowseyFileSystemTests/`):
 
@@ -355,5 +356,5 @@ Item 18 of package 6 would bring one of them into the commit run.
 - The windowless processes finish between 33 and 40 s although the groups are balanced by last run's times.
   If that spread holds after packages 1 and 3, have the processes take suites from a shared queue instead of fixed groups;
   worth up to 4 s.
-- Stale comments: `Tests/BrowseyAppKitTests/InfoPanel/InfoViewsTests.swift:550` ("320 ms"; it is 250), `Settings/SettingsWindowRulesTests.swift:58` ("pinned commit"), `Tests/BrowseyFoundationTests/Commands/ShortcutPolicyTests.swift:42` and `Design/MetricsTests.swift:7` (zoom), `Tests/BrowseyOperationsTests/Execution/NativePaste.swift:266` (`failOn` takes a predicate), `Recovery/WriteRecoveryTests.swift:399` ("both kinds"; there are three).
+- Stale comments: `Tests/BrowseyAppKitTests/InfoPanel/InfoViewsTests.swift:550` ("320 ms"; it is 250), `Settings/SettingsWindowRulesTests.swift:58` ("pinned commit"), `Tests/BrowseyFoundationTests/Commands/ShortcutPolicyTests.swift:42` (zoom), `Tests/BrowseyOperationsTests/Execution/NativePaste.swift:266` (`failOn` takes a predicate), `Recovery/WriteRecoveryTests.swift:399` ("both kinds"; there are three).
 - `Tests/BrowseyAppKitTests/Windows/ExplorerHarness.swift:45` names every windowless test's folder `browsey-toolbar-gui`.
