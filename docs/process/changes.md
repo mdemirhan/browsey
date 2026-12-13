@@ -119,8 +119,17 @@ Where files are at stake (the write engine, undo, an operation on files, anythin
 - **Hand checks are scenarios saved in `build/checks/<name>/`** ([tools/capture/README.md](../../tools/capture/README.md)).
   They are long runs between views, panes and tabs that check the selection, what moved and what the bars say, with a picture of every change to how the app looks.
   They are run again after the review fixes.
-- **The QA agent gets the scenarios, the cases above and the bar, not the code**, and writes its own runs from them in the built app.
+- **The QA agent gets the scenarios, the cases above and the bar, not the change's code**, and writes its own runs from them in the built app.
   What it finds is weighed like a review's findings.
+- **Every QA run has a reason it can name** (the owner, 2026-12-13): a new case;
+  the same case with one thing changed (light and dark, another view, two panes);
+  a glitch run again to see whether it is real and how often;
+  the same action repeated quickly to find a race;
+  or a check again after a fix.
+  The agent plans its cases first, reads the scenario steps (`Sources/BrowseyAppKit/Automation/Scenario.swift`) before writing its runs, keeps each case to one run so a step that fails doesn't send it back to the start, and puts its runs where the tests are weakest: how it looks, focus, dark mode, limits.
+  What the steps can't drive (holding a modifier key alone) it says at the start, rather than trying around it.
+  It runs the build of the latest commit.
+  A rerun because its own scenario was wrong is what this rules out. A small change has no QA agent unless `qa` asks for one, and where the tests already cover its behavior one adds little.
 - **Before the code reviews, one pass over the diff looks for what can be simpler** (`/simplify` in Claude Code).
 - **Before a review, the change is ready for one**: a full `scripts/ci.sh` passes, every commit builds on its own, and the subclasses, overrides and callers of a method whose behavior, signature or order of calls changed are found (`rg`) and named in the brief.
   A reviewer's time goes to what the tests can't show.
