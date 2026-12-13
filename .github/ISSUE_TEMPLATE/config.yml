@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Browsey Help
+    url: https://browsey.app/
+    about: How to use Browsey, with pictures, and a page for each area.
+  - name: All Features
+    url: https://browsey.app/features.html
+    about: Everything Browsey does, by area. Check here before suggesting a feature.

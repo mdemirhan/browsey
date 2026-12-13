@@ -1,0 +1,67 @@
+name: Suggest a feature
+description: Something Browsey could do, or could do better.
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for the idea.
+        Browsey may already do it: [All Features](https://browsey.app/features.html) lists everything by area, and Help ▸ Quick Reference lists every shortcut.
+        Please also search the [open issues](https://github.com/mdemirhan/browsey/issues): if someone has asked for it, add what you need to that issue.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do?
+      description: The task, and what gets in the way today. A real example helps most, with the kind and number of files.
+      placeholder: |
+        I sort a few thousand photos from a shoot into folders by day.
+        Today I have to …
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What would you like Browsey to do?
+      description: What you would press or choose, and what would happen then.
+    validations:
+      required: true
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Which part of Browsey?
+      options:
+        - Folder tree, sidebar and favorites
+        - Go To, path bar and history
+        - Tabs, panes, windows and saved views
+        - Search and filtering
+        - Copying, moving, Trash and Undo
+        - Renaming
+        - Archives
+        - Views (Icons, List, Compact List, Preview Grid, Preview Rows)
+        - The Viewer (pictures, RAW, documents, code)
+        - Folder sizes and the Info panel
+        - Keyboard shortcuts and the command palette
+        - Settings and appearance
+        - Working with other apps
+        - Something new
+    validations:
+      required: false
+
+  - type: textarea
+    id: elsewhere
+    attributes:
+      label: How do you do it today?
+      description: In Browsey, in Finder or in another app. If another app does it well, name it and say what it does.
+    validations:
+      required: false
+
+  - type: textarea
+    id: more
+    attributes:
+      label: Anything else
+      description: Sketches, screenshots or links.
+    validations:
+      required: false
