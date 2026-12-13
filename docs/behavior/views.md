@@ -653,6 +653,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     else the last view other than the Viewer the pane showed folders in, whatever a folder's view showed on the way (`viewBeforeViewer`);
     with none, Icons, as a new window starts.
     The pane's own view goes back to that one too, so the Viewer left doesn't come back in the next folder.
+    **The view the Viewer was opened from comes back where it was scrolled**, over the same folder or results: the item shown stays where it was on screen, and a file the Viewer went to that is out of that view is brought into view from there, moving as little as it needs (`ContentPaneController.placeBeforeViewer`).
+    Another view, or another folder, starts at the top and brings the selection into view, as switching views does.
     Search results go back to the view they were in before it, kept apart from the folder's (`searchViewBeforeViewer`).
     **A folder's view or a tab view that starts in the Viewer says the view it closes to**, as closing the Viewer needs a view to fall back to: Closes To beside the View in Folder View Options and Starts In in Tab View Options, any view but the Viewer, kept with the view.
     A folder that opens in the Viewer by its own view closes to it.

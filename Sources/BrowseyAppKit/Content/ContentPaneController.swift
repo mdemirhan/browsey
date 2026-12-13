@@ -696,6 +696,14 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // Preview Grid and Preview Rows are one pane laid out two ways: the other lays it out again with its own size
         // and captions, keeping its place and its selection, as a size changed does.
         let staysPreviews = mode.isPreviews && newMode.isPreviews && pane is PreviewsViewController
+        // Into the Viewer: where the view left was scrolled, for it to come back there. Out of it: that place, taken.
+        if newMode == .viewer, pane != nil, !(pane is ViewerFolderPane) {
+            placeBeforeViewer = PlaceBeforeViewer(
+                view: mode, folder: DiskPath(folderPath), search: searchDisplay?.viewKey,
+                scroll: pane?.scrollPosition ?? (0, 0))
+        }
+        let placeLeft = mode == .viewer ? placeBeforeViewer : nil
+        if mode == .viewer { placeBeforeViewer = nil }
         mode = newMode
         // Only the Previews view folds sidecars: the folder's items are taken again from the listing as it was read,
         // with or without them, before the new view draws them.
@@ -731,8 +739,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             return
         }
         installPane()
-        // The new view starts at the top and then brings the selection's lead into view.
+        // The new view starts at the top and then brings the selection's lead into view. The view the Viewer was
+        // opened from, coming back on the same items, starts where it was scrolled instead, and moves from there only
+        // as far as the lead needs, where the Viewer went to a file out of that view.
         reloadPane(scrollToTop: true)
+        if let placeLeft, placeLeft.view == newMode, placeLeft.folder == DiskPath(folderPath),
+            placeLeft.search == searchDisplay?.viewKey
+        {
+            view.layoutSubtreeIfNeeded()
+            pane?.scrollPosition = placeLeft.scroll
+            revealCount += 1
+        }
         if refolds {
             // A sidecar selected in another view leaves the selection as Previews folds it away.
             resanitizeSelection(previousPaths: previousPaths)
@@ -753,6 +770,16 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     private var hadKeyboard = false
+
+    /// Where the view the Viewer was opened from was scrolled, over which folder or results.
+    private struct PlaceBeforeViewer {
+        var view: ExplorerViewMode
+        var folder: DiskPath
+        var search: String?
+        var scroll: (top: Double, left: Double)
+    }
+
+    private var placeBeforeViewer: PlaceBeforeViewer?
 
     /// Makes the Viewer view's pane, its viewer wired by the window; nil where no window shows the pane (a test's
     /// content alone), which shows the List in its place, as a view with none registered does. Given once the pane is
