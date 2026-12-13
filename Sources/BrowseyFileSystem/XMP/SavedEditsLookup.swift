@@ -39,8 +39,12 @@ public enum SavedEditsLookup {
             return FoundEdits(edits: edits, source: settings, modified: date)
         }
         var found: [FoundEdits] = []
+        let ownExtension = NodePath.extname(path).dropFirst().lowercased()
         for sidecar in XMPLookup.sidecars(ofPicture: path, listed: sidecars) {
             guard let date = modified(sidecar), let packet = XMPReader.sidecarDevelopment(at: sidecar),
+                // One that says it is another picture's (a JPEG's beside a RAW of its name) is that picture's, as its
+                // stars are: read from what was parsed, no look more.
+                !isForAnotherPicture(packet.properties, ownExtension: ownExtension),
                 let edits = SavedEdits.adobe(packet.properties, savedBy: packet.savedBy)
             else { continue }
             found.append(FoundEdits(edits: edits, source: sidecar, modified: date))
@@ -56,6 +60,19 @@ public enum SavedEditsLookup {
         return found.enumerated().max { a, b in
             a.element.modified != b.element.modified ? a.element.modified < b.element.modified : a.offset > b.offset
         }?.element
+    }
+
+    /// Whether a sidecar's `properties` say it is the sidecar of a picture of another extension than `ownExtension`
+    /// (lowercased): `photoshop:SidecarForExtension`, as Adobe's apps write it, read as the stars read it
+    /// (`XMPFields.sidecarForExtension`): in any case, spaces around it aside. One that says none is every picture's of
+    /// its name.
+    static func isForAnotherPicture(_ properties: [XMPProperty], ownExtension: String) -> Bool {
+        guard
+            let named = properties.first(where: {
+                $0.namespace == XMPNamespace.photoshop && $0.name == "SidecarForExtension"
+            })?.text?.lowercased()
+        else { return false }
+        return named != ownExtension
     }
 
     /// The date of the file the edits applied were read from, now: one that differs from `FoundEdits.modified` says

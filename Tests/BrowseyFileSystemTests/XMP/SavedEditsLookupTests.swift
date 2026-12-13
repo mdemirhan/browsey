@@ -8,12 +8,15 @@ import Testing
 
 struct SavedEditsLookupTests {
     /// A sidecar at `url` with Adobe's develop settings, as Lightroom Classic writes one beside a RAW: the camera's own
-    /// creator (nil for none) and its history naming the apps that saved it, oldest first.
+    /// creator (nil for none), its history naming the apps that saved it, oldest first, and the extension of the
+    /// picture it says it is for (`photoshop:SidecarForExtension`; nil, none).
     private func lightroom(
         _ url: URL, exposure: String, creatorTool: String? = "Ver.1.02",
-        savedBy: [String] = ["Adobe Photoshop Lightroom Classic 13.0.1 (Macintosh)"]
+        savedBy: [String] = ["Adobe Photoshop Lightroom Classic 13.0.1 (Macintosh)"], sidecarFor: String? = nil
     ) throws {
-        let creator = creatorTool.map { " xmp:CreatorTool=\"\($0)\"" } ?? ""
+        let creator =
+            (creatorTool.map { " xmp:CreatorTool=\"\($0)\"" } ?? "")
+            + (sidecarFor.map { " photoshop:SidecarForExtension=\"\($0)\"" } ?? "")
         let history = savedBy.map {
             "<rdf:li stEvt:action=\"saved\" stEvt:softwareAgent=\"\($0)\" stEvt:changed=\"/metadata\"/>"
         }.joined()
@@ -21,6 +24,7 @@ struct SavedEditsLookupTests {
             <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
             <rdf:Description rdf:about="" xmlns:crs="http://ns.adobe.com/camera-raw-settings/1.0/"
              xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"
+             xmlns:photoshop="http://ns.adobe.com/photoshop/1.0/"
              xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#"\(creator)
              crs:Version="15.4" crs:HasSettings="True" crs:Exposure2012="\(exposure)">
             <xmpMM:History><rdf:Seq>\(history)</rdf:Seq></xmpMM:History>
@@ -120,6 +124,33 @@ struct SavedEditsLookupTests {
         }
         try captureOne(settings, exposure: nil)
         #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.app == .lightroom)
+    }
+
+    // A sidecar that says it is another picture's (`photoshop:SidecarForExtension`, a JPEG's beside a RAW of its name)
+    // gives the RAW none of its edits, as it gives it none of its stars, however recently it was saved; one that names
+    // the RAW's extension, in any case, or none, does.
+    @Test func aSidecarForAnotherPictureGivesTheRAWNoneOfItsEdits() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_1.NEF")
+        try Data("raw".utf8).write(to: raw)
+        let stem = root.appending("IMG_1.xmp")
+        try lightroom(stem, exposure: "-1.00", sidecarFor: "JPG")
+        #expect(SavedEditsLookup.edits(ofPicture: raw.path) == nil)
+        let whole = root.appending("IMG_1.NEF.xmp")
+        try lightroom(whole, exposure: "+1.00")
+        try date(whole, 1_700_000_000)
+        try date(stem, 1_900_000_000)
+        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == 1)
+        try lightroom(stem, exposure: "-1.00", sidecarFor: "nef")
+        try date(stem, 1_900_000_000)
+        #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == -1)
+        // Read as the stars read it: spaces around it aside, and one that says nothing is every picture's.
+        for named in [" NEF ", " ", ""] {
+            try lightroom(stem, exposure: "-1.00", sidecarFor: named)
+            try date(stem, 1_900_000_000)
+            #expect(SavedEditsLookup.edits(ofPicture: raw.path)?.edits.exposure == -1, "\(named)")
+        }
     }
 
     // Of Lightroom's edits in two sidecars (by the picture's whole name and by its name without its extension), those

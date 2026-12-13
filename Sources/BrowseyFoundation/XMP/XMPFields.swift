@@ -19,7 +19,7 @@ public struct XMPProperty: Equatable, Sendable {
     }
 
     /// The value of a simple property, trimmed; nil when empty.
-    var text: String? {
+    public var text: String? {
         guard let first = values.first?.trimmingCharacters(in: .whitespacesAndNewlines), !first.isEmpty else {
             return nil
         }
