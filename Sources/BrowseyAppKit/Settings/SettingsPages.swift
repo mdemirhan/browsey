@@ -283,7 +283,8 @@ final class SettingsPageView: NSView {
         case .reading: return what
         case .clearing: return what + " Clearing…"
         case .unknown(let clearFailed): return what + (clearFailed ? failed : "") + " Their size can’t be read."
-        case .taking(0, _): return what + " None are kept now."
+        case .taking(0, false): return what + " None are kept now."
+        case .taking(0, true): return what + failed
         case .taking(let bytes, let clearFailed):
             // The number and its unit kept on one line.
             let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
@@ -297,7 +298,7 @@ final class SettingsPageView: NSView {
     private func showCachedPreviews(_ known: CachedPreviews) {
         cachedPreviewsRow?.setDescription(Self.cachedPreviewsDescription(known))
         switch known {
-        case .reading, .clearing, .taking(0, _): clearCachedPreviewsButton?.isEnabled = false
+        case .reading, .clearing, .taking(0, false): clearCachedPreviewsButton?.isEnabled = false
         case .taking, .unknown: clearCachedPreviewsButton?.isEnabled = true
         }
         host?.pageLayoutChanged()

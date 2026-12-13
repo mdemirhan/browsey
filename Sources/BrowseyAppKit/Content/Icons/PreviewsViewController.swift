@@ -96,27 +96,42 @@ enum PreviewThumbnails {
         return named.isEmpty && Bundle.main.bundleIdentifier == AppStatePaths.bundleID
     }
 
-    /// The folders of the previews and facts kept on disk other than the ones written now: those of other formats, in
-    /// the app's own caches only. Lists the caches' folder: off the main thread.
-    private nonisolated static func otherFormatsFolders(own: Set<DiskPath>, appsOwn: Bool) -> [DiskPath] {
+    /// The caches kept on disk, each with the names of its entries, by its name in the app's caches.
+    private nonisolated static let caches: [(name: String, isEntry: @Sendable (String) -> Bool)] = [
+        (AppStatePaths.previewsCacheName, PreviewDiskCache.isEntryName),
+        (AppStatePaths.previewFactsCacheName, PreviewFactsDiskStore.isEntryName),
+    ]
+
+    /// The folders of the previews and facts kept on disk other than the ones written now (those of other formats, in
+    /// the app's own caches only), each with the names of its entries; nil where the caches' folder can't be listed.
+    /// Lists it: off the main thread.
+    private nonisolated static func otherFormatsFolders(
+        own: Set<DiskPath>, appsOwn: Bool
+    ) -> [(folder: DiskPath, isEntry: @Sendable (String) -> Bool)]? {
         guard appsOwn else { return [] }
-        let caches = AppStatePaths.caches()
-        return [AppStatePaths.previewsCacheName, AppStatePaths.previewFactsCacheName]
-            .flatMap { CacheFormats.folders($0, in: caches) }
-            .filter { !own.contains($0) }
+        let parent = AppStatePaths.caches()
+        var found: [(folder: DiskPath, isEntry: @Sendable (String) -> Bool)] = []
+        for cache in caches {
+            guard let folders = CacheFormats.folders(cache.name, in: parent) else { return nil }
+            found += folders.filter { !own.contains($0) }.map { ($0, cache.isEntry) }
+        }
+        return found
     }
 
-    /// The space the previews and facts kept on disk take, those of other formats too (Settings → Previews); nil
-    /// where some of it can't be read. Walks them in the background.
+    /// The space the previews and facts kept on disk take, those of other formats too (Settings → Previews), counting
+    /// only what Clear removes; nil where some of it can't be read. Waits for a clear under way. Walks them in the
+    /// background.
     static func cachedBytes() async -> Int? {
+        _ = await clearing?.value
         let (pictures, facts, appsOwn) = (diskCache, factsDisk, cachesAreTheApps)
         let own: Set<DiskPath> = [pictures.directory, facts.directory]
         async let picturesBytes = pictures.bytesOnDisk()
         async let factsBytes = facts.bytesOnDisk()
         let elsewhere = await Task.detached(priority: .utility) { () -> Int? in
+            guard let others = otherFormatsFolders(own: own, appsOwn: appsOwn) else { return nil }
             var total = 0
-            for folder in otherFormatsFolders(own: own, appsOwn: appsOwn) {
-                guard let bytes = CacheFormats.bytes(in: folder) else { return nil }
+            for other in others {
+                guard let bytes = CacheFormats.bytes(in: other.folder, isEntry: other.isEntry) else { return nil }
                 total += bytes
             }
             return total
@@ -131,8 +146,9 @@ enum PreviewThumbnails {
     private(set) static var clearing: Task<Bool, Never>?
 
     /// Removes the previews and facts kept on disk, those of other formats too (Settings → Previews), the two caches at
-    /// once: what is on screen stays, and what is made from now on is kept again. Whether everything went. A removal
-    /// asked for while one is under way is that one.
+    /// once, each by its own entries only (`CacheFormats.empty`): what is on screen stays, and what is made from now on
+    /// is kept again. Whether everything went, every removal tried. A removal asked for while one is under way is that
+    /// one.
     static func clearCached() async -> Bool {
         if let clearing { return await clearing.value }
         let (pictures, facts, appsOwn) = (diskCache, factsDisk, cachesAreTheApps)
@@ -141,9 +157,12 @@ enum PreviewThumbnails {
             async let picturesCleared = pictures.clear()
             async let factsCleared = facts.clear()
             let othersCleared = await Task.detached(priority: .userInitiated) { () -> Bool in
-                otherFormatsFolders(own: own, appsOwn: appsOwn).allSatisfy { folder in
-                    (try? FileManager.default.removeItem(atPath: folder.string)) != nil
+                guard let others = otherFormatsFolders(own: own, appsOwn: appsOwn) else { return false }
+                var removedAll = true
+                for other in others where !CacheFormats.remove(other.folder, isEntry: other.isEntry) {
+                    removedAll = false
                 }
+                return removedAll
             }.value
             let (picturesDone, factsDone) = await (picturesCleared, factsCleared)
             return picturesDone && factsDone && othersCleared
@@ -160,10 +179,13 @@ enum PreviewThumbnails {
     /// Removes the folders of the caches' older formats in the background, a while after launch (`CacheFormats`).
     private static func removeOlderFormatsSoon() {
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + olderFormatsAfter) {
-            let caches = AppStatePaths.caches()
-            CacheFormats.removeOlder(AppStatePaths.previewsCacheName, format: Int(PreviewDiskCache.format), in: caches)
+            let parent = AppStatePaths.caches()
             CacheFormats.removeOlder(
-                AppStatePaths.previewFactsCacheName, format: PreviewFactsDiskStore.formatVersion, in: caches)
+                AppStatePaths.previewsCacheName, format: Int(PreviewDiskCache.format), in: parent,
+                isEntry: PreviewDiskCache.isEntryName)
+            CacheFormats.removeOlder(
+                AppStatePaths.previewFactsCacheName, format: PreviewFactsDiskStore.formatVersion, in: parent,
+                isEntry: PreviewFactsDiskStore.isEntryName)
         }
     }
 }

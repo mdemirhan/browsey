@@ -63,6 +63,16 @@ import Testing
         #expect(left.contains("Some couldn’t be removed."))
         #expect(clear.isEnabled)
 
+        // A clear that fails with nothing left it can count still says so, and Clear stays on.
+        recorder.cachedPreviewsLeft = 0
+        clear.performClick(nil)
+        #expect(
+            await waitUntil {
+                description(row) == SettingsPageView.cachedPreviewsDescription(.taking(0, clearFailed: true))
+            })
+        #expect(description(row).hasSuffix("Some couldn’t be removed."))
+        #expect(clear.isEnabled)
+
         recorder.cachedPreviewsBytes = nil
         controller.settingsView.page?.readCachedPreviewsSize()
         #expect(await waitUntil { description(row) == SettingsPageView.cachedPreviewsDescription(.unknown()) })

@@ -248,7 +248,7 @@ public final class PreviewFactsDiskStore: Sendable {
                     $0.writtenSinceCheck = 0
                     $0.bytesSinceCheck = 0
                 }
-                done.resume(returning: CacheFormats.empty(self.directory))
+                done.resume(returning: CacheFormats.empty(self.directory, isEntry: Self.isEntryName))
             }
         }
     }
@@ -256,7 +256,7 @@ public final class PreviewFactsDiskStore: Sendable {
     /// The space the folders' files take on disk, after the writes under way; nil where it can't be read.
     public func bytesOnDisk() async -> Int? {
         await withCheckedContinuation { (done: CheckedContinuation<Int?, Never>) in
-            queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory)) }
+            queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory, isEntry: Self.isEntryName)) }
         }
     }
 
@@ -376,6 +376,16 @@ public final class PreviewFactsDiskStore: Sendable {
 
     // MARK: Files
 
+    /// Whether `name` is one the store gives a folder's file (`filePath`), `<hash>.facts`, or a write's temporary
+    /// file (`.<hash>.facts.<UUID>`): what a clear removes, and nothing else.
+    public static func isEntryName(_ name: String) -> Bool {
+        name.wholeMatch(of: fileName) != nil || name.wholeMatch(of: temporaryName) != nil
+    }
+
+    private nonisolated(unsafe) static let fileName = /[0-9a-f]{16}\.facts/
+    private nonisolated(unsafe) static let temporaryName =
+        /\.[0-9a-f]{16}\.facts\.[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/
+
     /// The folder's file: in one of 256 folders by its hash, so none holds tens of thousands.
     func filePath(folder: String) -> DiskPath {
         let hash = Self.hash(folder)
@@ -457,7 +467,8 @@ public final class PreviewFactsDiskStore: Sendable {
         var (count, bytes) = (files.count, total)
         for file in files {
             guard count > keepCount || bytes > keepBytes else { break }
-            try? FileManager.default.removeItem(at: file.url)
+            // Only what went counts: a file that can't be removed leaves the others to go in its place.
+            guard (try? FileManager.default.removeItem(at: file.url)) != nil else { continue }
             count -= 1
             bytes -= file.bytes
         }

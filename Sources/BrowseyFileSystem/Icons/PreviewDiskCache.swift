@@ -212,6 +212,17 @@ public final class PreviewDiskCache: Sendable {
         return directory.appending(Self.folderName(of: name)).appending(name).string
     }
 
+    /// Whether `name` is one the cache gives its entries (`entryPath`), `<volume>-<file id>-<bucket>`, the volume a
+    /// UUID or `m` and a hash, or a write's temporary file (`.tmp-<UUID>`): what a clear removes, and nothing else.
+    public static func isEntryName(_ name: String) -> Bool {
+        name.wholeMatch(of: entryName) != nil || name.wholeMatch(of: temporaryName) != nil
+    }
+
+    private nonisolated(unsafe) static let entryName =
+        /(?:[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|m[0-9a-f]+)-[0-9a-f]+-[0-9]+/
+    private nonisolated(unsafe) static let temporaryName =
+        /\.tmp-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/
+
     /// One of 256 folders, by a hash of the name.
     static func folderName(of name: String) -> String {
         var hash: UInt64 = 0xcbf2_9ce4_8422_2325
@@ -385,7 +396,7 @@ public final class PreviewDiskCache: Sendable {
     public func clear() async -> Bool {
         await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
             queue.async {
-                let emptied = CacheFormats.empty(self.directory)
+                let emptied = CacheFormats.empty(self.directory, isEntry: Self.isEntryName)
                 self.state.withLock {
                     // Emptied, it holds nothing; else what is left is known at the next walk.
                     $0.knownTotal = emptied ? 0 : nil
@@ -400,7 +411,7 @@ public final class PreviewDiskCache: Sendable {
     /// The space the entries take on disk, after the writes asked for so far; nil where it can't be read.
     public func bytesOnDisk() async -> Int? {
         await withCheckedContinuation { (done: CheckedContinuation<Int?, Never>) in
-            queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory)) }
+            queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory, isEntry: Self.isEntryName)) }
         }
     }
 
