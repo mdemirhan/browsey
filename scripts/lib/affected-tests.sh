@@ -58,17 +58,20 @@ declared_types() {
     [ -n "$found" ] && echo "$found"
 }
 
-# extended_types <file>: the types a Swift file extends (`extension Gadget`), one a line, a comment's left out.
+# extended_types <file>: the types a Swift file extends (`extension Gadget`), one a line, a comment's left out; each
+# part of a dotted name (`extension BrowseyFileSystem.EntryKind`, `extension Store.Stamp`), as a module's or an outer
+# type's name is said by most test files and chooses nothing (naming_files), and the type's own by the ones testing it.
 extended_types() {
     awk '
         /^[[:space:]]*\/\// { next }
         {
             line = $0
-            while (match(line, "(^|[^A-Za-z0-9_.])extension[[:space:]]+[A-Z][A-Za-z0-9_]*")) {
+            while (match(line, "(^|[^A-Za-z0-9_.])extension[[:space:]]+[A-Z][A-Za-z0-9_]*(\\.[A-Z][A-Za-z0-9_]*)*")) {
                 found = substr(line, RSTART, RLENGTH)
                 line = substr(line, RSTART + RLENGTH)
                 n = split(found, words, /[[:space:]]+/)
-                print words[n]
+                parts = split(words[n], names, ".")
+                for (i = 1; i <= parts; i++) print names[i]
             }
         }' "$1" 2>/dev/null | sort -u
 }

@@ -15,7 +15,8 @@ import Testing
     /// other test files say for something else.
     private static let files: [String: String] = [
         "Sources/BrowseyFoundation/Gadget.swift": "public struct Gadget {}\nprotocol Gadgety {}\n",
-        "Sources/BrowseyFoundation/Gadget+Parts.swift": "// extension Commented {}\nextension Gadget { func f() {} }\n",
+        "Sources/BrowseyFoundation/Gadget+Parts.swift":
+            "// extension Harness {}\nextension BrowseyFoundation.Gadget { func f() {} }\n",
         "Sources/BrowseyAppKit/Sidebar/SidebarView.swift": "@MainActor final class SidebarView: NSView {}\n",
         "Sources/BrowseyAppKit/Windows/MainWindow.swift": "final class MainWindow {}\n",
         "Sources/BrowseyAppKit/Windows/MainWindow+Tabs.swift": "extension MainWindow { func f() {} }\n",
@@ -118,8 +119,9 @@ import Testing
             ])
     }
 
-    // A file of extensions runs the tests that name the type it extends, not one a comment names; the area's tests too,
-    // as for any source file, and a type most of a bundle names chooses nothing there (MainWindow+Tabs above).
+    // A file of extensions runs the tests that name the type it extends, named with its module too, not one a comment
+    // names (ListTests names Harness); the area's tests too, as for any source file, and a type most of a bundle names
+    // chooses nothing there (MainWindow+Tabs above).
     @Test func aSourceFileRunsTheTestsThatNameWhatItExtends() throws {
         #expect(
             try Self.affected(["Sources/BrowseyFoundation/Gadget+Parts.swift"]) == [

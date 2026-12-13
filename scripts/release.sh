@@ -352,9 +352,17 @@ ran_some_tests "${GUI_LOG}" || die "The tests that drive real windows ran no tes
 TEST_RECORD="build/logs/release-${VERSION}-tests.txt"
 {
     printf 'The tests run for %s, commit %s, %s.\n' "${TAG}" "${CHECKED_COMMIT}" "$(date '+%Y-%m-%d %H:%M')"
+    # Each test process the check ran wrote its log and was to write its results beside it: one that wrote none is
+    # named, not left out. Results with no log of their own (a test's own child process) are counted with their
+    # bundle's.
     RESULTS=()
+    for log in build/logs/bundles/*.log; do
+        [[ -f "${log}" ]] || continue
+        bundle="$(basename "${log}" .log)"
+        RESULTS+=("${bundle%%-*}=${log%.log}.xml")
+    done
     for results in build/logs/bundles/*.xml; do
-        [[ -f "${results}" ]] || continue
+        [[ -f "${results}" && ! -f "${results%.xml}.log" ]] || continue
         bundle="$(basename "${results}" .xml)"
         RESULTS+=("${bundle%%-*}=${results}")
     done

@@ -28,7 +28,7 @@ test_record() {
                 if ($0 ~ /\/>[[:space:]]*$/) close_case()
                 next
             }
-            /<skipped/ { skipped++; skipping = 1 }
+            open && !skipping && /<skipped[[:space:]\/>]/ { skipped++; skipping = 1 }
             /<\/testcase>/ { if (open) close_case() }
             END { printf "%s\t%d\t%d\n", name, ran, skipped }' "$file" >>"$counts"
     done
@@ -43,6 +43,8 @@ test_record() {
     if [ -s "$counts" ]; then
         echo "Skipped in every run:"
         cat "$counts"
+    elif [ -n "$missing" ]; then
+        echo "No test was skipped in the results read."
     else
         echo "No test was skipped."
     fi

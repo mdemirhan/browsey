@@ -783,6 +783,15 @@ enum FileLimitChild {
 
     static var isChild: Bool { ProcessInfo.processInfo.environment[childKey] == "1" }
 
+    /// Where the child writes what it ran, beside this process's own results where they are written (a release's
+    /// record of the tests run counts it with its bundle: `scripts/lib/test-record.sh`); nothing where they aren't.
+    private static func childResults(_ arguments: [String]) -> [String] {
+        guard let index = arguments.firstIndex(of: "--xunit-output"), index + 1 < arguments.count else { return [] }
+        let own = arguments[index + 1]
+        let base = own.hasSuffix(".xml") ? String(own.dropLast(4)) : own
+        return ["--xunit-output", base + "-filelimit.xml"]
+    }
+
     /// Runs `test` of this bundle in a process of its own, at most `openFiles` files open, on the folder `root`; its
     /// exit status and what it printed.
     static func run(test: String, root: String, openFiles: Int) throws -> (status: Int32, output: String) {
@@ -800,6 +809,7 @@ enum FileLimitChild {
         process.arguments =
             ["-c", exports + "ulimit -n \"$0\" && exec \"$@\"", String(openFiles), arguments[0]]
             + ["--test-bundle-path", bundle, "--testing-library", "swift-testing", "--filter", test]
+            + childResults(arguments)
         environment[childKey] = "1"
         environment[rootKey] = root
         process.environment = environment

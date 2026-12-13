@@ -26,6 +26,8 @@ import Testing
     private static func cases() throws -> [[String: Any]] {
         let data = try Data(contentsOf: Golden.url(suite: "accent"))
         let golden = try #require(try JSONSerialization.jsonObject(with: data) as? [String: Any])
+        // The golden holds its cases and nothing beside them that would look tested.
+        #expect(Set(golden.keys) == ["cases"])
         return try #require(golden["cases"] as? [[String: Any]])
     }
 
@@ -64,6 +66,7 @@ import Testing
                     Set(output.keys).subtracting(["tokens", "cssVariables", "batchRenameMarkText", "batchRenameMarkBg"])
                 )
                 .union(Set(entry.keys).subtracting(["input", "output"]))
+                .union(Set(input.keys).subtracting(["accent", "theme"]))
             if !unread.isEmpty { mismatches.append("\(label): \(unread.sorted()) not read") }
             check("\(label) batchRenameMarkText", output["batchRenameMarkText"] as? String, palette.batchRenameMarkText)
             check("\(label) batchRenameMarkBg", output["batchRenameMarkBg"] as? String, palette.batchRenameMarkBg)

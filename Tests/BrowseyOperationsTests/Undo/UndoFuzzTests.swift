@@ -229,6 +229,18 @@ final class UndoFuzzCase {
         for id in now.keys where before[id] == nil { touched.insert(id) }
     }
 
+    /// What tag and permission changes changed beyond the items they were made on, which they name exactly: none
+    /// should have. Found as each is made, apart from what was taken as touched, so a stray change isn't excused.
+    private(set) var strays: [String] = []
+
+    private func noteStrays(since before: [UInt64: String], targets: [String]) {
+        let aimed = Set(targets.compactMap { UndoDisk.ino($0).map(original) })
+        let now = states()
+        for (id, state) in before where !aimed.contains(id) && now[id] != state {
+            strays.append("\(log.last ?? ""): id \(id) was \(state), now \(now[id] ?? "gone")")
+        }
+    }
+
     /// The items no operation and no change outside was about that aren't as they were at the start: none should be.
     func untouchedChanged() -> [String] {
         let now = states()
@@ -592,7 +604,9 @@ final class UndoFuzzCase {
             ])
             if random.chance(0.5) { tagsVisit = TagsVisit() }
             log.append("tags \(change) \(picked.map(relative).joined(separator: ", "))")
+            let before = states()
             _ = try await coordinator.changeTags(change, paths: picked, visit: tagsVisit)
+            noteStrays(since: before, targets: picked)
         case .permissions:
             // A group's or everyone's read or write, Hidden, or a mode typed (files only, so every folder can still
             // be opened), on one to three items: on the popover's last visit, or in a visit of its own.
@@ -609,7 +623,9 @@ final class UndoFuzzCase {
             let picked = Array(random.shuffle(candidates).prefix(random.integer(1, 3))).map(\.path)
             if random.chance(0.5) { permissionsVisit = PermissionsVisit() }
             log.append("permissions \(change) \(picked.map(relative).joined(separator: ", "))")
+            let before = states()
             _ = try await coordinator.changePermissions(change, paths: picked, visit: permissionsVisit)
+            noteStrays(since: before, targets: picked)
         }
         return kind
     }
@@ -774,6 +790,11 @@ struct UndoFuzzTests {
     /// `checkUntouched`: every item no operation and no change outside was about is where it was at the start, with
     /// its permissions, flags and tags as they were.
     private func checkUntouched(_ seed: Int, _ testCase: UndoFuzzCase, _ what: String) throws {
+        if !testCase.strays.isEmpty {
+            throw fail(
+                seed, testCase,
+                "A tag or permission change changed other items:\n\(testCase.strays.joined(separator: "\n"))")
+        }
         let changed = testCase.untouchedChanged()
         if !changed.isEmpty {
             throw fail(seed, testCase, "\(what) changed an item nothing was about:\n\(changed.joined(separator: "\n"))")

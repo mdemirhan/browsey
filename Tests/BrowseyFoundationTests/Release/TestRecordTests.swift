@@ -24,9 +24,11 @@ import Testing
     }
 
     private static func results(_ cases: [(suite: String, name: String, skipped: Bool)]) -> String {
+        // As Swift Testing writes them: a test that ran closes itself, one skipped holds its <skipped />.
         let lines = cases.map { item in
-            "    <testcase classname=\"\(item.suite)\" name=\"\(item.name)\" >\n"
-                + (item.skipped ? "      <skipped />\n" : "") + "    </testcase>"
+            item.skipped
+                ? "    <testcase classname=\"\(item.suite)\" name=\"\(item.name)\" >\n      <skipped />\n    </testcase>"
+                : "    <testcase classname=\"\(item.suite)\" name=\"\(item.name)\" time=\"0.01\" />"
         }
         return "<testsuites>\n  <testsuite name=\"All\">\n" + lines.joined(separator: "\n")
             + "\n  </testsuite>\n</testsuites>\n"
