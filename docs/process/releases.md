@@ -41,6 +41,7 @@ What is released is the commit the run checks, so the notes are of that commit's
 
 When the run has made the draft and the notes are on main on GitHub: `scripts/release.sh notes X.Y.Z`.
 It reads the notes from GitHub's main, never from a checkout, so what the release shows is what main has.
+Read the run's record of the tests it ran (`build/logs/release-X.Y.Z-tests.txt`, shown after the tests of real windows): each test bundle's count run and skipped, the tests of real windows', and each test skipped by name. Every gated suite runs in a release (large files, disk images, release-only, real windows), so a skipped test there is looked into before publishing, and the report to the owner says what the record shows.
 Then check the draft without opening the app (that would take the screen): its version, its text, the disk image and the ZIP attached, and that the app in the downloaded ZIP (`gh release download vX.Y.Z`) is X.Y.Z (`CFBundleShortVersionString`) and passes Gatekeeper (`spctl --assess --type execute`).
 
 ## 5. Publish

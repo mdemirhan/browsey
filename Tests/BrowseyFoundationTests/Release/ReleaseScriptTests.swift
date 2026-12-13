@@ -12,6 +12,7 @@ import Testing
     private static let frameTimes = repositoryRoot.appendingPathComponent("scripts/lib/frame-times-lib.sh").path
     private static let testRuns = repositoryRoot.appendingPathComponent("scripts/lib/test-runs.sh").path
     private static let testLock = repositoryRoot.appendingPathComponent("scripts/lib/test-lock.sh").path
+    private static let testRecord = repositoryRoot.appendingPathComponent("scripts/lib/test-record.sh").path
     private static let script = repositoryRoot.appendingPathComponent("scripts/release.sh").path
 
     private struct Outcome {
@@ -249,6 +250,8 @@ import Testing
                 atPath: ReleaseScriptTests.testRuns, toPath: scripts.appendingPathComponent("test-runs.sh").path)
             try FileManager.default.copyItem(
                 atPath: ReleaseScriptTests.testLock, toPath: scripts.appendingPathComponent("test-lock.sh").path)
+            try FileManager.default.copyItem(
+                atPath: ReleaseScriptTests.testRecord, toPath: scripts.appendingPathComponent("test-record.sh").path)
             try "/build/\n".write(
                 to: root.appendingPathComponent("work/.gitignore"), atomically: true, encoding: .utf8)
             for tree in ["names", "lighthouse", "large", "diskimages"] {
@@ -512,7 +515,9 @@ import Testing
             #expect(!outcome.succeeded)
             #expect(outcome.output.contains("The tests that drive real windows failed."))
             #expect(
-                try String(contentsOf: seen, encoding: .utf8) == "gui=1 args=test --no-parallel --filter GUITests\n")
+                try String(contentsOf: seen, encoding: .utf8)
+                    == "gui=1 args=test --no-parallel --filter GUITests --xunit-output "
+                    + "\(checkout.path)/build/logs/release-gui-tests.xml\n")
             try checkout.expectNothingDone(tagsBefore: tags, remoteBefore: remote)
         }
     }
@@ -638,6 +643,14 @@ import Testing
             #expect(try checkout.git("ls-remote", "origin", "refs/tags/v0.3.0^{}").hasPrefix(checked))
             #expect(!outcome.output.contains("Frame times"))
             #expect(outcome.output.contains("Its notes come next"))
+            // The record of the tests run is shown and kept: here the stand-ins wrote no results, which it names.
+            #expect(outcome.output.contains("==> The tests run (build/logs/release-0.3.0-tests.txt)"))
+            let record = try String(
+                contentsOfFile: checkout.path + "/build/logs/release-0.3.0-tests.txt", encoding: .utf8)
+            #expect(record.hasPrefix("The tests run for v0.3.0, commit \(checked), "))
+            #expect(
+                record.contains("No results in: build/logs/bundles/*.xml, build/logs/release-gui-tests.xml"),
+                "\(record)")
         }
     }
 

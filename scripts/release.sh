@@ -35,6 +35,8 @@ cd "${ROOT_DIR}"
 source scripts/lib/release-lib.sh
 # shellcheck source=lib/test-lock.sh
 source scripts/lib/test-lock.sh
+# shellcheck source=lib/test-record.sh
+source scripts/lib/test-record.sh
 
 OUT_DIR="build/release"
 APP_BUNDLE="${OUT_DIR}/Browsey.app"
@@ -322,10 +324,14 @@ printf '\n==> %s\n' "The tests that drive real windows"
 # keeps alerts silent and says what ended a process that stopped before its summary (tools/silent-alerts, built by the
 # check above), and with the test process sampled when the log stops growing (`watch_stalls`).
 : >"${GUI_LOG}"
+# Their results: swift test, building XCTest's support too, writes Swift Testing's beside the name it is given
+# (release-gui-tests-swift-testing.xml), and the name itself where it doesn't; none of an earlier run is read.
+rm -f build/logs/release-gui-tests.xml build/logs/release-gui-tests-swift-testing.xml
 with_test_lock "the release's tests of real windows" \
     env BROWSEY_GUI_TESTS=1 DYLD_INSERT_LIBRARIES="${PWD}/build/silent-alerts.dylib" \
     BROWSEY_EXIT_LOG="${PWD}/build/logs/release-gui-tests.exit.txt" \
-    "$(xcrun --find swift)" test --no-parallel --filter GUITests >>"${GUI_LOG}" 2>&1 &
+    "$(xcrun --find swift)" test --no-parallel --filter GUITests \
+    --xunit-output "${PWD}/build/logs/release-gui-tests.xml" >>"${GUI_LOG}" 2>&1 &
 GUI_TESTS=$!
 watch_stalls "${GUI_LOG}" "${GUI_TESTS}" release.sh &
 GUI_STALLS=$!
@@ -339,6 +345,27 @@ kill "${GUI_FOLLOW}" "${GUI_STALLS}" 2>/dev/null || true
 wait "${GUI_FOLLOW}" "${GUI_STALLS}" 2>/dev/null || true
 [[ "${GUI_STATUS}" == 0 ]] || die "The tests that drive real windows failed."
 ran_some_tests "${GUI_LOG}" || die "The tests that drive real windows ran no test: --filter GUITests matched none."
+
+# The record of what ran: each test bundle's tests (the large-file, disk image and release-only ones among them) and
+# the tests of real windows, run and skipped, each skipped one named. Kept with the release's logs and shown, so the
+# report can say which of the suites run only for a release ran.
+TEST_RECORD="build/logs/release-${VERSION}-tests.txt"
+{
+    printf 'The tests run for %s, commit %s, %s.\n' "${TAG}" "${CHECKED_COMMIT}" "$(date '+%Y-%m-%d %H:%M')"
+    RESULTS=()
+    for results in build/logs/bundles/*.xml; do
+        [[ -f "${results}" ]] || continue
+        bundle="$(basename "${results}" .xml)"
+        RESULTS+=("${bundle%%-*}=${results}")
+    done
+    # None at all is named as missing, as a file of results is.
+    [[ "${#RESULTS[@]}" -gt 0 ]] || RESULTS=("Test bundles=build/logs/bundles/*.xml")
+    GUI_RESULTS="build/logs/release-gui-tests-swift-testing.xml"
+    [[ -f "${GUI_RESULTS}" ]] || GUI_RESULTS="build/logs/release-gui-tests.xml"
+    test_record "${RESULTS[@]}" "Tests of real windows=${GUI_RESULTS}"
+} >"${TEST_RECORD}"
+printf '\n==> The tests run (%s)\n' "${TEST_RECORD}"
+cat "${TEST_RECORD}"
 
 # The checks take minutes: what is tagged must still be what was checked.
 assert_unchanged_since "${CHECKED_COMMIT}" "the checks"
