@@ -1,3 +1,4 @@
+import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
 // Writing a disk out before a move's originals go: which failures mean "this disk has no such call"

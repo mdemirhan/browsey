@@ -1,3 +1,4 @@
+import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
 // The paste engine as the app runs it, for real-disk tests (the native copy, exclusive rename, lock flags, and a Trash

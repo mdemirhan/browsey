@@ -1,3 +1,4 @@
+import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
 import Darwin
@@ -28,20 +29,20 @@ struct FileWriteJournalTests {
     // neither hasn't written the journal out.
     @Test func theJournalIsWrittenOutByAFullSyncOrThePlainOneWhereThereIsNone() {
         let (working, workingAsked) = Self.calls(fullSync: 0, plain: EIO)
-        #expect(FileWriteJournal.flushToDrive(3, calls: working))
+        #expect(FlushCalls.toDrive(3, calls: working))
         #expect(workingAsked.value == ["full sync"])
 
         let (failing, failingAsked) = Self.calls(fullSync: EIO, plain: 0)
-        #expect(!FileWriteJournal.flushToDrive(3, calls: failing))
+        #expect(!FlushCalls.toDrive(3, calls: failing))
         #expect(errno == EIO)
         #expect(failingAsked.value == ["full sync"])
 
         let (none, noneAsked) = Self.calls(fullSync: ENOTSUP, plain: 0)
-        #expect(FileWriteJournal.flushToDrive(3, calls: none))
+        #expect(FlushCalls.toDrive(3, calls: none))
         #expect(noneAsked.value == ["full sync", "plain sync"])
 
         let (neither, _) = Self.calls(fullSync: ENOTSUP, plain: ENOTSUP)
-        #expect(!FileWriteJournal.flushToDrive(3, calls: neither))
+        #expect(!FlushCalls.toDrive(3, calls: neither))
     }
 
     private func entry(_ directory: TemporaryDirectory, _ id: String, staged: Bool = true) -> WriteJournalEntry {

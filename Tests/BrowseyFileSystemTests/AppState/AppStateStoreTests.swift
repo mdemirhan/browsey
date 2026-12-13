@@ -53,6 +53,51 @@ struct AppStateStoreTests {
         }
     }
 
+    // The state is written out to its drive before it is renamed into place, so a power cut leaves it whole or the
+    // one before; a drive that fails to write it out leaves the one before, the failure told, and the next save tries
+    // again. A disk with no full sync (a share) is written out by the lesser one.
+    @Test func theStateIsWrittenOutToItsDriveBeforeItIsRenamedIntoPlace() throws {
+        try Kit.withFolder { folder in
+            let path = Kit.statePath(folder)
+            let synced = LockedValue<[String]>([])
+            var disk = DiskFileSystem()
+            disk.flushCalls.fullSync = { descriptor in
+                var buffer = [UInt8](repeating: 0, count: Int(MAXPATHLEN))
+                _ = fcntl(descriptor, F_GETPATH, &buffer)
+                synced.value.append(String(decoding: buffer.prefix { $0 != 0 }, as: UTF8.self))
+                return 0
+            }
+            let store = Kit.store(path, fileSystem: disk)
+            store.update { $0.favoritesExpanded = false }
+            store.flush()
+            #expect(synced.value.count == 1)
+            #expect(synced.value.first.map { NodePath.basename($0) } == "app-state.json.tmp")
+            let persisted = try String(contentsOfFile: path, encoding: .utf8)
+
+            let failures = Failures()
+            var failing = DiskFileSystem()
+            failing.flushCalls.fullSync = { _ in EIO }
+            let failingStore = Kit.store(path, fileSystem: failing, onPersistError: { failures.add($0) })
+            failingStore.update { $0.favoritesExpanded = true }
+            failingStore.flush()
+            #expect((failures.all.first as? POSIXError)?.code == .EIO)
+            #expect(try String(contentsOfFile: path, encoding: .utf8) == persisted)
+
+            var share = DiskFileSystem()
+            share.flushCalls.fullSync = { _ in ENOTSUP }
+            let plain = LockedValue(0)
+            share.flushCalls.fsync = { descriptor in
+                plain.value += 1
+                return Darwin.fsync(descriptor) == 0 ? 0 : errno
+            }
+            let shareStore = Kit.store(path, fileSystem: share)
+            shareStore.update { $0.favoritesExpanded = true }
+            shareStore.flush()
+            #expect(plain.value == 1)
+            #expect(Kit.readFile(path)["preferences"]?["favoritesExpanded"] == .bool(true))
+        }
+    }
+
     // A write that failed (a full disk, say) is tried again by the next one, as at quit: the change isn't dropped.
     @Test func triesAFailedWriteAgainAtTheNextFlush() throws {
         try Kit.withFolder { folder in

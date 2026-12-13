@@ -1,3 +1,4 @@
+import BrowseyFileSystem
 import BrowseyFoundation
 import Darwin
 import Foundation
@@ -257,28 +258,6 @@ public struct NativeWriteFileSystem: WriteServiceFileSystem {
         flushCalls.syncAll()
         return false
     }
-}
-
-/// The system calls `flushToDisk` makes, replaceable to fail any of them on any disk. Each gives 0, or the errno it
-/// failed with.
-struct FlushCalls: Sendable {
-    /// Everything waiting for the disk `path` is on, the drive's own cache too. `sync_volume_np` returns its error
-    /// and leaves `errno` as it was.
-    var syncVolume: @Sendable (String) -> Int32 = { sync_volume_np($0, SYNC_VOLUME_FULLSYNC | SYNC_VOLUME_WAIT) }
-    var syncAll: @Sendable () -> Void = { sync() }
-    var fullSync: @Sendable (Int32) -> Int32 = { fcntl($0, F_FULLFSYNC) == 0 ? 0 : errno }
-    var fsync: @Sendable (Int32) -> Int32 = { Darwin.fsync($0) == 0 ? 0 : errno }
-
-    /// What a disk answers that has no such call. The system flushes a whole disk by asking the disk's own code for
-    /// `F_FULLFSYNC`, and code that doesn't know it says ENOTSUP (SMB shares, `/dev`) or ENOTTY; EINVAL is what
-    /// `fsync` says of an item that has nothing to flush.
-    static let noSuchCall: Set<Int32> = [ENOTSUP, EINVAL, ENOTTY]
-
-    /// What the full sync of one item answers where there is none to make: a disk with no such call, or a device
-    /// (`/dev/null` says ENODEV), which has nothing of its own to write out. APFS, HFS+, exFAT and FAT32 answer 0 for
-    /// a file, an empty file and a folder alike, and for a pipe where they have them, so no other answer is that of a
-    /// disk that did what it was asked.
-    static let noFullSync: Set<Int32> = noSuchCall.union([ENODEV])
 }
 
 /// `rm` and `rmdir` on the disk.
