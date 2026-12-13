@@ -315,7 +315,10 @@ public final class PreviewDiskCache: Sendable {
     private func store(_ picture: Picture, of source: Source, path: String, bucket: Int, generation: Int) {
         // Changed while it was read, the picture may be of either version: it isn't kept. The turn is the sidecar's,
         // not the file's, so the file is checked as it is with the turn it was made with.
-        guard var current = Self.source(ofPath: path), current.volume == source.volume else { return }
+        // Dropped by a clear while it waited: not even its file is looked at, which a share can hold.
+        guard isCurrent(generation), var current = Self.source(ofPath: path), current.volume == source.volume else {
+            return
+        }
         current.turn = source.turn
         // A clear since it was asked for (while the file was looked at on a share that stopped answering): nothing of it
         // is made or written.
@@ -500,7 +503,9 @@ public final class PreviewDiskCache: Sendable {
         guard !Thread.isMainThread else { return Walk(bytes: 0, removed: 0) }
         // Only the cache's own entries, as a clear takes them (`CacheFormats.entries`): nothing else in its folders, and
         // nothing through a link put in place of one. Those it finds are trimmed, all of them found or not.
-        let generation = state.withLock { $0.generation }
+        // Not while a clear walks the entries: it owns them, and what is left is known once it is done.
+        let (generation, clearing) = state.withLock { ($0.generation, $0.clearing) }
+        guard !clearing else { return Walk(bytes: 0, removed: 0) }
         let inventory = CacheFormats.entries(in: directory, isEntry: Self.isEntry)
         var entries: [CacheFormats.Entry] = []
         var total = 0
@@ -532,7 +537,8 @@ public final class PreviewDiskCache: Sendable {
         state.withLock {
             // What it holds is known only from a walk that found every entry, and no clear since it began; the next
             // walk waits for the next writes all the same.
-            if $0.generation == generation { $0.knownTotal = known ? kept : nil }
+            guard $0.generation == generation else { return }
+            $0.knownTotal = known ? kept : nil
             $0.writtenSinceCheck = 0
         }
         return Walk(bytes: kept, removed: removed)

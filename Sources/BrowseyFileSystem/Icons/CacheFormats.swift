@@ -40,7 +40,22 @@ public enum CacheFormats {
         }
         var found: [DiskPath] = []
         var complete = true
-        for child in names.sorted() where child == name || format(of: child, cache: name) != nil {
+        for child in names.sorted() {
+            // Its name as the cache gives it; spelled with other capitals, the same folder on a disk that ignores case.
+            let spelled: String
+            if child == name || format(of: child, cache: name) != nil {
+                spelled = child
+            } else if let canonical = canonicalSpelling(of: child, cache: name) {
+                switch sameFolder(parent.appending(child), parent.appending(canonical)) {
+                case true?: spelled = canonical
+                case false?: continue
+                case nil:
+                    complete = false
+                    continue
+                }
+            } else {
+                continue
+            }
             let path = parent.appending(child)
             var childInfo = stat()
             guard lstat(path.string, &childInfo) == 0 else {
@@ -49,12 +64,31 @@ public enum CacheFormats {
                 return nil
             }
             switch childInfo.st_mode & S_IFMT {
-            case S_IFDIR: found.append(path)
+            case S_IFDIR: if !found.contains(parent.appending(spelled)) { found.append(parent.appending(spelled)) }
             case S_IFLNK: complete = false
             default: break
             }
         }
         return (found, complete)
+    }
+
+    /// The name the cache `name` gives a folder that `child` spells with other capitals; nil for any other name.
+    private static func canonicalSpelling(of child: String, cache name: String) -> String? {
+        let lowered = child.lowercased()
+        if lowered == name.lowercased() { return name }
+        let prefix = name.lowercased() + "-"
+        guard lowered.hasPrefix(prefix) else { return nil }
+        let candidate = name + "-" + lowered.dropFirst(prefix.count)
+        return format(of: candidate, cache: name) != nil ? candidate : nil
+    }
+
+    /// Whether two paths are the one folder (a disk that ignores case); nil where that can't be told.
+    private static func sameFolder(_ one: DiskPath, _ other: DiskPath) -> Bool? {
+        var first = stat()
+        var second = stat()
+        guard lstat(one.string, &first) == 0 else { return errno == ENOENT ? false : nil }
+        guard lstat(other.string, &second) == 0 else { return errno == ENOENT ? false : nil }
+        return first.st_dev == second.st_dev && first.st_ino == second.st_ino
     }
 
     /// The format a folder named `child` is of, as a folder of the cache `name`; nil for any other name.
@@ -101,7 +135,11 @@ public enum CacheFormats {
     /// never followed), or `folder` can't be listed; none where it isn't there.
     public static func entries(in folder: DiskPath, isEntry: IsEntry) -> Inventory? {
         var parentInfo = stat()
-        if lstat(folder.parent.string, &parentInfo) == 0, parentInfo.st_mode & S_IFMT != S_IFDIR { return nil }
+        if lstat(folder.parent.string, &parentInfo) == 0 {
+            guard parentInfo.st_mode & S_IFMT == S_IFDIR else { return nil }
+        } else if errno != ENOENT {
+            return nil
+        }
         var info = stat()
         if lstat(folder.string, &info) != 0 { return errno == ENOENT ? Inventory(entries: [], complete: true) : nil }
         guard info.st_mode & S_IFMT == S_IFDIR else { return nil }
@@ -111,7 +149,14 @@ public enum CacheFormats {
         var found: [Entry] = []
         var complete = true
         for child in children {
-            guard let bucket = bucketName(child, in: folder) else { continue }
+            let bucket: String
+            switch bucketName(child, in: folder) {
+            case .named(let name): bucket = name
+            case .no: continue
+            case .unknown:
+                complete = false
+                continue
+            }
             let path = folder.appending(child)
             var bucketInfo = stat()
             guard lstat(path.string, &bucketInfo) == 0 else {
@@ -147,19 +192,23 @@ public enum CacheFormats {
     }
 
     /// The bucket a folder named `child` in `folder` is (`isBucket`): its own name, or, for one spelled in capitals
-    /// (`AB`), the name the cache writes (`ab`) where that is the same folder, as on a disk that ignores case; nil for
-    /// any other name, or one spelled otherwise that is another folder.
-    private static func bucketName(_ child: String, in folder: DiskPath) -> String? {
-        if isBucket(child) { return child }
+    /// (`AB`), the name the cache writes (`ab`) where that is the same folder, as on a disk that ignores case. `.no` for
+    /// any other name, or one spelled otherwise that is another folder; `.unknown` where that can't be told.
+    private enum Bucket: Equatable {
+        case named(String)
+        case no
+        case unknown
+    }
+
+    private static func bucketName(_ child: String, in folder: DiskPath) -> Bucket {
+        if isBucket(child) { return .named(child) }
         let lowered = child.lowercased()
-        guard isBucket(lowered) else { return nil }
-        var spelled = stat()
-        var written = stat()
-        guard lstat(folder.appending(child).string, &spelled) == 0,
-            lstat(folder.appending(lowered).string, &written) == 0,
-            spelled.st_dev == written.st_dev, spelled.st_ino == written.st_ino
-        else { return nil }
-        return lowered
+        guard isBucket(lowered) else { return .no }
+        switch sameFolder(folder.appending(child), folder.appending(lowered)) {
+        case true?: return .named(lowered)
+        case false?: return .no
+        case nil: return .unknown
+        }
     }
 
     /// The space a cache's own entries in `folder` take on disk (`entries`); nil where it can't all be told. Walks them:
@@ -178,7 +227,7 @@ public enum CacheFormats {
         var removedAll = inventory.complete
         for entry in inventory.entries where unlink(entry.path) != 0 && errno != ENOENT { removedAll = false }
         for child in (try? FileManager.default.contentsOfDirectory(atPath: folder.string)) ?? [] {
-            guard bucketName(child, in: folder) != nil else { continue }
+            guard case .named = bucketName(child, in: folder) else { continue }
             var info = stat()
             if lstat(folder.appending(child).string, &info) == 0, info.st_mode & S_IFMT == S_IFDIR {
                 rmdir(folder.appending(child).string)
@@ -192,7 +241,8 @@ public enum CacheFormats {
     @discardableResult
     public static func remove(_ folder: DiskPath, isEntry: IsEntry) -> Bool {
         let emptied = empty(folder, isEntry: isEntry)
-        rmdir(folder.string)
+        // Only a folder whose entries were all found and went: nothing is removed through a link.
+        if emptied { rmdir(folder.string) }
         return emptied
     }
 

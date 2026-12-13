@@ -240,6 +240,22 @@ struct CacheFormatsTests {
         }
     }
 
+    // On a disk that ignores case, a cache's folder spelled with other capitals (`previews-1`) is that folder, found
+    // under the name the cache gives it; where case is told apart, it is another folder, left alone.
+    @Test func aFolderSpelledWithOtherCapitalsIsTheCachesOwnWhereCaseIsIgnored() throws {
+        let parent = try TemporaryDirectory()
+        defer { parent.remove() }
+        try folder(parent, "previews-1")
+        try folder(parent, "PREVIEWS")
+        let ignoresCase = FileManager.default.fileExists(atPath: parent.appending("Previews-1").path)
+        let folders = try #require(CacheFormats.folders("Previews", in: DiskPath(parent.path)))
+        #expect(folders.complete)
+        #expect(folders.found.map(\.name) == (ignoresCase ? ["Previews", "Previews-1"] : []))
+        #expect(
+            CacheFormats.olderFolders("Previews", format: 2, in: DiskPath(parent.path)).map(\.name)
+                == (ignoresCase ? ["Previews", "Previews-1"] : []))
+    }
+
     // An older format's folder that is a link is never followed, and the folders found say they aren't all of them.
     @Test func aLinkedFormatsFolderIsntFollowed() throws {
         let parent = try TemporaryDirectory()
