@@ -122,6 +122,18 @@ import Testing
         #expect(await waitUntil { recorder.cachedPreviewsReads == 2 })
     }
 
+    // None on disk yet with some being written (a write waiting on a share, say): the row says so and Clear is on, as
+    // they will be kept.
+    @Test func noneOnDiskYetWithSomeBeingWrittenKeepsClearOn() async throws {
+        let (controller, recorder) = Kit.make(tab: .previews)
+        recorder.cachedPreviewsWriting = true
+        let row = try Kit.row("Previews kept on disk", in: controller)
+        let writing = SettingsPageView.cachedPreviewsDescription(.writing)
+        #expect(await waitUntil { description(row) == writing })
+        #expect(writing.hasSuffix(" Some are being kept now."))
+        #expect((row.control as? SettingsButton)?.isEnabled == true)
+    }
+
     // With none kept, the row says so and Clear stays off.
     @Test func withNoneKeptClearStaysOff() async throws {
         let (controller, _) = Kit.make(tab: .previews)

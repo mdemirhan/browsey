@@ -111,6 +111,8 @@ public final class PreviewDiskCache: Sendable {
         var knownTotal: Int?
         var writtenSinceCheck = 0
         var pendingBytes = 0
+        /// The writes taken since the last clear and not done yet: those a clear dropped don't count.
+        var pendingWrites = 0
         /// Until when nothing is written, after a failure (system uptime).
         var restUntil: TimeInterval = 0
         var trimWaits = false
@@ -303,11 +305,18 @@ public final class PreviewDiskCache: Sendable {
                 return nil
             }
             state.pendingBytes += bytes
+            state.pendingWrites += 1
             return state.generation
         }
         guard let generation else { return }
         queue.async {
-            defer { self.state.withLock { $0.pendingBytes -= bytes } }
+            defer {
+                self.state.withLock { state in
+                    state.pendingBytes -= bytes
+                    // A clear since it was taken started the count again without it.
+                    if state.generation == generation { state.pendingWrites -= 1 }
+                }
+            }
             self.store(picture, of: source, path: path, bucket: bucket, generation: generation)
         }
     }
@@ -453,6 +462,7 @@ public final class PreviewDiskCache: Sendable {
     public func clear() async -> Bool {
         state.withLock {
             $0.generation += 1
+            $0.pendingWrites = 0
             $0.clearing = true
             $0.restUntil = 0
         }
@@ -468,6 +478,10 @@ public final class PreviewDiskCache: Sendable {
         }
         return emptied
     }
+
+    /// Whether pictures wait to be written since the last clear, or are being written. Takes the cache's lock, which a
+    /// write holds across its rename: off the main thread.
+    public var hasUnwritten: Bool { state.withLock { $0.pendingWrites > 0 } }
 
     /// The space the entries take on disk; nil where it can't be read. Not on the cache's queue, as `clear`.
     public func bytesOnDisk() async -> Int? {

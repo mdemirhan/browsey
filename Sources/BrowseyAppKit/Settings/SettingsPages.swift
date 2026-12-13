@@ -273,6 +273,8 @@ final class SettingsPageView: NSView {
         case unknown(clearFailed: Bool = false)
         /// They are being removed.
         case clearing
+        /// None are on disk yet, and some are being written.
+        case writing
     }
 
     /// What the row says of the previews kept on disk: what they are, then what is known of them.
@@ -284,6 +286,7 @@ final class SettingsPageView: NSView {
         switch known {
         case .reading: return what
         case .clearing: return what + " Clearing…"
+        case .writing: return what + " Some are being kept now."
         case .unknown(let clearFailed): return what + (clearFailed ? failed : "") + " Their size can’t be read."
         case .taking(0, false): return what + " None are kept now."
         case .taking(0, true): return what + failed
@@ -301,7 +304,7 @@ final class SettingsPageView: NSView {
         cachedPreviewsRow?.setDescription(Self.cachedPreviewsDescription(known))
         switch known {
         case .reading, .clearing, .taking(0, false): clearCachedPreviewsButton?.isEnabled = false
-        case .taking, .unknown: clearCachedPreviewsButton?.isEnabled = true
+        case .taking, .unknown, .writing: clearCachedPreviewsButton?.isEnabled = true
         }
         host?.pageLayoutChanged()
     }
@@ -318,9 +321,13 @@ final class SettingsPageView: NSView {
             guard !Task.isCancelled else { return }
             let known = await services.cachedPreviews()
             guard let self, !Task.isCancelled, !clearingCachedPreviews else { return }
-            showCachedPreviews(
-                known.bytes.map { .taking($0, clearFailed: known.clearFailed) }
-                    ?? .unknown(clearFailed: known.clearFailed))
+            if known.bytes == 0, !known.clearFailed, known.writing {
+                showCachedPreviews(.writing)
+            } else {
+                showCachedPreviews(
+                    known.bytes.map { .taking($0, clearFailed: known.clearFailed) }
+                        ?? .unknown(clearFailed: known.clearFailed))
+            }
         }
     }
 

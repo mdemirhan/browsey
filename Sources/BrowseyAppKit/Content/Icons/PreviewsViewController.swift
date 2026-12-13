@@ -127,9 +127,13 @@ enum PreviewThumbnails {
     /// The space the previews and facts kept on disk take, those of other formats too (Settings → Previews), counting
     /// only what Clear removes; nil where some of it can't be read. Walks them in the background: asked after a clear
     /// under way (`cachedState`).
-    static func cachedBytes() async -> Int? {
+    static func cachedBytes() async -> (bytes: Int?, writing: Bool) {
         let (pictures, facts, appsOwn) = (diskCache, factsDisk, cachesAreTheApps)
         let own: Set<DiskPath> = [pictures.directory, facts.directory]
+        // Pictures or facts waiting to be written, which a walk can't count, asked before the walks and after, off the
+        // main thread (a write holds its cache's lock across its rename): one that lands meanwhile is one of them.
+        let waiting: @Sendable () -> Bool = { pictures.hasUnwritten || facts.hasUnwritten }
+        let waitingBefore = await Task.detached(priority: .utility) { waiting() }.value
         async let picturesBytes = pictures.bytesOnDisk()
         async let factsBytes = facts.bytesOnDisk()
         let elsewhere = await Task.detached(priority: .utility) { () -> Int? in
@@ -142,10 +146,10 @@ enum PreviewThumbnails {
             }
             return total
         }.value
-        guard let picturesTaken = await picturesBytes, let factsTaken = await factsBytes, let elsewhere else {
-            return nil
-        }
-        return picturesTaken + factsTaken + elsewhere
+        let (picturesTaken, factsTaken) = await (picturesBytes, factsBytes)
+        let writing = waitingBefore ? true : await Task.detached(priority: .utility) { waiting() }.value
+        guard let picturesTaken, let factsTaken, let elsewhere else { return (nil, writing) }
+        return (picturesTaken + factsTaken + elsewhere, writing)
     }
 
     /// The removal of the previews and facts kept on disk under way (`clearCached`), which quitting waits for.
@@ -153,24 +157,24 @@ enum PreviewThumbnails {
     /// Whether the last removal left some, until one doesn't: what Settings says, whichever of its pages asked.
     private(set) static var lastClearFailed = false
 
-    /// What the previews and facts kept on disk take (`cachedBytes`), and whether the last clear left some, once a
-    /// clear under way is done.
-    static func cachedState() async -> (bytes: Int?, clearFailed: Bool) {
+    /// What the previews and facts kept on disk take (`cachedBytes`), whether the last clear left some, and whether some
+    /// wait to be written, once a clear under way is done.
+    static func cachedState() async -> (bytes: Int?, clearFailed: Bool, writing: Bool) {
         // Every clear under way, one asked for while this waited included.
         while let clearing { _ = await clearing.value }
         // Asked for by a page gone meanwhile: nothing is walked for it.
-        guard !Task.isCancelled else { return (nil, lastClearFailed) }
+        guard !Task.isCancelled else { return (nil, lastClearFailed, false) }
         // A walk under way, asked for by another page or an earlier look, is this one's too.
         let walk = sizing ?? Task { await cachedBytes() }
         sizing = walk
-        let bytes = await walk.value
+        let found = await walk.value
         if sizing == walk { sizing = nil }
-        return (bytes, lastClearFailed)
+        return (found.bytes, lastClearFailed, found.writing)
     }
 
     /// The walk of what the caches take under way (`cachedState`), shared by whoever asks meanwhile; forgotten as a
     /// clear begins, as it walks what is being removed.
-    private static var sizing: Task<Int?, Never>?
+    private static var sizing: Task<(bytes: Int?, writing: Bool), Never>?
 
     /// Removes the previews and facts kept on disk, those of other formats too (Settings → Previews), the two caches at
     /// once, each by its own entries only (`CacheFormats.empty`): what is on screen stays, and what is made from now on

@@ -253,6 +253,9 @@ public final class PreviewFactsDiskStore: Sendable {
         }
     }
 
+    /// Whether facts wait to be written, or are being written: the store holds more than its files say.
+    public var hasUnwritten: Bool { state.withLock { !$0.pending.isEmpty || !$0.writing.isEmpty } }
+
     /// The space the folders' files take on disk; nil where it can't be read. Not on the store's queue, which quit
     /// flushes and waits on: a walk of thousands of files holds nothing up.
     public func bytesOnDisk() async -> Int? {

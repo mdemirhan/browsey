@@ -278,7 +278,10 @@ import os
         let held = DispatchSemaphore(value: 0)
         setup.cache.holdQueueForTests { held.wait() }
         setup.cache.write(picture, of: source, path: photo.path, bucket: 256)
+        #expect(setup.cache.hasUnwritten)
         #expect(await setup.cache.clear())
+        // The write the clear dropped waits for nothing to be kept: none is said to be waiting.
+        #expect(!setup.cache.hasUnwritten)
         held.signal()
         setup.cache.waitForWork()
         #expect(setup.cache.read(source, bucket: 256) == nil)

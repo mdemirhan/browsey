@@ -30,6 +30,8 @@ final class SettingsRecorder {
     /// A clear under way waits for this, when set, before it ends; whether one is under way; whether the last left some.
     var cachedPreviewsClearGate: AsyncGate?
     var cachedPreviewsClearing = false
+    /// Whether some wait to be written.
+    var cachedPreviewsWriting = false
     /// How many times the size was read.
     var cachedPreviewsReads = 0
     /// Opened once the last clear is done and has said what it left.
@@ -77,7 +79,7 @@ enum SettingsTestKit {
             recorder.cachedPreviewsReads += 1
             // As the app's: after a clear under way, with what it left.
             await recorder.cachedPreviewsClearDone?.wait()
-            return (recorder.cachedPreviewsBytes, recorder.cachedPreviewsClearFailed)
+            return (recorder.cachedPreviewsBytes, recorder.cachedPreviewsClearFailed, recorder.cachedPreviewsWriting)
         }
         services.clearCachedPreviews = {
             recorder.cachedPreviewsCleared += 1

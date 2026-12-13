@@ -37,7 +37,8 @@ public enum CacheFormats {
         // The caches' folder put in place by a link isn't followed.
         guard info.st_mode & S_IFMT == S_IFDIR else { return nil }
         guard let names = try? FileManager.default.contentsOfDirectory(atPath: parent.string) else {
-            return access(parent.string, F_OK) != 0 && errno == ENOENT ? ([], true) : nil
+            var gone = stat()
+            return lstat(parent.string, &gone) != 0 && errno == ENOENT ? ([], true) : nil
         }
         var found: [DiskPath] = []
         var complete = true
@@ -163,7 +164,8 @@ public enum CacheFormats {
         if lstat(folder.string, &info) != 0 { return errno == ENOENT ? Inventory(entries: [], complete: true) : nil }
         guard info.st_mode & S_IFMT == S_IFDIR else { return nil }
         guard let children = try? FileManager.default.contentsOfDirectory(atPath: folder.string) else {
-            return access(folder.string, F_OK) != 0 && errno == ENOENT ? Inventory(entries: [], complete: true) : nil
+            var gone = stat()
+            return lstat(folder.string, &gone) != 0 && errno == ENOENT ? Inventory(entries: [], complete: true) : nil
         }
         var found: [Entry] = []
         var complete = true
@@ -194,19 +196,37 @@ public enum CacheFormats {
             // renamed into place meanwhile, as by another build): changed again, what the second walk found is kept,
             // and the inventory isn't all.
             for pass in 0..<2 {
-                let before = FolderStamp.read(path.string)
+                // The folder's times as looked at without following a link: one put in its place since isn't it, and
+                // nothing is read through it.
+                var current = bucketInfo
+                if pass == 1 {
+                    guard lstat(path.string, &current) == 0 else {
+                        if errno != ENOENT { complete = false }
+                        break
+                    }
+                    guard current.st_mode & S_IFMT == S_IFDIR else {
+                        complete = false
+                        break
+                    }
+                }
+                let before = FolderStamp(current)
                 guard let names = try? FileManager.default.contentsOfDirectory(atPath: path.string) else {
-                    if !(access(path.string, F_OK) != 0 && errno == ENOENT) { complete = false }
+                    var gone = stat()
+                    if !(lstat(path.string, &gone) != 0 && errno == ENOENT) { complete = false }
                     break
                 }
                 let walked = bucketEntries(names, in: path, bucket: bucket, isEntry: isEntry)
-                if before != nil, FolderStamp.read(path.string) == before {
+                let after = ownStamp(path)
+                // A name listed and gone before it was looked at says a write renamed it, though the folder's times
+                // may not (HFS+ keeps them to the second).
+                if after == before, !walked.vanished {
                     found += walked.entries
                     complete = complete && walked.complete
                     break
                 }
                 if pass == 1 {
-                    found += walked.entries
+                    // Kept only from the same folder, still the cache's own (not one put in its place); not all either way.
+                    if let after, after.device == before.device, after.inode == before.inode { found += walked.entries }
                     complete = false
                 }
             }
@@ -218,10 +238,11 @@ public enum CacheFormats {
     /// all of them.
     private static func bucketEntries(
         _ names: [String], in path: DiskPath, bucket: String, isEntry: IsEntry
-    ) -> (entries: [Entry], complete: Bool) {
+    ) -> (entries: [Entry], complete: Bool, vanished: Bool) {
         let listed = Set(names)
         var found: [Entry] = []
         var complete = true
+        var vanished = false
         for name in names {
             let entryPath = path.appending(name).string
             if !isEntry(bucket, name) {
@@ -239,8 +260,8 @@ public enum CacheFormats {
             }
             var entry = stat()
             guard lstat(entryPath, &entry) == 0 else {
-                // Gone since it was listed: the folder's times say whether something came in its place.
-                if errno != ENOENT { complete = false }
+                // Gone since it was listed: renamed or removed meanwhile, which the walk looks at again.
+                if errno == ENOENT { vanished = true } else { complete = false }
                 continue
             }
             switch entry.st_mode & S_IFMT {
@@ -253,7 +274,14 @@ public enum CacheFormats {
             default: break
             }
         }
-        return (found, complete)
+        return (found, complete, vanished)
+    }
+
+    /// The folder at `path` as it is, looked at without following a link; nil where it isn't a folder of its own.
+    private static func ownStamp(_ path: DiskPath) -> FolderStamp? {
+        var info = stat()
+        guard lstat(path.string, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return nil }
+        return FolderStamp(info)
     }
 
     /// The bucket a folder named `child` in `folder` is (`isBucket`): its own name, or, for one spelled in capitals
@@ -292,9 +320,12 @@ public enum CacheFormats {
         var removedAll = inventory.complete
         for entry in inventory.entries where unlink(entry.path) != 0 && errno != ENOENT { removedAll = false }
         // What came meanwhile (another build writing an older format's folder) is taken in a second look, once.
-        if let again = entries(in: folder, isEntry: isEntry), !again.entries.isEmpty {
+        // Where that look can't be made, or isn't all, the clear can't say everything went.
+        if let again = entries(in: folder, isEntry: isEntry) {
             for entry in again.entries where unlink(entry.path) != 0 && errno != ENOENT { removedAll = false }
             removedAll = removedAll && again.complete
+        } else {
+            removedAll = false
         }
         for child in (try? FileManager.default.contentsOfDirectory(atPath: folder.string)) ?? [] {
             guard case .named = bucketName(child, in: folder) else { continue }
