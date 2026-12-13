@@ -282,6 +282,8 @@ import os
         held.signal()
         setup.cache.waitForWork()
         #expect(setup.cache.read(source, bucket: 256) == nil)
+        // Not a byte of it was left behind, nor a temporary file.
+        #expect(CacheFormats.entries(in: setup.cache.directory, isEntry: PreviewDiskCache.isEntry)?.isEmpty == true)
         setup.cache.write(picture, of: source, path: photo.path, bucket: 256)
         setup.cache.waitForWork()
         #expect(setup.cache.read(source, bucket: 256) != nil)

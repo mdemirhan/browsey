@@ -308,10 +308,14 @@ final class SettingsPageView: NSView {
 
     /// Reads what the previews kept on disk take, and whether the last clear left some, in the background, and shows
     /// it: as the Previews page opens (after a clear under way), as Settings comes back to the front, and after a clear.
+    /// A read under way is that read: the page opening and Settings coming to the front at once walk the caches once.
     func readCachedPreviewsSize() {
-        guard cachedPreviewsRow != nil, !clearingCachedPreviews, let services = host?.services else { return }
-        cachedPreviewsReading?.cancel()
+        guard cachedPreviewsRow != nil, !clearingCachedPreviews, cachedPreviewsReading == nil,
+            let services = host?.services
+        else { return }
         cachedPreviewsReading = Task { @MainActor [weak self] in
+            defer { if !Task.isCancelled { self?.cachedPreviewsReading = nil } }
+            guard !Task.isCancelled else { return }
             let known = await services.cachedPreviews()
             guard let self, !Task.isCancelled, !clearingCachedPreviews else { return }
             showCachedPreviews(
@@ -323,7 +327,9 @@ final class SettingsPageView: NSView {
     @objc private func clearCachedPreviews(_ sender: Any?) {
         guard let services = host?.services, !clearingCachedPreviews else { return }
         clearingCachedPreviews = true
+        // A read under way is of what is being cleared.
         cachedPreviewsReading?.cancel()
+        cachedPreviewsReading = nil
         showCachedPreviews(.clearing)
         Task { @MainActor [weak self] in
             await services.clearCachedPreviews()

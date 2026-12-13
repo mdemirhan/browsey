@@ -97,25 +97,27 @@ enum PreviewThumbnails {
     }
 
     /// The caches kept on disk, each with the names of its entries, by its name in the app's caches.
-    private nonisolated static let caches: [(name: String, isEntry: @Sendable (String) -> Bool)] = [
-        (AppStatePaths.previewsCacheName, PreviewDiskCache.isEntryName),
-        (AppStatePaths.previewFactsCacheName, PreviewFactsDiskStore.isEntryName),
+    private nonisolated static let caches: [(name: String, isEntry: CacheFormats.IsEntry)] = [
+        (AppStatePaths.previewsCacheName, PreviewDiskCache.isEntry),
+        (AppStatePaths.previewFactsCacheName, PreviewFactsDiskStore.isEntry),
     ]
 
     /// The folders of the previews and facts kept on disk other than the ones written now (those of other formats, in
-    /// the app's own caches only), each with the names of its entries; nil where the caches' folder can't be listed.
-    /// Lists it: off the main thread.
+    /// the app's own caches only), each with the names of its entries, and whether that is all of them (one may be a
+    /// link, never followed); nil where the caches' folder can't be listed. Lists it: off the main thread.
     private nonisolated static func otherFormatsFolders(
         own: Set<DiskPath>, appsOwn: Bool
-    ) -> [(folder: DiskPath, isEntry: @Sendable (String) -> Bool)]? {
-        guard appsOwn else { return [] }
+    ) -> (found: [(folder: DiskPath, isEntry: CacheFormats.IsEntry)], complete: Bool)? {
+        guard appsOwn else { return ([], true) }
         let parent = AppStatePaths.caches()
-        var found: [(folder: DiskPath, isEntry: @Sendable (String) -> Bool)] = []
+        var found: [(folder: DiskPath, isEntry: CacheFormats.IsEntry)] = []
+        var complete = true
         for cache in caches {
             guard let folders = CacheFormats.folders(cache.name, in: parent) else { return nil }
-            found += folders.filter { !own.contains($0) }.map { ($0, cache.isEntry) }
+            found += folders.found.filter { !own.contains($0) }.map { ($0, cache.isEntry) }
+            complete = complete && folders.complete
         }
-        return found
+        return (found, complete)
     }
 
     /// The space the previews and facts kept on disk take, those of other formats too (Settings → Previews), counting
@@ -128,9 +130,9 @@ enum PreviewThumbnails {
         async let picturesBytes = pictures.bytesOnDisk()
         async let factsBytes = facts.bytesOnDisk()
         let elsewhere = await Task.detached(priority: .utility) { () -> Int? in
-            guard let others = otherFormatsFolders(own: own, appsOwn: appsOwn) else { return nil }
+            guard let others = otherFormatsFolders(own: own, appsOwn: appsOwn), others.complete else { return nil }
             var total = 0
-            for other in others {
+            for other in others.found {
                 guard let bytes = CacheFormats.bytes(in: other.folder, isEntry: other.isEntry) else { return nil }
                 total += bytes
             }
@@ -168,8 +170,8 @@ enum PreviewThumbnails {
             async let factsCleared = facts.clear()
             let othersCleared = await Task.detached(priority: .userInitiated) { () -> Bool in
                 guard let others = otherFormatsFolders(own: own, appsOwn: appsOwn) else { return false }
-                var removedAll = true
-                for other in others where !CacheFormats.remove(other.folder, isEntry: other.isEntry) {
+                var removedAll = others.complete
+                for other in others.found where !CacheFormats.remove(other.folder, isEntry: other.isEntry) {
                     removedAll = false
                 }
                 return removedAll
@@ -195,10 +197,10 @@ enum PreviewThumbnails {
             let parent = AppStatePaths.caches()
             CacheFormats.removeOlder(
                 AppStatePaths.previewsCacheName, format: Int(PreviewDiskCache.format), in: parent,
-                isEntry: PreviewDiskCache.isEntryName)
+                isEntry: PreviewDiskCache.isEntry)
             CacheFormats.removeOlder(
                 AppStatePaths.previewFactsCacheName, format: PreviewFactsDiskStore.formatVersion, in: parent,
-                isEntry: PreviewFactsDiskStore.isEntryName)
+                isEntry: PreviewFactsDiskStore.isEntry)
         }
     }
 }

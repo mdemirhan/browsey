@@ -109,6 +109,19 @@ import Testing
         #expect((row.control as? SettingsButton)?.isEnabled == true)
     }
 
+    // The page opening and Settings coming to the front at once read the size once; a later look reads it again.
+    @Test func theSizeIsReadOnceAtATime() async throws {
+        let (controller, recorder) = Kit.make(tab: .previews)
+        recorder.cachedPreviewsBytes = 1_000
+        controller.settingsView.page?.readCachedPreviewsSize()
+        controller.settingsView.page?.readCachedPreviewsSize()
+        let clear = try #require(try Kit.row("Previews kept on disk", in: controller).control as? SettingsButton)
+        #expect(await waitUntil { clear.isEnabled })
+        #expect(recorder.cachedPreviewsReads == 1)
+        controller.settingsView.page?.readCachedPreviewsSize()
+        #expect(await waitUntil { recorder.cachedPreviewsReads == 2 })
+    }
+
     // With none kept, the row says so and Clear stays off.
     @Test func withNoneKeptClearStaysOff() async throws {
         let (controller, _) = Kit.make(tab: .previews)

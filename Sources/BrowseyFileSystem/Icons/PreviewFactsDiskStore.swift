@@ -248,7 +248,7 @@ public final class PreviewFactsDiskStore: Sendable {
                     $0.writtenSinceCheck = 0
                     $0.bytesSinceCheck = 0
                 }
-                done.resume(returning: CacheFormats.empty(self.directory, isEntry: Self.isEntryName))
+                done.resume(returning: CacheFormats.empty(self.directory, isEntry: Self.isEntry))
             }
         }
     }
@@ -256,7 +256,7 @@ public final class PreviewFactsDiskStore: Sendable {
     /// The space the folders' files take on disk, after the writes under way; nil where it can't be read.
     public func bytesOnDisk() async -> Int? {
         await withCheckedContinuation { (done: CheckedContinuation<Int?, Never>) in
-            queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory, isEntry: Self.isEntryName)) }
+            queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory, isEntry: Self.isEntry)) }
         }
     }
 
@@ -376,15 +376,24 @@ public final class PreviewFactsDiskStore: Sendable {
 
     // MARK: Files
 
-    /// Whether `name` is one the store gives a folder's file (`filePath`), `<hash>.facts`, or a write's temporary
-    /// file (`.<hash>.facts.<UUID>`): what a clear removes, and nothing else.
-    public static func isEntryName(_ name: String) -> Bool {
-        name.wholeMatch(of: fileName) != nil || name.wholeMatch(of: temporaryName) != nil
+    /// Whether `name`, in the folder of entries `bucket`, is one of the store's files as it writes them (`filePath`):
+    /// `<hash>.facts`, the hash 16 hex digits whose last two name the folder it is in, or a write's temporary file
+    /// (`.<hash>.facts.<UUID>`). What its trims and clears take, and nothing else.
+    public static func isEntry(bucket: String, name: String) -> Bool {
+        let hash: Substring
+        if let match = name.wholeMatch(of: fileName) {
+            hash = match.output.1
+        } else if let match = name.wholeMatch(of: temporaryName) {
+            hash = match.output.1
+        } else {
+            return false
+        }
+        return hash.suffix(2) == bucket
     }
 
-    private nonisolated(unsafe) static let fileName = /[0-9a-f]{16}\.facts/
+    private nonisolated(unsafe) static let fileName = /([0-9a-f]{16})\.facts/
     private nonisolated(unsafe) static let temporaryName =
-        /\.[0-9a-f]{16}\.facts\.[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/
+        /\.([0-9a-f]{16})\.facts\.[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/
 
     /// The folder's file: in one of 256 folders by its hash, so none holds tens of thousands.
     func filePath(folder: String) -> DiskPath {
@@ -438,7 +447,7 @@ public final class PreviewFactsDiskStore: Sendable {
     func trimNow() {
         // Only the store's own files, in its folders of entries, as a clear takes them: nothing else under its folder,
         // whatever it is named. Where they can't all be found, nothing is trimmed this time.
-        guard let found = CacheFormats.entries(in: directory, isEntry: Self.isEntryName) else { return }
+        guard let found = CacheFormats.entries(in: directory, isEntry: Self.isEntry) else { return }
         let stale = Int(now()) - 60 * 60
         var files: [CacheFormats.Entry] = []
         var total = 0

@@ -116,6 +116,8 @@ public final class PreviewDiskCache: Sendable {
         var trimWaits = false
         /// Moved on by each clear: a write begun before it puts nothing in place after it.
         var generation = 0
+        /// A clear is walking the entries: no write is taken until it is done, so none is caught half way.
+        var clearing = false
     }
 
     /// The format of the entries written, which names the app's folder of them (`AppStatePaths.previewsCache`).
@@ -214,14 +216,20 @@ public final class PreviewDiskCache: Sendable {
         return directory.appending(Self.folderName(of: name)).appending(name).string
     }
 
-    /// Whether `name` is one the cache gives its entries (`entryPath`), `<volume>-<file id>-<bucket>`, the volume a
-    /// UUID or `m` and a hash, or a write's temporary file (`.tmp-<UUID>`): what a clear removes, and nothing else.
-    public static func isEntryName(_ name: String) -> Bool {
-        name.wholeMatch(of: entryName) != nil || name.wholeMatch(of: temporaryName) != nil
+    /// Whether `name`, in the folder of entries `bucket`, is one of the cache's entries as it writes them
+    /// (`entryPath`): `<volume>-<file id>-<size>`, the volume a UUID or `m` and its hash, the file id in hex, the size
+    /// one of `buckets`, in the folder its name's hash puts it in; or a write's temporary file (`.tmp-<UUID>`). What
+    /// its walks, trims and clears take, and nothing else.
+    public static func isEntry(bucket: String, name: String) -> Bool {
+        if name.wholeMatch(of: temporaryName) != nil { return true }
+        guard let match = name.wholeMatch(of: entryName), let size = Int(match.output.3), buckets.contains(size),
+            match.output.2 == String(UInt64(match.output.2, radix: 16) ?? 0, radix: 16)
+        else { return false }
+        return folderName(of: name) == bucket
     }
 
     private nonisolated(unsafe) static let entryName =
-        /(?:[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|m[0-9a-f]+)-[0-9a-f]+-[0-9]+/
+        /([0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}|m[0-9a-f]{1,16})-([0-9a-f]{1,16})-([0-9]{3,4})/
     private nonisolated(unsafe) static let temporaryName =
         /\.tmp-[0-9A-F]{8}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{4}-[0-9A-F]{12}/
 
@@ -285,7 +293,9 @@ public final class PreviewDiskCache: Sendable {
         let bytes = picture.image.bytesPerRow * picture.image.height
         let uptime = ProcessInfo.processInfo.systemUptime
         let generation = state.withLock { state -> Int? in
-            guard uptime >= state.restUntil, state.pendingBytes + bytes <= Self.pendingLimit else { return nil }
+            guard !state.clearing, uptime >= state.restUntil, state.pendingBytes + bytes <= Self.pendingLimit else {
+                return nil
+            }
             state.pendingBytes += bytes
             return state.generation
         }
@@ -301,7 +311,11 @@ public final class PreviewDiskCache: Sendable {
         // not the file's, so the file is checked as it is with the turn it was made with.
         guard var current = Self.source(ofPath: path), current.volume == source.volume else { return }
         current.turn = source.turn
-        guard current.sameVersion(as: source), let payload = Self.encoded(picture) else { return }
+        // A clear since it was asked for (while the file was looked at on a share that stopped answering): nothing of it
+        // is made or written.
+        guard current.sameVersion(as: source), isCurrent(generation), let payload = Self.encoded(picture) else {
+            return
+        }
         var entry = EntryHeader(source: source, bucket: bucket, picture: picture, payload: payload.count).data
         entry.append(payload)
         let destination = entryPath(source, bucket: bucket)
@@ -345,7 +359,15 @@ public final class PreviewDiskCache: Sendable {
             descriptor = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o644)
         }
         guard descriptor >= 0 else {
-            failed(errno)
+            // A folder a clear removed under it is no failure of the disk.
+            let error = errno
+            if isCurrent(generation) { failed(error) }
+            return false
+        }
+        // Not a byte of the picture is written once a clear came: the file opened is removed again.
+        guard isCurrent(generation) else {
+            close(descriptor)
+            unlink(temporary)
             return false
         }
         let written = entry.withUnsafeBytes { buffer -> Int in
@@ -411,23 +433,26 @@ public final class PreviewDiskCache: Sendable {
         if delay > 0 { queue.asyncAfter(deadline: .now() + delay, execute: walk) } else { queue.async(execute: walk) }
     }
 
-    /// Removes every entry, and lets writes go on at once after a failure for want of room; a write begun before it puts
-    /// nothing in place after it (`put`), and the writes after it keep pictures again. Not on the cache's queue, which a
+    /// Removes every entry, and lets writes go on at once after a failure for want of room. A write taken before it
+    /// writes nothing after it (`store`, `put`), none is taken while it walks the entries, and the writes after it keep
+    /// pictures again. Not on the cache's queue, which a
     /// write to a share that stopped answering can hold while it looks at its file: a clear waits for nothing. Whether
     /// every entry went (`CacheFormats.empty`).
     public func clear() async -> Bool {
         state.withLock {
             $0.generation += 1
+            $0.clearing = true
             $0.restUntil = 0
         }
         let directory = self.directory
         let emptied = await Task.detached(priority: .userInitiated) {
-            CacheFormats.empty(directory, isEntry: Self.isEntryName)
+            CacheFormats.empty(directory, isEntry: Self.isEntry)
         }.value
         state.withLock {
-            // Emptied, it holds nothing but what was written since; else what is left is known at the next walk.
+            // Emptied, it holds nothing, as no write was taken meanwhile; else what is left is known at the next walk.
             $0.knownTotal = emptied ? 0 : nil
             $0.writtenSinceCheck = 0
+            $0.clearing = false
         }
         return emptied
     }
@@ -436,9 +461,12 @@ public final class PreviewDiskCache: Sendable {
     public func bytesOnDisk() async -> Int? {
         let directory = self.directory
         return await Task.detached(priority: .utility) {
-            CacheFormats.bytes(in: directory, isEntry: Self.isEntryName)
+            CacheFormats.bytes(in: directory, isEntry: Self.isEntry)
         }.value
     }
+
+    /// Whether no clear came since a write of `generation` was taken.
+    private func isCurrent(_ generation: Int) -> Bool { state.withLock { $0.generation == generation } }
 
     /// Runs `body` on the cache's queue, holding the writes after it until it returns: for a test.
     func holdQueueForTests(_ body: @escaping @Sendable () -> Void) {
@@ -463,38 +491,21 @@ public final class PreviewDiskCache: Sendable {
     public func trimNow() -> Walk {
         walked?(Thread.isMainThread)
         guard !Thread.isMainThread else { return Walk(bytes: 0, removed: 0) }
-        struct Entry {
-            var path: String
-            var bytes: Int
-            var used: Int
+        // Only the cache's own entries, as a clear takes them (`CacheFormats.entries`): nothing else in its folders, and
+        // nothing through a link put in place of one. Where they can't all be found, nothing is trimmed this time.
+        guard let found = CacheFormats.entries(in: directory, isEntry: Self.isEntry) else {
+            return Walk(bytes: state.withLock { $0.knownTotal } ?? 0, removed: 0)
         }
-        var entries: [Entry] = []
+        var entries: [CacheFormats.Entry] = []
         var total = 0
         let oldTemporary = Int(now() - 60 * 60)
-        for index in 0..<Self.folderCount {
-            let folderPath = directory.appending(String(format: "%02x", index)).string
-            guard let listing = opendir(folderPath) else { continue }
-            let folder = dirfd(listing)
-            while let item = readdir(listing) {
-                let name = withUnsafeBytes(of: item.pointee.d_name) { bytes in
-                    String(decoding: bytes.prefix(Int(item.pointee.d_namlen)), as: UTF8.self)
-                }
-                // Only the cache's own entries, as a clear takes them: nothing else in its folders.
-                guard Self.isEntryName(name) else { continue }
-                var info = stat()
-                guard fstatat(folder, name, &info, AT_SYMLINK_NOFOLLOW) == 0, info.st_mode & S_IFMT == S_IFREG else {
-                    continue
-                }
-                let used = Int(info.st_mtimespec.tv_sec)
-                if name.hasPrefix(".tmp-") {
-                    if used < oldTemporary { unlinkat(folder, name, 0) }
-                    continue
-                }
-                let bytes = Int(info.st_blocks) * 512
-                total += bytes
-                entries.append(Entry(path: NodePath.join(folderPath, name), bytes: bytes, used: used))
+        for entry in found {
+            if NodePath.basename(entry.path).hasPrefix(".tmp-") {
+                if entry.used < oldTemporary { unlink(entry.path) }
+                continue
             }
-            closedir(listing)
+            total += entry.bytes
+            entries.append(entry)
         }
         let limit = self.limit
         var removed = 0

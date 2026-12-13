@@ -59,17 +59,17 @@ struct FolderStamp: Hashable, Sendable {
 /// than 2 s before isn't read either: HFS+ keeps a folder's times to the second, and a name added in the second of the
 /// last change leaves them as they were. Nor is a folder that can't be read to its end, or changes while it is read.
 ///
-/// Names are compared only where they are plain ASCII: two such names are one on these disks exactly when they are one
-/// whatever their case. A folder with a possible sidecar named otherwise, or a picture named otherwise, is looked in
-/// name by name, as a disk may take a name beyond ASCII for another (HFS+ passes over some characters, a disk that
-/// ignores case takes some letters for ASCII ones).
+/// Names are compared only where they are plain (`isPlain`: printable ASCII, no `#`): two such names are one on these
+/// disks only when they are one whatever their case. A folder with a possible sidecar named otherwise, or a picture
+/// named otherwise, is looked in name by name, as a disk may take such a name for another (HFS+ passes over some
+/// characters and finds a long name by one with `#`, a disk that ignores case takes some letters for ASCII ones).
 public final class ListedSidecars: @unchecked Sendable {
     /// The one the looks go by.
     public static let shared = ListedSidecars()
 
     private struct Folder {
         var stamp: FolderStamp
-        /// The possible sidecars' names (`folded`); nil where one isn't plain ASCII.
+        /// The possible sidecars' names (`folded`); nil where one isn't plain (`isPlain`).
         var names: Set<String>?
     }
 

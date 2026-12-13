@@ -7,9 +7,21 @@ import Testing
 @testable import BrowseyFileSystem
 
 struct CacheFormatsTests {
-    /// A previews entry's name, and the test's own recognizer: a cache's entries are what its store names so.
-    private let entry = "71D4B438-2471-4341-9271-B05C19739A90-2f2b3fe-1024"
-    private let isEntry: (String) -> Bool = PreviewDiskCache.isEntryName
+    /// The previews' entries: a cache's entries are what its store names and places so.
+    private let isEntry: CacheFormats.IsEntry = PreviewDiskCache.isEntry
+
+    /// A previews entry's name, of a file of `volume`, in the folder of entries `bucket`, as the cache places it.
+    private static func entry(in bucket: String, volume: String = "71D4B438-2471-4341-9271-B05C19739A90") -> String {
+        var fileID: UInt64 = 1
+        while true {
+            let name = "\(volume)-\(String(fileID, radix: 16))-1024"
+            if PreviewDiskCache.folderName(of: name) == bucket { return name }
+            fileID += 1
+        }
+    }
+
+    /// One in the folder `00`.
+    private let entry = CacheFormatsTests.entry(in: "00")
 
     private func folder(_ parent: TemporaryDirectory, _ name: String) throws {
         try FileManager.default.createDirectory(at: parent.appending(name), withIntermediateDirectories: true)
@@ -47,7 +59,7 @@ struct CacheFormatsTests {
         defer { parent.remove() }
         let root = DiskPath(parent.path)
         for name in ["Previews", "Previews-1/ab", "Previews-2/cd"] { try folder(parent, name) }
-        try Data("entry".utf8).write(to: parent.appending("Previews-1/ab/\(entry)"))
+        try Data("entry".utf8).write(to: parent.appending("Previews-1/ab/\(Self.entry(in: "ab"))"))
         let day = CacheFormats.leftFor
         try age(parent.appending("Previews"), by: day + 60)
         try age(parent.appending("Previews-1"), by: day + 60)
@@ -56,7 +68,7 @@ struct CacheFormatsTests {
         try age(parent.appending("Previews-2/cd"), by: day * 10)
         try age(parent.appending("Previews-2"), by: day * 10)
         #expect(CacheFormats.removeOlder("Previews", format: 2, in: root, isEntry: isEntry).map(\.name) == ["Previews"])
-        #expect(FileManager.default.fileExists(atPath: parent.appending("Previews-1/ab/\(entry)").path))
+        #expect(FileManager.default.fileExists(atPath: parent.appending("Previews-1/ab/\(Self.entry(in: "ab"))").path))
         // A day later, nothing has written it since.
         let later = Date().timeIntervalSince1970 + day
         #expect(
@@ -134,9 +146,9 @@ struct CacheFormatsTests {
             }
             parent.remove()
         }
-        for name in ["cache/00", "cache/01"] {
-            try folder(parent, name)
-            try Data("x".utf8).write(to: parent.appending("\(name)/\(entry)"))
+        for bucket in ["00", "01"] {
+            try folder(parent, "cache/\(bucket)")
+            try Data("x".utf8).write(to: parent.appending("cache/\(bucket)/\(Self.entry(in: bucket))"))
         }
         let cache = DiskPath(parent.appending("cache").path)
         #expect(chmod(parent.appending("cache/00").path, 0) == 0)
@@ -161,19 +173,48 @@ struct CacheFormatsTests {
         #expect(CacheFormats.removeOlder("Previews", format: 2, in: DiskPath(parent.path), isEntry: isEntry).isEmpty)
     }
 
-    // Each store names its entries one way, and nothing else is one of them.
+    // Each store's entries are named and placed one way, and nothing else is one of them: a name of another form, a
+    // size the cache doesn't keep, an id spelled with a zero before it, or an entry in another folder than its own.
     @Test func eachStoreKnowsItsOwnEntries() {
-        #expect(PreviewDiskCache.isEntryName(entry))
-        #expect(PreviewDiskCache.isEntryName("m1a2b3c-ff-256"))
-        #expect(PreviewDiskCache.isEntryName(".tmp-0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9"))
-        for name in ["photo.jpg", ".DS_Store", "entry", "\(entry).jpg", "c6b27df8fdfa6703.facts", "M-1-2"] {
-            #expect(!PreviewDiskCache.isEntryName(name), "\(name)")
+        #expect(PreviewDiskCache.isEntry(bucket: "00", name: entry))
+        let hashed = Self.entry(in: "3c", volume: "m1a2b3c")
+        #expect(PreviewDiskCache.isEntry(bucket: "3c", name: hashed))
+        #expect(!PreviewDiskCache.isEntry(bucket: "3d", name: hashed))
+        #expect(PreviewDiskCache.isEntry(bucket: "7f", name: ".tmp-0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9"))
+        let wrongSize = entry.replacingOccurrences(of: "-1024", with: "-1000")
+        let zeroed =
+            entry.replacingOccurrences(of: "-1024", with: "").replacingOccurrences(of: "A90-", with: "A90-0")
+            + "-1024"
+        for name in [
+            "photo.jpg", ".DS_Store", "mac-2026-12", wrongSize, zeroed, "\(entry).jpg", "c6b27df8fdfa6703.facts",
+            ".tmp-photo",
+        ] {
+            #expect(!PreviewDiskCache.isEntry(bucket: PreviewDiskCache.folderName(of: name), name: name), "\(name)")
         }
-        #expect(PreviewFactsDiskStore.isEntryName("c6b27df8fdfa6703.facts"))
-        #expect(PreviewFactsDiskStore.isEntryName(".c6b27df8fdfa6703.facts.0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9"))
+        #expect(PreviewFactsDiskStore.isEntry(bucket: "03", name: "c6b27df8fdfa6703.facts"))
+        #expect(!PreviewFactsDiskStore.isEntry(bucket: "04", name: "c6b27df8fdfa6703.facts"))
+        #expect(
+            PreviewFactsDiskStore.isEntry(
+                bucket: "03", name: ".c6b27df8fdfa6703.facts.0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9"))
         for name in ["c6b27df8fdfa6703.facts.bak", "notes.facts", entry, ".DS_Store", "C6B27DF8FDFA6703.facts"] {
-            #expect(!PreviewFactsDiskStore.isEntryName(name), "\(name)")
+            #expect(!PreviewFactsDiskStore.isEntry(bucket: "03", name: name), "\(name)")
         }
+    }
+
+    // An older format's folder that is a link is never followed, and the folders found say they aren't all of them.
+    @Test func aLinkedFormatsFolderIsntFollowed() throws {
+        let parent = try TemporaryDirectory()
+        defer { parent.remove() }
+        try folder(parent, "Previews-1")
+        try folder(parent, "elsewhere/00")
+        try Data("x".utf8).write(to: parent.appending("elsewhere/00/\(entry)"))
+        try FileManager.default.createSymbolicLink(
+            atPath: parent.appending("Previews").path, withDestinationPath: parent.appending("elsewhere").path)
+        let folders = try #require(CacheFormats.folders("Previews", in: DiskPath(parent.path)))
+        #expect(folders.found.map(\.name) == ["Previews-1"] && !folders.complete)
+        #expect(
+            CacheFormats.olderFolders("Previews", format: 2, in: DiskPath(parent.path)).map(\.name) == ["Previews-1"])
+        #expect(FileManager.default.fileExists(atPath: parent.appending("elsewhere/00/\(entry)").path))
     }
 
     // The app's caches are named with the formats their entries are written in.
