@@ -287,10 +287,15 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     private var deferPlaceItemsInReveal = false
     private var suppressScrollNotifications = false
 
+    /// The scroll view's frame: the pane under the room kept above the rows.
+    private var scrollFrame: NSRect {
+        let room = root.roomAboveRows
+        return NSRect(x: 0, y: room, width: root.bounds.width, height: max(0, root.bounds.height - room))
+    }
+
     @discardableResult
     private func syncScrollFrame() -> Bool {
-        let room = root.roomAboveRows
-        let frame = NSRect(x: 0, y: room, width: root.bounds.width, height: max(0, root.bounds.height - room))
+        let frame = scrollFrame
         if scroll.frame != frame { scroll.frame = frame }
         let resized = lastViewport != viewport
         fitGrid(to: viewport)
@@ -300,10 +305,12 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
 
     func layoutPane() {
+        // Taken before the pane's new size pushes the view back, as a wider pane holds more a row.
+        let before = scroll.frame != scrollFrame ? revealBefore() : nil
         let resized = syncScrollFrame()
         if resized || !itemsPlaced {
             placeItems()
-            if resized { keepInView(.layout) }
+            if resized { keepInView(.layout, before: before) }
         }
         didPlaceItems()
         positionRenameField()
@@ -390,6 +397,12 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
     }
 
     func reload(scrollToTop: Bool) {
+        reload(scrollToTop: scrollToTop, before: scrollToTop ? nil : revealBefore())
+    }
+
+    /// `reload`, with the view as it was before the change (`revealBefore`), taken by a view that changes state of its
+    /// own for the new entries before this (the Previews view) ahead of that.
+    func reload(scrollToTop: Bool, before: RevealKeeper.Before?) {
         let originBefore = scroll.contentView.bounds.origin
         suppressScrollNotifications = true
         readEntries()
@@ -417,7 +430,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
                 scroll.reflectScrolledClipView(scroll.contentView)
             }
             deferPlaceItemsInReveal = true
-            keepInView(resized ? .listAndLayout : .list)
+            keepInView(resized ? .listAndLayout : .list, before: before)
             deferPlaceItemsInReveal = false
         }
         suppressScrollNotifications = false
@@ -447,6 +460,11 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
 
     /// Items put in and taken out of the one section there is while nothing is grouped.
     func apply(_ change: ListChange) -> Bool {
+        apply(change, before: revealBefore())
+    }
+
+    /// `apply`, with the view as it was before the change, as `reload(scrollToTop:before:)` takes it.
+    func apply(_ change: ListChange, before: RevealKeeper.Before) -> Bool {
         guard groups.isEmpty, host?.groups.isEmpty != false, let host,
             collection.numberOfItems(inSection: 0) == keys.count, host.entries.count == host.entryKeys.count,
             change.takes(keys, to: host.entryKeys)
@@ -462,7 +480,7 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
         }
         placeItems()
         syncSelection()
-        keepInView(.list)
+        keepInView(.list, before: before)
         syncRename()
         return true
     }
@@ -614,11 +632,19 @@ class ItemGridPane: NSViewController, FolderPane, NSCollectionViewDataSource, NS
 
     private let revealKeeper = RevealKeeper()
 
-    /// The item being renamed, or else the selection's lead, is kept in view as `RevealKeeper` says.
-    func keepInView(_ change: RevealKeeper.Change) {
+    /// The item being renamed, or else the selection's lead, is kept in view as `RevealKeeper` says; `before`, the view
+    /// as it was before a change that moves its places (`revealBefore`).
+    func keepInView(_ change: RevealKeeper.Change, before: RevealKeeper.Before? = nil) {
         guard let host else { return }
         let ask = host.revealAsk(followingRename: keepsRenameInView)
-        revealKeeper.keepInView(change, ask: ask, index: ask.path.flatMap { index(of: $0) }, scroller: self)
+        revealKeeper.keepInView(
+            change, ask: ask, index: ask.path.flatMap { index(of: $0) }, before: before, scroller: self)
+    }
+
+    /// The view as it is now, taken before a change that moves its places: an item's place in Rows depends on the
+    /// shapes before it, and a wider pane holding more a row pushes the view back.
+    func revealBefore() -> RevealKeeper.Before {
+        RevealKeeper.Before(scroll: scroll.contentView.bounds.origin, itemInView: leadIsInView)
     }
 
     /// Whether the item `keepInView` follows is in view now.

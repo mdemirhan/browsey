@@ -375,6 +375,32 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
+        // A picture taken away, then another put in under its name, each shown by the list updated in place: the one
+        // put in is shown, not the preview kept of the one taken away.
+        @Test func aPictureReplacedUnderItsNameShowsTheNewOne() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe, _) = try await openPictures(harness, ["a.png", "b.png"], width: 400, height: 300)
+            let folder = URL(fileURLWithPath: tab.content.folderPath)
+            let picture = folder.appendingPathComponent("b.png")
+            let old = try path(tab, "b.png")
+            #expect(await waitUntil { PreviewThumbnails.store.averageColor(forPath: old) != nil })
+            let redraws = tab.content.wholeRedraws
+            try FileManager.default.removeItem(at: picture)
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { tab.content.entries.count == 1 })
+            try writePicture(picture, width: 400, height: 300, red: 0.9, green: 0.1, blue: 0.1)
+            tab.perform(.refreshOrApplySearchSort)
+            #expect(await waitUntil { tab.content.entries.count == 2 })
+            // In place both times, not drawn again whole.
+            #expect(tab.content.wholeRedraws == redraws)
+            #expect(
+                await waitUntil {
+                    probe.layout()
+                    return PreviewThumbnails.store.averageColor(forPath: old).map { $0.red > 190 } == true
+                })
+            await harness.close()
+        }
+
         // MARK: A file that changes
 
         // A picture saved again in place in another shape, as a crop or a turn does, while the folder is on screen: its

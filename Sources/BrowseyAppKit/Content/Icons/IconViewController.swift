@@ -176,12 +176,14 @@ class IconViewController: ItemGridPane {
         }
     }
 
-    override func reload(scrollToTop: Bool) {
+    /// The plain `reload` comes here too, by way of `ItemGridPane`, as the Previews view's does, which takes the view
+    /// before the change itself.
+    override func reload(scrollToTop: Bool, before: RevealKeeper.Before?) {
         previewsInLine = false
         // Another listing: what was asked for ahead is asked again for it.
         for handle in aheadOfScreen.values { handle.cancel() }
         aheadOfScreen = [:]
-        super.reload(scrollToTop: scrollToTop)
+        super.reload(scrollToTop: scrollToTop, before: before)
         // Another folder, or the same from its top: the way the last one was scrolled says nothing of this one.
         lastTopAhead = Double(scroll.contentView.bounds.origin.y)
         aheadGoesUp = false
@@ -417,13 +419,13 @@ class IconViewController: ItemGridPane {
     /// file put in where one was taken out, under its name, is another file.
     /// Marked before the items are put in, which ask for their previews as they are made; marking more than goes in,
     /// when the change is refused and every item drawn again, costs only a look at those files.
-    override func apply(_ change: ListChange) -> Bool {
+    override func apply(_ change: ListChange, before: RevealKeeper.Before) -> Bool {
         let after = host?.entryKeys ?? []
         let removed = change.removed.compactMap { keys.indices.contains($0) ? keys[$0] : nil }
         let inserted = change.inserted.compactMap { after.indices.contains($0) ? after[$0] : nil }
         thumbnailStore.markChanged(Set(removed + inserted))
         previewsInLine = false
-        guard super.apply(change) else { return false }
+        guard super.apply(change, before: before) else { return false }
         // The names put in are fitted with the rest; those fitted before are kept, and pass at once.
         fitNamesAhead()
         return true

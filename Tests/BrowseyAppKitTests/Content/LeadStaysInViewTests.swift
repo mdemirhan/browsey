@@ -830,4 +830,183 @@ struct LeadStaysOnThePaneTests {
         content.view.layoutSubtreeIfNeeded()
         #expect(scroller.scrollOrigin == away)
     }
+
+    // MARK: Views whose places move with the list or the width
+
+    /// A folder of items of two shapes before their own are known, as Rows lays them out (squares, and movies 16:9),
+    /// Rows placing each by its shape and the shapes before it.
+    private func shapes(_ view: ExplorerViewMode, count: Int = 400) throws -> (
+        ContentPaneController, any RevealScroller
+    ) {
+        _ = NSApplication.shared
+        let content = ContentPaneController(
+            mode: view, folderSizes: FolderSizeService.shared.sizes(for: 9_002), loaders: .placeholder)
+        content.view.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        content.show(folder: "/f", entries: Self.shaped("item", count: count), selecting: nil, keepingScroll: false)
+        content.view.layoutSubtreeIfNeeded()
+        return (content, try #require(content.pane as? any RevealScroller))
+    }
+
+    private static func shaped(_ prefix: String, count: Int) -> [DirectoryEntry] {
+        (0..<count).map { index in
+            let name = String(format: "\(prefix)-%03d", index)
+            switch index % 3 {
+            case 0: return ContentModelTests.entry(name + ".txt")
+            case 1: return ContentModelTests.entry(name + ".mov")
+            default: return ContentModelTests.entry(name, kind: .directory)
+            }
+        }
+    }
+
+    private nonisolated static let movingViews: [ExplorerViewMode] = [.previewRows, .previewGrid, .icons]
+
+    // Items come before a lead in view, of another shape than most before it: in Rows the lead's old place is in
+    // other rows in the list made again, and it is still kept in view, as a filter going back a letter brings items
+    // back before it.
+    @Test(arguments: movingViews)
+    func keepsTheLeadInViewWhenItemsOfOtherShapesComeBeforeIt(_ view: ExplorerViewMode) throws {
+        let (content, scroller) = try shapes(view)
+        let lead = content.entries[300].path
+        content.select(paths: [lead])
+        #expect(try leadIsInView(content, scroller))
+
+        // Movies alone, wider than most of what was before the lead: the rows before it are other rows.
+        let added = (0..<200).map { ContentModelTests.entry(String(format: "a-%03d.mov", $0)) }
+        let entries = (content.entries + added).sorted { $0.name < $1.name }
+        content.show(folder: "/f", entries: entries, selecting: nil, keepingScroll: true)
+        content.view.layoutSubtreeIfNeeded()
+
+        #expect(try position(of: lead, content) == 500)
+        #expect(try leadIsInView(content, scroller))
+    }
+
+    // Near the end of the folder, the lead at the top of the view: the pane made wider holds more a row, so the
+    // folder is shorter and the view is pushed back to its new end, past the lead. The lead is still kept in view,
+    // that push not being a scroll of the user's.
+    @Test(arguments: movingViews)
+    func keepsTheLeadInViewWhenAWiderPanePushesTheViewBack(_ view: ExplorerViewMode) throws {
+        let (content, scroller) = try shapes(view)
+        let grid = try #require(content.pane as? ItemGridPane)
+        content.pane?.scrollPosition = (top: 1_000_000, left: 0)
+        content.view.layoutSubtreeIfNeeded()
+        let end = scroller.scrollOrigin.y
+        let height = grid.viewport.height
+        // The last item whose top is a screen and a half above the end: shown at the top of the view.
+        let lead = try #require(
+            (0..<content.entries.count).reversed().first {
+                (grid.revealOffset(for: $0)?.y ?? end) <= end - 1.5 * height
+            })
+        content.select(paths: [content.entries[lead].path])
+        let top = try #require(grid.revealOffset(for: lead))
+        content.pane?.scrollPosition = (top: Double(top.y), left: 0)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(try leadIsInView(content, scroller))
+
+        content.view.frame = NSRect(x: 0, y: 0, width: 1_500, height: 600)
+        content.view.layoutSubtreeIfNeeded()
+
+        #expect(scroller.scrollOrigin.y < top.y)
+        #expect(try leadIsInView(content, scroller))
+    }
+
+    // Scrolled away from the lead by the user, a wider pane still leaves the view where the user put it.
+    @Test(arguments: movingViews)
+    func aWiderPaneLeavesAViewScrolledAwayFromTheLead(_ view: ExplorerViewMode) throws {
+        let (content, scroller) = try shapes(view)
+        content.select(paths: [content.entries[2].path])
+        content.pane?.scrollPosition = (top: 3_000, left: 0)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(try !leadIsInView(content, scroller))
+
+        content.view.frame = NSRect(x: 0, y: 0, width: 1_200, height: 600)
+        content.view.layoutSubtreeIfNeeded()
+
+        #expect(try !leadIsInView(content, scroller))
+    }
+
+    // MARK: The preview views' own state, taken in for the new list
+
+    /// The places of a Previews pane opened afresh on `entries` in `sortBy`'s order and `groupBy`'s groups.
+    private func freshPlaces(
+        _ view: ExplorerViewMode, _ entries: [DirectoryEntry], direction: SortDirectionPreference = .asc,
+        groupBy: GroupByPreference = .none
+    ) throws -> PreviewPlaces {
+        let content = ContentPaneController(
+            mode: view, folderSizes: FolderSizeService.shared.sizes(for: 9_002), loaders: .placeholder)
+        content.view.frame = NSRect(x: 0, y: 0, width: 900, height: 600)
+        content.setView(
+            sortBy: .name, direction: direction, foldersFirst: true, includeHidden: false, groupBy: groupBy)
+        content.show(folder: "/f", entries: entries, selecting: nil, keepingScroll: false)
+        content.view.layoutSubtreeIfNeeded()
+        return try #require(content.pane as? PreviewsViewController).places
+    }
+
+    private func places(_ content: ContentPaneController) throws -> PreviewPlaces {
+        try #require(content.pane as? PreviewsViewController).places
+    }
+
+    private nonisolated static let previewViews: [ExplorerViewMode] = [.previewRows, .previewGrid]
+
+    // Another order or other groups, an item selected: the items are placed by their own shapes in the new order and
+    // under the new groups, as a pane opened on them is, and the lead is shown.
+    @Test(arguments: previewViews)
+    func anotherOrderOrOtherGroupsWithALeadPlaceTheItemsAfresh(_ view: ExplorerViewMode) throws {
+        let (content, scroller) = try shapes(view)
+        let listed = content.listed
+        content.select(paths: [content.entries[300].path])
+        /// As the tab has it: the view set, then the folder read again in its new order and groups.
+        func change(_ direction: SortDirectionPreference, _ groupBy: GroupByPreference) {
+            content.setView(
+                sortBy: .name, direction: direction, foldersFirst: true, includeHidden: false, groupBy: groupBy)
+            content.show(folder: "/f", entries: listed, selecting: nil, keepingScroll: true, reordered: true)
+            content.view.layoutSubtreeIfNeeded()
+        }
+
+        change(.desc, .none)
+        #expect(try places(content) == freshPlaces(view, listed, direction: .desc))
+        #expect(try leadIsInView(content, scroller))
+
+        change(.desc, .kind)
+        #expect(!content.groups.isEmpty)
+        #expect(try places(content) == freshPlaces(view, listed, direction: .desc, groupBy: .kind))
+        #expect(try leadIsInView(content, scroller))
+    }
+
+    // A file renamed into another shape, the same count of items, an item selected: the items are placed as a pane
+    // opened on the new list places them, and the lead stays in view.
+    @Test(arguments: previewViews)
+    func aFileRenamedIntoAnotherShapeIsPlacedAsAfresh(_ view: ExplorerViewMode) throws {
+        let (content, scroller) = try shapes(view)
+        let lead = content.entries[300].path
+        content.select(paths: [lead])
+        #expect(try leadIsInView(content, scroller))
+
+        // A square, before the lead, becomes a movie, which Rows lays out 16:9.
+        var entries = content.listed.filter { $0.name != "item-000.txt" }
+        entries.append(ContentModelTests.entry("item-000.mov"))
+        content.show(folder: "/f", entries: entries, selecting: nil, keepingScroll: true)
+        content.view.layoutSubtreeIfNeeded()
+
+        #expect(try places(content) == freshPlaces(view, entries))
+        #expect(try leadIsInView(content, scroller))
+    }
+
+    // The lead in view, the view scrolled by the user since it was shown and the lead still in view: a wider pane
+    // keeps it in view.
+    @Test(arguments: movingViews)
+    func aWiderPaneKeepsALeadTheUserScrolledToKeepInView(_ view: ExplorerViewMode) throws {
+        let (content, scroller) = try shapes(view)
+        let lead = content.entries[300].path
+        content.select(paths: [lead])
+        #expect(try leadIsInView(content, scroller))
+        let shown = scroller.scrollOrigin
+        content.pane?.scrollPosition = (top: Double(shown.y) + 150, left: 0)
+        content.view.layoutSubtreeIfNeeded()
+        #expect(try leadIsInView(content, scroller))
+
+        content.view.frame = NSRect(x: 0, y: 0, width: 1_500, height: 600)
+        content.view.layoutSubtreeIfNeeded()
+
+        #expect(try leadIsInView(content, scroller))
+    }
 }

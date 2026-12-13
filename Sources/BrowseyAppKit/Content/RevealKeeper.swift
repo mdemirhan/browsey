@@ -32,6 +32,15 @@ final class RevealKeeper {
         case ask, list, layout, listAndLayout
     }
 
+    /// The view just before the change: where it was scrolled, and whether the item was in view. A view whose places
+    /// move with the list or its width (Rows, where a place depends on the shapes before it; any grid pushed back as a
+    /// wider pane holds more a row) says it, as afterwards the item's old place, or a scroll the change made itself,
+    /// would tell wrong.
+    struct Before {
+        var scroll: NSPoint
+        var itemInView: Bool
+    }
+
     private struct Seen {
         var ask: Ask
         /// Where the item stood when last found in the list; nil while it never was.
@@ -46,23 +55,30 @@ final class RevealKeeper {
     /// A new listing (a folder opened, other results): as the view made anew for it, with nothing seen (`key={viewKey}`).
     func forget() { seen = nil }
 
-    /// `keepInView`. `index` is where the item stands in the list the view shows.
-    func keepInView(_ change: Change, ask: Ask, index: Int?, scroller: some RevealScroller) {
+    /// `keepInView`. `index` is where the item stands in the list the view shows; `before`, the view just before the
+    /// change, or nil where its places don't move with it (the List's rows), the item's old place then telling whether
+    /// it was in view.
+    func keepInView(_ change: Change, ask: Ask, index: Int?, before: Before? = nil, scroller: some RevealScroller) {
         if change == .ask, seen?.ask == ask { return }
         let sameAsk = seen?.ask == ask
         var held = sameAsk && seen?.heldOutOfView == true
         if let index {
-            let origin = scroller.scrollOrigin
+            let origin = before?.scroll ?? scroller.scrollOrigin
             let moved = seen.map { abs(origin.x - $0.scroll.x) > 1 || abs(origin.y - $0.scroll.y) > 1 } ?? false
             let reveal: Bool
             if let seen, sameAsk, let seenIndex = seen.index {
+                // Kept in view where it was in view.
+                let wasInView = before?.itemInView ?? (seenIndex != index && scroller.isInView(index: seenIndex))
                 switch change {
                 case .list:
-                    reveal = seenIndex != index && scroller.isInView(index: seenIndex)
+                    reveal = wasInView
                 case .listAndLayout:
                     let unmoved = !seen.heldOutOfView && !moved
-                    reveal = unmoved || (seenIndex != index && scroller.isInView(index: seenIndex))
-                case .ask, .layout:
+                    reveal = unmoved || wasInView
+                case .layout:
+                    // A lead the user scrolled to keep in view, the view since made wider or narrower, is kept too.
+                    reveal = (!seen.heldOutOfView && !moved) || before?.itemInView == true
+                case .ask:
                     reveal = !seen.heldOutOfView && !moved
                 }
             } else {

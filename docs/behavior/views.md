@@ -174,6 +174,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   The selection's lead stays in view if it was in view just before the step;
   one out of view is left there.
   A lead scrolled out of view also stays where it is through later layout changes (such as resizing the window or opening and closing the filter bar) and quiet list updates.
+  A lead in view stays in view as the list changes around it (a filter's key, items coming or going), in Rows too, where an item's place moves with the shapes before it, and as the pane changes width, a wider pane pushing the view back to the folder's new end included.
 
 ## A folder's own view
 

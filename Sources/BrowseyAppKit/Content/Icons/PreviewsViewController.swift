@@ -1551,6 +1551,8 @@ final class PreviewsViewController: IconViewController {
     override func apply(_ change: ListChange) -> Bool {
         guard let host else { return false }
         takeEntriesIfNeeded()
+        // Before the shapes below are made for the new entries.
+        let before = revealBefore()
         let after = host.entries
         let afterKeys = host.entryKeys
         guard after.count == afterKeys.count, aspects.count == entries.count,
@@ -1643,7 +1645,7 @@ final class PreviewsViewController: IconViewController {
         placesCache = nil
         unplacedShapes = IndexSet()
         pendingLateShapeIndices = IndexSet()
-        guard super.apply(change) else {
+        guard super.apply(change, before: before) else {
             aspects = aspectsBefore
             movies = moviesBefore
             headerShaped = headerBefore
@@ -1689,10 +1691,12 @@ final class PreviewsViewController: IconViewController {
     override var fitsNamesAhead: Bool { false }
 
     override func reload(scrollToTop: Bool) {
+        // Before the entries are to be taken in again: the places now are those of the entries shown.
+        let before = scrollToTop ? nil : revealBefore()
         keepTheFolderLeft()
         // Taken in from the entries as the items are first placed.
         entriesToTake = true
-        super.reload(scrollToTop: scrollToTop)
+        super.reload(scrollToTop: scrollToTop, before: before)
         askAgainForPrefetches()
         readFactsAhead()
     }
