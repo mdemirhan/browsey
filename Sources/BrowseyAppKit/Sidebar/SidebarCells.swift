@@ -66,15 +66,13 @@ final class SidebarLabelField: NSTextField {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-/// The letters of a row's name the tree's filter matched, drawn behind its label as the list marks them
-/// (`MarkedName`): a box of the mark's color behind each run, or on the accent's selection a line under it, which keeps
-/// the name's contrast. The label's text starts at the left edge of its frame, so the marks are measured from there.
+/// The letters of a row's name the tree's filter matched, drawn behind its label as the folder views mark them
+/// (`MarkedName`): a box of the mark's color behind each run, on the selection too, where it shows grey over the accent.
+/// The label's text starts at the left edge of its frame, so the marks are measured from there.
 final class SidebarNameMarks: NSView {
     var text = "" { didSet { if text != oldValue { needsDisplay = true } } }
     var marks: [HighlightRange] = [] { didSet { if marks != oldValue { needsDisplay = true } } }
     var font = NSFont.systemFont(ofSize: 13) { didSet { if font != oldValue { needsDisplay = true } } }
-    var underlined = false { didSet { if underlined != oldValue { needsDisplay = true } } }
-    var underlineColor = NSColor.white { didSet { needsDisplay = true } }
 
     override var isFlipped: Bool { true }
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
@@ -97,15 +95,10 @@ final class SidebarNameMarks: NSView {
             let left = offset(mark.start)
             let right = min(shown, offset(mark.end))
             guard right > left else { continue }
-            if underlined {
-                underlineColor.setFill()
-                NSRect(x: left, y: top + font.ascender + 1.5, width: right - left, height: 1.5).fill()
-            } else {
-                MarkedName.markColor.setFill()
-                let rect = NSRect(x: left - 1, y: top, width: right - left + 2, height: boxHeight)
-                let radius = CGFloat(DesignTokens.radii.xs)
-                NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
-            }
+            MarkedName.markColor.setFill()
+            let rect = NSRect(x: left - 1, y: top, width: right - left + 2, height: boxHeight)
+            let radius = CGFloat(DesignTokens.radii.xs)
+            NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
         }
     }
 }
@@ -329,8 +322,6 @@ final class SidebarItemCell: NSTableCellView {
         nameMarks.text = item.label
         nameMarks.marks = item.marks
         nameMarks.font = label.font ?? ChromeColors.font(size: size)
-        nameMarks.underlined = selectedFocused
-        nameMarks.underlineColor = onSelection
         paneMark.mark = state.paneMark
         paneMark.isHidden = state.paneMark == nil
         paneMark.color = selectedFocused ? onSelection : ChromeColors.color(accent.solidButton)
