@@ -2,8 +2,8 @@ import AppKit
 import BrowseyFoundation
 import CoreText
 
-/// What a search matched, drawn in a name: a yellow box behind the text (`<mark>`), or on a selected item an underline
-/// instead, which keeps the name's contrast.
+/// What a search or a filter matched, drawn in a name: a yellow box behind the text (`<mark>`), on a selected item
+/// too, where it shows grey over the selection's color.
 @MainActor
 enum MarkedName {
     private static var layout: SearchLayout { .standard }
@@ -202,44 +202,27 @@ enum MarkedName {
         }
     }
 
-    /// Draws `line` from `origin` in a box `width` wide; the marks behind the text, or underlines under it.
+    /// Draws `line` from `origin` in a box `width` wide; the marks behind the text.
     static func draw(
-        _ line: Line, at origin: NSPoint, width: CGFloat, lineHeight: CGFloat, font: NSFont, color: NSColor,
-        underlined: Bool, truncates: Bool, inTheMiddle: Bool = false, in view: NSView
+        _ line: Line, at origin: NSPoint, width: CGFloat, lineHeight: CGFloat, font: NSFont, truncates: Bool,
+        inTheMiddle: Bool = false, in view: NSView
     ) {
-        let layout = layout
         let clipRight = origin.x + width
         let boxHeight = font.ascender - font.descender
-        if !underlined {
-            markColor.setFill()
-            for mark in line.marks {
-                for span in line.visualSpans(for: mark) {
-                    let left = max(origin.x, origin.x + span.left - line.padding)
-                    let right = min(clipRight, origin.x + span.right)
-                    guard right > left else { continue }
-                    let rect = NSRect(x: left, y: origin.y, width: right - left, height: boxHeight)
-                    let radius = CGFloat(DesignTokens.radii.xs)
-                    NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
-                }
+        markColor.setFill()
+        for mark in line.marks {
+            for span in line.visualSpans(for: mark) {
+                let left = max(origin.x, origin.x + span.left - line.padding)
+                let right = min(clipRight, origin.x + span.right)
+                guard right > left else { continue }
+                let rect = NSRect(x: left, y: origin.y, width: right - left, height: boxHeight)
+                let radius = CGFloat(DesignTokens.radii.xs)
+                NSBezierPath(roundedRect: rect, xRadius: radius, yRadius: radius).fill()
             }
         }
         drawText(
             line, at: origin, width: width, lineHeight: lineHeight, font: font, truncates: truncates,
             inTheMiddle: inTheMiddle)
-        guard underlined else { return }
-        color.setFill()
-        let baseline = origin.y + font.ascender
-        for mark in line.marks {
-            for span in line.visualSpans(for: mark) {
-                let left = max(origin.x, origin.x + span.left)
-                let right = min(clipRight, origin.x + span.right - line.padding)
-                guard right > left else { continue }
-                NSRect(
-                    x: left, y: baseline + CGFloat(layout.underlineOffset), width: right - left,
-                    height: CGFloat(layout.underlineThickness)
-                ).fill()
-            }
-        }
     }
 
     /// The text of `draw`. A line drawn whole is drawn from the line it was shaped and measured as, as a name with no
@@ -419,7 +402,7 @@ enum MarkedName {
     /// search `ranges` marked on what remains visible (or on `"…"` when hidden in the middle).
     static func drawName(
         _ name: String, ranges: [HighlightRange], in bounds: NSRect, of view: NSView,
-        lineHeight: CGFloat, font: NSFont, color: NSColor, underlined: Bool, centred: Bool = false
+        lineHeight: CGFloat, font: NSFont, color: NSColor, centred: Bool = false
     ) {
         let single = ShortenedName.singleLine(name)
         let y = bounds.minY + (bounds.height - lineHeight) / 2
@@ -455,6 +438,6 @@ enum MarkedName {
             : bounds.minX
         draw(
             fitted, at: NSPoint(x: x, y: y), width: max(0, bounds.width - (x - bounds.minX)),
-            lineHeight: lineHeight, font: font, color: color, underlined: underlined, truncates: false, in: view)
+            lineHeight: lineHeight, font: font, truncates: false, in: view)
     }
 }

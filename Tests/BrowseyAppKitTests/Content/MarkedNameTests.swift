@@ -13,7 +13,7 @@ struct MarkedNameTests {
     /// Renders `line` into a 2x Retina bitmap and returns it.
     func render(
         _ line: MarkedName.Line, width: CGFloat, canvasWidth: Int = 700, font: NSFont,
-        color: NSColor = .black, underlined: Bool = false, truncates: Bool = true
+        truncates: Bool = true
     ) throws -> NSBitmapImageRep {
         let size = NSSize(width: CGFloat(canvasWidth), height: 24)
         let rep = try #require(
@@ -28,8 +28,8 @@ struct MarkedNameTests {
         context.cgContext.scaleBy(x: 1, y: -1)
         NSGraphicsContext.current = NSGraphicsContext(cgContext: context.cgContext, flipped: true)
         MarkedName.draw(
-            line, at: NSPoint(x: 0, y: 2), width: width, lineHeight: 20, font: font, color: color,
-            underlined: underlined, truncates: truncates, in: NSView())
+            line, at: NSPoint(x: 0, y: 2), width: width, lineHeight: 20, font: font, truncates: truncates,
+            in: NSView())
         NSGraphicsContext.restoreGraphicsState()
         return rep
     }
@@ -162,7 +162,7 @@ struct MarkedNameTests {
         #expect(abs(pdfSpans[0].left - pdfMinX) < 1 && abs(pdfSpans[0].right - pdfMaxX) < 1)
         #expect(wordSpans[0].left > pdfWidth + 10 && wordSpans[0].right <= totalWidth + 1)
 
-        // Bitmap check 1: yellow pill (`underlined: false`) AND opaque black glyph ink for `.pdf` both sit on the left
+        // Bitmap check 1: yellow pill AND opaque black glyph ink for `.pdf` both sit on the left
         // (and zero glyph ink shifts to the right edge of the oversized 160pt box).
         func pixelCounts(in rep: NSBitmapImageRep, xRange: Range<Int>) throws -> (yellow: Int, darkInk: Int) {
             let data = try #require(rep.bitmapData)
@@ -183,7 +183,7 @@ struct MarkedNameTests {
         }
 
         let pdfPillRep = try render(
-            pdfLine, width: 160, canvasWidth: 160, font: font, underlined: false, truncates: false)
+            pdfLine, width: 160, canvasWidth: 160, font: font, truncates: false)
         let pdfLeft = try pixelCounts(in: pdfPillRep, xRange: 0..<Int(pdfWidth.rounded(.up)))
         let pdfRight = try pixelCounts(in: pdfPillRep, xRange: Int(pdfWidth.rounded(.up)) + 10..<140)
         let farRight = try pixelCounts(in: pdfPillRep, xRange: Int(totalWidth.rounded(.up)) + 10..<160)
@@ -192,42 +192,12 @@ struct MarkedNameTests {
         #expect(farRight.darkInk == 0 && farRight.yellow == 0)
 
         let wordPillRep = try render(
-            wordLine, width: 160, canvasWidth: 160, font: font, underlined: false, truncates: false)
+            wordLine, width: 160, canvasWidth: 160, font: font, truncates: false)
         let wordLeft = try pixelCounts(in: wordPillRep, xRange: 0..<Int(pdfWidth.rounded(.down)))
         let wordRight = try pixelCounts(
             in: wordPillRep, xRange: Int(wordSpans[0].left)..<Int(wordSpans[0].right.rounded(.up)))
         #expect(wordLeft.yellow == 0 && wordLeft.darkInk > 20)
         #expect(wordRight.yellow > 100 && wordRight.darkInk > 20)
-
-        // Bitmap check 2: selected-row underline (`underlined: true`) in bright red with opaque blue text verifies
-        // BOTH the underline and the `.pdf` glyph ink sit in the left columns (not shifted to the right of the box).
-        let underlineLine = MarkedName.Line(
-            hebrew, marks: [pdfMark], attributes: [.font: font, .foregroundColor: NSColor.systemBlue], padding: 2)
-        let underlineRep = try render(
-            underlineLine, width: 160, canvasWidth: 160, font: font, color: .systemRed, underlined: true,
-            truncates: false)
-        let uData = try #require(underlineRep.bitmapData)
-        var leftRed = 0
-        var rightRed = 0
-        var leftBlue = 0
-        var farRightBlue = 0
-        for y in 0..<underlineRep.pixelsHigh {
-            for x in 0..<(160 * 2) {
-                let off = y * underlineRep.bytesPerRow + x * 4
-                let (r, g, b, a) = (uData[off], uData[off + 1], uData[off + 2], uData[off + 3])
-                guard a > 20 else { continue }
-                let isRed = Int(r) > Int(b) + 60 && Int(r) > Int(g) + 40
-                let isBlue = Int(b) > Int(r) + 40
-                if isRed {
-                    if x < Int(pdfWidth.rounded(.up)) * 2 + 2 { leftRed += 1 } else { rightRed += 1 }
-                } else if isBlue {
-                    if x < Int(pdfWidth.rounded(.up)) * 2 + 2 { leftBlue += 1 }
-                    if x >= (Int(totalWidth.rounded(.up)) + 10) * 2 { farRightBlue += 1 }
-                }
-            }
-        }
-        #expect(leftRed > 20 && leftBlue > 20)
-        #expect(rightRed == 0 && farRightBlue == 0)
 
         // Non-monotonic LTR shaping (Devanagari pre-base vowel sign ि U+093F reordered visually before क U+0915)
         // routes through glyph-span placement so the mark covers the reordered visual cluster rather than a logical

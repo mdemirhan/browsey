@@ -112,7 +112,7 @@ import Testing
                     let now = try pixels {
                         MarkedName.draw(
                             line, at: origin, width: width, lineHeight: lineHeight, font: Self.font,
-                            color: color, underlined: false, truncates: false, in: NSView())
+                            truncates: false, in: NSView())
                     }
                     let before = try pixels {
                         drawMarks(line, at: origin, width: width)
@@ -122,7 +122,7 @@ import Testing
                     let narrow = try pixels {
                         MarkedName.draw(
                             line, at: origin, width: line.leading, lineHeight: lineHeight, font: Self.font,
-                            color: color, underlined: false, truncates: false, in: NSView())
+                            truncates: false, in: NSView())
                     }
                     let narrowBefore = try pixels {
                         drawMarks(line, at: origin, width: line.leading)
@@ -162,8 +162,8 @@ import Testing
             let width = line.width
             let marked = try pixels {
                 MarkedName.draw(
-                    line, at: origin, width: width, lineHeight: lineHeight, font: Self.font, color: .labelColor,
-                    underlined: false, truncates: false, in: NSView())
+                    line, at: origin, width: width, lineHeight: lineHeight, font: Self.font,
+                    truncates: false, in: NSView())
             }
             let unmarked = try pixels {
                 guard let context = NSGraphicsContext.current?.cgContext else { return }

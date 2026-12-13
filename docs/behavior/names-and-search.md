@@ -282,6 +282,8 @@ How names are ordered and matched, what search and the filters find, batch renam
 - **Search stops at 50,000 results.**
   Fixed, with no setting.
   A keystroke of the filter over 50,000 results takes about 18 ms on an M4 Max.
+- **What a search or a filter matched is boxed in yellow in each name**, in every view, a selected item's name too, where
+  the box shows grey over the selection's color.
 - **The search-result highlight uses `NSRegularExpression` for Regex searches**, as the search and batch rename do.
   Plain Text is marked by the app's own matcher.
   A regular expression gets 5 ms of the main thread per name while results are marked;

@@ -199,7 +199,7 @@ final class PreviewCaptionLabel: PictureLabel {
         }
         MarkedName.drawName(
             stringValue, ranges: marks, in: name, of: self,
-            lineHeight: font.ascender - font.descender, font: font, color: color, underlined: false, centred: centred)
+            lineHeight: font.ascender - font.descender, font: font, color: color, centred: centred)
         guard let details else { return }
         let paragraph = NSMutableParagraphStyle()
         paragraph.alignment = centred ? .center : .left

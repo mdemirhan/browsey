@@ -277,7 +277,6 @@ final class DetailsBarView: NSView, NSViewToolTipOwner {
         let font = ListFonts.row(layout)
         nameLabel.font = font
         nameLabel.textColor = NSColor(colors.name)
-        nameLabel.marksUnderlined = selected && host.paneHasKeyboard && host.windowIsActive
         // The rename field stands in for the name it edits.
         nameLabel.isHidden = host.inlineRename?.key == key
         // An item on the clipboard: its glyph after the name, and a cut one dimmed.

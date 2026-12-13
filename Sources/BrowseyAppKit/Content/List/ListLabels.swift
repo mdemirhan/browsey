@@ -99,16 +99,13 @@ class RowTextLabel: PictureLabel {
 /// The name of a file: shortened in the middle like Finder when the column is too narrow. Holds the whole name and
 /// draws it itself.
 final class NameLabel: RowTextLabel {
-    /// What a search matched, in the whole name; underlined instead of boxed on a selected row.
+    /// What a search or a filter matched, in the whole name.
     var marks: [HighlightRange] = [] {
         didSet {
             guard marks != oldValue else { return }
             invalidateTextWidth()
             needsDisplay = true
         }
-    }
-    var marksUnderlined = false {
-        didSet { if marksUnderlined != oldValue { needsDisplay = true } }
     }
 
     override func measureTextWidth() -> CGFloat {
@@ -144,7 +141,7 @@ final class NameLabel: RowTextLabel {
         let color = textColor ?? .labelColor
         MarkedName.drawName(
             stringValue, ranges: marks, in: bounds, of: self,
-            lineHeight: lineHeight, font: font, color: color, underlined: marksUnderlined)
+            lineHeight: lineHeight, font: font, color: color)
     }
 }
 

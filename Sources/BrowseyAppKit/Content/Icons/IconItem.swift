@@ -37,9 +37,6 @@ final class IconNameLabel: PictureLabel {
     var marks: [HighlightRange] = [] {
         didSet { if marks != oldValue { needsDisplay = true } }
     }
-    var marksUnderlined = false {
-        didSet { if marksUnderlined != oldValue { needsDisplay = true } }
-    }
     /// The tag dots at the start of the first line, centered with it.
     let tagDots = TagDotsView()
     var firstLineIndent: CGFloat {
@@ -155,8 +152,7 @@ final class IconNameLabel: PictureLabel {
                 let lineWidth = min(lineRoom, marked.width)
                 MarkedName.draw(
                     marked, at: NSPoint(x: lineX + (lineRoom - lineWidth) / 2, y: top), width: lineWidth,
-                    lineHeight: glyphHeight, font: font, color: textColor ?? .labelColor,
-                    underlined: marksUnderlined, truncates: true, in: self)
+                    lineHeight: glyphHeight, font: font, truncates: true, in: self)
                 continue
             }
             (line as NSString).draw(
@@ -575,7 +571,6 @@ final class IconItem: NSCollectionViewItem, GridItemView, GridItemDragging, Quic
             selected ? NSColor(theme.palette.textPrimary.withAlpha(pane.style.selectedTileAlpha)) : nil
         label.pillColor = colors.background.map { NSColor($0) }
         label.textColor = NSColor(colors.text)
-        label.marksUnderlined = selected && pane.paneFocused && pane.windowActive
         label.isHidden = renaming
         pill.isHidden = !selected || renaming
         pill.keep(in: label)

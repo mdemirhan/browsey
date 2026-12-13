@@ -12,9 +12,6 @@ final class CompactNameLabel: PictureLabel {
             needsDisplay = true
         }
     }
-    var marksUnderlined = false {
-        didSet { if marksUnderlined != oldValue { needsDisplay = true } }
-    }
 
     override func measureTextWidth() -> CGFloat {
         MarkedName.nameWidth(stringValue, marks: marks, font: font)
@@ -49,7 +46,7 @@ final class CompactNameLabel: PictureLabel {
         let color = textColor ?? .labelColor
         MarkedName.drawName(
             stringValue, ranges: marks, in: bounds, of: self,
-            lineHeight: lineHeight, font: font, color: color, underlined: marksUnderlined)
+            lineHeight: lineHeight, font: font, color: color)
     }
 }
 
@@ -218,7 +215,6 @@ final class CompactListItem: NSCollectionViewItem, GridItemView, GridItemDraggin
             windowActive: pane.windowActive)
         root.highlight = colors.background.map { NSColor($0) }
         label.textColor = NSColor(colors.text)
-        label.marksUnderlined = selected && pane.paneFocused && pane.windowActive
         label.isHidden = renaming
         selectedMarker.isHidden = !selected
         selectedMarker.keep(in: root)

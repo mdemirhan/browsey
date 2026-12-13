@@ -59,15 +59,12 @@ public struct SearchLayout: Equatable, Sendable {
 
     // MARK: The match in names
 
-    /// The match mark: rgba(255, 214, 10, 0.45), radius xs, padding 0 1 (none under an icon); on a selected
-    /// row an underline 1.5 thick, 2 below.
+    /// The match mark: rgba(255, 214, 10, 0.45), radius xs, padding 0 1 (none under an icon), on a selected item too.
     public var markRed: Double
     public var markGreen: Double
     public var markBlue: Double
     public var markAlpha: Double
     public var markPaddingHorizontal: Double
-    public var underlineThickness: Double
-    public var underlineOffset: Double
 
     /// The tab's magnifier: 12 across.
     public var tabMagnifierSize: Double
@@ -85,5 +82,5 @@ public struct SearchLayout: Equatable, Sendable {
         bannerFillAccentAlpha: 0.06,
 
         markRed: 255, markGreen: 214, markBlue: 10, markAlpha: 0.45,
-        markPaddingHorizontal: 1, underlineThickness: 1.5, underlineOffset: 2, tabMagnifierSize: 12)
+        markPaddingHorizontal: 1, tabMagnifierSize: 12)
 }
