@@ -15,7 +15,7 @@ import os
 /// - **What**: a JPEG at 0.8 of each picture ImageIO made (a PNG for one with transparency), one for each file and
 ///   size step (`buckets`): a request is made at the step at or above it, so nearby sizes share one file, drawn
 ///   scaled.
-/// - **Where**: `~/Library/Caches/<the app's id>/Previews/`, in 256 folders by a hash of the name, so none holds tens
+/// - **Where**: `~/Library/Caches/<the app's id>/Previews-2/` (the format, `CacheFormats`), in 256 folders by a hash of the name, so none holds tens
 ///   of thousands of files. Nothing is written beside the pictures, so it serves disks and shares that can't be
 ///   written, and the system may empty it when space is short.
 /// - **Key**: the file's volume (its UUID) and file ID, and the step: a rename or a move on the same volume keeps
@@ -379,24 +379,27 @@ public final class PreviewDiskCache: Sendable {
         if delay > 0 { queue.asyncAfter(deadline: .now() + delay, execute: walk) } else { queue.async(execute: walk) }
     }
 
-    /// Removes every entry, after the writes asked for so far; the writes after it keep pictures again. On the cache's
-    /// queue: no entry is written half into an emptied folder.
-    public func clear() async {
-        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+    /// Removes every entry, after the writes asked for so far, and lets writes go on at once after a failure for want
+    /// of room; the writes after it keep pictures again. On the cache's queue: no entry is written half into an emptied
+    /// folder. Whether every entry went (`CacheFormats.empty`).
+    public func clear() async -> Bool {
+        await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
             queue.async {
-                CacheFormats.empty(self.directory)
+                let emptied = CacheFormats.empty(self.directory)
                 self.state.withLock {
-                    $0.knownTotal = 0
+                    // Emptied, it holds nothing; else what is left is known at the next walk.
+                    $0.knownTotal = emptied ? 0 : nil
                     $0.writtenSinceCheck = 0
+                    $0.restUntil = 0
                 }
-                done.resume()
+                done.resume(returning: emptied)
             }
         }
     }
 
-    /// The space the entries take on disk, after the writes asked for so far.
-    public func bytesOnDisk() async -> Int {
-        await withCheckedContinuation { (done: CheckedContinuation<Int, Never>) in
+    /// The space the entries take on disk, after the writes asked for so far; nil where it can't be read.
+    public func bytesOnDisk() async -> Int? {
+        await withCheckedContinuation { (done: CheckedContinuation<Int?, Never>) in
             queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory)) }
         }
     }

@@ -22,9 +22,13 @@ final class SettingsRecorder {
     var colorPickerStarts: [String] = []
     /// The tags Spotlight answers are in use on this Mac, for the tag keys' pickers.
     var tagsInUse: [FinderTag] = []
-    /// The space the previews kept on disk take, and how many times they were cleared.
-    var cachedPreviewsBytes = 0
+    /// The space the previews kept on disk take (nil: it can't be read), how many times they were cleared, and the
+    /// bytes a clear leaves (nil: all of them go, else the clear says it left some).
+    var cachedPreviewsBytes: Int? = 0
     var cachedPreviewsCleared = 0
+    var cachedPreviewsLeft: Int?
+    /// A clear under way waits for this, when set, before it ends.
+    var cachedPreviewsClearGate: AsyncGate?
 
     /// Every change so far, merged.
     var saved: [String: JSONNode] { patches.reduce(into: [:]) { $0.merge($1) { _, new in new } } }
@@ -66,7 +70,9 @@ enum SettingsTestKit {
         services.cachedPreviewsBytes = { recorder.cachedPreviewsBytes }
         services.clearCachedPreviews = {
             recorder.cachedPreviewsCleared += 1
-            recorder.cachedPreviewsBytes = 0
+            await recorder.cachedPreviewsClearGate?.wait()
+            recorder.cachedPreviewsBytes = recorder.cachedPreviewsLeft ?? 0
+            return recorder.cachedPreviewsLeft == nil
         }
         let controller = SettingsWindowController(
             tab: tab,

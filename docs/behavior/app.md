@@ -111,8 +111,8 @@ The name, the look, the accent, dates and sizes, what is read in the background,
   A name once retired is never used again for something new, as a version that retired it would drop the new setting.
   Inside a setting this version knows, a field it doesn't know is not kept: that setting is read and written whole.
 - **A power cut leaves each state file whole, as it was saved or as it was before.**
-  Each of the app's own files (`app-state.json`, `folder-views.json`, the visited folders, the recent commands) is written beside itself, written out to its drive (`F_FULLFSYNC`; plain `fsync` where a disk has none) and then renamed into place: a drive that fails to write it out leaves the one before, and the next save tries again.
-  The saves are made in the background, at most one every 30 s, each some 5 ms a file on an internal SSD.
+  Each of the app's own files (`app-state.json`, `folder-views.json`, the visited folders, the folders chosen in Move To and Extract To, the recent commands) is written beside itself, written out to its drive (`F_FULLFSYNC`; plain `fsync` where a disk has none) and then renamed into place: a drive that fails to write it out leaves the one before, and the next save tries again.
+  A save takes some 5 ms a file on an internal SSD: in the background while the app runs, at most one every 30 s, and once more at quit.
 - **A state file that can't be read is set aside, never written over.**
   `app-state.json` that is there and can't be read (not JSON, or not readable) gives the defaults, and is renamed to `app-state.json.unreadable` just before the first write would put them over every setting, favorite and saved view in it, as `folder-views.json` is ("A view's parts are read one by one" in [views.md](views.md)).
   Nothing is said in the app: the file is there to be mended by hand.

@@ -449,9 +449,9 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     The viewer's pictures aren't kept on disk.
     How pictures are read, made and their colours handled is in [the previews' pipeline](../records/previews-pipeline.md).
   - **The disk cache** (`PreviewDiskCache`): previews are kept on disk in the user's Caches (`~/Library/Caches/app.browsey.mac/Previews-2/`, the facts in `PreviewFacts-5/` beside it), so a folder seen before shows at once, after a relaunch too.
-    Each cache's folder is named with the format of what is in it (`CacheFormats`): a build that writes another format starts a folder of its own, and 20 s after launch the folders of older formats are removed, the one named `Previews` alone of the builds before included, each once no build has written it for a day (an older build may be running beside this one); never a newer format's, and never in a test or a timed run.
-    The facts take 100 MB of disk at most, beside their 20,000 folders, the least recently used going first.
-    **Settings → Previews ▸ Previews kept on disk** says what the previews and facts take on disk, every format's folder counted, read in the background as the page opens; **Clear** removes them all, after the writes under way, those of other formats too, and is off while there are none.
+    Each cache's folder is named with the format of what is in it (`CacheFormats`): a build that writes another format starts a folder of its own, and 20 s after launch the folders of older formats are removed, the one named `Previews` alone of the builds before included, each once no build has written it for a day (an older build may be running beside this one); never a newer format's, and never in a test or while a scenario drives the app (a timed run uses this Mac's own caches); a folder whose last write can't be told is left.
+    The facts are trimmed back to 80% of 100 MB of disk or of 20,000 folders once past either, the least recently used going first, at launch and after every 200 folders or 20 MB written.
+    **Settings → Previews ▸ Previews kept on disk** says what the previews and facts take on disk, every format's folder counted, read in the background as the page opens; **Clear** removes them all, after the writes under way, those of other formats too, the two caches at once, saying so while it goes, and is off while there are none; the size is read again as Settings comes back to the front. Only the caches' own folders of entries go, never anything else in their folders, nor anything where a cache's folder is a link. A clear that leaves some says so, and Clear stays on to try again; quitting waits for a clear under way.
     What is on screen stays, in memory; what is made after it is kept again.
     Nothing is written beside the pictures, so it serves disks and shares that can't be written;
     the system may empty it when space is short.
@@ -576,10 +576,13 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     the turn a sidecar gives a RAW is a row of Rating & Keywords.
   - Search results show the stars of a picture's own XMP;
     their sidecars come with search results' sidecars (above).
-  - **What the stars and the sidecars cost is taken where a folder has sidecars, and nothing where it has none**: a folder without XMP files pays nothing ([the previews' pipeline](../records/previews-pipeline.md), `docs/records/photo-culling-speed.md`).
-    A picture with no sidecar is looked for none on disk while its folder is as its listing read it: the listing has every possible sidecar's name, hidden ones too, and one look at the folder (its disk, file and modified time) says it is unchanged, in place of up to 28 looks at names beside the picture, each a trip on a share (`ListedSidecars`).
-    This holds for the facts, the Viewer's and the Info panel's ratings and labels, and the Icons view's pictures of RAWs alike.
-    A folder changed less than 2 s before it was read isn't believed, as a disk keeps a folder's time to a second or two (FAT to 2 s), nor a share's whose times are whole seconds, whose clock can be behind this Mac's; any change since the read gives the folder another time, and it is looked in as ever until it is read again.
+  - **What the stars and the sidecars cost is taken where a folder has sidecars**: the facts of a folder without XMP files read none ([the previews' pipeline](../records/previews-pipeline.md), `docs/records/photo-culling-speed.md`).
+    The facts take each picture's sidecars from the folder's listing.
+    The other looks for a picture's sidecars (the Viewer's and the Info panel's ratings and labels, All Metadata, saved edits, Convert Images, and the turn of a RAW's picture in Icons and the filmstrip) go by the folder's names on a disk of this Mac's (`ListedSidecars`): the folder's names are read whole once, hidden ones too, and kept while one look at the folder (its disk, file, modified and changed times) says it is as it was, in place of up to 28 looks at names beside each picture.
+    A name added, renamed or removed gives the folder other times, and its changed time can't be set back, as a sync or restore tool sets the modified one.
+    A folder changed less than 2 s before is looked in name by name until it settles, as a disk keeps a folder's times to a tick of its own (a second on HFS+, 2 s on FAT); so is a folder that can't be read to its end.
+    Names are compared whatever their case, however their accents are written, and with what a disk passes over or takes for an ASCII letter left out, so a name on disk is never missed.
+    A share is looked in name by name, each look a trip: its listing can be one the Mac kept from before (macOS keeps SMB folders' listings a while), which no time read from the server shows.
 
 ## The viewer
 

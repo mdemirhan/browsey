@@ -452,6 +452,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
             PreviewThumbnails.factsDisk.flush()
         }
         quit.hooks.shutDown = { [weak self] in
+            // Cached previews being cleared go whole before the app does: they were asked to.
+            _ = await PreviewThumbnails.clearing?.value
             // The running operation stops (not Empty Trash), waited for up to 15 s; the folder sizes stop measuring.
             await self?.writeOperations?.shutDown()
             // What was just copied reaches the system's clipboard, so other apps paste it after the quit; waited for

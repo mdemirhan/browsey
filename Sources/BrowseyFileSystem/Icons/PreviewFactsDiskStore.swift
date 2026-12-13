@@ -14,8 +14,9 @@ import os
 /// - **Checked**: a file whose time or size differs from what was kept is a miss, and read again.
 /// - **Encrypted volumes**: nothing is kept for a folder on an encrypted volume other than the cache's own, as the
 ///   Previews view's pictures aren't (`PreviewDiskCache.keeps`).
-/// - **Limit**: `limit` folders; the least recently written or read first out, in the background, a while after launch
-///   and after every few hundred folders written. A folder read sets its file's date at most once a day.
+/// - **Limit**: `limit` folders and `byteLimit` bytes of disk; past either, the least recently written or read first
+///   out, down to 80% of both, in the background, a while after launch and after every 200 folders or 20 MB written.
+///   A folder read sets its file's date at most once a day.
 /// - **Robust**: a file is written to a temporary one and renamed into place; one that can't be read is a miss. Writes
 ///   wait until the facts stop coming for a second, or 30 seconds at most while a large folder is read, so a folder's
 ///   facts go in together, on a queue of their own at a low priority; what waits is written at quit too. A temporary
@@ -237,9 +238,9 @@ public final class PreviewFactsDiskStore: Sendable {
     }
 
     /// Removes every folder's facts, those waiting to be written too; facts found after it are kept again. On the
-    /// store's queue, after the writes under way.
-    public func clear() async {
-        await withCheckedContinuation { (done: CheckedContinuation<Void, Never>) in
+    /// store's queue, after the writes under way. Whether every one went (`CacheFormats.empty`).
+    public func clear() async -> Bool {
+        await withCheckedContinuation { (done: CheckedContinuation<Bool, Never>) in
             queue.async {
                 self.state.withLock {
                     $0.pending = [:]
@@ -247,15 +248,14 @@ public final class PreviewFactsDiskStore: Sendable {
                     $0.writtenSinceCheck = 0
                     $0.bytesSinceCheck = 0
                 }
-                CacheFormats.empty(self.directory)
-                done.resume()
+                done.resume(returning: CacheFormats.empty(self.directory))
             }
         }
     }
 
-    /// The space the folders' files take on disk, after the writes under way.
-    public func bytesOnDisk() async -> Int {
-        await withCheckedContinuation { (done: CheckedContinuation<Int, Never>) in
+    /// The space the folders' files take on disk, after the writes under way; nil where it can't be read.
+    public func bytesOnDisk() async -> Int? {
+        await withCheckedContinuation { (done: CheckedContinuation<Int?, Never>) in
             queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory)) }
         }
     }

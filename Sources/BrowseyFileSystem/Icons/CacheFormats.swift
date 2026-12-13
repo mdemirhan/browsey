@@ -47,45 +47,80 @@ public enum CacheFormats {
         return number
     }
 
-    /// The space the files in `folder`, and in the folders in it, take on disk, whole blocks; 0 for one not there.
-    /// Walks it: off the main thread.
-    public static func bytes(in folder: DiskPath) -> Int {
+    /// The space the files in `folder`, and in the folders in it, take on disk, whole blocks: 0 for a folder that isn't
+    /// there, nil for one that, or a folder in which, can't be read to its end. Walks it: off the main thread.
+    public static func bytes(in folder: DiskPath) -> Int? {
+        var info = stat()
+        if lstat(folder.string, &info) != 0 { return errno == ENOENT ? 0 : nil }
+        guard info.st_mode & S_IFMT == S_IFDIR else { return nil }
         let keys: [URLResourceKey] = [.isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey]
+        var failed = false
         guard
             let walk = FileManager.default.enumerator(
-                at: folder.url(isDirectory: true), includingPropertiesForKeys: keys, options: [])
-        else { return 0 }
+                at: folder.url(isDirectory: true), includingPropertiesForKeys: keys, options: [],
+                errorHandler: { _, _ in
+                    failed = true
+                    return true
+                })
+        else { return nil }
         var total = 0
         for case let url as URL in walk {
-            guard let values = try? url.resourceValues(forKeys: Set(keys)), values.isRegularFile == true else {
+            guard let values = try? url.resourceValues(forKeys: Set(keys)) else {
+                failed = true
                 continue
             }
+            guard values.isRegularFile == true else { continue }
             total += values.totalFileAllocatedSize ?? values.fileAllocatedSize ?? 0
         }
-        return total
+        return failed ? nil : total
     }
 
-    /// Removes everything in `folder`, leaving it: a cache's writes make the folders in it again as they need them.
-    public static func empty(_ folder: DiskPath) {
-        for child in (try? FileManager.default.contentsOfDirectory(atPath: folder.string)) ?? [] {
-            try? FileManager.default.removeItem(atPath: folder.appending(child).string)
+    /// Whether `name` is the name a cache gives one of its 256 folders of entries: two hex digits, `00` to `ff`.
+    static func isBucket(_ name: String) -> Bool {
+        let digits = Array(name.utf8)
+        return digits.count == 2
+            && digits.allSatisfy {
+                (UInt8(ascii: "0")...UInt8(ascii: "9")).contains($0)
+                    || (UInt8(ascii: "a")...UInt8(ascii: "f")).contains($0)
+            }
+    }
+
+    /// Removes a cache's entries from `folder`, leaving it: its 256 folders of entries (`isBucket`), each a folder of its
+    /// own, never anything else in it, nor anything at all where `folder` itself isn't a folder (a link put in its
+    /// place); a cache's writes make its folders again as they need them. Whether every one went: false where `folder`
+    /// is no folder or can't be read, or a folder of entries couldn't be removed whole. One not there is empty.
+    @discardableResult
+    public static func empty(_ folder: DiskPath) -> Bool {
+        var info = stat()
+        if lstat(folder.string, &info) != 0 { return errno == ENOENT }
+        guard info.st_mode & S_IFMT == S_IFDIR,
+            let children = try? FileManager.default.contentsOfDirectory(atPath: folder.string)
+        else { return false }
+        var removedAll = true
+        for child in children where isBucket(child) {
+            let path = folder.appending(child).string
+            var bucket = stat()
+            guard lstat(path, &bucket) == 0, bucket.st_mode & S_IFMT == S_IFDIR else { continue }
+            if (try? FileManager.default.removeItem(atPath: path)) == nil { removedAll = false }
         }
+        return removedAll
     }
 
     /// When `folder` was last written: its own time, or one of its folders' (an entry put in one changes its time),
-    /// the latest.
-    static func lastWritten(_ folder: DiskPath) -> TimeInterval {
-        func modified(_ path: String) -> TimeInterval? {
-            var info = stat()
-            guard lstat(path, &info) == 0 else { return nil }
-            return TimeInterval(info.st_mtimespec.tv_sec) + TimeInterval(info.st_mtimespec.tv_nsec) / 1e9
+    /// the latest; nil where it, or a folder in it, can't be looked at.
+    static func lastWritten(_ folder: DiskPath) -> TimeInterval? {
+        func modified(_ info: stat) -> TimeInterval {
+            TimeInterval(info.st_mtimespec.tv_sec) + TimeInterval(info.st_mtimespec.tv_nsec) / 1e9
         }
-        var latest = modified(folder.string) ?? 0
-        for child in (try? FileManager.default.contentsOfDirectory(atPath: folder.string)) ?? [] {
-            let path = folder.appending(child).string
-            var info = stat()
-            guard lstat(path, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { continue }
-            latest = max(latest, modified(path) ?? 0)
+        var info = stat()
+        guard lstat(folder.string, &info) == 0,
+            let children = try? FileManager.default.contentsOfDirectory(atPath: folder.string)
+        else { return nil }
+        var latest = modified(info)
+        for child in children {
+            var childInfo = stat()
+            guard lstat(folder.appending(child).string, &childInfo) == 0 else { return nil }
+            if childInfo.st_mode & S_IFMT == S_IFDIR { latest = max(latest, modified(childInfo)) }
         }
         return latest
     }
@@ -97,7 +132,8 @@ public enum CacheFormats {
         _ name: String, format: Int, in parent: DiskPath, now: TimeInterval = Date().timeIntervalSince1970
     ) -> [DiskPath] {
         olderFolders(name, format: format, in: parent).filter { folder in
-            guard now - lastWritten(folder) > leftFor else { return false }
+            // A folder whose last write can't be told is left: a build may be writing it.
+            guard let written = lastWritten(folder), now - written > leftFor else { return false }
             return (try? FileManager.default.removeItem(atPath: folder.string)) != nil
         }
     }

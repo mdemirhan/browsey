@@ -84,7 +84,9 @@ enum PreviewThumbnails {
         apply(memory)
         diskCache.walkSoon()
         factsDisk.walkSoon()
-        if cachesAreTheApps { removeOlderFormatsSoon() }
+        // Not while a scenario drives the app: a timed run (`scripts/stalls.sh`) uses this Mac's own caches, and is
+        // measured, and a scene is no time to remove another build's folders.
+        if cachesAreTheApps, !CommandLine.arguments.contains("--automation") { removeOlderFormatsSoon() }
     }
 
     /// Whether the caches are the app's own, in `~/Library/Caches`: not a test's, nor a timed run's
@@ -95,34 +97,61 @@ enum PreviewThumbnails {
     }
 
     /// The folders of the previews and facts kept on disk other than the ones written now: those of other formats, in
-    /// the app's own caches only.
-    private static func otherFormatsFolders() -> [DiskPath] {
-        guard cachesAreTheApps else { return [] }
+    /// the app's own caches only. Lists the caches' folder: off the main thread.
+    private nonisolated static func otherFormatsFolders(own: Set<DiskPath>, appsOwn: Bool) -> [DiskPath] {
+        guard appsOwn else { return [] }
         let caches = AppStatePaths.caches()
-        let own: Set<DiskPath> = [diskCache.directory, factsDisk.directory]
         return [AppStatePaths.previewsCacheName, AppStatePaths.previewFactsCacheName]
             .flatMap { CacheFormats.folders($0, in: caches) }
             .filter { !own.contains($0) }
     }
 
-    /// The space the previews and facts kept on disk take, those of other formats too (Settings → Previews). Walks
-    /// them in the background.
-    static func cachedBytes() async -> Int {
-        let (pictures, facts, others) = (diskCache, factsDisk, otherFormatsFolders())
-        let elsewhere = await Task.detached(priority: .utility) { others.reduce(0) { $0 + CacheFormats.bytes(in: $1) } }
-            .value
-        return await pictures.bytesOnDisk() + facts.bytesOnDisk() + elsewhere
+    /// The space the previews and facts kept on disk take, those of other formats too (Settings → Previews); nil
+    /// where some of it can't be read. Walks them in the background.
+    static func cachedBytes() async -> Int? {
+        let (pictures, facts, appsOwn) = (diskCache, factsDisk, cachesAreTheApps)
+        let own: Set<DiskPath> = [pictures.directory, facts.directory]
+        async let picturesBytes = pictures.bytesOnDisk()
+        async let factsBytes = facts.bytesOnDisk()
+        let elsewhere = await Task.detached(priority: .utility) { () -> Int? in
+            var total = 0
+            for folder in otherFormatsFolders(own: own, appsOwn: appsOwn) {
+                guard let bytes = CacheFormats.bytes(in: folder) else { return nil }
+                total += bytes
+            }
+            return total
+        }.value
+        guard let picturesTaken = await picturesBytes, let factsTaken = await factsBytes, let elsewhere else {
+            return nil
+        }
+        return picturesTaken + factsTaken + elsewhere
     }
 
-    /// Removes the previews and facts kept on disk, those of other formats too (Settings → Previews): what is on
-    /// screen stays, and what is made from now on is kept again.
-    static func clearCached() async {
-        let (pictures, facts, others) = (diskCache, factsDisk, otherFormatsFolders())
-        await pictures.clear()
-        await facts.clear()
-        await Task.detached(priority: .utility) {
-            for folder in others { try? FileManager.default.removeItem(atPath: folder.string) }
-        }.value
+    /// The removal of the previews and facts kept on disk under way (`clearCached`), which quitting waits for.
+    private(set) static var clearing: Task<Bool, Never>?
+
+    /// Removes the previews and facts kept on disk, those of other formats too (Settings → Previews), the two caches at
+    /// once: what is on screen stays, and what is made from now on is kept again. Whether everything went. A removal
+    /// asked for while one is under way is that one.
+    static func clearCached() async -> Bool {
+        if let clearing { return await clearing.value }
+        let (pictures, facts, appsOwn) = (diskCache, factsDisk, cachesAreTheApps)
+        let own: Set<DiskPath> = [pictures.directory, facts.directory]
+        let task = Task<Bool, Never> {
+            async let picturesCleared = pictures.clear()
+            async let factsCleared = facts.clear()
+            let othersCleared = await Task.detached(priority: .userInitiated) { () -> Bool in
+                otherFormatsFolders(own: own, appsOwn: appsOwn).allSatisfy { folder in
+                    (try? FileManager.default.removeItem(atPath: folder.string)) != nil
+                }
+            }.value
+            let (picturesDone, factsDone) = await (picturesCleared, factsCleared)
+            return picturesDone && factsDone && othersCleared
+        }
+        clearing = task
+        let cleared = await task.value
+        clearing = nil
+        return cleared
     }
 
     /// How long after launch the caches' older formats are removed, as the walks wait for the first window's pictures.

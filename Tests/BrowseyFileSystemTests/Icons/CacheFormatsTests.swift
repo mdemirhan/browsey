@@ -60,6 +60,67 @@ struct CacheFormatsTests {
         #expect(FileManager.default.fileExists(atPath: parent.appending("Previews-2/cd").path))
     }
 
+    // Emptying a cache removes its 256 folders of entries and nothing else beside them; a cache folder that is a link
+    // isn't followed, and says so; a folder of entries that can't be removed says so.
+    @Test func emptyingACacheRemovesItsOwnFoldersOnly() throws {
+        let parent = try TemporaryDirectory()
+        defer { parent.remove() }
+        for name in ["cache/00", "cache/ff", "cache/notes", "cache/0g", "cache/AB", "elsewhere/00"] {
+            try folder(parent, name)
+        }
+        for file in [
+            "cache/00/entry", "cache/ff/entry", "cache/notes/keep", "cache/0g/keep", "cache/AB/keep",
+            "cache/keep.txt", "elsewhere/00/keep",
+        ] {
+            try Data("x".utf8).write(to: parent.appending(file))
+        }
+        // A file with a bucket's name isn't a bucket.
+        try Data("x".utf8).write(to: parent.appending("cache/1a"))
+        let cache = DiskPath(parent.appending("cache").path)
+        #expect(CacheFormats.bytes(in: cache).map { $0 > 0 } == true)
+        #expect(CacheFormats.empty(cache))
+        let left = try FileManager.default.contentsOfDirectory(atPath: cache.string).sorted()
+        #expect(left == ["0g", "1a", "AB", "keep.txt", "notes"])
+
+        // The cache's folder replaced by a link to another: nothing in that one goes.
+        try FileManager.default.removeItem(at: parent.appending("cache"))
+        try FileManager.default.createSymbolicLink(
+            atPath: parent.appending("cache").path, withDestinationPath: parent.appending("elsewhere").path)
+        #expect(!CacheFormats.empty(cache))
+        #expect(CacheFormats.bytes(in: cache) == nil)
+        #expect(FileManager.default.fileExists(atPath: parent.appending("elsewhere/00/keep").path))
+        // One not there is empty.
+        #expect(CacheFormats.empty(DiskPath(parent.appending("none").path)))
+        #expect(CacheFormats.bytes(in: DiskPath(parent.appending("none").path)) == 0)
+    }
+
+    // A folder of entries that can't be read makes the size unknown, and one that can't be removed makes the emptying
+    // say it left some; an older folder whose last write can't be told is left.
+    @Test func whatCantBeReadOrRemovedIsSaid() throws {
+        let parent = try TemporaryDirectory()
+        defer {
+            chmod(parent.appending("cache").path, 0o755)
+            chmod(parent.appending("cache/00").path, 0o755)
+            chmod(parent.appending("Previews").path, 0o755)
+            parent.remove()
+        }
+        try folder(parent, "cache/00")
+        try Data("x".utf8).write(to: parent.appending("cache/00/entry"))
+        let cache = DiskPath(parent.appending("cache").path)
+        #expect(chmod(parent.appending("cache/00").path, 0) == 0)
+        #expect(CacheFormats.bytes(in: cache) == nil)
+        #expect(chmod(parent.appending("cache/00").path, 0o755) == 0)
+        #expect(chmod(cache.string, 0o555) == 0)
+        #expect(!CacheFormats.empty(cache))
+        #expect(chmod(cache.string, 0o755) == 0)
+
+        try folder(parent, "Previews/ab")
+        try age(parent.appending("Previews/ab"), by: CacheFormats.leftFor * 2)
+        try age(parent.appending("Previews"), by: CacheFormats.leftFor * 2)
+        #expect(chmod(parent.appending("Previews").path, 0o311) == 0)
+        #expect(CacheFormats.removeOlder("Previews", format: 2, in: DiskPath(parent.path)).isEmpty)
+    }
+
     // The app's caches are named with the formats their entries are written in.
     @Test func theAppsCachesAreNamedWithTheirFormats() {
         let caches = DiskPath("/Users/me/Library/Caches")

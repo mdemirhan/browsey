@@ -263,8 +263,8 @@ import os
         store.record(folder: "/p/Written", name: "a.jpg", .init(stamp: stamp, found: .facts(facts)))
         store.flush()
         store.record(folder: "/p/Waiting", name: "b.jpg", .init(stamp: stamp, found: .facts(facts)))
-        #expect(await store.bytesOnDisk() > 0)
-        await store.clear()
+        #expect((await store.bytesOnDisk() ?? 0) > 0)
+        #expect(await store.clear())
         #expect(await store.bytesOnDisk() == 0)
         #expect(store.load(folder: "/p/Written").isEmpty && store.load(folder: "/p/Waiting").isEmpty)
         store.flush()
@@ -272,7 +272,7 @@ import os
         store.record(folder: "/p/After", name: "c.jpg", .init(stamp: stamp, found: .facts(facts)))
         store.flush()
         #expect(store.load(folder: "/p/After").count == 1)
-        #expect(await store.bytesOnDisk() > 0)
+        #expect((await store.bytesOnDisk() ?? 0) > 0)
     }
 
     // Past its limit of disk, counted in the blocks the files take, the least recently written or read go first, down

@@ -254,49 +254,78 @@ final class SettingsPageView: NSView {
         clear.isEnabled = false
         clear.target = self
         clear.action = #selector(clearCachedPreviews(_:))
-        let row = row("Previews kept on disk", Self.cachedPreviewsDescription(bytes: nil), clear)
+        let row = row("Previews kept on disk", Self.cachedPreviewsDescription(.reading), clear)
         cached.card.add(row)
         cachedPreviewsRow = row
         clearCachedPreviewsButton = clear
         readCachedPreviewsSize()
     }
 
-    /// What the row says of the previews kept on disk: what they are, and what they take once that is known.
-    static func cachedPreviewsDescription(bytes: Int?) -> String {
+    /// What is known of the previews kept on disk.
+    enum CachedPreviews: Equatable {
+        /// What they take is being read.
+        case reading
+        /// They take this many bytes, read after `clearFailed` a clear that left some.
+        case taking(Int, clearFailed: Bool = false)
+        /// What they take couldn't be read.
+        case unknown(clearFailed: Bool = false)
+        /// They are being removed.
+        case clearing
+    }
+
+    /// What the row says of the previews kept on disk: what they are, then what is known of them.
+    static func cachedPreviewsDescription(_ known: CachedPreviews) -> String {
         let what =
             "Previews and the shapes, dates and ratings of pictures are kept so that folders you’ve seen show at "
             + "once. Previews of a disk that isn’t encrypted stay after you eject it."
-        guard let bytes else { return what }
-        if bytes == 0 { return what + " None are kept now." }
-        // The number and its unit kept on one line.
-        let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
-            .replacingOccurrences(of: " ", with: "\u{00A0}")
-        return what + " They take \(size)."
+        let failed = " Some couldn’t be removed."
+        switch known {
+        case .reading: return what
+        case .clearing: return what + " Clearing…"
+        case .unknown(let clearFailed): return what + (clearFailed ? failed : "") + " Their size can’t be read."
+        case .taking(0, _): return what + " None are kept now."
+        case .taking(let bytes, let clearFailed):
+            // The number and its unit kept on one line.
+            let size = ByteCountFormatter.string(fromByteCount: Int64(bytes), countStyle: .file)
+                .replacingOccurrences(of: " ", with: "\u{00A0}")
+            return what + (clearFailed ? failed : "") + " They take \(size)."
+        }
     }
 
-    /// Reads what the previews kept on disk take, in the background, and shows it; Clear is on once there are some.
-    private func readCachedPreviewsSize() {
-        guard let services = host?.services else { return }
+    /// Shows what is known of the previews kept on disk; Clear is on while there may be some and none are being
+    /// removed.
+    private func showCachedPreviews(_ known: CachedPreviews) {
+        cachedPreviewsRow?.setDescription(Self.cachedPreviewsDescription(known))
+        switch known {
+        case .reading, .clearing, .taking(0, _): clearCachedPreviewsButton?.isEnabled = false
+        case .taking, .unknown: clearCachedPreviewsButton?.isEnabled = true
+        }
+        host?.pageLayoutChanged()
+    }
+
+    /// Reads what the previews kept on disk take, in the background, and shows it: as the Previews page opens, as
+    /// Settings comes back to the front, and after a clear (`clearFailed` when it left some).
+    func readCachedPreviewsSize(clearFailed: Bool = false) {
+        guard cachedPreviewsRow != nil, !clearingCachedPreviews, let services = host?.services else { return }
         cachedPreviewsReading?.cancel()
         cachedPreviewsReading = Task { @MainActor [weak self] in
             let bytes = await services.cachedPreviewsBytes()
-            guard let self, !Task.isCancelled else { return }
-            cachedPreviewsRow?.setDescription(Self.cachedPreviewsDescription(bytes: bytes))
-            clearCachedPreviewsButton?.isEnabled = bytes > 0 && !clearingCachedPreviews
-            host?.pageLayoutChanged()
+            guard let self, !Task.isCancelled, !clearingCachedPreviews else { return }
+            showCachedPreviews(
+                bytes.map { .taking($0, clearFailed: clearFailed) } ?? .unknown(clearFailed: clearFailed))
         }
     }
 
     @objc private func clearCachedPreviews(_ sender: Any?) {
         guard let services = host?.services, !clearingCachedPreviews else { return }
         clearingCachedPreviews = true
-        clearCachedPreviewsButton?.isEnabled = false
         cachedPreviewsReading?.cancel()
+        showCachedPreviews(.clearing)
         Task { @MainActor [weak self] in
-            await services.clearCachedPreviews()
+            let cleared = await services.clearCachedPreviews()
             guard let self else { return }
             clearingCachedPreviews = false
-            readCachedPreviewsSize()
+            readCachedPreviewsSize(clearFailed: !cleared)
         }
     }
 

@@ -251,8 +251,8 @@ import os
         let setup = try setup()
         defer { setup.root.remove() }
         let sources = try await fill(setup, count: 3)
-        #expect(await setup.cache.bytesOnDisk() > 0)
-        await setup.cache.clear()
+        #expect((await setup.cache.bytesOnDisk() ?? 0) > 0)
+        #expect(await setup.cache.clear())
         #expect(await setup.cache.bytesOnDisk() == 0)
         #expect(sources.allSatisfy { setup.cache.read($0, bucket: 256) == nil })
         let photo = setup.root.appending("after.jpg")

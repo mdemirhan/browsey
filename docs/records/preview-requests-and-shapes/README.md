@@ -225,8 +225,8 @@ an open folder: 16:9; one edited: 16:9 again until its preview.
 
 ### F. A cache's older formats removed
 
-The owner said yes to the entry on 2026-12-13 (`docs/decisions.md`, "Caches are not held to the two decisions above"):
-F is free to be built.
+The owner said yes to the entry on 2026-12-13 (`docs/decisions.md`, "Caches are not held to the two decisions above"),
+and F was built with Phase 3 of [the outside reviews](../outside-reviews-2026-12-12.md) the same day.
 
 Today an entry of another format is a miss, replaced when its file is asked for again; one never asked for again stays
 until a trim, which runs only past the limit (pictures: 1 GB at Standard, 2 GB with More; facts: 20,000 folders) and
@@ -268,7 +268,7 @@ and scrolling, and a folder of movies of mixed shapes by hand.
 
 ## As built (2026-12-13)
 
-A to E were built; F, which waited for the owner's yes to the entry on caches in `docs/decisions.md`, is free to be built. Where this section and
+A to E were built; F, which waited for the owner's yes to the entry on caches in `docs/decisions.md`, was built after it, with Phase 3 of the outside reviews. Where this section and
 the design above differ, this section holds: the code reviews changed several of the designs.
 
 ### What changed from the design
@@ -344,7 +344,7 @@ within the noise (67 → 72): the largest of six keys, which moves most between 
 
 ### Left, with the reasons
 
-- **F, the caches' older formats removed,** not built yet: the entry on caches it waited for is in `docs/decisions.md` since 2026-12-13.
+- **F, the caches' older formats removed,** built after, with Phase 3 of the outside reviews (2026-12-13).
 - **The Viewer's opening and its filmstrip each check the same ~20 small icons once**: sharing a listing between them
   would need a handoff between the opening and the strip more fragile than what it saves.
 - **A smaller request joining a larger load gets that load's answer of no preview**, older than this work and rare.

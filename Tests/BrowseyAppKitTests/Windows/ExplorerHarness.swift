@@ -187,6 +187,24 @@ final class ExplorerHarness {
     }
 }
 
+/// Opens once; everything waiting goes on.
+@MainActor
+final class AsyncGate {
+    private var isOpen = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    func wait() async {
+        if isOpen { return }
+        await withCheckedContinuation { waiters.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        for waiter in waiters { waiter.resume() }
+        waiters = []
+    }
+}
+
 /// Waits by the clock, as a busy Mac can spend seconds on one read: the time only matters to a test that is failing, and
 /// that one says where it gave up.
 ///
