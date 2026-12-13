@@ -1,10 +1,14 @@
 #!/bin/bash
 # Usage: scripts/codex-review.sh --brief <file> --out <file> [--base <commit>] [--model <model>] [--effort <level>]
 #        scripts/codex-review.sh --resume <thread> --brief <file> --out <file>
+#        scripts/codex-review.sh --print-prompt [--resume <thread>] --brief <file> [--base <commit>]
+#
+# `--print-prompt` prints what would be sent and runs no model: what the model is told can be read, and tested.
 #
 # A review by ChatGPT, through the Codex CLI (`codex exec`), of this checkout's changes since <base> (where the branch
-# left main, by default), committed or not. The brief says what to review and how to report
-# (docs/process/reviews.md); the report is written to <out>. Runs in the foreground until Codex is done, often
+# left main, by default), committed or not. The brief says what to review; how to report comes from
+# scripts/lib/review-rules.md, added to every run (docs/process/reviews.md, "What a reviewer is told"); the report is
+# written to <out>. Runs in the foreground until Codex is done, often
 # 2 to 15 minutes: an agent runs it in the background.
 #
 # `--resume <thread>` sends the brief as a follow-up in the thread of an earlier run, with the same sandbox and
@@ -37,6 +41,9 @@
 # - Not `--ephemeral`: the thread is kept in ~/.codex/sessions so `--resume` can continue it.
 # - `--json`, so a run can be watched as it goes; `-o` writes the last message, the report, to <out>.
 # - No diff is handed to it: it reads what it needs with its own tools, from <base>.
+# - How to report (a finding's path to meet it, what a blocker is, the contrived case for the owner to weigh, five or
+#   so findings in full) comes from scripts/lib/review-rules.md on every run, after the lines above and before the
+#   brief, so it doesn't hang on whoever writes the brief remembering it; a run resumed is reminded of it in a line.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=lib/review-models.sh
@@ -46,6 +53,7 @@ brief=""
 out=""
 base=""
 resume=""
+print_prompt=0
 model=""
 effort="high"
 fallback="gpt-6.3-astra"
@@ -53,6 +61,8 @@ while [ $# -gt 0 ]; do
     case "$1" in
     --brief | --out | --base | --model | --effort | --resume)
         [ $# -ge 2 ] || { echo "scripts/codex-review.sh: $1 needs a value" >&2; exit 2; }
+        # An option where its value should be (`--effort --print-prompt`) is a value left out, not the value.
+        case "$2" in --*) echo "scripts/codex-review.sh: $1 needs a value, not $2" >&2; exit 2 ;; esac
         case "$1" in
         --brief) brief="$2" ;;
         --out) out="$2" ;;
@@ -63,16 +73,20 @@ while [ $# -gt 0 ]; do
         esac
         shift
         ;;
+    --print-prompt) print_prompt=1 ;;
     *) echo "scripts/codex-review.sh: unknown argument $1" >&2; exit 2 ;;
     esac
     shift
 done
 [ -n "$brief" ] && [ -f "$brief" ] || { echo "scripts/codex-review.sh: --brief <file> is needed" >&2; exit 2; }
-[ -n "$out" ] || { echo "scripts/codex-review.sh: --out <file> is needed" >&2; exit 2; }
-command -v codex >/dev/null || { echo "scripts/codex-review.sh: codex (the Codex CLI) isn't installed" >&2; exit 2; }
-command -v jq >/dev/null || { echo "scripts/codex-review.sh: jq isn't installed: the events are read with it" >&2; exit 2; }
+if [ "$print_prompt" = 0 ]; then
+    [ -n "$out" ] || { echo "scripts/codex-review.sh: --out <file> is needed" >&2; exit 2; }
+    command -v codex >/dev/null || { echo "scripts/codex-review.sh: codex (the Codex CLI) isn't installed" >&2; exit 2; }
+    command -v jq >/dev/null || { echo "scripts/codex-review.sh: jq isn't installed: the events are read with it" >&2; exit 2; }
+fi
+rules="$(cat scripts/lib/review-rules.md)"
 chosen="named with --model"
-if [ -z "$model" ]; then
+if [ -z "$model" ] && [ "$print_prompt" = 0 ]; then
     status=0
     model="$(listed_models codex debug models | newest_astra "$effort")" || status=$?
     case "$status" in
@@ -87,12 +101,13 @@ if [ -z "$model" ]; then
 fi
 [ -n "$base" ] || base="$(git merge-base main HEAD)"
 base="$(git rev-parse --verify "$base^{commit}")"
-out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
+[ "$print_prompt" = 1 ] || out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
 
 if [ -n "$resume" ]; then
     prompt="$(cat "$brief")
 
-As before: review only, change no file, work yourself without subagents, and don't build or run tests."
+As before: review only, change no file, work yourself without subagents, and don't build or run tests. Report by the
+same rules as before (scripts/lib/review-rules.md)."
 else
     prompt="You are reviewing the changes in this git checkout (the working directory) since commit $base, committed or
 not.
@@ -109,7 +124,13 @@ only one test run at a time is allowed on this Mac, and a review needs neither. 
 Work yourself, without handing work to subagents: this run ends with your own answer, and what a subagent finds
 after it never reaches the report.
 
+$rules
+
 $(cat "$brief")"
+fi
+if [ "$print_prompt" = 1 ]; then
+    printf '%s\n' "$prompt"
+    exit 0
 fi
 
 flags=(--ignore-user-config -m "$model" -c "model_reasoning_effort=\"$effort\"" -c 'approval_policy="never"'

@@ -8,7 +8,8 @@ What stands over it is in [principles.md](../principles.md); how a review is rep
 
 - **`/change`, then what is wanted, in the owner's words.**
   Options before the text set what the defaults below would otherwise choose:
-  `small` or `large`, `critical`, `design:` and `review:` with the reviewers or `none`, `qa` or `no-qa`, `stop` (don't land), and `away` (as `/away`).
+  `small` or `large`, `critical`, `design:` and `review:` with the reviewers, `default` or `none`, `qa` or `no-qa`, `stop` (don't land), and `away` (as `/away`).
+  `default` is the reviewer the table below picks, as leaving the option out is.
   A reviewer is `gemini` or `neon` for the newest Gemini Neon, and `codex`, `chatgpt` or `astra` for the newest GPT Astra, with its effort when it isn't high: `gemini-medium`, `chatgpt-xhigh`;
   several are separated by commas, and `both` is both at high.
   Each review script picks the newest of its model from its CLI's list and takes the effort as `--effort`;
@@ -29,14 +30,17 @@ What stands over it is in [principles.md](../principles.md); how a review is rep
 | | Small | Large | Critical, any size |
 |---|---|---|---|
 | Design | none | `docs/plans/<name>.md` | a short one, in the checkpoint; the plan too if large |
-| Design review | none | ChatGPT | both |
+| Design review | none | Astra | Astra |
 | The owner's checkpoint | none | yes | yes |
-| Code review | none | ChatGPT | both |
+| Code review | none | Neon | Neon; both where files are at stake |
 | QA agent | none | yes | yes |
 | Hand checks | one look, if it shows | yes | yes |
 
 A large, critical change takes the more of each.
 An option given with `/change` wins over the table.
+
+One reviewer a stage (the owner, 2026-12-13): Astra reads a design or an algorithm best (a layout done twice, an offset that isn't the one thought), and Neon finds what breaks between parts of the code (two parts each right alone and wrong together).
+Where files are at stake (the write engine, undo, an operation on files, anything that can lose or damage them), both review the code: a miss there costs someone's files, worth a second reader's noise.
 
 ## The bar
 
@@ -118,14 +122,20 @@ An option given with `/change` wins over the table.
 - **The QA agent gets the scenarios, the cases above and the bar, not the code**, and writes its own runs from them in the built app.
   What it finds is weighed like a review's findings.
 - **Before the code reviews, one pass over the diff looks for what can be simpler** (`/simplify` in Claude Code).
-- **The code reviews run side by side** (`scripts/codex-review.sh`, `scripts/gemini-review.sh`).
-  Their brief carries reviews.md, the plan, the parts at risk and the bar above.
+- **Before a review, the change is ready for one**: a full `scripts/ci.sh` passes, every commit builds on its own, and the subclasses, overrides and callers of a method whose behavior, signature or order of calls changed are found (`rg`) and named in the brief.
+  A reviewer's time goes to what the tests can't show.
+- **The code reviews run side by side** where two are asked (`scripts/codex-review.sh`, `scripts/gemini-review.sh`).
+  Each is told what reviews.md's "What a reviewer is told" says: the scripts give the rules for reporting, and the brief the plan, the parts at risk, the owner's decisions and the bar above.
   The checkout isn't edited while Codex reads it.
-  Each finding is checked against the code before anything is fixed.
-  Then `--resume` gives each reviewer the other's findings to weigh.
-  Blockers and findings to fix before a release are fixed, and so is anything a fix brought.
+- **Each finding is checked against the code before anything is fixed.**
+  A real one gets a test that fails without its fix, written before the fix.
+  One that can't be made concrete, or needs several unusual things at once, goes to the owner unfixed, with what its fix would add (state, a lock, a queue, a retry, another round), unless its guard costs next to nothing, as the bar above says: principles.md's signs of a guard built too far are not passed for a reviewer's finding.
+  One ordinary event at any step (a power cut, a disk pulled out, another app writing) is a real case, not a contrived one, however short the window.
+- **Where two reviewed, `--resume` gives each the other's findings to weigh.**
+- Blockers and findings to fix before a release are fixed, and so is anything a fix brought.
   A second round, of the fixes only (`--base` at the commit after the first round), comes when the first round led to more than small fixes in one place;
   there is never a third.
+  Once its blockers and findings to fix are fixed, a round whose other findings are all rare or contrived ends the reviews: the change is done, not unreviewed.
 - **After the fixes, the affected tests and the hand checks run again.**
 
 ## Landing
@@ -169,6 +179,7 @@ When something waits on the owner, or `stop` was given, the work stays on its br
 3. What might surprise the owner or someone using the app.
 4. Where the work departed from the plan, and why.
 5. Findings left, in the groups of reviews.md, each with a recommendation, and what was left on purpose.
+   Every finding of every round in one table: who raised it, whether it was confirmed in the code (reproduced or read), what was done, and whether it was real, contrived or wrong, so that how each reviewer does is known from the records rather than from memory.
 6. What was found outside the change and left alone.
 7. What waits on the owner, if anything, and whether the change landed.
 8. **The models that reviewed and checked, in bold**: each with its exact name, version and effort as the review script's last line gives it (**gpt-6.3-astra at high effort**), whether it was the newest listed or a fallback, and the QA agent's model.

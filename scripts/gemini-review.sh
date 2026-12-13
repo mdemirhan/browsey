@@ -1,10 +1,15 @@
 #!/bin/bash
 # Usage: scripts/gemini-review.sh --brief <file> --out <file> [--base <commit>] [--model <model>] [--effort <level>]
 #        scripts/gemini-review.sh --resume <conversation> --brief <file> --out <file>
+#        scripts/gemini-review.sh --print-prompt [--resume <conversation>] --brief <file> [--base <commit>]
+#
+# `--print-prompt` prints what would be sent and runs no model, making no copy: what the model is told can be read,
+# and tested.
 #
 # A review by Gemini, through the Antigravity CLI (`agy`), of this checkout's changes since <base> (where the branch
-# left main, by default), committed or not. The brief says what to review and how to report
-# (docs/process/reviews.md); the report is written to <out>. Runs in the foreground until Gemini is done, often
+# left main, by default), committed or not. The brief says what to review; how to report comes from
+# scripts/lib/review-rules.md, added to every run (docs/process/reviews.md, "What a reviewer is told"); the report is
+# written to <out>. Runs in the foreground until Gemini is done, often
 # 5 to 15 minutes: an agent runs it in the background.
 #
 # What it does as it goes is written beside the report, a line a step: <out>.progress (the time, then each file read,
@@ -51,6 +56,9 @@
 # - A tool that would ask first ends a headless run then and there, with no report and agy's status still SUCCESS
 #   (its reason is only in <out>.log): so what a review needs is allowed beforehand (`allow` below), and a run that
 #   wrote no report says where to look.
+# - How to report (a finding's path to meet it, what a blocker is, the contrived case for the owner to weigh, five or
+#   so findings in full) comes from scripts/lib/review-rules.md on every run, after the lines on how to work and before
+#   the brief, so it doesn't hang on whoever writes the brief remembering it; a run resumed is reminded of it in a line.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 # shellcheck source=lib/review-models.sh
@@ -60,12 +68,15 @@ brief=""
 out=""
 base=""
 resume=""
+print_prompt=0
 model=""
 effort="high"
 while [ $# -gt 0 ]; do
     case "$1" in
     --brief | --out | --base | --model | --effort | --resume)
         [ $# -ge 2 ] || { echo "scripts/gemini-review.sh: $1 needs a value" >&2; exit 2; }
+        # An option where its value should be (`--effort --print-prompt`) is a value left out, not the value.
+        case "$2" in --*) echo "scripts/gemini-review.sh: $1 needs a value, not $2" >&2; exit 2 ;; esac
         case "$1" in
         --brief) brief="$2" ;;
         --out) out="$2" ;;
@@ -76,16 +87,20 @@ while [ $# -gt 0 ]; do
         esac
         shift
         ;;
+    --print-prompt) print_prompt=1 ;;
     *) echo "scripts/gemini-review.sh: unknown argument $1" >&2; exit 2 ;;
     esac
     shift
 done
 [ -n "$brief" ] && [ -f "$brief" ] || { echo "scripts/gemini-review.sh: --brief <file> is needed" >&2; exit 2; }
-[ -n "$out" ] || { echo "scripts/gemini-review.sh: --out <file> is needed" >&2; exit 2; }
-command -v agy >/dev/null || { echo "scripts/gemini-review.sh: agy (the Antigravity CLI) isn't installed" >&2; exit 2; }
-command -v jq >/dev/null || { echo "scripts/gemini-review.sh: jq isn't installed: the stream is read with it" >&2; exit 2; }
+if [ "$print_prompt" = 0 ]; then
+    [ -n "$out" ] || { echo "scripts/gemini-review.sh: --out <file> is needed" >&2; exit 2; }
+    command -v agy >/dev/null || { echo "scripts/gemini-review.sh: agy (the Antigravity CLI) isn't installed" >&2; exit 2; }
+    command -v jq >/dev/null || { echo "scripts/gemini-review.sh: jq isn't installed: the stream is read with it" >&2; exit 2; }
+fi
+rules="$(cat scripts/lib/review-rules.md)"
 chosen="named with --model"
-if [ -z "$model" ]; then
+if [ -z "$model" ] && [ "$print_prompt" = 0 ]; then
     status=0
     model="$(listed_models agy models | newest_neon "$effort")" || status=$?
     case "$status" in
@@ -101,44 +116,48 @@ fi
 [ -n "$base" ] || base="$(git merge-base main HEAD)"
 base="$(git rev-parse --verify "$base^{commit}")"
 checkout="$PWD"
-out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
+if [ "$print_prompt" = 1 ]; then
+    copy="<a copy of the checkout, made for the run>"
+else
+    out="$(cd "$(dirname "$out")" && pwd)/$(basename "$out")"
 
-# The copies live in one folder, each named after the run's process: one whose process is gone was left by a run
-# that was killed, and goes now.
-copies="${TMPDIR:-/tmp}/browsey-gemini-review"
-mkdir -p "$copies"
-for left in "$copies"/copy.*; do
-    [ -d "$left" ] || continue
-    kill -0 "${left##*.}" 2>/dev/null || rm -rf "$left"
-done
-copy="$(cd "$copies" && pwd -P)/copy.$$"
-# Gone when the run ends, Ctrl-C and a kill too: bash 3.2 runs no EXIT trap on a signal it has no trap for.
-trap 'rm -rf "$copy"' EXIT
-trap 'exit 130' INT
-trap 'exit 143' TERM
+    # The copies live in one folder, each named after the run's process: one whose process is gone was left by a run
+    # that was killed, and goes now.
+    copies="${TMPDIR:-/tmp}/browsey-gemini-review"
+    mkdir -p "$copies"
+    for left in "$copies"/copy.*; do
+        [ -d "$left" ] || continue
+        kill -0 "${left##*.}" 2>/dev/null || rm -rf "$left"
+    done
+    copy="$(cd "$copies" && pwd -P)/copy.$$"
+    # Gone when the run ends, Ctrl-C and a kill too: bash 3.2 runs no EXIT trap on a signal it has no trap for.
+    trap 'rm -rf "$copy"' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
 
-# The copy: the commit checked out, then what isn't committed (staged or not, binary too) and the new files that
-# aren't ignored.
-git clone -q --no-checkout "$(git rev-parse --path-format=absolute --git-common-dir)" "$copy"
-git -C "$copy" remote remove origin
-git -C "$copy" checkout -q --detach "$(git rev-parse HEAD)"
-# The patch as `git apply` reads it, whatever the git config says (no prefixes, an external diff, colour).
-git diff --binary --no-ext-diff --no-color --no-relative --src-prefix=a/ --dst-prefix=b/ HEAD |
-    git -C "$copy" apply --allow-empty --whitespace=nowarn
-# One archive of the names read from git, however many: xargs would split a long list into archives tar reads one of.
-git ls-files --others --exclude-standard -z | tar -C "$checkout" -cf - --null -T - | tar -xf - -C "$copy"
+    # The copy: the commit checked out, then what isn't committed (staged or not, binary too) and the new files that
+    # aren't ignored.
+    git clone -q --no-checkout "$(git rev-parse --path-format=absolute --git-common-dir)" "$copy"
+    git -C "$copy" remote remove origin
+    git -C "$copy" checkout -q --detach "$(git rev-parse HEAD)"
+    # The patch as `git apply` reads it, whatever the git config says (no prefixes, an external diff, colour).
+    git diff --binary --no-ext-diff --no-color --no-relative --src-prefix=a/ --dst-prefix=b/ HEAD |
+        git -C "$copy" apply --allow-empty --whitespace=nowarn
+    # One archive of the names read from git, however many: xargs would split a long list into archives tar reads one of.
+    git ls-files --others --exclude-standard -z | tar -C "$checkout" -cf - --null -T - | tar -xf - -C "$copy"
 
-# Builds and tests: one test run at a time on this Mac, behind a lock these would go around, and each takes minutes.
-deny='["command(swift build)", "command(swift test)", "command(swift run)", "command(swift package)",
-  "command(xcodebuild)", "command(scripts/ci.sh)", "command(./scripts/ci.sh)", "command(scripts/release.sh)",
-  "command(./scripts/release.sh)", "command(scripts/build-app.sh)", "command(./scripts/build-app.sh)",
-  "command(scripts/with-test-lock.sh)", "command(./scripts/with-test-lock.sh)"]'
-# Reading the copy's own .git is allowed: agy guards it as a sensitive path, asking first even in auto mode, and a
-# headless run can't ask, so a read of .git/HEAD refused ended a follow-up with no report at all (2026-12-12). The
-# rule is relative, as agy matches it against the folder it runs in; `.git/**` or the copy's absolute path didn't
-# match (agy 1.5.30, tried each).
-allow='["read_file(.git/)"]'
-settings="$(jq -n -c --argjson deny "$deny" --argjson allow "$allow" '{permissions: {deny: $deny, allow: $allow}}')"
+    # Builds and tests: one test run at a time on this Mac, behind a lock these would go around, and each takes minutes.
+    deny='["command(swift build)", "command(swift test)", "command(swift run)", "command(swift package)",
+      "command(xcodebuild)", "command(scripts/ci.sh)", "command(./scripts/ci.sh)", "command(scripts/release.sh)",
+      "command(./scripts/release.sh)", "command(scripts/build-app.sh)", "command(./scripts/build-app.sh)",
+      "command(scripts/with-test-lock.sh)", "command(./scripts/with-test-lock.sh)"]'
+    # Reading the copy's own .git is allowed: agy guards it as a sensitive path, asking first even in auto mode, and a
+    # headless run can't ask, so a read of .git/HEAD refused ended a follow-up with no report at all (2026-12-12). The
+    # rule is relative, as agy matches it against the folder it runs in; `.git/**` or the copy's absolute path didn't
+    # match (agy 1.5.30, tried each).
+    allow='["read_file(.git/)"]'
+    settings="$(jq -n -c --argjson deny "$deny" --argjson allow "$allow" '{permissions: {deny: $deny, allow: $allow}}')"
+fi
 
 prompt="You are reviewing the changes in a git checkout at $copy. It is a copy made for this review: the branch's
 commit, with its uncommitted changes and new files as they are in the working checkout.
@@ -156,6 +175,8 @@ Work yourself, without handing searches to subagents: this run ends with your ow
 after it never reaches the report. Name files by their path in the repository (\`Sources/…\`), not by the copy's
 folder.
 
+$rules
+
 $(cat "$brief")"
 resuming=()
 if [ -n "$resume" ]; then
@@ -163,9 +184,14 @@ if [ -n "$resume" ]; then
     prompt="This follows the review you made earlier in this conversation. The copy of the checkout you read then is
 gone; the same commit is now at $copy, made the same way, so read files there (paths in the repository are as before).
 As before: review only, change no file, work yourself, don't build or run tests, and name files by their path in the
-repository. Changes under review are still those since $base.
+repository. Changes under review are those since $base. Report by the same rules as before
+(scripts/lib/review-rules.md).
 
 $(cat "$brief")"
+fi
+if [ "$print_prompt" = 1 ]; then
+    printf '%s\n' "$prompt"
+    exit 0
 fi
 
 events="$out.events.jsonl"

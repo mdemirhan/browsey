@@ -76,6 +76,12 @@ import Testing
         #expect(try Self.affected(["docs/process/code.md", "README.md", "Sources/Browsey/main.swift"]).isEmpty)
     }
 
+    // Markdown a script reads (the review scripts' rules for reporting) isn't a doc: it runs what reads it, here, as
+    // no test names it, everything.
+    @Test func markdownAScriptReadsRunsItsReaders() throws {
+        #expect(try Self.affected(["scripts/lib/rules.md"]) == Self.everything)
+    }
+
     // What every test is built with or loads, a module this doesn't know, or a file no test names: everything.
     @Test(arguments: [
         "Package.swift", "Tests/BrowseyTestSupport/Golden.swift", "Sources/CBrowsey/include/x.h",

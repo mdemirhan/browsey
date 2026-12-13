@@ -1,6 +1,6 @@
 ---
 description: Make a change, design to landing, with the checks its size and risk call for
-argument-hint: "[small|large] [critical] [design:R] [review:R] [qa|no-qa] [stop] [away] <request>   R = none | both | neon|gemini|astra|chatgpt|codex[-effort][,…]"
+argument-hint: "[small|large] [critical] [design:R] [review:R] [qa|no-qa] [stop] [away] <request>   R = default | none | both | neon|gemini|astra|chatgpt|codex[-effort][,…]"
 ---
 
 Make this change following `docs/process/changes.md`. Read it, and `docs/principles.md`, before anything else.

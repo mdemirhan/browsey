@@ -97,8 +97,20 @@ affected_suites() {
     : >"$work/chosen"
     : >"$work/everything"
     : >"$work/whole"
+    # The suites that name a file, its name or its folder; with none, all of them.
+    readers() {
+        dir="$(dirname "$1")"
+        [ "$dir" = . ] && dir="$1"
+        if ! grep -rlF --include='*.swift' -e "$1" -e "$(basename "$1")" -e "$dir" Tests/Browsey*Tests \
+            >"$work/readers" 2>/dev/null; then
+            echo all >"$work/everything"
+        fi
+        awk -F/ '{ print $2, $0 }' "$work/readers" >>"$work/chosen"
+    }
     while IFS= read -r file; do
         case "$file" in
+        # What a script reads, though written as Markdown (the review scripts' rules for reporting).
+        scripts/*.md) readers "$file" ;;
         docs/* | *.md | Sources/Browsey/*) ;;
         Tests/BrowseyTestSupport/* | Tests/BrowseyTestMainLoop/*) echo all >"$work/everything" ;;
         Tests/Golden/*)
@@ -141,15 +153,7 @@ affected_suites() {
             ;;
         Tests/Browsey*Tests/*) echo "$file" | cut -d/ -f2 >>"$work/whole" ;;
         Package.swift | Sources/* | Tests/* | tools/silent-alerts/*) echo all >"$work/everything" ;;
-        *)
-            dir="$(dirname "$file")"
-            [ "$dir" = . ] && dir="$file"
-            if ! grep -rlF --include='*.swift' -e "$file" -e "$(basename "$file")" -e "$dir" Tests/Browsey*Tests \
-                >"$work/readers" 2>/dev/null; then
-                echo all >"$work/everything"
-            fi
-            awk -F/ '{ print $2, $0 }' "$work/readers" >>"$work/chosen"
-            ;;
+        *) readers "$file" ;;
         esac
     done
     if [ -s "$work/everything" ]; then

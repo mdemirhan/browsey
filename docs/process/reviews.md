@@ -54,6 +54,8 @@ the recommendation says what to do about it now, so the owner can answer each wi
   How the app behaves, or how it is built, is the owner's to say.
 - **Rare.**
 - **Harmless.**
+- **Couldn't be made concrete.**
+  No way someone meets it could be named, step by step, with where it goes wrong.
 - **Couldn't be tested.**
   The fix or the claim needs a disk, a device or a setup the machine hasn't;
   it may be cheap, but it can't be shown to work.
@@ -65,17 +67,43 @@ the recommendation says what to do about it now, so the owner can answer each wi
   Nothing stood in the way.
   This group is empty when a review ends: those are fixed, not listed.
 
+## What a reviewer is told
+
+Another model follows what it is told on the run more than what a page says, so what matters goes into each run.
+
+- **How to report comes from the review scripts, on every run** (`scripts/lib/review-rules.md`, after their lines on
+  how to work and before the brief; a review resumed is reminded of it in a line).
+  It asks for a way someone meets each finding, step by step, or else a line under "Couldn't be made concrete";
+  a case that needs several unusual things together placed with the owner's choices rather than the blockers, with
+  what guarding against it would add;
+  "blocker" kept for the six above, with how likely and how bad marked apart;
+  how each finding was checked;
+  the callers and overrides of what changed looked at;
+  every blocker and five or so other findings in full, the rest a line each that still names where, the level and what goes wrong;
+  and what was found right.
+  `--print-prompt` prints what a script would send, without running a model.
+- **The brief carries what is the change's own**: what to review, the plan, the parts at risk, what the owner has
+  decided in the owner's words (taken as settled, unless the reviewer sees a cost the owner may not have known),
+  and the subclasses, overrides and callers of what changed, found by whoever writes the brief, as a reviewer
+  reading a part may not see who else calls it.
+
+What each reads best (the owner, 2026-12-13): ChatGPT's Astra a design or an algorithm, where a contrived case costs
+least to weigh; Gemini's Neon the code, where faults between parts are found.
+Astra leans to the contrived (a race needing timing no one meets, raised again round after round), and Neon to
+calling a finding graver than it is and to reading a design's words more than its intent: both are why each finding
+is checked against the code before anything is fixed (changes.md).
+
 ## Reviews by other models
 
 A review by Gemini runs through `scripts/gemini-review.sh --brief <file> --out <file>`, which reviews the branch's changes since it left `main`, committed or not, and writes the report to `--out`.
-The brief says what to look at and asks for the report this page lays out; give it this page.
+The brief says what to look at, and the script adds how to report ("What a reviewer is told").
 It takes 5 to 15 minutes, so an agent runs it in the background.
 Gemini works in a copy of the checkout made for the run (a clone at the branch's commit with the uncommitted changes and new files copied in, deleted when it ends), with every tool agy gives it: it searches with `rg` and `git grep`, and reads git's view with `git diff`, `git log`, `git show` and `git blame`.
 Whatever it writes stays in the copy, and its commands can't write outside it; building and running tests are refused, as one test run at a time is allowed on this Mac and a review needs neither.
 Put what the brief needs in its text rather than naming a file elsewhere on the Mac (a list of findings in a scratch folder): the copy holds the repository only, and its commands can't reach outside it.
 A tool agy would ask about first ends a headless run on the spot, with no report and its status still SUCCESS: the script allows beforehand what a review needs (reading the copy's `.git`, which agy guards as a sensitive path), and a run that wrote no report says so with agy's reason, from `<out>.log`.
 What it does shows as it goes, a line a step, in `<out>.progress` (each file read, search or command, each one refused or failed marked so with why, then how the run ended): an agent watches that file rather than waiting on the report, so a run that stalls or goes astray is seen early. Every event agy sent is in `<out>.events.jsonl`.
-The run's conversation id is in both and in the script's last line: `scripts/gemini-review.sh --resume <conversation> --brief <file> --out <file>` asks about the report afterwards, or hands it other reviewers' findings to weigh, in the same conversation and a new copy with the same tools. (`agy --conversation <id> --mode plan` by hand can't run a command, and a headless run that tries one ends with no answer.)
+The run's conversation id is in both and in the script's last line: `scripts/gemini-review.sh --resume <conversation> --brief <file> --out <file>`, with the same `--base` as the run it follows, asks about the report afterwards, or hands it other reviewers' findings to weigh, in the same conversation and a new copy with the same tools. (`agy --conversation <id> --mode plan` by hand can't run a command, and a headless run that tries one ends with no answer.)
 It runs the newest Gemini Neon in `agy models`, at the effort `--effort` gives (high by default), falling back to Gemini 4 Neon when the list holds none; `--model` names another model outright, and `--base` another commit to review from.
 Don't call `agy` by hand: the script's header says why each of its flags is what it is, and a headless run in the checkout itself would write files and run commands there on its own.
 What Gemini reports is checked against the code and this page's bar before anything is fixed: it is a reader, not a judge.
