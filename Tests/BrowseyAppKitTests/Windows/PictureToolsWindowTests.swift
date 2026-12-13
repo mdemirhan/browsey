@@ -846,7 +846,13 @@ extension ExplorerWindowlessTests {
             }
             try sidecar("a", rating: 4)
             try sidecar("e", rating: 2)
-            viewer.sidecarsChanged([paths[0], paths[4]])
+            // The folder read again, as its watch has it read: the pane's listing pairs the new sidecars, and the window's
+            // viewers hear of the pictures they changed.
+            tab.services.directoryService.cache.clear()
+            harness.windows.folderChanged(
+                windowID: tab.windowID,
+                FolderChange(path: tab.folderPath, changedPaths: ["a", "e"].map { real(harness, "\($0).xmp") }))
+            #expect(await waitUntil { tab.content.listedSidecars(of: DiskPath(paths[4]))?.count == 1 })
 
             for _ in 0..<2 { try arrow(right: false, in: tab) }
             #expect(await shows(0))

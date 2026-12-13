@@ -25,21 +25,25 @@ For a picture `IMG.ARW`, `XMPLookup` looked at each of 7 extensions (`xmp`, then
 
 2. **Each sidecar is looked for under the name its app gives it** (`OtherSidecars`, one table for every look):
    - XMP: both, `IMG.ARW.xmp` (darktable) and `IMG.xmp` (Lightroom, Bridge, Capture One);
-   - `pp3`: the whole name, `IMG.ARW.pp3` (RawPedia: "kitty.raw.pp3");
+   - `pp3`: both, though RawTherapee writes the whole name, `IMG.ARW.pp3` (RawPedia: "kitty.raw.pp3"): the Previews views' facts read a profile paired by either, and the Viewer and the Rating filter should say the same (Astra's 8);
    - `dop`: the whole name, `IMG.ARW.dop` (DxO);
    - `aae`: the name without its extension, `IMG.AAE` (Photos);
    - `on1`: both, as what ON1 writes isn't documented.
 
 3. **The capital spelling is looked for only on a disk that tells case apart.**
-   `pathconf(_PC_CASE_SENSITIVE)` of the picture's folder, kept by folder (64 at most) for a minute: a disk that ignores case finds `IMG.XMP` asked for as `IMG.xmp` (the name on disk is still read back, as now), and one that doesn't say is taken to tell case apart, both spellings looked for.
-   The looks for one picture go from 28 to 7 on a disk that ignores case (14 where it tells case apart), and from 4 to 2 for the XMP alone (a RAW's turn, saved edits, All Metadata).
+   `pathconf(_PC_CASE_SENSITIVE)` of the picture's folder, asked at each look (one call that reads none of the disk's files; kept by folder at first, until Astra's 7 showed a disk mounted in place of another taken for it): a disk that ignores case finds `IMG.XMP` asked for as `IMG.xmp` (the name on disk is still read back, as now), and one that doesn't say is taken to tell case apart, both spellings looked for.
+   The looks for one picture go from 28 to 8 on a disk that ignores case (16 where it tells case apart), and from 4 to 2 for the XMP alone (a RAW's turn, saved edits, All Metadata).
 
 4. **A caller that has the folder's listing passes the picture's sidecars from it**, and nothing is looked for on disk.
    The pane's pairing (`ListingSidecars.byName`, made once off the main thread as the folder is read) already holds each picture's sidecars as `[DirectoryEntry]`; the array is passed as it is (copy-on-write: no element is copied), and `XMPLookup` takes from it the ones it reads, by the same table, in the order the looks find them.
    `ContentPaneController.listedSidecars(of:)` gives it, or nil, and the lookup looks on disk as in 2–3, where the listing can't say:
    - search results (paired from what the search found, not the whole folder);
-   - a picture not listed in the folder shown (Get Info on another item, a file just made that the listing hasn't caught up with);
-   - a pairing not made for this listing (`ListingSidecars.none`, which a listing shown without one has): it gets a flag, `paired`, so "no sidecars" is told from "not worked out".
+   - a picture not listed in, or not of, the folder shown (Get Info on another item, a file just made that the listing hasn't caught up with, the unified Trash's other disks: Astra's 3);
+   - a pairing that can't stand for the looks, `ListingSidecars.answersLookups` false: `none` (no pairing made for the listing), search results', and one made by `make` unless the folder is on this Mac's own APFS or HFS+ disk whose disk says whether it tells case apart (`XMPLookup.listingAnswers`: not a share, whose watch may not hear another Mac's changes; not FAT or exFAT, which keep two spellings of an accent apart: Astra's 2 and 6), and its read left out no file with a sidecar's extension hidden by its flag (`DirectorySnapshot.leftOutHiddenSidecar`: the hidden XMP's choice below);
+   - a picture whose name without its extension is a picture's (`IMG.ARW.JPG`), whose `IMG.ARW.xmp` the listing leaves unpaired (Astra's 4).
+
+   Taken from the listing, a sidecar must be in the picture's own folder and a file there now, not a link (one `lstat` for each sidecar found, none for those not there: Astra's 5); its extension is taken in any case, as the listing pairs it.
+   A folder read again that finds a picture's sidecars changed has the loader forget the picture whether or not a Viewer shows it (`MainWindowController.sidecarsChanged`), so one being opened with the listing before is made again (Astra's 1).
 
    Passed:
    - the Viewer: its picture's header (rating, label, turn) and a RAW's saved edits, through `PictureLoader.load(…, sidecars:)` into the job;
@@ -60,16 +64,35 @@ For a picture `IMG.ARW`, `XMPLookup` looked at each of 7 extensions (`xmp`, then
 ## What changes for someone using the app
 
 - The Info panel no longer says "edited in Capture One" from a `.cos` beside a picture, or "edited in Camera Raw" from an `.acr`; an XMP that names the app still says so.
-- A RawTherapee profile named after the picture without its extension (`IMG.pp3`, which RawTherapee doesn't write), a DxO file the same, or a Photos file named after the whole name (`IMG.HEIC.AAE`), is no longer read by the Viewer and the Info panel.
-- **A sidecar hidden by its flag (`chflags hidden`, or Windows' hidden attribute on a FAT or exFAT disk) is not read by the Viewer and the Info panel while Hidden Files is off**, as it isn't listed: the Previews views' stars and folding already go by that listing. With Hidden Files on, it is.
-- Nothing else: the Viewer, the Info panel and All Metadata show what they showed, found with no looks at all in a folder, and fewer looks in search results and on shares.
+- A DxO file named after the picture without its extension (`IMG.dop`, which DxO doesn't write), or a Photos file named after the whole name (`IMG.HEIC.AAE`), no longer says in Info that its app edited the picture.
+- A folder with a sidecar hidden by its flag, while Hidden Files is off, is looked in by name, as before: its hidden XMP's stars and turn show as they did.
+- Nothing else: the Viewer, the Info panel and All Metadata show what they showed, found with one look a sidecar found in a folder of this Mac's own disks, and fewer looks in search results, on shares and on FAT and exFAT.
 
 ## Decisions made while the owner was away
 
 - **"Drop cos and acr" is read as "no longer read"; they still fold.** Folding costs no look, and an `.acr` left behind by a move loses Lightroom's heavy edits from the RAW they belong to. Easy to change later: remove them from `SidecarIndex.extensions`.
-- **A hidden sidecar goes by Hidden Files**, as the Previews views and folding already do, rather than adding a record of hidden sidecars skipped to every folder read. Easy to change later.
-- **The case check is kept by folder for a minute**, not by disk: telling a folder's disk needs a look of its own (a `stat` or `statfs`, a round trip on a share), which is what this saves.
-- **`on1` is looked for by both names**: ON1's naming isn't documented.
+- **A folder whose read left out a sidecar hidden by its flag is looked in by name** (Astra's choice, taken): the folder read notes it (`DirectorySnapshot.leftOutHiddenSidecar`, one check of the hidden items it skips), so the Viewer, Info, the filmstrip's turn and Convert Images say the same. The Previews views' stars and folding still go by the listing, hidden sidecars left out, as before this change.
+- **The case check is asked at each look**, not kept for a minute or per disk ("ask case-sensitivity once per disk" was the owner's): one call that reads no file of the disk, and nothing to go stale when another disk is mounted at the same place (Astra's 7). Revert: `XMPLookup.found`'s `pathconf`.
+- **`on1` and `pp3` are looked for by both names**: ON1's naming isn't documented, and a `.pp3` paired by either is read by the Previews views' facts.
+- **The listing stands for the looks only on this Mac's own APFS and HFS+ disks**: on a share each picture still costs its looks (8 in place of 28), as the listing there can be stale (Astra's 2).
+- **A mixed-case extension (`IMG.XmP`) is taken from the listing as the listing pairs it**, on a disk that tells case apart too, where a look by name finds only `.xmp` and `.XMP` (Astra's owner's choice): as folding and the Previews views take it.
+
+## Astra's review of the design (gpt-6.3-astra, high)
+
+| # | Finding | Checked in the code | Done | Real, contrived or wrong |
+|---|---|---|---|---|
+| 1 | A picture opened as its folder is read again keeps the listing of before: no viewer yet to hear the change, and the shared loader keys by path | Read: `sidecarsChanged` told installed viewers only | The loader forgets the picture on any such change; a job carries its listing, one asked again after a forget looks by name | Real, occasional |
+| 2 | A share's listing says "none" while another Mac wrote an XMP the watch didn't hear | Read: `checkForMissedChanges` exists for that | The listing stands for the looks only on this Mac's own APFS and HFS+ | Real |
+| 3 | The unified Trash pairs names across disks' Trash folders | Read: `ExplorerListing` reads several folders into one listing | A picture not of the folder shown, and a sidecar not in its picture's folder, aren't taken from the listing | Real, rare |
+| 4 | `IMG.ARW.JPG` with `IMG.ARW.xmp`: the listing leaves it unpaired, the looks found it | Read: `SidecarsTests` keeps it unpaired | Such a picture is looked for by name | Real, uncommon |
+| 5 | A listed link, or a file gone since the read, is read | Read: the looks took regular files only | A listed sidecar must be a regular file now (`lstat`) | Real, rare |
+| 6 | A share that doesn't say its case, or a disk that keeps two spellings of an accent, pairs another picture's sidecar | Read: `NameKeys` decomposes accents | Covered by 2: such disks are looked in by name | Real, rare |
+| 7 | A case answer kept a minute outlives the disk it was for | Read | Asked at each look | Contrived (a disk swapped within a minute), guard free |
+| 8 | Previews' facts read a `IMG.pp3` the Viewer wouldn't | Read: `PreviewFacts.readsContents` | `.pp3` looked for by both names | Real, rare |
+| — | Hidden XMP: the Viewer would ignore a turn the filmstrip and Convert Images keep | Read | The folder read notes a hidden sidecar left out; such a folder is looked in by name | Real, rare (the owner's choice, taken) |
+| — | `IMG.XmP` on a disk that tells case apart | Read | Left as the listing pairs it | Contrived (the owner's choice, taken) |
+| — | Saved edits don't check `SidecarForExtension` | Older than the change | Left; in the report | Real, rare |
+| — | iCloud download with an unchanged stamp; tied XMPs' order in Previews | Older than the change | Left; in the report | — |
 
 ## Checked
 
