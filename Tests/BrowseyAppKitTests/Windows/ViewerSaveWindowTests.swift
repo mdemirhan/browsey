@@ -468,6 +468,44 @@ extension ExplorerWindowlessTests {
             #expect(!viewer.isDirty && viewer.conflictShown == nil)
         }
 
+        // Another app (another Mac, on a share no watch tells of) writes the file after Save was pressed and before
+        // the save's write: the save doesn't write over that version. It says why, the edits stay, the file keeps the
+        // other version, and the bar offers the edits or the file on disk. A Save once that version was shown writes
+        // the edits over it.
+        @Test func aFileWrittenBetweenSaveAndItsWriteIsntWrittenOver() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let held = HeldWrites()
+            defer {
+                held.releaseAll()
+                Task { await harness.close() }
+            }
+            let (tab, _, viewer) = try await editing(harness, through: held)
+            let a = real(harness, "a.swift")
+            type("1", in: viewer)
+            viewer.save()
+            #expect(await waitUntil { held.started == 1 })
+            // Written while the save's write waits, with a date of its own.
+            let read = try #require(
+                try URL(fileURLWithPath: a).resourceValues(forKeys: [.contentModificationDateKey])
+                    .contentModificationDate)
+            try "theirs\n".write(toFile: a, atomically: false, encoding: .utf8)
+            try FileManager.default.setAttributes([.modificationDate: read.addingTimeInterval(60)], ofItemAtPath: a)
+            held.releaseNext()
+
+            #expect(await waitUntil { tab.frontAlert?.titleLabel.stringValue == "Couldn’t Save “a.swift”" })
+            #expect(tab.frontAlert?.messageLabel?.stringValue == ViewerSaveError.changedOnDisk.errorDescription)
+            #expect(await waitUntil { viewer.conflictShown == .changed })
+            #expect(!viewer.isSaving && viewer.isDirty && viewer.textView.string == "1let a = 1\n")
+            #expect(try onDisk(harness, "a.swift") == "theirs\n")
+            try #require(tab.frontAlert?.buttons.first).performClick(nil)
+            #expect(await waitUntil { tab.frontAlert == nil })
+
+            held.releaseAll()
+            #expect(await ended(Task { await viewer.saveAndWait() }) == true)
+            #expect(try onDisk(harness, "a.swift") == "1let a = 1\n")
+            #expect(viewer.conflictShown == nil && !viewer.isDirty)
+        }
+
         // Closing a tab whose viewer is saving waits for the save, then closes it without a question.
         @Test func closingATabWaitsForItsSave() async throws {
             let harness = try ExplorerHarness.windowless()

@@ -1,10 +1,13 @@
 import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
-// Random runs of renames, batch renames, new folders, Trash, copies, moves, Replaces and folders merged into others on
-// a real disk, then Undo all the way back and Redo all the way forward:
-// - With nothing changed in between, Undo gets back every item as it was (path, kind and file id), and Redo gets back
-//   the end. A folder a merge removed is made again by Undo: it has a new file id, which is taken for its old one.
+// Random runs of renames, batch renames, new folders, Trash, copies, moves, Replaces, folders merged into others and
+// changes of tags and permissions on a real disk, then Undo all the way back and Redo all the way forward:
+// - With nothing changed in between, Undo gets back every item as it was (path, kind, file id, permissions, Hidden
+//   and tags), and Redo gets back the end. A folder a merge removed is made again by Undo: it has a new file id,
+//   which is taken for its old one.
+// - Whatever happens, an item no operation and no change outside moved (nor its folder) or changed keeps its path,
+//   its permissions, its Hidden flag and its tags through Undo and Redo.
 // - With random changes made outside the app between them, no item is ever lost or replaced, every item left as it
 //   was says why, and nothing stays under a hidden name; and the same for Redo after more changes.
 // - With writes that fail (no permission) and Undos stopped part way, trying again gets back to the start and Redo to
@@ -68,7 +71,8 @@ struct FuzzFailures: Sendable {
 @MainActor
 final class UndoFuzzCase {
     enum Operation: String, CaseIterable {
-        case rename, newFolder, folderWithSelection, trash, batch, copy, move, replace, copyAndMove, merge
+        case rename, newFolder, folderWithSelection, trash, batch, copy, move, replace, copyAndMove, merge, tags
+        case permissions
     }
 
     struct Item {
@@ -97,6 +101,13 @@ final class UndoFuzzCase {
     /// The folders Undo made again for merges' items, by the file id each has now to the one of the folder it was made
     /// in place of (the first, when one was made again more than once).
     private let remade = FuzzLocked<[UInt64: UInt64]>([:])
+    /// The visits of the Tags and permissions popovers: a change goes on the last one, or opens another.
+    private var tagsVisit = TagsVisit()
+    private var permissionsVisit = PermissionsVisit()
+    /// Each item outside the Trash folders as it was at the start (`states`).
+    private var atStart: [UInt64: String] = [:]
+    /// The items an operation or a change outside moved, changed, made or removed, by id.
+    private var touched: Set<UInt64> = []
 
     init(seed: Int) throws {
         random = FuzzRandom(seed: UInt32(seed))
@@ -139,6 +150,7 @@ final class UndoFuzzCase {
             remade.value = known
             return run
         }
+        atStart = states()
     }
 
     /// The file id an item is known by: the folder's a folder made again was made in place of.
@@ -182,11 +194,47 @@ final class UndoFuzzCase {
         path == root ? "" : String(path.dropFirst(root.count + 1))
     }
 
-    /// Every item but the Trash folders, as "path kind id".
+    /// Every item but the Trash folders, as "path kind id permissions flags tags".
     func snapshot() -> [String] {
         items().map {
-            "\(relative($0.path)) \($0.isFolder ? "dir" : "file") \(original(UndoDisk.ino($0.path) ?? 0))"
+            "\(relative($0.path)) \($0.isFolder ? "dir" : "file") \(original(UndoDisk.ino($0.path) ?? 0)) "
+                + Self.metadata($0.path)
         }
+    }
+
+    /// What the item at `path` has besides its place: its permissions, its Locked and Hidden flags, and its tags.
+    static func metadata(_ path: String) -> String {
+        var info = Darwin.stat()
+        guard Darwin.lstat(path, &info) == 0 else { return "-" }
+        let flags = info.st_flags & UInt32(UF_IMMUTABLE | UF_HIDDEN)
+        let tags = ((try? FinderTags.read(path)) ?? []).map { "\($0.name):\($0.color?.rawValue ?? 0)" }
+        return "\(String(info.st_mode & 0o7777, radix: 8)) \(String(flags, radix: 16)) [\(tags.joined(separator: ","))]"
+    }
+
+    /// Each item outside the Trash folders by its id: its path and its `metadata`. An item whose folder moves has
+    /// another path, so it counts as moved too.
+    func states() -> [UInt64: String] {
+        var states: [UInt64: String] = [:]
+        for item in items() {
+            guard let ino = UndoDisk.ino(item.path) else { continue }
+            states[original(ino)] = "\(relative(item.path)) \(Self.metadata(item.path))"
+        }
+        return states
+    }
+
+    /// The items whose path or metadata changed since `before`, or that came or went, noted as touched.
+    private func noteTouched(since before: [UInt64: String]) {
+        let now = states()
+        for (id, state) in before where now[id] != state { touched.insert(id) }
+        for id in now.keys where before[id] == nil { touched.insert(id) }
+    }
+
+    /// The items no operation and no change outside was about that aren't as they were at the start: none should be.
+    func untouchedChanged() -> [String] {
+        let now = states()
+        return atStart.compactMap { id, state in
+            touched.contains(id) || now[id] == state ? nil : "id \(id): was \(state), now \(now[id] ?? "gone")"
+        }.sorted()
     }
 
     func items(_ folder: String? = nil) -> [Item] {
@@ -246,6 +294,8 @@ final class UndoFuzzCase {
 
     /// One random operation the person could make. Says which kind, when it went into the history.
     func operate() async throws -> Operation? {
+        let states = states()
+        defer { noteTouched(since: states) }
         let before = history.generation
         let kind = try await operateOnce()
         // One that can't be undone stays as it is: the ones before it can still be undone, but not all the way to the
@@ -271,6 +321,8 @@ final class UndoFuzzCase {
     /// (copied there, then the original deleted), or an item deleted from the Trash for good. Returns what it removed
     /// for good.
     func operateCantUndo() async throws -> Set<UInt64> {
+        let states = states()
+        defer { noteTouched(since: states) }
         let items = items()
         guard !items.isEmpty else { return [] }
         let item = random.pick(items)
@@ -529,12 +581,43 @@ final class UndoFuzzCase {
                             action: .write(.paste), log: undoLog, items: result.items.map(WriteOperationItem.init)))
                 }
             }
+        case .tags:
+            // A color of the row, a tag of the popover or a tag key's, or Remove All Tags, on one to three items: on
+            // the popover's last visit, or in a visit of its own.
+            guard !items.isEmpty else { return kind }
+            let picked = Array(random.shuffle(items).prefix(random.integer(1, 3))).map(\.path)
+            let work = FinderTag(name: "Work", color: .blue)
+            let change = random.pick([
+                TagsChange.color(.red, name: "Red"), .color(.green, name: "Green"), .tag(work), .add(work), .removeAll,
+            ])
+            if random.chance(0.5) { tagsVisit = TagsVisit() }
+            log.append("tags \(change) \(picked.map(relative).joined(separator: ", "))")
+            _ = try await coordinator.changeTags(change, paths: picked, visit: tagsVisit)
+        case .permissions:
+            // A group's or everyone's read or write, Hidden, or a mode typed (files only, so every folder can still
+            // be opened), on one to three items: on the popover's last visit, or in a visit of its own.
+            let change: PermissionsChange
+            var candidates = items
+            switch random.integer(0, 2) {
+            case 0: change = .bit(who: random.integer(1, 2), what: random.integer(0, 1), on: random.chance(0.5))
+            case 1: change = .hidden(random.chance(0.5))
+            default:
+                change = .mode(random.pick([0o600, 0o640, 0o644, 0o664]))
+                candidates = items.filter { !$0.isFolder }
+            }
+            guard !candidates.isEmpty else { return kind }
+            let picked = Array(random.shuffle(candidates).prefix(random.integer(1, 3))).map(\.path)
+            if random.chance(0.5) { permissionsVisit = PermissionsVisit() }
+            log.append("permissions \(change) \(picked.map(relative).joined(separator: ", "))")
+            _ = try await coordinator.changePermissions(change, paths: picked, visit: permissionsVisit)
         }
         return kind
     }
 
     /// One random change made outside the app: what it removed for good, if anything.
     func changeOutside() throws -> Set<UInt64> {
+        let states = states()
+        defer { noteTouched(since: states) }
         let items = items()
         var removed: Set<UInt64> = []
         guard !items.isEmpty else { return removed }
@@ -688,6 +771,15 @@ struct UndoFuzzTests {
         }
     }
 
+    /// `checkUntouched`: every item no operation and no change outside was about is where it was at the start, with
+    /// its permissions, flags and tags as they were.
+    private func checkUntouched(_ seed: Int, _ testCase: UndoFuzzCase, _ what: String) throws {
+        let changed = testCase.untouchedChanged()
+        if !changed.isEmpty {
+            throw fail(seed, testCase, "\(what) changed an item nothing was about:\n\(changed.joined(separator: "\n"))")
+        }
+    }
+
     private func checkBackTo(
         _ expected: [String], _ seed: Int, _ testCase: UndoFuzzCase, _ what: String
     ) throws {
@@ -718,8 +810,10 @@ struct UndoFuzzTests {
             }
             try checkSaidWhy(seed, testCase, undone)
             if fullyUndoable { try checkBackTo(start, seed, testCase, "Undo didn't get back to the start.") }
+            try checkUntouched(seed, testCase, "Undo")
             _ = try await testCase.undoAll(.redo)
             try checkBackTo(end, seed, testCase, "Redo didn't get back to the end.")
+            try checkUntouched(seed, testCase, "Redo")
             try checkNoHiddenLeftovers(seed, testCase)
         }
         // Every kind of operation went into the history and was undone, in a run long enough.
@@ -744,6 +838,7 @@ struct UndoFuzzTests {
                 throw fail(seed, testCase, "An item (id \(id)) was lost by Undo.")
             }
             try checkSaidWhy(seed, testCase, undone)
+            try checkUntouched(seed, testCase, "Undo")
             try checkNoHiddenLeftovers(seed, testCase)
             // And Redo of what was undone, after more changes outside.
             for _ in 0..<testCase.random.integer(0, 2) { removedOutside.formUnion(try testCase.changeOutside()) }
@@ -753,6 +848,7 @@ struct UndoFuzzTests {
                 throw fail(seed, testCase, "An item (id \(id)) was lost by Redo.")
             }
             try checkSaidWhy(seed, testCase, redone)
+            try checkUntouched(seed, testCase, "Redo")
             try checkNoHiddenLeftovers(seed, testCase)
         }
     }
@@ -771,8 +867,10 @@ struct UndoFuzzTests {
             testCase.setFailures(FuzzFailures(codes: [EACCES, EPERM], chance: 0.2, stopChance: 0.1))
             let undone = try await testCase.undoAll(.undo, tries: 500)
             if fullyUndoable { try checkBackTo(start, seed, testCase, "Undo didn't get back to the start.") }
+            try checkUntouched(seed, testCase, "Undo")
             let redone = try await testCase.undoAll(.redo, tries: 500)
             try checkBackTo(end, seed, testCase, "Redo didn't get back to the end.")
+            try checkUntouched(seed, testCase, "Redo")
             for result in undone + redone {
                 let items = result.result?.items ?? []
                 if items.contains(where: { $0.status == .failed }) { failed += 1 }
@@ -815,8 +913,10 @@ struct UndoFuzzTests {
             testCase.setFailures(nil)
             _ = try await testCase.undoAll(.undo)
             if fullyUndoable { try checkBackTo(start, seed, testCase, "Undo didn't get back to the start.") }
+            try checkUntouched(seed, testCase, "Undo")
             _ = try await testCase.undoAll(.redo)
             try checkBackTo(end, seed, testCase, "Redo didn't get back to the end.")
+            try checkUntouched(seed, testCase, "Redo")
             try checkNoHiddenLeftovers(seed, testCase)
         }
         if Self.cases >= 50 {
@@ -857,6 +957,7 @@ struct UndoFuzzTests {
                 )
             }
             try checkSaidWhy(seed, testCase, undone)
+            try checkUntouched(seed, testCase, "Undo")
             try checkNoHiddenLeftovers(seed, testCase)
             if testCase.history.top(.undo) != nil || testCase.history.cantUndoNext != nil {
                 throw fail(seed, testCase, "Undo left something it never got to.")
@@ -877,6 +978,7 @@ struct UndoFuzzTests {
                 )
             }
             try checkSaidWhy(seed, testCase, redone)
+            try checkUntouched(seed, testCase, "Redo")
             try checkNoHiddenLeftovers(seed, testCase)
             met += testCase.cantUndoMet
             undoneBefore += testCase.undoneBeforeCantUndo
@@ -906,6 +1008,7 @@ struct UndoFuzzTests {
             for id in before where !after.contains(id) {
                 throw fail(seed, testCase, "An item (id \(id)) was lost.")
             }
+            try checkUntouched(seed, testCase, "Undo and Redo")
             try checkSaidWhy(seed, testCase, undone + redone)
             try checkNoHiddenLeftovers(seed, testCase)
         }

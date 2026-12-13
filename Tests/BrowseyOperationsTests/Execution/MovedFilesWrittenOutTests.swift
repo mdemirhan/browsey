@@ -474,4 +474,76 @@ struct MovedFilesWrittenOutTests {
             )
         }
     }
+
+    /// A file on another disk moved in place of one of its name there, its copy one its owner may not read, the disk
+    /// written out as `flushCalls` answer: what was asked of the disk, the folder it was named by, and whether the
+    /// original was still there when it was asked.
+    private func moveUnreadableInPlaceOfOne(
+        _ root: String, volumeAnswering errnum: Int32
+    ) async throws -> (run: PasteRun, asked: [String], named: [String], originalThere: [Bool]) {
+        let (source, destination, trash) = (root + "/src", root + "/dst", root + "/trash")
+        try Disk.makeDirectories(trash)
+        try Disk.write(source + "/a.txt", "new")
+        try Disk.write(destination + "/a.txt", "old")
+        let (calls, asked) = FlushToDiskTests.calls(volumeAnswering: errnum)
+        let named = Locked<[String]>([])
+        let originalThere = Locked<[Bool]>([])
+        var noting = calls
+        noting.syncVolume = { path in
+            named.mutate { $0.append(path) }
+            originalThere.mutate { $0.append(Disk.exists(source + "/a.txt")) }
+            return calls.syncVolume(path)
+        }
+        let fileSystem = NativePaste.asOnAnotherDisk(source, NativePaste.withTrash(trash, flushCalls: noting))
+        // Once in place, the copy can't be opened by the mover, its owner: so is a copy of another user's file that
+        // only others may read, which keeps that mode.
+        let base = fileSystem.base
+        fileSystem.renameExclusiveImpl = { from, to in
+            try base.renameExclusive(from, to)
+            if to == destination + "/a.txt" { Disk.chmod(to, 0o000) }
+        }
+
+        let run = try await runPaste(
+            mode: .cut, sources: [source + "/a.txt"], into: destination, policy: NativePaste.replaceAll,
+            fileSystem: fileSystem)
+
+        if Disk.exists(destination + "/a.txt") { Disk.chmod(destination + "/a.txt", 0o644) }
+        return (run, asked.value, named.value, originalThere.value)
+    }
+
+    // A file moved from another disk in place of one there whose copy can't be opened (its owner may not read it):
+    // the copy can't be written out by itself, so it is written out with the whole of its disk, the disk named by the
+    // folder it went to, and only then does its original go.
+    @Test(.enabled(if: getuid() != 0, "files that can't be read are readable anyway as root"))
+    func aCopyThatCantBeOpenedIsWrittenOutWithItsWholeDiskBeforeItsOriginalGoes() async throws {
+        try await withTemporaryDirectory { root in
+            let moved = try await moveUnreadableInPlaceOfOne(root.path, volumeAnswering: 0)
+
+            #expect(moved.asked == ["disk"])
+            #expect(moved.named == [root.path + "/dst"])
+            #expect(moved.originalThere == [true])
+            #expect(moved.run.result?.status == .completed)
+            #expect(!Disk.exists(root.path + "/src/a.txt"))
+            #expect(Disk.read(root.path + "/dst/a.txt") == "new")
+            #expect(Disk.read(root.path + "/trash/1-a.txt") == "old")
+        }
+    }
+
+    // The same move on a disk that fails to write itself out: the original stays, and the move says so.
+    @Test(.enabled(if: getuid() != 0, "files that can't be read are readable anyway as root"))
+    func aCopyThatCantBeOpenedKeepsItsOriginalWhenItsDiskFailsToWriteItselfOut() async throws {
+        try await withTemporaryDirectory { root in
+            let moved = try await moveUnreadableInPlaceOfOne(root.path, volumeAnswering: EIO)
+
+            #expect(moved.asked == ["disk"])
+            #expect(moved.originalThere == [true])
+            #expect(Disk.read(root.path + "/src/a.txt") == "new")
+            #expect(moved.run.result?.status == .failed)
+            #expect(moved.run.result?.items.map(\.status) == [.failed])
+            #expect(
+                moved.run.result?.items.first?.error?.hasPrefix(
+                    "It was copied, but the copy couldn’t be written out to the disk, so the original was kept.")
+                    == true)
+        }
+    }
 }
