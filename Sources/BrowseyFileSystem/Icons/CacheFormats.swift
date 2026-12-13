@@ -87,92 +87,104 @@ public enum CacheFormats {
         public var used: Int
     }
 
-    /// A cache's own entries in `folder`: each file in its folders of entries (`isBucket`) whose name the cache gives
-    /// its entries (`isEntry`); nothing else in `folder` is one. Nil where they can't all be found: `folder` isn't a
-    /// folder (a link put in its place), a folder of entries is a link (the cache would write through it), or something
-    /// can't be looked at. None where `folder` isn't there.
-    public static func entries(in folder: DiskPath, isEntry: IsEntry) -> [Entry]? {
+    /// What a walk of a cache's entries found: its entries, and whether that is all of them.
+    public struct Inventory: Sendable {
+        public var entries: [Entry]
+        /// False where a folder of entries is a link (the cache would write through it), or one, or an entry, can't be
+        /// looked at: its entries may be more.
+        public var complete: Bool
+    }
+
+    /// A cache's own entries in `folder`: each file in its folders of entries (`isBucket`, or the same folder spelled in
+    /// capitals on a disk that ignores case) whose name and place say it is the cache's (`isEntry`); nothing else in
+    /// `folder` is one. Nil where `folder`, or the folder it is in, isn't a folder of its own (a link put in its place,
+    /// never followed), or `folder` can't be listed; none where it isn't there.
+    public static func entries(in folder: DiskPath, isEntry: IsEntry) -> Inventory? {
+        var parentInfo = stat()
+        if lstat(folder.parent.string, &parentInfo) == 0, parentInfo.st_mode & S_IFMT != S_IFDIR { return nil }
         var info = stat()
-        if lstat(folder.string, &info) != 0 { return errno == ENOENT ? [] : nil }
+        if lstat(folder.string, &info) != 0 { return errno == ENOENT ? Inventory(entries: [], complete: true) : nil }
         guard info.st_mode & S_IFMT == S_IFDIR else { return nil }
         guard let children = try? FileManager.default.contentsOfDirectory(atPath: folder.string) else {
-            return access(folder.string, F_OK) != 0 && errno == ENOENT ? [] : nil
+            return access(folder.string, F_OK) != 0 && errno == ENOENT ? Inventory(entries: [], complete: true) : nil
         }
         var found: [Entry] = []
-        for child in children where isBucket(child) {
-            let bucket = folder.appending(child)
+        var complete = true
+        for child in children {
+            guard let bucket = bucketName(child, in: folder) else { continue }
+            let path = folder.appending(child)
             var bucketInfo = stat()
-            guard lstat(bucket.string, &bucketInfo) == 0 else {
+            guard lstat(path.string, &bucketInfo) == 0 else {
                 // Gone since it was listed: emptied by another clear or build.
-                if errno == ENOENT { continue }
-                return nil
+                if errno != ENOENT { complete = false }
+                continue
             }
             switch bucketInfo.st_mode & S_IFMT {
             case S_IFDIR: break
-            case S_IFLNK: return nil
+            case S_IFLNK:
+                complete = false
+                continue
             default: continue
             }
-            guard let names = try? FileManager.default.contentsOfDirectory(atPath: bucket.string) else {
-                if access(bucket.string, F_OK) != 0, errno == ENOENT { continue }
-                return nil
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: path.string) else {
+                if !(access(path.string, F_OK) != 0 && errno == ENOENT) { complete = false }
+                continue
             }
-            for name in names where isEntry(child, name) {
-                let path = bucket.appending(name).string
+            for name in names where isEntry(bucket, name) {
+                let entryPath = path.appending(name).string
                 var entry = stat()
-                guard lstat(path, &entry) == 0 else {
-                    if errno == ENOENT { continue }
-                    return nil
+                guard lstat(entryPath, &entry) == 0 else {
+                    if errno != ENOENT { complete = false }
+                    continue
                 }
                 if entry.st_mode & S_IFMT == S_IFREG {
                     found.append(
-                        Entry(path: path, bytes: Int(entry.st_blocks) * 512, used: Int(entry.st_mtimespec.tv_sec)))
+                        Entry(path: entryPath, bytes: Int(entry.st_blocks) * 512, used: Int(entry.st_mtimespec.tv_sec)))
                 }
             }
         }
-        return found
+        return Inventory(entries: found, complete: complete)
     }
 
-    /// The space a cache's own entries in `folder` take on disk (`entries`); nil where it can't be told. Walks them: off
-    /// the main thread.
+    /// The bucket a folder named `child` in `folder` is (`isBucket`): its own name, or, for one spelled in capitals
+    /// (`AB`), the name the cache writes (`ab`) where that is the same folder, as on a disk that ignores case; nil for
+    /// any other name, or one spelled otherwise that is another folder.
+    private static func bucketName(_ child: String, in folder: DiskPath) -> String? {
+        if isBucket(child) { return child }
+        let lowered = child.lowercased()
+        guard isBucket(lowered) else { return nil }
+        var spelled = stat()
+        var written = stat()
+        guard lstat(folder.appending(child).string, &spelled) == 0,
+            lstat(folder.appending(lowered).string, &written) == 0,
+            spelled.st_dev == written.st_dev, spelled.st_ino == written.st_ino
+        else { return nil }
+        return lowered
+    }
+
+    /// The space a cache's own entries in `folder` take on disk (`entries`); nil where it can't all be told. Walks them:
+    /// off the main thread.
     public static func bytes(in folder: DiskPath, isEntry: IsEntry) -> Int? {
-        entries(in: folder, isEntry: isEntry)?.reduce(0) { $0 + $1.bytes }
+        guard let inventory = entries(in: folder, isEntry: isEntry), inventory.complete else { return nil }
+        return inventory.entries.reduce(0) { $0 + $1.bytes }
     }
 
-    /// Removes a cache's own entries from `folder` (`entries`), then each of its folders of entries left empty, never
-    /// anything else; a cache's writes make its folders again as they need them. Whether every entry went: false where
-    /// they can't all be found, or one couldn't be removed. Every one is tried.
+    /// Removes a cache's own entries from `folder` (`entries`), every one that can be found, then each of its folders
+    /// of entries left empty, never anything else; a cache's writes make its folders again as they need them. Whether
+    /// every entry went: false where they couldn't all be found, or one couldn't be removed.
     @discardableResult
     public static func empty(_ folder: DiskPath, isEntry: IsEntry) -> Bool {
-        guard let found = entries(in: folder, isEntry: isEntry) else {
-            // What can be found is still removed, folder by folder.
-            emptyReadableBuckets(folder, isEntry: isEntry)
-            return false
-        }
-        var removedAll = true
-        for entry in found where unlink(entry.path) != 0 && errno != ENOENT { removedAll = false }
-        for child in (try? FileManager.default.contentsOfDirectory(atPath: folder.string)) ?? [] where isBucket(child) {
-            rmdir(folder.appending(child).string)
+        guard let inventory = entries(in: folder, isEntry: isEntry) else { return false }
+        var removedAll = inventory.complete
+        for entry in inventory.entries where unlink(entry.path) != 0 && errno != ENOENT { removedAll = false }
+        for child in (try? FileManager.default.contentsOfDirectory(atPath: folder.string)) ?? [] {
+            guard bucketName(child, in: folder) != nil else { continue }
+            var info = stat()
+            if lstat(folder.appending(child).string, &info) == 0, info.st_mode & S_IFMT == S_IFDIR {
+                rmdir(folder.appending(child).string)
+            }
         }
         return removedAll
-    }
-
-    /// What `empty` removes where its entries can't all be found: the entries of each folder of entries that can be
-    /// read, and the folder where it is then empty.
-    private static func emptyReadableBuckets(_ folder: DiskPath, isEntry: IsEntry) {
-        var info = stat()
-        guard lstat(folder.string, &info) == 0, info.st_mode & S_IFMT == S_IFDIR else { return }
-        for child in (try? FileManager.default.contentsOfDirectory(atPath: folder.string)) ?? [] where isBucket(child) {
-            let bucket = folder.appending(child)
-            var bucketInfo = stat()
-            guard lstat(bucket.string, &bucketInfo) == 0, bucketInfo.st_mode & S_IFMT == S_IFDIR else { continue }
-            for name in (try? FileManager.default.contentsOfDirectory(atPath: bucket.string)) ?? []
-            where isEntry(child, name) {
-                let path = bucket.appending(name).string
-                var entry = stat()
-                if lstat(path, &entry) == 0, entry.st_mode & S_IFMT == S_IFREG { unlink(path) }
-            }
-            rmdir(bucket.string)
-        }
     }
 
     /// Removes a whole folder of a cache's other format: its entries (`empty`), then the folder itself where nothing

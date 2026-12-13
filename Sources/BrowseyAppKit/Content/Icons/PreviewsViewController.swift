@@ -121,10 +121,9 @@ enum PreviewThumbnails {
     }
 
     /// The space the previews and facts kept on disk take, those of other formats too (Settings → Previews), counting
-    /// only what Clear removes; nil where some of it can't be read. Waits for a clear under way. Walks them in the
-    /// background.
+    /// only what Clear removes; nil where some of it can't be read. Walks them in the background: asked after a clear
+    /// under way (`cachedState`).
     static func cachedBytes() async -> Int? {
-        _ = await clearing?.value
         let (pictures, facts, appsOwn) = (diskCache, factsDisk, cachesAreTheApps)
         let own: Set<DiskPath> = [pictures.directory, facts.directory]
         async let picturesBytes = pictures.bytesOnDisk()
@@ -153,6 +152,8 @@ enum PreviewThumbnails {
     /// clear under way is done.
     static func cachedState() async -> (bytes: Int?, clearFailed: Bool) {
         _ = await clearing?.value
+        // Asked for by a page gone meanwhile: nothing is walked for it.
+        guard !Task.isCancelled else { return (nil, lastClearFailed) }
         let bytes = await cachedBytes()
         return (bytes, lastClearFailed)
     }

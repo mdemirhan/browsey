@@ -223,9 +223,15 @@ public final class PreviewDiskCache: Sendable {
     public static func isEntry(bucket: String, name: String) -> Bool {
         if name.wholeMatch(of: temporaryName) != nil { return true }
         guard let match = name.wholeMatch(of: entryName), let size = Int(match.output.3), buckets.contains(size),
-            match.output.2 == String(UInt64(match.output.2, radix: 16) ?? 0, radix: 16)
+            match.output.3 == String(size), isCanonicalHex(match.output.2),
+            match.output.1.first != "m" || isCanonicalHex(match.output.1.dropFirst())
         else { return false }
         return folderName(of: name) == bucket
+    }
+
+    /// Whether `digits` is a number in hex as the cache writes one (`String(_:radix: 16)`): no zero before it.
+    private static func isCanonicalHex(_ digits: Substring) -> Bool {
+        UInt64(digits, radix: 16).map { String($0, radix: 16) == digits } ?? false
     }
 
     private nonisolated(unsafe) static let entryName =
@@ -359,9 +365,7 @@ public final class PreviewDiskCache: Sendable {
             descriptor = open(temporary, O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0o644)
         }
         guard descriptor >= 0 else {
-            // A folder a clear removed under it is no failure of the disk.
-            let error = errno
-            if isCurrent(generation) { failed(error) }
+            failed(errno, generation: generation)
             return false
         }
         // Not a byte of the picture is written once a clear came: the file opened is removed again.
@@ -383,7 +387,7 @@ public final class PreviewDiskCache: Sendable {
         close(descriptor)
         guard written == entry.count else {
             unlink(temporary)
-            failed(error)
+            failed(error, generation: generation)
             return false
         }
         // Put in place only while no clear came since the write began: checked and renamed under the lock a clear moves
@@ -404,16 +408,19 @@ public final class PreviewDiskCache: Sendable {
             return false
         case .failed(let renameError):
             unlink(temporary)
-            failed(renameError)
+            failed(renameError, generation: generation)
             return false
         }
     }
 
-    /// A write that failed for want of room or of permission rests the writes for a while; any other fails alone.
-    private func failed(_ error: Int32) {
+    /// A write that failed for want of room or of permission rests the writes for a while; any other fails alone, and so
+    /// does one a clear came during (`generation`), which may have made the room or removed the folder it wrote to.
+    private func failed(_ error: Int32, generation: Int) {
         guard [ENOSPC, EDQUOT, EACCES, EPERM, EROFS, ENOENT, ENOTDIR].contains(error) else { return }
         let until = ProcessInfo.processInfo.systemUptime + Self.restAfterFailure
-        state.withLock { $0.restUntil = until }
+        state.withLock { state in
+            if state.generation == generation { state.restUntil = until }
+        }
     }
 
     // MARK: Trimming
@@ -492,14 +499,13 @@ public final class PreviewDiskCache: Sendable {
         walked?(Thread.isMainThread)
         guard !Thread.isMainThread else { return Walk(bytes: 0, removed: 0) }
         // Only the cache's own entries, as a clear takes them (`CacheFormats.entries`): nothing else in its folders, and
-        // nothing through a link put in place of one. Where they can't all be found, nothing is trimmed this time.
-        guard let found = CacheFormats.entries(in: directory, isEntry: Self.isEntry) else {
-            return Walk(bytes: state.withLock { $0.knownTotal } ?? 0, removed: 0)
-        }
+        // nothing through a link put in place of one. Those it finds are trimmed, all of them found or not.
+        let generation = state.withLock { $0.generation }
+        let inventory = CacheFormats.entries(in: directory, isEntry: Self.isEntry)
         var entries: [CacheFormats.Entry] = []
         var total = 0
         let oldTemporary = Int(now() - 60 * 60)
-        for entry in found {
+        for entry in inventory?.entries ?? [] {
             if NodePath.basename(entry.path).hasPrefix(".tmp-") {
                 if entry.used < oldTemporary { unlink(entry.path) }
                 continue
@@ -509,7 +515,8 @@ public final class PreviewDiskCache: Sendable {
         }
         let limit = self.limit
         var removed = 0
-        if total > limit {
+        // A clear came during the walk: what it found is gone, and nothing is trimmed after it.
+        if total > limit, isCurrent(generation) {
             let target = Int(Double(limit) * Self.trimTarget)
             entries.sort { $0.used < $1.used }
             for entry in entries {
@@ -521,8 +528,11 @@ public final class PreviewDiskCache: Sendable {
             }
         }
         let kept = total
+        let known = inventory?.complete == true
         state.withLock {
-            $0.knownTotal = kept
+            // What it holds is known only from a walk that found every entry, and no clear since it began; the next
+            // walk waits for the next writes all the same.
+            if $0.generation == generation { $0.knownTotal = known ? kept : nil }
             $0.writtenSinceCheck = 0
         }
         return Walk(bytes: kept, removed: removed)

@@ -127,7 +127,7 @@ struct CacheFormatsTests {
         try folder(parent, "cache/00")
         try FileManager.default.createSymbolicLink(
             atPath: parent.appending("cache/01").path, withDestinationPath: parent.appending("linked/00").path)
-        #expect(CacheFormats.entries(in: cache, isEntry: isEntry) == nil)
+        #expect(CacheFormats.entries(in: cache, isEntry: isEntry)?.complete == false)
         #expect(!CacheFormats.empty(cache, isEntry: isEntry))
         #expect(FileManager.default.fileExists(atPath: parent.appending("linked/00/\(entry)").path))
         // One not there is empty.
@@ -173,6 +173,45 @@ struct CacheFormatsTests {
         #expect(CacheFormats.removeOlder("Previews", format: 2, in: DiskPath(parent.path), isEntry: isEntry).isEmpty)
     }
 
+    // On a disk that ignores case, a folder of entries spelled in capitals is the one the cache writes to, and its
+    // entries are the cache's; a folder of entries that can't be read leaves the others found, and the inventory says
+    // it isn't all; a cache whose own folder is in a folder put in place by a link isn't walked at all.
+    @Test func whatTheInventoryFindsAndSaysOfItself() throws {
+        let parent = try TemporaryDirectory()
+        defer {
+            chmod(parent.appending("cache/01").path, 0o755)
+            parent.remove()
+        }
+        let cache = DiskPath(parent.appending("cache").path)
+        try folder(parent, "cache/AB")
+        let capitals = Self.entry(in: "ab")
+        try Data("x".utf8).write(to: parent.appending("cache/AB/\(capitals)"))
+        let ignoresCase = FileManager.default.fileExists(atPath: parent.appending("cache/ab").path)
+        let found = try #require(CacheFormats.entries(in: cache, isEntry: isEntry))
+        #expect(found.complete)
+        #expect(found.entries.map { NodePath.basename($0.path) } == (ignoresCase ? [capitals] : []))
+
+        try folder(parent, "cache/00")
+        try folder(parent, "cache/01")
+        try Data("x".utf8).write(to: parent.appending("cache/00/\(entry)"))
+        #expect(chmod(parent.appending("cache/01").path, 0) == 0)
+        let partly = try #require(CacheFormats.entries(in: cache, isEntry: isEntry))
+        #expect(!partly.complete)
+        #expect(partly.entries.contains { NodePath.basename($0.path) == entry })
+        #expect(CacheFormats.bytes(in: cache, isEntry: isEntry) == nil)
+        #expect(!CacheFormats.empty(cache, isEntry: isEntry))
+        #expect(!FileManager.default.fileExists(atPath: parent.appending("cache/00/\(entry)").path))
+
+        try folder(parent, "real/Previews-2/00")
+        try Data("x".utf8).write(to: parent.appending("real/Previews-2/00/\(entry)"))
+        try FileManager.default.createSymbolicLink(
+            atPath: parent.appending("linked").path, withDestinationPath: parent.appending("real").path)
+        let throughLink = DiskPath(parent.appending("linked/Previews-2").path)
+        #expect(CacheFormats.entries(in: throughLink, isEntry: isEntry) == nil)
+        #expect(!CacheFormats.empty(throughLink, isEntry: isEntry))
+        #expect(FileManager.default.fileExists(atPath: parent.appending("real/Previews-2/00/\(entry)").path))
+    }
+
     // Each store's entries are named and placed one way, and nothing else is one of them: a name of another form, a
     // size the cache doesn't keep, an id spelled with a zero before it, or an entry in another folder than its own.
     @Test func eachStoreKnowsItsOwnEntries() {
@@ -187,7 +226,7 @@ struct CacheFormatsTests {
             + "-1024"
         for name in [
             "photo.jpg", ".DS_Store", "mac-2026-12", wrongSize, zeroed, "\(entry).jpg", "c6b27df8fdfa6703.facts",
-            ".tmp-photo",
+            ".tmp-photo", "m1-1-0256", "m01-1-256",
         ] {
             #expect(!PreviewDiskCache.isEntry(bucket: PreviewDiskCache.folderName(of: name), name: name), "\(name)")
         }

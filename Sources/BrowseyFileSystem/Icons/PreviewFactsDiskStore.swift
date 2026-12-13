@@ -446,8 +446,8 @@ public final class PreviewFactsDiskStore: Sendable {
     /// `trimTarget` of both: on the store's queue. A file's size is the space it takes on disk, whole blocks.
     func trimNow() {
         // Only the store's own files, in its folders of entries, as a clear takes them: nothing else under its folder,
-        // whatever it is named. Where they can't all be found, nothing is trimmed this time.
-        guard let found = CacheFormats.entries(in: directory, isEntry: Self.isEntry) else { return }
+        // whatever it is named. Those it finds are trimmed, all of them found or not.
+        guard let found = CacheFormats.entries(in: directory, isEntry: Self.isEntry)?.entries else { return }
         let stale = Int(now()) - 60 * 60
         var files: [CacheFormats.Entry] = []
         var total = 0
