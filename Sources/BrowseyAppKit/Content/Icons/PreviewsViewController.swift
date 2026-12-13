@@ -104,16 +104,20 @@ enum PreviewThumbnails {
 
     /// The folders of the previews and facts kept on disk other than the ones written now (those of other formats, in
     /// the app's own caches only), each with the names of its entries, and whether that is all of them (one may be a
-    /// link, never followed); nil where the caches' folder can't be listed. Lists it: off the main thread.
+    /// link, never followed, or one couldn't be listed). Lists it: off the main thread.
     private nonisolated static func otherFormatsFolders(
         own: Set<DiskPath>, appsOwn: Bool
-    ) -> (found: [(folder: DiskPath, isEntry: CacheFormats.IsEntry)], complete: Bool)? {
+    ) -> (found: [(folder: DiskPath, isEntry: CacheFormats.IsEntry)], complete: Bool) {
         guard appsOwn else { return ([], true) }
         let parent = AppStatePaths.caches()
         var found: [(folder: DiskPath, isEntry: CacheFormats.IsEntry)] = []
         var complete = true
+        // Each cache's, the other's still found where one can't be listed.
         for cache in caches {
-            guard let folders = CacheFormats.folders(cache.name, in: parent) else { return nil }
+            guard let folders = CacheFormats.folders(cache.name, in: parent) else {
+                complete = false
+                continue
+            }
             found += folders.found.filter { !own.contains($0) }.map { ($0, cache.isEntry) }
             complete = complete && folders.complete
         }
@@ -129,7 +133,8 @@ enum PreviewThumbnails {
         async let picturesBytes = pictures.bytesOnDisk()
         async let factsBytes = facts.bytesOnDisk()
         let elsewhere = await Task.detached(priority: .utility) { () -> Int? in
-            guard let others = otherFormatsFolders(own: own, appsOwn: appsOwn), others.complete else { return nil }
+            let others = otherFormatsFolders(own: own, appsOwn: appsOwn)
+            guard others.complete else { return nil }
             var total = 0
             for other in others.found {
                 guard let bytes = CacheFormats.bytes(in: other.folder, isEntry: other.isEntry) else { return nil }
@@ -180,7 +185,7 @@ enum PreviewThumbnails {
             async let picturesCleared = pictures.clear()
             async let factsCleared = facts.clear()
             let othersCleared = await Task.detached(priority: .userInitiated) { () -> Bool in
-                guard let others = otherFormatsFolders(own: own, appsOwn: appsOwn) else { return false }
+                let others = otherFormatsFolders(own: own, appsOwn: appsOwn)
                 var removedAll = others.complete
                 for other in others.found where !CacheFormats.remove(other.folder, isEntry: other.isEntry) {
                     removedAll = false

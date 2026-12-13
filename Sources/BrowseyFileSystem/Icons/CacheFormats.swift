@@ -27,9 +27,10 @@ public enum CacheFormats {
     }
 
     /// The folders in `parent` of the cache `name`, of any format: the one named `name` alone and each `<name>-<n>`, each
-    /// a folder of its own, and whether that is all of them: false where one is a link (never followed, as nothing of
-    /// another's is the cache's to measure or remove). None where `parent` isn't there; nil where it can't be listed or a
-    /// name in it looked at.
+    /// a folder of its own (spelled with other capitals on a disk that ignores case: by the name the cache gives it),
+    /// and whether that is all of them: false where one is a link (never followed, as nothing of another's is the
+    /// cache's to measure or remove) or can't be looked at. None where `parent` isn't there; nil where `parent` isn't a
+    /// folder of its own or can't be listed.
     public static func folders(_ name: String, in parent: DiskPath) -> (found: [DiskPath], complete: Bool)? {
         var info = stat()
         if lstat(parent.string, &info) != 0 { return errno == ENOENT ? ([], true) : nil }
@@ -189,57 +190,70 @@ public enum CacheFormats {
                 continue
             default: continue
             }
-            // Listed again once where a write's temporary file went while it was walked: it was renamed into the
-            // entry it became, which the first listing hadn't. Still so the second time: not all.
-            var seen = Set<String>()
+            // Walked again, from the start, where the folder changed while it was walked (an entry written or
+            // renamed into place meanwhile, as by another build): changed again, what the second walk found is kept,
+            // and the inventory isn't all.
             for pass in 0..<2 {
+                let before = FolderStamp.read(path.string)
                 guard let names = try? FileManager.default.contentsOfDirectory(atPath: path.string) else {
                     if !(access(path.string, F_OK) != 0 && errno == ENOENT) { complete = false }
                     break
                 }
-                let listed = Set(names)
-                var temporaryWent = false
-                for name in names where seen.insert(name).inserted {
-                    let entryPath = path.appending(name).string
-                    if !isEntry(bucket, name) {
-                        // Spelled with other capitals, on a disk that ignores case: the cache's own file all the same,
-                        // where the writer's spelling isn't a name of its own in the folder (a second link to it).
-                        let spelled = writerSpelling(name)
-                        guard spelled != name, !listed.contains(spelled), isEntry(bucket, spelled) else { continue }
-                        switch sameFile(entryPath, path.appending(spelled).string) {
-                        case true?: break
-                        case false?: continue
-                        case nil:
-                            complete = false
-                            continue
-                        }
-                    }
-                    var entry = stat()
-                    guard lstat(entryPath, &entry) == 0 else {
-                        if errno != ENOENT {
-                            complete = false
-                        } else if name.hasPrefix(".") {
-                            temporaryWent = true
-                        }
-                        continue
-                    }
-                    switch entry.st_mode & S_IFMT {
-                    case S_IFREG:
-                        found.append(
-                            Entry(
-                                path: entryPath, bytes: Int(entry.st_blocks) * 512,
-                                used: Int(entry.st_mtimespec.tv_sec)))
-                    case S_IFLNK:
-                        // An entry replaced by a link, which the cache would read through: never followed, and not all.
-                        complete = false
-                    default: break
-                    }
+                let walked = bucketEntries(names, in: path, bucket: bucket, isEntry: isEntry)
+                if before != nil, FolderStamp.read(path.string) == before {
+                    found += walked.entries
+                    complete = complete && walked.complete
+                    break
                 }
-                guard temporaryWent else { break }
-                if pass == 1 { complete = false }
+                if pass == 1 {
+                    found += walked.entries
+                    complete = false
+                }
             }
         }
         return Inventory(entries: found, complete: complete)
+    }
+
+    /// The cache's own entries among `names`, the files of its folder of entries `path` (`bucket`), and whether that is
+    /// all of them.
+    private static func bucketEntries(
+        _ names: [String], in path: DiskPath, bucket: String, isEntry: IsEntry
+    ) -> (entries: [Entry], complete: Bool) {
+        let listed = Set(names)
+        var found: [Entry] = []
+        var complete = true
+        for name in names {
+            let entryPath = path.appending(name).string
+            if !isEntry(bucket, name) {
+                // Spelled with other capitals, on a disk that ignores case: the cache's own file all the same, where
+                // the writer's spelling isn't a name of its own in the folder (a second link to it).
+                let spelled = writerSpelling(name)
+                guard spelled != name, !listed.contains(spelled), isEntry(bucket, spelled) else { continue }
+                switch sameFile(entryPath, path.appending(spelled).string) {
+                case true?: break
+                case false?: continue
+                case nil:
+                    complete = false
+                    continue
+                }
+            }
+            var entry = stat()
+            guard lstat(entryPath, &entry) == 0 else {
+                // Gone since it was listed: the folder's times say whether something came in its place.
+                if errno != ENOENT { complete = false }
+                continue
+            }
+            switch entry.st_mode & S_IFMT {
+            case S_IFREG:
+                found.append(
+                    Entry(path: entryPath, bytes: Int(entry.st_blocks) * 512, used: Int(entry.st_mtimespec.tv_sec)))
+            case S_IFLNK:
+                // An entry replaced by a link, which the cache would read through: never followed, and not all.
+                complete = false
+            default: break
+            }
+        }
+        return (found, complete)
     }
 
     /// The bucket a folder named `child` in `folder` is (`isBucket`): its own name, or, for one spelled in capitals
@@ -277,6 +291,11 @@ public enum CacheFormats {
         guard let inventory = entries(in: folder, isEntry: isEntry) else { return false }
         var removedAll = inventory.complete
         for entry in inventory.entries where unlink(entry.path) != 0 && errno != ENOENT { removedAll = false }
+        // What came meanwhile (another build writing an older format's folder) is taken in a second look, once.
+        if let again = entries(in: folder, isEntry: isEntry), !again.entries.isEmpty {
+            for entry in again.entries where unlink(entry.path) != 0 && errno != ENOENT { removedAll = false }
+            removedAll = removedAll && again.complete
+        }
         for child in (try? FileManager.default.contentsOfDirectory(atPath: folder.string)) ?? [] {
             guard case .named = bucketName(child, in: folder) else { continue }
             var info = stat()
