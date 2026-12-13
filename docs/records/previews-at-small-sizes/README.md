@@ -209,6 +209,47 @@ Where a filter key's time goes, sampled as before ([profile-filter-keys.sh](prof
   every size, against 9–10% in Icons.
 - **Rows at 96** already costs about what Icons at 32 does (73 ms a key, 12% late frames in scrolling).
 
+## Captions and marked names, tried and mostly dropped, 2026-12-13
+
+The owner chose to make the redraw at 64 pt cheaper rather than change the smallest sizes, starting with the captions:
+"let's do 1 and 2." Three parts were built, reviewed and measured together:
+
+1. A caption of the preview views kept its finished picture in `LabelPictures`, as the other views' names do, marked
+   ones included.
+2. A marked name's own measures (its line, width, and each place in it once asked for) were kept per name, font and
+   color, a thousand at most, so a key didn't lay the whole name out again.
+3. A marked name drawn whole (List, Compact List, captions) is drawn from the line it was shaped as, with Core Text,
+   as the same name unmarked is, rather than handed to AppKit to lay out again.
+
+Measured on a quiet Mac, before on `main` at 322de7ea and after with all three, `scripts/stalls.sh`, median of 3:
+
+| View | a filter key | filter cleared | going back in | Forward | scroll, frames late |
+|---|---:|---:|---:|---:|---:|
+| Rows 64, 2500-files | 129 → 119 ms | 142 → 134 | 106 → 100 | 96 → 88 | 48% → 48% |
+| Grid 64, 2500-files | 106 → 96 | 114 → 107 | 71 → 65 | 68 → 64 | 37% → 37% |
+| Rows 128 | 50 → 46 | 75 → 70 | 29 → 31 | 34 → 30 | 4% → 3% |
+| Grid 128 | 48 → 40 | 75 → 71 | 34 → 29 | 30 → 26 | 3% → 3% |
+| Compact List | 111 → 104 | 109 → 111 | 79 → 77 | 64 → 69 | 19% → 19% |
+| List | 61 → 61 | 82 → 85 | 49 → 48 | 47 → 48 | 5% → 5% |
+
+A filter key typed and erased again and again ([profile-filter-keys.sh](profile-filter-keys.sh)), the best case for
+(1), went from 137 to 102 ms in Rows 64 and from 115 to 87 in Grid 64. The profile puts about 6 ms of a new letter's
+10 on (2) and about 3 on (3); (1) helps only a caption that comes back as it was (going back in, Forward, Backspace,
+the filter cleared).
+
+What they cost: (1) about 80 to 95 MB more for the app in 2500-files at Rows 64, kept after leaving the folder, as its
+pictures filled the labels' share of memory (a 512th of the Mac's, 24 to 64 MB) that the preview views hardly used
+before, the rest likely Core Animation's copies of the captions on screen; and every input a caption draws had to be
+in its key, or a stale picture would show. (2) a second cache of a thousand lines at most (3 MB), with rules that fail
+quietly if broken (spellings apart byte for byte, the color in the key, only a font and a color kept), and a second
+way to lay a cut line out.
+
+The owner kept (3) alone: "keep part 3 only, drop the rest". Its gain is a few milliseconds a key, too small for
+`stalls.sh` to show; it costs no memory, and a marked name no longer moves as a filter marks it. In the List and the
+Compact List every marked name sat half a point lower than unmarked, and in every view a name with a glyph taller than
+the font (emoji, Thai, Devanagari, stacked accents) about a pixel lower; a descender lost the last row of pixels where
+AppKit's clip crossed it. The marks' boxes are where they were.
+
 ## Seen on the way
 
 - **Rows at 128 and 160 pt in the RAW folder has a second wave of previews.**
