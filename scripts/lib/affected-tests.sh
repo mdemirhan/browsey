@@ -5,7 +5,7 @@
 # - a source file changed: in its own module's test bundle and those of the modules above it, the test files of the same
 #   area (the folder under the module's, as Sources/BrowseyAppKit/Sidebar and Tests/BrowseyAppKitTests/Sidebar), those
 #   named after the file (Paths.swift: PathsTests.swift, PathsGoldenTests.swift), and those that name a type the file
-#   declares;
+#   declares or extends;
 # - a golden changed: the test files that name it;
 # - any other file in a test bundle's folder or a module's (a resource): that bundle whole, or the bundles the module
 #   reaches;
@@ -58,6 +58,21 @@ declared_types() {
     [ -n "$found" ] && echo "$found"
 }
 
+# extended_types <file>: the types a Swift file extends (`extension Gadget`), one a line, a comment's left out.
+extended_types() {
+    awk '
+        /^[[:space:]]*\/\// { next }
+        {
+            line = $0
+            while (match(line, "(^|[^A-Za-z0-9_.])extension[[:space:]]+[A-Z][A-Za-z0-9_]*")) {
+                found = substr(line, RSTART, RLENGTH)
+                line = substr(line, RSTART + RLENGTH)
+                n = split(found, words, /[[:space:]]+/)
+                print words[n]
+            }
+        }' "$1" 2>/dev/null | sort -u
+}
+
 # naming_files <bundle> <types file>: the test files of that bundle that name one of the types, each type left out that
 # more than a quarter of the bundle's test files name.
 naming_files() {
@@ -108,7 +123,9 @@ affected_suites() {
             # A file removed is looked at as it was.
             { cat "$file" 2>/dev/null || git show "HEAD:$file" 2>/dev/null || git show "HEAD~1:$file" 2>/dev/null; } \
                 >"$work/source.swift"
-            declared_types "$work/source.swift" all >"$work/types"
+            # What it declares, and what it extends: a file of extensions (MainWindowController+Tabs.swift) changes the
+            # type it extends, whose tests name it, a type most test files name choosing nothing still (naming_files).
+            { declared_types "$work/source.swift" all; extended_types "$work/source.swift"; } | sort -u >"$work/types"
             for bundle in $(reaching_bundles "$module"); do
                 dir="Tests/$bundle"
                 [ -n "$area" ] && [ -d "$dir/$area" ] && find "$dir/$area" -name '*.swift' | sed "s|^|$bundle |" >>"$work/chosen"
