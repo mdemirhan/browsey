@@ -360,6 +360,13 @@ How names are ordered and matched, what search and the filters find, batch renam
     If the containing folder is already on screen, Go To stays there without pushing a duplicate history step and still scrolls to the file;
     if the file is hidden while Hidden Files is off (or a sidecar folded with its picture), the folder opens and a toast says so.
     In Go To's path mode, completions suggest folders first and then files and packages (without a trailing `/`), while Move To, Extract To and the path bar remain folders-only.
+  - **⌘↩ in Go To, or ⌘ held with a click on a row or on Open, opens a new tab instead**, right after the tab and in front, and the box closes first, as a dialog up holds the tabs (at the tab limit the notice says why none opened).
+    A folder opens in it with the list given the keyboard; a file or package opens its folder there selected as Return selects it, a hidden or folded one with Return's toast instead.
+    The visit counts as a Go To, at once, as Return's does; a tab opened any other way (⌘-double-click, the menus) counts its folder once it has stayed or been used.
+    The path is resolved as Return resolves it, and a folder that isn't there, isn't a folder or can't be opened stays in the box with Go To's own error, an opened folder that is gone leaving the list, with no tab opened: a new tab that can't read its folder opens the one above it.
+    While ⌘ alone is held, Open reads Open in New Tab, the name the app gives the action elsewhere, growing to fit with Cancel moving left beside it, and back when ⌘ is let go of (the owner found Open sized for a longer title from the start too big); ⌘ still down from ⌘K as the box opens leaves it Open, and so does the window ceasing to be the key one.
+    The hint above the list ends with "⌘↩ New Tab", after "⇥ Complete" or "⌘⌫ Remove from List" where those show.
+    Move To and Extract To open no tab: they have no such hint, their button keeps its title, and ⌘↩ does nothing there.
     Paths wrapped in matching single or double quotes (`'…'` or `"…"`, including shell-escaped quotes inside) are unwrapped for Go To, Move To, Extract To and the path bar while preserving spaces inside the quotes;
     unquoted shell backslash escapes fall back to unescaping when the literal path does not exist on disk.
   - Move To and Extract To choose where items go, so they open on the folder shown with nothing in the list selected;

@@ -15,10 +15,13 @@ protocol DialogPanel: NSView {
     var keepsPaneFocus: Bool { get }
     /// Tab and ⇧Tab that the dialog left to the scrim: the keyboard goes round the panel's controls.
     func cycleFocus(backward: Bool)
+    /// The modifier keys held changed while the dialog is in front.
+    func modifiersChanged(_ flags: NSEvent.ModifierFlags)
 }
 
 extension DialogPanel {
     var keepsPaneFocus: Bool { false }
+    func modifiersChanged(_ flags: NSEvent.ModifierFlags) {}
 }
 
 /// A dialog drawn in the window, an alert or a box: a scrim over the whole window, the panel centred on it or dropped
@@ -362,6 +365,8 @@ final class DialogScrim: NSView {
     /// on to the menu, whose commands wait while a dialog is up (only a field's editing commands still act).
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         guard event.type == .keyDown, let window, DialogScrim.front(in: window) === self else { return false }
+        // As in `intercept`: the keys are the input method's while it composes.
+        if isComposing(in: window) { return false }
         return panel.handleKey(event)
     }
 
@@ -379,6 +384,11 @@ final class DialogScrim: NSView {
     /// a field is the key its own.
     private func intercept(_ event: NSEvent) -> Bool {
         if interceptTitlebarPress(event) { return true }
+        if event.type == .flagsChanged {
+            // Told, and left to go on: a modifier key is the window's as much as the dialog's.
+            if let window, DialogScrim.front(in: window) === self { panel.modifiersChanged(event.modifierFlags) }
+            return false
+        }
         guard event.type == .keyDown, let window, DialogScrim.front(in: window) === self else { return false }
         if isComposing(in: window) { return false }
         if event.isARepeat, KeyCode.isReturn(event) { return true }

@@ -870,6 +870,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var startingPane = TabSnapshot.FocusedPane.content
     /// The tab was opened on a folder: its first folder can count as a visit for the Go To box.
     var opensAsArrival = false
+    /// That folder was picked in the Go To box (⌘↩): the visit counts as Go To's, at once, as Return's does.
+    var arrivesViaGoTo = false
 
     /// Reads the tab's folders the first time it is shown, or again when they were sent elsewhere in the background.
     func ensureLoaded() {

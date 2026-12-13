@@ -37,6 +37,17 @@ enum DialogKeys {
         frameView.hitTest(location)?.mouseDown(with: event)
     }
 
+    /// The modifier keys held in `window` become `modifiers` (`flagsChanged`).
+    static func hold(_ modifiers: NSEvent.ModifierFlags, in window: NSWindow?) {
+        guard let window,
+            let event = NSEvent.keyEvent(
+                with: .flagsChanged, location: .zero, modifierFlags: modifiers, timestamp: 0,
+                windowNumber: window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                isARepeat: false, keyCode: 55)
+        else { return }
+        window.sendEvent(event)
+    }
+
     static func type(_ text: String, into box: GoToFolderBox) {
         box.field.stringValue = text
         box.textChanged(text)
@@ -306,12 +317,12 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.favorites = [FavoritePreference(path: gamma, icon: .folder)] }
             let box = try openBox(tab)
             #expect(names(box) == ["Alpha", "Gamma"])
-            #expect(box.hintLabel.stringValue == "⌘⌫ Remove from List")
+            #expect(box.hintLabel.stringValue == "⌘⌫ Remove from List   ⌘↩ New Tab")
             DialogKeys.press(51, "\u{7f}", modifiers: .command, in: tab.window)
             #expect(harness.store.folders().isEmpty)
             #expect(names(box) == ["Gamma"])
             #expect(box.rowViews.first?.glyph.isFavorite == true)
-            #expect(box.hintLabel.isHidden)
+            #expect(box.hintLabel.stringValue == "⌘↩ New Tab")
             DialogKeys.press(51, "\u{7f}", modifiers: .command, in: tab.window)
             #expect(names(box) == ["Gamma"])
             await close(harness)
@@ -368,7 +379,7 @@ extension ExplorerWindowlessTests {
             #expect(box.emptyLabel.stringValue == "No items match this path")
             timers.advance(0.35)
             #expect(await waitUntil { names(box) == ["Alpha"] })
-            #expect(box.hintLabel.stringValue == "⇥ Complete")
+            #expect(box.hintLabel.stringValue == "⇥ Complete   ⌘↩ New Tab")
             // All of the hint fits inside the cell's insets, and the row's label stops short of it.
             box.layoutSubtreeIfNeeded()
             let hintRoom = box.hintLabel.frame.width - 2 * GoToRowView.cellInset
@@ -1026,6 +1037,207 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !box2.state.submitting && box2.state.error != nil })
             #expect(!samePath(tab.folderPath, lexicalMissing))
             box2.onClose()
+            await close(harness)
+        }
+
+        // MARK: A new tab
+
+        // ⌘↩ opens the folder chosen in a new tab after this one, in front, and closes the box; this tab stays where
+        // it was.
+        @Test func commandReturnOpensTheFolderInANewTabAndLeavesThisOneAlone() async throws {
+            let (harness, tab, _) = try await open()
+            let group = try #require(tab.group)
+            harness.store.recordFolderVisit(path(harness, "Alpha"), kind: .stay)
+            let (before, history) = (tab.folderPath, tab.navigationHistory.paths)
+            let box = try openBox(tab)
+            #expect(box.hintLabel.stringValue == "⌘⌫ Remove from List   ⌘↩ New Tab")
+            DialogKeys.press(36, "\r", modifiers: .command, in: tab.window)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let new = try #require(group.tabs.last)
+            #expect(new !== tab && group.selected === new)
+            #expect(await waitUntil { samePath(new.folderPath, path(harness, "Alpha")) })
+            #expect(tab.goToBox == nil)
+            #expect(tab.folderPath == before && tab.navigationHistory.paths == history)
+            // The visit counts as a Go To, at once, as Return's does.
+            #expect(await waitUntil { harness.store.folders().first?.visits.first?.kind == .goTo })
+            #expect(samePath(harness.store.folders().first?.path ?? "", path(harness, "Alpha")))
+            await close(harness)
+        }
+
+        // A click on a row with ⌘ held opens it in a new tab; ⌘ with another key held goes there in this tab.
+        @Test func aCommandClickOnARowOpensItInANewTab() async throws {
+            let (harness, tab, _) = try await open()
+            let group = try #require(tab.group)
+            for name in ["Alpha", "Beta", "Gamma"] { harness.store.recordFolderVisit(path(harness, name), kind: .stay) }
+            let before = tab.folderPath
+            let box = try openBox(tab)
+            DialogKeys.type("a", into: box)
+            #expect(names(box) == ["Alpha", "Gamma", "Beta"])
+            box.rowClicked(1, modifiers: .command)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            #expect(await waitUntil { samePath(group.tabs.last?.folderPath ?? "", path(harness, "Gamma")) })
+            #expect(tab.goToBox == nil && tab.folderPath == before)
+            let again = try openBox(tab)
+            again.rowClicked(0, modifiers: [.command, .shift])
+            #expect(await waitUntil { tab.goToBox == nil })
+            #expect(group.tabs.count == 2)
+            #expect(NodePath.basename(tab.folderPath) == "Gamma")
+            await close(harness)
+        }
+
+        // A file's path opens its folder in the new tab, the file selected there and the list with the keyboard.
+        @Test func commandReturnOnAFileOpensItsFolderInANewTabWithTheFileSelected() async throws {
+            let (harness, tab, _) = try await open()
+            let group = try #require(tab.group)
+            let alpha = path(harness, "Alpha")
+            let file = alpha + "/report.txt"
+            FileManager.default.createFile(atPath: file, contents: Data("x".utf8))
+            let box = try openBox(tab)
+            DialogKeys.type(file, into: box)
+            DialogKeys.press(36, "\r", modifiers: .command, in: tab.window)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let new = try #require(group.tabs.last)
+            #expect(await waitUntil { new.content.selection.paths == [file] })
+            #expect(samePath(new.folderPath, alpha))
+            #expect(new.focusedPane == .content)
+            #expect(tab.goToBox == nil)
+            #expect(harness.store.folders().first?.path == alpha)
+            #expect(harness.store.folders().first?.visits.first?.kind == .goTo)
+            await close(harness)
+        }
+
+        // A path to nothing stays in the box with Go To's own error, and no tab opens.
+        @Test func commandReturnOnAMissingPathShowsTheErrorAndOpensNoTab() async throws {
+            let (harness, tab, _) = try await open()
+            let group = try #require(tab.group)
+            let box = try openBox(tab)
+            DialogKeys.type(path(harness, "Nowhere"), into: box)
+            DialogKeys.press(36, "\r", modifiers: .command, in: tab.window)
+            #expect(await waitUntil { !box.state.submitting && !box.errorLabel.isHidden })
+            let inNewTab = box.errorLabel.stringValue
+            #expect(group.tabs.count == 1 && tab.goToBox === box)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { !box.state.submitting && !box.errorLabel.isHidden })
+            #expect(box.errorLabel.stringValue == inNewTab)
+            await close(harness)
+        }
+
+        // A folder that is there but can't be read stays in the box with Go To's own error, as Return's does, rather
+        // than a tab opening on the folder above it.
+        @Test func commandReturnOnAnUnreadableFolderShowsTheErrorAndOpensNoTab() async throws {
+            let (harness, tab, _) = try await open()
+            let group = try #require(tab.group)
+            let locked = path(harness, "Locked")
+            try FileManager.default.createDirectory(atPath: locked, withIntermediateDirectories: true)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked) }
+            let box = try openBox(tab)
+            DialogKeys.type(locked + "/", into: box)
+            DialogKeys.press(36, "\r", modifiers: .command, in: tab.window)
+            #expect(await waitUntil { !box.state.submitting && !box.errorLabel.isHidden })
+            let inNewTab = box.errorLabel.stringValue
+            #expect(group.tabs.count == 1 && tab.goToBox === box)
+            DialogKeys.press(36, "\r", in: tab.window)
+            #expect(await waitUntil { !box.state.submitting && !box.errorLabel.isHidden })
+            #expect(box.errorLabel.stringValue == inNewTab)
+            box.onClose()
+            await close(harness)
+        }
+
+        // A hidden file, with Hidden Files off, opens its folder in the new tab with nothing selected, and the toast
+        // says why, as Return does; a file another app made since the folder was read is selected.
+        @Test func commandReturnOnAHiddenFileSaysItIsHiddenInTheNewTab() async throws {
+            let (harness, tab, _) = try await open()
+            let group = try #require(tab.group)
+            let alpha = path(harness, "Alpha")
+            let hidden = alpha + "/.secret"
+            FileManager.default.createFile(atPath: hidden, contents: Data("s".utf8))
+            let box = try openBox(tab)
+            DialogKeys.type(hidden, into: box)
+            DialogKeys.press(36, "\r", modifiers: .command, in: tab.window)
+            #expect(await waitUntil { group.tabs.count == 2 })
+            let new = try #require(group.tabs.last)
+            #expect(
+                await waitUntil { new.notifications?.toasts.entries.last?.title == "\u{201C}.secret\u{201D} is hidden" }
+            )
+            #expect(new.content.selection.paths.isEmpty)
+            #expect(samePath(new.folderPath, alpha))
+
+            // Alpha's listing is in the cache now; a file made since is still found.
+            let fresh = alpha + "/fresh.txt"
+            FileManager.default.createFile(atPath: fresh, contents: Data("f".utf8))
+            let again = try openBox(new)
+            DialogKeys.type(fresh, into: again)
+            DialogKeys.press(36, "\r", modifiers: .command, in: new.window)
+            #expect(await waitUntil { group.tabs.count == 3 })
+            let third = try #require(group.tabs.first { $0 !== tab && $0 !== new })
+            #expect(await waitUntil { third.content.selection.paths == [fresh] })
+            await close(harness)
+        }
+
+        // ⌘↩ by the menu keys' way while an input method composes is the input method's: no tab, the box stays.
+        @Test func commandReturnWhileAnInputMethodComposesOpensNoTab() async throws {
+            let (harness, tab, _) = try await open()
+            let group = try #require(tab.group)
+            harness.store.recordFolderVisit(path(harness, "Alpha"), kind: .stay)
+            let box = try openBox(tab)
+            try DialogKeys.compose("a", in: box.field)
+            let window = try #require(tab.window)
+            let event = try #require(
+                NSEvent.keyEvent(
+                    with: .keyDown, location: .zero, modifierFlags: .command, timestamp: 0,
+                    windowNumber: window.windowNumber, context: nil, characters: "\r",
+                    charactersIgnoringModifiers: "\r",
+                    isARepeat: false, keyCode: 36))
+            _ = window.performKeyEquivalent(with: event)
+            for _ in 0..<5 { await Task.yield() }
+            #expect(tab.goToBox === box && !box.state.submitting && group.tabs.count == 1)
+            box.onClose()
+            await close(harness)
+        }
+
+        // At the tab limit the box closes and the notice says why no tab opened.
+        @Test func commandReturnAtTheTabLimitTellsTheLimit() async throws {
+            let (harness, tab, _) = try await open()
+            let group = try #require(tab.group)
+            group.tabLimit = group.tabs.count
+            var told: [WindowNotice] = []
+            harness.windows.showNotice = { notice, _ in told.append(notice) }
+            harness.store.recordFolderVisit(path(harness, "Alpha"), kind: .stay)
+            let box = try openBox(tab)
+            DialogKeys.press(36, "\r", modifiers: .command, in: tab.window)
+            #expect(await waitUntil { told == [.tabLimit] })
+            #expect(group.tabs.count == 1 && tab.goToBox == nil && !box.state.submitting)
+            await close(harness)
+        }
+
+        // Open says Open in New Tab while ⌘ alone is held, wider to fit with Cancel beside it, and goes back when ⌘
+        // is let go of, another modifier joins it, or the window stops being the key one. ⌘K's ⌘ is down as the box
+        // opens: it says Open.
+        @Test func openSaysNewTabWhileCommandIsHeld() async throws {
+            let (harness, tab, _) = try await open()
+            harness.store.recordFolderVisit(path(harness, "Alpha"), kind: .stay)
+            let box = try openBox(tab)
+            #expect(box.submitButton.title == "Open")
+            let (open, gap) = (box.submitButton.frame, box.submitButton.frame.minX - box.cancelButton.frame.maxX)
+            DialogKeys.hold(.command, in: tab.window)
+            #expect(box.submitButton.title == "Open in New Tab")
+            tab.window?.contentView?.layoutSubtreeIfNeeded()
+            #expect(box.submitButton.frame.width > open.width && box.submitButton.frame.maxX == open.maxX)
+            #expect(box.submitButton.frame.width == box.submitButton.preferredWidth)
+            #expect(box.submitButton.frame.minX - box.cancelButton.frame.maxX == gap)
+            DialogKeys.hold([.command, .shift], in: tab.window)
+            #expect(box.submitButton.title == "Open")
+            DialogKeys.hold(.command, in: tab.window)
+            #expect(box.submitButton.title == "Open in New Tab")
+            DialogKeys.hold([], in: tab.window)
+            #expect(box.submitButton.title == "Open")
+            tab.window?.contentView?.layoutSubtreeIfNeeded()
+            #expect(box.submitButton.frame == open)
+            DialogKeys.hold(.command, in: tab.window)
+            NotificationCenter.default.post(name: NSWindow.didResignKeyNotification, object: tab.window)
+            #expect(box.submitButton.title == "Open")
+            box.onClose()
             await close(harness)
         }
     }

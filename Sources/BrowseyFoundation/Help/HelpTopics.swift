@@ -23,7 +23,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Go To",
                             description:
-                                "{openLocationSheet} finds a folder you have opened, or a favorite, from a few letters of its name. Start with `/`, `~` or `./` to type a folder or file path. Tab completes the path."
+                                "{openLocationSheet} finds a folder you have opened, or a favorite, from a few letters of its name. Start with `/`, `~` or `./` to type a folder or file path. Tab completes the path. ⌘↩ opens the folder in a new tab."
                         ),
                         HelpRow(
                             label: "Path bar",
@@ -542,7 +542,9 @@ extension HelpContent {
                         ),
                         HelpRow(
                             label: "Open in New Tab",
-                            description: "{openSelectionInNewTab}, right-click a folder, or ⌘-double-click it."),
+                            description:
+                                "{openSelectionInNewTab}, right-click a folder, ⌘-double-click it, or press ⌘↩ in Go To."
+                        ),
                         HelpRow(
                             label: "Each tab",
                             description:

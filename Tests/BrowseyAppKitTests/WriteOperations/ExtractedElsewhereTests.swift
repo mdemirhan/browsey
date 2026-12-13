@@ -13,8 +13,9 @@ import Testing
     private func described(_ openings: [(path: String, item: OpenedItem)]) -> [String] {
         openings.map { opening in
             switch opening.item {
-            case .folder: "\(opening.path) on itself"
+            case .folder, .goToFolder: "\(opening.path) on itself"
             case .selecting(let paths), .made(let paths): "\(opening.path) selecting \(paths.joined(separator: ", "))"
+            case .goToItem(let path): "\(opening.path) going to \(path)"
             }
         }
     }

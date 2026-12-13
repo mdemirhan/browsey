@@ -5,7 +5,8 @@ import BrowseyFoundation
 @MainActor
 protocol GoToRowOwner: AnyObject {
     func pointerMoved(over index: Int, at point: CGPoint)
-    func rowClicked(_ index: Int)
+    /// A click on row `index`, with the modifier keys held.
+    func rowClicked(_ index: Int, modifiers: NSEvent.ModifierFlags)
     func rowDoubleClicked(_ index: Int)
 }
 
@@ -192,7 +193,7 @@ final class GoToRowView: NSView, TextStyleSource, ThemeApplying {
         if event.clickCount >= 2 {
             owner?.rowDoubleClicked(index)
         } else {
-            owner?.rowClicked(index)
+            owner?.rowClicked(index, modifiers: event.modifierFlags)
         }
     }
 }

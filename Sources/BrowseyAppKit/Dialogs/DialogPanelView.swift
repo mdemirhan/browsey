@@ -27,6 +27,7 @@ class DialogPanelView: NSView, DialogPanel, ThemeApplying {
     var initialResponder: NSView? { nil }
 
     func handleKey(_ event: NSEvent) -> Bool { false }
+    func modifiersChanged(_ flags: NSEvent.ModifierFlags) {}
 
     func panelSize(in size: NSSize) -> NSSize { size }
 

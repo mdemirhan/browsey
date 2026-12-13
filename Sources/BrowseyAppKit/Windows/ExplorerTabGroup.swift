@@ -389,6 +389,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         let opened = MainWindowController(tab: startup, frame: tabFrame, defersWindow: defersWindows)
         opened.startSidebar(like: tab)
         opened.opensAsArrival = true
+        opened.arrivesViaGoTo = openedItem?.isGoTo == true
         // `focusContent`, `selectPath`: an item from another app gives the list the keyboard.
         if openedItem == nil { opened.startingPane = tab.snapshot.focusedPane }
         if let openedItem { opened.showOpenedItem(openedItem) }

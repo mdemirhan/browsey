@@ -214,6 +214,10 @@ extension MainWindowController {
             guard let self, let box else { return }
             self.submitGoTo(submission, box: box)
         }
+        box.onSubmitInNewTab = { [weak self, weak box] submission in
+            guard let self, let box else { return }
+            self.submitGoToInNewTab(submission, box: box)
+        }
     }
 
     /// Shows a Go To box over `window`, its places read and ranked as of now.
@@ -331,13 +335,72 @@ extension MainWindowController {
             case .failed(let message): box.setError(message)
             case .superseded: break
             }
-            guard wasVisited else { return }
-            let exists = await BlockingWork.run { FileManager.default.fileExists(atPath: submittedPath) }
-            // `forgetPlace`: the folder leaves the list of the box, still up with the error.
-            guard !exists else { return }
-            Self.visitStore()?.forgetVisitedFolder(submittedPath)
-            if self.goToBox === box { box.setPlaces(self.placesNow(box.options.purpose)) }
+            if wasVisited { await self.forgetIfGone(submittedPath, box: box) }
         }
+    }
+
+    /// Opens the submitted folder in a new tab after this one, or the folder of the submitted file with the file
+    /// selected as Go To selects it (`selectGoToFile`), resolved as `submitGoTo` resolves it. A folder that isn't there,
+    /// or can't be opened, stays in the box with Go To's own error, and no tab opens: a new tab that can't read its
+    /// folder would open the one above it instead. The box closes first, as a dialog up holds the tabs; at the tab
+    /// limit the notice says why no tab opened.
+    func submitGoToInNewTab(_ submission: GoToSubmission, box: GoToFolderBox) {
+        let home = DiskPath.home.string
+        let currentPath = box.options.currentPath
+        let submittedPath = submission.path
+        let wasVisited = box.state.places.contains { $0.isVisited && samePath($0.path, submittedPath) }
+        box.setError(nil)
+        box.setSubmitting(true)
+        Task { @MainActor [weak self, weak box] in
+            guard let self else { return }
+            let target = await Self.typedGoToTarget(submission, homePath: home, currentPath: currentPath)
+            let folder: String
+            let item: OpenedItem
+            switch target {
+            case .folder(let path):
+                folder = path
+                item = .goToFolder
+            case .file(let parent, let path):
+                folder = parent
+                item = .goToItem(path)
+            }
+            let missing = await BlockingWork.run { Self.unopenableFolderMessage(folder) }
+            guard let box, self.goToBox === box else { return }
+            box.setSubmitting(false)
+            if let missing {
+                box.setError(missing)
+                if wasVisited { await self.forgetIfGone(submittedPath, box: box) }
+                return
+            }
+            box.onClose()
+            // A file made since the folder was read is listed, as `goToFile` makes sure for this tab.
+            if case .goToItem(let path) = item {
+                self.services.directoryService.cache.forgetFolderListings(folder, changedPaths: [path])
+            }
+            self.group?.openTab(path: folder, from: self, openedItem: item)
+        }
+    }
+
+    /// What Go To says when nothing is at `path`, it isn't a folder, or it can't be opened; nil when it opens.
+    nonisolated static func unopenableFolderMessage(_ path: String) -> String? {
+        guard path.hasPrefix("/") else { return ExplorerError.system(code: ENOENT, path: path).message }
+        var info = stat()
+        guard stat(path, &info) == 0 else { return ExplorerError.system(code: errno, path: path, call: "stat").message }
+        guard (info.st_mode & S_IFMT) == S_IFDIR else { return ExplorerError.notADirectory(path).message }
+        guard let folder = opendir(path) else {
+            return ExplorerError.system(code: errno, path: path, call: "opendir").message
+        }
+        closedir(folder)
+        return nil
+    }
+
+    /// An opened folder chosen from the list that is gone is forgotten: it leaves the list of the box, still up with
+    /// the error (`forgetPlace`). One that only couldn't be opened is kept.
+    private func forgetIfGone(_ path: String, box: GoToFolderBox) async {
+        let exists = await BlockingWork.run { FileManager.default.fileExists(atPath: path) }
+        guard !exists else { return }
+        Self.visitStore()?.forgetVisitedFolder(path)
+        if goToBox === box { box.setPlaces(placesNow(box.options.purpose)) }
     }
 
     /// Opens the folder at `path` for Go To: the folder on screen stays when it can't be read.
@@ -387,7 +450,7 @@ extension MainWindowController {
     /// Selects and scrolls to `item` by exact full-path identity after Go To opened its folder, and gives the list the
     /// keyboard. When the folder doesn't list it, says why in a toast (folded sidecar, hidden item, or no longer
     /// present).
-    private func selectGoToFile(_ item: String, in pane: BrowserPane) async {
+    func selectGoToFile(_ item: String, in pane: BrowserPane) async {
         guard activePane === pane else { return }
         if let row = pane.content.listedEntry(at: item) {
             pane.content.select(paths: [row.path], revealing: true)

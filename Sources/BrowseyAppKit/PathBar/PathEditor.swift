@@ -124,7 +124,7 @@ final class PathSuggestionsView: NSView, GoToRowOwner {
     // MARK: The rows
 
     func pointerMoved(over index: Int, at point: CGPoint) { onHover(index) }
-    func rowClicked(_ index: Int) { onChoose(index) }
+    func rowClicked(_ index: Int, modifiers: NSEvent.ModifierFlags) { onChoose(index) }
     /// The first click chose the folder and closed the list.
     func rowDoubleClicked(_ index: Int) {}
 }

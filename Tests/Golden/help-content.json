@@ -6970,7 +6970,7 @@
             {"shortcuts": [], "topic": "sizes", "rows": [["Permissions", "Edit permissions"]]}
           ],
           [
-            {"shortcuts": [], "topic": "navigation", "rows": [["Keyboard", "Command palette"]]},
+            {"shortcuts": [], "topic": "navigation", "rows": [["Folders", "Go To"], ["Keyboard", "Command palette"]]},
             {"shortcuts": [], "topic": "search", "rows": [["Narrowing the folder", "Filter Bar"]]},
             {
               "shortcuts": [{"group": "files", "shortcut": "Esc", "description": "Cancel a dialog (⌘. also works)"}],

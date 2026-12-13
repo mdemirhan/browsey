@@ -184,11 +184,23 @@ public struct GoToBoxState: Equatable, Sendable {
         return "\(FormatLocale.count(rows.count)) match\(rows.count == 1 ? "" : "es")"
     }
 
-    /// The keys easy to miss: Tab completes, ⌘⌫ forgets a folder.
+    /// The keys easy to miss: Tab completes, ⌘⌫ forgets a folder, and in Go To ⌘↩ opens a new tab, last, so it stays
+    /// where it is as the others come and go.
     public var hint: String? {
-        if isPathMode { return "⇥ Complete" }
-        return canForgetPlaces && selectedRow?.canForget == true ? "⌘⌫ Remove from List" : nil
+        var keys: [String] = []
+        if isPathMode {
+            keys.append("⇥ Complete")
+        } else if canForgetPlaces && selectedRow?.canForget == true {
+            keys.append("⌘⌫ Remove from List")
+        }
+        if purpose == .goTo { keys.append(Self.newTabHint) }
+        return keys.isEmpty ? nil : keys.joined(separator: Self.hintSeparator)
     }
+
+    /// Go To's hint for ⌘↩.
+    private static let newTabHint = "⌘↩ New Tab"
+    /// Between two keys of the hint.
+    private static let hintSeparator = "   "
 
     /// What shows instead of the list when it is empty.
     public var emptyText: String {

@@ -90,9 +90,17 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     private(set) var rowViews: [GoToRowView] = []
     private var browsing = false
     private weak var pointerWindow: NSWindow?
+    /// Whether ⌘ alone is held, so Open says it opens a new tab. Not when the box opens: ⌘K's ⌘ is still down.
+    private var commandHeld = false
+
+    /// What Open says while ⌘ is held.
+    static let newTabTitle = "Open in New Tab"
 
     /// Told the folder or file to go to (or folder to move into).
     var onSubmit: (GoToSubmission) -> Void = { _ in }
+    /// Go To's ⌘↩, and a click on a row or on Open with ⌘ held: the folder or file to open in a new tab. Never told
+    /// by a box choosing a folder for items.
+    var onSubmitInNewTab: (GoToSubmission) -> Void = { _ in }
     /// Escape, ⌘., Cancel and a press on the scrim.
     var onClose: () -> Void = {}
     /// ⌘⌫ on an opened folder.
@@ -194,6 +202,9 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     /// a folder starts on the folder shown, selected, and asks for the folders inside it after the pause.
     func opened(in window: NSWindow) {
         pointerWindow = window
+        // ⌘ let go of in another window or app never comes here.
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(windowResignedKey(_:)), name: NSWindow.didResignKeyNotification, object: window)
         state.lastPointer = Self.lastPointers.object(forKey: window)?.pointValue
         requests.setOpen(true)
         if state.isPathMode { requests.requestNow(state.text) }
@@ -208,7 +219,10 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
 
     func closed() {
         requests.setOpen(false)
+        NotificationCenter.default.removeObserver(self, name: NSWindow.didResignKeyNotification, object: nil)
     }
+
+    @objc private func windowResignedKey(_ notification: Notification) { modifiersChanged([]) }
 
     func setSubmitting(_ submitting: Bool) {
         state.submitting = submitting
@@ -318,6 +332,10 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
                 apply(effect)
                 return true
             case KeyCode.returnKey, KeyCode.keypadEnter:
+                if opensInNewTab(modifiers) {
+                    submit(inNewTab: true)
+                    return true
+                }
                 guard modifiers.isEmpty else { return false }
                 apply(state.pressReturn())
                 return true
@@ -327,11 +345,15 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         }
         guard KeyCode.isReturn(event) || event.charactersIgnoringModifiers == " " else { return false }
         if let row = window?.firstResponder as? GoToRowView, row.isDescendant(of: self) {
-            rowClicked(row.index)
+            rowClicked(row.index, modifiers: modifiers)
             return true
         }
         if let button = window?.firstResponder as? SystemButton, button.isDescendant(of: self) {
-            button.perform()
+            if button === submitButton, opensInNewTab(modifiers) {
+                submit(inNewTab: true)
+            } else {
+                button.perform()
+            }
             return true
         }
         if window?.firstResponder === shell.clearButton {
@@ -354,8 +376,33 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
 
     // MARK: Mouse
 
-    func rowClicked(_ index: Int) {
-        apply(state.click(index))
+    func rowClicked(_ index: Int, modifiers: NSEvent.ModifierFlags = []) {
+        let effect = state.click(index)
+        if case .submit(let submission) = effect, opensInNewTab(modifiers) {
+            onSubmitInNewTab(submission)
+            return
+        }
+        apply(effect)
+    }
+
+    /// Whether `flags` ask for a new tab: ⌘ alone, in Go To.
+    private func opensInNewTab(_ flags: NSEvent.ModifierFlags) -> Bool {
+        options.purpose == .goTo && flags.intersection([.command, .control, .option, .shift]) == .command
+    }
+
+    /// ⌘ pressed or let go of: Open says whether it opens a new tab, and grows or shrinks to fit, Cancel moving beside
+    /// it.
+    override func modifiersChanged(_ flags: NSEvent.ModifierFlags) {
+        let held = opensInNewTab(flags)
+        guard held != commandHeld else { return }
+        commandHeld = held
+        submitButton.title = submitTitle
+        needsLayout = true
+    }
+
+    private var submitTitle: String {
+        if state.createsFolder { return "Create and \(options.submitLabel)" }
+        return commandHeld ? Self.newTabTitle : options.submitLabel
     }
 
     /// A double click: the items go into the folder. Go To went there on the first click.
@@ -385,8 +432,16 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
     @objc private func cancelPressed(_ sender: Any?) { onClose() }
 
     @objc private func submitPressed(_ sender: Any?) {
+        submit(inNewTab: opensInNewTab(NSApp.currentEvent?.modifierFlags ?? []))
+    }
+
+    private func submit(inNewTab: Bool) {
         guard let submission = state.submission else { return }
-        onSubmit(submission)
+        if inNewTab {
+            onSubmitInNewTab(submission)
+        } else {
+            onSubmit(submission)
+        }
     }
 
     @objc private func browsePressed(_ sender: Any?) {
@@ -435,7 +490,7 @@ final class GoToFolderBox: DialogPanelView, NSTextFieldDelegate, GoToRowOwner {
         let notice = state.createsFolder ? state.folderToCreate?.notice : nil
         errorLabel.stringValue = state.error ?? notice ?? ""
         errorLabel.isHidden = state.error == nil && notice == nil
-        submitButton.title = state.createsFolder ? "Create and \(options.submitLabel)" : options.submitLabel
+        submitButton.title = submitTitle
         let rows = state.rows
         listLabel.stringValue = state.label
         hintLabel.stringValue = state.hint ?? ""

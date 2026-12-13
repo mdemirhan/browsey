@@ -127,7 +127,7 @@ struct PathEditorSuggestionTests {
         let bar = editing.bar
         let root = try #require(editing.window.contentView)
         let row = try #require(allViews(in: root).compactMap { $0 as? GoToRowView }.last)
-        row.owner?.rowClicked(row.index)
+        row.owner?.rowClicked(row.index, modifiers: [])
         #expect(bar.isEditing)
         #expect(bar.editor.state.draft == "/typed/two/")
         #expect(bar.editor.field.stringValue == bar.editor.state.draft)

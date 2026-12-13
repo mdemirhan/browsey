@@ -109,9 +109,10 @@ struct HelpContentTests {
         }
         #expect(mentions.count > 8)
         for mention in mentions { #expect(ShortcutCommandID(rawValue: mention) != nil, "{\(mention)}") }
-        // No sentence spells a changeable key out. ⌘⌫ in Go To, ⌃⌘F and ⌘-click are always the same.
+        // No sentence spells a changeable key out. ⌘⌫ and ⌘↩ in Go To, ⌃⌘F and ⌘-click are always the same.
         for text in texts {
-            let changeable = text.replacingOccurrences(of: "⌘⌫", with: "").replacingOccurrences(of: "⌃⌘F", with: "")
+            let changeable = text.replacingOccurrences(of: "⌘⌫", with: "").replacingOccurrences(of: "⌘↩", with: "")
+                .replacingOccurrences(of: "⌃⌘F", with: "")
                 .replacingOccurrences(of: "⌘-click", with: "").replacingOccurrences(of: "⌘-double-click", with: "")
             #expect(!changeable.contains { "⌘⌥⌃⇧".contains($0) }, "\(text)")
         }

@@ -1371,7 +1371,7 @@ final class BrowserPane {
             if let step = navigationHistory.current, step == path, !samePath(step, shownPath) {
                 navigationHistory.record(shownPath, mode: .replace)
             }
-            if arrives, !opensWithError { visits.arrive(shownPath, viaGoTo: false) }
+            if arrives, !opensWithError { visits.arrive(shownPath, viaGoTo: tab.arrivesViaGoTo) }
         }
         // What the pane was started with is for the folder it was started on, not one that took its place.
         let carried = arrivesWhereItWas ? carriedView : nil

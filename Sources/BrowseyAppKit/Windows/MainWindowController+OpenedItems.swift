@@ -10,10 +10,26 @@ enum OpenedItem {
     /// What a write made, of the tab's folder: selected there even when another tab has been shown since, as several
     /// open at once, and the list gets the keyboard when the tab is the one shown.
     case made([String])
+    /// A folder Go To names in a new tab (⌘↩): the list gets the keyboard, and the visit counts as Go To's.
+    case goToFolder
+    /// A file Go To names in a new tab: selected there as Go To selects it, or a toast says why it isn't listed; the
+    /// visit to its folder counts as Go To's.
+    case goToItem(String)
 
     /// It shows items in their folder, rather than the folder alone: a tab or window opened for it keeps the Viewer.
     var showsAnItem: Bool {
-        if case .folder = self { false } else { true }
+        switch self {
+        case .folder, .goToFolder: false
+        case .selecting, .made, .goToItem: true
+        }
+    }
+
+    /// It was picked in the Go To box.
+    var isGoTo: Bool {
+        switch self {
+        case .goToFolder, .goToItem: true
+        case .folder, .selecting, .made: false
+        }
     }
 }
 
@@ -25,9 +41,11 @@ extension MainWindowController {
             guard let self, read else { return }
             let shown = self.group?.selected === self
             switch item {
-            case .folder: break
+            case .folder, .goToFolder: break
             case .selecting(let paths): if shown { self.selectOpenedItems(paths) }
             case .made(let paths): self.selectOpenedItems(paths)
+            case .goToItem(let path):
+                if shown { Task { await self.selectGoToFile(path, in: self.activePane) } }
             }
             if shown { self.content.focusList() }
         }

@@ -41,6 +41,23 @@ extension ExplorerWindowlessTests {
             Places.abbreviate(path, homePath: FileManager.default.homeDirectoryForCurrentUser.path) + "/"
         }
 
+        // Move To opens no tab: no hint of ⌘↩, Move says Move with ⌘ held, and ⌘↩ moves nothing.
+        @Test func commandOpensNoTabFromMoveTo() async throws {
+            let window = try await open()
+            let group = try #require(window.tab.group)
+            let box = try openMove(window, ["note.txt"])
+            DialogKeys.type("~/", into: box)
+            #expect(!box.hintLabel.stringValue.contains("⌘↩"))
+            DialogKeys.hold(.command, in: window.tab.window)
+            #expect(box.submitButton.title == "Move")
+            DialogKeys.type(window.folder.appendingPathComponent("Alpha").path, into: box)
+            DialogKeys.press(36, "\r", modifiers: .command, in: window.tab.window)
+            #expect(!box.state.submitting && window.tab.goToBox === box && group.tabs.count == 1)
+            #expect(FileManager.default.fileExists(atPath: window.folder.appendingPathComponent("note.txt").path))
+            box.onClose()
+            await close(window)
+        }
+
         // ⇧⌘M opens Move To on the folder shown, all of it selected; Return there says the item is in it already;
         // Choose… fills the field from the picker; Move moves, the box closes and the folder is remembered.
         @Test func movesIntoTheFolderChosen() async throws {

@@ -36,7 +36,18 @@ struct GoToBoxStateTests {
         #expect(selected(state) == "browsey")
         #expect(state.rows.map(\.detail) == ["~/src", "~", "~/src", "~"])
         #expect(state.submitValue == "/Users/demo/src/browsey")
-        #expect(state.hint == "⌘⌫ Remove from List")
+        #expect(state.hint == "⌘⌫ Remove from List   ⌘↩ New Tab")
+    }
+
+    // Go To's hint names ⌘↩ last, whatever else it names; a box choosing a folder for items opens no tab.
+    @Test func goToHintsTheNewTabKeyAndAFolderChoiceDoesNot() {
+        var choosing = GoToBoxState(places: Self.places, purpose: .chooseFolder)
+        #expect(choosing.hint == nil)
+        _ = choosing.setText("d")
+        #expect(choosing.hint == "⌘⌫ Remove from List")
+        _ = choosing.setText("/Users/de")
+        choosing.setCompletions([GoToCompletion(path: "/Users/demo", name: "demo")])
+        #expect(choosing.hint == "⇥ Complete")
     }
 
     @Test func findsByLettersMarksThemAndMovesTheSelectionWithinTheEnds() {
@@ -104,10 +115,10 @@ struct GoToBoxStateTests {
         _ = state.setText("desk")
         #expect(selected(state) == "Desktop")
         #expect(state.forgetKey() == nil)
-        #expect(state.hint == nil)
+        #expect(state.hint == "⌘↩ New Tab")
         let noForget = GoToBoxState(places: Self.places, canForgetPlaces: false)
         #expect(noForget.forgetKey() == nil)
-        #expect(noForget.hint == nil)
+        #expect(noForget.hint == "⌘↩ New Tab")
     }
 
     @Test func completesAPathFolderByFolder() {
@@ -122,7 +133,7 @@ struct GoToBoxStateTests {
         ])
         #expect(names(state) == ["demo", "desktop"])
         #expect(state.label == "2 matches")
-        #expect(state.hint == "⇥ Complete")
+        #expect(state.hint == "⇥ Complete   ⌘↩ New Tab")
         #expect(state.selectedRow == nil)
         #expect(state.submitValue == "/Users/de")
         // Tab completes with the first folder and moves on to what is inside it.
