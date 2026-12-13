@@ -464,7 +464,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Unencrypted volumes and network shares keep the cache, and so does the startup disk itself, encrypted by FileVault or not;
     an encrypted volume's pictures are made again on every visit.
     Its size is bounded, larger with More, the least recently used first out.
-    Settings → Previews empties it (above); otherwise the system's own cleaning and the limit keep it, and an entry never shows for a file it wasn't made from.
+    There is no command to empty it: the system's own cleaning and the limit keep it, and an entry never shows for a file it wasn't made from.
     How it is kept, its limits and the measurements behind it are in [the previews' pipeline](../records/previews-pipeline.md).
   - Their cache in memory is apart from the Icons view's, a share of the Mac's memory, larger with More, the oldest let go when macOS says memory is short;
     leaving a preview view lets nothing go.

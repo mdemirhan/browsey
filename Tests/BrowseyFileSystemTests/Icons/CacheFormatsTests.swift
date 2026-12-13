@@ -80,27 +80,39 @@ struct CacheFormatsTests {
 
     // A cache's entries are its own files alone: in one of its folders of entries and named as the cache names them.
     // A file of someone's, a folder named like a bucket that is a file, one spelled otherwise, and anything through a
-    // link (the cache's folder, or a folder of entries, put in place by one) are none of them.
+    // link (the cache's folder, a folder of entries, or an entry put in place by one) are none of them; a folder of
+    // entries that can't be read is passed over, the others still walked.
     @Test func theEntriesAreTheCachesOwnOnly() throws {
         let parent = try TemporaryDirectory()
         defer { parent.remove() }
-        for name in ["cache/00", "cache/ff", "cache/01", "cache/notes", "cache/AB", "linked/00"] {
+        for name in ["cache/00", "cache/ff", "cache/01", "cache/03", "cache/notes", "cache/AB", "linked/00", "kept"] {
             try folder(parent, name)
         }
         let temporary = ".tmp-0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9"
+        let inLinkedBucket = Self.entry(in: "02")
+        let linkedEntry = Self.entry(in: "01")
+        let unreadable = Self.entry(in: "03")
         for file in [
             "cache/00/\(entry)", "cache/ff/\(temporary)", "cache/01/photo.jpg", "cache/notes/\(entry)",
-            "cache/AB/\(entry)", "cache/keep.txt", "linked/00/\(entry)",
+            "cache/AB/\(entry)", "cache/keep.txt", "linked/00/\(entry)", "linked/00/\(inLinkedBucket)", "kept/file",
+            "cache/03/\(unreadable)",
         ] {
             try Data(repeating: 1, count: 5000).write(to: parent.appending(file))
         }
         try Data("x".utf8).write(to: parent.appending("cache/1a"))
         try FileManager.default.createSymbolicLink(
             atPath: parent.appending("cache/02").path, withDestinationPath: parent.appending("linked/00").path)
+        try FileManager.default.createSymbolicLink(
+            atPath: parent.appending("cache/01/\(linkedEntry)").path,
+            withDestinationPath: parent.appending("kept/file").path)
+        let bucket03 = parent.appending("cache/03").path
+        try FileManager.default.setAttributes([.posixPermissions: 0], ofItemAtPath: bucket03)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bucket03) }
         let cache = DiskPath(parent.appending("cache").path)
         let found = CacheFormats.entries(in: cache, isEntry: isEntry).map { NodePath.basename($0.path) }.sorted()
         #expect(found == [temporary, entry].sorted())
         #expect(CacheFormats.entries(in: cache, isEntry: isEntry).allSatisfy { $0.bytes > 0 })
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: bucket03)
 
         // The cache's folder replaced by a link to another: nothing in that one is an entry.
         try FileManager.default.removeItem(at: parent.appending("cache"))
@@ -130,19 +142,21 @@ struct CacheFormatsTests {
         #expect(!FileManager.default.fileExists(atPath: parent.appending("Previews").path))
     }
 
-    // An older folder whose last write can't be told (a folder in it that can't be looked at) is left.
+    // An older folder whose last write can't be told (it can't be listed) is left, its entries with it.
     @Test func anOlderFolderWhoseLastWriteCantBeToldIsLeft() throws {
         let parent = try TemporaryDirectory()
         defer { parent.remove() }
         try folder(parent, "Previews-1/00")
         try Data("entry".utf8).write(to: parent.appending("Previews-1/00/\(entry)"))
-        #expect(CacheFormats.lastWritten(DiskPath(parent.appending("Previews-1").path)) != nil)
-        #expect(CacheFormats.lastWritten(DiskPath(parent.appending("none").path)) == nil)
-        let later = Date().timeIntervalSince1970 + CacheFormats.leftFor * 2
-        #expect(
-            CacheFormats.removeOlder(
-                "Previews", format: 2, in: DiskPath(parent.appending("none").path), isEntry: isEntry, now: later
-            ).isEmpty)
+        try age(parent.appending("Previews-1/00"), by: CacheFormats.leftFor * 2)
+        try age(parent.appending("Previews-1"), by: CacheFormats.leftFor * 2)
+        let older = parent.appending("Previews-1").path
+        try FileManager.default.setAttributes([.posixPermissions: 0o311], ofItemAtPath: older)
+        defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: older) }
+        #expect(CacheFormats.lastWritten(DiskPath(older)) == nil)
+        #expect(CacheFormats.removeOlder("Previews", format: 2, in: DiskPath(parent.path), isEntry: isEntry).isEmpty)
+        try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: older)
+        #expect(FileManager.default.fileExists(atPath: parent.appending("Previews-1/00/\(entry)").path))
     }
 
     // Each store's entries are named and placed one way, and nothing else is one of them: a name of another form, a
@@ -187,6 +201,10 @@ struct CacheFormatsTests {
         let later = Date().timeIntervalSince1970 + CacheFormats.leftFor * 2
         _ = CacheFormats.removeOlder("Previews", format: 2, in: DiskPath(parent.path), isEntry: isEntry, now: later)
         #expect(FileManager.default.fileExists(atPath: parent.appending("elsewhere/00/\(entry)").path))
+        // The caches' folder itself a link: nothing in it is looked for.
+        try FileManager.default.createSymbolicLink(
+            atPath: parent.appending("caches").path, withDestinationPath: parent.path)
+        #expect(CacheFormats.olderFolders("Previews", format: 2, in: DiskPath(parent.appending("caches").path)).isEmpty)
     }
 
     // The app's caches are named with the formats their entries are written in.
