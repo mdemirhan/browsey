@@ -121,6 +121,18 @@ enum MarkedName {
             return Self.glyphSpans(of: mark, in: shapedLine)
         }
 
+        /// Draws the line as it was shaped and measured, its first character `x` in from the left of `context` (where y
+        /// grows downward) on the baseline `baselineY`, clipped to `clip`; nothing for an empty line.
+        func drawShaped(in context: CGContext, x: CGFloat, baselineY: CGFloat, clip: CGRect) {
+            guard let shapedLine else { return }
+            context.saveGState()
+            context.clip(to: clip)
+            context.textMatrix = CGAffineTransform(scaleX: 1, y: -1)
+            context.textPosition = CGPoint(x: x, y: baselineY)
+            CTLineDraw(shapedLine, context)
+            context.restoreGState()
+        }
+
         var width: CGFloat {
             guard let shapedLine else { return leading }
             return leading + ceil(CGFloat(CTLineGetTypographicBounds(shapedLine, nil, nil, nil)))
@@ -211,6 +223,42 @@ enum MarkedName {
                 }
             }
         }
+        drawText(
+            line, at: origin, width: width, lineHeight: lineHeight, font: font, truncates: truncates,
+            inTheMiddle: inTheMiddle)
+        guard underlined else { return }
+        color.setFill()
+        let baseline = origin.y + font.ascender
+        for mark in line.marks {
+            for span in line.visualSpans(for: mark) {
+                let left = max(origin.x, origin.x + span.left)
+                let right = min(clipRight, origin.x + span.right - line.padding)
+                guard right > left else { continue }
+                NSRect(
+                    x: left, y: baseline + CGFloat(layout.underlineOffset), width: right - left,
+                    height: CGFloat(layout.underlineThickness)
+                ).fill()
+            }
+        }
+    }
+
+    /// The text of `draw`. A line drawn whole is drawn from the line it was shaped and measured as, as a name with no
+    /// marks is (`LabelPictures.drawCoreTextLine`): on the font's own baseline, clipped to its width, so a name doesn't
+    /// move as a filter comes to mark it, and it isn't laid out again. One cut to fit by AppKit is drawn by AppKit.
+    private static func drawText(
+        _ line: Line, at origin: NSPoint, width: CGFloat, lineHeight: CGFloat, font: NSFont, truncates: Bool,
+        inTheMiddle: Bool
+    ) {
+        let textX = origin.x + line.leading
+        let textWidth = max(0, width - line.leading)
+        if !truncates, let context = NSGraphicsContext.current?.cgContext {
+            let baselineY = origin.y + font.ascender
+            let clip = CGRect(
+                x: textX, y: baselineY - font.ascender - 2, width: textWidth,
+                height: font.ascender - font.descender + 4)
+            if textWidth > 0 { line.drawShaped(in: context, x: textX, baselineY: baselineY, clip: clip) }
+            return
+        }
         let copy = NSMutableAttributedString(attributedString: line.text)
         let fullRange = NSRange(location: 0, length: copy.length)
         if truncates {
@@ -226,25 +274,7 @@ enum MarkedName {
         }
         let options: NSString.DrawingOptions =
             truncates ? [.usesLineFragmentOrigin, .truncatesLastVisibleLine] : [.usesLineFragmentOrigin]
-        copy.draw(
-            with: NSRect(
-                x: origin.x + line.leading, y: origin.y,
-                width: max(0, width - line.leading), height: lineHeight),
-            options: options)
-        guard underlined else { return }
-        color.setFill()
-        let baseline = origin.y + font.ascender
-        for mark in line.marks {
-            for span in line.visualSpans(for: mark) {
-                let left = max(origin.x, origin.x + span.left)
-                let right = min(clipRight, origin.x + span.right - line.padding)
-                guard right > left else { continue }
-                NSRect(
-                    x: left, y: baseline + CGFloat(layout.underlineOffset), width: right - left,
-                    height: CGFloat(layout.underlineThickness)
-                ).fill()
-            }
-        }
+        copy.draw(with: NSRect(x: textX, y: origin.y, width: textWidth, height: lineHeight), options: options)
     }
 
     /// The width `drawName` takes for `name`, marks and their padding included, rounded up to whole points.
