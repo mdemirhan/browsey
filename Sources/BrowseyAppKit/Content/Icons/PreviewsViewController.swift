@@ -151,7 +151,8 @@ enum PreviewThumbnails {
     /// What the previews and facts kept on disk take (`cachedBytes`), and whether the last clear left some, once a
     /// clear under way is done.
     static func cachedState() async -> (bytes: Int?, clearFailed: Bool) {
-        _ = await clearing?.value
+        // Every clear under way, one asked for while this waited included.
+        while let clearing { _ = await clearing.value }
         // Asked for by a page gone meanwhile: nothing is walked for it.
         guard !Task.isCancelled else { return (nil, lastClearFailed) }
         // A walk under way, asked for by another page or an earlier look, is this one's too.
@@ -188,14 +189,13 @@ enum PreviewThumbnails {
             }.value
             let (picturesDone, factsDone) = await (picturesCleared, factsCleared)
             let cleared = picturesDone && factsDone && othersCleared
-            // Before the task ends, so whoever waits for it reads what it left.
+            // Before the task ends, so whoever waits for it reads what it left, and no clear under way.
             lastClearFailed = !cleared
+            clearing = nil
             return cleared
         }
         clearing = task
-        let cleared = await task.value
-        clearing = nil
-        return cleared
+        return await task.value
     }
 
     /// How long after launch the caches' older formats are removed, as the walks wait for the first window's pictures.

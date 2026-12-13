@@ -59,9 +59,9 @@ public enum CacheFormats {
             let path = parent.appending(child)
             var childInfo = stat()
             guard lstat(path.string, &childInfo) == 0 else {
-                // Gone since it was listed: removed by another clear or build.
-                if errno == ENOENT { continue }
-                return nil
+                // Gone since it was listed (removed by another clear or build); else not all, the others still found.
+                if errno != ENOENT { complete = false }
+                continue
             }
             switch childInfo.st_mode & S_IFMT {
             case S_IFDIR: if !found.contains(parent.appending(spelled)) { found.append(parent.appending(spelled)) }
@@ -189,38 +189,54 @@ public enum CacheFormats {
                 continue
             default: continue
             }
-            guard let names = try? FileManager.default.contentsOfDirectory(atPath: path.string) else {
-                if !(access(path.string, F_OK) != 0 && errno == ENOENT) { complete = false }
-                continue
-            }
-            for name in names {
-                let entryPath = path.appending(name).string
-                if !isEntry(bucket, name) {
-                    // Spelled with other capitals, on a disk that ignores case: the cache's own file all the same.
-                    let spelled = writerSpelling(name)
-                    guard spelled != name, isEntry(bucket, spelled) else { continue }
-                    switch sameFile(entryPath, path.appending(spelled).string) {
-                    case true?: break
-                    case false?: continue
-                    case nil:
-                        complete = false
+            // Listed again once where a write's temporary file went while it was walked: it was renamed into the
+            // entry it became, which the first listing hadn't. Still so the second time: not all.
+            var seen = Set<String>()
+            for pass in 0..<2 {
+                guard let names = try? FileManager.default.contentsOfDirectory(atPath: path.string) else {
+                    if !(access(path.string, F_OK) != 0 && errno == ENOENT) { complete = false }
+                    break
+                }
+                let listed = Set(names)
+                var temporaryWent = false
+                for name in names where seen.insert(name).inserted {
+                    let entryPath = path.appending(name).string
+                    if !isEntry(bucket, name) {
+                        // Spelled with other capitals, on a disk that ignores case: the cache's own file all the same,
+                        // where the writer's spelling isn't a name of its own in the folder (a second link to it).
+                        let spelled = writerSpelling(name)
+                        guard spelled != name, !listed.contains(spelled), isEntry(bucket, spelled) else { continue }
+                        switch sameFile(entryPath, path.appending(spelled).string) {
+                        case true?: break
+                        case false?: continue
+                        case nil:
+                            complete = false
+                            continue
+                        }
+                    }
+                    var entry = stat()
+                    guard lstat(entryPath, &entry) == 0 else {
+                        if errno != ENOENT {
+                            complete = false
+                        } else if name.hasPrefix(".") {
+                            temporaryWent = true
+                        }
                         continue
                     }
+                    switch entry.st_mode & S_IFMT {
+                    case S_IFREG:
+                        found.append(
+                            Entry(
+                                path: entryPath, bytes: Int(entry.st_blocks) * 512,
+                                used: Int(entry.st_mtimespec.tv_sec)))
+                    case S_IFLNK:
+                        // An entry replaced by a link, which the cache would read through: never followed, and not all.
+                        complete = false
+                    default: break
+                    }
                 }
-                var entry = stat()
-                guard lstat(entryPath, &entry) == 0 else {
-                    if errno != ENOENT { complete = false }
-                    continue
-                }
-                switch entry.st_mode & S_IFMT {
-                case S_IFREG:
-                    found.append(
-                        Entry(path: entryPath, bytes: Int(entry.st_blocks) * 512, used: Int(entry.st_mtimespec.tv_sec)))
-                case S_IFLNK:
-                    // An entry replaced by a link, which the cache would read through: never followed, and not all.
-                    complete = false
-                default: break
-                }
+                guard temporaryWent else { break }
+                if pass == 1 { complete = false }
             }
         }
         return Inventory(entries: found, complete: complete)

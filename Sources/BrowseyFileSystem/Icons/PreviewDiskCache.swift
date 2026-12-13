@@ -513,7 +513,8 @@ public final class PreviewDiskCache: Sendable {
         var total = 0
         let oldTemporary = Int(now() - 60 * 60)
         for entry in inventory?.entries ?? [] {
-            if NodePath.basename(entry.path).hasPrefix(".tmp-") {
+            // A write's temporary file, however its name is spelled: every entry's own name begins with its volume.
+            if NodePath.basename(entry.path).hasPrefix(".") {
                 if entry.used < oldTemporary { unlink(entry.path) }
                 continue
             }

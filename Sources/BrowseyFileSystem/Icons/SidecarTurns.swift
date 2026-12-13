@@ -65,8 +65,9 @@ public struct SidecarTurnedRenderer: PreprobedThumbnailRendering {
         }
         // No longer wanted by the time its sidecars' turn would be read: nothing is read or drawn.
         guard let turned = await BlockingWork.runUnlessCancelled({ turn(path) }) else { return nil }
-        guard turned != nil else { return await base.renderThumbnail(path: path, size: size, shownIn: screen) }
-        return await self.turned.renderThumbnail(path: path, size: size, shownIn: screen)
+        guard let turned else { return await base.renderThumbnail(path: path, size: size, shownIn: screen) }
+        // Made with the turn just found, not looked for again.
+        return await self.turned.renderThumbnail(path: path, size: size, shownIn: screen, knownTurn: turned)
     }
 
     func renderThumbnail(
