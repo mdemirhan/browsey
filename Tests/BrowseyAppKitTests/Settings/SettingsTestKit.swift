@@ -27,8 +27,12 @@ final class SettingsRecorder {
     var cachedPreviewsBytes: Int? = 0
     var cachedPreviewsCleared = 0
     var cachedPreviewsLeft: Int?
-    /// A clear under way waits for this, when set, before it ends.
+    /// A clear under way waits for this, when set, before it ends; whether one is under way; whether the last left some.
     var cachedPreviewsClearGate: AsyncGate?
+    var cachedPreviewsClearing = false
+    /// Opened once the last clear is done and has said what it left.
+    var cachedPreviewsClearDone: AsyncGate?
+    var cachedPreviewsClearFailed = false
 
     /// Every change so far, merged.
     var saved: [String: JSONNode] { patches.reduce(into: [:]) { $0.merge($1) { _, new in new } } }
@@ -67,13 +71,23 @@ enum SettingsTestKit {
         services.knownTags = { [] }
         services.tagsInUse = { recorder.tagsInUse }
         services.tagColorNames = { colorNames }
-        services.cachedPreviewsBytes = { recorder.cachedPreviewsBytes }
+        services.cachedPreviews = {
+            // As the app's: after a clear under way, with what it left.
+            await recorder.cachedPreviewsClearDone?.wait()
+            return (recorder.cachedPreviewsBytes, recorder.cachedPreviewsClearFailed)
+        }
         services.clearCachedPreviews = {
             recorder.cachedPreviewsCleared += 1
+            let done = AsyncGate()
+            recorder.cachedPreviewsClearDone = done
+            recorder.cachedPreviewsClearing = true
             await recorder.cachedPreviewsClearGate?.wait()
             recorder.cachedPreviewsBytes = recorder.cachedPreviewsLeft ?? 0
-            return recorder.cachedPreviewsLeft == nil
+            recorder.cachedPreviewsClearFailed = recorder.cachedPreviewsLeft != nil
+            recorder.cachedPreviewsClearing = false
+            done.open()
         }
+        services.clearingCachedPreviews = { recorder.cachedPreviewsClearing }
         let controller = SettingsWindowController(
             tab: tab,
             load: {

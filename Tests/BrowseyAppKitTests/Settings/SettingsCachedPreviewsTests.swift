@@ -75,8 +75,38 @@ import Testing
 
         recorder.cachedPreviewsBytes = nil
         controller.settingsView.page?.readCachedPreviewsSize()
-        #expect(await waitUntil { description(row) == SettingsPageView.cachedPreviewsDescription(.unknown()) })
+        // The last clear left some, which is still said.
+        #expect(
+            await waitUntil {
+                description(row) == SettingsPageView.cachedPreviewsDescription(.unknown(clearFailed: true))
+            })
         #expect(clear.isEnabled)
+    }
+
+    // A clear that left some is said until one doesn't, on the page made again after another tab was chosen too, and a
+    // page made while a clear goes on says so until it is done.
+    @Test func aFailedClearIsSaidOnThePageMadeAgain() async throws {
+        let (controller, recorder) = Kit.make(tab: .previews)
+        recorder.cachedPreviewsBytes = 4_000
+        recorder.cachedPreviewsLeft = 0
+        let gate = AsyncGate()
+        recorder.cachedPreviewsClearGate = gate
+        let clear = try #require(try Kit.row("Previews kept on disk", in: controller).control as? SettingsButton)
+        #expect(await waitUntil { clear.isEnabled })
+        clear.performClick(nil)
+        #expect(await waitUntil { recorder.cachedPreviewsClearing })
+        controller.settingsView.select(tab: .general)
+        controller.settingsView.select(tab: .previews)
+        Kit.layout(controller)
+        let row = try Kit.row("Previews kept on disk", in: controller)
+        #expect(description(row) == SettingsPageView.cachedPreviewsDescription(.clearing))
+        gate.open()
+        let failed = SettingsPageView.cachedPreviewsDescription(.taking(0, clearFailed: true))
+        #expect(await waitUntil { description(row) == failed })
+        controller.settingsView.page?.readCachedPreviewsSize()
+        await Kit.settle()
+        #expect(description(row) == failed)
+        #expect((row.control as? SettingsButton)?.isEnabled == true)
     }
 
     // With none kept, the row says so and Clear stays off.

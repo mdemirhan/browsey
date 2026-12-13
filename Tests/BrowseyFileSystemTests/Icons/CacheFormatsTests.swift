@@ -110,6 +110,14 @@ struct CacheFormatsTests {
         #expect(!CacheFormats.empty(cache, isEntry: isEntry))
         #expect(CacheFormats.bytes(in: cache, isEntry: isEntry) == nil)
         #expect(FileManager.default.fileExists(atPath: parent.appending("linked/00/\(entry)").path))
+        // A folder of entries replaced by a link: the cache would write through it, so its entries can't all be found.
+        try FileManager.default.removeItem(at: parent.appending("cache"))
+        try folder(parent, "cache/00")
+        try FileManager.default.createSymbolicLink(
+            atPath: parent.appending("cache/01").path, withDestinationPath: parent.appending("linked/00").path)
+        #expect(CacheFormats.entries(in: cache, isEntry: isEntry) == nil)
+        #expect(!CacheFormats.empty(cache, isEntry: isEntry))
+        #expect(FileManager.default.fileExists(atPath: parent.appending("linked/00/\(entry)").path))
         // One not there is empty.
         #expect(CacheFormats.empty(DiskPath(parent.appending("none").path), isEntry: isEntry))
         #expect(CacheFormats.bytes(in: DiskPath(parent.appending("none").path), isEntry: isEntry) == 0)

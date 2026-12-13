@@ -436,39 +436,30 @@ public final class PreviewFactsDiskStore: Sendable {
     /// Removes the least recently written or read folders past `limit`, or past `byteLimit` of disk, down to
     /// `trimTarget` of both: on the store's queue. A file's size is the space it takes on disk, whole blocks.
     func trimNow() {
-        let limit = self.limit
-        let keys: [URLResourceKey] = [
-            .contentModificationDateKey, .isRegularFileKey, .totalFileAllocatedSizeKey, .fileAllocatedSizeKey,
-        ]
-        guard
-            let walk = FileManager.default.enumerator(
-                at: directory.url(isDirectory: true), includingPropertiesForKeys: keys, options: [])
-        else { return }
-        var files: [(url: URL, date: TimeInterval, bytes: Int)] = []
+        // Only the store's own files, in its folders of entries, as a clear takes them: nothing else under its folder,
+        // whatever it is named. Where they can't all be found, nothing is trimmed this time.
+        guard let found = CacheFormats.entries(in: directory, isEntry: Self.isEntryName) else { return }
+        let stale = Int(now()) - 60 * 60
+        var files: [CacheFormats.Entry] = []
         var total = 0
-        let stale = now() - 60 * 60
-        for case let url as URL in walk {
-            let values = try? url.resourceValues(forKeys: Set(keys))
-            let date = values?.contentModificationDate?.timeIntervalSince1970
-            if url.pathExtension == "facts" {
-                let bytes = values?.totalFileAllocatedSize ?? values?.fileAllocatedSize ?? 0
-                files.append((url, date ?? 0, bytes))
-                total += bytes
-            } else if url.lastPathComponent.hasPrefix("."), url.lastPathComponent.contains(".facts."),
-                (date ?? 0) < stale
-            {
+        for entry in found {
+            if NodePath.basename(entry.path).hasPrefix(".") {
                 // A temporary file a crash left mid-write.
-                try? FileManager.default.removeItem(at: url)
+                if entry.used < stale { unlink(entry.path) }
+                continue
             }
+            files.append(entry)
+            total += entry.bytes
         }
+        let limit = self.limit
         guard files.count > limit || total > byteLimit else { return }
-        files.sort { $0.date < $1.date }
+        files.sort { $0.used < $1.used }
         let (keepCount, keepBytes) = (Int(Double(limit) * Self.trimTarget), Int(Double(byteLimit) * Self.trimTarget))
         var (count, bytes) = (files.count, total)
         for file in files {
             guard count > keepCount || bytes > keepBytes else { break }
             // Only what went counts: a file that can't be removed leaves the others to go in its place.
-            guard (try? FileManager.default.removeItem(at: file.url)) != nil else { continue }
+            guard unlink(file.path) == 0 else { continue }
             count -= 1
             bytes -= file.bytes
         }

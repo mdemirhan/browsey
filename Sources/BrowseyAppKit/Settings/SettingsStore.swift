@@ -25,10 +25,13 @@ struct SettingsServices {
     var tagsInUse: () async -> [FinderTag] = { await TagCatalog.refresh() }
     /// The seven colors' names as macOS gives them, which name the tag keys' default tags.
     var tagColorNames: @MainActor () -> TagColorNames = { FinderTagColor.systemNames }
-    /// The space the previews and facts kept on disk take, in bytes (nil where it can't be read), and their removal,
-    /// whether everything went (`PreviewThumbnails`).
-    var cachedPreviewsBytes: @MainActor () async -> Int? = { await PreviewThumbnails.cachedBytes() }
-    var clearCachedPreviews: @MainActor () async -> Bool = { await PreviewThumbnails.clearCached() }
+    /// What the previews and facts kept on disk take, in bytes (nil where it can't be read), with whether the last clear
+    /// left some, once a clear under way is done; their removal; and whether one is under way (`PreviewThumbnails`).
+    var cachedPreviews: @MainActor () async -> (bytes: Int?, clearFailed: Bool) = {
+        await PreviewThumbnails.cachedState()
+    }
+    var clearCachedPreviews: @MainActor () async -> Void = { _ = await PreviewThumbnails.clearCached() }
+    var clearingCachedPreviews: @MainActor () -> Bool = { PreviewThumbnails.clearing != nil }
     init() {}
 }
 

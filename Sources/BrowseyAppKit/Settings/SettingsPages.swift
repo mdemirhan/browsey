@@ -258,6 +258,8 @@ final class SettingsPageView: NSView {
         cached.card.add(row)
         cachedPreviewsRow = row
         clearCachedPreviewsButton = clear
+        // A clear asked for on this page before it was made again (another tab chosen meanwhile) is still going.
+        if host?.services.clearingCachedPreviews() == true { showCachedPreviews(.clearing) }
         readCachedPreviewsSize()
     }
 
@@ -304,16 +306,17 @@ final class SettingsPageView: NSView {
         host?.pageLayoutChanged()
     }
 
-    /// Reads what the previews kept on disk take, in the background, and shows it: as the Previews page opens, as
-    /// Settings comes back to the front, and after a clear (`clearFailed` when it left some).
-    func readCachedPreviewsSize(clearFailed: Bool = false) {
+    /// Reads what the previews kept on disk take, and whether the last clear left some, in the background, and shows
+    /// it: as the Previews page opens (after a clear under way), as Settings comes back to the front, and after a clear.
+    func readCachedPreviewsSize() {
         guard cachedPreviewsRow != nil, !clearingCachedPreviews, let services = host?.services else { return }
         cachedPreviewsReading?.cancel()
         cachedPreviewsReading = Task { @MainActor [weak self] in
-            let bytes = await services.cachedPreviewsBytes()
+            let known = await services.cachedPreviews()
             guard let self, !Task.isCancelled, !clearingCachedPreviews else { return }
             showCachedPreviews(
-                bytes.map { .taking($0, clearFailed: clearFailed) } ?? .unknown(clearFailed: clearFailed))
+                known.bytes.map { .taking($0, clearFailed: known.clearFailed) }
+                    ?? .unknown(clearFailed: known.clearFailed))
         }
     }
 
@@ -323,10 +326,10 @@ final class SettingsPageView: NSView {
         cachedPreviewsReading?.cancel()
         showCachedPreviews(.clearing)
         Task { @MainActor [weak self] in
-            let cleared = await services.clearCachedPreviews()
+            await services.clearCachedPreviews()
             guard let self else { return }
             clearingCachedPreviews = false
-            readCachedPreviewsSize(clearFailed: !cleared)
+            readCachedPreviewsSize()
         }
     }
 

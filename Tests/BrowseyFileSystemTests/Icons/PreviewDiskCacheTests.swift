@@ -264,6 +264,29 @@ import os
         #expect(setup.cache.trimNow().bytes == (await setup.cache.bytesOnDisk()))
     }
 
+    // A clear waits for no write: one held on the cache's queue (as by a share that stopped answering) puts nothing in
+    // place once the clear came, and the writes asked for after it keep pictures again.
+    @Test func aClearWaitsForNoWriteAndAWriteFromBeforeItKeepsNothing() async throws {
+        let setup = try setup()
+        defer { setup.root.remove() }
+        let photo = setup.root.appending("held.jpg")
+        try writePhoto(photo, .red)
+        let source = try #require(PreviewDiskCache.source(ofPath: photo.path))
+        let image = try #require(
+            CGImageSourceCreateWithURL(photo as CFURL, nil).flatMap { CGImageSourceCreateImageAtIndex($0, 0, nil) })
+        let picture = PreviewDiskCache.Picture(image: image, isOpaque: true, averageColor: nil)
+        let held = DispatchSemaphore(value: 0)
+        setup.cache.holdQueueForTests { held.wait() }
+        setup.cache.write(picture, of: source, path: photo.path, bucket: 256)
+        #expect(await setup.cache.clear())
+        held.signal()
+        setup.cache.waitForWork()
+        #expect(setup.cache.read(source, bucket: 256) == nil)
+        setup.cache.write(picture, of: source, path: photo.path, bucket: 256)
+        setup.cache.waitForWork()
+        #expect(setup.cache.read(source, bucket: 256) != nil)
+    }
+
     // Past its limit, a walk removes the least recently used until 80% of it is left, the newest kept; it runs on the
     // cache's queue, never the main thread, which a walk asked of it directly refuses.
     @Test @MainActor func trimmingKeepsTheNewestWithinTheLimitOffTheMainThread() async throws {
@@ -325,8 +348,8 @@ import os
         defer { setup.root.remove() }
         let folder = setup.root.appending("cache/0a")
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        let old = folder.appendingPathComponent(".tmp-old")
-        let new = folder.appendingPathComponent(".tmp-new")
+        let old = folder.appendingPathComponent(".tmp-\(UUID().uuidString)")
+        let new = folder.appendingPathComponent(".tmp-\(UUID().uuidString)")
         try Data("x".utf8).write(to: old)
         try Data("x".utf8).write(to: new)
         let then = Date().timeIntervalSince1970 - 2 * 60 * 60

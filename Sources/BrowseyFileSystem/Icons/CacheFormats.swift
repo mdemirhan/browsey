@@ -37,7 +37,11 @@ public enum CacheFormats {
         for child in names.sorted() where child == name || format(of: child, cache: name) != nil {
             let path = parent.appending(child)
             var childInfo = stat()
-            guard lstat(path.string, &childInfo) == 0 else { return nil }
+            guard lstat(path.string, &childInfo) == 0 else {
+                // Gone since it was listed: removed by another clear or build.
+                if errno == ENOENT { continue }
+                return nil
+            }
             if childInfo.st_mode & S_IFMT == S_IFDIR { found.append(path) }
         }
         return found
@@ -62,28 +66,53 @@ public enum CacheFormats {
             }
     }
 
+    /// One of a cache's entries: where it is, the space it takes on disk (whole blocks), and when it was last used.
+    public struct Entry: Sendable {
+        public var path: String
+        public var bytes: Int
+        public var used: Int
+    }
+
     /// A cache's own entries in `folder`: each file in its folders of entries (`isBucket`) whose name the cache gives
-    /// its entries (`isEntry`), with the space it takes on disk, whole blocks; nothing else in `folder` is one. Nil
-    /// where `folder` isn't a folder (a link put in its place) or something in it can't be looked at; none where it
-    /// isn't there.
-    static func entries(in folder: DiskPath, isEntry: (String) -> Bool) -> [(path: String, bytes: Int)]? {
+    /// its entries (`isEntry`); nothing else in `folder` is one. Nil where they can't all be found: `folder` isn't a
+    /// folder (a link put in its place), a folder of entries is a link (the cache would write through it), or something
+    /// can't be looked at. None where `folder` isn't there.
+    public static func entries(in folder: DiskPath, isEntry: (String) -> Bool) -> [Entry]? {
         var info = stat()
         if lstat(folder.string, &info) != 0 { return errno == ENOENT ? [] : nil }
-        guard info.st_mode & S_IFMT == S_IFDIR,
-            let children = try? FileManager.default.contentsOfDirectory(atPath: folder.string)
-        else { return nil }
-        var found: [(path: String, bytes: Int)] = []
+        guard info.st_mode & S_IFMT == S_IFDIR else { return nil }
+        guard let children = try? FileManager.default.contentsOfDirectory(atPath: folder.string) else {
+            return access(folder.string, F_OK) != 0 && errno == ENOENT ? [] : nil
+        }
+        var found: [Entry] = []
         for child in children where isBucket(child) {
             let bucket = folder.appending(child)
             var bucketInfo = stat()
-            guard lstat(bucket.string, &bucketInfo) == 0 else { return nil }
-            guard bucketInfo.st_mode & S_IFMT == S_IFDIR else { continue }
-            guard let names = try? FileManager.default.contentsOfDirectory(atPath: bucket.string) else { return nil }
+            guard lstat(bucket.string, &bucketInfo) == 0 else {
+                // Gone since it was listed: emptied by another clear or build.
+                if errno == ENOENT { continue }
+                return nil
+            }
+            switch bucketInfo.st_mode & S_IFMT {
+            case S_IFDIR: break
+            case S_IFLNK: return nil
+            default: continue
+            }
+            guard let names = try? FileManager.default.contentsOfDirectory(atPath: bucket.string) else {
+                if access(bucket.string, F_OK) != 0, errno == ENOENT { continue }
+                return nil
+            }
             for name in names where isEntry(name) {
                 let path = bucket.appending(name).string
                 var entry = stat()
-                guard lstat(path, &entry) == 0 else { return nil }
-                if entry.st_mode & S_IFMT == S_IFREG { found.append((path, Int(entry.st_blocks) * 512)) }
+                guard lstat(path, &entry) == 0 else {
+                    if errno == ENOENT { continue }
+                    return nil
+                }
+                if entry.st_mode & S_IFMT == S_IFREG {
+                    found.append(
+                        Entry(path: path, bytes: Int(entry.st_blocks) * 512, used: Int(entry.st_mtimespec.tv_sec)))
+                }
             }
         }
         return found

@@ -144,6 +144,16 @@ enum PreviewThumbnails {
 
     /// The removal of the previews and facts kept on disk under way (`clearCached`), which quitting waits for.
     private(set) static var clearing: Task<Bool, Never>?
+    /// Whether the last removal left some, until one doesn't: what Settings says, whichever of its pages asked.
+    private(set) static var lastClearFailed = false
+
+    /// What the previews and facts kept on disk take (`cachedBytes`), and whether the last clear left some, once a
+    /// clear under way is done.
+    static func cachedState() async -> (bytes: Int?, clearFailed: Bool) {
+        _ = await clearing?.value
+        let bytes = await cachedBytes()
+        return (bytes, lastClearFailed)
+    }
 
     /// Removes the previews and facts kept on disk, those of other formats too (Settings → Previews), the two caches at
     /// once, each by its own entries only (`CacheFormats.empty`): what is on screen stays, and what is made from now on
@@ -165,7 +175,10 @@ enum PreviewThumbnails {
                 return removedAll
             }.value
             let (picturesDone, factsDone) = await (picturesCleared, factsCleared)
-            return picturesDone && factsDone && othersCleared
+            let cleared = picturesDone && factsDone && othersCleared
+            // Before the task ends, so whoever waits for it reads what it left.
+            lastClearFailed = !cleared
+            return cleared
         }
         clearing = task
         let cleared = await task.value
