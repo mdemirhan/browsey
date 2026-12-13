@@ -239,9 +239,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     ///
     /// With `stayed`, the items listed both before and now, a folder's listing read again: only pictures among them
     /// count, as one that left or came (moved to the Trash with its sidecars, brought back by Undo) has nothing on
-    /// screen to draw again, and what was made of it is of the same sidecars; and a sidecar named counts only where
-    /// its date or size changed, or where it has neither (a link), as a change on disk may merely name it (another
-    /// app's tags, a write of Browsey's own heard again).
+    /// screen to draw again, and what was made of it is of the same sidecars. Each picture's sidecars by name
+    /// (`ListingSidecars.byName`, those hidden by their flag among them) count where their date or size changed, named
+    /// by the change or not: a read may find a sidecar written after the change it answers, whose own change then
+    /// finds it as it was read; and one with neither (a link) where the change may be it, as a change on disk may
+    /// merely name a sidecar (another app's tags, a write of Browsey's own heard again).
     static func picturesTouched(
         by changedPaths: [String]?, before: ListingSidecars, now: ListingSidecars, among: Set<DiskPath>? = nil,
         stayed: Set<DiskPath>? = nil
@@ -249,31 +251,30 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         var touched = Set<DiskPath>()
         let changed = changedPaths.map { Set($0.lazy.map(DiskPath.init)) }
         if let stayed {
-            // A read that names nothing (a tab or window coming back, which no watch kept current) compares every
-            // sidecar's time and size, as one that names everything does: a sidecar edited meanwhile is found so.
-            let named = changed.flatMap { $0.isEmpty ? nil : $0 }
             struct Stamp: Equatable {
                 let modifiedMs: Int64?
                 let sizeBytes: Int64?
             }
-            func stamps(_ sidecars: ListingSidecars) -> [DiskPath: Stamp] {
-                var stamps: [DiskPath: Stamp] = [:]
-                for entries in sidecars.byPicture.values {
-                    for entry in entries {
-                        stamps[DiskPath(entry.path)] = Stamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
-                    }
+            var was: [DiskPath: Stamp] = [:]
+            for entries in before.byName.values {
+                for entry in entries {
+                    was[DiskPath(entry.path)] = Stamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
                 }
-                return stamps
             }
-            let (was, isNow) = (stamps(before), stamps(now))
-            for (sidecar, pictures) in now.picturesOf where named?.contains(sidecar) != false {
-                // One that came or went is a pairing that changed, below.
-                guard let stampBefore = was[sidecar], let stamp = isNow[sidecar] else { continue }
-                // One with no time and size to tell by (a link) is taken as changed when a change may be it: not when
-                // the read named nothing and only compares.
-                let unstamped = stamp.modifiedMs == nil && stamp.sizeBytes == nil
-                guard stamp != stampBefore || (unstamped && changed?.isEmpty != true) else { continue }
-                touched.formUnion(pictures.lazy.filter { stayed.contains($0) })
+            for (picture, entries) in now.byName where stayed.contains(picture) {
+                for entry in entries {
+                    let sidecar = DiskPath(entry.path)
+                    // One that came or went is a pairing that changed, below.
+                    guard let stampBefore = was[sidecar] else { continue }
+                    let stamp = Stamp(modifiedMs: entry.modifiedMs, sizeBytes: entry.sizeBytes)
+                    // One with no time and size to tell by (a link) is taken as changed when a change may be it: named,
+                    // or a read that names everything; not when the read named nothing and only compares.
+                    let unstamped = stamp.modifiedMs == nil && stamp.sizeBytes == nil
+                    let named = changed.map { $0.isEmpty ? false : $0.contains(sidecar) } ?? true
+                    guard stamp != stampBefore || (unstamped && named) else { continue }
+                    touched.insert(picture)
+                    break
+                }
             }
         } else {
             for sidecars in [before, now] where changed?.isEmpty != true {
@@ -282,11 +283,17 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 }
             }
         }
-        for picture in among ?? Set(before.byPicture.keys).union(now.byPicture.keys)
-        where stayed?.contains(picture) != false {
-            let was = Set((before.byPicture[picture] ?? []).map(\.path))
-            let isNow = Set((now.byPicture[picture] ?? []).map(\.path))
-            if was != isNow { touched.insert(picture) }
+        // A pairing that changed: in what is folded (`byPicture`), or in what is read (`byName`, the hidden ones too).
+        let candidates =
+            among
+            ?? Set(before.byPicture.keys).union(now.byPicture.keys).union(before.byName.keys).union(now.byName.keys)
+        for picture in candidates where stayed?.contains(picture) != false && !touched.contains(picture) {
+            for (was, isNow) in [(before.byPicture, now.byPicture), (before.byName, now.byName)] {
+                if Set((was[picture] ?? []).map(\.path)) != Set((isNow[picture] ?? []).map(\.path)) {
+                    touched.insert(picture)
+                    break
+                }
+            }
         }
         return touched
     }
@@ -956,7 +963,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         // so they are drawn again too, though the pictures themselves didn't change. Of pictures listed before and now
         // only: one moved to the Trash with its sidecars, or brought back with them by Undo, keeps what was made of it.
         let picturesTouched: Set<DiskPath>
-        if sameFolder, !sidecarsBefore.isEmpty || !sidecars.isEmpty {
+        if sameFolder, !sidecarsBefore.byName.isEmpty || !sidecars.byName.isEmpty {
             let listedNow = Set(whole.lazy.map { DiskPath($0.path) })
             let stayed = Set(wholeBefore.lazy.map { DiskPath($0.path) }.filter { listedNow.contains($0) })
             picturesTouched = Self.picturesTouched(

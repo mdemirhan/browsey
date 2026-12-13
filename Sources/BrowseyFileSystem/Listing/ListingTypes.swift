@@ -139,21 +139,23 @@ public struct DirectorySnapshot: Sendable, Hashable, Codable {
     public var dateTakenTimeZoneID: String? = nil
     /// The groups the entries were read for, whose date is each entry's `groupTimeMs`; nil when not said.
     public var groupRead: DirectoryGroupRead? = nil
-    /// Whether a file with a sidecar's extension was left out as hidden by its flag (hidden files not shown), so its
-    /// pictures' sidecars aren't all in the entries; nil where the read doesn't say, which is taken as left out.
-    public var leftOutHiddenSidecar: Bool? = nil
+    /// The files with a sidecar's extension left out as hidden by their flag (hidden files not shown), not listed but
+    /// kept for their pictures' stars and turn (`ListingSidecars`); nil where the read doesn't say, which is taken as
+    /// some left out and not kept.
+    public var hiddenSidecars: [DirectoryEntry]? = nil
     /// Whether the entries are of several folders (the unified Trash, each disk's Trash in one list), whose names are
     /// paired as one folder's; nil where the read doesn't say, which is taken as several.
     public var listsSeveralFolders: Bool? = nil
 
-    /// Whether every sidecar of the entries' pictures is among them, in their own folder: no file with a sidecar's
-    /// extension left out as hidden, and one folder listed, so the pairing made of them can stand for the looks beside
-    /// each picture (`ListingSidecars.answersLookups`).
-    public var holdsEverySidecar: Bool { leftOutHiddenSidecar == false && listsSeveralFolders == false }
+    /// Whether every sidecar of the entries' pictures is among them or `hiddenSidecars`, in their own folder: the read
+    /// says which it left out as hidden, and one folder listed, so the pairing made of them can stand for the looks
+    /// beside each picture (`ListingSidecars.answersLookups`).
+    public var holdsEverySidecar: Bool { hiddenSidecars != nil && listsSeveralFolders == false }
 
     public init(
         path: String, parentPath: String?, entries: [DirectoryEntry], modifiedTime: Double? = nil,
-        dateTakenTimeZoneID: String? = nil, groupRead: DirectoryGroupRead? = nil, leftOutHiddenSidecar: Bool? = nil,
+        dateTakenTimeZoneID: String? = nil, groupRead: DirectoryGroupRead? = nil,
+        hiddenSidecars: [DirectoryEntry]? = nil,
         listsSeveralFolders: Bool? = nil
     ) {
         self.path = path
@@ -162,7 +164,7 @@ public struct DirectorySnapshot: Sendable, Hashable, Codable {
         self.modifiedTime = modifiedTime
         self.dateTakenTimeZoneID = dateTakenTimeZoneID
         self.groupRead = groupRead
-        self.leftOutHiddenSidecar = leftOutHiddenSidecar
+        self.hiddenSidecars = hiddenSidecars
         self.listsSeveralFolders = listsSeveralFolders
     }
 

@@ -409,6 +409,56 @@ private final class LightsAsked: @unchecked Sendable {
         #expect(near(color(madeAhead.rendered), .blue))
     }
 
+    // A picture asked for again with its folder's listing, whose sidecar's time or size is no longer that of the
+    // sidecar its header was read with (edited while its folder wasn't shown, nothing heard), is read again: its
+    // stars are the sidecar's now. Asked with the same listing, or with none, what is kept stays.
+    @Test func aPictureAskedWithItsListingsChangedSidecarsIsReadAgain() async throws {
+        let folder = try TemporaryDirectory()
+        defer { folder.remove() }
+        let picture = folder.url.appending(path: "a.jpg")
+        let sidecar = folder.url.appending(path: "a.xmp")
+        try TestPictures.writeJPEG(width: 300, height: 200, color: .red, to: picture)
+        func rate(_ rating: Int) throws {
+            try Data(
+                """
+                <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="\(rating)"/>
+                </rdf:RDF></x:xmpmeta>
+                """.utf8
+            ).write(to: sidecar)
+        }
+        func listed(_ modified: Int64) throws -> [DirectoryEntry] {
+            let fields: [String: Any] = [
+                "path": sidecar.path, "name": "a.xmp", "fileExtension": "xmp", "kind": "file", "isHidden": false,
+                "isSymlink": false, "modifiedMs": modified, "sizeBytes": 200,
+            ]
+            return [try JSONDecoder().decode(DirectoryEntry.self, from: JSONSerialization.data(withJSONObject: fields))]
+        }
+        try rate(4)
+        // The same sidecars listed in another order (another sort, hidden files shown) are the same.
+        let other = try listed(7).map { entry -> DirectoryEntry in
+            var entry = entry
+            entry.path = folder.url.appending(path: "a.pp3").path
+            return entry
+        }
+        #expect(
+            PictureVersions.stamp(of: try listed(1) + other) == PictureVersions.stamp(of: other + (try listed(1))))
+        #expect(PictureVersions.stamp(of: try listed(1)) != PictureVersions.stamp(of: try listed(2)))
+        let loader = PictureLoader(pressure: MemoryPressure())
+        loader.load(picture.path, wants: wants(), ahead: false, sidecars: try listed(1))
+        let made = try #require(await loaded(loader, picture.path) { $0.renderTried })
+        #expect(made.header?.rating == .stars(4) && made.sidecarsStamp != nil)
+        try rate(2)
+        // The same listing, or none: kept as it is.
+        loader.load(picture.path, wants: wants(), ahead: false, sidecars: try listed(1))
+        loader.load(picture.path, wants: wants(), ahead: false)
+        #expect(loader.versions(of: picture.path)?.header?.rating == .stars(4))
+        // The listing read again, the sidecar's time another.
+        loader.load(picture.path, wants: wants(), ahead: false, sidecars: try listed(2))
+        let again = try #require(await loaded(loader, picture.path) { $0.renderTried })
+        #expect(again.header?.rating == .stars(2), "\(String(describing: again.header?.rating))")
+    }
+
     // The files ahead wait behind the file shown, and a step takes back the work for those left behind.
     @Test func workForFilesLeftBehindIsTakenBack() async throws {
         let folder = try TemporaryDirectory()

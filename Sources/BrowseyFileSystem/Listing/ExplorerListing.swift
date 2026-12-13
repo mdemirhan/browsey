@@ -334,9 +334,10 @@ enum ExplorerListing {
         }
         var types = PackageTypes()
         // A file with a sidecar's extension left out as hidden by its flag (`chflags hidden`, Windows' hidden
-        // attribute) may be a picture's sidecar the listing doesn't pair (`DirectorySnapshot.leftOutHiddenSidecar`).
-        // One hidden by its name ("._IMG.xmp", ".IMG.xmp") isn't: no picture shown has such a name.
-        var leftOutHiddenSidecar = false
+        // attribute) may be a picture's sidecar: it is kept aside, unlisted, for its pictures' stars and turn
+        // (`DirectorySnapshot.hiddenSidecars`). One hidden by its name ("._IMG.xmp", ".IMG.xmp") isn't: no picture
+        // shown has such a name.
+        var hiddenSidecars: [DirectoryEntry] = []
         for folder in folders {
             // On FAT and exFAT a file's Finder flags are in its AppleDouble file ("._name") beside it, which the
             // folder read doesn't look into: an alias there is known by asking about the file, only for a file that
@@ -344,10 +345,16 @@ enum ExplorerListing {
             let appleDouble = Self.appleDoubleNames(folder.records)
             for record in folder.records {
                 guard isVisible(record, in: folder.path) else {
-                    if !leftOutHiddenSidecar, !includeHidden, record.hasHiddenFlag, !record.name.hasPrefix("."),
+                    if !includeHidden, record.hasHiddenFlag, record.type == .file, !record.name.hasPrefix("."),
                         SidecarIndex.extensions.contains(extensionName(ofName: record.name))
                     {
-                        leftOutHiddenSidecar = true
+                        var sidecar = DirectoryEntry(
+                            path: join(folder.path, record.name), name: record.name,
+                            fileExtension: extensionName(ofName: record.name), kind: .file, isHidden: true,
+                            isSymlink: false)
+                        sidecar.modifiedMs = record.lstat?.mtimeMs
+                        sidecar.sizeBytes = record.lstat?.size
+                        hiddenSidecars.append(sidecar)
                     }
                     continue
                 }
@@ -485,7 +492,9 @@ enum ExplorerListing {
             path: directoryPath, parentPath: DiskPath(directoryPath) == DiskPath(parent) ? nil : parent,
             entries: sorted,
             modifiedTime: modifiedTime,
-            dateTakenTimeZoneID: takenTimeZoneID, groupRead: groupRead, leftOutHiddenSidecar: leftOutHiddenSidecar,
+            dateTakenTimeZoneID: takenTimeZoneID, groupRead: groupRead,
+            // A listing of several folders (the unified Trash) keeps none: their names would be paired across disks.
+            hiddenSidecars: folders.count > 1 ? nil : hiddenSidecars,
             listsSeveralFolders: folders.count > 1)
     }
 

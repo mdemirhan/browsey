@@ -58,6 +58,8 @@ struct TrashFoldersTests {
         // Its names are paired as one folder's though they are of several: not a listing that holds every sidecar of
         // its pictures.
         #expect(snapshot.listsSeveralFolders == true && !snapshot.holdsEverySidecar)
+        // Nor are the sidecars hidden by their flag kept aside: a disk's would be paired with another disk's pictures.
+        #expect(snapshot.hiddenSidecars == nil)
     }
 
     @Test func aSortOtherThanNameLinesUpWithTheItemsOfEveryDisk() async throws {

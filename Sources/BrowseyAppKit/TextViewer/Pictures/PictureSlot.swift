@@ -290,6 +290,7 @@ final class PictureSlot {
         stopReadingText()
         landingRest?.cancel()
         editsCheck?.cancel()
+        sidecarsCheck?.cancel()
         if let path { loader.stopListening(path, token) }
         loader.forgetSlot(ObjectIdentifier(self))
     }
@@ -310,9 +311,13 @@ final class PictureSlot {
 
     /// The picture shown read again, its zoom kept, and the version it showed (the RAW rendered for a part of
     /// one of several shown at 100%, the embedded JPEG J chose): what its sidecars say changed (its stars, its turn).
-    func readAgain() {
+    /// `lookingBeside`: its sidecars looked for beside it, not taken from the pane's listing, which may not have them
+    /// yet (`checkSidecars` found them changed).
+    func readAgain(lookingBeside: Bool = false) {
         guard let path else { return }
-        show(path, modified: nil, rawFiles: rawFiles, fit: imageView.fit, scale: imageView.scale, again: true)
+        show(
+            path, modified: nil, rawFiles: rawFiles, fit: imageView.fit, scale: imageView.scale, again: true,
+            sidecarsBeside: lookingBeside)
     }
 
     /// The pane's RAW options changed: kept for the files shown from now on, and where the switches changed, the file
@@ -383,9 +388,10 @@ final class PictureSlot {
     /// Shows the picture at `path` (nil: none), at `fit` and `scale` once it comes, or keeping the zoom of the one
     /// shown and the version chosen when `again`, the same file changed on disk, which forgets what was kept of it.
     /// `handed`: the whole of `path` the other picture showed (Swap), drawn as soon as the picture is, not made again.
+    /// `sidecarsBeside`: its sidecars looked for beside it rather than taken from the pane's listing.
     func show(
         _ path: String?, modified: Date?, rawFiles: RawFilesOptions, fit: ViewerImageView.Fit, scale: CGFloat,
-        middle: CGPoint? = nil, again: Bool = false, handed: HandedWhole? = nil
+        middle: CGPoint? = nil, again: Bool = false, handed: HandedWhole? = nil, sidecarsBeside: Bool = false
     ) {
         if let old = self.path { loader.stopListening(old, token) }
         // Another file: Select Area's area was of the one before.
@@ -393,8 +399,11 @@ final class PictureSlot {
         token = nil
         shows += 1
         let number = shows
+        showBegan = .now
         editsCheck?.cancel()
         editsCheck = nil
+        sidecarsCheck?.cancel()
+        sidecarsCheck = nil
         landingRest?.cancel()
         landingRest = nil
         if !again {
@@ -498,7 +507,7 @@ final class PictureSlot {
         hearingKept = true
         let token = loader.load(
             path, wants: currentWants, modified: modified, ahead: false, takesWholes: takesWholes,
-            sidecars: listedSidecars(path)
+            sidecars: sidecarsBeside ? nil : listedSidecars(path)
         ) { [weak self] made in
             guard let self, self.shows == number else { return }
             self.arrived(made)
@@ -648,6 +657,7 @@ final class PictureSlot {
         let waitEnded = awaitingAdjusted && !versions.standsIn && (versions.renderTried || versions.isUnreadable)
         if waitEnded { awaitingAdjusted = false }
         if hearingKept { checkSavedEdits() }
+        checkSidecarsIfReadBefore()
         if madeAgainIfChanged() { return }
         takeBackFindings()
         // RAW Only, and the RAW couldn't be rendered: its embedded JPEG, not read until now, shows in its place.
@@ -700,6 +710,66 @@ final class PictureSlot {
             else { return }
             self.loader.forgetSavedEdits(of: path)
             self.renderedAgain(path)
+        }
+    }
+
+    /// When the picture shown was asked for, again or not.
+    private var showBegan = ContinuousClock.now
+    /// The show whose picture's sidecars were checked (`checkSidecarsIfReadBefore`), and the check waiting or running.
+    private var sidecarsChecked = 0
+    private var sidecarsCheck: Task<Void, Never>?
+
+    /// The rule for the stars and turn of a picture made before it was shown (kept from before, made ahead, or being
+    /// made as it was asked for): they are trusted only where the pane's listing, as it is now, pairs the picture
+    /// with the sidecars its header was read with (`PictureVersions.readWith`, which the loader also asks, making
+    /// it again where they differ). Such a listing is kept current by its folder's watch, which tells of a change
+    /// (`ContentPaneController.picturesTouched`): nothing is looked at. Anywhere else (search results, whose folders
+    /// nothing watches; a share; a header read without a listing) its sidecars are looked at again once it rests
+    /// (`checkSidecars`).
+    private func checkSidecarsIfReadBefore() {
+        guard sidecarsChecked != shows, !versions.standsIn, versions.header != nil, let path,
+            let readAt = versions.headerReadAt
+        else { return }
+        sidecarsChecked = shows
+        // A header read with a listing that says otherwise now (one joined as another pane's older listing began it)
+        // is checked whenever it was read.
+        guard readAt < showBegan || versions.readWith(listedSidecars(path)) == false, !listingVouches(path)
+        else { return }
+        checkSidecars(after: Self.editsCheckRest)
+    }
+
+    /// One of the picture shown's sidecars changed on disk, as the viewer's watch of its folder heard: looked at
+    /// (`checkSidecars`) unless the pane's listing vouches for them, whose folder's watch reads it again and tells of
+    /// the change (`ContentPaneController.picturesTouched`), so the picture is read once.
+    func sidecarsMayHaveChanged() {
+        guard let path, !listingVouches(path) else { return }
+        checkSidecars()
+    }
+
+    /// Whether the pane's listing pairs the picture at `path` with the sidecars its header was read with, where the
+    /// header read takes them from it (`XMPLookup.listingSays`).
+    private func listingVouches(_ path: String) -> Bool {
+        versions.readWith(listedSidecars(path)) == true
+            && XMPLookup.listingSays(stem: (DiskPath(path).name as NSString).deletingPathExtension)
+    }
+
+    /// The picture shown's sidecars looked at again, after `rest`, off the main thread, by name beside it as they are
+    /// now (`XMPLookup.summary`, which reads again only one whose time or size changed): where the stars or turn they
+    /// give differ from those it was made with, it is read again, its zoom kept (`readAgain`), its sidecars looked for
+    /// beside it as they were here. Also when the viewer's watch of the file's folder heard one of its sidecars' names.
+    func checkSidecars(after rest: Duration = .zero) {
+        guard let path, let header = versions.header, !versions.standsIn else { return }
+        let number = shows
+        let made = (rating: header.rating, turn: header.sidecarTurn)
+        sidecarsCheck?.cancel()
+        sidecarsCheck = Task { [weak self] in
+            if rest > .zero { try? await Task.sleep(for: rest) }
+            guard !Task.isCancelled, self?.shows == number else { return }
+            let xmp = await PictureWork.run(qos: .utility) { XMPLookup.summary(ofPicture: path) }
+            guard !Task.isCancelled, let self, self.shows == number, let shown = self.path, samePath(shown, path),
+                xmp?.rating != made.rating || xmp?.orientation != made.turn
+            else { return }
+            self.readAgain(lookingBeside: true)
         }
     }
 

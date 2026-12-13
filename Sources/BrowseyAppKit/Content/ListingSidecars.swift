@@ -18,7 +18,9 @@ struct ListingSidecars: Sendable {
     let caseSensitive: Bool
     /// Each picture's sidecars by their names alone, before any is narrowed to the picture it says it is for: what the
     /// facts of a picture are read with and stamped by (`sidecarFiles(for:)`), so a narrowing read after the folder
-    /// shows changes no stamp. The facts read leave a sidecar out that names another picture's extension.
+    /// shows changes no stamp. The facts read leave a sidecar out that names another picture's extension. With the
+    /// sidecars hidden by their flag the listing left out (`DirectorySnapshot.hiddenSidecars`), which are read for
+    /// their pictures' stars and turn but neither shown, folded nor carried: they are in no other field.
     let byName: [DiskPath: [DirectoryEntry]]
     /// Whether `byName` says which sidecars each picture of the listing has, so a look for them takes them from it
     /// rather than looking beside the picture (`XMPLookup`): made by `make` from one folder's listing whole
@@ -47,12 +49,20 @@ struct ListingSidecars: Sendable {
         self.answersLookups = answersLookups
     }
 
-    /// The sidecars of `entries`, the listing of a folder on a disk that tells case apart or not; `answersLookups` as
-    /// `make` finds it.
-    init(_ entries: [DirectoryEntry], caseSensitive: Bool, answersLookups: Bool = false) {
-        let index = SidecarIndex(
-            names: entries.map(\.name), isFolder: entries.map { $0.kind.isDirectoryKind || $0.kind == .bundle },
-            caseSensitive: caseSensitive)
+    /// The sidecars of `entries`, the listing of a folder on a disk that tells case apart or not, and of `hidden`, the
+    /// sidecars hidden by their flag it left out (in `byName` alone); `answersLookups` as `make` finds it.
+    init(
+        _ entries: [DirectoryEntry], hidden: [DirectoryEntry] = [], caseSensitive: Bool, answersLookups: Bool = false
+    ) {
+        var names = entries.map(\.name)
+        var isFolder = entries.map { $0.kind.isDirectoryKind || $0.kind == .bundle }
+        // The hidden ones come after the listing's: a position past it is one of them.
+        let listedCount = entries.count
+        if !hidden.isEmpty {
+            names += hidden.lazy.map(\.name)
+            isFolder += repeatElement(false, count: hidden.count)
+        }
+        let index = SidecarIndex(names: names, isFolder: isFolder, caseSensitive: caseSensitive)
         self.caseSensitive = caseSensitive
         guard !index.isEmpty else {
             folded = []
@@ -62,23 +72,36 @@ struct ListingSidecars: Sendable {
             self.answersLookups = answersLookups
             return
         }
+        func entry(_ position: Int) -> DirectoryEntry {
+            position < listedCount ? entries[position] : hidden[position - listedCount]
+        }
         var byPicture: [DiskPath: [DirectoryEntry]] = [:]
+        var byName: [DiskPath: [DirectoryEntry]] = [:]
         byPicture.reserveCapacity(index.sidecarsOf.count)
-        for (picture, sidecars) in index.sidecarsOf {
-            byPicture[DiskPath(entries[picture].path)] = sidecars.map { entries[$0] }
+        for (picture, sidecars) in index.sidecarsOf where picture < listedCount {
+            let key = DiskPath(entries[picture].path)
+            guard !hidden.isEmpty else {
+                byPicture[key] = sidecars.map { entries[$0] }
+                continue
+            }
+            let listed = sidecars.filter { $0 < listedCount }
+            if !listed.isEmpty { byPicture[key] = listed.map { entries[$0] } }
+            byName[key] = sidecars.map(entry)
         }
         var picturesOf: [DiskPath: [DiskPath]] = [:]
         picturesOf.reserveCapacity(index.picturesOf.count)
-        for (sidecar, pictures) in index.picturesOf {
-            picturesOf[DiskPath(entries[sidecar].path)] = pictures.map { DiskPath(entries[$0].path) }
+        for (sidecar, pictures) in index.picturesOf where sidecar < listedCount {
+            picturesOf[DiskPath(entries[sidecar].path)] = pictures.compactMap {
+                $0 < listedCount ? DiskPath(entries[$0].path) : nil
+            }
         }
         var folded: [DirectoryEntry] = []
-        folded.reserveCapacity(entries.count - index.picturesOf.count)
+        folded.reserveCapacity(listedCount - picturesOf.count)
         for (position, entry) in entries.enumerated() where index.picturesOf[position] == nil { folded.append(entry) }
         self.folded = folded
         self.byPicture = byPicture
         self.picturesOf = picturesOf
-        byName = byPicture
+        self.byName = hidden.isEmpty ? byPicture : byName
         self.answersLookups = answersLookups
     }
 
@@ -87,17 +110,18 @@ struct ListingSidecars: Sendable {
     /// pictures (`XMPLookup.listingAnswers`: the mount table, then the disk, a few calls whatever the folder holds),
     /// only where every sidecar of its pictures is among `entries` (`holdsEverySidecar`).
     static func make(
-        _ entries: [DirectoryEntry], folder: String, holdsEverySidecar: Bool = false
+        _ entries: [DirectoryEntry], hidden: [DirectoryEntry] = [], folder: String, holdsEverySidecar: Bool = false
     ) async -> ListingSidecars {
         await Task.detached(priority: .userInitiated) {
             let answers = holdsEverySidecar && XMPLookup.listingAnswers(forFolder: folder)
             // Most folders have no file with a sidecar's extension: nothing more is asked of the disk for them.
-            guard entries.contains(where: { SidecarIndex.extensions.contains($0.fileExtension) }) else {
+            guard !hidden.isEmpty || entries.contains(where: { SidecarIndex.extensions.contains($0.fileExtension) })
+            else {
                 return ListingSidecars(
                     folded: [], byPicture: [:], picturesOf: [:], caseSensitive: false, answersLookups: answers)
             }
             let caseSensitive = ((try? NativeFS.isCaseSensitive(folder)) ?? nil) ?? false
-            return ListingSidecars(entries, caseSensitive: caseSensitive, answersLookups: answers)
+            return ListingSidecars(entries, hidden: hidden, caseSensitive: caseSensitive, answersLookups: answers)
         }.value
     }
 

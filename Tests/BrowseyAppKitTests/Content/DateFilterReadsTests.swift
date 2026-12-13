@@ -578,6 +578,64 @@ extension ExplorerWindowlessTests {
             #expect(ContentPaneController.picturesTouched(by: nil, before: link, now: link, stayed: stayed) == stayed)
         }
 
+        // The sidecars hidden by their flag, which the listing left out, are paired for what is read of their pictures
+        // (`byName`) and nothing else: not folded, not marked, not carried with their pictures by a write.
+        @Test func hiddenSidecarsArePairedOnlyForWhatIsRead() {
+            let (a, b) = (sidecarEntry("a.jpg", 1, 100), sidecarEntry("b.jpg", 1, 100))
+            let (hidden, shown) = (sidecarEntry("a.xmp", 1, 10), sidecarEntry("b.xmp", 1, 10))
+            let sidecars = ListingSidecars([a, b, shown], hidden: [hidden], caseSensitive: false)
+            #expect(sidecars.byName[DiskPath("/f/a.jpg")] == [hidden])
+            #expect(sidecars.byName[DiskPath("/f/b.jpg")] == [shown])
+            #expect(sidecars.byPicture[DiskPath("/f/a.jpg")] == nil && sidecars.byPicture.count == 1)
+            #expect(Array(sidecars.picturesOf.keys) == [DiskPath("/f/b.xmp")])
+            #expect(sidecars.folded == [a, b])
+            #expect(sidecars.carried(with: ["/f/a.jpg"], onlyWhenAllGo: false).isEmpty)
+            // Only hidden ones: no picture has a sidecar folded, and what is read has them all the same.
+            let onlyHidden = ListingSidecars([a, b], hidden: [hidden], caseSensitive: false)
+            #expect(onlyHidden.isEmpty && onlyHidden.folded == [a, b])
+            #expect(onlyHidden.byName[DiskPath("/f/a.jpg")] == [hidden])
+        }
+
+        // A folder read again finds the pictures whose sidecars hidden by their flag were written, changed or removed;
+        // and a sidecar changed with no change naming it (written after the change the read answers, whose own change
+        // then finds it as it was read) is found by its time and size all the same.
+        @Test func aHiddenSidecarChangedOrOneNotNamedTouchesItsPicture() {
+            let (a, b) = (sidecarEntry("a.jpg", 1, 100), sidecarEntry("b.jpg", 1, 100))
+            let stayed: Set<DiskPath> = [DiskPath("/f/a.jpg"), DiskPath("/f/b.jpg")]
+            let touchesA: Set<DiskPath> = [DiskPath("/f/a.jpg")]
+            func listing(_ hidden: [DirectoryEntry], _ shown: [DirectoryEntry] = []) -> ListingSidecars {
+                ListingSidecars([a, b] + shown, hidden: hidden, caseSensitive: false)
+            }
+            let none = listing([])
+            let one = listing([sidecarEntry("a.xmp", 1, 10)])
+            let edited = listing([sidecarEntry("a.xmp", 2, 12)])
+            let named = ["/f/a.xmp"]
+            #expect(
+                ContentPaneController.picturesTouched(by: named, before: none, now: one, stayed: stayed) == touchesA)
+            #expect(
+                ContentPaneController.picturesTouched(by: named, before: one, now: edited, stayed: stayed) == touchesA)
+            #expect(
+                ContentPaneController.picturesTouched(by: named, before: one, now: none, stayed: stayed) == touchesA)
+            #expect(ContentPaneController.picturesTouched(by: named, before: one, now: one, stayed: stayed).isEmpty)
+            // The change named b's sidecar; a's changed too.
+            let both = listing([], [sidecarEntry("a.xmp", 1, 10), sidecarEntry("b.xmp", 1, 10)])
+            let aEdited = listing([], [sidecarEntry("a.xmp", 2, 12), sidecarEntry("b.xmp", 1, 10)])
+            #expect(
+                ContentPaneController.picturesTouched(by: ["/f/b.xmp"], before: both, now: aEdited, stayed: stayed)
+                    == touchesA)
+        }
+
+        /// An entry of the folder `/f` as its listing keeps it, with its time and size.
+        private func sidecarEntry(_ name: String, _ modified: Int64?, _ size: Int64?) -> DirectoryEntry {
+            var fields: [String: Any] = [
+                "path": "/f/\(name)", "name": name, "fileExtension": String(name.split(separator: ".").last!),
+                "kind": "file", "isHidden": false, "isSymlink": false,
+            ]
+            fields["modifiedMs"] = modified
+            fields["sizeBytes"] = size
+            return try! JSONDecoder().decode(DirectoryEntry.self, from: JSONSerialization.data(withJSONObject: fields))
+        }
+
         // Search results' Date Taken column reads each result's own date, though the folder was listed for Date Taken.
         @Test func searchResultsReadTheirOwnDateTaken() async throws {
             let harness = try ExplorerHarness.windowless()

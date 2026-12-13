@@ -121,7 +121,7 @@ No blockers.
 
 ## Left, older than the change
 
-- A sidecar hidden by its flag written, changed or removed while its folder is shown reaches Info but not the Viewer's stars, and the Previews views show no stars from a hidden sidecar (QA, the same on `main`).
-- A sidecar changed while search results are shown reaches Info but not the Viewer's stars (QA, the same on `main`).
+- A sidecar hidden by its flag written, changed or removed while its folder is shown reaches Info but not the Viewer's stars, and the Previews views show no stars from a hidden sidecar (QA, the same on `main`). Fixed since: `docs/records/viewer-sidecar-changes.md`.
+- A sidecar changed while search results are shown reaches Info but not the Viewer's stars (QA, the same on `main`). Fixed since, as above.
 - Saved edits didn't check `photoshop:SidecarForExtension` (Astra): fixed after the change landed, at the owner's word, with a test.
-- A folder read again under search results doesn't tell the loader its pictures' sidecars changed (Neon).
+- A folder read again under search results doesn't tell the loader its pictures' sidecars changed (Neon). Covered since by the Viewer's check of a picture where no listing vouches, as above.

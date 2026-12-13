@@ -864,6 +864,115 @@ extension ExplorerWindowlessTests {
                 await waitUntil { slot.header?.rating == .stars(2) }, "\(String(describing: slot.header?.rating))")
         }
 
+        /// A sidecar giving `rating` stars to the picture `name` in the harness's folder, hidden by its flag if `hidden`.
+        private func rate(_ harness: ExplorerHarness, _ name: String, _ rating: Int, hidden: Bool = false) throws {
+            let url = harness.folder.appending(name)
+            try Data(
+                """
+                <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+                <rdf:Description rdf:about="" xmlns:xmp="http://ns.adobe.com/xap/1.0/" xmp:Rating="\(rating)"/>
+                </rdf:RDF></x:xmpmeta>
+                """.utf8
+            ).write(to: url)
+            if hidden { #expect(chflags(url.path, UInt32(UF_HIDDEN)) == 0) }
+        }
+
+        // A sidecar hidden by its flag, Hidden Files off, is read with its picture from the folder's listing (the
+        // Previews views' facts and the Viewer alike), and written, changed or removed while its picture is shown, the
+        // folder read again, the Viewer shows what it says now.
+        @Test func aSidecarHiddenByItsFlagReachesTheViewerAsItChanges() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "b.jpg") {
+                for name in ["a", "b"] {
+                    try TestPictures.writeJPEG(
+                        width: 300, height: 200, color: .blue, to: harness.folder.appending("\(name).jpg"))
+                }
+                try rate(harness, "a.xmp", 3, hidden: true)
+            }
+            let a = real(harness, "a.jpg")
+            let viewer = try open(a, in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { viewer.path == a && slot.drawn != nil && slot.header?.rating == .stars(3) })
+            #expect(tab.content.sidecarFiles(for: DiskPath(a)).map(\.name) == ["a.xmp"])
+            #expect(tab.content.listedSidecars(of: DiskPath(a))?.map(\.name) == ["a.xmp"])
+            #expect(!tab.content.entries.contains { $0.name == "a.xmp" })
+            func folderReadAgain(naming name: String) {
+                tab.services.directoryService.cache.clear()
+                harness.windows.folderChanged(
+                    windowID: tab.windowID,
+                    FolderChange(path: tab.folderPath, changedPaths: [real(harness, name)]))
+            }
+            try rate(harness, "a.xmp", 5, hidden: true)
+            folderReadAgain(naming: "a.xmp")
+            #expect(
+                await waitUntil { slot.header?.rating == .stars(5) }, "\(String(describing: slot.header?.rating))")
+            try FileManager.default.removeItem(at: harness.folder.appending("a.xmp"))
+            folderReadAgain(naming: "a.xmp")
+            #expect(await waitUntil { slot.header?.rating == nil }, "\(String(describing: slot.header?.rating))")
+            // One written for the other picture, made ready ahead.
+            try rate(harness, "b.xmp", 2, hidden: true)
+            folderReadAgain(naming: "b.xmp")
+            #expect(await waitUntil { tab.content.sidecarFiles(for: DiskPath(real(harness, "b.jpg"))).count == 1 })
+            try arrow(right: true, in: tab)
+            #expect(
+                await waitUntil { viewer.path == real(harness, "b.jpg") && slot.header?.rating == .stars(2) },
+                "\(String(describing: slot.header?.rating))")
+        }
+
+        // A sidecar changed where no listing says a picture's sidecars (a folder whose listing can't stand for the
+        // looks: search results, a share, a tab come back unwatched), and nothing tells of it: the picture viewed
+        // before, stepped back to, looks at its sidecars again and shows what they say now.
+        @Test func aSidecarNoOneToldOfIsFoundAsItsPictureIsShownAgain() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "b.jpg") {
+                for name in ["a", "b"] {
+                    try TestPictures.writeJPEG(
+                        width: 300, height: 200, color: .blue, to: harness.folder.appending("\(name).jpg"))
+                }
+            }
+            let (a, b) = (real(harness, "a.jpg"), real(harness, "b.jpg"))
+            let viewer = try open(a, in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { viewer.path == a && slot.drawn != nil && slot.header != nil })
+            #expect(slot.header?.rating == nil)
+            try arrow(right: true, in: tab)
+            #expect(await waitUntil { viewer.path == b && slot.drawn != nil })
+            tab.content.folderWasUnwatched()
+            #expect(tab.content.listedSidecars(of: DiskPath(a)) == nil)
+            try rate(harness, "a.xmp", 4)
+            try arrow(right: false, in: tab)
+            #expect(
+                await waitUntil { viewer.path == a && slot.header?.rating == .stars(4) },
+                "\(String(describing: slot.header?.rating))")
+        }
+
+        // A sidecar written beside the picture shown, where no listing tells of it (search results, whose folders
+        // nothing else watches; here the pane's listing no longer stands for the looks), is heard by the viewer's own
+        // watch of the picture's folder: the picture shows what it says, still shown.
+        @Test func aSidecarWrittenBesideThePictureShownIsHeardByTheViewer() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await tab(harness, last: "a.jpg") {
+                try TestPictures.writeJPEG(width: 300, height: 200, color: .blue, to: harness.folder.appending("a.jpg"))
+            }
+            let a = real(harness, "a.jpg")
+            let viewer = try open(a, in: tab)
+            let slot = viewer.pictures.main
+            #expect(await waitUntil { viewer.path == a && slot.drawn != nil && viewer.watchBegun == a })
+            #expect(slot.header?.rating == nil)
+            tab.content.folderWasUnwatched()
+            try rate(harness, "a.jpg.xmp", 3)
+            #expect(
+                await waitUntil { slot.header?.rating == .stars(3) }, "\(String(describing: slot.header?.rating))")
+            #expect(TextViewerController.isSidecarName("A.JPG.XMP", of: "a.jpg"))
+            #expect(TextViewerController.isSidecarName("a.xmp", of: "A.JPG"))
+            #expect(TextViewerController.isSidecarName("a.pp3", of: "a.jpg"))
+            #expect(!TextViewerController.isSidecarName("a.txt", of: "a.jpg"))
+            #expect(!TextViewerController.isSidecarName("ab.xmp", of: "a.jpg"))
+        }
+
         // A picture made at its own size has no part made at its own pixels, however far it is zoomed: it would be
         // decoded twice, and over an animation a still frame would stop it. A picture made smaller than its pixels
         // has its part made once zoomed past them.

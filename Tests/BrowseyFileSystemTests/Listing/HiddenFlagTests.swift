@@ -68,20 +68,28 @@ struct HiddenFlagTests {
         }
     }
 
-    // A listing that leaves out a file with a sidecar's extension hidden by its flag says so: its pictures' sidecars
-    // aren't all in it, and a look for them looks on disk. One hidden by its name, or shown with hidden files, isn't.
-    @Test func aListingSaysWhenItLeftOutASidecarHiddenByItsFlag() async throws {
+    // A listing keeps aside, unlisted, the files with a sidecar's extension it left out as hidden by their flag, with
+    // their times and sizes, for their pictures' stars: its pictures' sidecars are all in it or among them. One hidden
+    // by its name, or shown with hidden files, isn't kept aside.
+    @Test func aListingKeepsAsideTheSidecarsHiddenByTheirFlag() async throws {
         try await withTemporaryDirectory { directory in
             let root = try makeFolder(directory)
             // A service of its own for each read: none is taken from a listing kept from before.
-            #expect(try await service().snapshot(path: root).leftOutHiddenSidecar == false)
+            let none = try await service().snapshot(path: root)
+            #expect(none.hiddenSidecars == [] && none.holdsEverySidecar)
             FileManager.default.createFile(atPath: root + "/._IMG.xmp", contents: nil)
-            FileManager.default.createFile(atPath: root + "/IMG.XMP", contents: nil)
+            FileManager.default.createFile(atPath: root + "/IMG.XMP", contents: Data("12345".utf8))
             #expect(chflags(root + "/._IMG.xmp", UInt32(UF_HIDDEN)) == 0)
-            #expect(try await service().snapshot(path: root, includeHidden: false).leftOutHiddenSidecar == false)
+            #expect(try await service().snapshot(path: root, includeHidden: false).hiddenSidecars == [])
             #expect(chflags(root + "/IMG.XMP", UInt32(UF_HIDDEN)) == 0)
-            #expect(try await service().snapshot(path: root).leftOutHiddenSidecar == true)
-            #expect(try await service().snapshot(path: root, includeHidden: true).leftOutHiddenSidecar == false)
+            let hidden = try await service().snapshot(path: root)
+            let kept = try #require(hidden.hiddenSidecars?.first)
+            #expect(hidden.hiddenSidecars?.count == 1 && hidden.holdsEverySidecar)
+            #expect(kept.path == root + "/IMG.XMP" && kept.name == "IMG.XMP" && kept.fileExtension == "xmp")
+            #expect(kept.isHidden && kept.sizeBytes == 5 && kept.modifiedMs != nil)
+            #expect(!hidden.entries.contains { $0.name == "IMG.XMP" })
+            let shown = try await service().snapshot(path: root, includeHidden: true)
+            #expect(shown.hiddenSidecars == [] && shown.entries.contains { $0.name == "IMG.XMP" })
         }
     }
 }

@@ -61,7 +61,7 @@ public enum XMPLookup {
     /// Whether a folder's listing says which sidecars a picture of the name `stem` without its extension has: not
     /// where the stem itself ends in a picture's or a movie's extension (`IMG.ARW.JPG`, exported), whose sidecar named
     /// after it (`IMG.ARW.xmp`) the listing leaves unpaired, as it may be the sidecar of a picture `IMG.ARW` instead.
-    static func listingSays(stem: String) -> Bool {
+    public static func listingSays(stem: String) -> Bool {
         let inner = (stem as NSString).pathExtension
         return inner.isEmpty || !SidecarIndex.isPictureOrMovie(extension: inner)
     }

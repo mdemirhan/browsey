@@ -2978,15 +2978,42 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         // name, and whether it is the file is found by asking the disk.
         let folder = NodePath.dirname(path)
         let name = Self.nameAnySpelling(NodePath.basename(path))
+        watchBegun = nil
         stopWatching = FSEventsFolderWatcher.watchFolder(
             path: folder,
             onChange: { [weak self] changed in
+                // One of the picture's sidecars: what it says is looked at, where nothing else may tell of it (a
+                // search's results, whose folders nothing else watches).
+                if changed.map({ Self.isSidecarName($0, of: name) }) ?? true { self?.sidecarMayHaveChanged() }
                 guard changed.map({ Self.nameAnySpelling($0) == name }) ?? true else { return }
                 self?.changedOnDisk()
             }, onFail: {},
             // The watch starts a moment after the file was read, and tells only of what changes from then on: a
             // change made in that moment is found by the file's date.
-            onStart: { [weak self] in self?.changedOnDisk() })
+            onStart: { [weak self] in
+                self?.watchBegun = path
+                self?.changedOnDisk()
+            })
+    }
+
+    /// The file whose folder's watch has begun (`watch`), for a test that changes the folder only once it has.
+    private(set) var watchBegun: String?
+
+    /// Whether `changed` may be a sidecar of the file named `name`, whatever their spellings: a sidecar's
+    /// extension (`SidecarIndex.extensions`) after the file's whole name or its name without its extension.
+    static func isSidecarName(_ changed: String, of name: String) -> Bool {
+        let (changed, name) = (nameAnySpelling(changed) as NSString, nameAnySpelling(name))
+        guard SidecarIndex.extensions.contains(changed.pathExtension) else { return false }
+        let base = changed.deletingPathExtension
+        return base == name || base == (name as NSString).deletingPathExtension
+    }
+
+    /// One of the picture shown's sidecars changed, or may have: the picture checks what they say now, where no
+    /// listing tells of it (`PictureSlot.sidecarsMayHaveChanged`). Several shown are each told by their pane's
+    /// listing, or checked as shown.
+    private func sidecarMayHaveChanged() {
+        guard shownBody == .image, !pictures.showsSeveral else { return }
+        pictures.main.sidecarsMayHaveChanged()
     }
 
     /// A name with its letter case and the way its accents are stored set aside: what a disk that ignores them takes

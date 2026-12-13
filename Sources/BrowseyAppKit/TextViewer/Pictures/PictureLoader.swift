@@ -25,6 +25,12 @@ struct PictureVersions: @unchecked Sendable {
     var madeHDR = false
     /// The file's date when it was read: one changed since is read again.
     var modified: Date?
+    /// The sidecars the header was read with, as a folder's listing gave them (`stamp(of:)`): asked with a listing
+    /// that says otherwise, it is read again. Nil where they were looked for beside the picture.
+    var sidecarsStamp: Int?
+    /// When the header was read: one read before a picture was shown may be of sidecars changed since, where nothing
+    /// tells (`PictureSlot.checkSidecars`).
+    var headerReadAt: ContinuousClock.Instant?
     /// What was made for a smaller room, handed to a slot to draw until the picture for its room is made
     /// (`PictureLoader.load`): nothing is asked of it (a part, a whole), and the picture made takes its place whole.
     var standsIn = false
@@ -62,6 +68,8 @@ struct PictureVersions: @unchecked Sendable {
             merged.header = made.header
             merged.headerTried = true
             merged.modified = made.modified
+            merged.sidecarsStamp = made.sidecarsStamp
+            merged.headerReadAt = made.headerReadAt
             merged.longestSide = made.longestSide
         }
         if made.embeddedTried, !embeddedTried {
@@ -79,6 +87,27 @@ struct PictureVersions: @unchecked Sendable {
 
     /// What it costs in memory.
     var bytes: Int { (embedded?.bytes ?? 0) + (rendered?.bytes ?? 0) }
+
+    /// What a picture's sidecars from its folder's listing are, for `sidecarsStamp`: their paths, times and sizes, in
+    /// any order, as a listing sorted otherwise, or with hidden files shown, lists the same sidecars in another.
+    static func stamp(of sidecars: [DirectoryEntry]) -> Int {
+        var sum = sidecars.count
+        for sidecar in sidecars {
+            var hasher = Hasher()
+            hasher.combine(DiskPath(sidecar.path))
+            hasher.combine(sidecar.modifiedMs)
+            hasher.combine(sidecar.sizeBytes)
+            sum = sum &+ hasher.finalize()
+        }
+        return sum
+    }
+
+    /// Whether the header was read with `sidecars`, a folder's listing's as it is now; nil where that can't be told:
+    /// none given, or the header read with none from a listing (its sidecars looked for beside the picture).
+    func readWith(_ sidecars: [DirectoryEntry]?) -> Bool? {
+        guard headerTried, let sidecars, let sidecarsStamp else { return nil }
+        return sidecarsStamp == Self.stamp(of: sidecars)
+    }
 
     /// What another key's versions of the same file give one asking anew: its header and a RAW's embedded JPEG, which
     /// no adjustment changes, so only the RAW is rendered again; another picture whole, which no adjustment touches.
@@ -671,7 +700,10 @@ final class PictureLoader {
         var standIn: PictureVersions?
         if let kept = cache.read(key) {
             let longest = Self.longestSide(kept.header, room: wants.room)
-            let changed = modified != nil && kept.modified != nil && modified != kept.modified
+            // Changed on disk: the file's date, or the sidecars its header was read with, as the listing says them now.
+            let changed =
+                (modified != nil && kept.modified != nil && modified != kept.modified)
+                || kept.readWith(sidecars) == false
             if changed || (kept.headerTried && kept.longestSide < longest && kept.header != nil)
                 || kept.lacksLight(wants.hdr)
             {
@@ -694,7 +726,7 @@ final class PictureLoader {
                 }
                 if changed { forget(path) } else { forget(key) }
             }
-        } else if let other = keptOtherwise(key, modified: modified, room: wants.room) {
+        } else if let other = keptOtherwise(key, modified: modified, sidecars: sidecars, room: wants.room) {
             // Kept for another way of asking: what no adjustment changes is taken, so only the RAW is rendered again.
             var taken = other.shared
             // A picture made without the light this screen shows: its header is taken, and its picture drawn until it
@@ -722,10 +754,13 @@ final class PictureLoader {
 
     /// What is kept of `key`'s file for another way of asking for it, of the file as it is and made for this room or
     /// a larger one, its header read: one with its embedded JPEG read too first, as it gives the most.
-    private func keptOtherwise(_ key: PictureKey, modified: Date?, room: CGSize) -> PictureVersions? {
+    private func keptOtherwise(
+        _ key: PictureKey, modified: Date?, sidecars: [DirectoryEntry]?, room: CGSize
+    ) -> PictureVersions? {
         let kept = RawAdjustments.every.filter { $0 != key.adjustments }.compactMap { adjustments -> PictureVersions? in
             guard let kept = cache.peek(PictureKey(key.path, adjustments)), kept.headerTried else { return nil }
             if modified != nil, kept.modified != nil, modified != kept.modified { return nil }
+            if kept.readWith(sidecars) == false { return nil }
             if kept.header != nil, kept.longestSide < Self.longestSide(kept.header, room: room) { return nil }
             return kept
         }
@@ -1196,6 +1231,8 @@ final class PictureLoader {
                 made.modified =
                     (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                     .contentModificationDate
+                made.sidecarsStamp = job.sidecars.map(PictureVersions.stamp)
+                made.headerReadAt = .now
                 if let header = PictureReader.header(url, path: job.path, sidecars: job.sidecars) {
                     made.header = header
                 } else if let raw = PictureReader.unsupportedRaw(url, path: job.path, sidecars: job.sidecars) {
