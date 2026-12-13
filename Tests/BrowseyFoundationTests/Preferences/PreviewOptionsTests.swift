@@ -5,11 +5,11 @@ import Testing
 @testable import BrowseyFoundation
 
 struct PreviewOptionsTests {
-    // View ▸ Captions changes one part of a preview view's captions; any other command none. Preview Grid starts with
-    // the name below, Preview Rows with the name on top.
+    // View ▸ Captions changes one part of a preview view's captions; any other command none. Both preview views start
+    // with the name below.
     @Test func eachCommandChangesItsPartOfTheCaptions() {
         #expect(PreviewLooks.defaults.grid == PreviewLook(caption: .name, captionPlace: .under))
-        #expect(PreviewLooks.defaults.rows == PreviewLook(caption: .name, captionPlace: .over))
+        #expect(PreviewLooks.defaults.rows == PreviewLook(caption: .name, captionPlace: .under))
         var look = PreviewLooks.defaults.grid
         PreviewLook.apply(.previewCaptionDetails, to: &look)
         PreviewLook.apply(.previewCaptionsOver, to: &look)

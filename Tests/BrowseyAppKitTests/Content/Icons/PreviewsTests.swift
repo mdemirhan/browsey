@@ -86,8 +86,8 @@ extension ExplorerWindowlessTests {
             tab.perform(.viewAsPreviewRows)
             probe.layout()
             #expect(previews.metrics.layout == .rows && tab.content.mode == .previewRows)
-            // Preview Rows starts with the name on top; Grid's are its own.
-            #expect(previews.metrics.caption == .name && previews.metrics.captionPlace == .over)
+            // Preview Rows starts with the name below; Grid's are its own.
+            #expect(previews.metrics.caption == .name && previews.metrics.captionPlace == .under)
             #expect(checked(.viewAsPreviewRows) == true && checked(.viewAsPreviewGrid) == false)
             tab.perform(.viewAsPreviewGrid)
             tab.perform(.previewCaptionDetails)
@@ -104,7 +104,7 @@ extension ExplorerWindowlessTests {
             let bar = tab.content.contentShell.pathBarRow
             #expect(bar.previewLook == look && !bar.previewOptions.isHidden)
             // Its menu checks the same.
-            #expect(bar.previewOptions.checkedTitles == ["Details", "On Top", "Window", "Show as Files"])
+            #expect(bar.previewOptions.checkedTitles == ["Details", "On Top", "Window", "Fold into Pictures"])
 
             tab.perform(.previewCaptionNone)
             #expect(tab.menuState.disabledCommands.contains(.previewCaptionsUnder))
@@ -136,9 +136,9 @@ extension ExplorerWindowlessTests {
             #expect(onTop()?.isEnabled == false)
             // No sidecars in this folder: Sidecar Files is listed, and can be chosen, as in the toolbar's view menu.
             #expect(options.headings == ["Captions", "Background", "Sidecar Files"])
-            #expect(options.button.menu?.items.first { $0.title == "Fold into Pictures" }?.isEnabled == true)
-            try options.choose("Fold into Pictures")
-            #expect(tab.content.columnState.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
+            #expect(options.button.menu?.items.first { $0.title == "Show as Files" }?.isEnabled == true)
+            try options.choose("Show as Files")
+            #expect(tab.content.columnState.previewSidecars == PreviewSidecars(grid: .files, rows: .fold))
             #expect(tab.content.mode == .previewGrid && tab.preferences.previewLooks.grid.caption == .none)
             await harness.close()
         }

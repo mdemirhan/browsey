@@ -302,6 +302,7 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.content.listedEntry(at: real(harness, "p1.xmp")) != nil })
             tab.perform(.viewAsPreviewGrid)
             tab.perform(.pictureBackgroundBlack)
+            tab.perform(.sidecarsAsFiles)
             #expect(pane.content.columnState.previewSidecars.grid == .files)
             pane.content.select(paths: [real(harness, "p1.jpg")])
             #expect(tab.viewFile())

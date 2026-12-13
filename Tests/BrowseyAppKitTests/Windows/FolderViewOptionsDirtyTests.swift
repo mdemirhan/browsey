@@ -80,8 +80,8 @@ extension ExplorerWindowlessTests {
                     changeBack: changeLook { $0.background = .window }, shown: shown),
                 Option(
                     name: "\(name) sidecars", setting: setting(.sidecars),
-                    change: { _, pane in pane.content.onSidecarModeChanged?(layout, .fold) },
-                    changeBack: { _, pane in pane.content.onSidecarModeChanged?(layout, .files) }, shown: shown),
+                    change: { _, pane in pane.content.onSidecarModeChanged?(layout, .files) },
+                    changeBack: { _, pane in pane.content.onSidecarModeChanged?(layout, .fold) }, shown: shown),
             ]
         }
 

@@ -189,12 +189,13 @@ struct StateFilesFrom300Tests {
 
     // The file with every setting has each preference away from this version's default, so reading it back as it was
     // written can't be a default read as a default. Leave the Viewer when going to another folder is on in it, which
-    // 3.1 made the default; the other files have it off, as 3.0.0 started.
+    // 3.1 made the default; the other files have it off, as 3.0.0 started. Its preview views fold sidecars, which both
+    // now do at first.
     @Test func theFileWithEverySettingHasEachAwayFromItsDefault() throws {
         let wrote = try JSONNode.parse(try Self.recorded("every-setting.app-state.json"))["preferences"]?.object ?? [:]
         let defaults = try JSONNode.of(AppPreferences.defaults()).object ?? [:]
         let atDefault = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == defaults[$0] }
-        #expect(atDefault == ["leavesViewerInAnotherFolder"])
+        #expect(atDefault == ["previewSidecars", "leavesViewerInAnotherFolder"])
         let missing = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == nil }
         #expect(missing == ["viewerZoomPhysicalPixels", "lastRunVersion"])
     }

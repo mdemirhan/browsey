@@ -49,7 +49,7 @@ extension ExplorerWindowlessTests {
                         id: "previewBackground", row: row, value: "Neutral Gray", setting: .preview(layout, .background)
                     ),
                     Control(
-                        id: "previewSidecars", row: row, value: "Fold into Pictures",
+                        id: "previewSidecars", row: row, value: "Show as Files",
                         setting: .preview(layout, .sidecars)),
                 ]
             }
@@ -150,7 +150,7 @@ extension ExplorerWindowlessTests {
                 let lines: [(String, String, PreviewViewKeeps.Part)] = [
                     ("previewSize", "320 pt", .size), ("previewCaptions", "Details", .captions),
                     ("previewBackground", "Neutral Gray", .background),
-                    ("previewSidecars", "Fold into Pictures", .sidecars),
+                    ("previewSidecars", "Show as Files", .sidecars),
                 ]
                 controls += lines.map { id, value, part in
                     let setting = FolderViewSetting.preview(layout, part)

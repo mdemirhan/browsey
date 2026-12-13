@@ -1302,7 +1302,7 @@ extension ExplorerWindowlessTests {
             }
             #expect(try popUp("previewCaptions").titleOfSelectedItem == "Name")
             #expect(try popUp("previewCaptionPlace").titleOfSelectedItem == "Below")
-            #expect(try popUp("previewSidecars").titleOfSelectedItem == "Show as Files")
+            #expect(try popUp("previewSidecars").titleOfSelectedItem == "Fold into Pictures")
             #expect(try popUp("previewSidecars").isEnabled)
             #expect(try popUp("previewBackground").titleOfSelectedItem == "Window")
             try SheetInput.choose("Black", in: "folderViewPopover.previewBackground", of: popover.contentView)
@@ -1310,10 +1310,9 @@ extension ExplorerWindowlessTests {
             #expect(pane.shownKeeps.sizes.previewRows?.background == .window)
             #expect(tab.content.pictureBackground == .black)
             popover.refresh()
-            try SheetInput.choose(
-                "Fold into Pictures", in: "folderViewPopover.previewSidecars", of: popover.contentView)
-            #expect(pane.shownKeeps.sizes.previewGrid?.sidecars == .fold)
-            #expect(pane.shownKeeps.sizes.previewRows?.sidecars == .files)
+            try SheetInput.choose("Show as Files", in: "folderViewPopover.previewSidecars", of: popover.contentView)
+            #expect(pane.shownKeeps.sizes.previewGrid?.sidecars == .files)
+            #expect(pane.shownKeeps.sizes.previewRows?.sidecars == .fold)
             // Preview Grid's alone are changed, each line apart.
             #expect(pane.shownFolderView?.unsaved == [.previewGridBackground, .previewGridSidecars])
             popover.refresh()
@@ -1390,15 +1389,15 @@ extension ExplorerWindowlessTests {
             #expect(view.unsaved == [.previewRowsSize])
             #expect(FolderViewText.saved(.previewRowsSize, of: view) == "Saved: 192 pt")
             #expect(FolderViewText.value(.previewRowsSize, of: view.shown) == "320 pt")
-            #expect(FolderViewText.value(.previewRowsCaptions, of: view.shown) == "Name On Top")
+            #expect(FolderViewText.value(.previewRowsCaptions, of: view.shown) == "Name Below")
             #expect(FolderViewText.value(.previewGridCaptions, of: view.shown) == "Name Below")
             #expect(FolderViewText.value(.icons, of: view.shown) == "64 pt")
             #expect(FolderViewText.value(.compactList, of: view.shown) == "292 pt")
-            // A background and sidecars folded are said.
+            // A background and sidecars shown as files are said.
             view.shown.sizes[.grid]?.background = .neutralGrey
-            view.shown.sizes[.grid]?.sidecars = .fold
+            view.shown.sizes[.grid]?.sidecars = .files
             #expect(FolderViewText.value(.previewGridBackground, of: view.shown) == "Neutral Gray")
-            #expect(FolderViewText.value(.previewGridSidecars, of: view.shown) == "Fold into Pictures")
+            #expect(FolderViewText.value(.previewGridSidecars, of: view.shown) == "Show as Files")
             #expect(view.unsaved == [.previewGridBackground, .previewGridSidecars, .previewRowsSize])
             // One not kept on screen: the dot says it was kept, and what with.
             view.shown.forget(.icons)

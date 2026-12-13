@@ -59,18 +59,17 @@ public typealias PreviewLooks = PerPreviewView<PreviewLook>
 public typealias PreviewSidecars = PerPreviewView<SidecarMode>
 
 extension PerPreviewView where Value == PreviewLook {
-    /// Preview Grid with the name under each picture, as Finder lines names up; Preview Rows with the name on top of
-    /// each picture's foot, so the rows stay one surface of pictures and each still says what it is.
+    /// Both with the name under each picture, as Finder lines names up.
     public static var defaults: PreviewLooks {
         PreviewLooks(
             grid: PreviewLook(caption: .name, captionPlace: .under),
-            rows: PreviewLook(caption: .name, captionPlace: .over))
+            rows: PreviewLook(caption: .name, captionPlace: .under))
     }
 }
 
 extension PerPreviewView where Value == SidecarMode {
-    /// Both as files.
-    public static var defaults: PreviewSidecars { PreviewSidecars(both: .files) }
+    /// Both folded into their pictures, as the Viewer's are.
+    public static var defaults: PreviewSidecars { PreviewSidecars(both: .fold) }
 }
 
 /// What a picture's caption shows: nothing, its name, or its name and a line of details (the exposure of a picture

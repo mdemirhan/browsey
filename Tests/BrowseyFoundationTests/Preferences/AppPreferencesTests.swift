@@ -276,7 +276,7 @@ struct AppPreferencesTests {
     @Test func thePreviewsLookAndTheBackgroundAreReadPartByPart() throws {
         let defaults = AppPreferences.defaults()
         #expect(defaults.previewLooks == PreviewLooks.defaults)
-        #expect(defaults.previewLooks.rows == PreviewLook(caption: .name, captionPlace: .over))
+        #expect(defaults.previewLooks.rows == PreviewLook(caption: .name, captionPlace: .under))
         #expect(defaults.previewLooks.grid.background == .window && defaults.previewLooks.rows.background == .window)
         let read = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
@@ -295,11 +295,11 @@ struct AppPreferencesTests {
         let rows = PreferencesSanitizer.sanitize(
             try JSONNode.parse(
                 Data(
-                    #"{"viewMode": "previewRows", "previewLooks": {"rows": {"caption": "details"}}, "previewSidecars": {"grid": "fold"}}"#
+                    #"{"viewMode": "previewRows", "previewLooks": {"rows": {"caption": "details"}}, "previewSidecars": {"grid": "files"}}"#
                         .utf8)), defaults: .defaults())
         #expect(rows.viewMode == .previewRows)
         #expect(rows.previewLooks.rows.caption == .details && rows.previewLooks.grid == PreviewLooks.defaults.grid)
-        #expect(rows.previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
+        #expect(rows.previewSidecars == PreviewSidecars(grid: .files, rows: .fold))
         #expect(!PreferenceKey.previewLooks.isWindowSessionKey)
         #expect(PreferenceKey.retired.contains("pictureBackground"))
     }

@@ -200,14 +200,14 @@ struct SidecarsTests {
         var sizes = FolderViewSizes(
             iconSize: AppPreferenceLimits.iconSizeDefault,
             compactListWidth: AppPreferenceLimits.compactListWidthDefault, previewSizes: .defaults)
-        sizes.previewSidecars.grid = .fold
-        #expect(ViewSizesKeeps(sizes, only: [.previewGrid]).previewGrid?.sidecars == .fold)
+        sizes.previewSidecars.grid = .files
+        #expect(ViewSizesKeeps(sizes, only: [.previewGrid]).previewGrid?.sidecars == .files)
         #expect(ViewSizesKeeps(sizes, only: [.previewGrid]).previewRows == nil)
         #expect(ViewSizesKeeps(sizes, only: [.icons]).previewGrid == nil)
         let keeps = ViewSizesKeeps(sizes, only: [.previewGrid])
         var shown = sizes
         shown.previewSidecars = .defaults
-        #expect(keeps.applied(to: shown).previewSidecars == PreviewSidecars(grid: .fold, rows: .files))
+        #expect(keeps.applied(to: shown).previewSidecars == PreviewSidecars(grid: .files, rows: .fold))
         #expect(
             ViewSizesKeeps(iconSize: AppPreferenceLimits.iconSizeDefault).applied(to: shown).previewSidecars
                 == .defaults)

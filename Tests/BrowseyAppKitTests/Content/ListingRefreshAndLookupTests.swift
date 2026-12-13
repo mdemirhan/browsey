@@ -352,7 +352,8 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open(folder.path)
             tab.perform(.viewAsPreviewGrid)
             let probe = GridProbe(tab: tab)
-            #expect(await waitUntil { tab.content.entries.count == 26 && probe.pane is PreviewsViewController })
+            // The XMP folds into its RAW, as Preview Grid folds sidecars at first.
+            #expect(await waitUntil { tab.content.entries.count == 25 && probe.pane is PreviewsViewController })
             harness.layout(tab)
             probe.layout()
             let previews = try #require(probe.pane as? PreviewsViewController)

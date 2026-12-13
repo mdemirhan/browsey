@@ -15,8 +15,10 @@ import os
 extension ExplorerWindowlessTests {
     @MainActor @Suite(.restoresWindowSeams) struct SidecarsInWindowTests {
         /// A folder "Shoot" of pictures with sidecars of both forms, a RAW and JPEG pair sharing one, a sidecar of no
-        /// picture and a document, and `extra` files; with the app's file operations.
-        private func open(extra: [String] = []) async throws -> WritingWindow {
+        /// picture and a document, and `extra` files; with the app's file operations. `asFiles`: the app's choice for
+        /// folders and for search results is Show as Files in both preview views, where most stories here start and fold
+        /// them; the app's own default folds them (`sidecarsFoldAtFirst`).
+        private func open(extra: [String] = [], asFiles: Bool = true) async throws -> WritingWindow {
             let harness = try ExplorerHarness.windowless()
             let shoot = harness.folder.appending("Shoot")
             try FileManager.default.createDirectory(at: shoot, withIntermediateDirectories: true)
@@ -27,7 +29,23 @@ extension ExplorerWindowlessTests {
                 try "x".write(to: shoot.appendingPathComponent(name), atomically: true, encoding: .utf8)
             }
             let window = try await WritingWindow.open(shoot.path, in: harness)
-            #expect(await waitUntil { window.tab.content.entries.count == 10 + extra.count })
+            let tab = window.tab
+            if asFiles {
+                for (view, mode) in [
+                    (AppCommand.viewAsPreviewGrid, ExplorerViewMode.previewGrid), (.viewAsPreviewRows, .previewRows),
+                ] {
+                    await show(tab, view, mode)
+                    tab.perform(.sidecarsAsFiles)
+                }
+                await show(tab, .viewAsDetails, .details)
+                // Come into the folder again, so the pane comes in with the choice made.
+                let shoot = tab.folderPath
+                await tab.navigate(to: NodePath.dirname(shoot))
+                #expect(await waitUntil { !tab.isNavigating })
+                await tab.navigate(to: shoot)
+                #expect(await waitUntil { !tab.isNavigating })
+            }
+            #expect(await waitUntil { tab.content.entries.count == 10 + extra.count })
             return window
         }
 
@@ -64,9 +82,29 @@ extension ExplorerWindowlessTests {
                 }
         }
 
-        // Show as Files at first: every sidecar is an item, the status bar offers the choice in Previews only, and the
-        // menu checks it.
-        @Test func sidecarsShowAsFilesAtFirst() async throws {
+        // Fold into Pictures at first, in both preview views: the sidecars leave the view, and the menu and the status
+        // bar check it.
+        @Test func sidecarsFoldAtFirst() async throws {
+            let window = try await open(asFiles: false)
+            let tab = window.tab
+            #expect(tab.preferences.previewSidecars == PreviewSidecars(both: .fold))
+            #expect(tab.preferences.searchPreviewSidecars == PreviewSidecars(both: .fold))
+            let bar = tab.content.contentShell.pathBarRow
+            for (view, mode) in [
+                (AppCommand.viewAsPreviewGrid, ExplorerViewMode.previewGrid), (.viewAsPreviewRows, .previewRows),
+            ] {
+                await show(tab, view, mode)
+                #expect(await waitUntil { names(tab) == Self.folded }, "\(view)")
+                #expect(checked(tab, .sidecarsFolded) == true && checked(tab, .sidecarsAsFiles) == false, "\(view)")
+                #expect(bar.previewOptions.checkedTitles.last == "Fold into Pictures", "\(view)")
+                #expect(bar.statusLine.text == "7 items · 4 with sidecars", "\(view)")
+            }
+            await window.close()
+        }
+
+        // Shown as files: every sidecar is an item, the status bar offers the choice in Previews only, and the menu
+        // checks it.
+        @Test func sidecarsShownAsFiles() async throws {
             let window = try await open()
             let tab = window.tab
             #expect(tab.preferences.previewSidecars.grid == .files)
@@ -333,8 +371,8 @@ extension ExplorerWindowlessTests {
             }
         }
 
-        // Search results have a choice of their own, Show as Files at first whatever the folder's: folded, each picture
-        // found takes its sidecars, those the search matched and those the walk found beside it; the folder keeps its
+        // Search results have a choice of their own, Fold into Pictures at first whatever the folder's: shown as files,
+        // every sidecar the search matched is a result; folded, each picture found takes its sidecars, those the search matched and those the walk found beside it; the folder keeps its
         // own choice, and the pane keeps the results' with its settings. A Move to Trash from folded results takes a
         // picture's sidecar along.
         @Test func searchResultsFoldWithAChoiceOfTheirOwn() async throws {
@@ -343,13 +381,17 @@ extension ExplorerWindowlessTests {
             await fold(window)
             try await search("JPG", in: tab)
             if tab.content.mode != .previewGrid { await show(tab, .viewAsPreviewGrid, .previewGrid) }
+            let folded = ["IMG_0001.JPG", "IMG_0002.JPG", "IMG_0003.JPG", "IMG_0004.JPG"]
+            #expect(await waitUntil { names(tab) == folded }, "\(names(tab))")
+            #expect(checked(tab, .sidecarsFolded) == true)
+
+            tab.perform(.sidecarsAsFiles)
             let asFiles = ["IMG_0001.JPG", "IMG_0002.JPG", "IMG_0002.JPG.xmp", "IMG_0003.JPG", "IMG_0004.JPG"]
             #expect(await waitUntil { names(tab) == asFiles }, "\(names(tab))")
             #expect(checked(tab, .sidecarsAsFiles) == true && tab.canPerform(.sidecarsFolded))
             #expect(tab.content.sidecarMark(for: DiskPath(path(window, "IMG_0001.JPG"))) == nil)
 
             tab.perform(.sidecarsFolded)
-            let folded = ["IMG_0001.JPG", "IMG_0002.JPG", "IMG_0003.JPG", "IMG_0004.JPG"]
             #expect(await waitUntil { names(tab) == folded }, "\(names(tab))")
             #expect(checked(tab, .sidecarsFolded) == true)
             func sidecars(_ name: String) -> [String] {

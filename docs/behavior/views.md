@@ -298,7 +298,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
 - **Preview Grid and Preview Rows are two views**, as each keeps its own size, captions and sidecar files.
   View ▸ as Preview Grid (⌘4) and as Preview Rows (⌘5), the toolbar's view switch (`photo.on.rectangle`, `rectangle.grid.1x2`), Starts In and a folder's View list have them among the six views, the Viewer's included.
   Each keeps its own size, its captions (what, then where) and how it shows sidecar files, the pane's and the app's as set last, by a tab view and by a folder's view (Preview Grid's and Preview Rows' options in each, each with its Size, Captions, Background and Sidecar Files lines, a folder's view keeping each apart).
-  Preview Grid starts with the name below, Preview Rows with the name on top, on each picture's foot so the rows stay one surface of pictures.
+  Both start with the name below each picture and with sidecar files folded into their pictures.
   There is no command to go from one to the other: ⌘4 and ⌘5 do it.
   Opening Files' second column is "Preview Grid and Rows", the two opening pictures alike.
   In the code they are one view where the two are the same (`PreviewsViewController`, `PreviewsLayout` naming which).
@@ -497,7 +497,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   Over gray nothing written is dimmed: 18% gray is midway between black and white, so white on it is about 4.6 to 1 and no color does better, and anything dimmed falls well below what reads easily;
   what matters less is told by its size and weight.
   Over black the details stay dimmed, as the dark look has them, at 6 to 1 or more.
-- **Sidecar files show as files, or fold into their pictures**, Show as Files at first.
+- **Sidecar files show as files, or fold into their pictures**, Fold into Pictures at first.
   A sidecar is a file a photo editor keeps beside a picture: a name that is a picture's (or a movie's) with `.xmp`, `.acr` (Lightroom Classic's heavy edits beside the XMP since 15.0), `.aae`, `.thm`, `.lrv`, `.dop`, `.pp3`, `.on1`, `.cos`, or `.srt` beside a movie, in the same folder;
   both `IMG_0138.xmp` and darktable's `IMG_0138.ARW.xmp`.
   `IMG_0138.ARW.xmp` belongs to `IMG_0138.ARW` alone, `IMG_0138.xmp` to every picture named `IMG_0138` (a RAW and its JPEG);
@@ -510,7 +510,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     In the Icons view, the List and the Compact List every sidecar shows as a file, whatever the pane's choice, which is kept: back in a preview view or the Viewer view they fold again.
     Switching views takes the items shown again from the listing as it was read, with or without its sidecars, and reads nothing again;
     a sidecar selected in another view leaves the selection as a view that folds folds it away.
-  - **View ▸ Sidecar Files ▸ Show as Files, at first, or Fold into Pictures**, beside Hidden Files, checked;
+  - **View ▸ Sidecar Files ▸ Show as Files, or Fold into Pictures, at first**, beside Hidden Files, checked;
     no keys;
     dimmed outside the preview views and the Viewer view.
     The choice is each preview view's own, the pane's and the app's as set last, kept as the view's captions are, as one of its options: with its tab, in a pane opened from it, at quit (`PaneViewSizes.previewSidecars`), by a tab view and by a folder's view that keep that view's options (`PreviewViewKeeps.sidecars`; a change while the folder's view keeps them is the view's, unsaved until Save, as a layout chosen is).
@@ -526,7 +526,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     The status bar's count says how many: "7 items · 6 with sidecars".
   - **Search results fold their sidecars with a choice of their own**: Show as Files or Fold into Pictures, one for each preview view, kept with the results' sizes and captions in the pane's settings and by a tab view;
     the app's as set last starts results that have none;
-    Show as Files at first.
+    Fold into Pictures at first.
     A folder's choice and the results' never change each other.
     View ▸ Sidecar Files, the status bar's options and the toolbar's view menu choose the results' over results;
     only the preview views and the Viewer view fold, as in a folder.

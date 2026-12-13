@@ -54,7 +54,7 @@ struct PreferenceKeyTests {
                  "treeFilterMatch": "contains",
                  "convertImagesSettings": {"format": "heic"},
                  "textViewerSettings": {"appearance": "dark", "darkTheme": "ink"},
-                 "previewSidecars": {"grid": "fold"}, "searchPreviewSidecars": {"grid": "fold", "rows": "fold"},
+                 "previewSidecars": {"grid": "files"}, "searchPreviewSidecars": {"grid": "files", "rows": "files"},
                  "viewerCaptions": {"caption": "details", "place": "over"},
                  "viewerBackground": "black", "viewerSidecars": "files",
                  "viewerFilmstrip": {"size": 112, "caption": "twoLines"}, "leavesViewerInAnotherFolder": false,

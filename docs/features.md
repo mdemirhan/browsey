@@ -243,14 +243,14 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   A thin picture, such as a panorama in Preview Grid or a one-pixel strip, is selected by clicking on it or near it: its clickable area is at least a third of the row or square thick, and never under 32 pt.
   Movies are laid out at their own shape (portrait phone clips upright) from the start, so rows don't move as their previews come.
   Each mode remembers its own size, captions, background, and sidecar preference.
-- **Captions and badges**: show None, Name, or Details (exposure settings `1/250 s · f/8 · ISO 100` for photos, or size and page count for PDFs), placed under or overlaid at the foot of each thumbnail; Preview Grid starts with the name below each picture, Preview Rows with the name on top of it.
+- **Captions and badges**: show None, Name, or Details (exposure settings `1/250 s · f/8 · ISO 100` for photos, or size and page count for PDFs), placed under or overlaid at the foot of each thumbnail; Preview Grid and Preview Rows both start with the name below each picture.
   With *Show the format on pictures* turned on in Settings → Previews (off at first), in a folder with pictures in more than one format, each picture shows its format (RAW, JPG, HEIC); Finder tags appear as colored dots.
 - **Fast loading and disk cache**: each tile displays the picture's average color immediately and fades the image in over it.
   Photos and camera RAWs (via their embedded JPEG) are read directly and cached on disk (1 GB by default, or up to 2 GB with *Use more memory, disk and processor for speed* set to More in Settings → General), so revisited folders appear instantly even after relaunch.
   Documents, videos, and cloud-only files display Quick Look previews.
 - **Background Behind Pictures** (View menu, status-bar options, toolbar view menu): choose Window, Neutral Gray (18% gray), or Black per preview mode;
   the Viewer has its own.
-- **Sidecar Files** (View menu, status-bar options, toolbar view menu): show editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files, or fold them into their paired photos. Preview Grid, Preview Rows and the Viewer's filmstrip each have their own choice (Show as Files at first in Preview Grid and Rows, Fold into Pictures in the Viewer).
+- **Sidecar Files** (View menu, status-bar options, toolbar view menu): show editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files, or fold them into their paired photos. Preview Grid, Preview Rows and the Viewer's filmstrip each have their own choice (Fold into Pictures at first in all three).
   Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, moved to the Trash, or dragged out to Finder or another app.
   A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them takes a copy of the sidecar with it, and moving one to the Trash leaves the sidecar with the other.
   Search results have their own Sidecar Files choice. When sidecars are folded, each picture found brings its sidecars with it, even though they didn't match the search.
