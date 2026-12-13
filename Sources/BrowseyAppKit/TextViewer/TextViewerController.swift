@@ -2096,6 +2096,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         if editing && focus { view.window?.makeFirstResponder(textView) }
         textView.needsDisplay = true
+        ruler.needsDisplay = true
         refreshChrome()
     }
 
@@ -3286,6 +3287,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         }
         ruler.backgroundColor = NSColor(theme.background)
         ruler.textColor = NSColor(theme.gutterText)
+        ruler.markedTextColor = NSColor(theme.text)
         ruler.font = ThemeFonts.mono(max(9, settings.fontSize - 2))
         scrollView.rulersVisible = settings.lineNumbers
         ruler.linesChanged()

@@ -438,33 +438,49 @@ final class ViewerTextView: NSTextView {
             showSelectionColor()
         }
         needsDisplay = true
+        enclosingScrollView?.verticalRulerView?.needsDisplay = true
     }
 
-    /// The caret's line under the text, while editing, and the line of a selection within one line.
-    override func drawBackground(in rect: NSRect) {
-        super.drawBackground(in: rect)
-        guard isEditable, let manager = layoutManager, let container = textContainer,
-            currentLineColor.alphaComponent > 0
-        else { return }
+    /// The line marked as the caret's, while editing: the caret's, or that of a selection within one line. Its band
+    /// is drawn under the text, and its number in the text's color.
+    var markedLine: NSRange? {
+        guard isEditable else { return nil }
         let text = string as NSString
         let selection = selectedRange()
         let location = min(selection.location, text.length)
         let line = text.lineRange(for: NSRange(location: location, length: 0))
         guard selection.length == 0 || NSMaxRange(selection) <= text.length && text.lineRange(for: selection) == line
-        else { return }
-        let glyphs = manager.glyphRange(forCharacterRange: line, actualCharacterRange: nil)
-        var bounds = manager.boundingRect(forGlyphRange: glyphs, in: container)
-        if line.length == 0 || location == text.length && text.length > 0 && text.character(at: text.length - 1) == 10 {
+        else { return nil }
+        return line
+    }
+
+    /// The marked line's band, in the view, from where the text starts to the right edge: the rows of the line's
+    /// own, not the empty row after a final line break, which is a line of its own.
+    var markedLineBand: NSRect? {
+        guard let line = markedLine, let manager = layoutManager, let container = textContainer else { return nil }
+        var bounds = NSRect.null
+        if line.length == 0 {
+            // The empty line after a final line break, or the empty text: a line with no characters of its own.
             bounds = manager.extraLineFragmentRect
-            if bounds.isEmpty, glyphs.length == 0, text.length == 0 {
+            if bounds.isEmpty, string.isEmpty {
                 bounds.size.height = font?.boundingRectForFont.height ?? 16
             }
+        } else {
+            let glyphs = manager.glyphRange(forCharacterRange: line, actualCharacterRange: nil)
+            manager.enumerateLineFragments(forGlyphRange: glyphs) { rect, _, _, _, _ in bounds = bounds.union(rect) }
         }
-        bounds.origin.x = 0
-        bounds.size.width = self.bounds.width
+        guard !bounds.isNull else { return nil }
+        bounds.origin.x = textContainerOrigin.x + container.lineFragmentPadding
+        bounds.size.width = self.bounds.width - bounds.origin.x
         bounds.origin.y += textContainerOrigin.y
+        return bounds
+    }
+
+    override func drawBackground(in rect: NSRect) {
+        super.drawBackground(in: rect)
+        guard currentLineColor.alphaComponent > 0, let band = markedLineBand else { return }
         currentLineColor.setFill()
-        bounds.intersection(rect).fill()
+        band.intersection(rect).fill()
     }
 }
 
@@ -472,6 +488,8 @@ final class ViewerTextView: NSTextView {
 final class LineNumberRuler: NSRulerView {
     weak var coloring: SyntaxColoring?
     var textColor: NSColor = .secondaryLabelColor
+    /// The marked line's number, in the text's color: lighter than the others in a dark theme, darker in a light one.
+    var markedTextColor: NSColor = .labelColor
     var backgroundColor: NSColor = .clear
     var font: NSFont = ThemeFonts.mono(11)
 
@@ -496,6 +514,13 @@ final class LineNumberRuler: NSRulerView {
         needsDisplay = true
     }
 
+    /// The index of the marked line's number: the line the caret is on as the numbers count lines, at line breaks
+    /// alone, where the text's own lines also end at a lone carriage return or a line separator.
+    var markedLineIndex: Int? {
+        guard let coloring, let line = (clientView as? ViewerTextView)?.markedLine else { return nil }
+        return coloring.line(at: line.location)
+    }
+
     override func drawHashMarksAndLabels(in rect: NSRect) {
         backgroundColor.setFill()
         bounds.fill()
@@ -507,6 +532,9 @@ final class LineNumberRuler: NSRulerView {
         let glyphs = manager.glyphRange(forBoundingRect: visible, in: container)
         let characters = manager.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
         let attributes: [NSAttributedString.Key: Any] = [.font: font, .foregroundColor: textColor]
+        var markedAttributes = attributes
+        markedAttributes[.foregroundColor] = markedTextColor
+        let marked = markedLineIndex
         let offset = convert(NSPoint.zero, from: textView).y + textView.textContainerOrigin.y
         let length = text.length
         var line = coloring.line(at: characters.location)
@@ -525,9 +553,10 @@ final class LineNumberRuler: NSRulerView {
                 lineRect = manager.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
             }
             let label = "\(line + 1)" as NSString
-            let size = label.size(withAttributes: attributes)
+            let drawn = line == marked ? markedAttributes : attributes
+            let size = label.size(withAttributes: drawn)
             let y = lineRect.minY + offset + (lineRect.height - size.height) / 2
-            label.draw(at: NSPoint(x: ruleThickness - size.width - 10, y: y), withAttributes: attributes)
+            label.draw(at: NSPoint(x: ruleThickness - size.width - 10, y: y), withAttributes: drawn)
             line += 1
         }
     }

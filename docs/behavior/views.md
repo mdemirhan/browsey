@@ -1081,6 +1081,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Not built: 75% and 150%, which ⌘+ and ⌘- step past.
     Its appearance and theme are its own, one for the app, in that menu.
   - **The source's selection is the theme's color, not the accent**, as a code editor's is.
+  - **In Edit, the caret's line is marked**: shaded in the theme's color of the current line, from where the text starts (not the margin before it) to the right edge, and its number drawn in the theme's text color, lighter than the other numbers in a dark theme and darker in a light one.
+    A selection within one line marks its line; one over several lines marks none. Read marks no line.
   - **The pane's bottom bar tells of the file** (its line, language and format, a picture's pixels and zoom) in place of the folder's path, and with several selected how many are.
     **The folder view's symbol stays at its right end, with its dot**, in the Viewer however it came: a change made in the Viewer is the folder's view's where it keeps the Viewer's options, and nothing else would show it unsaved.
   - **A viewer's Read or Edit and Follow are the pane's**.
