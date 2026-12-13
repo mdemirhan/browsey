@@ -881,7 +881,7 @@ extension ExplorerWindowlessTests {
             let item = try #require(probe.previewItems["a.png"])
             let collection = previews.collection
             let place = item.view.frame
-            let drawn = item.view.convert(item.drawnFrame, to: collection)
+            let drawn = item.view.convert(item.pictureFrame, to: collection)
             #expect(drawn.height < place.height / 2)
             // On the picture, and on the name.
             #expect(previews.itemIndex(at: NSPoint(x: drawn.midX, y: drawn.midY)) == 0)
@@ -901,6 +901,28 @@ extension ExplorerWindowlessTests {
             )
             #expect(previews.marqueeHits(box: over, sizes: [:]).count == 1)
             _ = tab
+            await harness.close()
+        }
+
+        // A panorama wider than the shapes Rows lays out is drawn whole and a few points tall in its place, its name on
+        // top over it; it takes a click and a drag's box across its whole place, not only on that thin strip.
+        @Test func aPanoramaInRowsTakesAClickOnItsWholePlace() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let (tab, probe, previews) = try await openPictures(harness, ["a.png"], width: 4000, height: 100)
+            tab.perform(.previewCaptionsOver)
+            probe.layout()
+            let item = try #require(probe.previewItems["a.png"])
+            item.view.layoutSubtreeIfNeeded()
+            let collection = previews.collection
+            let place = item.view.frame
+            let drawn = item.view.convert(item.pictureFrame, to: collection)
+            #expect(drawn.height < place.height / 4)
+            #expect(previews.itemIndex(at: NSPoint(x: place.midX, y: place.minY + 4)) == 0)
+            #expect(previews.itemIndex(at: NSPoint(x: place.minX + 4, y: place.midY)) == 0)
+            let box = DragSelectionBox(
+                left: Double(place.minX + 2), top: Double(place.minY + 2), right: Double(place.midX),
+                bottom: Double(place.minY + 6))
+            #expect(previews.marqueeHits(box: box, sizes: [:]).count == 1)
             await harness.close()
         }
 

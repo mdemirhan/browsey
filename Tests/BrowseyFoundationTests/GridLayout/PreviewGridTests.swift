@@ -612,6 +612,35 @@ struct PreviewGridTests {
         #expect(hit(0, 0, 1000, 400) == ["a", "b"])
     }
 
+    // A panorama past the widest shape laid out is drawn thin, but takes a click and a drag's box as one of the widest
+    // shape would: in Rows its whole place, in Grid the foot of its square as tall as a picture eight times as wide.
+    // A picture of a usual shape takes them on what is drawn.
+    @Test func aPanoramaBeyondTheShapesReachesAsOneOfTheWidest() throws {
+        let rows = PreviewPlaces(metrics: metrics(.rows), width: 1600, aspects: [40, 1])
+        let room = try #require(rows.pictureRoom(ofItem: 0))
+        let drawn = try #require(rows.picture(ofItem: 0))
+        #expect(drawn.height < room.height / 4)
+        let reached = try #require(rows.reach(ofItem: 0))
+        #expect(abs(reached.width - room.width) <= 1 && abs(reached.height - room.height) <= 1)
+        #expect(reached.maxY == drawn.maxY)
+        #expect(rows.reach(ofItem: 1) == rows.picture(ofItem: 1))
+        func hit(_ places: PreviewPlaces, _ top: Double, _ bottom: Double, _ left: Double, _ right: Double) -> [String]
+        {
+            places.hits(
+                box: DragSelectionBox(left: left, top: top, right: right, bottom: bottom), entryPaths: ["a", "b"]
+            )
+            .map(\.path)
+        }
+        #expect(hit(rows, room.y + 2, room.y + 4, room.x + 2, room.x + 4) == ["a"])
+
+        let grid = PreviewPlaces(metrics: metrics(.grid), width: 1000, aspects: [40, 2])
+        let square = try #require(grid.pictureRoom(ofItem: 0))
+        let reach = try #require(grid.reach(ofItem: 0))
+        #expect(reach.width == square.width && reach.height == square.width / 8 && reach.maxY == square.maxY)
+        #expect(grid.reach(ofItem: 1) == grid.picture(ofItem: 1))
+        #expect(hit(grid, square.y + 2, square.y + 4, square.x + 2, square.x + 4) == [])
+    }
+
     // A picture thinner than its place can show, a strip a pixel across and hundreds long, is drawn two points across,
     // in the middle of its place, rather than none; one of a usual shape keeps its own.
     @Test func aPictureTooThinToShowIsTwoPointsAcross() {

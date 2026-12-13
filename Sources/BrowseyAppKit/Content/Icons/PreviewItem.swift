@@ -852,8 +852,9 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
     private var captionOff = false
     /// A caption on top of a picture too narrow to carry it, left off as Photos leaves it off small pictures.
     private var captionCrowded = false
-    /// What is drawn, the picture or the icon, in the item's view: what takes a click.
-    private(set) var drawnFrame = NSRect.zero
+    /// What takes a click, in the item's view: what is drawn, the picture or the icon, a picture beyond the shapes
+    /// laid out as one at their edge (`PreviewPlaces.reach(of:aspect:in:)`).
+    private(set) var reachFrame = NSRect.zero
 
     /// Whether a caption on top fits a picture drawn `width` wide: its name's start and its details' first fact.
     static func carriesCaptionOnTop(width: CGFloat) -> Bool { width >= onTopLeastWidth }
@@ -893,11 +894,16 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         if belowInside { pictureRoom.size.height = max(0, room.height - gap - captionHeight) }
         // A picture whose shape is known sits whole in its room unless it fills it.
         var shown = pictureRoom
+        var reach = pictureRoom
         // It stands on its room's foot, as the places put pictures, so the captions of a row are on one line.
         if picturePath != nil, pictureSize.width > 0, pictureSize.height > 0, !look.fills || belowInside {
-            let fitted = PreviewPlaces.fitted(
-                aspect: Double(pictureSize.width / pictureSize.height), in: GridRect(pictureRoom), onFoot: true)
+            let aspect = Double(pictureSize.width / pictureSize.height)
+            let fitted = PreviewPlaces.fitted(aspect: aspect, in: GridRect(pictureRoom), onFoot: true)
             shown = NSRect(fitted)
+            // What takes a click goes by the whole room the places gave the picture, its foot where the picture's is.
+            var place = look.place == .zero ? pictureRoom : look.place
+            place.size.height = max(0, pictureRoom.maxY - place.minY)
+            reach = NSRect(PreviewPlaces.reach(of: fitted, aspect: aspect, in: GridRect(place)))
         }
         picture.frame = shown
         placeholder.frame = shown
@@ -916,7 +922,7 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
         iconView.frame = icon
         // What is drawn: the selection, the format, the tags and the clipboard's badge go on it.
         let drawn = iconView.isHidden ? shown : icon
-        drawnFrame = drawn
+        reachFrame = iconView.isHidden ? reach : icon
         // The ring on the edge of what is drawn, and the gap inside it, so neither reaches past the place.
         ring.frame = drawn
         ringGapView?.frame = drawn.insetBy(dx: Self.ringWidth, dy: Self.ringWidth)
@@ -1104,11 +1110,12 @@ final class PreviewItem: NSCollectionViewItem, GridItemView, GridItemDragging, Q
 
     /// A press is on the item on its picture's room, or on its caption under it.
     /// The parts that take a click, in the item's view: what is drawn (the picture, or the icon, a few points around
-    /// it so a small one is easy to hit) and the caption's text under it, as Finder's icons take clicks; the room
-    /// around them is the view's empty space.
+    /// it so a small one is easy to hit; a panorama or a strip beyond the shapes laid out as one at their edge, so one
+    /// drawn a few points thin isn't taken only on its name) and the caption's text under it, as Finder's icons take
+    /// clicks; the room around them is the view's empty space.
     var clickAreas: [NSRect] {
         guard look != nil else { return [] }
-        var areas = [drawnFrame.insetBy(dx: -Self.clickSlack, dy: -Self.clickSlack)]
+        var areas = [reachFrame.insetBy(dx: -Self.clickSlack, dy: -Self.clickSlack)]
         if !caption.isHidden, !captionOnTop {
             let text = caption.textBounds
             areas.append(caption.convert(text, to: view))

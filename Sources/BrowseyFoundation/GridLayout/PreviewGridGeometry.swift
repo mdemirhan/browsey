@@ -391,6 +391,28 @@ public struct PreviewPlaces: Equatable, Sendable {
         return Self.fitted(aspect: aspect, in: room, onFoot: true)
     }
 
+    /// Where an item takes a click or a drag's box: its picture as drawn, or for a picture beyond `aspectRange` as
+    /// much of its room as one of the nearest shape laid out would cover (`reach(of:aspect:in:)`).
+    public func reach(ofItem index: Int) -> GridRect? {
+        guard let picture = picture(ofItem: index) else { return nil }
+        guard let aspect = aspect(ofItem: index), let room = pictureRoom(ofItem: index) else { return picture }
+        return Self.reach(of: picture, aspect: aspect, in: room)
+    }
+
+    /// Where a picture drawn at `drawn`, of `aspect`, in `room` takes a click: what is drawn, and for a shape beyond
+    /// `aspectRange` the room a picture of the nearest shape in it would take, standing on the same foot. A panorama
+    /// drawn a few points tall in its Rows place takes a click on the whole place, as wide as it is and as tall as a
+    /// picture eight times as wide as high, rather than on a sliver.
+    public static func reach(of drawn: GridRect, aspect: Double, in room: GridRect) -> GridRect {
+        guard aspect.isFinite, aspect > 0, !aspectRange.contains(aspect) else { return drawn }
+        let nearest = min(max(aspect, aspectRange.lowerBound), aspectRange.upperBound)
+        let shape = fitted(aspect: nearest, in: room, onFoot: true)
+        let left = min(drawn.x, shape.x)
+        let top = min(drawn.y, shape.y)
+        return GridRect(
+            x: left, y: top, width: max(drawn.maxX, shape.maxX) - left, height: max(drawn.maxY, shape.maxY) - top)
+    }
+
     /// Where an item's caption is: under its picture's room, on one line with the rest of its row, as wide as the
     /// place; or over the picture's foot, as wide as the picture. Nil with no captions.
     public func caption(ofItem index: Int) -> GridRect? {
@@ -529,12 +551,12 @@ public struct PreviewPlaces: Equatable, Sendable {
         return rows[last].top + extent(rows[last].pictureHeight)
     }
 
-    /// What a drag-to-select's box touches: an item is touched on its picture or on its caption under it. `box` is in
-    /// the scrolling content.
+    /// What a drag-to-select's box touches: an item is touched where it takes a click (`reach(ofItem:)`) or on its
+    /// caption under it. `box` is in the scrolling content.
     public func hits(box: DragSelectionBox, entryPaths: [String]) -> [DragSelectionHit] {
         var hits: [DragSelectionHit] = []
         for index in items(from: box.top, to: box.bottom) where entryPaths.indices.contains(index) {
-            guard let picture = picture(ofItem: index) else { continue }
+            guard let picture = reach(ofItem: index) else { continue }
             var touched = picture
             if metrics.captionPlace == .under, let caption = caption(ofItem: index) {
                 touched = GridRect(
