@@ -152,6 +152,42 @@ Levels follow [process/reviews.md](../process/reviews.md).
   - once on load: a test process was starved for 60 s while a debug app built beside it and another session's tests ran, and `HoldStepTests.cancelledItStops` waited its 60 s for two steps;
   - once on two races in tests, both fixed: the thumbnail tests' scripted provider noted a call before its waiter, so a release between the two was lost (`ThumbnailStoreTests`); and `DecodeGateTests` watched for one decode running within the 0.2 s before the gate rightly gave its place up, which a loaded Mac missed (it now counts the places).
 
+### Phase 3 (2026-12-13)
+
+The owner's answers (below, under Phase 3's questions) built, each with its tests:
+- **C11, sidecars looked for by the folder's names** (`ListedSidecars`). Where a folder's times say every change
+  (APFS and HFS+), its possible sidecars' names are read whole once and kept while its disk, file, modified and changed
+  times are as they were; a look for a picture's sidecars looks on disk only for the names the folder has: one look at
+  the folder in place of up to 28. Not where a folder changed less than 2 s before, can't be read to its end or changes
+  while read; names compared only where plain (printable ASCII, no `#`); FAT, exFAT and shares looked in name by name
+  as before. It replaces the RAW turn's word from the folder's watch, which could outlive the watch.
+  Checked by hand: the Viewer showed a picture's stars from its sidecar, and a sidecar added while the folder was open.
+- **The app's state files written out to their drive before their rename** (`F_FULLFSYNC`, `fsync` where a disk has
+  none), the write service's flush policy shared (`FlushCalls`).
+- **Preview facts told apart byte by byte**, in memory and on disk (format 5).
+- **F of [preview-requests-and-shapes/](preview-requests-and-shapes/): each cache's folder named with its format**
+  (`Previews-2`, `PreviewFacts-5`), the older ones removed 20 s after launch once no build wrote them for a day; the
+  facts get a limit of 100 MB of disk.
+- **Clear Cached Previews** in Settings → Previews, with what the caches take. Checked by hand, light and dark.
+
+Reviewed by Gemini 4 Neon (high) and GPT 6.3 Astra (high) in twelve rounds. Round one turned C11 into the design above
+(a pane's listing could lack names; SMB keeps listings; a sync tool sets a folder's time back) and made Clear safe
+(only each cache's own entries, by their exact names and folders, never through a link; every removal tried; failures
+said; waited for at quit after a running operation is told to stop). The later rounds found narrower races in those
+fixes, each answered: a write held by a share no longer holds a clear (generations), trims and sizes go by the same
+inventory as Clear, case and accent spellings a disk takes for one, links in place of folders or entries, a folder
+changed during a walk walked again, and Settings' size and "being kept" state.
+
+**Left, for the owner:**
+- **A folder of entries swapped for a link between a walk's checks and its removals** could have matching files
+  removed through the link. Closing it means walking and removing through open folder descriptors (`openat`,
+  `unlinkat`): complex work for a case that needs someone swapping folders in the app's own Caches at that moment.
+- **Shares look for a RAW's sidecars name by name**, as before the watch-based shortcut: four looks a RAW (once a
+  request now, not two or three times). Trusting a share's listing would save them, at the risk of a stale SMB listing
+  hiding a sidecar.
+- **A size can count one entry twice** where HFS+ renames a write over an entry within the second a walk passes it.
+- **A Quick Look fallback picture of a RAW isn't turned** though its version carries the sidecar's turn (older).
+
 ## Findings that stand, by phase
 
 ### Phase 0: do first (all small; crash, privacy and other people's data) — done, see above
