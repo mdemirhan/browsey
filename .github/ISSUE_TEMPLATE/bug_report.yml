@@ -5,15 +5,26 @@ body:
   - type: markdown
     attributes:
       value: |
-        Thank you for taking the time to report this.
-        Please search the [open issues](https://github.com/mdemirhan/browsey/issues) first: if yours is there, add what you know to it.
+        Thank you for reporting this. If it's already in the [open issues](https://github.com/mdemirhan/browsey/issues), please add to that one.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened?
+      description: |
+        What you did, what you saw, and what you expected instead.
+        Steps to make it happen again help most. Say whether it happens every time.
+      placeholder: |
+        I selected 200 pictures in Preview Grid, pressed ⌘C, then ⌥⌘V in another folder.
+        Browsey moved 199 of them and showed no message. It happens every time.
+    validations:
+      required: true
 
   - type: textarea
     id: version
     attributes:
       label: Browsey and macOS version
-      description: |
-        Choose Browsey ▸ About Browsey, click Copy Details, and paste the result here.
+      description: Choose Browsey ▸ About Browsey, click Copy Details, and paste here.
       placeholder: |
         Browsey 3.2.1 (df11088)
         macOS 26.1, Apple silicon
@@ -22,109 +33,11 @@ body:
       required: true
 
   - type: textarea
-    id: what-happened
+    id: attachments
     attributes:
-      label: What happened
-      description: What you saw. Include the exact wording of any message Browsey showed.
-    validations:
-      required: true
-
-  - type: textarea
-    id: expected
-    attributes:
-      label: What you expected to happen
-    validations:
-      required: true
-
-  - type: textarea
-    id: steps
-    attributes:
-      label: Steps to make it happen
+      label: Screenshots, a recording or log lines
       description: |
-        The steps from a freshly opened window, with the keys or menu commands you used.
-        Name the view (Icons, List, Compact List, Preview Grid, Preview Rows or Viewer) and say whether the window had two panes.
-      placeholder: |
-        1. Open a folder with about 2,000 pictures in Preview Grid.
-        2. Press ⌘A, then ⌘C.
-        3. Press ⌥⌘V in another folder.
-        4. …
-    validations:
-      required: true
-
-  - type: dropdown
-    id: frequency
-    attributes:
-      label: How often does it happen?
-      options:
-        - Every time I follow the steps
-        - Sometimes
-        - It happened once
-    validations:
-      required: true
-
-  - type: dropdown
-    id: area
-    attributes:
-      label: Which part of Browsey?
-      options:
-        - Folder tree, sidebar and favorites
-        - Go To, path bar and history
-        - Tabs, panes, windows and saved views
-        - Search and filtering
-        - Copying, moving, Trash and Undo
-        - Renaming
-        - Archives
-        - Views (Icons, List, Compact List, Preview Grid, Preview Rows)
-        - The Viewer (pictures, RAW, documents, code)
-        - Folder sizes and the Info panel
-        - Keyboard shortcuts and the command palette
-        - Settings and appearance
-        - Speed (slow or unresponsive)
-        - Crash
-        - Something else
-    validations:
-      required: false
-
-  - type: dropdown
-    id: location
-    attributes:
-      label: Where are the files?
-      description: Choose every place that applies.
-      multiple: true
-      options:
-        - On the startup disk
-        - On an external disk
-        - On a disk image
-        - On a network server (SMB, AFP, NFS)
-        - In iCloud Drive or another cloud folder
-        - It doesn't depend on the files
-    validations:
-      required: false
-
-  - type: textarea
-    id: screenshots
-    attributes:
-      label: Screenshots or a screen recording
-      description: Drag images or a video here. A recording (⇧⌘5) helps most when the problem is in how something moves or redraws.
-    validations:
-      required: false
-
-  - type: textarea
-    id: log
-    attributes:
-      label: Log or crash report
-      description: |
-        **Browsey's log** is at `~/Library/Application Support/app.browsey.mac/logs/app.log`. To open its folder, choose Go ▸ Go to Folder in Finder and paste the path without `app.log`.
-        **A crash report** is in the Console app, under Crash Reports, with a name that starts with Browsey.
-        The log has the names and paths of the files Browsey worked on. Paste only the lines from around the time of the problem, and change any names you don't want to share.
-      render: text
-    validations:
-      required: false
-
-  - type: textarea
-    id: more
-    attributes:
-      label: Anything else
-      description: Other apps that might be involved, a setting you changed, the last version where it worked.
+        Browsey's log is `~/Library/Application Support/app.browsey.mac/logs/app.log`.
+        It has the names of your files: paste only the lines from around the problem.
     validations:
       required: false
