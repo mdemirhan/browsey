@@ -324,14 +324,19 @@ Steps 1 and 2 were measured on 2026-12-12: [previews-at-small-sizes/](previews-a
 - The time is spread over the items on screen; the list itself is 2–4% of it.
 
 Step 3: the owner decided on 2026-12-13 that the smallest sizes of Preview Grid and Rows stay as they are (64 pt).
-What is left of the phase is the redraw itself at those sizes, measured again on what is built since, with the captions
-fitted once below, for the owner to decide with the numbers.
+The redraw at those sizes was measured again on what was built since, and the captions' part of it tried (below). What
+is left is the grid putting every item back at each key (about 30% of a key, and making and setting up the items about
+20% more), which only updating the grid in place would cut; the owner set it aside on 2026-12-13 ("Let's skip 1").
 
 Asked for by the owner on 2026-12-12, apart from the decision on sizes:
 - **The preview views' captions fitted once per name and size, not at each draw.**
   - A filter key spends 12–17% of its time fitting captions in Rows and Grid, against 6–7% in Icons.
   - The Icons view keeps the names it has fitted (`IconLabelText`). A preview view's caption fits its name again each time it draws (`MarkedName.fitName`, from the caption's `draw`).
   - It helps at every size, not only the smallest. Measured before and after with `profile-filter-keys.sh` and `scripts/stalls.sh`.
+  - Built and measured on 2026-12-13 as three parts, kept pictures of captions, kept measures of marked names, and
+    marked names drawn as unmarked ones: together about 8–9% off a new letter in Rows and Grid at 64 pt, for 80 to
+    95 MB more memory and a second cache. The owner kept the third alone ("keep part 3 only, drop the rest"), which
+    stops a name moving as a filter marks it: [previews-at-small-sizes/](previews-at-small-sizes/).
 
 Built apart from the decision on sizes, 2026-12-13, after the owner tried Rows at 64 pt and found previews slow after a
 filter and movies changing shape: [preview-requests-and-shapes/](preview-requests-and-shapes/). Previews of the items a
