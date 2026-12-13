@@ -24,14 +24,14 @@ struct TabViewDraftTests {
     }
 
     /// What a pane in the Viewer keeps of the Viewer's lines to begin with: its look, Read or Edit, Follow and the
-    /// picture tools, the pointer tool and RAW files, every line.
+    /// picture tools, the pointer tool, RAW files and Text, every line.
     static func viewerKept(follows: Bool, editing: Bool, view: ExplorerViewMode? = nil, opens: Bool = false)
         -> PaneKeeps
     {
         PaneKeeps(
             view: FolderViewKeeps(view: view, viewer: ViewerKeeps.first.look), opensViewer: opens,
             viewerFollows: follows, viewerEditing: editing, pictureTools: PictureToolsShown(),
-            pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions())
+            pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions(), viewerText: ViewerTextLook())
     }
 
     // A pane showing the Viewer view now, following the other pane or on its own, starts in it to begin with, closing to
@@ -90,7 +90,7 @@ struct TabViewDraftTests {
         #expect(edited.keeps.pane == PaneKeeps(view: FolderViewKeeps(view: .icons), opensViewer: true))
     }
 
-    // Each of the Viewer's lines is kept on its own: a value chosen in one keeps that line alone, Follow too; the
+    // Each of the Viewer's lines is kept on its own: a value chosen in one keeps that line alone, Follow and Text too; the
     // view's checkbox keeps every line or none; an earlier tab view keeping one shows that line checked.
     @Test func eachOfTheViewersLinesIsKeptOnItsOwn() {
         var draft = TabViewDraft(tab: Self.tab(["/a"]), columnWidth: 1009)
@@ -100,7 +100,7 @@ struct TabViewDraftTests {
         draft[.onePane].set(follows: false)
         #expect(draft.keeps.pane?.viewerFollows == false)
         #expect(draft.keeps.pane?.viewerEditing == nil && draft.keeps.pane?.pictureTools == nil)
-        #expect(draft[.onePane].keptLines(of: .viewer) == (kept: 2, of: 9))
+        #expect(draft[.onePane].keptLines(of: .viewer) == (kept: 2, of: 10))
         draft[.onePane].keep(linesOf: .viewer, true)
         #expect(
             draft.keeps.pane
@@ -110,7 +110,8 @@ struct TabViewDraftTests {
                             captions: ViewerKeeps.firstCaptions, filmstrip: .first, background: .black, sidecars: .fold)
                     ),
                     viewerFollows: false, viewerEditing: false, pictureTools: PictureToolsShown(),
-                    pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions()))
+                    pointerTool: PictureToolsShown().pointer, rawFiles: RawFilesOptions(), viewerText: ViewerTextLook())
+        )
         draft[.onePane].keep(linesOf: .viewer, false)
         #expect(draft.keeps.pane == nil)
         let earlier = TabView(

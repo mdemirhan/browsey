@@ -149,6 +149,7 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
     a tab view applied over a Viewer view with edits not saved asks first, and one that turns Follow on over edits too.
     Read or Edit and Follow are the pane's own ("A viewer's Read or Edit and Follow are the pane's" in [views.md](views.md)): a tab view sets them for the Viewer view it opens and for any opened in the pane after, except where a folder's view keeps the Viewer's Read or Edit, which wins while it shows that folder;
     a tab view sees and keeps the pane's own, not the folder's.
+    The text's size, Wrap Lines and Line Numbers are the pane's own too ("The text's size, Wrap Lines and Line Numbers are each pane's" in [views.md](views.md)): Tab View Options has a Text line for them under the Viewer's, as Follow's, a pop-up of sizes and a pull-down ticking Wrap Lines and Line Numbers, kept together where checked, and one saved before keeps none.
     The folder tree and the Info panel are the window's, so a tab view doesn't keep them.
   - **Applied, it does what the commands would**: Two Panes opens or closes the second pane as ⌘\ does;
     a folder kept is a step of Back;

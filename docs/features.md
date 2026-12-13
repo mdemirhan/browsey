@@ -351,7 +351,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   `⌘O` opens the selected file in its default app.
 - **Double-click behavior**: double-clicking a picture in Preview Grid or Rows opens it in the Viewer;
   Settings → Files → Opening Files configures double-click and Return per view kind, and `⌥`-double-click triggers the alternate action once.
-- **Viewer bar and menus**: Read/Edit toggle, Save, Follow, a Picture menu for pictures, and a `⋯` menu for Find, zoom, language override, independent Light/Dark appearance with three themes each, text size, line wrapping, and line numbers; right-click the bar to choose its buttons.
+- **Viewer bar and menus**: Read/Edit toggle, Save, Follow, a Picture menu for pictures, and a `⋯` menu for Find, zoom, language override, independent Light/Dark appearance with three themes each, text size, line wrapping, and line numbers (each pane keeps its own text size, wrapping and line numbers); right-click the bar to choose its buttons.
 
 ### Picture viewer and RAW culling
 

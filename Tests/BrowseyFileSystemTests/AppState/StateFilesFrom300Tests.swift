@@ -86,6 +86,11 @@ struct StateFilesFrom300Tests {
             path: ["**", "viewSizes", "viewerPreview"], kind: .added, reads: .bool(true),
             reason: "added in 3.1: a pane's own Preview or source, as the app's"),
         Expected(
+            path: ["**", "viewSizes", "viewerText"], kind: .added,
+            reads: .object(["fontSize": .number(15), "wrapLines": .bool(false), "lineNumbers": .bool(false)]),
+            reason: "added in 3.3: a pane's own text size, Wrap Lines and Line Numbers, the app's where the file has "
+                + "none (this file's app's: 15 pt, neither)"),
+        Expected(
             path: ["**", "viewerFilmstrip", "side"], kind: .added, reads: .string("bottom"),
             reason:
                 "added in 3.1: the side the Viewer's filmstrip runs along, the app's and each pane's; below at first"),

@@ -981,7 +981,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             add(.actualSize, web.drawingActualScale.map { abs(web.drawingScale - $0) > 0.001 } ?? false)
             add(.fit, abs(web.drawingScale - 1) > 0.001)
         case .text, .preview, .richPreview:
-            // The text's size, the viewer's for every file, which Settings keeps: a page, a table and a tree follow it.
+            // The text's size, the pane's for every file it shows: a page, a table and a tree follow it.
             add(.zoomIn, settings.fontSize < TextViewerSettings.fontSizes.upperBound)
             add(.zoomOut, settings.fontSize > TextViewerSettings.fontSizes.lowerBound)
             add(.actualSize, settings.fontSize != TextViewerSettings().fontSize)

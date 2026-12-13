@@ -674,9 +674,9 @@ public struct NullEncoded<Value: Codable & Equatable & Sendable>: Codable, Equat
 /// List's column width and the Previews view's sizes, Grid's and Rows', with the Previews view's
 /// layout and captions), a folder's List
 /// columns (which are shown, their order and widths), and its search results' own: their sizes, columns, order, and
-/// the options its searches start with, and how a viewer in it starts. Every pane has its own; the app's (in the
-/// preferences) are the ones set last
-/// in any pane, which a pane with nothing to copy starts from, and a pane opened from another takes that pane's.
+/// the options its searches start with, and how a viewer in it starts and shows text. Every pane has its own; the
+/// app's (in the preferences) are the ones set last in any pane, which a pane with nothing to copy starts from, and a
+/// pane opened from another takes that pane's.
 public struct PaneViewSizes: Codable, Equatable, Sendable {
     public var iconSize: Int
     public var compactListWidth: Int
@@ -709,6 +709,9 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
     /// How the pane's viewer shows RAW files: what it shows of them and what a RAW rendered is adjusted with (the app's
     /// is the one chosen last in any pane).
     public var rawFiles: RawFilesOptions
+    /// How the pane's viewer shows text: its size, Wrap Lines and Line Numbers (the app's are the ones chosen last in
+    /// any pane).
+    public var viewerText: ViewerTextLook
     /// How each of the pane's preview views shows a picture's sidecar files: as items, or folded into the picture
     /// (View ▸ Sidecar Files).
     public var previewSidecars: PreviewSidecars
@@ -749,6 +752,7 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
         viewerFollows = true
         pictureTools = preferences.textViewerSettings.pictureTools
         rawFiles = preferences.textViewerSettings.rawFiles
+        viewerText = preferences.textViewerSettings.text
         previewSidecars = preferences.previewSidecars
         searchPreviewSidecars = preferences.searchPreviewSidecars
         viewerCaptions = preferences.viewerCaptions
@@ -810,6 +814,8 @@ public struct PaneViewSizes: Codable, Equatable, Sendable {
             from: before.pictureTools, appliedTo: next.textViewerSettings.pictureTools)
         next.textViewerSettings.rawFiles = rawFiles.changes(
             from: before.rawFiles, appliedTo: next.textViewerSettings.rawFiles)
+        next.textViewerSettings.text = viewerText.changes(
+            from: before.viewerText, appliedTo: next.textViewerSettings.text)
         return next
     }
 

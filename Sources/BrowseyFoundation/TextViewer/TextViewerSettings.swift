@@ -1,8 +1,8 @@
 import Foundation
 
-/// The viewer's own look, one for the whole app: its appearance apart from the app's, a theme for each, the font size,
-/// and whether lines wrap and are numbered; and for pictures, the tools shown and how RAW files show, each as chosen
-/// last in any pane (each pane has its own, `PaneViewSizes`).
+/// The viewer's own look, one for the whole app: its appearance apart from the app's and a theme for each; and, as
+/// chosen last in any pane (each pane has its own, `PaneViewSizes`), the text's size, whether its lines wrap and are
+/// numbered, and for pictures, the tools shown and how RAW files show.
 public struct TextViewerSettings: Codable, Equatable, Sendable {
     public var appearance: String
     public var lightTheme: String
@@ -55,6 +55,16 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
         return look
     }
 
+    /// The text's size, whether its lines wrap and whether they are numbered, together.
+    public var text: ViewerTextLook {
+        get { ViewerTextLook(fontSize: fontSize, wrapLines: wrapLines, lineNumbers: lineNumbers) }
+        set {
+            fontSize = newValue.fontSize
+            wrapLines = newValue.wrapLines
+            lineNumbers = newValue.lineNumbers
+        }
+    }
+
     public var viewerAppearance: TextViewerAppearance {
         get { TextViewerAppearance(rawValue: appearance) ?? .matchApp }
         set { appearance = newValue.rawValue }
@@ -88,6 +98,66 @@ public struct TextViewerSettings: Codable, Equatable, Sendable {
             pictureTools: PictureToolsShown.sanitize(record["pictureTools"]),
             rawFiles: RawFilesOptions.sanitize(record["rawFiles"], defaults: d.rawFiles),
             toolbarItems: ViewerToolbar.sanitize(record["toolbarItems"]))
+    }
+}
+
+/// How the viewer shows text in a pane: its size (Bigger Text, Smaller Text, Default Text Size), whether its lines
+/// wrap (Wrap Lines) and whether they are numbered (Line Numbers). Each pane has its own (`PaneViewSizes.viewerText`),
+/// kept with the pane, its tab, at quit, and by a tab view that keeps it; the app's is the one chosen last in any pane
+/// (`TextViewerSettings`), which a pane with nothing to copy starts from.
+public struct ViewerTextLook: Codable, Equatable, Sendable {
+    public var fontSize: Double
+    public var wrapLines: Bool
+    public var lineNumbers: Bool
+
+    public init(
+        fontSize: Double = TextViewerSettings.defaults.fontSize,
+        wrapLines: Bool = TextViewerSettings.defaults.wrapLines,
+        lineNumbers: Bool = TextViewerSettings.defaults.lineNumbers
+    ) {
+        self.fontSize = fontSize
+        self.wrapLines = wrapLines
+        self.lineNumbers = lineNumbers
+    }
+
+    /// Read part by part and checked, as `sanitize` reads it.
+    public init(from decoder: any Decoder) throws {
+        guard let look = Self.sanitize(try JSONNode(from: decoder)) else {
+            throw DecodingError.typeMismatch(
+                ViewerTextLook.self,
+                DecodingError.Context(codingPath: decoder.codingPath, debugDescription: "not a record"))
+        }
+        self = look
+    }
+
+    /// A saved value read back, each part on its own: a part missing or not understood is `defaults`'; nil for no
+    /// record at all.
+    public static func sanitize(_ value: JSONNode?, defaults: ViewerTextLook = ViewerTextLook()) -> ViewerTextLook? {
+        guard let record = value?.object else { return nil }
+        let sizes = TextViewerSettings.fontSizes
+        return ViewerTextLook(
+            fontSize: record["fontSize"]?.number.flatMap { sizes.contains($0) ? $0.rounded() : nil }
+                ?? defaults.fontSize,
+            wrapLines: record["wrapLines"]?.bool ?? defaults.wrapLines,
+            lineNumbers: record["lineNumbers"]?.bool ?? defaults.lineNumbers)
+    }
+
+    /// `app` with each part that differs between `before` and this set to this one's, the rest as `app` has it: what a
+    /// change in a pane writes to the app's, so a part changed in another pane meanwhile stays.
+    public func changes(from before: ViewerTextLook, appliedTo app: ViewerTextLook) -> ViewerTextLook {
+        var next = app
+        if before.fontSize != fontSize { next.fontSize = fontSize }
+        if before.wrapLines != wrapLines { next.wrapLines = wrapLines }
+        if before.lineNumbers != lineNumbers { next.lineNumbers = lineNumbers }
+        return next
+    }
+
+    /// As the list of tab views says it: "13 pt, lines wrapped, line numbers".
+    public var summary: String {
+        [
+            "\(Int(fontSize)) pt", wrapLines ? "lines wrapped" : "lines not wrapped",
+            lineNumbers ? "line numbers" : "no line numbers",
+        ].joined(separator: ", ")
     }
 }
 

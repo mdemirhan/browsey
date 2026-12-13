@@ -128,13 +128,16 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
     public var pointerTool: PointerTool?
     /// How the pane's viewer shows RAW files, all of it or nothing.
     public var rawFiles: RawFilesOptions?
+    /// How the pane's viewer shows text (its size, Wrap Lines and Line Numbers), all of it or nothing.
+    public var viewerText: ViewerTextLook?
 
     /// The sizes `view` keeps, as a folder's view keeps them, are kept as `sizes` where it has none.
     public init(
         folder: String? = nil, view: FolderViewKeeps = FolderViewKeeps(), sizes: ViewSizesKeeps? = nil,
         opensViewer: Bool = false, viewerFollows: Bool? = nil,
         viewerEditing: Bool? = nil, searchResults: SearchResultsKeeps? = nil, filters: PaneFilters? = nil,
-        pictureTools: PictureToolsShown? = nil, pointerTool: PointerTool? = nil, rawFiles: RawFilesOptions? = nil
+        pictureTools: PictureToolsShown? = nil, pointerTool: PointerTool? = nil, rawFiles: RawFilesOptions? = nil,
+        viewerText: ViewerTextLook? = nil
     ) {
         self.folder = folder?.isEmpty == true ? nil : folder
         var view = view
@@ -150,11 +153,12 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         self.pictureTools = pictureTools?.with(pointer: .none)
         self.pointerTool = pointerTool
         self.rawFiles = rawFiles
+        self.viewerText = viewerText
     }
 
     private enum CodingKeys: String, CodingKey {
         case folder, view, sizes, opensViewer, viewerFollows, viewerEditing, searchResults, filters, pictureTools
-        case pointerTool, rawFiles
+        case pointerTool, rawFiles, viewerText
     }
 
     /// Written part by part, the picture tools without the pointer tool, which is written on its own where kept.
@@ -171,6 +175,7 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
         try container.encodeIfPresent(pictureTools.map(PictureToolsShown.ToolsAlone.init), forKey: .pictureTools)
         try container.encodeIfPresent(pointerTool, forKey: .pointerTool)
         try container.encodeIfPresent(rawFiles, forKey: .rawFiles)
+        try container.encodeIfPresent(viewerText, forKey: .viewerText)
     }
 
     /// Each part is read on its own: one that can't be read is not kept, and the others are.
@@ -190,14 +195,15 @@ public struct PaneKeeps: Codable, Equatable, Sendable {
             pointerTool: ViewerKeeps.pointerTool(container, key: .pointerTool),
             rawFiles: (try? container.decode(JSONNode.self, forKey: .rawFiles)).flatMap {
                 $0.object == nil ? nil : RawFilesOptions.sanitize($0)
-            })
+            },
+            viewerText: ViewerTextLook.sanitize(try? container.decode(JSONNode.self, forKey: .viewerText)))
     }
 
     /// Keeps nothing and changes nothing: not kept.
     public var isEmpty: Bool {
         folder == nil && view.isEmpty && sizes == nil && opensViewer == nil
             && viewerFollows == nil && viewerEditing == nil && searchResults == nil && filters == nil
-            && pictureTools == nil && pointerTool == nil && rawFiles == nil
+            && pictureTools == nil && pointerTool == nil && rawFiles == nil && viewerText == nil
     }
 
 }
@@ -356,12 +362,14 @@ public struct PaneState: Equatable, Sendable {
     public var pictureTools: PictureToolsShown
     /// How its viewer shows RAW files now.
     public var rawFiles: RawFilesOptions
+    /// How its viewer shows text now.
+    public var viewerText: ViewerTextLook
 
     public init(
         folder: String?, settings: FolderViewKeeps, viewer: PaneViewer? = nil, viewerInPlace: Bool = false,
         viewerDefaults: PaneViewer = PaneViewer(), searchResults: SearchResultsKeeps = .defaults,
         filters: PaneFilters = PaneFilters(), pictureTools: PictureToolsShown = PictureToolsShown(),
-        rawFiles: RawFilesOptions = RawFilesOptions()
+        rawFiles: RawFilesOptions = RawFilesOptions(), viewerText: ViewerTextLook = ViewerTextLook()
     ) {
         self.folder = folder
         self.settings = settings
@@ -372,6 +380,7 @@ public struct PaneState: Equatable, Sendable {
         self.filters = filters
         self.pictureTools = pictureTools
         self.rawFiles = rawFiles
+        self.viewerText = viewerText
     }
 }
 

@@ -242,5 +242,41 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.preferences.tabViews.isEmpty })
             #expect(tab.preferences.tabViews.first?.keeps.pane == after, "\(control): saved")
         }
+
+        // The Viewer's Text line: its checkbox keeps it, its controls dimmed until then; a size chosen and a switch
+        // turned are kept, shown as chosen; nothing else of the pane is kept by it; saved as the sheet has it.
+        @Test func theTextLineKeepsTheTextsLookAlone() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.perform(.saveTabView)
+            let sheet = try SheetInput.tabSheet(tab)
+            try openRow(.viewer, in: sheet)
+            let before = sheet.draft.keeps.pane
+            try SheetInput.click("tabViewOptions.keep.viewerText", in: sheet)
+            #expect(sheet.draft.active.keepsText && sheet.draft.keeps.pane?.viewerText == ViewerTextLook())
+            try SheetInput.click("tabViewOptions.keep.viewerText", in: sheet)
+            #expect(!sheet.draft.active.keepsText && sheet.draft.keeps.pane == before)
+            let size = SheetInput.control("tabViewOptions.textSize", in: sheet, as: NSPopUpButton.self)
+            #expect(size?.isEnabled == false)
+
+            try SheetInput.click("tabViewOptions.keep.viewerText", in: sheet)
+            try choose("18 pt", in: "tabViewOptions.textSize", of: sheet)
+            try choose("Wrap Lines", in: "tabViewOptions.textLines", of: sheet)
+            let look = ViewerTextLook(fontSize: 18, wrapLines: false, lineNumbers: true)
+            var expected = before ?? PaneKeeps()
+            expected.viewerText = look
+            #expect(sheet.draft.keeps.pane == expected)
+            #expect(size?.titleOfSelectedItem == "18 pt")
+            let lines = SheetInput.control("tabViewOptions.textLines", in: sheet, as: NSPopUpButton.self)
+            #expect(lines?.item(at: 0)?.title == "Line Numbers")
+            #expect(lines?.item(at: 1)?.state == .off && lines?.item(at: 2)?.state == .on)
+
+            SheetInput.focus(sheet.nameBox, in: tab.window)
+            try SheetInput.type("Text", in: tab.window)
+            try SheetInput.press(["Return"], in: tab.window)
+            #expect(await waitUntil { !tab.preferences.tabViews.isEmpty })
+            #expect(tab.preferences.tabViews.first?.keeps.pane?.viewerText == look)
+        }
     }
 }

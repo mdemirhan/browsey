@@ -237,12 +237,13 @@ extension MainWindowController {
     }
 
     /// The tab as a tab view sees it: its panes, the active one, the divider, hidden files and the pane ⌘\ would bring
-    /// back.
+    /// back, with how its viewer shows text, its own kept as it closed.
     var tabViewState: TabState {
         let closed = closedSecondPane.map { closed in
             PaneState(
                 folder: closed.start.path, settings: activePane.tabViewState.settings,
-                viewerDefaults: activePane.ownViewerDefaults)
+                viewerDefaults: activePane.ownViewerDefaults,
+                viewerText: closed.start.viewSizes?.viewerText ?? activePane.tabViewState.viewerText)
         }
         return TabState(
             panes: panes.map(\.tabViewState), active: activePaneIndex, split: workspace.paneSplit,

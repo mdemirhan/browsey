@@ -236,12 +236,14 @@ final class TabViewOptionsSheet: SavedViewSheet {
 
     // MARK: Each view's options
 
-    /// "Each View's Options": every line of every view's options kept, Follow among them, or none.
+    /// "Each View's Options": every line of every view's options kept, Follow and Text among them, or none.
     private lazy var allViewsBox = ViewOptionsControls.allViewsBox(id: "\(identifierPrefix).keep.eachView") {
         [weak self] in
         guard let self else { return }
         let pane = draft[shownGroup]
-        let every = FolderViewSetting.eachView.allSatisfy(pane.kept.contains) && pane.keepsFollows
+        let every =
+            FolderViewSetting.eachView.allSatisfy(pane.kept.contains)
+            && pane.paneOwnLinesKept == TabViewDraft.Pane.paneOwnLines
         changePane { pane in
             for mode in ExplorerViewMode.menuOrder { pane.keep(linesOf: mode, !every) }
         }
@@ -284,7 +286,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
             guard let layout = mode.previewsLayout else { return [] }
             return previewGroups[layout]?.rows.map(\.view) ?? []
         case .viewer:
-            return viewerRows.map(\.row.view)
+            return viewerRows.map(\.row.view) + [textRow.view]
         }
     }
 
@@ -527,7 +529,39 @@ final class TabViewOptionsSheet: SavedViewSheet {
             }
         }
     }
-    /// The Viewer's lines, with the setting each keeps; Follow's none, as a folder's view has no Follow.
+    /// The sizes the Text line offers: every size the viewer's text takes.
+    private static let textSizes = Array(
+        stride(
+            from: TextViewerSettings.fontSizes.lowerBound,
+            through: TextViewerSettings.fontSizes.upperBound, by: 1))
+    /// The Text line: the text's size, then Wrap Lines and Line Numbers, ticked where on.
+    private lazy var textSizePopUp = popUp(
+        Self.textSizes.map { "\(Int($0)) pt" }, label: "Text Size", width: FolderViewPopover.previewPlaceWidth,
+        id: "textSize"
+    ) { [weak self] index in
+        guard Self.textSizes.indices.contains(index) else { return }
+        self?.changePane { $0.changeText { $0.fontSize = Self.textSizes[index] } }
+    }
+    private lazy var textLinesPullDown: ClosurePopUp = {
+        let pullDown = ClosurePopUp(pullDownTitle: "", items: Self.textLines.map(\.title)) { [weak self] index in
+            guard Self.textLines.indices.contains(index) else { return }
+            self?.changePane { $0.changeText { $0[keyPath: Self.textLines[index].on].toggle() } }
+        }
+        (pullDown.cell as? NSPopUpButtonCell)?.lineBreakMode = .byTruncatingTail
+        pullDown.setAccessibilityIdentifier("\(identifierPrefix).textLines")
+        pullDown.setAccessibilityLabel("Wrap Lines and Line Numbers")
+        pullDown.translatesAutoresizingMaskIntoConstraints = false
+        pullDown.widthAnchor.constraint(
+            equalToConstant: FolderViewPopover.viewerLineWidth - FolderViewPopover.previewPlaceWidth - Self.pairSpacing
+        ).isActive = true
+        return pullDown
+    }()
+    /// The Text line's pull-down's items: each turns one on or off.
+    private static let textLines: [(title: String, on: WritableKeyPath<ViewerTextLook, Bool>)] = [
+        ("Wrap Lines", \.wrapLines), ("Line Numbers", \.lineNumbers),
+    ]
+
+    /// The Viewer's lines, with the setting each keeps; Follow's and Text's none, as a folder's view has neither.
     private lazy var viewerRows: [(setting: FolderViewSetting?, row: KeepRow)] = [
         (.viewerCaptions, lineRow(.viewerCaptions, pair(viewerCaptionPopUp, viewerCaptionPlacePopUp))),
         (
@@ -547,6 +581,11 @@ final class TabViewOptionsSheet: SavedViewSheet {
         (.pointerTool, lineRow(.pointerTool, pointerToolPopUp)),
         (.rawFiles, lineRow(.rawFiles, rawFilesPullDown)),
     ]
+    /// The Viewer's Text line, kept on its own as Follow's is.
+    private lazy var textRow = lineRow("Text", id: "viewerText", pair(textSizePopUp, textLinesPullDown)) {
+        [weak self] on in
+        self?.changePane { $0.keepsText = on }
+    }
 
     private lazy var viewPage = page(
         "",
@@ -914,11 +953,12 @@ final class TabViewOptionsSheet: SavedViewSheet {
         for (setting, row) in viewerRows {
             row.show(kept: setting.map(pane.kept.contains) ?? pane.keepsFollows)
         }
+        textRow.show(kept: pane.keepsText)
         // Where the Viewer's captions show nothing, there is no place to choose.
         if shownViewerCaptions.caption == .none { viewerCaptionPlacePopUp.isEnabled = false }
         allViewsBox.state = ViewOptionsControls.allViewsState(
-            kept: FolderViewSetting.eachView.filter(pane.kept.contains).count + (pane.keepsFollows ? 1 : 0),
-            of: FolderViewSetting.eachView.count + 1)
+            kept: FolderViewSetting.eachView.filter(pane.kept.contains).count + pane.paneOwnLinesKept,
+            of: FolderViewSetting.eachView.count + TabViewDraft.Pane.paneOwnLines)
     }
 
     /// Each preview view's lines: its size, captions, background and sidecars.
@@ -939,7 +979,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         shownPreviewLooks = looks
     }
 
-    /// The Viewer's lines: its look, Read or Edit, Follow, the picture tools, the pointer tool and RAW files.
+    /// The Viewer's lines: its look, Read or Edit, Follow, the picture tools, the pointer tool, RAW files and Text.
     private func refreshViewer(_ pane: TabViewDraft.Pane) {
         let viewer = pane.values.viewer ?? ViewerKeeps()
         let captions = viewer.captions ?? ViewerKeeps.firstCaptions
@@ -969,6 +1009,15 @@ final class TabViewOptionsSheet: SavedViewSheet {
         let pointer = viewer.pointerTool ?? .none
         pointerToolPopUp.selectItem(at: ViewOptionsControls.pointerTools.firstIndex(of: pointer) ?? 0)
         ViewOptionsControls.show(viewer.rawFiles ?? RawFilesOptions(), in: rawFilesPullDown)
+        let text = pane.text
+        textSizePopUp.selectItem(at: Self.textSizes.firstIndex(of: text.fontSize) ?? 0)
+        let on = Self.textLines.filter { text[keyPath: $0.on] }.map(\.title)
+        let title = on.isEmpty ? "None" : on.count == Self.textLines.count ? "Both" : on.joined(separator: ", ")
+        if textLinesPullDown.item(at: 0)?.title != title { textLinesPullDown.item(at: 0)?.title = title }
+        for (index, line) in Self.textLines.enumerated() {
+            textLinesPullDown.item(at: index + 1)?.state = text[keyPath: line.on] ? .on : .off
+        }
+        textLinesPullDown.toolTip = on.isEmpty ? "Lines not wrapped, no line numbers" : on.joined(separator: ", ")
     }
 
     private func refreshSearchResults(_ pane: TabViewDraft.Pane) {

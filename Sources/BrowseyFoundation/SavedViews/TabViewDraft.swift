@@ -32,6 +32,10 @@ public struct TabViewDraft: Equatable, Sendable {
         public var kept: Set<FolderViewSetting>
         /// The Viewer's Follow kept: a line of the Viewer's options a folder's view doesn't have.
         public var keepsFollows: Bool
+        /// How the Viewer shows text (its size, Wrap Lines and Line Numbers) as its line shows it, and whether it is
+        /// kept: another line a folder's view doesn't have.
+        public var text: ViewerTextLook
+        public var keepsText: Bool
         /// How the pane shows search results, as it does now or as the tab view being edited keeps it; kept whole
         /// where checked.
         public var keepsSearchResults: Bool
@@ -58,7 +62,7 @@ public struct TabViewDraft: Equatable, Sendable {
                 kept.insert(.view)
             }
             // The Viewer's lines: its look, and the pane's own Read or Edit, picture tools, pointer tool, RAW files and
-            // Follow, each as kept or as the pane has it.
+            // Follow, each as kept or as the pane has it; Text the same, below.
             var viewer = (values.viewer ?? ViewerKeeps()).applied(to: ViewerKeeps.first)
             viewer.editing = keeps?.viewerEditing ?? state.viewerDefaults.editing
             viewer.pictureTools = keeps?.pictureTools ?? state.pictureTools
@@ -67,6 +71,8 @@ public struct TabViewDraft: Equatable, Sendable {
             values.viewer = viewer
             follows = keeps?.viewerFollows ?? state.viewerDefaults.follows
             keepsFollows = keeps?.viewerFollows != nil
+            text = keeps?.viewerText ?? state.viewerText
+            keepsText = keeps?.viewerText != nil
             if keeps?.viewerEditing != nil { kept.insert(.viewerEditing) }
             if keeps?.pictureTools != nil { kept.insert(.pictureTools) }
             if keeps?.pointerTool != nil { kept.insert(.pointerTool) }
@@ -86,8 +92,8 @@ public struct TabViewDraft: Equatable, Sendable {
             for setting in kept { view.take(setting, from: values) }
             let opensViewer = kept.contains(.view) && values.view == .viewer
             if opensViewer { view.setView(values.viewerClosesTo ?? FolderViewKeeps.viewerClosesToFirst) }
-            // Its look in the view; Read or Edit, the picture tools, the pointer tool, RAW files and Follow are rows of
-            // the pane.
+            // Its look in the view; Read or Edit, the picture tools, the pointer tool, RAW files, Follow and Text are
+            // rows of the pane.
             let editing = view.viewer?.editing
             let tools = view.viewer?.pictureTools
             let pointer = view.viewer?.pointerTool
@@ -97,28 +103,32 @@ public struct TabViewDraft: Equatable, Sendable {
                 folder: keepsFolder ? folder : nil, view: view, opensViewer: opensViewer,
                 viewerFollows: keepsFollows ? follows : nil, viewerEditing: editing,
                 searchResults: keepsSearchResults ? searchResults : nil, filters: keepsFilters ? filters : nil,
-                pictureTools: tools, pointerTool: pointer, rawFiles: raw)
+                pictureTools: tools, pointerTool: pointer, rawFiles: raw, viewerText: keepsText ? text : nil)
         }
 
-        /// The lines of `mode`'s options kept, of all it has: with the Viewer's, Follow among them.
+        /// The lines of `mode`'s options kept, of all it has: with the Viewer's, Follow and Text among them.
         public func keptLines(of mode: ExplorerViewMode) -> (kept: Int, of: Int) {
             let settings = FolderViewSetting.options(of: mode)
-            let follow = mode == .viewer ? 1 : 0
-            return (
-                settings.filter(kept.contains).count + (mode == .viewer && keepsFollows ? 1 : 0),
-                settings.count + follow
-            )
+            guard mode == .viewer else { return (settings.filter(kept.contains).count, settings.count) }
+            return (settings.filter(kept.contains).count + paneOwnLinesKept, settings.count + Self.paneOwnLines)
         }
+
+        /// The Viewer's lines a folder's view doesn't have, Follow and Text: how many there are, and how many kept.
+        public static let paneOwnLines = 2
+        public var paneOwnLinesKept: Int { (keepsFollows ? 1 : 0) + (keepsText ? 1 : 0) }
 
         /// Keep `setting` or not.
         public mutating func keep(_ setting: FolderViewSetting, _ on: Bool) {
             if on { kept.insert(setting) } else { kept.remove(setting) }
         }
 
-        /// Keep every line of `mode`'s options, Follow with the Viewer's, or none.
+        /// Keep every line of `mode`'s options, Follow and Text with the Viewer's, or none.
         public mutating func keep(linesOf mode: ExplorerViewMode, _ on: Bool) {
             for setting in FolderViewSetting.options(of: mode) { keep(setting, on) }
-            if mode == .viewer { keepsFollows = on }
+            if mode == .viewer {
+                keepsFollows = on
+                keepsText = on
+            }
         }
 
         /// A value chosen in a row: it is kept from then on, as choosing in Folder View Options keeps it.
@@ -150,6 +160,12 @@ public struct TabViewDraft: Equatable, Sendable {
         public mutating func set(follows: Bool) {
             self.follows = follows
             keepsFollows = true
+        }
+
+        /// How the Viewer shows text, changed: kept from then on.
+        public mutating func changeText(_ change: (inout ViewerTextLook) -> Void) {
+            change(&text)
+            keepsText = true
         }
 
         private mutating func changePreview(_ layout: PreviewsLayout, _ change: (inout PreviewViewKeeps) -> Void) {
@@ -258,7 +274,7 @@ public struct TabViewDraft: Equatable, Sendable {
                     viewerEditing: opens ? state.viewerDefaults.editing : nil,
                     pictureTools: opens ? state.pictureTools : nil,
                     pointerTool: opens ? state.pictureTools.pointer : nil,
-                    rawFiles: opens ? state.rawFiles : nil)
+                    rawFiles: opens ? state.rawFiles : nil, viewerText: opens ? state.viewerText : nil)
             }
             left = Pane(state: leftState, keeps: viewOnly(leftState))
             right = Pane(state: rightState, keeps: viewOnly(rightState))
@@ -340,6 +356,7 @@ public struct TabViewDraft: Equatable, Sendable {
             pane.keepsFolder = false
             pane.kept = []
             pane.keepsFollows = false
+            pane.keepsText = false
             pane.keepsSearchResults = false
             pane.keepsFilters = false
             self[group] = pane
@@ -436,6 +453,7 @@ public enum SavedViewText {
         if let tools = pane.pictureTools { parts.append(prefix + "picture tools: " + tools.summary) }
         if let pointer = pane.pointerTool { parts.append(prefix + "pointer tool: " + pointer.label.lowercased()) }
         if let raw = pane.rawFiles { parts.append(prefix + "RAW files: " + raw.summary) }
+        if let text = pane.viewerText { parts.append(prefix + "text: " + text.summary) }
         return parts
     }
 }

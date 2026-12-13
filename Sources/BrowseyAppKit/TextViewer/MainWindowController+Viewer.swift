@@ -502,8 +502,9 @@ extension MainWindowController {
         }
         viewer.onSettingsChange = { [weak self, weak pane] settings in
             // The picture tools and the RAW options are the pane's, and the app's as chosen last, or the folder's
-            // view's where it keeps the Viewer's; Read or Edit the same (`onEditingChosen`). The viewer's look is the
-            // app's.
+            // view's where it keeps the Viewer's; Read or Edit the same (`onEditingChosen`). The text's size, Wrap
+            // Lines and Line Numbers are the pane's, and the app's as chosen last; no folder's view keeps them. The
+            // theme and the appearance are the app's.
             guard let self else { return }
             // The tools and the pointer tool each go where their own line is kept.
             let shown = pane?.viewerSettings(self.preferences).pictureTools
@@ -533,7 +534,12 @@ extension MainWindowController {
                 }
                 self.group?.tabChanged(self)
             }
+            if let pane, settings.text != pane.viewerSettings(self.preferences).text {
+                pane.changeOwnSettings { $0.viewerText = settings.text }
+                self.group?.tabChanged(self)
+            }
             self.updatePreferences {
+                let text = $0.textViewerSettings.text
                 let editing = $0.textViewerSettings.opensForEditing
                 let preview = $0.textViewerSettings.opensPreview
                 let tools = $0.textViewerSettings.pictureTools
@@ -543,6 +549,7 @@ extension MainWindowController {
                 $0.textViewerSettings.opensPreview = preview
                 $0.textViewerSettings.pictureTools = tools
                 $0.textViewerSettings.rawFiles = raw
+                $0.textViewerSettings.text = text
             }
         }
         viewer.onEditingChosen = { [weak self, weak pane] editing in

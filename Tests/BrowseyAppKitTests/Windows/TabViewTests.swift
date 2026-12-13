@@ -517,6 +517,29 @@ extension ExplorerWindowlessTests {
             #expect(pane.viewerSettings(tab.preferences).rawFiles == raw)
         }
 
+        // A tab view keeping how the viewer shows text gives it to the pane, and the app's, the viewer open in it
+        // showing it at once; one that doesn't keep it leaves the pane's.
+        @Test func aTabViewGivesItsTextLookToThePane() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let note = harness.folder.appending("note.txt").path
+            let pane = tab.activePane
+            pane.content.select(paths: [note])
+            tab.perform(.viewFile)
+            let viewer = try #require(pane.viewer)
+            #expect(await waitUntil { viewer.path.map { samePath($0, note) } == true })
+            let text = ViewerTextLook(fontSize: 20, wrapLines: false, lineNumbers: false)
+            await apply(TabViewKeeps(pane: PaneKeeps(viewerText: text)), to: tab)
+            #expect(pane.viewSizes?.viewerText == text && viewer.settings.text == text)
+            #expect(viewer.textView.font?.pointSize == 20 && !viewer.scrollView.rulersVisible)
+            #expect(tab.preferences.textViewerSettings.text == text)
+            // The pane as a tab view sees it has it, for Tab View Options to start from.
+            #expect(pane.tabViewState.viewerText == text)
+            await apply(TabViewKeeps(pane: PaneKeeps(viewerFollows: false)), to: tab, id: "tv-2")
+            #expect(pane.viewerSettings(tab.preferences).text == text)
+        }
+
         // Edits not saved in a viewer are never dropped unasked: the same tab view again keeps them; one that closes
         // the viewer asks, Cancel keeping the viewer as it was and Don't Save closing it.
         @Test func aViewersEditsAreAskedAboutBeforeATabViewTakesItsPlace() async throws {

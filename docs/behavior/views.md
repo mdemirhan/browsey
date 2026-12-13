@@ -1221,7 +1221,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
       The speeds are about two thirds of a web view's, timed on one: a press moves about 30 points, a key held reaches about 665 points a second within a sixth of a second, and letting go stops it within about 25 points;
       ⌥→ and ⌥← too where the page or picture is wider than the pane.
       Quick Look's web view does this itself.
-    - **In text they are Bigger Text, Smaller Text and Default Text Size**, the viewer's one text size, which Settings keeps, as the ⋯ menu's Bigger Text and Smaller Text set it;
+    - **In text they are Bigger Text, Smaller Text and Default Text Size**, the text's size in the pane, which the ⋯ menu's Bigger Text and Smaller Text set too, each pane's own ("The text's size, Wrap Lines and Line Numbers are each pane's");
       Zoom to Fit is dimmed.
     - **A picture is the viewer's, and zooms**: it opens shrunk to fit and never enlarged;
       Actual Size shows its pixels as points, as a browser does (and as Markdown's Preview draws one);
@@ -1303,7 +1303,13 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
       unchecked, a viewer it opens shows its pane's tools, as any viewer does.
       A folder's view that keeps the Viewer's keeps them too, shown over the pane's while it shows that folder, a tool turned there being the view's, unsaved until Save ("A folder's own view").
       How RAW files show is each pane's in the same way ("A RAW shows its embedded JPEG at once").
-      Show Next File After a Tag Key and the text's look stay the app's;
+      **The text's size, Wrap Lines and Line Numbers are each pane's** in the same way (the owner, 2026-12-13): at first 13 pt, lines wrapped and numbered.
+      Bigger Text, Smaller Text and Default Text Size (in the View menu, ⋯, the bar's Smaller and Bigger Text and the command palette), Wrap Lines and Line Numbers change the active pane's text, the other pane's staying as it was;
+      a pane that never chose starts with the last choice made in any pane, which is the app's, kept with the preferences, each part on its own (a size chosen in one pane and Wrap Lines turned in the other both become the app's).
+      They are kept with the pane in a saved tab and at quit, a pane opened from it takes them, and a tab or a workspace saved before panes had their own gives its panes the app's.
+      A tab view keeps them on a Text line of its own under the Viewer's, the size and both switches together, as the pane's and the app's from then on, a viewer open in the pane showing them at once ("Tab views" in [windows-and-panes.md](windows-and-panes.md));
+      a folder's view doesn't keep them.
+      Show Next File After a Tag Key, the theme, the Light or Dark appearance and Show in Toolbar stay the app's;
       the background behind pictures is the Viewer's own ("The Viewer has its own background behind pictures and sidecar choice").
       Left out of the bar when it is narrow, after Source or Preview and the RAW's badge, before the place among the folder's files.
     - **The histogram** is red, green and blue over the picture's top right, with how much of it is clipped in the shadows and the highlights, counted from what is shown (the embedded JPEG or the RAW rendered).

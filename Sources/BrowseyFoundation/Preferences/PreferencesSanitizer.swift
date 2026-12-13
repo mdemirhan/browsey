@@ -153,6 +153,9 @@ public enum PreferencesSanitizer {
             sizes.pictureTools = PictureToolsShown.sanitize(tools, defaults: sizes.pictureTools)
         }
         if let raw = record["rawFiles"] { sizes.rawFiles = RawFilesOptions.sanitize(raw, defaults: sizes.rawFiles) }
+        if let text = ViewerTextLook.sanitize(record["viewerText"], defaults: sizes.viewerText) {
+            sizes.viewerText = text
+        }
         sizes.previewSidecars = previewSidecars(record, sizes.previewSidecars)
         sizes.searchPreviewSidecars = previewSidecars(record, sizes.searchPreviewSidecars, key: "searchPreviewSidecars")
         sizes.viewerCaptions = viewerCaptions(record, sizes.viewerCaptions)

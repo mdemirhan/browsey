@@ -26,11 +26,13 @@ extension BrowserPane {
         (viewSizes ?? tab.map { PaneViewSizes($0.preferences) })?.viewerPreview ?? true
     }
 
-    /// The viewer's settings in this pane: the app's look, with its own picture tools and RAW options, or, before it
-    /// has its own, the app's; the folder's view's where it keeps the Viewer's, unless `own`.
+    /// The viewer's settings in this pane: the app's theme, with its own text size, Wrap Lines, Line Numbers, picture
+    /// tools and RAW options, or, before it has its own, the app's; the folder's view's where it keeps the Viewer's
+    /// tools or RAW options, unless `own`.
     func viewerSettings(_ preferences: AppPreferences, own: Bool = false) -> TextViewerSettings {
         var settings = preferences.textViewerSettings
         if let own = viewSizes {
+            settings.text = own.viewerText
             settings.pictureTools = own.pictureTools
             settings.rawFiles = own.rawFiles
         }
@@ -55,9 +57,9 @@ extension BrowserPane {
         if !viewer.isDirty { viewer.setEditing(editing, focus: false) }
     }
 
-    /// A tab view's Follow, Read or Edit, picture tools and RAW options for this pane: its own from then on, and the
-    /// app's Read or Edit, picture tools and RAW options, as those chosen by hand are; a viewer open in it shows the
-    /// tools and the RAW options at once.
+    /// A tab view's Follow, Read or Edit, picture tools, RAW options and text's look for this pane: its own from then
+    /// on, and the app's Read or Edit, picture tools, RAW options and text's look, as those chosen by hand are; a
+    /// viewer open in it shows the tools, the RAW options and the text's look at once.
     func takeViewerDefaults(_ keeps: PaneKeeps) {
         if keeps.pictureTools != nil || keeps.pointerTool != nil, let tab {
             let kept = ViewerKeeps(pictureTools: keeps.pictureTools, pointerTool: keeps.pointerTool)
@@ -66,6 +68,10 @@ extension BrowserPane {
         }
         if let raw = keeps.rawFiles, let tab {
             changeOwnSettings { $0.rawFiles = raw }
+            viewer?.settings = viewerSettings(tab.preferences)
+        }
+        if let text = keeps.viewerText, let tab {
+            changeOwnSettings { $0.viewerText = text }
             viewer?.settings = viewerSettings(tab.preferences)
         }
         if let editing = keeps.viewerEditing {
@@ -105,7 +111,8 @@ extension BrowserPane {
             viewerInPlace: shownMode == .viewer && viewer == nil, viewerDefaults: ownViewerDefaults,
             searchResults: searchResultsState, filters: content.keptFilters,
             pictureTools: tab.map { viewerSettings($0.preferences, own: true).pictureTools } ?? PictureToolsShown(),
-            rawFiles: tab.map { viewerSettings($0.preferences, own: true).rawFiles } ?? RawFilesOptions())
+            rawFiles: tab.map { viewerSettings($0.preferences, own: true).rawFiles } ?? RawFilesOptions(),
+            viewerText: tab.map { viewerSettings($0.preferences, own: true).text } ?? ViewerTextLook())
     }
 
     /// How the pane shows search results now, whether they show or not.
