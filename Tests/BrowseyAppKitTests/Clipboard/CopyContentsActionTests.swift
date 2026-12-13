@@ -372,10 +372,19 @@ import os
 
     // MARK: The action
 
+    /// A window's notifications, kept until the test is over. Each goes four seconds after it came by the real clock,
+    /// which a busy moment of the test run (another suite holding the main actor) can pass between a copy and the
+    /// check of what it said.
+    static func toastCenter() -> ToastCenter {
+        let center = ToastCenter()
+        center.schedule = { _, _ in ToastCenter.Cancel {} }
+        return center
+    }
+
     @MainActor
     final class Fixture {
         let board = CopyContentsActionTests.privateBoard()
-        let toasts = ToastCenter()
+        let toasts = CopyContentsActionTests.toastCenter()
         let notices = NoticeSpy()
         var asked: [WriteQuestion] = []
         var answer = true
@@ -588,7 +597,7 @@ import os
     @Test func betweenTwoTabsTheCopyAskedForLastLands() async {
         let board = Self.privateBoard()
         defer { board.releaseGlobally() }
-        let toasts = ToastCenter()
+        let toasts = CopyContentsActionTests.toastCenter()
         func tab() -> CopyContentsAction {
             let action = CopyContentsAction(pasteboard: { board }, window: { nil }, toasts: { toasts })
             action.notices = NoticeSpy()
@@ -639,7 +648,7 @@ import os
     @Test func aLaterCopyInAnotherWindowEndsTheFirstOnesCopying() async {
         let board = Self.privateBoard()
         defer { board.releaseGlobally() }
-        let (firstToasts, secondToasts) = (ToastCenter(), ToastCenter())
+        let (firstToasts, secondToasts) = (Self.toastCenter(), Self.toastCenter())
         let first = CopyContentsAction(pasteboard: { board }, window: { nil }, toasts: { firstToasts })
         let second = CopyContentsAction(pasteboard: { board }, window: { nil }, toasts: { secondToasts })
         first.slowDelay = .milliseconds(1)

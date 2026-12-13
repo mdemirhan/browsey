@@ -28,7 +28,8 @@ struct CopyContentsOrderTests {
         let board = NSPasteboard(name: NSPasteboard.Name("browsey-test-\(UUID().uuidString)"))
         let system: SystemFileClipboard
         let clipboard = SharedClipboard()
-        let toasts = ToastCenter()
+        // Kept until the test is over, as `CopyContentsActionTests.toastCenter` says why.
+        let toasts = CopyContentsActionTests.toastCenter()
         /// The questions Copy Contents asked.
         var questions = 0
         let folder = NSTemporaryDirectory() + "browsey-copy-order-\(UUID().uuidString)"
