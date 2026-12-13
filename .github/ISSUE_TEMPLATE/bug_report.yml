@@ -14,6 +14,8 @@ body:
       description: |
         What you did, what you saw, and what you expected instead.
         Steps to make it happen again help most. Say whether it happens every time.
+        Drag in screenshots or a recording if they help.
+        Browsey's log is `~/Library/Application Support/app.browsey.mac/logs/app.log`. It has the names of your files, so paste only the lines from around the problem.
       placeholder: |
         I selected 200 pictures in Preview Grid, pressed ⌘C, then ⌥⌘V in another folder.
         Browsey moved 199 of them and showed no message. It happens every time.
@@ -31,13 +33,3 @@ body:
       render: text
     validations:
       required: true
-
-  - type: textarea
-    id: attachments
-    attributes:
-      label: Screenshots, a recording or log lines
-      description: |
-        Browsey's log is `~/Library/Application Support/app.browsey.mac/logs/app.log`.
-        It has the names of your files: paste only the lines from around the problem.
-    validations:
-      required: false

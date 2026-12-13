@@ -11,14 +11,8 @@ body:
     id: request
     attributes:
       label: What would you like Browsey to do?
-      description: And what you're trying to get done with it.
+      description: |
+        And what you're trying to get done with it.
+        A sketch, a screenshot or another app that does it well helps too.
     validations:
       required: true
-
-  - type: textarea
-    id: more
-    attributes:
-      label: Anything else
-      description: How you do it today, another app that does it well, sketches or screenshots.
-    validations:
-      required: false
