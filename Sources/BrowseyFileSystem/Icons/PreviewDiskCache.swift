@@ -331,6 +331,8 @@ public final class PreviewDiskCache: Sendable {
         guard put(entry, at: destination, generation: generation) else { return }
         let written = entry.count
         let walk = state.withLock { state -> Bool in
+            // A clear since it was put in place removed it: it counts for nothing written since.
+            guard state.generation == generation else { return false }
             state.writtenSinceCheck += written
             guard state.writtenSinceCheck >= Self.checkEvery else { return false }
             if let known = state.knownTotal, known + state.writtenSinceCheck <= state.limit {

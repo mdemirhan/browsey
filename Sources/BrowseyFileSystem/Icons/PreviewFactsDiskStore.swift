@@ -253,11 +253,13 @@ public final class PreviewFactsDiskStore: Sendable {
         }
     }
 
-    /// The space the folders' files take on disk, after the writes under way; nil where it can't be read.
+    /// The space the folders' files take on disk; nil where it can't be read. Not on the store's queue, which quit
+    /// flushes and waits on: a walk of thousands of files holds nothing up.
     public func bytesOnDisk() async -> Int? {
-        await withCheckedContinuation { (done: CheckedContinuation<Int?, Never>) in
-            queue.async { done.resume(returning: CacheFormats.bytes(in: self.directory, isEntry: Self.isEntry)) }
-        }
+        let directory = self.directory
+        return await Task.detached(priority: .utility) {
+            CacheFormats.bytes(in: directory, isEntry: Self.isEntry)
+        }.value
     }
 
     /// Writes what waits now, on the calling thread: for a test, and at quit.

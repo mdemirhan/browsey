@@ -196,6 +196,21 @@ struct ThumbnailFileProbe: Sendable {
     let url: URL
     let showsPicture: Bool
     let readsImage: Bool
+    /// The turn a sidecar gives the file, as found for its version (`ThumbnailVersion.sidecarTurn`): its picture is made
+    /// with it, not looked for again. Nil where it wasn't looked for.
+    var sidecarTurn: UInt8?? = nil
+}
+
+/// A file's version, as the thumbnails compare it, with the turn a sidecar gives it where that was found for it: `.some`
+/// of the turn, or of nil for none; nil where it wasn't looked for.
+public struct ThumbnailVersion: Sendable, Equatable {
+    public var string: String
+    public var sidecarTurn: UInt8??
+
+    public init(_ string: String, sidecarTurn: UInt8?? = nil) {
+        self.string = string
+        self.sidecarTurn = sidecarTurn
+    }
 }
 
 /// Internal hook allowing renderers that support pre-probed file metadata (Quick Look / sidecar wrapper) to skip a
@@ -211,7 +226,7 @@ protocol PreprobedThumbnailRendering: ThumbnailRendering {
 public struct FileThumbnailService: ThumbnailProviding {
     private let renderer: any ThumbnailRendering
     private let version: @Sendable (String) -> String?
-    private let versionFromStat: (@Sendable (String, stat) -> String?)?
+    private let versionFromStat: (@Sendable (String, stat) -> ThumbnailVersion?)?
 
     public init(
         renderer: any ThumbnailRendering = QuickLookThumbnailRenderer(),
@@ -226,13 +241,13 @@ public struct FileThumbnailService: ThumbnailProviding {
     /// collapsing two `BlockingWork` hops and duplicate `stat()` syscalls into a single probe.
     public init(
         renderer: any ThumbnailRendering,
-        versionFromStat: @escaping @Sendable (String, stat) -> String?
+        versionFromStat: @escaping @Sendable (String, stat) -> ThumbnailVersion?
     ) {
         self.renderer = renderer
         self.version = { path in
             var info = stat()
             guard stat(path, &info) == 0 else { return nil }
-            return versionFromStat(path, info)
+            return versionFromStat(path, info)?.string
         }
         self.versionFromStat = versionFromStat
     }
@@ -257,10 +272,11 @@ public struct FileThumbnailService: ThumbnailProviding {
                     let isSymlink = (linfo.st_mode & S_IFMT) == S_IFLNK
                     var info = linfo
                     if isSymlink, stat(path, &info) != 0 { return .missing }
-                    guard let resolvedVersion = versionFromStat(path, info) else { return .missing }
-                    if knownVersion == resolvedVersion { return .unchanged(resolvedVersion) }
-                    let probe = QuickLookThumbnailRenderer.probe(path: path, info: info, isSymlink: isSymlink)
-                    return .render(resolvedVersion, probe)
+                    guard let resolved = versionFromStat(path, info) else { return .missing }
+                    if knownVersion == resolved.string { return .unchanged(resolved.string) }
+                    var probe = QuickLookThumbnailRenderer.probe(path: path, info: info, isSymlink: isSymlink)
+                    probe?.sidecarTurn = resolved.sidecarTurn
+                    return .render(resolved.string, probe)
                 })
             else {
                 return ThumbnailResponse(version: nil, unchanged: false, picture: nil)

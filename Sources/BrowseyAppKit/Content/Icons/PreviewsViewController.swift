@@ -154,9 +154,17 @@ enum PreviewThumbnails {
         _ = await clearing?.value
         // Asked for by a page gone meanwhile: nothing is walked for it.
         guard !Task.isCancelled else { return (nil, lastClearFailed) }
-        let bytes = await cachedBytes()
+        // A walk under way, asked for by another page or an earlier look, is this one's too.
+        let walk = sizing ?? Task { await cachedBytes() }
+        sizing = walk
+        let bytes = await walk.value
+        if sizing == walk { sizing = nil }
         return (bytes, lastClearFailed)
     }
+
+    /// The walk of what the caches take under way (`cachedState`), shared by whoever asks meanwhile; forgotten as a
+    /// clear begins, as it walks what is being removed.
+    private static var sizing: Task<Int?, Never>?
 
     /// Removes the previews and facts kept on disk, those of other formats too (Settings → Previews), the two caches at
     /// once, each by its own entries only (`CacheFormats.empty`): what is on screen stays, and what is made from now on
@@ -164,6 +172,7 @@ enum PreviewThumbnails {
     /// one.
     static func clearCached() async -> Bool {
         if let clearing { return await clearing.value }
+        sizing = nil
         let (pictures, facts, appsOwn) = (diskCache, factsDisk, cachesAreTheApps)
         let own: Set<DiskPath> = [pictures.directory, facts.directory]
         let task = Task<Bool, Never> {

@@ -4,6 +4,7 @@ import Foundation
 import ImageIO
 import Testing
 import UniformTypeIdentifiers
+import os
 
 @testable import BrowseyFileSystem
 
@@ -513,7 +514,7 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
             // Combined probe service returns the same version, handles unchanged checks, and skips directories.
             let service = FileThumbnailService(
                 renderer: renderer,
-                versionFromStat: { _, info in FileThumbnailService.fileVersion(of: info) })
+                versionFromStat: { _, info in ThumbnailVersion(FileThumbnailService.fileVersion(of: info)) })
             let first = await service.response(
                 path: file.path, size: 128, knownVersion: nil, shownIn: ScreenColorSpace(p3))
             #expect(first.version != nil && !first.unchanged && first.picture != nil)
@@ -824,5 +825,54 @@ private let sample = ThumbnailPicture(image: NSImage(size: NSSize(width: 1, heig
         isOpen = true
         for continuation in waiting { continuation.resume() }
         waiting = []
+    }
+}
+
+/// A RAW's picture in the views that read no facts is made with the turn found for its version: its sidecars are looked
+/// for once a request, which on a share is a trip a name.
+@Suite struct SidecarTurnLookedForOnceTests {
+    /// Stands for Quick Look, counting what it is asked.
+    private final class Quick: ThumbnailRendering, @unchecked Sendable {
+        let asked = OSAllocatedUnfairLock(initialState: 0)
+        func renderThumbnail(path: String, size: Int) async -> ThumbnailPicture? {
+            asked.withLock { $0 += 1 }
+            return nil
+        }
+    }
+
+    // A RAW no sidecar turns: its version says so, and the renderer doesn't look again; one a sidecar turns is made
+    // with that turn, not looked for again either.
+    @Test func theTurnFoundForTheVersionIsTheOneThePictureIsMadeWith() async throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_0001.ARW")
+        try TestPictures.writeJPEG(width: 60, height: 40, color: .red, exif: nil, to: raw)
+        let looks = OSAllocatedUnfairLock(initialState: 0)
+        let quick = Quick()
+        let renderer = SidecarTurnedRenderer(
+            base: quick,
+            turn: { path in
+                looks.withLock { $0 += 1 }
+                return XMPLookup.turn(ofPicture: path)
+            })
+        let service = FileThumbnailService(
+            renderer: renderer, versionFromStat: { SidecarTurnedRenderer.version(ofPath: $0, stat: $1) })
+        let plain = await service.response(path: raw.path, size: 128, knownVersion: nil)
+        #expect(plain.version != nil && plain.version?.contains(":turn") == false)
+        #expect(looks.withLock { $0 } == 0)
+
+        try Data(
+            """
+            <x:xmpmeta xmlns:x="adobe:ns:meta/"><rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+            <rdf:Description rdf:about="" xmlns:tiff="http://ns.adobe.com/tiff/1.0/" tiff:Orientation="6"/>
+            </rdf:RDF></x:xmpmeta>
+            """.utf8
+        ).write(to: root.appending("IMG_0001.xmp"))
+        let turned = await service.response(path: raw.path, size: 128, knownVersion: nil)
+        #expect(turned.version?.hasSuffix(":turn6") == true)
+        #expect(looks.withLock { $0 } == 0)
+        let picture = try #require(turned.picture)
+        // Turned a quarter: the 60 × 40 picture stands 40 × 60.
+        #expect(picture.image.size.height > picture.image.size.width)
     }
 }

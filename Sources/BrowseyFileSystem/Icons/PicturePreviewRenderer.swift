@@ -129,6 +129,13 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
     /// The picture made for a screen of `screen`'s colour space, which each pane asks with: one made for a screen of
     /// another space would be converted by Core Animation on the main thread. None asked with: `colorSpace`'s.
     public func renderThumbnail(path: String, size: Int, shownIn screen: ScreenColorSpace?) async -> ThumbnailPicture? {
+        await renderThumbnail(path: path, size: size, shownIn: screen, knownTurn: nil)
+    }
+
+    /// The same, made with the turn `knownTurn` where one was found already (`.some(nil)`: none), not looked for again.
+    func renderThumbnail(
+        path: String, size: Int, shownIn screen: ScreenColorSpace?, knownTurn: UInt8??
+    ) async -> ThumbnailPicture? {
         let asked = min(max(size, 16), 8192)
         // Made at the disk cache's step, so a picture read back and one made are the same.
         let bucket = PreviewDiskCache.bucket(for: asked)
@@ -140,7 +147,7 @@ public struct PicturePreviewRenderer: ThumbnailRendering {
         // answering; not at all when the picture is no longer wanted by its turn.
         guard
             let (found, turn) = await BlockingWork.runUnlessCancelled({ () -> (Found, UInt8?) in
-                let turn = turnOf?(path)
+                let turn = knownTurn ?? turnOf?(path)
                 return (
                     Self.found(path, inCloudOnly: inCloudOnly, cache: cache, bucket: bucket, turn: turn, space: space),
                     turn

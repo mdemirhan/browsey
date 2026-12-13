@@ -82,6 +82,24 @@ public enum CacheFormats {
         return format(of: candidate, cache: name) != nil ? candidate : nil
     }
 
+    /// A name as the caches write their entries' names: each run shaped as a UUID in capitals, the rest in small letters
+    /// (`<UUID>-2f2b3fe-1024`, `c6b27df8fdfa6703.facts`, `.tmp-<UUID>`).
+    static func writerSpelling(_ name: String) -> String {
+        var spelled = name.lowercased()
+        for match in spelled.matches(of: uuidShape).reversed() {
+            spelled.replaceSubrange(match.range, with: spelled[match.range].uppercased())
+        }
+        return spelled
+    }
+
+    private nonisolated(unsafe) static let uuidShape =
+        /[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/
+
+    /// Whether two paths are the one file, as on a disk that ignores case; nil where that can't be told.
+    private static func sameFile(_ one: String, _ other: String) -> Bool? {
+        sameFolder(DiskPath(one), DiskPath(other))
+    }
+
     /// Whether two paths are the one folder (a disk that ignores case); nil where that can't be told.
     private static func sameFolder(_ one: DiskPath, _ other: DiskPath) -> Bool? {
         var first = stat()
@@ -175,16 +193,33 @@ public enum CacheFormats {
                 if !(access(path.string, F_OK) != 0 && errno == ENOENT) { complete = false }
                 continue
             }
-            for name in names where isEntry(bucket, name) {
+            for name in names {
                 let entryPath = path.appending(name).string
+                if !isEntry(bucket, name) {
+                    // Spelled with other capitals, on a disk that ignores case: the cache's own file all the same.
+                    let spelled = writerSpelling(name)
+                    guard spelled != name, isEntry(bucket, spelled) else { continue }
+                    switch sameFile(entryPath, path.appending(spelled).string) {
+                    case true?: break
+                    case false?: continue
+                    case nil:
+                        complete = false
+                        continue
+                    }
+                }
                 var entry = stat()
                 guard lstat(entryPath, &entry) == 0 else {
                     if errno != ENOENT { complete = false }
                     continue
                 }
-                if entry.st_mode & S_IFMT == S_IFREG {
+                switch entry.st_mode & S_IFMT {
+                case S_IFREG:
                     found.append(
                         Entry(path: entryPath, bytes: Int(entry.st_blocks) * 512, used: Int(entry.st_mtimespec.tv_sec)))
+                case S_IFLNK:
+                    // An entry replaced by a link, which the cache would read through: never followed, and not all.
+                    complete = false
+                default: break
                 }
             }
         }

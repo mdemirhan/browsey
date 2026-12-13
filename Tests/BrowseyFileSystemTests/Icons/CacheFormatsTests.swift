@@ -212,6 +212,39 @@ struct CacheFormatsTests {
         #expect(FileManager.default.fileExists(atPath: parent.appending("real/Previews-2/00/\(entry)").path))
     }
 
+    // On a disk that ignores case, an entry renamed with other capitals is the cache's own file, counted and removed;
+    // where case is told apart, it is another file, left alone. An entry replaced by a link is never followed: the
+    // inventory isn't all of them, and what the link leads to stays.
+    @Test func anEntryRenamedOrLinkedIsToldFor() throws {
+        let parent = try TemporaryDirectory()
+        defer { parent.remove() }
+        let facts: CacheFormats.IsEntry = PreviewFactsDiskStore.isEntry
+        let cache = DiskPath(parent.appending("facts").path)
+        try folder(parent, "facts/03")
+        try Data("x".utf8).write(to: parent.appending("facts/03/C6B27DF8FDFA6703.facts"))
+        let ignoresCase = FileManager.default.fileExists(
+            atPath: parent.appending("facts/03/c6b27df8fdfa6703.facts").path)
+        let found = try #require(CacheFormats.entries(in: cache, isEntry: facts))
+        #expect(found.complete && found.entries.count == (ignoresCase ? 1 : 0))
+        #expect(CacheFormats.empty(cache, isEntry: facts))
+        #expect(
+            FileManager.default.fileExists(atPath: parent.appending("facts/03/C6B27DF8FDFA6703.facts").path)
+                == !ignoresCase)
+
+        try folder(parent, "elsewhere")
+        try Data("x".utf8).write(to: parent.appending("elsewhere/kept"))
+        try folder(parent, "facts/04")
+        try FileManager.default.createSymbolicLink(
+            atPath: parent.appending("facts/04/c6b27df8fdfa6704.facts").path,
+            withDestinationPath: parent.appending("elsewhere/kept").path)
+        #expect(CacheFormats.entries(in: cache, isEntry: facts)?.complete == false)
+        #expect(!CacheFormats.empty(cache, isEntry: facts))
+        #expect(FileManager.default.fileExists(atPath: parent.appending("elsewhere/kept").path))
+        #expect(
+            CacheFormats.writerSpelling(".TMP-0a1b2c3d-4e5f-6071-8293-a4b5c6d7e8f9")
+                == ".tmp-0A1B2C3D-4E5F-6071-8293-A4B5C6D7E8F9")
+    }
+
     // Each store's entries are named and placed one way, and nothing else is one of them: a name of another form, a
     // size the cache doesn't keep, an id spelled with a zero before it, or an entry in another folder than its own.
     @Test func eachStoreKnowsItsOwnEntries() {
