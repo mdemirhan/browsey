@@ -5,14 +5,14 @@ import Testing
 @testable import BrowseyFoundation
 
 @Suite struct AccentPaletteTests {
-    /// The accent golden's token keys the palette still has, in the Swift palette.
+    /// The accent golden's token keys, each with its colour in the palette.
     nonisolated(unsafe) private static let tokenFields: [(String, KeyPath<AccentPalette, RGBA>)] = [
         ("solid", \.solid), ("solidButton", \.solidButton), ("onSolid", \.onSolid), ("selectionBg", \.selectionBg),
         ("onSelection", \.onSelection), ("border", \.border), ("softBg", \.softBg),
         ("folderTint", \.folderTint), ("actionHoverBg", \.actionHoverBg),
     ]
 
-    /// The accent golden's variable keys (`--ft-accent-…`) the palette still has.
+    /// The accent golden's variable keys (`--ft-accent-…`), each with its colour in the palette.
     nonisolated(unsafe) private static let variableFields: [(String, KeyPath<AccentPalette, RGBA>)] = [
         ("--ft-accent-solid", \.solid), ("--ft-accent-solid-button", \.solidButton),
         ("--ft-accent-on-solid", \.onSolid), ("--ft-accent-selection-bg", \.selectionBg),
@@ -56,6 +56,15 @@ import Testing
             for (key, path) in Self.variableFields {
                 check("\(label) \(key)", variables[key], palette[keyPath: path])
             }
+            // The golden holds only what is checked: a value no one reads would look tested.
+            let unread =
+                Set(tokens.keys).subtracting(Self.tokenFields.map(\.0))
+                .union(Set(variables.keys).subtracting(Self.variableFields.map(\.0)))
+                .union(
+                    Set(output.keys).subtracting(["tokens", "cssVariables", "batchRenameMarkText", "batchRenameMarkBg"])
+                )
+                .union(Set(entry.keys).subtracting(["input", "output"]))
+            if !unread.isEmpty { mismatches.append("\(label): \(unread.sorted()) not read") }
             check("\(label) batchRenameMarkText", output["batchRenameMarkText"] as? String, palette.batchRenameMarkText)
             check("\(label) batchRenameMarkBg", output["batchRenameMarkBg"] as? String, palette.batchRenameMarkBg)
         }
