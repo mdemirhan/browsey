@@ -162,6 +162,9 @@ The owner's answers (below, under Phase 3's questions) built, each with its test
   while read; names compared only where plain (printable ASCII, no `#`); FAT, exFAT and shares looked in name by name
   as before. It replaces the RAW turn's word from the folder's watch, which could outlive the watch.
   Checked by hand: the Viewer showed a picture's stars from its sidecar, and a sidecar added while the folder was open.
+  Replaced the same day, at the owner's word, by the folder's listing passed to the looks that have it and fewer looks
+  for the rest (`docs/plans/sidecar-lookup.md`): `ListedSidecars` saved about 60 µs a picture on this Mac's own disks,
+  where looks are cheap, and nothing on a share, where they cost.
 - **The app's state files written out to their drive before their rename** (`F_FULLFSYNC`, `fsync` where a disk has
   none), the write service's flush policy shared (`FlushCalls`).
 - **Preview facts told apart byte by byte**, in memory and on disk (format 5).

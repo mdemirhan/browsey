@@ -147,11 +147,16 @@ final class ViewerPictures {
     /// Whether the mouse is held on any picture shown, which shows it zoomed while held.
     var isHeld: Bool { (slots + severalPictures).contains { $0.imageView.isHeld } }
 
+    /// The sidecars the pane's listing pairs with a picture (`PictureSlot.listedSidecars`), for every slot and the
+    /// files ahead.
+    var listedSidecars: (String) -> [DirectoryEntry]? = { _ in nil }
+
     init(loader: PictureLoader = .shared) {
         self.loader = loader
         main = PictureSlot(panel: stage.main, loader: loader)
         candidate = PictureSlot(panel: stage.candidate, loader: loader)
         for slot in [main, candidate] {
+            slot.listedSidecars = { [weak self] in self?.listedSidecars($0) }
             slot.onChange = { [weak self] in self?.onChange() }
             slot.onScores = { [weak self] in self?.weighSharpness() }
             slot.onViewChange = { [weak self, weak slot] in self?.viewChanged(of: slot) }
@@ -339,7 +344,9 @@ final class ViewerPictures {
         }
         ahead = wanted.map(\.path)
         keepWanted()
-        for each in wanted { loader.load(each.path, wants: each.wants, ahead: true) }
+        for each in wanted {
+            loader.load(each.path, wants: each.wants, ahead: true, sidecars: listedSidecars(each.path))
+        }
     }
 
     /// The files ahead and how many of them have their RAW rendered, as asked last (`prepareAhead`).
@@ -1480,6 +1487,7 @@ final class ViewerPictures {
         let panel = PicturePanel()
         panel.overlay.isHidden = false
         let slot = PictureSlot(panel: panel, loader: loader)
+        slot.listedSidecars = { [weak self] in self?.listedSidecars($0) }
         // Shown with others, a picture is small: each has the part shown made, not its whole.
         slot.makesWholes = false
         slot.scoresAsLine = true

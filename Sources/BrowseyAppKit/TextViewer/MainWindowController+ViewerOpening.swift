@@ -175,7 +175,9 @@ extension MainWindowController {
             let loader = PictureLoader.shared
             // Kept wanted, so another viewer telling the loader what it wants doesn't take this work back.
             loader.keep(only: [lead], adjustments: rawFiles.adjustments, for: ObjectIdentifier(opening))
-            let token = loader.load(lead, wants: wants, ahead: false) { [weak self, weak pane, weak opening] versions in
+            let token = loader.load(
+                lead, wants: wants, ahead: false, sidecars: pane.content.listedSidecars(of: DiskPath(lead))
+            ) { [weak self, weak pane, weak opening] versions in
                 guard let opening, !opening.pictureReady, PictureSlot.canDraw(versions, rawFiles: shows) else {
                     return
                 }

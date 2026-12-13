@@ -1,5 +1,6 @@
 // Pictures for the viewer, made off the main thread, the files on either side ahead, and kept while memory allows
 import AppKit
+import BrowseyFileSystem
 import BrowseyFoundation
 
 /// What the viewer has of a picture: its header, a RAW's embedded JPEG and the picture made at the screen's size (a
@@ -249,6 +250,9 @@ struct PictureJob: Sendable {
     let wants: PictureWants
     let kept: PictureVersions
     var whole: WholeAsk?
+    /// The picture's sidecars as its folder's listing pairs them, where the one asking had them; nil, looked for
+    /// beside it (`XMPLookup`).
+    var sidecars: [DirectoryEntry]? = nil
 }
 
 /// A part at its own pixels a slot keeps, as the loader counts it: its picture, of which file, whether of the file shown
@@ -415,6 +419,8 @@ final class PictureLoader {
         var wants: PictureWants
         var ahead: Bool
         let generation: Int
+        /// The picture's sidecars as the one asking had them (`PictureJob.sidecars`).
+        let sidecars: [DirectoryEntry]?
         /// It renders a RAW, and holds a RAW turn for that (`rawTurns`).
         var rendersRaw = false
         /// How many times memory had been very short as it began (`criticalCount`).
@@ -643,7 +649,7 @@ final class PictureLoader {
     @discardableResult
     func load(
         _ path: String, wants: PictureWants, modified: Date? = nil, ahead: Bool, takesWholes: Bool = true,
-        onChange: ((PictureVersions) -> Void)? = nil
+        sidecars: [DirectoryEntry]? = nil, onChange: ((PictureVersions) -> Void)? = nil
     ) -> Int? {
         var wants = wants
         let key = PictureKey(DiskPath(path), wants.adjustments)
@@ -710,7 +716,7 @@ final class PictureLoader {
             if takesWholes { wholeTakers[key, default: []].insert(listenerCount) }
             if let kept = standIn ?? cache.peek(key) { onChange(kept) }
         }
-        schedule(path, wants: wants, ahead: ahead)
+        schedule(path, wants: wants, ahead: ahead, sidecars: sidecars)
         return token
     }
 
@@ -867,7 +873,11 @@ final class PictureLoader {
 
     /// Adds the step `path` wants next, if any, and starts what may start, unless `starts` is false (the caller does
     /// once it has told the file's slots).
-    private func schedule(_ path: String, wants: PictureWants, ahead: Bool, starts: Bool = true) {
+    /// `sidecars`: the picture's as its folder's listing pairs them, for its header and saved edits; nil where they
+    /// aren't known now (asked again after its sidecars changed), looked for beside it.
+    private func schedule(
+        _ path: String, wants: PictureWants, ahead: Bool, starts: Bool = true, sidecars: [DirectoryEntry]? = nil
+    ) {
         let key = PictureKey(DiskPath(path), wants.adjustments)
         let kept = cache.peek(key)
         let step: Step?
@@ -903,7 +913,7 @@ final class PictureLoader {
             pending.append(
                 Job(
                     id: jobCount, path: path, step: step, wants: wants, ahead: ahead,
-                    generation: forgotten[key] ?? 0))
+                    generation: forgotten[key] ?? 0, sidecars: sidecars))
         }
         if starts { pump() }
     }
@@ -992,7 +1002,8 @@ final class PictureLoader {
             // behind it, 2026-12-07). Only one runs at a time, so it holds nothing else of the file shown's back.
             let urgent =
                 job.rendersRaw || !job.ahead || !running.contains { $0.id != job.id && $0.ahead }
-            let asked = PictureJob(step: job.step, path: job.path, wants: job.wants, kept: kept, whole: whole)
+            let asked = PictureJob(
+                step: job.step, path: job.path, wants: job.wants, kept: kept, whole: whole, sidecars: job.sidecars)
             Task { [weak self] in
                 let made = await PictureWork.run(qos: urgent ? .userInitiated : .utility) { work(asked) }
                 self?.finished(job, made)
@@ -1115,7 +1126,7 @@ final class PictureLoader {
             forget(key)
             wants.whole = false
             wants.wholeNow = false
-            schedule(job.path, wants: wants, ahead: stillAhead, starts: false)
+            schedule(job.path, wants: wants, ahead: stillAhead, starts: false, sidecars: job.sidecars)
             for listener in (listeners[key] ?? [:]).values { listener(standIn) }
             fitParts()
             pump()
@@ -1126,7 +1137,7 @@ final class PictureLoader {
             (job.step == .first && made.header != nil && (wants.rendered || made.asksRendering(wants)))
                 || wants.wholeNow
         {
-            schedule(job.path, wants: wants, ahead: stillAhead, starts: false)
+            schedule(job.path, wants: wants, ahead: stillAhead, starts: false, sidecars: job.sidecars)
         }
         for listener in (listeners[key] ?? [:]).values { listener(made) }
         fitParts()
@@ -1182,9 +1193,9 @@ final class PictureLoader {
                 made.modified =
                     (try? url.resourceValues(forKeys: [.contentModificationDateKey]))?
                     .contentModificationDate
-                if let header = PictureReader.header(url, path: job.path) {
+                if let header = PictureReader.header(url, path: job.path, sidecars: job.sidecars) {
                     made.header = header
-                } else if let raw = PictureReader.unsupportedRaw(url, path: job.path) {
+                } else if let raw = PictureReader.unsupportedRaw(url, path: job.path, sidecars: job.sidecars) {
                     made.header = raw.header
                     found = raw.jpeg
                 }
@@ -1210,7 +1221,7 @@ final class PictureLoader {
             // What the rendering applies: the saved edits, read now, rendered with the picture; Auto-Adjust's
             // adjustment is worked out from the picture rendered at the screen's size, so a whole asked for with it is
             // made by a step of its own after, with the adjustment found.
-            let edits = RawDevelop.savedEdits(ofPicture: job.path, for: wants.adjustments)
+            let edits = RawDevelop.savedEdits(ofPicture: job.path, for: wants.adjustments, sidecars: job.sidecars)
             let analyzes = edits == nil && wants.adjustments.autoAdjust
             if !analyzes, let ask = job.whole, ask.allows(header, hdr: wants.hdr, longestSide: made.longestSide) {
                 let develop = RawDevelop(edits: edits, auto: nil)

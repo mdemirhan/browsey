@@ -20,6 +20,11 @@ struct ListingSidecars: Sendable {
     /// facts of a picture are read with and stamped by (`sidecarFiles(for:)`), so a narrowing read after the folder
     /// shows changes no stamp. The facts read leave a sidecar out that names another picture's extension.
     let byName: [DiskPath: [DirectoryEntry]]
+    /// Whether `byName` says which sidecars each picture of the listing has, so a look for them takes them from it
+    /// rather than looking beside the picture (`XMPLookup`): made by `make` from a folder's listing whole, on a disk
+    /// whose listing can stand for the looks (`XMPLookup.listingAnswers`), with no sidecar left out as hidden. Not
+    /// `none` (no pairing made for the listing), nor search results' pairing, made from what the search found.
+    let answersLookups: Bool
 
     static let none = ListingSidecars(folded: [], byPicture: [:], picturesOf: [:], caseSensitive: false)
 
@@ -30,17 +35,19 @@ struct ListingSidecars: Sendable {
 
     private init(
         folded: [DirectoryEntry], byPicture: [DiskPath: [DirectoryEntry]], picturesOf: [DiskPath: [DiskPath]],
-        caseSensitive: Bool, byName: [DiskPath: [DirectoryEntry]]? = nil
+        caseSensitive: Bool, byName: [DiskPath: [DirectoryEntry]]? = nil, answersLookups: Bool = false
     ) {
         self.folded = folded
         self.byPicture = byPicture
         self.picturesOf = picturesOf
         self.caseSensitive = caseSensitive
         self.byName = byName ?? byPicture
+        self.answersLookups = answersLookups
     }
 
-    /// The sidecars of `entries`, the listing of a folder on a disk that tells case apart or not.
-    init(_ entries: [DirectoryEntry], caseSensitive: Bool) {
+    /// The sidecars of `entries`, the listing of a folder on a disk that tells case apart or not; `answersLookups` as
+    /// `make` finds it.
+    init(_ entries: [DirectoryEntry], caseSensitive: Bool, answersLookups: Bool = false) {
         let index = SidecarIndex(
             names: entries.map(\.name), isFolder: entries.map { $0.kind.isDirectoryKind || $0.kind == .bundle },
             caseSensitive: caseSensitive)
@@ -50,6 +57,7 @@ struct ListingSidecars: Sendable {
             byPicture = [:]
             picturesOf = [:]
             byName = [:]
+            self.answersLookups = answersLookups
             return
         }
         var byPicture: [DiskPath: [DirectoryEntry]] = [:]
@@ -69,18 +77,25 @@ struct ListingSidecars: Sendable {
         self.byPicture = byPicture
         self.picturesOf = picturesOf
         byName = byPicture
+        self.answersLookups = answersLookups
     }
 
     /// The sidecars of the listing of `folder`, worked out away from the main thread: whether its disk tells case
-    /// apart is asked of the system once (`pathconf`), nothing else is read.
-    static func make(_ entries: [DirectoryEntry], folder: String) async -> ListingSidecars {
+    /// apart is asked of the system once (`pathconf`), and whether its listing can stand for the looks beside its
+    /// pictures (`XMPLookup.listingAnswers`: the mount table, then the disk, a few calls whatever the folder holds),
+    /// which a sidecar left out as hidden (`leftOutHiddenSidecar`, nil where the read didn't say) keeps it from.
+    static func make(
+        _ entries: [DirectoryEntry], folder: String, leftOutHiddenSidecar: Bool? = nil
+    ) async -> ListingSidecars {
         await Task.detached(priority: .userInitiated) {
-            // Most folders have no file with a sidecar's extension: nothing is asked of the disk for them.
+            let answers = leftOutHiddenSidecar == false && XMPLookup.listingAnswers(forFolder: folder)
+            // Most folders have no file with a sidecar's extension: nothing more is asked of the disk for them.
             guard entries.contains(where: { SidecarIndex.extensions.contains($0.fileExtension) }) else {
-                return ListingSidecars(folded: [], byPicture: [:], picturesOf: [:], caseSensitive: false)
+                return ListingSidecars(
+                    folded: [], byPicture: [:], picturesOf: [:], caseSensitive: false, answersLookups: answers)
             }
             let caseSensitive = ((try? NativeFS.isCaseSensitive(folder)) ?? nil) ?? false
-            return ListingSidecars(entries, caseSensitive: caseSensitive)
+            return ListingSidecars(entries, caseSensitive: caseSensitive, answersLookups: answers)
         }.value
     }
 
@@ -168,7 +183,8 @@ struct ListingSidecars: Sendable {
             !SidecarIndex.extensions.contains(entry.fileExtension) || !foldsAway(DiskPath(entry.path))
         }
         return ListingSidecars(
-            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive, byName: byName)
+            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive, byName: byName,
+            answersLookups: answersLookups)
     }
 
     /// Whether `sidecar` is folded into a picture shown, one that has it among its own (`byPicture`).
@@ -204,7 +220,8 @@ struct ListingSidecars: Sendable {
             }
         }
         return ListingSidecars(
-            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive, byName: byName)
+            folded: folded, byPicture: byPicture, picturesOf: picturesOf, caseSensitive: caseSensitive, byName: byName,
+            answersLookups: answersLookups)
     }
 
     /// What a write on `paths` takes with them: the sidecars of each picture among them that has some, each once and

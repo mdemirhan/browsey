@@ -165,9 +165,12 @@ extension MainWindowController {
         )
     }
 
-    /// The sidecars of the pictures at `paths` changed on disk, as a pane's folder read again found: each viewer of
-    /// the window that shows one of them, its filmstrip or the items it shows together show it anew, whichever pane's list told.
+    /// The sidecars of the pictures at `paths` changed on disk, as a pane's folder read again found: what the loader
+    /// made of them is forgotten, whether or not a viewer shows them now (one being opened asked for them with the
+    /// pairing before, and is asked again), and each viewer of the window that shows one of them, its filmstrip or the
+    /// items it shows together show it anew, whichever pane's list told.
     func sidecarsChanged(_ paths: [String]) {
+        for path in paths { PictureLoader.shared.forget(path) }
         for pane in panes { pane.viewer?.sidecarsChanged(paths) }
     }
 
@@ -450,6 +453,7 @@ extension MainWindowController {
             opensPreview: pane.viewerOpensPreview)
         _ = viewer.view
         viewer.filmstrip.iconStore = services.iconStore
+        viewer.pictures.listedSidecars = { [weak pane] in pane?.content.listedSidecars(of: DiskPath($0)) }
         // Copy of Select Area's area says it is under way where it takes a while, then what it took, or that it
         // couldn't; the toast saying it was under way goes as it ends.
         var copyingToast: String?

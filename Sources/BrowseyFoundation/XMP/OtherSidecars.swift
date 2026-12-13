@@ -1,11 +1,26 @@
 // What the sidecars other than XMP say: RawTherapee's rank and label, the editing apps' files, a drone's flight log
 import Foundation
 
-/// The sidecars of other apps, read only: a `.pp3`'s rank and color label (RawTherapee), the app a `.aae`, `.dop`,
-/// `.on1`, `.cos` or `.acr` beside a picture says edited it, and a `.srt` flight log's first position for its movie.
+/// The sidecars of other apps, read only: a `.pp3`'s rank and color label (RawTherapee), the app a `.aae`, `.dop` or
+/// `.on1` beside a picture says edited it, and a `.srt` flight log's first position for its movie. Capture One's `.cos`
+/// and Lightroom Classic's `.acr` fold into their pictures (`SidecarIndex`) but aren't read: a `.cos` is rarely beside
+/// its picture, and an `.acr` is beside an XMP that says the same.
 public enum OtherSidecars {
     /// The extensions read for a picture, besides `xmp`, in the order they are looked for.
-    public static let pictureExtensions = ["pp3", "aae", "dop", "on1", "cos", "acr"]
+    public static let pictureExtensions = ["pp3", "aae", "dop", "on1"]
+
+    /// The names a sidecar with `fileExtension` (lowercased) is looked for by, beside a picture `IMG.ARW`, in the order
+    /// looked for: the name its app gives it. An XMP by either, darktable's `IMG.ARW.xmp` and Lightroom's, Bridge's and
+    /// Capture One's `IMG.xmp`; RawTherapee's `IMG.ARW.pp3` by either too, as the Previews views' facts read a profile
+    /// paired by either and the two should say the same; DxO's `IMG.ARW.dop` by the whole name; Photos' `IMG.AAE` by the
+    /// name without its extension; ON1's by either, as ON1 doesn't say which it writes.
+    public static func namings(ofExtension fileExtension: String) -> [SidecarNaming] {
+        switch fileExtension {
+        case "dop": [.wholeName]
+        case "aae": [.stem]
+        default: [.wholeName, .stem]
+        }
+    }
 
     /// Whether a sidecar with `fileExtension` is read for what it says (a `.pp3`): the editing apps' files are only
     /// named.
@@ -19,8 +34,6 @@ public enum OtherSidecars {
         case "aae": "Photos"
         case "dop": "DxO PhotoLab"
         case "on1": "ON1 Photo RAW"
-        case "cos": "Capture One"
-        case "acr": "Adobe Camera Raw"
         default: nil
         }
     }
@@ -43,6 +56,12 @@ public enum OtherSidecars {
         fields.creatorTool = app
         return fields
     }
+}
+
+/// How a sidecar is named after its picture `IMG.ARW`: by its whole name (`IMG.ARW.xmp`), or by its name without its
+/// extension (`IMG.xmp`).
+public enum SidecarNaming: Sendable, Equatable {
+    case wholeName, stem
 }
 
 /// A RawTherapee processing profile's `[General]` section: `Rank`, 0 to 5 stars (0, none), and `ColorLabel`, 0 for

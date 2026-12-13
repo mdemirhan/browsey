@@ -169,4 +169,106 @@ struct XMPLookupTests {
         try Data(count: XMPLookup.otherSidecarLimit + 1).write(to: profile)
         #expect(XMPLookup.otherSidecar(at: profile.path) == nil)
     }
+
+    // MARK: The looks, and the listing
+
+    private func entry(_ url: URL) -> DirectoryEntry {
+        let name = url.lastPathComponent
+        return DirectoryEntry(
+            path: url.path, name: name, fileExtension: (name as NSString).pathExtension.lowercased(), kind: .file,
+            isHidden: false, isSymlink: false)
+    }
+
+    // Each app's sidecar is looked for under the name it gives it: DxO's by the whole name, Photos' by the name without
+    // its extension; RawTherapee's, ON1's and an XMP by either. Capture One's and Camera Raw's files aren't read.
+    @Test func eachAppsSidecarIsLookedForUnderItsOwnName() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let raw = root.appending("IMG_0170.NEF")
+        #expect(TestPictures.write(raw.path, type: UTType.jpeg.identifier, width: 60, height: 40))
+        for name in [
+            "IMG_0170.NEF.dop", "IMG_0170.dop", "IMG_0170.AAE", "IMG_0170.NEF.aae", "IMG_0170.pp3", "IMG_0170.NEF.on1",
+            "IMG_0170.cos", "IMG_0170.acr",
+        ] {
+            try Data("x".utf8).write(to: root.appending(name))
+        }
+        #expect(
+            XMPLookup.otherSidecars(ofPicture: raw.path).map { NodePath.basename($0) } == [
+                "IMG_0170.pp3", "IMG_0170.AAE", "IMG_0170.NEF.dop", "IMG_0170.NEF.on1",
+            ])
+        #expect(XMPLookup.summary(ofPicture: raw.path)?.editedWith == "Photos")
+    }
+
+    // On a disk that ignores case one look finds a sidecar in either spelling, by the name it has on its disk; asked in
+    // both, it is found once.
+    @Test func aDiskThatIgnoresCaseIsLookedInOnce() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        guard pathconf(root.path, _PC_CASE_SENSITIVE) == 0 else { return }
+        let raw = root.appending("IMG_0171.ARW")
+        try sidecar(root.appending("IMG_0171.XMP"), #"xmp:Rating="2""#)
+        for tellsCaseApart in [false, true] {
+            #expect(
+                XMPLookup.found(ofPicture: raw.path, extensions: ["xmp"], listed: nil, tellsCaseApart: tellsCaseApart)
+                    .map { NodePath.basename($0) } == ["IMG_0171.XMP"])
+        }
+    }
+
+    // The listing's sidecars are taken as they are, nothing looked for beside the picture: in the order the looks
+    // would find them, only those of the picture's own folder, named as their apps name them, and still files there.
+    @Test func theListingsSidecarsStandForTheLooks() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let other = try TemporaryDirectory()
+        defer { other.remove() }
+        let raw = root.appending("IMG_0172.ARW")
+        let stem = root.appending("IMG_0172.xmp")
+        let whole = root.appending("IMG_0172.ARW.xmp")
+        let aae = root.appending("IMG_0172.AAE")
+        let wrongName = root.appending("IMG_0172.ARW.aae")
+        let gone = root.appending("IMG_0172.dop")
+        let link = root.appending("IMG_0172.ARW.dop")
+        let elsewhere = other.appending("IMG_0172.ARW.on1")
+        let beside = root.appending("IMG_0172.pp3")
+        #expect(TestPictures.write(raw.path, type: UTType.jpeg.identifier, width: 60, height: 40))
+        try sidecar(stem, #"xmp:Rating="2""#)
+        try sidecar(whole, #"xmp:Rating="4""#)
+        for url in [aae, wrongName, elsewhere, beside] { try Data("x".utf8).write(to: url) }
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: aae)
+        let listed = [stem, aae, wrongName, gone, link, elsewhere, whole].map(entry)
+        #expect(
+            XMPLookup.sidecars(ofPicture: raw.path, listed: listed).map { NodePath.basename($0) } == [
+                "IMG_0172.ARW.xmp", "IMG_0172.xmp",
+            ])
+        // `beside` is on disk but not listed: not looked for.
+        #expect(
+            XMPLookup.otherSidecars(ofPicture: raw.path, listed: listed).map { NodePath.basename($0) } == [
+                "IMG_0172.AAE"
+            ])
+        #expect(XMPLookup.summary(ofPicture: raw.path, listed: listed)?.rating == .stars(4))
+        // None listed: none, though one is beside it.
+        #expect(XMPLookup.summary(ofPicture: raw.path, listed: []) == nil)
+        #expect(XMPLookup.otherSidecars(ofPicture: raw.path).map { NodePath.basename($0) }.contains("IMG_0172.pp3"))
+    }
+
+    // A picture whose name without its extension is a picture's (`IMG_0173.ARW.JPG`, exported) is looked for beside it,
+    // whatever the listing says: the listing leaves `IMG_0173.ARW.xmp` unpaired, as it may be another picture's.
+    @Test func anExportedPicturesSidecarsAreLookedForBesideIt() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        let exported = root.appending("IMG_0173.ARW.JPG")
+        try sidecar(root.appending("IMG_0173.ARW.xmp"), #"xmp:Rating="5""#)
+        #expect(
+            XMPLookup.sidecars(ofPicture: exported.path, listed: []).map { NodePath.basename($0) } == [
+                "IMG_0173.ARW.xmp"
+            ])
+    }
+
+    // A folder of this Mac's own disk can stand for the looks; one that isn't there can't.
+    @Test func aFolderOfThisMacsDiskCanStandForTheLooks() throws {
+        let root = try TemporaryDirectory()
+        defer { root.remove() }
+        #expect(XMPLookup.listingAnswers(forFolder: root.path))
+        #expect(!XMPLookup.listingAnswers(forFolder: root.appending("missing").path))
+    }
 }

@@ -371,6 +371,24 @@ extension ExplorerWindowlessTests {
             }
         }
 
+        // The folder's listing says which sidecars a picture of it has, as kept, whether they show as files or fold:
+        // those it pairs, or none. A file the folder doesn't list, and search results, are looked for beside them.
+        @Test func theFoldersListingSaysWhichSidecarsAPictureHas() async throws {
+            let window = try await open()
+            let tab = window.tab
+            func listed(_ name: String) -> [String]? {
+                tab.content.listedSidecars(of: DiskPath(path(window, name)))?.map(\.name)
+            }
+            #expect(listed("IMG_0003.ARW") == ["IMG_0003.xmp"])
+            #expect(listed("IMG_0002.JPG") == ["IMG_0002.JPG.xmp"])
+            #expect(listed("IMG_0004.JPG") == [])
+            #expect(listed("IMG_0009.JPG") == nil)
+            await fold(window)
+            #expect(listed("IMG_0001.JPG") == ["IMG_0001.xmp"])
+            try await search("JPG", in: tab)
+            #expect(listed("IMG_0001.JPG") == nil)
+        }
+
         // Search results have a choice of their own, Fold into Pictures at first whatever the folder's: shown as files,
         // every sidecar the search matched is a result; folded, each picture found takes its sidecars, those the search matched and those the walk found beside it; the folder keeps its
         // own choice, and the pane keeps the results' with its settings. A Move to Trash from folded results takes a

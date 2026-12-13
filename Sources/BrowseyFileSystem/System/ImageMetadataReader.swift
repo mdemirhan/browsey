@@ -5,15 +5,18 @@ import ImageIO
 
 public enum ImageMetadataReader {
     /// The metadata of the picture at `path`, from its header; nil where ImageIO can't read it. It is read when asked
-    /// for, for the one picture, off the main thread.
-    public static func read(_ path: String, dates: DateText = .shared) -> ImageMetadata? {
+    /// for, for the one picture, off the main thread. `sidecars`: its sidecars as its folder's listing pairs them,
+    /// where the caller has them (`XMPLookup.sidecars`).
+    public static func read(
+        _ path: String, sidecars: [DirectoryEntry]? = nil, dates: DateText = .shared
+    ) -> ImageMetadata? {
         guard let (properties, source) = header(path) else { return nil }
         // Its XMP, its own then its sidecars', by namespace. A sidecar that says it is for another extension
         // (`photoshop:SidecarForExtension`, the RAW's beside its JPEG) is that picture's, as everywhere else.
         var xmp: [(origin: XMPOrigin, properties: [XMPProperty])] = []
         if let own = XMPReader.embeddedProperties(in: source) { xmp.append((.file, own)) }
         let ownExtension = NodePath.extname(path).dropFirst().lowercased()
-        for sidecar in XMPLookup.sidecars(ofPicture: path) {
+        for sidecar in XMPLookup.sidecars(ofPicture: path, listed: sidecars) {
             guard let read = XMPReader.sidecarProperties(at: sidecar) else { continue }
             if let named = XMPFields(read).sidecarForExtension, !named.isEmpty, named != ownExtension { continue }
             xmp.append((.sidecar(NodePath.basename(sidecar)), read))

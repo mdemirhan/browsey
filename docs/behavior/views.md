@@ -586,11 +586,12 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     their sidecars come with search results' sidecars (above).
   - **What the stars and the sidecars cost is taken where a folder has sidecars**: the facts of a folder without XMP files read none ([the previews' pipeline](../records/previews-pipeline.md), `docs/records/photo-culling-speed.md`).
     The facts take each picture's sidecars from the folder's listing.
-    The other looks for a picture's sidecars (the Viewer's and the Info panel's ratings and labels, All Metadata, saved edits, Convert Images, and the turn of a RAW's picture in Icons and the filmstrip) go by the folder's names where its times say every change (`ListedSidecars`): on APFS and HFS+, whose changed time moves with any change and can't be set back.
-    There the folder's possible sidecars' names are read whole once, hidden ones too, by one look at a time, and kept while one look at the folder (its disk, file, modified and changed times) says it is as it was, in place of up to 28 looks at names beside each picture.
-    A folder changed less than 2 s before is looked in name by name until it settles, as HFS+ keeps a folder's times to the second; so is a folder that can't be read to its end, or that changes while it is read.
-    Names are compared only where they are plain, whatever their case: printable ASCII with no `#`. A picture, or a possible sidecar in its folder, named otherwise is looked for name by name, as a disk may take such a name for another: HFS+ passes over some characters, control characters among them, and finds a long name by one with `#` and a number; a disk that ignores case takes ẞ for SS.
-    Elsewhere a picture's sidecars are looked for name by name, as they always were: FAT and exFAT keep one time for both, which a sync or restore tool sets back, and a share's listing can be one the Mac kept from before (macOS keeps SMB folders' listings a while), which no time read from the server shows.
+    So do the Viewer's (its picture's stars, label and turn, and a RAW's saved edits), the Info panel's and All Metadata's, for a picture of the folder the pane shows: what the folder's listing pairs with it, as it is kept (no copy is made), with nothing looked for beside it but one look at each sidecar found, which must still be a file there and not a link.
+    Not where the listing can't say, where a picture's sidecars are looked for beside it by name: search results; a picture the folder doesn't list (another item's Get Info, a file the listing hasn't caught up with); a folder on a share, whose changes from another Mac its watch may not hear, or on FAT or exFAT, which keep two spellings of an accent as two names (only this Mac's own APFS and HFS+ disks); a folder whose read left out a file with a sidecar's extension hidden by its flag (`chflags hidden`, Windows' hidden attribute) while hidden files aren't shown; and a picture whose name without its extension is a picture's (`IMG.ARW.JPG`, exported), whose `IMG.ARW.xmp` the listing leaves unpaired.
+    A folder read again that finds a picture's sidecars came, went or changed has every view of the window show it anew, and what the Viewer made of it is made again, whether or not a Viewer shows it then.
+    The other looks (the turn of a RAW's picture in Icons, the filmstrip and Info's picture, and Convert Images) are always by name.
+    By name, each sidecar is looked for under the name its app gives it beside `IMG.ARW` (`OtherSidecars.namings`): an XMP, a RawTherapee `.pp3` and an ON1 `.on1` by either `IMG.ARW.xmp` or `IMG.xmp`, a DxO `.dop` by `IMG.ARW.dop`, a Photos `.aae` by `IMG.AAE`; and in capitals as well only where the folder's disk tells case apart or doesn't say, asked at each look, as a disk that ignores case finds `IMG.XMP` asked for as `IMG.xmp`.
+    That is 8 looks for a picture's sidecars on a disk that ignores case (16 where it tells case apart), and 2 for its XMP alone, in place of 28 and 4.
 
 ## The viewer
 
@@ -999,7 +1000,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     only what the person does is followed, a layout fitting a picture again (a window resized) never.
 - **The other sidecars are read**: a `.pp3`'s `Rank` (1–5, RawTherapee's stars;
   0 none) and `ColorLabel` below an XMP's, in the stars, the Rating filter and Info.
-  A `.aae`, `.dop`, `.on1`, `.cos` or `.acr` says its app edited the picture where no XMP names one, and beside an XMP that does, or another such file, is no disagreement on Edited (Lightroom Classic's `.acr` beside its `.xmp`, for one), as several apps' files are no dispute about who edited it.
+  A `.aae`, `.dop` or `.on1` says its app edited the picture where no XMP names one, and beside an XMP that does, or another such file, is no disagreement on Edited, as several apps' files are no dispute about who edited it.
+  A Capture One `.cos` or a Lightroom Classic `.acr` beside a picture folds into it and goes with it, but isn't read: a `.cos` is rarely beside its picture, and an `.acr` is beside an XMP that names the app.
   A drone's `.srt` gives its movie's Location in Info.
   `.thm` and `.lrv` aren't used: Quick Look was measured fast enough for movies.
 

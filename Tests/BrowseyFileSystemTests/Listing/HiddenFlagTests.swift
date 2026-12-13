@@ -67,4 +67,21 @@ struct HiddenFlagTests {
             #expect(inside.entries.map(\.name) == ["inside"])
         }
     }
+
+    // A listing that leaves out a file with a sidecar's extension hidden by its flag says so: its pictures' sidecars
+    // aren't all in it, and a look for them looks on disk. One hidden by its name, or shown with hidden files, isn't.
+    @Test func aListingSaysWhenItLeftOutASidecarHiddenByItsFlag() async throws {
+        try await withTemporaryDirectory { directory in
+            let root = try makeFolder(directory)
+            // A service of its own for each read: none is taken from a listing kept from before.
+            #expect(try await service().snapshot(path: root).leftOutHiddenSidecar == false)
+            FileManager.default.createFile(atPath: root + "/._IMG.xmp", contents: nil)
+            FileManager.default.createFile(atPath: root + "/IMG.XMP", contents: nil)
+            #expect(chflags(root + "/._IMG.xmp", UInt32(UF_HIDDEN)) == 0)
+            #expect(try await service().snapshot(path: root, includeHidden: false).leftOutHiddenSidecar == false)
+            #expect(chflags(root + "/IMG.XMP", UInt32(UF_HIDDEN)) == 0)
+            #expect(try await service().snapshot(path: root).leftOutHiddenSidecar == true)
+            #expect(try await service().snapshot(path: root, includeHidden: true).leftOutHiddenSidecar == false)
+        }
+    }
 }

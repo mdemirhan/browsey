@@ -70,8 +70,11 @@ final class InfoController {
     private var detailsWait = false
     private var signing: (path: String, value: InfoDetails.Signing?)?
     private let signingRead = LatestRead<String, InfoDetails.Signing?>()
-    /// Reads an item's details and an app's signing (tests put their own).
-    var detailsReader: @Sendable (String, ReadCancel) -> InfoDetails? = { InfoDetailsReader.read($0, cancel: $1) }
+    /// Reads an item's details, with a picture's sidecars as the pane's listing pairs them where it can say
+    /// (`ContentPaneController.listedSidecars`), and an app's signing (tests put their own).
+    var detailsReader: @Sendable (String, [DirectoryEntry]?, ReadCancel) -> InfoDetails? = {
+        InfoDetailsReader.read($0, sidecars: $1, cancel: $2)
+    }
     var signingReader: @Sendable (String) -> InfoDetails.Signing? = { InfoDetailsReader.signing($0) }
     /// Reads the tags of the items (tests put their own).
     var tagsReader: @Sendable ([String]) -> FinderTagsOnItems = { FinderTags.onItems($0, sparingAsked: true) }
@@ -386,13 +389,14 @@ final class InfoController {
         // details to be read again when it shows.
         let asked = detailsChanges
         let reader = detailsReader
+        let sidecars = content.listedSidecars(of: DiskPath(path))
         // Another item's at once, as the panel waits for them, and the same item's after this window changed it, so
         // its rows change together; the same item's again because its folder changed, after the wait a folder read
         // again has.
         let waits = detailsWait && details?.path == path
         detailsWait = false
         detailsRead.ask(
-            path, after: waits ? InfoMetrics.fetchDelay : 0, read: { reader(path, $0) },
+            path, after: waits ? InfoMetrics.fetchDelay : 0, read: { reader(path, sidecars, $0) },
             answered: { [weak self] value in
                 guard let self else { return }
                 if let value { self.details = (path, value) }

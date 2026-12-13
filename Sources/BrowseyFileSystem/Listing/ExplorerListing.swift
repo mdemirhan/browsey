@@ -333,13 +333,24 @@ enum ExplorerListing {
             takenDates = []
         }
         var types = PackageTypes()
+        // A file with a sidecar's extension left out as hidden by its flag (`chflags hidden`, Windows' hidden
+        // attribute) may be a picture's sidecar the listing doesn't pair (`DirectorySnapshot.leftOutHiddenSidecar`).
+        // One hidden by its name ("._IMG.xmp", ".IMG.xmp") isn't: no picture shown has such a name.
+        var leftOutHiddenSidecar = false
         for folder in folders {
             // On FAT and exFAT a file's Finder flags are in its AppleDouble file ("._name") beside it, which the
             // folder read doesn't look into: an alias there is known by asking about the file, only for a file that
             // has one. Other disks keep the flags with the file and list no such files.
             let appleDouble = Self.appleDoubleNames(folder.records)
             for record in folder.records {
-                guard isVisible(record, in: folder.path) else { continue }
+                guard isVisible(record, in: folder.path) else {
+                    if !leftOutHiddenSidecar, !includeHidden, record.hasHiddenFlag, !record.name.hasPrefix("."),
+                        SidecarIndex.extensions.contains(extensionName(ofName: record.name))
+                    {
+                        leftOutHiddenSidecar = true
+                    }
+                    continue
+                }
                 let hidden = isHidden(record)
                 let entryPath = join(folder.path, record.name)
                 var kind = classify(record, path: entryPath, fileSystem, types: &types)
@@ -474,7 +485,7 @@ enum ExplorerListing {
             path: directoryPath, parentPath: DiskPath(directoryPath) == DiskPath(parent) ? nil : parent,
             entries: sorted,
             modifiedTime: modifiedTime,
-            dateTakenTimeZoneID: takenTimeZoneID, groupRead: groupRead)
+            dateTakenTimeZoneID: takenTimeZoneID, groupRead: groupRead, leftOutHiddenSidecar: leftOutHiddenSidecar)
     }
 
     /// The size a listing gives an item: a file's, a link to a folder's own (see readEntrySize); nil for a folder,

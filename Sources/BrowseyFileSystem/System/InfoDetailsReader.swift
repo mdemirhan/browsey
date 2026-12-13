@@ -16,8 +16,11 @@ public enum InfoDetailsReader {
     static let textLimit = 10 * 1024 * 1024
 
     /// The details of the item at `path` (a link itself, not where it leads). Nil once `cancel` says the answer is no
-    /// longer wanted; what it reads is cheap enough that it checks only between its parts.
-    public static func read(_ path: String, cancel: ReadCancel = ReadCancel()) -> InfoDetails? {
+    /// longer wanted; what it reads is cheap enough that it checks only between its parts. `sidecars`: a picture's, as
+    /// its folder's listing pairs them, where the caller has them (`XMPLookup.summary`).
+    public static func read(
+        _ path: String, sidecars: [DirectoryEntry]? = nil, cancel: ReadCancel = ReadCancel()
+    ) -> InfoDetails? {
         var details = InfoDetails()
         var info = stat()
         let stated = lstat(path, &info) == 0
@@ -65,7 +68,7 @@ public enum InfoDetailsReader {
         // Spotlight and needs no index; Spotlight is asked for a file kept only in the cloud, which reading would
         // download, and for what only it reads (a Word or Pages document).
         switch kind {
-        case .image: details.image = image(path: path, readFile: isFile && !dataless)
+        case .image: details.image = image(path: path, readFile: isFile && !dataless, sidecars: sidecars)
         case .movie, .sound: details.media = media(path: path, readFile: isFile && !dataless, cancel: cancel)
         case .pdf, .document:
             details.document = document(path: path, isPDF: kind == .pdf, readFile: isFile && !dataless)
@@ -152,13 +155,13 @@ public enum InfoDetailsReader {
 
     // MARK: Pictures
 
-    static func image(path: String, readFile: Bool) -> InfoDetails.Image? {
+    static func image(path: String, readFile: Bool, sidecars: [DirectoryEntry]? = nil) -> InfoDetails.Image? {
         var image = InfoDetails.Image()
         if readFile {
             fillFromHeader(&image, path: path)
             // Its sidecars beside it and its own XMP, for Rating & Keywords: a few small files. A RAW macOS can't read
             // has its sidecars' all the same.
-            image.xmp = XMPLookup.summary(ofPicture: path)
+            image.xmp = XMPLookup.summary(ofPicture: path, listed: sidecars)
         }
         if image.width == nil { fillFromSpotlight(&image, Spotlight(path)) }
         return image.isEmpty ? nil : image

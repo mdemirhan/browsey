@@ -4611,6 +4611,17 @@ extension ContentPaneController {
         sidecars.byName[key] ?? []
     }
 
+    /// The sidecars the folder's listing pairs with the picture at `key`, as they are kept (no copy is made), for a
+    /// look for them that would otherwise look beside it on disk (`XMPLookup`); nil where the listing can't say: search
+    /// results, a picture the folder shown doesn't list, or a pairing that can't stand for the looks
+    /// (`ListingSidecars.answersLookups`).
+    func listedSidecars(of key: DiskPath) -> [DirectoryEntry]? {
+        guard searchDisplay == nil, sidecars.answersLookups, key.parent == DiskPath(folderPath),
+            listedIndex(of: key) != nil
+        else { return nil }
+        return sidecars.byName[key] ?? []
+    }
+
     func sidecarMark(for key: DiskPath) -> String? {
         guard foldsSidecars, let first = sidecars.byPicture[key]?.first else { return nil }
         return SidecarNames.mark(first.name)

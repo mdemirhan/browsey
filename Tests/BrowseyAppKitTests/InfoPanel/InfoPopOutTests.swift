@@ -108,9 +108,9 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             let info = try #require(tab.infoController)
             let reads = Reads()
-            info.detailsReader = { path, cancel in
+            info.detailsReader = { path, sidecars, cancel in
                 reads.add()
-                return InfoDetailsReader.read(path, cancel: cancel)
+                return InfoDetailsReader.read(path, sidecars: sidecars, cancel: cancel)
             }
             tab.perform(.toggleInfoPanel)
             tab.content.select(paths: [harness.folder.appending("note.txt").path])
@@ -143,7 +143,7 @@ extension ExplorerWindowlessTests {
             let folderName = harness.folder.path.split(separator: "/").last.map(String.init) ?? ""
             #expect(await waitUntil { texts("infoPanel.name", in: tab) == [folderName] })
             // The details never come in time: only the wait shows another item.
-            info.detailsReader = { _, cancel in
+            info.detailsReader = { _, _, cancel in
                 for _ in 0..<100 where !cancel.isCancelled { usleep(10_000) }
                 return nil
             }

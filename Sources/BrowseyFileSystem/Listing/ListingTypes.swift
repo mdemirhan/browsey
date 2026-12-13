@@ -139,10 +139,13 @@ public struct DirectorySnapshot: Sendable, Hashable, Codable {
     public var dateTakenTimeZoneID: String? = nil
     /// The groups the entries were read for, whose date is each entry's `groupTimeMs`; nil when not said.
     public var groupRead: DirectoryGroupRead? = nil
+    /// Whether a file with a sidecar's extension was left out as hidden by its flag (hidden files not shown), so its
+    /// pictures' sidecars aren't all in the entries; nil where the read doesn't say, which is taken as left out.
+    public var leftOutHiddenSidecar: Bool? = nil
 
     public init(
         path: String, parentPath: String?, entries: [DirectoryEntry], modifiedTime: Double? = nil,
-        dateTakenTimeZoneID: String? = nil, groupRead: DirectoryGroupRead? = nil
+        dateTakenTimeZoneID: String? = nil, groupRead: DirectoryGroupRead? = nil, leftOutHiddenSidecar: Bool? = nil
     ) {
         self.path = path
         self.parentPath = parentPath
@@ -150,6 +153,7 @@ public struct DirectorySnapshot: Sendable, Hashable, Codable {
         self.modifiedTime = modifiedTime
         self.dateTakenTimeZoneID = dateTakenTimeZoneID
         self.groupRead = groupRead
+        self.leftOutHiddenSidecar = leftOutHiddenSidecar
     }
 
     /// What was read for the entries beyond the folder read itself.

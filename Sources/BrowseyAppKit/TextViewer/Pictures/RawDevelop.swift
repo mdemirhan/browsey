@@ -51,9 +51,11 @@ struct RawDevelop: @unchecked Sendable {
     var isPlain: Bool { edits == nil && auto == nil }
 
     /// The saved edits for `adjustments` of the RAW at `path`, read off the main thread: nil where Use Saved Edits is
-    /// off or none are found.
-    static func savedEdits(ofPicture path: String, for adjustments: RawAdjustments) -> FoundEdits? {
-        adjustments.savedEdits ? SavedEditsLookup.edits(ofPicture: path) : nil
+    /// off or none are found. `sidecars` as `SavedEditsLookup.edits` takes them.
+    static func savedEdits(
+        ofPicture path: String, for adjustments: RawAdjustments, sidecars: [DirectoryEntry]? = nil
+    ) -> FoundEdits? {
+        adjustments.savedEdits ? SavedEditsLookup.edits(ofPicture: path, sidecars: sidecars) : nil
     }
 
     /// What the RAW at `path` rendered for `adjustments` applies, worked out where no rendering of it says so: its

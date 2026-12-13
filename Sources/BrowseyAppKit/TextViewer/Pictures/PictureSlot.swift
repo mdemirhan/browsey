@@ -49,6 +49,9 @@ final class PictureSlot {
     let panel: PicturePanel
     var imageView: ViewerImageView { panel.imageView }
     private let loader: PictureLoader
+    /// The sidecars the pane's listing pairs with a picture, as they are kept, for its header and saved edits
+    /// (`ContentPaneController.listedSidecars`); nil where it can't say, and they are looked for beside the picture.
+    var listedSidecars: (String) -> [DirectoryEntry]? = { _ in nil }
     private(set) var path: String?
     private(set) var versions = PictureVersions() {
         // The stars come with the header: in Compare's caption and the info over the picture.
@@ -363,7 +366,9 @@ final class PictureSlot {
         token = nil
         let number = shows
         hearingKept = true
-        let token = loader.load(path, wants: currentWants, ahead: false, takesWholes: takesWholes) { [weak self] made in
+        let token = loader.load(
+            path, wants: currentWants, ahead: false, takesWholes: takesWholes, sidecars: listedSidecars(path)
+        ) { [weak self] made in
             guard let self, self.shows == number else { return }
             self.arrived(made)
         }
@@ -492,7 +497,8 @@ final class PictureSlot {
         // that moment (a picture ImageIO can't read is Quick Look's), the slot stops listening, and hears no more.
         hearingKept = true
         let token = loader.load(
-            path, wants: currentWants, modified: modified, ahead: false, takesWholes: takesWholes
+            path, wants: currentWants, modified: modified, ahead: false, takesWholes: takesWholes,
+            sidecars: listedSidecars(path)
         ) { [weak self] made in
             guard let self, self.shows == number else { return }
             self.arrived(made)
@@ -515,7 +521,7 @@ final class PictureSlot {
             self.landingRest = nil
             self.steppingFast = false
             guard self.memory == .more, !self.versions.renderTried, self.versions.header?.isRaw != false else { return }
-            self.loader.load(path, wants: self.currentWants, ahead: false)
+            self.loader.load(path, wants: self.currentWants, ahead: false, sidecars: self.listedSidecars(path))
         }
     }
 
@@ -548,7 +554,9 @@ final class PictureSlot {
         }
         partShown = renamed(partShown)
         partReturning = renamed(partReturning)
-        let token = loader.load(new, wants: currentWants, ahead: false, takesWholes: takesWholes) {
+        let token = loader.load(
+            new, wants: currentWants, ahead: false, takesWholes: takesWholes, sidecars: listedSidecars(new)
+        ) {
             [weak self] made in
             guard let self, self.shows == number else { return }
             self.arrived(made)
@@ -644,7 +652,7 @@ final class PictureSlot {
         takeBackFindings()
         // RAW Only, and the RAW couldn't be rendered: its embedded JPEG, not read until now, shows in its place.
         if isUnsupported, !versions.embeddedTried, let path {
-            loader.load(path, wants: currentWants, ahead: false)
+            loader.load(path, wants: currentWants, ahead: false, sidecars: listedSidecars(path))
         }
         redraw()
         if waitEnded { settled() }
@@ -827,7 +835,7 @@ final class PictureSlot {
         }
         prefersEmbedded = false
         forgetWhole()
-        loader.load(path, wants: currentWants, ahead: false)
+        loader.load(path, wants: currentWants, ahead: false, sidecars: listedSidecars(path))
         redraw()
         onChange()
     }
@@ -841,7 +849,7 @@ final class PictureSlot {
         // asked for again at every layout, a window's live resize among them.
         guard wanted > versions.longestSide, wanted > largestRoomAsked else { return }
         largestRoomAsked = wanted
-        loader.load(path, wants: currentWants, ahead: false)
+        loader.load(path, wants: currentWants, ahead: false, sidecars: listedSidecars(path))
     }
 
     /// The window went to another display, or the displays' settings changed: a picture made without the light above
@@ -854,7 +862,7 @@ final class PictureSlot {
         let rendering = !versions.renderTried || awaitingAdjusted
         let inProgress = versions.header == nil || (versions.header?.holdsHDR == true && rendering)
         guard inProgress || versions.lacksLight(room().hdr) else { return roomMayHaveGrown() }
-        loader.load(path, wants: currentWants, ahead: false)
+        loader.load(path, wants: currentWants, ahead: false, sidecars: listedSidecars(path))
     }
 
     /// The longest side `roomMayHaveGrown` asked for last, for the file shown; 0 for another file.
@@ -901,7 +909,7 @@ final class PictureSlot {
         // includes it, even where nothing is to be made. A whole shown is kept aside, for J back to the RAW.
         forgetWhole()
         let aside = partShown.flatMap { $0.isWhole ? $0 : nil }
-        loader.load(path, wants: currentWants, ahead: false)
+        loader.load(path, wants: currentWants, ahead: false, sidecars: listedSidecars(path))
         redraw()
         if let aside, drawn?.image !== aside.image { partReturning = aside }
         onChange()
@@ -1045,7 +1053,7 @@ final class PictureSlot {
         restWork = nil
         wholeAsked = drawn.image
         wholesAsked += 1
-        loader.load(path, wants: currentWants, ahead: false)
+        loader.load(path, wants: currentWants, ahead: false, sidecars: listedSidecars(path))
         // Refused at once, or none on its way and none to take: the part shown is made instead, and this whole isn't
         // asked for again while the picture shows.
         let taken = loader.takeWhole(of: path, screen: drawn.image)
@@ -1100,7 +1108,7 @@ final class PictureSlot {
             // Refused: the part shown is made from now on, and the loader is told the whole is no longer asked for.
             wholeAsked = nil
             wholeDenied = drawn.image
-            loader.load(path, wants: currentWants, ahead: false)
+            loader.load(path, wants: currentWants, ahead: false, sidecars: listedSidecars(path))
             settled()
         } else if !loader.wholeComing(of: path, adjustments: rawFiles.adjustments) {
             // Lost on its way (let go when memory was short, or kept by a slot that let go of it since): asked for again

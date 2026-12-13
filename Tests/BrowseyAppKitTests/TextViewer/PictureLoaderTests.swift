@@ -1,10 +1,12 @@
 // The viewer's pictures read off the main thread: a RAW's embedded JPEG, then the RAW rendered; the files ahead; the
 // work for files left behind taken back; the memory they keep
 import AppKit
+import BrowseyFileSystem
 import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import BrowseyAppKit
 
@@ -1686,5 +1688,65 @@ private final class LightsAsked: @unchecked Sendable {
         let marks = try #require(analysis.marks)
         #expect(marks.width == 100 && marks.height == 50)
         #expect(PictureAnalysis.of(image, withMarks: false)?.marks == nil)
+    }
+
+    // The sidecars the pane's listing pairs with a picture go with each step of its work, for its header and its saved
+    // edits, from the slot showing it and from the files ahead; a picture whose sidecars changed is made again with
+    // those of the listing read since.
+    @Test func theListingsSidecarsGoWithEachStepOfAPicturesWork() async throws {
+        let seen = OSAllocatedUnfairLock(initialState: [String: [[String]?]]())
+        let image = try #require(TestPictures.image(width: 8, height: 8, color: .green))
+        let work: PictureLoader.Work = { job in
+            seen.withLock { $0["\(job.path) \(job.step)", default: []].append(job.sidecars?.map(\.name)) }
+            var made = job.kept
+            switch job.step {
+            case .first:
+                let header = PictureHeader(pixelSize: CGSize(width: 8, height: 8), isRaw: true)
+                made.header = header
+                made.headerTried = true
+                made.longestSide = PictureLoader.longestSide(header, room: job.wants.room)
+                if job.wants.embedded { made.embeddedTried = true }
+            case .render:
+                made.rendered = DecodedPicture(image: image, isHDR: false)
+                made.renderTried = true
+            case .whole:
+                break
+            }
+            return PictureMade(made)
+        }
+        // The listing's own entries are made by its read; a test spells one as it is kept.
+        func sidecar(_ name: String) throws -> DirectoryEntry {
+            try JSONDecoder().decode(
+                DirectoryEntry.self,
+                from: Data(
+                    #"{"path":"/\#(name)","name":"\#(name)","fileExtension":"xmp","kind":"file","isHidden":false,"isSymlink":false}"#
+                        .utf8))
+        }
+        let xmp = try sidecar("shown.xmp")
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let pictures = ViewerPictures(loader: loader)
+        pictures.listedSidecars = { path in
+            switch path {
+            case "/shown.dng": [xmp]
+            case "/a.dng": []
+            default: nil
+            }
+        }
+        var settings = TextViewerSettings()
+        settings.rawFiles.show = .rawOnly
+        pictures.settings = settings
+        pictures.show("/shown.dng", modified: nil, fit: .opening, scale: 1)
+        pictures.prepareAhead(["/a.dng", "/b.dng"], aheadCount: 2)
+        #expect(await waitUntil { loader.workCount == 0 && pictures.main.drawn != nil })
+        let asked = seen.withLock { $0 }
+        #expect(asked["/shown.dng first"] == [["shown.xmp"]] && asked["/shown.dng render"] == [["shown.xmp"]])
+        #expect(asked["/a.dng first"] == [[]] && asked["/b.dng first"] == [nil])
+        // Its sidecars changed, as the folder read again found: made again with the listing read since.
+        let whole = try sidecar("shown.dng.xmp")
+        pictures.listedSidecars = { $0 == "/shown.dng" ? [whole] : nil }
+        pictures.sidecarsChanged([DiskPath("/shown.dng")])
+        pictures.main.readAgain()
+        #expect(await waitUntil { seen.withLock { $0["/shown.dng first"]?.count == 2 } })
+        #expect(seen.withLock { $0["/shown.dng first"]?.last } == .some(["shown.dng.xmp"]))
     }
 }

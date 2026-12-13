@@ -70,15 +70,16 @@ enum PictureReader {
     // MARK: The header
 
     /// The file's header; nil for a file ImageIO can't read, which may still be a RAW with an embedded JPEG
-    /// (`unsupportedRawHeader`).
-    static func header(_ url: URL, path: String) -> PictureHeader? {
+    /// (`unsupportedRawHeader`). `sidecars`: its sidecars as its folder's listing pairs them, where known
+    /// (`XMPLookup.summary`).
+    static func header(_ url: URL, path: String, sidecars: [DirectoryEntry]? = nil) -> PictureHeader? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, sourceOptions), CGImageSourceGetCount(source) > 0,
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return nil }
         // Its sidecars beside it and its own XMP: a few small files, read once for the picture shown.
-        let xmp = XMPLookup.summary(ofPicture: path)
+        let xmp = XMPLookup.summary(ofPicture: path, listed: sidecars)
         let orientation = xmp?.orientation.map(Int.init) ?? properties[kCGImagePropertyOrientation] as? Int ?? 1
         let upright =
             (5...8).contains(orientation)
@@ -103,14 +104,16 @@ enum PictureReader {
 
     /// The header of a RAW from a camera ImageIO doesn't know, and the JPEG in it found by the file's structure, which
     /// `embedded` takes rather than reading the file again: its size is that JPEG's, if it has one.
-    static func unsupportedRaw(_ url: URL, path: String) -> (header: PictureHeader, jpeg: Data)? {
+    static func unsupportedRaw(
+        _ url: URL, path: String, sidecars: [DirectoryEntry]? = nil
+    ) -> (header: PictureHeader, jpeg: Data)? {
         guard isRaw(extension: url.pathExtension), let jpeg = embeddedJPEGData(url),
             let source = CGImageSourceCreateWithData(jpeg as CFData, sourceOptions),
             let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, sourceOptions) as? [CFString: Any],
             let width = properties[kCGImagePropertyPixelWidth] as? Int,
             let height = properties[kCGImagePropertyPixelHeight] as? Int, width > 0, height > 0
         else { return nil }
-        let xmp = XMPLookup.summary(ofPicture: path)
+        let xmp = XMPLookup.summary(ofPicture: path, listed: sidecars)
         let orientation = xmp?.orientation.map(Int.init) ?? properties[kCGImagePropertyOrientation] as? Int ?? 1
         var header = PictureHeader(
             pixelSize: (5...8).contains(orientation)

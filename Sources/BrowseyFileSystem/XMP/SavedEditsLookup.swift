@@ -31,14 +31,15 @@ public enum SavedEditsLookup {
     /// latest saved.
     /// Its sidecars and Capture One's file are read each time it is asked (a few small files, for the RAW rendered),
     /// and nothing of them is read before, so the views that read sidecars for their stars read no develop settings.
-    public static func edits(ofPicture path: String) -> FoundEdits? {
+    /// `sidecars`: the picture's as its folder's listing pairs them, where the caller has them (`XMPLookup.sidecars`).
+    public static func edits(ofPicture path: String, sidecars: [DirectoryEntry]? = nil) -> FoundEdits? {
         if let settings = captureOneSettings(ofPicture: path), let date = modified(settings),
             let edits = captureOneEdits(at: settings)
         {
             return FoundEdits(edits: edits, source: settings, modified: date)
         }
         var found: [FoundEdits] = []
-        for sidecar in XMPLookup.sidecars(ofPicture: path) {
+        for sidecar in XMPLookup.sidecars(ofPicture: path, listed: sidecars) {
             guard let date = modified(sidecar), let packet = XMPReader.sidecarDevelopment(at: sidecar),
                 let edits = SavedEdits.adobe(packet.properties, savedBy: packet.savedBy)
             else { continue }

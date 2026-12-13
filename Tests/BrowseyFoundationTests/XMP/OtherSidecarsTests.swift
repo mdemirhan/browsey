@@ -44,10 +44,11 @@ struct OtherSidecarsTests {
 
     // The editing apps' files are named, not read: the app edited the picture.
     @Test func anEditingAppsFileSaysTheAppEditedIt() {
-        let apps = ["IMG_0001.AAE", "a.dop", "a.on1", "a.cos", "a.acr"].map {
-            OtherSidecars.fields(name: $0, text: nil)?.creatorTool
-        }
-        #expect(apps == ["Photos", "DxO PhotoLab", "ON1 Photo RAW", "Capture One", "Adobe Camera Raw"])
+        let apps = ["IMG_0001.AAE", "a.dop", "a.on1"].map { OtherSidecars.fields(name: $0, text: nil)?.creatorTool }
+        #expect(apps == ["Photos", "DxO PhotoLab", "ON1 Photo RAW"])
+        // Capture One's and Camera Raw's files fold into their pictures but aren't read.
+        #expect(OtherSidecars.fields(name: "a.cos", text: nil) == nil)
+        #expect(OtherSidecars.fields(name: "a.acr", text: nil) == nil)
         #expect(OtherSidecars.fields(name: "a.aae", text: nil)?.hasDevelopSettings == true)
         #expect(OtherSidecars.fields(name: "a.thm", text: nil) == nil)
         #expect(OtherSidecars.fields(name: "a.pp3", text: "[General]\nRank=0\n") == nil)
@@ -77,9 +78,9 @@ struct OtherSidecarsTests {
         #expect(alone.rating == .stars(3))
     }
 
-    // Lightroom Classic writes an `.acr` beside its `.xmp`: two files of one edit, not two apps that disagree on who
-    // edited the picture. The XMP names the app, and the `.acr` says otherwise on nothing; alone, it names the app.
-    // Two XMPs naming two apps still disagree.
+    // An editing app's file beside an XMP (ON1's `.on1`) says only that its app edited the picture, not that the app
+    // the XMP names didn't: no disagreement on who edited it. Alone, it names its app. Two XMPs naming two apps still
+    // disagree.
     @Test func anEditingAppsFileBesideAnXMPDoesNotDisagreeOnWhoEdited() throws {
         let lightroom = XMPFields([
             XMPProperty(
@@ -88,17 +89,17 @@ struct OtherSidecarsTests {
             XMPProperty(namespace: XMPNamespace.cameraRaw, name: "HasSettings", value: "True"),
         ])
         #expect(lightroom.hasDevelopSettings)
-        let acr = try #require(OtherSidecars.fields(name: "IMG.acr", text: nil))
+        let on1 = try #require(OtherSidecars.fields(name: "IMG.on1", text: nil))
         let packets = [
             XMPPacket(origin: .sidecar("IMG.xmp"), fields: lightroom),
-            XMPPacket(origin: .sidecar("IMG.acr"), fields: acr),
+            XMPPacket(origin: .sidecar("IMG.on1"), fields: on1),
         ]
         let summary = XMPSummary(packets: packets, pictureName: "IMG.CR2", isRaw: true)
         #expect(summary.editedWith == "Adobe Photoshop Lightroom Classic")
         #expect(!summary.disagreements.contains(.edited) && summary.dissenters.isEmpty)
-        #expect(summary.sources == [.sidecar("IMG.xmp"), .sidecar("IMG.acr")])
+        #expect(summary.sources == [.sidecar("IMG.xmp"), .sidecar("IMG.on1")])
         let alone = XMPSummary(packets: [packets[1]], pictureName: "IMG.CR2", isRaw: true)
-        #expect(alone.editedWith == "Adobe Camera Raw" && alone.dissenters.isEmpty)
+        #expect(alone.editedWith == "ON1 Photo RAW" && alone.dissenters.isEmpty)
         // With a `.dop` too: still no disagreement.
         let dop = try #require(OtherSidecars.fields(name: "IMG.dop", text: nil))
         let three = packets + [XMPPacket(origin: .sidecar("IMG.dop"), fields: dop)]

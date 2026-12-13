@@ -170,7 +170,7 @@ public struct SidecarIndex: Equatable, Sendable {
     }
 
     /// Whether files of the extension (any case) are pictures or movies.
-    static func isPictureOrMovie(extension ext: String) -> Bool {
+    public static func isPictureOrMovie(extension ext: String) -> Bool {
         guard !extensions.contains(ext.lowercased()) else { return false }
         let kind = PreviewKind.of(fileExtension: ext)
         return kind == .pictures || kind == .movies
