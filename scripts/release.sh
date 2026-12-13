@@ -352,6 +352,9 @@ ran_some_tests "${GUI_LOG}" || die "The tests that drive real windows ran no tes
 TEST_RECORD="build/logs/release-${VERSION}-tests.txt"
 {
     printf 'The tests run for %s, commit %s, %s.\n' "${TAG}" "${CHECKED_COMMIT}" "$(date '+%Y-%m-%d %H:%M')"
+    # The suites only a release runs, each on: with none of their tests skipped below, every one of them ran.
+    printf 'Run with: large files, release-only tests, disk images (%s), the tests of real windows.\n' \
+        "${BROWSEY_NO_DISK_IMAGES:+off: BROWSEY_NO_DISK_IMAGES is set}${BROWSEY_NO_DISK_IMAGES:-on}"
     # Each test process the check ran wrote its log and was to write its results beside it: one that wrote none is
     # named, not left out. Results with no log of their own (a test's own child process) are counted with their
     # bundle's.

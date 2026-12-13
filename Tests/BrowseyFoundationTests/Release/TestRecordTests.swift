@@ -58,10 +58,20 @@ import Testing
                     Ops: 1 ran, 0 skipped
                     Tests of real windows: 1 ran, 1 skipped
                     No results in: none.xml
-                    Skipped in every run:
+                    Skipped in every run read:
                       App.ListTests: b()
 
                     """)
+            // Written on one line, a case and its skip are one case skipped.
+            try
+                ("<testsuites><testsuite name=\"All\">\n"
+                + "<testcase classname=\"One.LineTests\" name=\"e()\"><skipped /></testcase>\n"
+                + "</testsuite></testsuites>\n").write(to: root.appending("One.xml"), atomically: true, encoding: .utf8)
+            let oneLine = try Self.record(["One=One.xml", "Ops=Ops.xml", "Gone=gone.xml"], in: root.url)
+            #expect(oneLine.contains("One: 0 ran, 1 skipped") && oneLine.contains("Skipped in every run read:"))
+            // Some results missing and none of those read skipped: said of the results read.
+            let partly = try Self.record(["Ops=Ops.xml", "Gone=gone.xml"], in: root.url)
+            #expect(partly.hasSuffix("No results in: gone.xml\nNo test was skipped in the results read.\n"))
             let none = try Self.record(["Ops=Ops.xml", "Tests of real windows=Ops.xml"], in: root.url)
             #expect(
                 none == """

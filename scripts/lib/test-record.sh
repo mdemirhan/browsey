@@ -25,8 +25,7 @@ test_record() {
                 test = $0; sub(/.* name="/, "", test); sub(/".*/, "", test)
                 skipping = 0
                 open = 1
-                if ($0 ~ /\/>[[:space:]]*$/) close_case()
-                next
+                if ($0 ~ /\/>[[:space:]]*$/) { close_case(); next }
             }
             open && !skipping && /<skipped[[:space:]\/>]/ { skipped++; skipping = 1 }
             /<\/testcase>/ { if (open) close_case() }
@@ -41,7 +40,7 @@ test_record() {
         $1 == "ran" { ran[$2] = 1 }
         END { for (test in skipped) if (!(test in ran)) print "  " test }' "$skipped_list" | sort >"$counts"
     if [ -s "$counts" ]; then
-        echo "Skipped in every run:"
+        if [ -n "$missing" ]; then echo "Skipped in every run read:"; else echo "Skipped in every run:"; fi
         cat "$counts"
     elif [ -n "$missing" ]; then
         echo "No test was skipped in the results read."

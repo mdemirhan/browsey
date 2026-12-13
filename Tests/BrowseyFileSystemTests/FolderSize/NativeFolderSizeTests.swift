@@ -504,6 +504,10 @@ extension RealWalks {
                     test: "measuresTheManySubfoldersWithTheLimitLowered", root: root, openFiles: 256)
                 #expect(run.status == 0, "\(run.output)")
                 #expect(run.output.contains("measuresTheManySubfoldersWithTheLimitLowered() passed"), "\(run.output)")
+                // Where this process writes what it ran, the child wrote its own beside it, for the release's record.
+                if let results = FileLimitChild.childResultsPath(ProcessInfo.processInfo.arguments) {
+                    #expect(FileManager.default.fileExists(atPath: results), "no results at \(results)")
+                }
             }
         }
 
@@ -786,10 +790,14 @@ enum FileLimitChild {
     /// Where the child writes what it ran, beside this process's own results where they are written (a release's
     /// record of the tests run counts it with its bundle: `scripts/lib/test-record.sh`); nothing where they aren't.
     private static func childResults(_ arguments: [String]) -> [String] {
-        guard let index = arguments.firstIndex(of: "--xunit-output"), index + 1 < arguments.count else { return [] }
+        childResultsPath(arguments).map { ["--xunit-output", $0] } ?? []
+    }
+
+    /// The child's file of results, beside this process's; nil where this one writes none.
+    static func childResultsPath(_ arguments: [String]) -> String? {
+        guard let index = arguments.firstIndex(of: "--xunit-output"), index + 1 < arguments.count else { return nil }
         let own = arguments[index + 1]
-        let base = own.hasSuffix(".xml") ? String(own.dropLast(4)) : own
-        return ["--xunit-output", base + "-filelimit.xml"]
+        return (own.hasSuffix(".xml") ? String(own.dropLast(4)) : own) + "-filelimit.xml"
     }
 
     /// Runs `test` of this bundle in a process of its own, at most `openFiles` files open, on the folder `root`; its
