@@ -56,21 +56,41 @@ extension ExplorerWindowlessTests {
             await paste(["a.txt", "b.txt", "c.txt"], into: "Alpha", window)
             let sheet = try #require(await reviewSheet(window))
             #expect(sheet.titleLabel.stringValue == "2 of 3 items already exist in \u{201C}Alpha\u{201D}")
+            // Then the count of the files of the same name, whose dates are a few moments apart here.
             #expect(
-                sheet.messageLabel.stringValue
-                    == "Nothing is replaced unless you choose Replace. The other item will be added.")
+                sheet.messageLabel.stringValue.hasPrefix(
+                    "Nothing is replaced unless you choose Replace. The other item will be pasted. Of the 2 files with the same name, "
+                ))
             #expect(sheet.rowViewsShown.map { $0.row?.name } == ["a.txt", "b.txt"])
             #expect(sheet.rowViewsShown.map { $0.popUp.titleOfSelectedItem } == ["Skip", "Skip"])
-            // On the startup disk, dates compare: Replace Older is offered.
-            #expect(sheet.bar?.control.segments.map(\.title) == ["Skip", "Keep All", "Replace Older", "Replace"])
+            // On the startup disk, dates compare: Replace if Newer is offered.
+            #expect(
+                sheet.bar?.control.segments.map(\.title) == ["Skip", "Keep Both", "Replace if Newer", "Replace All"])
             #expect(sheet.bar?.control.value == .skip)
-            #expect(sheet.bar?.hint.stringValue == "Existing items stay as they are.")
+            #expect(
+                sheet.bar?.hint.stringValue
+                    == "Nothing with the same name is pasted. Everything already in \u{201C}Alpha\u{201D} stays as it is."
+            )
+            // Every row says what both items are, whatever the choice.
+            #expect(
+                sheet.rowViewsShown.allSatisfy { row in
+                    row.factCards.map(\.label.stringValue) == ["Pasting", "Already there"]
+                        && row.factCards.allSatisfy { $0.value.stringValue.hasPrefix("5 B \u{B7} ") }
+                })
+            // Skipped, in the secondary color with its symbol.
+            #expect(sheet.rowViewsShown.allSatisfy { !$0.outcomeSymbol.isHidden })
+            #expect(
+                sheet.rowViewsShown.map { $0.detailLabel.stringValue } == [
+                    "Not pasted. The one already there stays.", "Not pasted. The one already there stays.",
+                ])
             #expect(sheet.bar?.link.title == "Show 1 new item")
-            #expect(sheet.note.text == "1 item will be added, 2 skipped")
+            #expect(sheet.note.text == "1 item will be pasted, 2 left out")
             #expect(sheet.primaryButton.title == "Paste")
             #expect(sheet.primaryButton.isDefault)
             #expect(sheet.window?.firstResponder === sheet.primaryButton)
-            #expect(sheet.frame.width == 680)
+            // As wide as the window less 48, up to 900.
+            let windowWidth = try #require(window.tab.window?.contentView?.bounds.width)
+            #expect(sheet.frame.width == min(900, windowWidth - 48))
             #expect(sheet.frame.minY == 60)
             #expect(window.tab.folderChangesHeld)
             #expect(CopyPasteDialogs.isOpen(in: window.tab.window))
@@ -112,12 +132,15 @@ extension ExplorerWindowlessTests {
             var sheet = try #require(await reviewSheet(window))
             sheet.bar?.control.pick(.overwrite)
             #expect(sheet.bar?.control.value == .overwrite)
-            #expect(sheet.bar?.hint.stringValue == "Existing items go to the Trash.")
+            #expect(
+                sheet.bar?.hint.stringValue
+                    == "Everything with the same name is replaced, and what was there goes to the Trash.")
             #expect(sheet.rowViewsShown.allSatisfy { $0.isReplacing })
             #expect(
-                sheet.rowViewsShown.first?.detailLabel.stringValue.hasPrefix("Replaces the existing 5 B file") == true)
+                sheet.rowViewsShown.first?.detailLabel.stringValue
+                    == "Yours takes its place. The one already there goes to the Trash.")
             #expect(sheet.note.isWarning)
-            #expect(sheet.note.text == "2 existing items will be moved to the Trash")
+            #expect(sheet.note.text == "2 items in \u{201C}Alpha\u{201D} will go to the Trash. Undo puts them back.")
             #expect(sheet.primaryButton.title == "Replace 2 and Paste")
             #expect(sheet.primaryButton.isDestructive && !sheet.primaryButton.isDefault)
             window.tab.window?.makeFirstResponder(sheet.primaryButton)
@@ -142,8 +165,8 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // One folder that already exists is reviewed in the sheet, to show what is inside: Add Missing (only for a
-        // copy with a folder) merges it, listing its conflicts nested under it; a move leaves Add Missing out.
+        // One folder that already exists is reviewed in the sheet, to show what is inside: Add New Only (only for a
+        // copy with a folder) merges it, listing its conflicts nested under it; a move leaves Add New Only out.
         @Test func oneFolderIsReviewedInTheSheetAndMergesWithAddMissing() async throws {
             let window = try await WritingWindow.open()
             try FileManager.default.createDirectory(
@@ -163,8 +186,11 @@ extension ExplorerWindowlessTests {
             // Nothing is replaced, and a merge is undone as any paste is: the note doesn't warn.
             #expect(!sheet.note.isWarning)
             #expect(!sheet.note.text.contains("undone"))
-            #expect(sheet.bar?.hint.stringValue == "Folders merge. Only files that aren\u{2019}t there yet are added.")
-            // Keep Both on the file inside does what Keep All does; Skip again, what Add Missing gives it, is no choice of
+            #expect(
+                sheet.bar?.hint.stringValue
+                    == "Only what \u{201C}Beta\u{201D} doesn\u{2019}t have yet is pasted, inside folders too. Nothing already there changes."
+            )
+            // Keep Both on the file inside does what Keep Both for all does; Skip again, what Add New Only gives it, is no choice of
             // its own.
             sheet.rowViewsShown[2].popUp.selectItem(withTitle: "Keep Both")
             sheet.rowViewsShown[2].popUp.sendAction(sheet.rowViewsShown[2].popUp.action, to: sheet.rowViewsShown[2])
@@ -174,7 +200,7 @@ extension ExplorerWindowlessTests {
             #expect(sheet.bar?.control.value == .addMissing)
             #expect(sheet.model.overrides.isEmpty)
             press(53, "\u{1b}", window)
-            // The same folder moved: no Add Missing.
+            // The same folder moved: no Add New Only.
             await paste(["Alpha"], into: "Beta", window, cut: true)
             let move = try #require(await reviewSheet(window))
             #expect(move.bar?.control.segments.map(\.choice) == [.skip, .keepAll, .replaceOlder, .overwrite])
@@ -183,8 +209,35 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // One file that already exists is asked about in a plain alert, as Finder does: Cancel aside, Replace in red,
-        // Keep Both the default; Return keeps both.
+        // Add New Only pastes what the folder doesn't have yet, inside folders too, and leaves the rest.
+        @Test func addNewOnlyPastesWhatIsntThereYet() async throws {
+            let window = try await WritingWindow.open()
+            try FileManager.default.createDirectory(
+                at: window.folder.appendingPathComponent("Beta/Alpha"), withIntermediateDirectories: true)
+            try FileManager.default.createDirectory(
+                at: window.folder.appendingPathComponent("Alpha"), withIntermediateDirectories: true)
+            try write(window, "Alpha/x.txt", "new x")
+            try write(window, "Alpha/y.txt", "new y")
+            try write(window, "Beta/Alpha/x.txt", "old x")
+            try write(window, "a.txt", "new a")
+            try write(window, "Beta/a.txt", "old a")
+            try write(window, "fresh.txt", "fresh")
+            await paste(["Alpha", "a.txt", "fresh.txt"], into: "Beta", window)
+            let sheet = try #require(await reviewSheet(window))
+            sheet.bar?.control.pick(.addMissing)
+            #expect(sheet.bar?.control.value == .addMissing)
+            window.tab.window?.makeFirstResponder(sheet.primaryButton)
+            press(36, "\r", window)
+            #expect(await waitUntil { window.exists("Beta/Alpha/y.txt") })
+            #expect(await waitUntil { window.exists("Beta/fresh.txt") })
+            #expect(await waitUntil { sheet.window == nil })
+            let kept = try String(contentsOf: window.folder.appendingPathComponent("Beta/Alpha/x.txt"), encoding: .utf8)
+            #expect(kept == "old x")
+            await window.close()
+        }
+
+        // One file that already exists is asked about in an alert, as Finder does: what both are, Cancel aside, Replace
+        // in red, Keep Both the default; Return keeps both.
         @Test func oneFileIsAskedAboutInAPlainAlertAndReturnKeepsBoth() async throws {
             let window = try await WritingWindow.open()
             try write(window, "Gamma/note.txt", "old")
@@ -192,19 +245,22 @@ extension ExplorerWindowlessTests {
             _ = await waitUntil { reviews.alert?.window === window.tab.window }
             let alert = try #require(reviews.alert)
             #expect(alert.titleLabel.stringValue == "\u{201C}note.txt\u{201D} already exists in \u{201C}Gamma\u{201D}")
-            #expect(alert.messageLabel?.stringValue == "Replace moves the item there to the Trash.")
+            let message = try #require(alert.messageLabel?.stringValue)
+            #expect(message.hasPrefix("Pasting: "))
+            #expect(message.contains("\nAlready there: 3 B "))
+            #expect(
+                message.hasSuffix(
+                    "\n\nKeep Both pastes yours as \u{201C}note copy.txt\u{201D}. Replace moves the one already there to the Trash. Undo puts it back."
+                ))
             #expect(alert.asideButton?.title == "Cancel")
             #expect(alert.buttons.map(\.title) == ["Replace", "Keep Both"])
             #expect(alert.buttons[0].isDestructive)
-            // Cancel stands apart: at the left of the first of three equal cells, as wide as
-            // its title; Replace and Keep Both fill theirs.
+            // Wide, as the alert during a paste is, so its lines of facts don't wrap: Cancel stands apart at the left,
+            // Replace and Keep Both together at the right.
+            #expect(alert.frame.width == 520)
             let cancel = try #require(alert.asideButton)
-            let cell = alert.buttons[0].frame.width
-            let spacing = alert.buttons[1].frame.minX - alert.buttons[0].frame.maxX
-            #expect(abs(alert.buttons[1].frame.width - cell) < 0.5)
-            #expect(abs(cancel.frame.minX + cell + spacing - alert.buttons[0].frame.minX) < 0.5)
-            #expect(cancel.frame.width < cell)
-            #expect(cancel.frame.width < CGFloat(SystemButton.minWidth))
+            #expect(cancel.frame.maxX < alert.buttons[0].frame.minX)
+            #expect(alert.buttons[0].frame.maxX <= alert.buttons[1].frame.minX)
             #expect(group(of: window)?.isBlocked == true)
             #expect(alert.defaultButton?.title == "Keep Both")
             #expect(window.tab.window?.firstResponder === alert.defaultButton)
@@ -305,7 +361,7 @@ extension ExplorerWindowlessTests {
             #expect(alert.asideButton?.title == "Stop Pasting")
             #expect(alert.frame.width == 520)
             let accessory = try #require(ui.runtimeConflicts.accessory)
-            #expect(accessory.cards.map(\.label.stringValue) == ["In \u{201C}Folder\u{201D} now", "Being pasted"])
+            #expect(accessory.cards.map(\.label.stringValue) == ["Pasting", "In \u{201C}Folder\u{201D} now"])
             #expect(accessory.cards.map(\.facts.stringValue) == ["1.5 KB", "1.5 KB"])
             #expect(accessory.checkboxLabel.stringValue == "Do the same for similar changes during the paste")
             #expect(window.tab.folderChangesHeld)
@@ -326,18 +382,18 @@ extension ExplorerWindowlessTests {
             #expect(alert.buttons.allSatisfy { $0.isEnabled })
             #expect(alert.buttons.map(\.title) == ["Replace", "Keep Both", "Skip", "Merge"])
             #expect(alert.messageLabel?.stringValue.contains("undone") == false)
-            #expect(ui.runtimeConflicts.accessory?.cards.first?.facts.stringValue == "Folder")
+            #expect(ui.runtimeConflicts.accessory?.cards.last?.facts.stringValue == "Folder")
             // Nothing there any more: go ahead (not red) or skip.
             alert = try #require(ask("q-3", .destinationDeleted, destination: fingerprint(.file, exists: false)))
             #expect(alert.buttons.map(\.title) == ["Skip", "Paste Anyway"])
             #expect(alert.buttons.allSatisfy { !$0.isDestructive })
-            #expect(ui.runtimeConflicts.accessory?.cards.first?.facts.stringValue == "Not there anymore")
+            #expect(ui.runtimeConflicts.accessory?.cards.last?.facts.stringValue == "Not there anymore")
             #expect(alert.messageLabel?.stringValue.contains("Merging") == false)
             // The source gone: only Skip.
             alert = try #require(ask("q-4", .sourceDeleted, action: .copyTo))
             #expect(alert.buttons.map(\.title) == ["Skip"])
             #expect(alert.asideButton?.title == "Stop Copying")
-            #expect(ui.runtimeConflicts.accessory?.cards.last?.label.stringValue == "Being copied")
+            #expect(ui.runtimeConflicts.accessory?.cards.first?.label.stringValue == "Copying")
             // No Trash: Skip is the default, Replace deletes permanently.
             alert = try #require(ask("q-5", .trashUnavailable))
             #expect(alert.buttons.map(\.title) == ["Delete Permanently", "Skip"])
@@ -398,12 +454,15 @@ extension ExplorerWindowlessTests {
             #expect(sheet.text.title == "Copied 1 of 4 items into \u{201C}Folder\u{201D}")
             #expect(
                 sheet.messageLabel.stringValue
-                    == "1 item couldn\u{2019}t be copied. 1 item wasn\u{2019}t started because the copy was stopped. 1 item was skipped."
+                    == "1 item couldn\u{2019}t be copied. 1 item wasn\u{2019}t started because the copy was stopped. 1 item was left out."
             )
             #expect(
-                sheet.sectionViews.map(\.titleLabel.stringValue) == ["Couldn\u{2019}t copy", "Not started", "Skipped"])
+                sheet.sectionViews.map(\.titleLabel.stringValue) == ["Couldn\u{2019}t copy", "Not started", "Left out"])
             #expect(sheet.sectionViews[0].rows.map(\.detail.stringValue) == ["You don\u{2019}t have permission."])
-            #expect(sheet.sectionViews[2].rows.map(\.detail.stringValue) == ["Already existed \u{B7} you chose Skip"])
+            #expect(
+                sheet.sectionViews[2].rows.map(\.detail.stringValue) == [
+                    "Left out: an item of that name is there (Skip)"
+                ])
             #expect(sheet.buttons.map(\.title) == ["Retry 2 Items", "Done"])
             #expect(tab.window?.firstResponder === sheet.doneButton)
             #expect(tab.notifications?.toasts.entries.count ?? 0 == toasts)

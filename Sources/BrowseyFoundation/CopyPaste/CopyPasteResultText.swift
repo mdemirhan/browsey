@@ -12,13 +12,13 @@ public struct ResultItem: Equatable, Sendable {
     public var error: String?
     /// Skipped by an answer given while the operation ran, after the item changed (not by the review's plan).
     public var skippedAfterChange: Bool
-    /// Skipped by Replace Older: the item there was as new or newer.
+    /// Skipped by Replace if Newer: the item there was as new or newer.
     public var skippedAsNotNewer: Bool
-    /// Skipped by Replace Older: a package clashing with one there, which it doesn't compare.
+    /// Skipped by Replace if Newer: a package clashing with one there, which it doesn't compare.
     public var skippedAsPackageNotCompared: Bool
-    /// Skipped by Replace Older: a clash of kinds, a file where a folder of that name is or the other way round.
+    /// Skipped by Replace if Newer: a clash of kinds, a file where a folder of that name is or the other way round.
     public var skippedAsDifferentKind: Bool
-    /// Skipped by Add Missing: it was already there.
+    /// Skipped by Add New Only: it was already there.
     public var leftByAddMissing: Bool
     public var childFailureCount: Int?
     public var note: Bool
@@ -156,8 +156,9 @@ public struct CopyPasteResultText: Equatable, Sendable {
             sentences.append("\(ReviewCount.pluralize(count, "item")) \(were) started because \(reason).")
         }
         if skippedCount > 0 {
+            let left = renaming ? "skipped" : "left out"
             sentences.append(
-                "\(ReviewCount.pluralize(skippedCount, "item")) \(skippedCount == 1 ? "was" : "were") skipped.")
+                "\(ReviewCount.pluralize(skippedCount, "item")) \(skippedCount == 1 ? "was" : "were") \(left).")
         }
         if action == .moveTo || pasteMoves, failedCount + notStartedCount + stoppedCount > 0 {
             sentences.append("Items that weren’t moved are still in their original folder.")
@@ -226,21 +227,22 @@ public struct CopyPasteResultText: Equatable, Sendable {
                 return "\(sentenceActionName) was stopped first."
             },
             section("Note", outcome.notes, .muted) { $0.error ?? "" },
-            section(undoing ? "Left as it is" : "Skipped", outcome.skipped, .muted) { item in
+            section(undoing ? "Left as it is" : renaming ? "Skipped" : "Left out", outcome.skipped, .muted) { item in
                 if undoing { return item.error ?? "Left as it is" }
                 if renaming { return item.error ?? "Its new name was taken" }
-                if item.skippedAsNotNewer { return "Left out: the one there is as new or newer (Replace Older)" }
+                if item.skippedAsNotNewer { return "Left out: the one there is as new or newer (Replace if Newer)" }
                 if item.skippedAsPackageNotCompared {
-                    return "Left out: the one there is a package, which isn\u{2019}t compared (Replace Older)"
+                    return "Left out: the one there is a package, which isn\u{2019}t compared (Replace if Newer)"
                 }
                 // Left by the answer for all conflicts, not by a Skip of the row's own: the person chose none.
                 if item.skippedAsDifferentKind {
-                    return "Left out: the one there is a different kind of item (Replace Older)"
+                    return "Left out: the one there is a different kind of item (Replace if Newer)"
                 }
-                // The person chose Add Missing, not Skip.
-                if item.leftByAddMissing { return "Left out: an item of that name is there (Add Missing)" }
+                // The person chose Add New Only, not Skip.
+                if item.leftByAddMissing { return "Left out: an item of that name is there (Add New Only)" }
                 return item.skippedAfterChange
-                    ? "Skipped after it changed during \(actionName)" : "Already existed \u{B7} you chose Skip"
+                    ? "Left out after it changed during \(actionName)"
+                    : "Left out: an item of that name is there (Skip)"
             },
         ].compactMap { $0 }
         // A rename is tried again from the sheet, with its names worked out anew.

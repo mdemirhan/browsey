@@ -18,9 +18,15 @@ public struct ReviewSheetText: Equatable, Sendable {
     public var showNewItemsLabel: String?
     /// The sheet lists conflicts and has the "For all conflicts" bar.
     public var hasConflicts: Bool
+    /// "Paste", "Move", "Copy", "Duplicate": the verb of the title and the lines.
+    public var verb: String
 
-    public init(_ report: ReviewReport, action: CopyLikeAction, summary: ReviewSummary) {
+    /// `trash`: what Replace takes as chosen (`CopyPasteReview.trashCount`); without it, only the summary's count.
+    public init(
+        _ report: ReviewReport, action: CopyLikeAction, summary: ReviewSummary, trash: ReviewTrashCount? = nil
+    ) {
         let verb = CopyPasteReview.actionVerb(action, mode: report.mode)
+        self.verb = verb
         let destination = CopyPasteReview.leafName(report.destinationDirectoryPath)
         let hasConflicts = summary.conflictTopLevelCount > 0
         self.hasConflicts = hasConflicts
@@ -39,18 +45,19 @@ public struct ReviewSheetText: Equatable, Sendable {
             title =
                 "\(verb) \(ReviewCount.pluralize(summary.topLevelCount, "item")) into \u{201C}\(destination)\u{201D}?"
         }
-        let addedVerb = verb == "Move" ? "moved" : "added"
+        let addedVerb = ReviewVerb.past(verb)
         if hasConflicts {
-            let lead = "Nothing is replaced unless you choose Replace."
+            var sentences = ["Nothing is replaced unless you choose Replace."]
             if summary.newTopLevelCount > 0 {
-                let other =
+                sentences.append(
                     summary.newTopLevelCount == 1
-                    ? "The other item will be \(addedVerb)."
-                    : "The other \(ReviewCount.pluralize(summary.newTopLevelCount, "item")) will be \(addedVerb)."
-                message = "\(lead) \(other)"
-            } else {
-                message = lead
+                        ? "The other item will be \(addedVerb)."
+                        : "The other \(ReviewCount.pluralize(summary.newTopLevelCount, "item")) will be \(addedVerb).")
             }
+            if let counted = CopyPasteReview.sameNameLine(CopyPasteReview.sameNameCounts(report)) {
+                sentences.append(counted)
+            }
+            message = sentences.joined(separator: " ")
         } else {
             message =
                 "That\u{2019}s \(ReviewCount.pluralize(report.summary.totalNodeCount, "item")) in all, counting what is in the folders."
@@ -58,10 +65,15 @@ public struct ReviewSheetText: Equatable, Sendable {
         replacing = summary.replaced > 0
         primaryLabel = replacing ? "Replace \(ReviewCount.format(summary.replaced)) and \(verb)" : verb
         noteIsWarning = replacing
-        note =
-            replacing
-            ? "\(ReviewCount.pluralize(summary.replaced, "existing item")) will be moved to the Trash"
-            : CopyPasteReview.formatSummary(summary, verb: verb)
+        if replacing {
+            var count = trash ?? ReviewTrashCount()
+            if trash == nil { count.items = summary.replaced }
+            note = CopyPasteReview.trashLine(
+                count, destination: destination, hasTrash: report.destinationHasTrash ?? true,
+                undoable: CopyPasteReview.canUndoReplace(report))
+        } else {
+            note = CopyPasteReview.formatSummary(summary, verb: verb)
+        }
         // In a paste of both, each row says whether it is moved; a new item is added either way.
         addsLabel = verb == "Move" && !report.isMixed ? "Moves" : "Adds"
         showNewItemsLabel =
@@ -85,9 +97,11 @@ public struct ReviewSheetText: Equatable, Sendable {
         return node
     }
 
-    /// The single-conflict alert's message: nil where Replace can't be done.
-    public static func singleConflictMessage(_ node: ReviewNode) -> String? {
-        node.replaceBlockedReason == nil ? "Replace moves the item there to the Trash." : nil
+    /// The single-conflict alert's message: what both items are, and what Keep Both and Replace do.
+    public static func singleConflictMessage(
+        _ node: ReviewNode, report: ReviewReport, action: CopyLikeAction, now: Double, dates: ReviewDateText = .shared
+    ) -> String {
+        CopyPasteReview.singleConflictMessage(node, report: report, action: action, now: now, dates: dates)
     }
 
     /// A row's popup items: "Replace (it is a disk mounted here)" where Replace can't be done, which is then

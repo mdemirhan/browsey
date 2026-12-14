@@ -222,18 +222,26 @@ public struct CopyPasteAnalysisReport: Codable, Equatable, Sendable {
     public var summary: CopyPasteAnalysisSummary
     /// Whether the destination volume tells names apart by letter case (default: no).
     public var destinationCaseSensitive: Bool
-    /// How far apart two dates of one file can be on the disks of the items and the destination, for Replace Older
+    /// How far apart two dates of one file can be on the disks of the items and the destination, for Replace if Newer
     /// (`CopyPasteChoices.newerToleranceMs`); nil when they can't be compared.
     public var newerToleranceMs: Double?
     /// In a paste that copies some items and moves others (`mode` is `.copy`): the ones moved, as the request
     /// named them. Nil when every item goes as `mode` says.
     public var cutSourcePaths: [String]?
+    /// The disk of the folder pasted into, which a move to it must be on for Undo to take a Replace back; nil when it
+    /// couldn't be read.
+    public var destinationDev: Int64?
+    /// Whether what a Replace takes from the folder pasted into can go to the Trash; nil when not asked, as in tests.
+    public var destinationHasTrash: Bool?
 
     public init(
         analysisId: String, mode: CopyPasteMode, sourcePaths: [String], destinationDirectoryPath: String,
         nodes: [CopyPasteAnalysisNode], issues: [CopyPasteAnalysisIssue], summary: CopyPasteAnalysisSummary,
-        destinationCaseSensitive: Bool = false, newerToleranceMs: Double? = nil, cutSourcePaths: [String]? = nil
+        destinationCaseSensitive: Bool = false, newerToleranceMs: Double? = nil, cutSourcePaths: [String]? = nil,
+        destinationDev: Int64? = nil, destinationHasTrash: Bool? = nil
     ) {
+        self.destinationDev = destinationDev
+        self.destinationHasTrash = destinationHasTrash
         self.newerToleranceMs = newerToleranceMs
         self.cutSourcePaths = cutSourcePaths
         self.analysisId = analysisId
@@ -306,13 +314,13 @@ public struct CopyPasteItemResult: Codable, Equatable, Sendable {
     public enum SkipReason: String, Codable, Sendable {
         case plannedConflictPolicy = "planned_conflict_policy"
         case runtimeConflictResolution = "runtime_conflict_resolution"
-        /// Replace Older left the item there: it wasn't newer.
+        /// Replace if Newer left the item there: it wasn't newer.
         case notNewer = "not_newer"
-        /// Replace Older left the package there: it doesn't compare packages.
+        /// Replace if Newer left the package there: it doesn't compare packages.
         case packageNotCompared = "package_not_compared"
-        /// Replace Older left the item there: a clash of kinds, which it doesn't replace.
+        /// Replace if Newer left the item there: a clash of kinds, which it doesn't replace.
         case differentKind = "different_kind"
-        /// Add Missing left the item there: it was already there.
+        /// Add New Only left the item there: it was already there.
         case addMissing = "add_missing"
     }
 

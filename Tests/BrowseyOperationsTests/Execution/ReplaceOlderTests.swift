@@ -1,4 +1,4 @@
-// Replace Older on real disks: only files newer than the ones there replace them, folders merge, a second run
+// Replace if Newer on real disks: only files newer than the ones there replace them, folders merge, a second run
 // replaces nothing, as copies keep their dates, packages are left uncompared, and a move leaves what it didn't take
 import BrowseyFoundation
 import BrowseyTestSupport
@@ -72,7 +72,7 @@ struct ReplaceOlderTests {
     }
 
     // A package changed inside keeps its outer folder's date, so its date can't say it is newer, and one whose outer
-    // date is newer may hold older things inside: Replace Older leaves both, and says it didn't compare them. A row's
+    // date is newer may hold older things inside: Replace if Newer leaves both, and says it didn't compare them. A row's
     // own Replace still replaces a package whole, and the files beside them are compared as ever.
     @Test func leavesPackagesUncomparedAndARowsOwnReplaceStillReplaces() async throws {
         try await withTemporaryDirectory { root in
@@ -116,7 +116,7 @@ struct ReplaceOlderTests {
                         [CopyPasteNodeOverride(nodeId: $0.id, action: .overwrite)]
                     } ?? []
                 })
-            // Two packages clash like two files, which is what Replace Older would have compared by date.
+            // Two packages clash like two files, which is what Replace if Newer would have compared by date.
             #expect(node(at: source + "/Work.sparsebundle", in: run.report.nodes)?.conflictClass == .fileConflict)
             #expect(node(at: source + "/Tool.app", in: run.report.nodes)?.conflictClass == .fileConflict)
 
@@ -140,7 +140,7 @@ struct ReplaceOlderTests {
         }
     }
 
-    // A move with Replace Older: the newer file moves and replaces the one there; the file that isn't newer and the
+    // A move with Replace if Newer: the newer file moves and replaces the one there; the file that isn't newer and the
     // package stay where they were, each reported with why, and so does the folder that still holds them.
     @Test func aMoveLeavesWhatItDidNotTakeWhereItWas() async throws {
         try await withTemporaryDirectory { root in
@@ -197,8 +197,8 @@ struct ReplaceOlderTests {
         }
     }
 
-    // What isn't a package on both sides: Replace Older replaces none of it, however new the item pasted is. A
-    // package against a plain file of its name, either way round, is a clash of kinds, left as Replace Older leaves
+    // What isn't a package on both sides: Replace if Newer replaces none of it, however new the item pasted is. A
+    // package against a plain file of its name, either way round, is a clash of kinds, left as Replace if Newer leaves
     // every such clash. A package against a plain folder of its name, the package being on either side alone (a
     // folder Finder was told to show as one item), clashes like two files and is left uncompared, not merged. Two
     // files with a package's name are files, compared by their dates.
@@ -266,7 +266,7 @@ struct ReplaceOlderTests {
             let reasons = Dictionary(uniqueKeysWithValues: skipped.map { ($0.sourcePath, $0.skipReason) })
             #expect(
                 reasons == [
-                    // Left by Replace Older, not by a Skip the person chose: the result says so.
+                    // Left by Replace if Newer, not by a Skip the person chose: the result says so.
                     source + "/Doc.rtfd": .differentKind, source + "/Rev.rtfd": .differentKind,
                     source + "/Marked": .packageNotCompared, source + "/Plain": .packageNotCompared,
                     source + "/Old.app": .notNewer,
@@ -276,7 +276,7 @@ struct ReplaceOlderTests {
         }
     }
 
-    // FAT keeps local time with no time zone: Replace Older isn't offered for a paste onto it.
+    // FAT keeps local time with no time zone: Replace if Newer isn't offered for a paste onto it.
     @Test(.tags(.diskImage), .diskImages)
     func isntOfferedOntoAFATDisk() async throws {
         try await withTemporaryDirectory { root in

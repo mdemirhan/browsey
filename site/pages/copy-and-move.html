@@ -86,20 +86,29 @@ navTitle: Copying & Moving
 <p>Drag and drop works with Finder and other apps in both directions, with Finder's rules. Dropping on an alias or a symbolic link of a folder puts the items in the folder it leads to, such as the Applications link beside an app on a disk image.</p>
 
 <h2 id="when-names-collide">When names collide</h2>
-<p>Before anything is overwritten, Browsey shows you every conflict and asks.</p>
-<shot name="paste-conflict" alt="The paste conflict dialog for a screens folder that already exists in mobile, with For all conflicts set to Skip and the choices Add Missing, Keep All, Replace Older and Replace" caption="A folder named screens is already there."></shot>
+<p>Before anything is overwritten, Browsey shows you every conflict and asks. Each item shows the size and date of the one you're pasting and of the one already there, and says what your choice does to it. A folder shows how many items it has, and how many of yours are new to the folder already there.</p>
+<shot name="paste-conflict" alt="The paste conflict dialog for a screens folder that already exists in mobile, with For all conflicts set to Skip and the choices Add New Only, Keep Both, Replace if Newer and Replace All" caption="A folder named screens is already there."></shot>
 <table class="wrap">
   <thead><tr><th>Choice</th><th>What happens</th></tr></thead>
   <tbody>
     <tr><td><strong>Skip</strong></td><td>The item already there stays, and the new one isn't pasted.</td></tr>
     <tr><td><strong>Keep Both</strong></td><td>The new item is pasted under a different name.</td></tr>
     <tr><td><strong>Merge</strong></td><td>For folders: what's in the new folder joins what's in the old one.</td></tr>
-    <tr><td><strong>Add Missing</strong></td><td>Copies only what the destination doesn't have yet.</td></tr>
-    <tr><td><strong>Replace Older</strong></td><td>Merges folders, and replaces a file only when the one you're pasting is newer. Ideal for updating a backup.</td></tr>
     <tr><td><strong>Replace</strong></td><td>The new item takes the old one's place, and the old one goes to the Trash.</td></tr>
   </tbody>
 </table>
-<p>Choose one for all conflicts, or a different one for any item.</p>
+<p>Choose one for each item, or one for all conflicts at once with the buttons above the list:</p>
+<table class="wrap">
+  <thead><tr><th>For all conflicts</th><th>What happens</th></tr></thead>
+  <tbody>
+    <tr><td><strong>Skip</strong></td><td>Nothing with the same name is pasted. A folder with the same name is left out whole, with what's new inside it.</td></tr>
+    <tr><td><strong>Add New Only</strong></td><td>Only what the destination doesn't have yet is pasted, inside folders too. Nothing already there changes.</td></tr>
+    <tr><td><strong>Keep Both</strong></td><td>Everything is pasted. Folders with the same name are merged. Where a file's name is taken, yours gets a "copy" name.</td></tr>
+    <tr><td><strong>Replace if Newer</strong></td><td>Folders with the same name are merged. A file replaces the one already there only if yours is newer. Use it to bring a backup up to date.</td></tr>
+    <tr><td><strong>Replace All</strong></td><td>Everything with the same name is replaced. What was there goes to the Trash, a folder with everything in it.</td></tr>
+  </tbody>
+</table>
+<p>The footer says how many items will go to the Trash, counting what is inside folders. Undo puts them back, except after a move to another disk. When only one file is already there, a smaller alert asks about it and shows the size and date of both files.</p>
 
 <h2>Undo, and what keeps your files safe</h2>
 <p><kbd>⌘Z</kbd> and <kbd>⇧⌘Z</kbd> undo and redo renames, moves, copies, tags, Move to Trash and New Folder, one step at a time. Moves to another disk are checked before the original is removed.</p>

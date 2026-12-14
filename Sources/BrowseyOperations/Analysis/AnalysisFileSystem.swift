@@ -19,7 +19,7 @@ public protocol AnalysisFileSystem: IdentityFileSystem {
     /// nothing is.
     func isQuarantined(_ path: String) -> Bool
     /// The file system of the disk holding `path`, as `statfs` names it ("apfs", "hfs", "exfat", "msdos", "smbfs"…);
-    /// nil when it can't be told. Without it, Replace Older isn't offered.
+    /// nil when it can't be told. Without it, Replace if Newer isn't offered.
     func fileSystemType(_ path: String) -> String?
 }
 

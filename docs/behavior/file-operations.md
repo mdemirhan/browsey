@@ -100,9 +100,30 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
   A move found in place, a rename put back, a folder put in place: shown under "Work was cut short when Browsey last stopped", in a dialog of their own.
   Each message is told once, so an entry whose record can't be removed doesn't repeat itself every minute.
 
-## Replace Older
+## The paste review
 
-- **Replace Older brings a copy up to date, and is offered only where dates can be trusted.**
+- **A conflict's row says what both items are, whatever is chosen, then what the choice does** (the owner, 2026-12-14, as Skip, the first choice, showed nothing of the files).
+  Two cards, "Pasting" (or Copying, Moving, Duplicating, as the row's own chip says) and "Already there", give each item's size and date; a folder its number of items, a package or a symbolic link its kind and date. They sit side by side while each has 205 pt, else one above the other, and the row's glyph and choice are centered on them.
+  Only two plain files are compared: "newer" and "larger" as green tags beside the label of the side they are true of, "same size and date" as a gray one beside Pasting; newer by the paste's own tolerance for dates (the one Replace if Newer uses, a second where the disks give none), so a row and Replace if Newer never disagree.
+  A folder over a folder adds "Inside: 12 new · 3 with the same name · 2 only in the one already there".
+  The last line says what the choice does in plain words, after a symbol in the color of what happens (Replace red, Keep Both green, Merge a blue symbol, what is left out gray): "Not pasted. The one already there stays.", "Yours takes its place. The one already there goes to the Trash." A Replace of a folder counts what goes with it and what of it isn't in yours; a merged folder counts what is only there less what a Replace inside it takes.
+  The words and every case are in [plans/paste-conflict-wording.md](../plans/paste-conflict-wording.md) ("Words").
+- **The "For all conflicts" buttons are Skip, Add New Only, Keep Both, Replace if Newer and Replace All**, each with a line under them saying what it does, naming the folder pasted into.
+  The line has "Show N new items" at its right; where the label and the buttons don't fit on one line, the label goes above them.
+- **The top counts how the files of the same name compare** ("Of the 20 files with the same name, 12 look the same, 5 of yours are newer and 3 are older."), at any depth ("counting those inside folders"), with two or more; "both" or "all 5" where all are of one kind.
+- **The footer's first number is everything pasted**: "14 items will be pasted, 6 of them with a “copy” name, 1 folder merged".
+- **A name too long for its row is cut in the middle**, as Finder cuts it, so its end and its extension stay.
+- **The footer counts what Replace takes**, walking the choices into merged folders: "3 items in “Photos” will go to the Trash, 1 of them a folder with 5 items. Undo puts them back."
+  Undo is named only where it can take the Replace back: not for a move to another disk, nor where the folder pasted into has no Trash.
+  There, every line says what Replace deletes, and that the person is asked first, as the paste asks before deleting anything for good.
+- **The sheet grows with the window**: as wide as it less 48, up to 900 (the owner, 2026-12-14).
+- **"Show all" draws every row at once**, after the first 300; each row's choice menu is measured once for each set of choices, as the system's measure took most of the time with thousands of rows.
+- **One file already there is asked about in a wide alert**, as Finder asks: the same facts as lines, then what Keep Both and Replace do.
+- **What the review asks of the disk off the main thread**: whether the folder pasted into has a Trash, on a thread of its own beside the analysis; Cancel ends the review without waiting for it.
+
+## Replace if Newer
+
+- **Replace if Newer brings a copy up to date, and is offered only where dates can be trusted.**
   A "For all conflicts" answer for copies and moves: folders merge, and a file replaces the one there only when its modification date is later by more than the disks can blur;
   every other file is left as it is.
   Copies keep their dates, so running it again replaces nothing.
@@ -110,10 +131,10 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
   - **It isn't offered at all on FAT**, which keeps local time with no time zone, so a daylight-saving change or a trip shifts every date by an hour, **nor on any other disk** (NFS, AFP, WebDAV, NTFS, unknown).
     The button is absent, and Help says why.
   - **Packages aren't compared.**
-    A package's date is its outer folder's, which stays as it was when something deeper inside changes, so a virtual machine or a Photos library changed in place would look "Not newer".
-    Such a package is left as it is, with "Package · not compared", and a move leaves the source package where it was;
+    A package's date is its outer folder's, which stays as it was when something deeper inside changes, so a virtual machine or a Photos library changed in place would look no newer.
+    Such a package is left as it is, with "Not pasted: Replace if Newer doesn’t compare packages.", and a move leaves the source package where it was;
     Replace can still be chosen on its row.
-  - **A clash of kinds is left as well**, and the result says "Left out: the one there is as new or newer (Replace Older)", as what Add Missing leaves says "Left out: an item of that name is there (Add Missing)", not "you chose Skip".
+  - **A clash of kinds is left as well**, and the result says "Left out: the one there is as new or newer (Replace if Newer)", as what Add New Only leaves says "Left out: an item of that name is there (Add New Only)", not "you chose Skip".
   - It decides per file, inside merged folders too, and goes through Replace's own checks;
     a choice made for one row wins.
     What it replaces inside merged folders is undone as any Replace is.

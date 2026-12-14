@@ -117,9 +117,12 @@ class CopyPasteSheetView: DialogPanelView {
 
     override var initialResponder: NSView? { buttons.last { $0.isDefault } ?? buttons.last }
 
+    /// The widest the sheet grows to with the window: 680 unless a sheet follows the window further.
+    var maxWidth: CGFloat { CGFloat(CopyPasteSheetLayout.width) }
+
     override func panelSize(in size: NSSize) -> NSSize {
         let layout = CopyPasteSheetLayout.self
-        let width = min(CGFloat(layout.width), max(0, size.width - CGFloat(layout.viewportInset)))
+        let width = min(maxWidth, max(0, size.width - CGFloat(layout.viewportInset)))
         let room = max(0, size.height - CGFloat(DialogLayout.sheetTop) - CGFloat(layout.bottomInset))
         return NSSize(width: width, height: min(naturalHeight(width: width), room))
     }

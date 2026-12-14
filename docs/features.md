@@ -171,9 +171,15 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 ### Conflicts, safety and Undo
 
-- **Clear conflict resolution**: before overwriting anything, choose per item (*Skip*, *Keep Both*, *Replace*, or *Merge* for folders) or for all conflicts (*Skip*, *Add Missing* (which copies only items the destination lacks), *Keep All*, *Replace Older*, or *Replace*).
+- **Clear conflict resolution**: before overwriting anything, choose per item (*Skip*, *Keep Both*, *Replace*, or *Merge* for folders) or for all conflicts (*Skip*, *Add New Only* (which pastes only what the destination doesn't have yet), *Keep Both*, *Replace if Newer*, or *Replace All*).
+  Each item shows the size and date of the one you're pasting and of the one already there, whatever you choose, with newer, larger, or "same size and date" marked.
+  A folder shows how many items it has, and how many of yours are new to the folder already there.
+  Each item says in plain words what your choice does to it.
+  The top of the sheet counts how the files of the same name compare, and the footer counts what will go to the Trash, including what is inside folders.
+  The sheet grows wider with the window.
   Every replaced item goes to the Trash rather than being destroyed.
-- **Replace Older**: updates a backup cleanly by merging matching folders and replacing a file only when the one being copied is newer.
+  On a disk without a Trash, the sheet says what will be deleted, and you're asked before anything is.
+- **Replace if Newer**: updates a backup cleanly by merging matching folders and replacing a file only when the one being copied is newer.
   Offered on APFS, HFS+, exFAT, and SMB (omitted on FAT, whose timestamps can drift by an hour).
 - **Safe writes**: cross-disk moves verify each copy and sync to disk before removing the original, and a Replace interrupted by a quit or crash resumes cleanly on next launch.
 - **Undo and Redo (`⌘Z`, `⇧⌘Z`)** cover renames, moves, copies, folder merges, tags, Move to Trash, New Folder, New Folder with Selection, Compress, Extract, Convert Images, and Paste as File, one step at a time.

@@ -65,7 +65,8 @@ extension ReviewReport {
             summary: Summary(
                 totalNodeCount: report.summary.totalNodeCount,
                 directoryConflictCount: report.summary.directoryConflictCount),
-            newerToleranceMs: report.newerToleranceMs)
+            newerToleranceMs: report.newerToleranceMs, destinationDev: report.destinationDev,
+            destinationHasTrash: report.destinationHasTrash)
     }
 }
 
@@ -105,7 +106,7 @@ extension ReviewFingerprint {
     init(_ fingerprint: NodeFingerprint) {
         self.init(
             exists: fingerprint.exists, kind: ReviewNodeKind(fingerprint.kind), size: fingerprint.size,
-            mtimeMs: fingerprint.mtimeMs)
+            mtimeMs: fingerprint.mtimeMs, dev: fingerprint.dev)
     }
 }
 

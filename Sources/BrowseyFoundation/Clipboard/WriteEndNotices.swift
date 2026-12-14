@@ -14,13 +14,13 @@ public enum WriteItemEndStatus: String, Sendable, Equatable, Codable {
 public enum WriteSkipReason: String, Sendable, Equatable {
     case plannedConflictPolicy = "planned_conflict_policy"
     case runtimeConflictResolution = "runtime_conflict_resolution"
-    /// Replace Older left it: it wasn't newer than the item there.
+    /// Replace if Newer left it: it wasn't newer than the item there.
     case notNewer = "not_newer"
-    /// Replace Older left it: a package clashing with one there, which it doesn't compare.
+    /// Replace if Newer left it: a package clashing with one there, which it doesn't compare.
     case packageNotCompared = "package_not_compared"
-    /// Replace Older left it: a clash of kinds, a file where a folder of that name is or the other way round.
+    /// Replace if Newer left it: a clash of kinds, a file where a folder of that name is or the other way round.
     case differentKind = "different_kind"
-    /// Add Missing left it: it was already there.
+    /// Add New Only left it: it was already there.
     case addMissing = "add_missing"
 }
 

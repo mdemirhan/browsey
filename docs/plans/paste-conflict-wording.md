@@ -88,7 +88,7 @@ The bar's line, by choice; "folder" parts only where a folder is among the confl
 
 Each in the paste's verb ("pasted", "copied", "moved").
 
-The footer: "14 items will be pasted, 5 with a “copy” name, 1 folder merged, 3 left out". The first part always has its verb: "5 items will be pasted with a “copy” name" when nothing new leads, "1 folder will be merged, 5 pasted with a “copy” name". ("added" → the paste's verb, "kept as copies" → "with a “copy” name", "skipped" → "left out".)
+The footer: "14 items will be pasted, 5 of them with a “copy” name, 1 folder merged, 3 left out", the first number everything pasted (QA found "14 … , 5 with a “copy” name" read as 14 in all). The first part always has its verb: "5 items will be pasted with a “copy” name" when only those are pasted. ("added" → the paste's verb, "kept as copies" → "with a “copy” name", "skipped" → "left out".)
 
 Replacing, the footer counts what goes to the Trash, walking the choices as the summary does (inside merged folders, stopping at what is replaced): "3 items in “Photos” will go to the Trash." then, for the replaced folders among them (a package is an item, not a folder), "1 of them a folder with 5 items" / "2 of them folders with 8 items in all" / "1 of them an empty folder" / "1 of them a folder" when a count is unknown; then " Undo puts them back." where scenario 11 allows. The button stays "Replace 3 and Paste".
 
@@ -99,7 +99,7 @@ The message: "Nothing is replaced unless you choose Replace. The other 2 items w
 - `CopyPasteReview.rows` takes the action (`CopyLikeAction`, default `.paste`) and gives each conflict row `facts` (two `ReviewFact`s: label, text, tag), `contents` (String?) and `detail` (the outcome, as before) with its tone. A new item's row keeps its detail and has no facts. `describe` and `formatSummary` take the verb as `ReviewSheetText` already does.
 - `CopyPasteReview.trashCount(report, policy, overrides)` walks as `summarize` does; `sameNameCounts(report)` walks every conflict. `ReviewSheetText` takes both, and `undoable`.
 - The analysis puts two facts of the destination folder on its report, worked out where it already reads the destination's `dev` (`ReportBuilder.build`), off the main thread: `destinationDev` and `destinationHasTrash` (`canBeTrashed(in:)`'s check, `makeDiskHasTrash`). `ReviewReport` takes both; `ReviewFingerprint` gains `dev`. Undo can take a Replace back when the destination has a Trash and every moved top-level item (`node.mode ?? report.mode == .cut`) has a known `dev` equal to `destinationDev`; else no Undo sentence.
-- `ReviewRowView` draws the facts and contents as one wrapping label between the name and the outcome, measured as the outcome is (`reviewSheet.row.facts`).
+- `ReviewRowView` draws the two facts as `ReviewFactCard`s (`ReviewFactCards.swift`), the contents as a wrapping label, and the outcome after its symbol (`ReviewOutcomeLook`).
 - The one-file alert's message is built by `ReviewSheetText.singleConflictMessage(node, action:, mode:, undoable:, now:, dates:)` from the same facts: the two lines, then "Keep Both pastes yours as “x copy.jpg”." and, unless Replace can't be done, "Replace moves the one already there to the Trash." (a folder there: "…the folder already there, with the 5 items in it, …") and "Undo puts it back." where allowed. In the paste's verb. The alert stays plain text on glass, as Finder's is.
 - `RuntimeConflictText` puts the "Pasting" card first, labelled by the operation's verb as the event's mode makes it (a Cut and Paste says "Moving"), and its facts say "Symbolic link" and "Package" as the sheet does.
 - `CopyPasteResultText`: the paste's section "Skipped" becomes "Left out", with its reasons and its summary sentence in the same words; Batch Rename keeps "Skipped".
@@ -122,7 +122,9 @@ Each part builds, passes its tests and is committed.
 
 Rows get taller (three to five lines from two) and carry one more label. "Show all" is timed before and after on this Mac (the main thread's blocks from `BROWSEY_STALLS_LOG`, in the debug app, from an automation scenario), and the sheet's scrolling looked at. A cost someone would notice goes to the owner.
 
-Before, in today's debug build: with 1,000 conflicts (300 shown, then 700 added by "Show all"), the main thread is held 2.0 s and then 0.5 s; with 5,000 it is held past the automation's 35 s watchdog. A sample of the 5,000 run (8 s) has the main thread in `CopyPasteSheetView.panelSize` → `listHeight` → `ReviewRowView.height(forWidth:)` → `trailingWidth` → `ReviewChoicePopUp.preferredWidth` → `NSButtonCell.cellSize`, which on this macOS sizes the pop-up through a SwiftUI layout: 2,593 of 4,336 samples. Every row asks for it on every layout pass, and each pass of the sheet lays out every row. The pop-ups of rows with the same choices are as wide as each other, so the width can be worked out once per set of choices and kept. This is found outside the change, and the change makes each row heavier: a question for the checkpoint.
+Before, in today's debug build: with 1,000 conflicts (300 shown, then 700 added by "Show all"), the main thread is held 2.0 s and then 0.5 s; with 5,000 it is held past the automation's 35 s watchdog. After, with the cards, in the debug build at 1,000 conflicts (three runs each): opening the sheet (300 rows) 0.70 s before and 1.38 s after; "Show all" 1.64 s before and 3.85 s after. The cards add views to each row, and the cost of each view grows with the rows already there (below). A paste with a few conflicts, the ordinary case, shows nothing of it. For the owner, with a list that makes only the rows on screen as the fix, apart from this change.
+
+A sample of the 5,000 run (8 s) has the main thread in `CopyPasteSheetView.panelSize` → `listHeight` → `ReviewRowView.height(forWidth:)` → `trailingWidth` → `ReviewChoicePopUp.preferredWidth` → `NSButtonCell.cellSize`, which on this macOS sizes the pop-up through a SwiftUI layout: 2,593 of 4,336 samples. Every row asks for it on every layout pass, and each pass of the sheet lays out every row. The pop-ups of rows with the same choices are as wide as each other, so the width can be worked out once per set of choices and kept. This is found outside the change, and the change makes each row heavier: a question for the checkpoint. With the pop-up's width kept, a sample of the 5,000 run has the main thread in AppKit's constraint engine as each row's frame is set (`NSISEngine` `_coreReplaceMarker`, 2,756 of 4,995 samples), whose cost grows with the views already in the window: the remaining cost, which only a list that makes the rows on screen takes away.
 
 ## Resizing the sheet
 
@@ -153,6 +155,11 @@ At the checkpoint, 2026-12-14:
   - the one-file alert: "Replace deletes the one already there, as this disk has no Trash. You’ll be asked first."
 - The golden's update as the checkpoint said it (a script of the plan's rules over the old expected values, every distinct new value read by hand): no objection.
 
+While it was built, 2026-12-14:
+
+- **The one-file alert is wide**: "in this replace dialog with a single item, can it be made wider? it is very thin and lines keep wrapping so quickly." It takes the wide form (520, opaque), as the alert during a paste does.
+- **A row's facts are two cards with their tags beside their labels**: after mocks of three layouts and a fourth, "the challenge with option a is to see which one is newer requires me looking into two lines and distinguish pasting vs already there. with this, it is visible quickly." Each card is the label ("Pasting", "Already there") with its tags as small pills beside it ("newer", "larger" in green, "same size and date" in gray), then what the item is. The two sit side by side while each has 170 pt, else one above the other. The outcome line has a symbol and a color by its choice: Replace red with a trash can, Merge a blue merge symbol over the text's own color (words in the accent read as a link), Keep Both green, what is left out gray. The glyph and the choice are centered on the cards ("the icon and button placement/alignment looks odd for the top folder").
+
 ## Review findings
 
 Design, by Gemini Neon (`design-neon`, 2026-12-14). Each was read against the code before the plan changed.
@@ -182,6 +189,37 @@ Design, by Gemini Neon (`design-neon`, 2026-12-14). Each was read against the co
 | 21 | An accessibility id for the facts label | can wait | — | `reviewSheet.row.facts` |
 | 22 | The guide's picture keeps the old names until it is taken again | can wait | — | in the report: the owner's run |
 
+Code, by Gemini Neon (`code-neon`, the first run cut off by a network outage and resumed in the same conversation). No blockers.
+
+| # | Finding | Level | Confirmed | Done |
+|---|---|---|---|---|
+| 1 | The review waits for the Trash question without hearing a stop: Cancel looks dead on a share that holds the answer up | should fix | test (`ReviewTrashQuestionTests`), failed before the fix | `TrashAnswer.value(stoppingOn:)` |
+| 2 | A merged folder says what is only in it stays, when a folder inside it is set to Replace (also found by QA) | should fix | test, failed before | counts less what a Replace inside takes |
+| 3 | ",," in the one-file alert replacing a folder on a disk without a Trash | should fix | test, failed before | rewritten |
+| 4 | A sidecar a move copies says "Moving" beside its "Copy" chip | should fix | test, failed before | `rowVerb` |
+| 5 | Speed: rows laid out twice, cards rebuilt on every choice | can wait | timed: no change to opening or Show all at 1,000 | frames set only when they change, a row's height kept per width, a card left alone when its facts are the same; kept for choice changes and resizes |
+| 6 | "3 are older" says nothing of whose with none newer | should fix | test, failed before | "of yours" with the first of newer and older |
+| 7 | At the narrowest cards, a label and two tags overflow | can wait | read | cards stack below 205 pt each |
+| 8 | Undo promised where a merge reaches a nested mount on another disk or without a Trash | can wait / owner | read | left: rare, and checking would need a Trash question per folder |
+| 9 | Symbolic links get no "newer" tag while Replace if Newer compares their dates | can wait | read | left, rare |
+| 10 | An unreadable folder on a disk without a Trash: the row says it is deleted after asking, the paste refuses it | can wait | read | left: the paste is the safe side |
+| 11 | The alert during a paste calls a package a folder when it can't go to the Trash; a file turned folder mid-copy shows "Package" | can wait, older than the change in part | read | left, rare |
+| 12 | The behavior page said "two lines" | can wait | read | rewritten |
+
+QA agent (cut off once by the outage; the second read the first's runs and ran the rest), real problems:
+
+| Finding | Confirmed | Done |
+|---|---|---|
+| Add New Only, then a click on Paste in a scenario, pastes nothing and the sheet stays | the same on `main`'s build (`check-app-before`); a unit test (`addNewOnlyPastesWhatIsntThereYet`) choosing it and pressing Return pastes | not this change's: in the report, to look into apart |
+| Return does nothing once a "For all conflicts" button has been clicked | read: `CopyPasteReviewSheet` leaves Return to the bar when it has the keyboard, as before | not this change's: in the report |
+| A merged folder's line with a Replace inside | as Neon 2 | fixed |
+| The window can't be made narrower than 760 while the sheet is open | the same on `main`'s build | not this change's |
+| "6 items will be pasted, 8 with a “copy” name" reads as 6 in all | read | "14 items will be pasted, 8 of them with a “copy” name"; golden footers moved by the script's rule |
+| Polish: names cut at the end; "Of the 2 … 2 look the same"; the count includes files inside folders unsaid | read | middle truncation; "both"/"all 5"; "counting those inside folders" |
+
 ## What was checked
 
-(as it is done)
+- Unit tests and goldens of every part, scoped runs after each; `scripts/ci.sh --affected` once (two failures it found were fixed: the Undo tests that count the Trash questions, and a paste test comparing the report).
+- Hand checks in `build/checks/paste-conflict-wording/` (`sheet`, `sheet-dark`, `move`, `one-file`), every run in the background with snapshots: each "For all" choice, light and dark, 700 and 1,500 wide, a move, the one-file alert, the cards' alignment. Not driven: the alert during a paste, a disk without a Trash.
+- QA: 22 runs (`qa-*`, `qa2-*`).
+- Speed, debug build, 1,000 conflicts, three runs each: opening the sheet 0.70 s on `main`, 1.38 s with the cards; "Show all" 1.64 s and 3.9 s.

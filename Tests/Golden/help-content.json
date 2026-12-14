@@ -954,7 +954,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -1436,7 +1436,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -2436,7 +2436,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -2908,7 +2908,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -3490,7 +3490,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -3962,7 +3962,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -4557,7 +4557,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -5033,7 +5033,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -5614,7 +5614,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -6089,7 +6089,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -6744,7 +6744,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -7099,7 +7099,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -7674,7 +7674,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -8131,7 +8131,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -8738,7 +8738,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -9214,7 +9214,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -9839,7 +9839,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -10290,7 +10290,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -10883,7 +10883,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -11364,7 +11364,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -12000,7 +12000,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -12448,7 +12448,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -13063,7 +13063,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -13535,7 +13535,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -14144,7 +14144,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -14610,7 +14610,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -15220,7 +15220,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -15706,7 +15706,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -16268,7 +16268,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -16749,7 +16749,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]
@@ -17442,7 +17442,7 @@
                 ["Moving", "Drag"],
                 ["To and from other apps", "Image or text as a file"],
                 ["When names collide", "Each item or all"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"]
               ]
             },
@@ -17916,7 +17916,7 @@
               "topic": "files",
               "rows": [
                 ["Moving", "Drag"],
-                ["When names collide", "Replace Older"],
+                ["When names collide", "Replace if Newer"],
                 ["Undo and Redo", "What you can undo"],
                 ["Undo and Redo", "What can’t be undone"]
               ]

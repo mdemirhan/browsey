@@ -3,7 +3,7 @@ import Testing
 @testable import BrowseyFoundation
 
 struct CopyPasteChoicesTests {
-    // The coarsest disk decides; any disk whose dates can't be compared leaves Replace Older out.
+    // The coarsest disk decides; any disk whose dates can't be compared leaves Replace if Newer out.
     @Test func comparesDatesOnlyOnDisksThatKeepThemExactly() {
         #expect(CopyPasteChoices.newerToleranceMs(fileSystems: ["apfs", "apfs"]) == 1)
         #expect(CopyPasteChoices.newerToleranceMs(fileSystems: ["APFS", "hfs"]) == 1000)
@@ -15,7 +15,7 @@ struct CopyPasteChoicesTests {
         #expect(CopyPasteChoices.newerToleranceMs(fileSystems: []) == nil)
     }
 
-    // Replace Older replaces a file only when it is newer by more than the tolerance; an item's own choice wins, and
+    // Replace if Newer replaces a file only when it is newer by more than the tolerance; an item's own choice wins, and
     // an item Replace can't take is kept both ways, as with Replace.
     @Test func replacesOnlyANewerFileWithReplaceOlder() {
         let policy = CopyPastePolicy(
@@ -54,10 +54,10 @@ struct CopyPasteChoicesTests {
                 dates: ModifiedDates(sourceMs: 1, destinationMs: 9)) == .overwrite)
     }
 
-    // A clash of kinds (a file where a folder of that name is) is left by Replace Older and told as its doing; a Skip
+    // A clash of kinds (a file where a folder of that name is) is left by Replace if Newer and told as its doing; a Skip
     // chosen on the row is the person's own, and the other answers for all conflicts give no reason of Replace
-    // Older's: Skip and Add Missing skip the clash as they skip a file, Keep All and Replace don't skip it at all.
-    // Add Missing leaves a file or a clash of kinds already there, and the result says Add Missing left it; a row
+    // Older's: Skip and Add New Only skip the clash as they skip a file, Keep Both and Replace All don't skip it at all.
+    // Add New Only leaves a file or a clash of kinds already there, and the result says Add New Only left it; a row
     // with a choice of its own, a folder (merged), and the same choices made another way (Skip for all, Retry's) are
     // not its doing.
     @Test func whatAddMissingLeavesIsToldAsItsDoing() {
@@ -102,14 +102,14 @@ struct CopyPasteChoicesTests {
             #expect(choice(CopyPasteReview.policy(for: answer)) == expected)
             #expect(reason(CopyPasteReview.policy(for: answer)) == nil)
         }
-        // Two folders merge under Replace Older: nothing is left.
+        // Two folders merge under Replace if Newer: nothing is left.
         #expect(
             CopyPasteChoices.replaceOlderSkip(
                 conflictClass: .directoryConflict, policy: replaceOlder, override: nil, dates: nil, isPackage: false)
                 == nil)
     }
 
-    // A package's date is its outer folder's, which a change deeper inside leaves as it was: Replace Older leaves a
+    // A package's date is its outer folder's, which a change deeper inside leaves as it was: Replace if Newer leaves a
     // package whatever the dates say, and says it didn't compare; the item's own choice still wins.
     @Test func leavesAPackageWithReplaceOlderWhateverItsDates() {
         let policy = CopyPastePolicy(

@@ -35,14 +35,20 @@ struct ReviewOfBothTests {
         #expect(!report([clash("1", "/a/x", mode: .cut), clash("2", "/b/y", mode: .cut)]).isMixed)
     }
 
-    /// Skipped, a moved item stays where it was and says so; a copied one is left as it is.
+    /// Skipped, a moved item stays where it was and says so; a copied one isn't pasted. Each row's first line names
+    /// what it does.
     @Test func eachRowSaysWhatItsItemDoesAndWhatSkippingItLeaves() {
         let review = report([clash("1", "/a/x", mode: .copy), clash("2", "/b/y", mode: .cut)])
         let rows = CopyPasteReview.rows(
             review, policy: CopyPastePolicy(file: .skip, directory: .skip, mismatch: .skip), overrides: [:],
             showNewItems: false, now: 0)
         #expect(rows.map(\.mode) == [.copy, .cut])
-        #expect(rows.map(\.detail) == ["Left as is", "Stays in \u{201C}b\u{201D}"])
+        #expect(
+            rows.map(\.detail) == [
+                "Not pasted. The one already there stays.",
+                "Not moved: it stays in \u{201C}b\u{201D}. The one already there stays too.",
+            ])
+        #expect(rows.map { $0.facts.first?.label } == ["Pasting", "Moving"])
     }
 
     /// What is inside a merged folder goes as the folder does.
@@ -56,7 +62,7 @@ struct ReviewOfBothTests {
             showNewItems: false, now: 0)
         #expect(rows.map(\.id) == ["1", "1.1", "2"])
         #expect(rows.map(\.mode) == [.cut, .cut, .copy])
-        #expect(rows[1].detail == "Stays in \u{201C}F\u{201D}")
+        #expect(rows[1].detail == "Not moved: it stays in \u{201C}F\u{201D}. The one already there stays too.")
     }
 
     @Test func aReviewOfOneIntentHasNoRowIntents() {
@@ -67,7 +73,7 @@ struct ReviewOfBothTests {
         #expect(rows.map(\.mode) == [nil])
     }
 
-    /// Add Missing would split a moved folder between both places, as it would in a move.
+    /// Add New Only would split a moved folder between both places, as it would in a move.
     @Test func addMissingIsLeftOutWhenAFolderMovedClashes() {
         let moved = report([clash("1", "/b/F", mode: .cut, folder: true), clash("2", "/a/x", mode: .copy)])
         #expect(!CopyPasteReview.allConflictsChoices(moved).contains(.addMissing))

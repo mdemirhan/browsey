@@ -335,6 +335,11 @@ public final class WriteCoordinator {
         }
     }
 
+    /// `canBeTrashed(in:)` away from the coordinator, for the review: not knowing counts as no, unlogged.
+    nonisolated static func canBeTrashed(in folder: String, _ hasTrash: (@Sendable (String) throws -> Bool)?) -> Bool {
+        (try? hasTrash?(folder) ?? true) ?? false
+    }
+
     // MARK: The write service's events
 
     private func writeServiceEvent(_ event: CopyPasteProgressEvent) {
@@ -409,7 +414,17 @@ public final class WriteCoordinator {
         // Closed while the request was on its way: nobody can answer the review.
         if window.isClosed { signal.stop() }
         started()
-        return try await writeService.analyze(request, signal: signal)
+        // Whether Replace's items can go to the Trash there, asked on a thread of its own while the review reads the
+        // disk: the answer resolves the folder's path and reads the mount table, which a network share can hold up.
+        let trash = TrashAnswer()
+        let hasTrash = options.diskHasTrash
+        let folder = request.destinationDirectoryPath
+        WriteService.runWithRoomForDepth(name: "Browsey paste review: Trash") {
+            trash.give(Self.canBeTrashed(in: folder, hasTrash))
+        }
+        var report = try await writeService.analyze(request, signal: signal)
+        report.destinationHasTrash = try await trash.value(stoppingOn: signal)
+        return report
     }
 
     /// Pastes from the report of a review `window` ran.
@@ -615,5 +630,53 @@ public final class WriteCoordinator {
                 continuation.resume(returning: true)
             }
         }
+    }
+}
+
+/// The answer to whether the folder pasted into has a Trash, given once from its own thread and awaited by the review;
+/// a stop ends the wait at once, as a network share can hold the answer up.
+private final class TrashAnswer: Sendable {
+    private struct State {
+        var answer: Bool?
+        var stopped = false
+        var waiting: CheckedContinuation<Bool?, Never>?
+    }
+
+    private let state = OSAllocatedUnfairLock(initialState: State())
+
+    func give(_ answer: Bool) {
+        let waiting = state.withLock { state in
+            state.answer = answer
+            defer { state.waiting = nil }
+            return state.waiting
+        }
+        waiting?.resume(returning: answer)
+    }
+
+    private func stop() {
+        let waiting = state.withLock { state in
+            state.stopped = true
+            defer { state.waiting = nil }
+            return state.waiting
+        }
+        waiting?.resume(returning: nil)
+    }
+
+    /// The answer, or `StopError` once `signal` is stopped.
+    func value(stoppingOn signal: StopSignal) async throws -> Bool {
+        let token = signal.onStop { [self] in stop() }
+        if token == nil { stop() }
+        defer { if let token { signal.removeHandler(token) } }
+        let answer: Bool? = await withCheckedContinuation { continuation in
+            let ready: Bool?? = state.withLock { state in
+                if state.stopped { return .some(nil) }
+                if let answer = state.answer { return .some(answer) }
+                state.waiting = continuation
+                return nil
+            }
+            if let ready { continuation.resume(returning: ready) }
+        }
+        guard let answer else { throw StopError() }
+        return answer
     }
 }

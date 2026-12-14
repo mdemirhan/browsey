@@ -11,12 +11,15 @@ public struct ReviewFingerprint: Codable, Equatable, Sendable {
     public var kind: ReviewNodeKind
     public var size: Int64?
     public var mtimeMs: Double?
+    /// The disk it is on, where it was read: a move to the folder pasted into on another disk can't be undone.
+    public var dev: Int64?
 
-    public init(exists: Bool, kind: ReviewNodeKind, size: Int64? = nil, mtimeMs: Double? = nil) {
+    public init(exists: Bool, kind: ReviewNodeKind, size: Int64? = nil, mtimeMs: Double? = nil, dev: Int64? = nil) {
         self.exists = exists
         self.kind = kind
         self.size = size
         self.mtimeMs = mtimeMs
+        self.dev = dev
     }
 }
 
@@ -126,14 +129,20 @@ public struct ReviewReport: Codable, Equatable, Sendable {
     public var destinationDirectoryPath: String
     public var nodes: [ReviewNode]
     public var summary: Summary
-    /// How far apart two dates of one file can be on the disks of this paste, for Replace Older
-    /// (`CopyPasteChoices.newerToleranceMs`); nil when their dates can't be compared, and Replace Older isn't offered.
+    /// How far apart two dates of one file can be on the disks of this paste, for Replace if Newer
+    /// (`CopyPasteChoices.newerToleranceMs`); nil when their dates can't be compared, and Replace if Newer isn't offered.
     public var newerToleranceMs: Double?
+    /// The disk of the folder pasted into; nil when unknown.
+    public var destinationDev: Int64?
+    /// Whether what Replace takes there goes to the Trash; nil when not known, taken as yes.
+    public var destinationHasTrash: Bool?
 
     public init(
         analysisId: String, mode: ReviewMode, destinationDirectoryPath: String, nodes: [ReviewNode], summary: Summary,
-        newerToleranceMs: Double? = nil
+        newerToleranceMs: Double? = nil, destinationDev: Int64? = nil, destinationHasTrash: Bool? = nil
     ) {
+        self.destinationDev = destinationDev
+        self.destinationHasTrash = destinationHasTrash
         self.analysisId = analysisId
         self.mode = mode
         self.destinationDirectoryPath = destinationDirectoryPath
@@ -175,6 +184,12 @@ public struct ReviewRow: Equatable, Sendable {
     public var choices: [CopyPasteChoice]
     /// The name the item gets when kept next to the existing one.
     public var keepBothName: String?
+    /// What the item being pasted and the one already there are: two lines, the same whatever the choice. None for a
+    /// new item.
+    public var facts: [ReviewFact] = []
+    /// For a folder over a folder: "Inside: 12 new · 3 with the same name · 2 only in the one already there".
+    public var contents: String? = nil
+    /// What the choice does to it; for a new item, what it is.
     public var detail: String
     public var tone: ReviewTone
     public var replaceBlockedReason: String?
@@ -219,10 +234,10 @@ public enum AllConflictsChoice: String, Codable, CaseIterable, Equatable, Sendab
     public var label: String {
         switch self {
         case .skip: "Skip"
-        case .addMissing: "Add Missing"
-        case .keepAll: "Keep All"
-        case .replaceOlder: "Replace Older"
-        case .overwrite: "Replace"
+        case .addMissing: "Add New Only"
+        case .keepAll: "Keep Both"
+        case .replaceOlder: "Replace if Newer"
+        case .overwrite: "Replace All"
         }
     }
 }
@@ -276,13 +291,13 @@ public enum CopyPasteReview {
             override: overrides[node.id], dates: modifiedDates(node), isPackage: isPackageConflict(node))
     }
 
-    /// The dates Replace Older compares.
+    /// The dates Replace if Newer compares.
     static func modifiedDates(_ node: ReviewNode) -> ModifiedDates {
         ModifiedDates(sourceMs: node.sourceFingerprint.mtimeMs, destinationMs: node.destinationFingerprint.mtimeMs)
     }
 
-    /// What a "For all conflicts" choice does: Add Missing, Keep All and Replace Older merge folders, so what is inside
-    /// gets the same treatment; Skip and Replace apply to the folder as a whole. Replace Older replaces only files
+    /// What a "For all conflicts" choice does: Add New Only, Keep Both and Replace if Newer merge folders, so what is inside
+    /// gets the same treatment; Skip and Replace apply to the folder as a whole. Replace if Newer replaces only files
     /// newer than the ones there by more than `toleranceMs` (the paste's `newerToleranceMs`); without it, none.
     public static func policy(for choice: AllConflictsChoice, toleranceMs: Double? = nil) -> CopyPastePolicy {
         switch choice {
@@ -297,8 +312,8 @@ public enum CopyPasteReview {
         }
     }
 
-    /// Add Missing only differs from Skip when a folder already exists, and a move leaves it
-    /// out: it would split the folder between both places. Replace Older is offered only where the disks keep dates
+    /// Add New Only only differs from Skip when a folder already exists, and a move leaves it
+    /// out: it would split the folder between both places. Replace if Newer is offered only where the disks keep dates
     /// that can be compared (`newerToleranceMs`), for a copy or a move.
     public static func allConflictsChoices(_ report: ReviewReport) -> [AllConflictsChoice] {
         // A folder moved in a paste of both counts as a move.
@@ -308,29 +323,6 @@ public enum CopyPasteReview {
             ? [.skip, .keepAll] : [.skip, .addMissing, .keepAll]
         if report.newerToleranceMs != nil { choices.append(.replaceOlder) }
         return choices + [.overwrite]
-    }
-
-    /// What the selected button does, shown under the buttons.
-    public static func describe(_ choice: AllConflictsChoice?, _ report: ReviewReport) -> String {
-        let folders = report.summary.directoryConflictCount > 0
-        switch choice {
-        case nil: return "Set separately for some items below."
-        case .skip: return "Existing items stay as they are."
-        case .addMissing: return "Folders merge. Only files that aren\u{2019}t there yet are added."
-        case .keepAll:
-            return folders
-                ? "Folders merge. Files that exist are added with a \u{201C}copy\u{201D} name."
-                : "Files that exist are added with a \u{201C}copy\u{201D} name."
-        case .replaceOlder:
-            let files =
-                folders
-                ? "Folders merge. Newer files replace older ones, which go to the Trash."
-                : "Newer files replace older ones, which go to the Trash."
-            // Said only when a package is among the clashes: its date says nothing of what changed inside, so
-            // Replace Older leaves it, and the line under the buttons would otherwise promise it is brought up to date.
-            return hasPackageConflict(report.nodes) ? files + " Packages are left as they are." : files
-        case .overwrite: return "Existing items go to the Trash."
-        }
     }
 
     /// `currentAllConflictsChoice`: the "For all conflicts" value, or nil when items were set differently. It comes
@@ -365,10 +357,12 @@ public enum CopyPasteReview {
     /// under them.
     public static func rows(
         _ report: ReviewReport, policy: CopyPastePolicy, overrides: ReviewOverrides, showNewItems: Bool, now: Double,
-        dates: ReviewDateText = .shared
+        dates: ReviewDateText = .shared, action: CopyLikeAction = .paste
     ) -> [ReviewRow] {
         var rows: [ReviewRow] = []
         let mixed = report.isMixed
+        let words = RowWords(
+            report: report, policy: policy, overrides: overrides, action: action, now: now, dates: dates)
         // What is inside a picked item goes as it does.
         func visit(_ nodes: [ReviewNode], _ depth: Int, _ basePath: String, _ inherited: ReviewMode) {
             for node in nodes {
@@ -382,7 +376,7 @@ public enum CopyPasteReview {
                         conflictClass: $0, policy: policy, override: overrides[node.id], dates: modifiedDates(node),
                         isPackage: isPackageConflict(node))
                 }
-                var row = row(node, depth, choice, mode, base, now, dates, leftByReplaceOlder: leftByReplaceOlder)
+                var row = words.row(node, depth, choice, mode, base, leftByReplaceOlder: leftByReplaceOlder)
                 if mixed { row.mode = mode }
                 rows.append(row)
                 if choice == .merge { visit(node.children, depth + 1, base, mode) }
@@ -414,230 +408,6 @@ public enum CopyPasteReview {
         }
         visit(report.nodes)
         return summary
-    }
-
-    /// What the start button will do, as a sentence: "3 items will be added, 1 skipped"; a move
-    /// says "moved" for what it adds.
-    public static func formatSummary(_ summary: ReviewSummary, verb: String = "Paste") -> String {
-        var parts: [(count: Int, done: String, noun: String?)] = []
-        if summary.added > 0 { parts.append((summary.added, verb == "Move" ? "moved" : "added", nil)) }
-        if summary.keptBoth > 0 {
-            parts.append((summary.keptBoth, summary.keptBoth == 1 ? "kept as a copy" : "kept as copies", nil))
-        }
-        if summary.merged > 0 { parts.append((summary.merged, "merged", "folder")) }
-        if summary.replaced > 0 { parts.append((summary.replaced, "replaced", nil)) }
-        if summary.skipped > 0 { parts.append((summary.skipped, "skipped", nil)) }
-        guard let first = parts.first else { return "" }
-        let lead = "\(ReviewCount.pluralize(first.count, first.noun ?? "item")) will be \(first.done)"
-        let rest = parts.dropFirst().map { part in
-            part.noun.map { "\(ReviewCount.pluralize(part.count, $0)) \(part.done)" }
-                ?? "\(ReviewCount.format(part.count)) \(part.done)"
-        }
-        return ([lead] + rest).joined(separator: ", ")
-    }
-
-    // MARK: Rows
-
-    private static func row(
-        _ node: ReviewNode, _ depth: Int, _ choice: CopyPasteChoice?, _ mode: ReviewMode, _ basePath: String,
-        _ now: Double, _ dates: ReviewDateText, leftByReplaceOlder: ReplaceOlderSkip? = nil
-    ) -> ReviewRow {
-        let detail =
-            switch leftByReplaceOlder {
-            case .notNewer: (text: describeNotNewer(node, mode, now, dates), tone: ReviewTone.muted)
-            case .packageNotCompared: (text: describePackageNotCompared(node, mode), tone: ReviewTone.muted)
-            // A clash of kinds reads as any item left: there are no dates to set beside each other.
-            case .differentKind, nil: describeRow(node, choice, mode, now, dates)
-            }
-        let relativePath: String
-        if !basePath.isEmpty, JSString.hasPrefix(node.sourcePath, basePath + "/") {
-            relativePath = JSString.string(Array(node.sourcePath.utf16).dropFirst(basePath.utf16.count + 1))
-        } else if basePath == "/", JSString.hasPrefix(node.sourcePath, "/") {
-            relativePath = JSString.string(Array(node.sourcePath.utf16).dropFirst())
-        } else {
-            relativePath = leafName(node.sourcePath)
-        }
-        return ReviewRow(
-            id: node.id, node: node, depth: depth, kind: node.sourceKind == .directory ? .folder : .file,
-            name: leafName(node.sourcePath), relativePath: relativePath, choice: choice,
-            choices: node.conflictClass == nil ? [] : choices(for: node),
-            keepBothName: choice == .keepBoth ? node.keepBothDestinationPath.map(leafName) : nil,
-            detail: detail.text, tone: detail.tone, replaceBlockedReason: node.replaceBlockedReason)
-    }
-
-    private static func describeRow(
-        _ node: ReviewNode, _ choice: CopyPasteChoice?, _ mode: ReviewMode, _ now: Double, _ dates: ReviewDateText
-    ) -> (text: String, tone: ReviewTone) {
-        let described = describeChoice(node, choice, mode, now, dates)
-        // Say why Replace isn't offered here, not only inside the disabled menu item.
-        if choice != nil, let reason = node.replaceBlockedReason {
-            return ("\(described.text) \u{B7} Can\u{2019}t replace: \(reason)", described.tone)
-        }
-        return described
-    }
-
-    private static func describeChoice(
-        _ node: ReviewNode, _ choice: CopyPasteChoice?, _ mode: ReviewMode, _ now: Double, _ dates: ReviewDateText
-    ) -> (text: String, tone: ReviewTone) {
-        let isFolder = node.sourceKind == .directory
-        guard let choice else {
-            // A folder renamed whole wasn't read inside: what it holds isn't known.
-            let text =
-                node.renameOnly
-                ? "New folder"
-                : isFolder
-                    ? "New folder \u{B7} \(ReviewCount.pluralize(node.totalNodeCount - 1, "item"))"
-                    : "New \u{B7} \(sizeAndDate(node.sourceFingerprint, now, dates))"
-            return (text, .normal)
-        }
-        switch choice {
-        case .skip:
-            let text =
-                mode == .cut ? "Stays in \u{201C}\(leafName(dirname(node.sourcePath)))\u{201D}" : "Left as is"
-            return (text, .muted)
-        case .overwrite:
-            return (describeReplacement(node, now, dates), .danger)
-        case .merge:
-            let conflictsInside = max(0, node.conflictNodeCount - 1)
-            let addedInside = max(0, node.totalNodeCount - node.conflictNodeCount)
-            var parts = ["Folder"]
-            if conflictsInside > 0 { parts.append("\(ReviewCount.pluralize(conflictsInside, "conflict")) inside") }
-            if addedInside > 0 { parts.append("\(ReviewCount.pluralize(addedInside, "item")) added") }
-            if let kept = describeKeptDestinationOnly(node) { parts.append(kept) }
-            return (parts.joined(separator: " \u{B7} "), .normal)
-        case .keepBoth:
-            if node.conflictClass == .typeMismatch { return (describeMismatch(node), .normal) }
-            if isPackageConflict(node) {
-                return ("The existing \u{201C}\(leafName(node.destinationPath))\u{201D} stays", .normal)
-            }
-            if isFolder {
-                let items = ReviewCount.pluralize(node.totalNodeCount - 1, "item")
-                return ("Folder \u{B7} \(items) \u{B7} the existing folder stays", .normal)
-            }
-            return (compareFiles(node, now, dates), .normal)
-        }
-    }
-
-    /// A file Replace Older leaves alone: "Not newer · the existing one is from Today, 9:12".
-    private static func describeNotNewer(_ node: ReviewNode, _ mode: ReviewMode, _ now: Double, _ dates: ReviewDateText)
-        -> String
-    {
-        let existing = node.destinationFingerprint.mtimeMs.map {
-            " \u{B7} the existing one is from \(dates.format($0, now: now))"
-        }
-        return "Not newer\(existing ?? "")\(staysWhenMoved(node, mode))"
-    }
-
-    /// A package Replace Older leaves alone, whatever its date: the date is the outer folder's, which says nothing
-    /// of what changed deeper inside, so the row doesn't call it newer or not.
-    private static func describePackageNotCompared(_ node: ReviewNode, _ mode: ReviewMode) -> String {
-        "Package \u{B7} not compared\(staysWhenMoved(node, mode))"
-    }
-
-    /// " · stays in “Folder”" for a move, whose item left alone stays where it was.
-    private static func staysWhenMoved(_ node: ReviewNode, _ mode: ReviewMode) -> String {
-        mode == .cut ? " \u{B7} stays in \u{201C}\(leafName(dirname(node.sourcePath)))\u{201D}" : ""
-    }
-
-    /// Two packages (apps, Keynote documents) clash like two files: one replaces the other or both are kept.
-    private static func isPackageConflict(_ node: ReviewNode) -> Bool {
-        node.sourceKind == .directory && node.conflictClass == .fileConflict
-    }
-
-    /// A package clashes with one already there, among these items or in the folders they would merge into.
-    private static func hasPackageConflict(_ nodes: [ReviewNode]) -> Bool {
-        nodes.contains { isPackageConflict($0) || hasPackageConflict($0.children) }
-    }
-
-    private static func describeReplacement(_ node: ReviewNode, _ now: Double, _ dates: ReviewDateText) -> String {
-        if isPackageConflict(node) {
-            let date = node.destinationFingerprint.mtimeMs.map { " from \(dates.format($0, now: now))" } ?? ""
-            return "Replaces the existing \u{201C}\(leafName(node.destinationPath))\u{201D}\(date)"
-        }
-        if node.destinationKind == .directory {
-            if let lost = describeDeletedDestinationOnly(node) { return lost }
-            if node.destinationOnly == nil {
-                return
-                    "Replaces the existing folder \u{201C}\(leafName(node.destinationPath))\u{201D} and everything in it"
-            }
-            return node.sourceKind == .directory
-                ? "Replaces the existing folder. Everything in it is also in yours"
-                : "Replaces the existing empty folder \u{201C}\(leafName(node.destinationPath))\u{201D}"
-        }
-        let existing = node.destinationFingerprint
-        let size = existing.size.map { " \(SizeText.size($0))" } ?? ""
-        let date = existing.mtimeMs.map { " from \(dates.format($0, now: now))" } ?? ""
-        let kind = node.destinationKind == .symlink ? "symbolic link" : "file"
-        return "Replaces the existing\(size) \(kind)\(date)"
-    }
-
-    /// Merging keeps what is only in the existing folder: "keeps “d.jpg” and 2 more".
-    private static func describeKeptDestinationOnly(_ node: ReviewNode) -> String? {
-        guard let only = node.destinationOnly, only.count != 0 else { return nil }
-        guard let first = only.samplePaths.first else {
-            return "keeps \(ReviewCount.pluralize(only.count, "item")) already there"
-        }
-        let others = only.count - 1
-        return others > 0
-            ? "keeps \u{201C}\(first)\u{201D} and \(ReviewCount.format(others)) more" : "keeps \u{201C}\(first)\u{201D}"
-    }
-
-    /// Replacing puts what is only in the existing folder in the Trash with it, and says so.
-    private static func describeDeletedDestinationOnly(_ node: ReviewNode) -> String? {
-        guard let only = node.destinationOnly, only.count != 0 else { return nil }
-        let verb = only.count == 1 ? "exists" : "exist"
-        guard let first = only.samplePaths.first else {
-            return
-                "Moves \(ReviewCount.pluralize(only.count, "item")) that only \(verb) in the existing folder to the Trash"
-        }
-        let others = only.count - 1
-        let items =
-            others > 0 ? "\u{201C}\(first)\u{201D} and \(ReviewCount.format(others)) more" : "\u{201C}\(first)\u{201D}"
-        return "Moves \(items), which only \(verb) in the existing folder, to the Trash"
-    }
-
-    private static func describeMismatch(_ node: ReviewNode) -> String {
-        let yours =
-            node.sourceKind == .directory ? "a folder" : node.sourceKind == .symlink ? "a symbolic link" : "a file"
-        let name = leafName(node.destinationPath)
-        if node.destinationKind == .directory {
-            let contents = node.destinationTotalNodeCount.map { " with \(ReviewCount.pluralize($0, "item"))" } ?? ""
-            return "Yours is \(yours) \u{B7} the existing \u{201C}\(name)\u{201D} is a folder\(contents)"
-        }
-        let existing = node.destinationKind == .symlink ? "a symbolic link" : "a file"
-        return "Yours is \(yours) \u{B7} the existing \u{201C}\(name)\u{201D} is \(existing)"
-    }
-
-    /// Differences of up to a second are the same moment for people (and file systems).
-    private static let sameTimeTolerance = 1000.0
-
-    private static func compareFiles(_ node: ReviewNode, _ now: Double, _ dates: ReviewDateText) -> String {
-        let yours = node.sourceFingerprint
-        let existing = node.destinationFingerprint
-        var qualities: [String] = []
-        if let mine = yours.mtimeMs, let theirs = existing.mtimeMs {
-            let delta = mine - theirs
-            if delta > sameTimeTolerance {
-                qualities.append("newer")
-            } else if delta < -sameTimeTolerance {
-                qualities.append("older")
-            }
-        }
-        if let mine = yours.size, let theirs = existing.size, mine != theirs {
-            qualities.append(mine > theirs ? "larger" : "smaller")
-        }
-        if qualities.isEmpty { return "Same size and date \u{B7} \(sizeAndDate(yours, now, dates))" }
-        return
-            "Yours is \(qualities.joined(separator: " and ")) \u{B7} \(sizeAndDate(yours, now, dates)) vs \(sizeAndDate(existing, now, dates))"
-    }
-
-    private static func sizeAndDate(_ fingerprint: ReviewFingerprint, _ now: Double, _ dates: ReviewDateText)
-        -> String
-    {
-        var parts: [String] = []
-        if let size = fingerprint.size { parts.append(SizeText.size(size)) }
-        if let mtime = fingerprint.mtimeMs { parts.append(dates.format(mtime, now: now)) }
-        return parts.joined(separator: ", ")
     }
 
     // MARK: Paths

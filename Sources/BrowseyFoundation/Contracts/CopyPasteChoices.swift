@@ -27,11 +27,11 @@ public struct CopyPastePolicy: Codable, Equatable, Sendable {
     public var file: CopyPasteChoice
     public var directory: CopyPasteChoice
     public var mismatch: CopyPasteChoice
-    /// Set for Replace Older: the files' Replace takes only a file newer than the one there, by more than this many
+    /// Set for Replace if Newer: the files' Replace takes only a file newer than the one there, by more than this many
     /// milliseconds (`CopyPasteChoices.newerToleranceMs`, how far the disks blur a date); the others are skipped. It
     /// doesn't touch a choice made for one item.
     public var replaceOlderToleranceMs: Double?
-    /// Set for Add Missing, and nil for any other answer: the result says Add Missing left what it left, where the
+    /// Set for Add New Only, and nil for any other answer: the result says Add New Only left what it left, where the
     /// same choices made another way (Retry's, which merges folders and skips files too) are a Skip.
     public var addMissing: Bool?
 
@@ -47,7 +47,7 @@ public struct CopyPastePolicy: Codable, Equatable, Sendable {
     }
 }
 
-/// Why Replace Older leaves an item that has no choice of its own.
+/// Why Replace if Newer leaves an item that has no choice of its own.
 public enum ReplaceOlderSkip: Equatable, Sendable {
     /// A file no newer than the one there.
     case notNewer
@@ -55,13 +55,13 @@ public enum ReplaceOlderSkip: Equatable, Sendable {
     /// something deeper inside changes (a virtual machine's disk, a photo library's database), so the dates say
     /// neither that it is newer nor that it isn't.
     case packageNotCompared
-    /// A clash of kinds: a file where a folder of that name is, a package where a plain file is. Replace Older
-    /// replaces a file with a newer file, and neither of these is that, so it is left; the result says Replace Older
+    /// A clash of kinds: a file where a folder of that name is, a package where a plain file is. Replace if Newer
+    /// replaces a file with a newer file, and neither of these is that, so it is left; the result says Replace if Newer
     /// left it, as the person never chose Skip.
     case differentKind
 }
 
-/// The modification dates of the item pasted and of the one there, which Replace Older compares.
+/// The modification dates of the item pasted and of the one there, which Replace if Newer compares.
 public struct ModifiedDates: Equatable, Sendable {
     public var sourceMs: Double?
     public var destinationMs: Double?
@@ -90,7 +90,7 @@ public enum CopyPasteChoices {
     /// safe choice instead, Merge for a folder and Keep Both otherwise. The review sheet and the paste
     /// both decide here, so the sheet says what the paste will do.
     ///
-    /// With Replace Older (`policy.replaceOlderToleranceMs`), a file without a choice of its own is replaced only when
+    /// With Replace if Newer (`policy.replaceOlderToleranceMs`), a file without a choice of its own is replaced only when
     /// it is newer than the one there (`dates`), and skipped otherwise; a package that clashes like a file
     /// (`isPackage`) is skipped whatever its dates, and a clash of kinds is skipped as that answer's choice for one
     /// says (`replaceOlderSkip` says which).
@@ -115,7 +115,7 @@ public enum CopyPasteChoices {
         return choice
     }
 
-    /// Why `choiceForConflict` skips the item on Replace Older's account; nil when it doesn't, or the item has a
+    /// Why `choiceForConflict` skips the item on Replace if Newer's account; nil when it doesn't, or the item has a
     /// choice of its own.
     public static func replaceOlderSkip(
         conflictClass: ConflictClass, policy: CopyPastePolicy, override: CopyPasteChoice?, dates: ModifiedDates?,
@@ -130,8 +130,8 @@ public enum CopyPasteChoices {
         }
     }
 
-    /// Add Missing leaves the item: a file, or a clash of kinds, already there, with no choice of its own. The person
-    /// chose Add Missing and not Skip, and the result says so.
+    /// Add New Only leaves the item: a file, or a clash of kinds, already there, with no choice of its own. The person
+    /// chose Add New Only and not Skip, and the result says so.
     public static func addMissingLeaves(
         conflictClass: ConflictClass, policy: CopyPastePolicy, override: CopyPasteChoice?
     ) -> Bool {
@@ -144,12 +144,12 @@ public enum CopyPasteChoices {
         }
     }
 
-    /// The answer for all conflicts is Replace Older.
+    /// The answer for all conflicts is Replace if Newer.
     private static func isReplaceOlder(_ policy: CopyPastePolicy) -> Bool {
         policy.file == .overwrite && policy.replaceOlderToleranceMs != nil
     }
 
-    /// Replace Older is chosen for files, and it leaves this one: a package, or a file no newer than the one there.
+    /// Replace if Newer is chosen for files, and it leaves this one: a package, or a file no newer than the one there.
     private static func replaceOlderLeaves(_ policy: CopyPastePolicy, _ dates: ModifiedDates?, isPackage: Bool)
         -> ReplaceOlderSkip?
     {
@@ -160,7 +160,7 @@ public enum CopyPasteChoices {
 
     /// How far apart, in milliseconds, two modification dates of one file can be once copied between disks of
     /// these file systems (`statfs`'s names): the coarsest of them. Nil when any of them keeps dates that can't be
-    /// compared, and Replace Older isn't offered:
+    /// compared, and Replace if Newer isn't offered:
     /// - APFS keeps nanoseconds, compared here in milliseconds; HFS+ whole seconds; exFAT 10 ms, with the time zone.
     /// - SMB shares keep what the server's disk keeps; 2 seconds covers the coarsest of those.
     /// - FAT keeps local time with no time zone, so a daylight-saving change or a trip moves every date by an hour,

@@ -435,7 +435,8 @@ struct UndoRecordingCoordinatorTests {
             return false
         }
         #expect(finished.map(\.log) == [.notUndoable(reason: .noTrash)])
-        #expect(asked.paths == ["/Volumes/Share"])
+        // The review asks first, of the folder pasted into, for what its sheet says of Replace; then the paste's log.
+        #expect(asked.paths == ["/Volumes/Share", "/Volumes/Share"])
     }
 
     @Test func asksWhetherADiskHasATrashOncePerFolderTheCopiesAreIn() async throws {
@@ -453,7 +454,8 @@ struct UndoRecordingCoordinatorTests {
             return true
         }
         #expect(finished.map(\.log) == [log])
-        #expect(asked.paths == ["/Volumes/Share", "/Volumes/Other"])
+        // The review's question of the folder pasted into, then one for each folder the copies are in.
+        #expect(asked.paths == ["/Volumes/Share", "/Volumes/Share", "/Volumes/Other"])
     }
 
     // The copies put into a folder merged into another count too.
@@ -469,7 +471,7 @@ struct UndoRecordingCoordinatorTests {
             return false
         }
         #expect(finished.map(\.log) == [.notUndoable(reason: .noTrash)])
-        #expect(asked.paths == ["/Volumes/Share/F"])
+        #expect(asked.paths == ["/Volumes/Share", "/Volumes/Share/F"])
     }
 
     @Test func passesOnAPasteThatCantBeUndone() async throws {
@@ -483,7 +485,7 @@ struct UndoRecordingCoordinatorTests {
     }
 
     @Test func leavesTheHistoryAsItWasAfterAPasteThatChangedNothing() async throws {
-        // Add Missing where every item is there already: nothing is written, so what came before can still be undone.
+        // Add New Only where every item is there already: nothing is written, so what came before can still be undone.
         try await withUndoFolder { root, trashDir in
             try UndoDisk.write("\(root)/a.txt", "a")
             try UndoDisk.mkdir("\(root)/src/Folder")

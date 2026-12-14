@@ -459,12 +459,12 @@ extension HelpContent {
                         HelpRow(
                             label: "Each item or all",
                             description:
-                                "For each item already there, choose Skip, Keep Both or Replace, or Merge for a folder. To answer for all of them at once, choose Skip, Keep All, Replace or Add Missing."
+                                "For each item already there, choose Skip, Keep Both or Replace, or Merge for a folder. To answer for all of them at once, choose Skip, Add New Only, Keep Both or Replace All. Each row shows the size and date of both items."
                         ),
                         HelpRow(
-                            label: "Replace Older",
+                            label: "Replace if Newer",
                             description:
-                                "Merges folders and replaces only the files that are newer, to bring a copy up to date. Not offered on FAT disks such as most USB sticks."
+                                "Merges folders, and replaces a file only if yours is newer, to bring a copy up to date. Not offered on FAT disks such as most USB sticks."
                         ),
                         HelpRow(label: "Nothing is lost", description: "Replaced items go to the Trash."),
                     ]

@@ -39,7 +39,10 @@ struct RuntimeConflictTextTests {
         #expect(move.title == "\u{201C}report.txt\u{201D} appeared in \u{201C}Folder\u{201D} during the move")
         #expect(move.stopLabel == "Stop Moving")
         #expect(move.checkboxLabel == "Do the same for similar changes during the move")
-        #expect(move.cards.map(\.label) == ["In \u{201C}Folder\u{201D} now", "Being moved"])
+        #expect(move.cards.map(\.label) == ["Moving", "In \u{201C}Folder\u{201D} now"])
+        // A Cut and Paste moves, and says so.
+        #expect(CopyLikeVerb(.paste, moving: true) == .move)
+        #expect(CopyLikeVerb(.paste) == .paste)
     }
 
     // The safe answer is the default: Merge for a folder, Keep Both for a file, Skip for an item gone or a delete
@@ -60,7 +63,7 @@ struct RuntimeConflictTextTests {
         let deleted = text(.destinationDeleted, destination: Self.gone)
         #expect(deleted.primary.title == "Paste Anyway" && !deleted.primary.destructive)
         #expect(deleted.secondary.map(\.title) == ["Skip"])
-        #expect(deleted.cards.first?.facts == "Not there anymore")
+        #expect(deleted.cards.last?.facts == "Not there anymore")
 
         let sourceGone = text(.sourceDeleted)
         #expect(sourceGone.primary.title == "Skip" && sourceGone.secondary.isEmpty)

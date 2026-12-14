@@ -141,13 +141,17 @@ public struct WriteOperationEvent: Equatable, Sendable {
     /// A paste that has copied all it will and is still running: it writes a move's copies out to their disk and
     /// removes the originals (`CopyPasteProgressEvent.finishing`).
     public var finishing: Bool
+    /// A paste's mode: a Cut and Paste moves (`.cut`); a paste of both is `.copy`. Nil for other operations.
+    public var mode: CopyPasteMode?
 
     public init(
         operationId: String, action: WriteOperationAction, status: WriteOperationStatus, completedItemCount: Int = 0,
         totalItemCount: Int = 0, completedByteCount: Int64 = 0, totalBytes: Int64? = nil,
         currentSourcePath: String? = nil, currentDestinationPath: String? = nil,
-        runtimeConflict: CopyPasteRuntimeConflict? = nil, result: WriteOperationResult? = nil, finishing: Bool = false
+        runtimeConflict: CopyPasteRuntimeConflict? = nil, result: WriteOperationResult? = nil, finishing: Bool = false,
+        mode: CopyPasteMode? = nil
     ) {
+        self.mode = mode
         self.finishing = finishing
         self.operationId = operationId
         self.action = action
@@ -176,7 +180,7 @@ public struct WriteOperationEvent: Equatable, Sendable {
             completedItemCount: event.completedItemCount, totalItemCount: event.totalItemCount,
             completedByteCount: event.completedByteCount, totalBytes: event.totalBytes,
             currentSourcePath: event.currentSourcePath, currentDestinationPath: event.currentDestinationPath,
-            runtimeConflict: event.runtimeConflict, result: result, finishing: event.finishing)
+            runtimeConflict: event.runtimeConflict, result: result, finishing: event.finishing, mode: event.mode)
     }
 
     /// `forOtherWindows`: all of it but the result's items those windows don't need.

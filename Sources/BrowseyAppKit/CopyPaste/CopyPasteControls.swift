@@ -226,8 +226,15 @@ final class ReviewChoicePopUp: NSPopUpButton, ThemeApplying {
     override var acceptsFirstResponder: Bool { isEnabled }
     override var canBecomeKeyView: Bool { acceptsFirstResponder }
 
+    /// The widths measured, by the items' titles: every row with the same choices has the same width, and the system's
+    /// measure goes through a layout of its own that took most of the time "Show all" held the main thread.
+    private static var widths: [String: CGFloat] = [:]
+    private var titlesKey = ""
+
     /// Sets the items, and the one chosen.
     func set(_ choices: [CopyPasteChoice], selected: CopyPasteChoice, blockedReason: String?, label: String) {
+        titlesKey = choices.map { ReviewSheetText.choiceTitle($0, blockedReason: blockedReason) }
+            .joined(separator: "\u{1F}")
         removeAllItems()
         for choice in choices {
             let item = NSMenuItem(
@@ -248,7 +255,10 @@ final class ReviewChoicePopUp: NSPopUpButton, ThemeApplying {
 
     /// As wide as the system makes it for its longest item, at least 112 (as a `select` is).
     var preferredWidth: CGFloat {
-        max(CGFloat(CopyPasteSheetLayout.choiceMinWidth), ceil(cell?.cellSize.width ?? 0))
+        if let known = Self.widths[titlesKey] { return known }
+        let width = max(CGFloat(CopyPasteSheetLayout.choiceMinWidth), ceil(cell?.cellSize.width ?? 0))
+        Self.widths[titlesKey] = width
+        return width
     }
 
     func applyTheme(_ theme: Theme) {

@@ -199,7 +199,8 @@ final class RuntimeConflictAlertController {
     private func present(_ conflict: CopyPasteRuntimeConflict, event: WriteOperationEvent, in tab: MainWindowController)
     {
         guard let window = tab.window, window.contentView != nil else { return }
-        let text = RuntimeConflictText(RuntimeConflictInput(conflict), verb: CopyLikeVerb(event.action), now: now())
+        let text = RuntimeConflictText(
+            RuntimeConflictInput(conflict), verb: CopyLikeVerb(event.action, moving: event.mode == .cut), now: now())
         let accessory = RuntimeConflictAccessory(text: text)
         let conflictId = conflict.conflictId
         answered = false

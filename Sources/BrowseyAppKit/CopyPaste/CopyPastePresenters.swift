@@ -95,7 +95,8 @@ final class CopyPasteReviewPresenter: PasteReviewPresenting {
     }
 
     /// One item that already exists, asked as Finder does: Cancel aside, Replace (red; not where it can't be done),
-    /// Keep Both as the default. Return is Keep Both, Escape is Cancel.
+    /// Keep Both as the default. Return is Keep Both, Escape is Cancel. Wide, as the alert during a paste is: it says
+    /// what both items are, which wraps line after line at the compact width.
     private func presentAlert(
         _ node: ReviewNode, model: ReviewSheetModel, on tab: MainWindowController, in window: NSWindow,
         start: @escaping (CopyPastePolicy, [CopyPasteNodeOverride]) async -> Bool,
@@ -130,8 +131,11 @@ final class CopyPasteReviewPresenter: PasteReviewPresenting {
         }
         buttons.append(AlertButton(title: CopyPasteReview.label(.keepBoth), variant: .default) { choose(.keepBoth) })
         let content = AlertContent(
-            title: model.text.title, message: ReviewSheetText.singleConflictMessage(node), buttons: buttons,
-            stacked: false, aside: AlertButton(title: "Cancel") { close() }, onEscape: { close() },
+            title: model.text.title,
+            message: ReviewSheetText.singleConflictMessage(
+                node, report: model.review, action: model.action, now: model.now),
+            buttons: buttons,
+            stacked: false, wide: true, aside: AlertButton(title: "Cancel") { close() }, onEscape: { close() },
             onReturn: { choose(.keepBoth) })
         let shown = InWindowAlerts.present(content, in: window)
         CopyPasteDialogs.track(shown, on: tab)

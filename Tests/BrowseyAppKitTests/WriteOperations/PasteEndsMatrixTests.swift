@@ -207,6 +207,8 @@ private func report(
         }
         var reviewed = report()
         reviewed.analysisId = "analysis-1"
+        // The review adds whether the folder pasted into has a Trash, for what its sheet says of Replace.
+        reviewed.destinationHasTrash = true
         #expect(fixture.service.pastedFrom == [reviewed])
     }
 

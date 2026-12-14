@@ -7,12 +7,13 @@ public enum CopyLikeVerb: String, Equatable, Sendable {
     case move = "Move"
     case duplicate = "Duplicate"
 
-    public init(_ action: WriteOperationAction) {
+    /// `moving`: a paste of what was cut, which moves its items, says so.
+    public init(_ action: WriteOperationAction, moving: Bool = false) {
         switch action {
         case .moveTo: self = .move
         case .copyTo: self = .copy
         case .duplicate: self = .duplicate
-        default: self = .paste
+        default: self = moving ? .move : .paste
         }
     }
 
@@ -36,15 +37,8 @@ public enum CopyLikeVerb: String, Equatable, Sendable {
         }
     }
 
-    /// What the card of the item on its way is called.
-    public var being: String {
-        switch self {
-        case .paste: "Being pasted"
-        case .copy: "Being copied"
-        case .move: "Being moved"
-        case .duplicate: "Being duplicated"
-        }
-    }
+    /// What the card of the item on its way is called, as the review's lines call it.
+    public var being: String { ReviewVerb.ing(rawValue) }
 }
 
 /// The question an operation paused on (`runtimeConflict`), as its alert reads it.
@@ -94,7 +88,7 @@ public struct RuntimeConflictText: Equatable, Sendable {
     /// "Stop Pasting".
     public var stopLabel: String
     public var checkboxLabel: String
-    /// "In “folder” now", then "Being pasted".
+    /// "Pasting", then "In “folder” now", in the review's order.
     public var cards: [RuntimeConflictCard]
 
     public init(_ conflict: RuntimeConflictInput, verb: CopyLikeVerb, now: Double, dates: ReviewDateText = .shared) {
@@ -133,13 +127,15 @@ public struct RuntimeConflictText: Equatable, Sendable {
             trashUnavailable
             ? "Do the same for other items that can\u{2019}t be moved to the Trash during \(verb.noun)"
             : "Do the same for similar changes during \(verb.noun)"
+        // Two packages clash as two files do; the cards call them packages, as the review does.
+        let packages = conflict.conflictClass == .fileConflict
         cards = [
             RuntimeConflictCard(
-                label: "In \u{201C}\(folder)\u{201D} now", name: name,
-                facts: Self.facts(conflict.currentDestinationFingerprint, now: now, dates: dates)),
-            RuntimeConflictCard(
                 label: verb.being, name: CopyPasteReview.leafName(conflict.sourcePath),
-                facts: Self.facts(conflict.currentSourceFingerprint, now: now, dates: dates)),
+                facts: Self.facts(conflict.currentSourceFingerprint, package: packages, now: now, dates: dates)),
+            RuntimeConflictCard(
+                label: "In \u{201C}\(folder)\u{201D} now", name: name,
+                facts: Self.facts(conflict.currentDestinationFingerprint, package: packages, now: now, dates: dates)),
         ]
     }
 
@@ -184,12 +180,16 @@ public struct RuntimeConflictText: Equatable, Sendable {
         }
     }
 
-    /// The card's facts: "Folder" or the size, and the date; "Not there anymore".
-    private static func facts(_ fingerprint: ReviewFingerprint, now: Double, dates: ReviewDateText) -> String {
+    /// The card's facts: "Folder", "Package", "Symbolic link" or the size, and the date; "Not there anymore".
+    private static func facts(_ fingerprint: ReviewFingerprint, package: Bool, now: Double, dates: ReviewDateText)
+        -> String
+    {
         guard fingerprint.exists else { return "Not there anymore" }
         var parts: [String] = []
         if fingerprint.kind == .directory {
-            parts.append("Folder")
+            parts.append(package ? "Package" : "Folder")
+        } else if fingerprint.kind == .symlink {
+            parts.append("Symbolic link")
         } else if let size = fingerprint.size {
             parts.append(SizeText.size(size))
         }

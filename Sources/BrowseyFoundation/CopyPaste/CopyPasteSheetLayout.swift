@@ -3,9 +3,11 @@ import Foundation
 /// The metrics the review sheet, the result sheet and the runtime conflict alert's cards are drawn with. Type sizes,
 /// radii and control heights come from the design tokens; what is here is each part's own number.
 public enum CopyPasteSheetLayout {
-    /// The sheet is 680 wide, or the window's width less 48 if that is less.
+    /// The result sheet is 680 wide, or the window's width less 48 if that is less.
     public static let width = 680.0
     public static let viewportInset = 48.0
+    /// The review sheet follows the window: its width less 48, up to 900.
+    public static let reviewMaxWidth = 900.0
     /// Below the sheet's top, it stops 24 from the window's bottom.
     public static let bottomInset = 24.0
 
@@ -73,6 +75,20 @@ public enum CopyPasteSheetLayout {
     public static let sectionTitleBottom = 4.0
     /// A row of the result: 6 above and below.
     public static let resultRowVertical = 6.0
+
+    /// A review row's two cards ("Pasting", "Already there"): 8 apart, 8 inside at the sides and 5 above and below;
+    /// side by side while each is at least 205 wide (its label and two tags, "Already there newer larger"), else one
+    /// above the other. Their tags: 16 tall, 5 inside, 4 apart.
+    public static let factCardGap = 8.0
+    public static let factCardPaddingX = 8.0
+    public static let factCardPaddingY = 5.0
+    public static let factCardMinWidth = 205.0
+    public static let tagHeight = 16.0
+    public static let tagPaddingX = 5.0
+    public static let tagGap = 4.0
+    /// The outcome line's symbol: 14 square, 5 before the words.
+    public static let outcomeSymbolSize = 14.0
+    public static let outcomeSymbolGap = 5.0
 
     /// The conflict alert's cards: two columns 12 apart; each card 12 inside, its lines 4 apart, a 1 pt light border.
     public static let cardGap = 12.0

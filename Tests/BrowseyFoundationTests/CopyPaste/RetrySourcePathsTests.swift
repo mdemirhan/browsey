@@ -17,9 +17,9 @@ import Testing
         #expect(CopyPasteResultText.retrySourcePaths(items) == ["/src/photos", "/src/c.txt", "/src/d.txt"])
     }
 
-    // What the result's Skipped section says of each kind of skip: Replace Older's three and Add Missing's, beside
+    // What the result's Skipped section says of each kind of skip: Replace if Newer's three and Add New Only's, beside
     // the person's own.
-    // A clash of kinds Replace Older left says so, and not that the person chose Skip.
+    // A clash of kinds Replace if Newer left says so, and not that the person chose Skip.
     @Test func saysWhyEachSkippedItemWasLeft() {
         let items = [
             ResultItem(sourcePath: "/src/a.txt", destinationPath: "/dest/a.txt", status: .completed),
@@ -38,18 +38,18 @@ import Testing
                 sourcePath: "/src/d.txt", destinationPath: "/dest/d.txt", status: .skipped, skippedAfterChange: true),
         ]
         let text = CopyPasteResultText(action: .paste, targetPath: "/dest", error: nil, items: items, canRetry: true)
-        #expect(text.message == "6 items were skipped.")
-        #expect(text.sections.map(\.label) == ["Skipped"])
+        #expect(text.message == "6 items were left out.")
+        #expect(text.sections.map(\.label) == ["Left out"])
         #expect(
             text.sections.first?.rows.map(\.path) == ["b.txt", "Work.sparsebundle", "Notes", "c.txt", "e.txt", "d.txt"])
         #expect(
             text.sections.first?.rows.map(\.detail) == [
-                "Left out: the one there is as new or newer (Replace Older)",
-                "Left out: the one there is a package, which isn\u{2019}t compared (Replace Older)",
-                "Left out: the one there is a different kind of item (Replace Older)",
-                "Already existed \u{B7} you chose Skip",
-                "Left out: an item of that name is there (Add Missing)",
-                "Skipped after it changed during the paste",
+                "Left out: the one there is as new or newer (Replace if Newer)",
+                "Left out: the one there is a package, which isn\u{2019}t compared (Replace if Newer)",
+                "Left out: the one there is a different kind of item (Replace if Newer)",
+                "Left out: an item of that name is there (Skip)",
+                "Left out: an item of that name is there (Add New Only)",
+                "Left out after it changed during the paste",
             ])
         #expect(text.retryLabel == nil)
     }
