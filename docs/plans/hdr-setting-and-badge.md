@@ -103,6 +103,21 @@ with the HEIC shown (it stays), then a step away and back (standard range, "HDR 
 | 5 | Zooming in on the photo kept on screen after the setting changes makes it again the new way. | Real. | Left, as Neon recommended: the owner's "ok to keep the photo being displayed as is" allows it, and guarding it would key the cache by HDR. Written in behavior/views.md. |
 | — | `main.badge == .embedded` must keep working; ProRAW read from the raw make; an iPhone DNG from another app counts as ProRAW (as the viewer already treats it). | Read. | The HDR part is a type of its own beside `PictureBadge`, which is unchanged; the Info row reads the TIFF make. The iPhone DNG case is older than the change and left. |
 
+### The code, by Gemini's Neon (gemini-4-neon-high), read only
+
+No blockers.
+
+| # | Finding | Checked in the code | Done | Real? |
+|---|---|---|---|---|
+| 1 | On a display without HDR, turning the setting off changed the badge to "HDR · Off" with a tooltip that wasn't true, and an HDR picture moved to such a display lost the display's tooltip: the room folds the setting into the display's HDR, so the badge couldn't tell them apart. | Reproduced in a test that failed. | The badge reads the display's own HDR (`ViewerPictures.displayShowsHDR`): without it, "HDR" with the display's tooltip, whatever the setting. | Real |
+| 2 | A stand-in (a RAW rendered again for a switch, a picture made larger) counted as HDR while HDR was off. | Read. | Covered by 1: a stand-in counts as HDR only while the setting is on. | Real |
+| 3 | The badge wasn't redrawn as the window moved to another display. | Read. | `TextViewerController.screenChanged` redraws the bar. | Real |
+| 4 | The shared check took a list without a gain map as none (a file whose list left it out), and found the picture by its place in the list rather than its index. | Read; no such file to make here. | A list that names no gain map falls back to asking for it; the picture is found by its index, else its place. | Real, rare |
+| 5 | Turning HDR on again let go of every picture kept and dropped work under way, only to make it again the same way. | Reproduced in a test that failed. | Only turning HDR off lets go; turned on, a picture made without HDR is made again with it as it is asked for (`lacksLight`). | Real |
+| — | Turned off while a whole is made for the photo shown (More), the photo shown is made again at once. | Read. | Left: rare timing, and harmless (the setting's new look comes early). | Real, rare |
+| — | The Info panel reads the file's properties twice for a HEIC (about 7 ms more, off the main thread). | Read. | Left: one item at a time, not noticed. | Real, negligible |
+| — | Tests miss some badge cases and the bar's joined text. | Read. | The display-without-HDR case with the setting off is now tested; the joined text was checked by hand. | Partly |
+
 ## Where the work departed from the plan
 
 - The HDR part of the badge is its own type (`PictureHDRBadge`), joined with the RAW's in the bar, rather than a case of `PictureBadge`, which other code compares (`.embedded`).
@@ -111,4 +126,13 @@ with the HEIC shown (it stays), then a step away and back (standard range, "HDR 
 
 ## What was checked
 
-To be filled in as the checks run.
+- The full `scripts/ci.sh` on the branch rebased on `main`: 8,378 tests in passing runs, none failing; the skipped are
+  the release-only suites, as on any run. The new tests: four in `PictureLoaderTests` (HDR off lets go and makes
+  without; off while a picture is made with HDR; the badge as the setting and display change; the badge's words), two in
+  `PictureDetailsTests` (an HDR HEIC and JPEG made with a gain map give the HDR row after Color and the shared check
+  finds them, a plain JPEG neither; an Apple DNG's row says ProRAW, another camera's has none), and the setting's in
+  `SettingsWindowTests`, the preference's in its key, areas, golden and 3.0.0 state tests.
+- The hand check `build/checks/hdr-setting/` (dark theme, in the background, on a copy of the TamBoy folder): the List
+  with the HEIC selected shows "HDR: Gain map" after Color; the Viewer's bar says "HDR"; switched off, the photo shown
+  keeps "HDR"; the JPEG before it has no badge; back on the HEIC, "HDR · Off"; switched on with it shown, it keeps
+  "HDR · Off"; away and back, "HDR"; the light theme reads the same. What HDR looks like can't be seen in a snapshot.

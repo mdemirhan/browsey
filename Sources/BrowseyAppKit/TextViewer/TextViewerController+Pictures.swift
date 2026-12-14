@@ -26,7 +26,13 @@ extension TextViewerController {
         }
         let scale = screen.backingScaleFactor
         let size = CGSize(width: screen.frame.width * scale, height: screen.frame.height * scale)
-        return (size, showsHDR && screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1)
+        return (size, showsHDR && screenShowsHDR(screen))
+    }
+
+    /// Whether `screen` (the main one where it is nil) can show HDR.
+    static func screenShowsHDR(_ screen: NSScreen?) -> Bool {
+        guard let screen = screen ?? NSScreen.main else { return false }
+        return screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1
     }
 
     /// Whether a picture shows now.

@@ -158,6 +158,7 @@ final class ViewerPictures {
         self.loader = loader
         main = PictureSlot(panel: stage.main, loader: loader)
         candidate = PictureSlot(panel: stage.candidate, loader: loader)
+        for slot in [main, candidate] { slot.displayShowsHDR = { [weak self] in self?.displayShowsHDR() ?? false } }
         for slot in [main, candidate] {
             slot.listedSidecars = { [weak self] in self?.listedSidecars($0) }
             slot.onChange = { [weak self] in self?.onChange() }
@@ -218,6 +219,10 @@ final class ViewerPictures {
             candidate.room = room
         }
     }
+
+    /// Whether the viewer's display can show HDR, whatever Show HDR photos in HDR says, for the badge
+    /// (`PictureSlot.hdrBadge`): `room`'s HDR is off while the setting is.
+    var displayShowsHDR: () -> Bool = { false }
 
     // MARK: The picture shown
 
@@ -1503,6 +1508,7 @@ final class ViewerPictures {
         slot.imageView.onChange = { [weak self, weak slot] in self?.zoomChanged(of: slot) }
         keepsZoom(slot)
         // Made for its place, not the screen (the owner, 2026-12-05): twelve cost about one screen's worth.
+        slot.displayShowsHDR = { [weak self] in self?.displayShowsHDR() ?? false }
         slot.room = { [weak self, weak panel] in
             guard let self else { return (CGSize(width: 3840, height: 2160), false) }
             return self.placeRoom(of: panel)

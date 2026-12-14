@@ -263,6 +263,8 @@ final class PictureSlot {
     }
     /// The screen the picture is made for, in pixels, and whether it shows light above white.
     var room: () -> (size: CGSize, hdr: Bool) = { (CGSize(width: 3840, height: 2160), false) }
+    /// Whether its display can show HDR, whatever the setting says (`ViewerPictures.displayShowsHDR`).
+    var displayShowsHDR: () -> Bool = { false }
 
     init(panel: PicturePanel, loader: PictureLoader) {
         self.panel = panel
@@ -910,17 +912,17 @@ final class PictureSlot {
     }
 
     /// What the bar's badge says of the picture's HDR, as it is drawn: nil for a picture without, and for a RAW's
-    /// embedded JPEG, which has none. One drawn meanwhile in standard range while it is made with HDR (its window moved
-    /// onto a display that shows it) is already the HDR it will be; one made with HDR whose gain map brought nothing
-    /// above white is drawn as it was made. On a display that can't show HDR it says so, however it was made.
+    /// embedded JPEG, which has none. On a display that can't show HDR it says so, however it was made and whatever the
+    /// setting. Otherwise: made with HDR, it says so (one whose gain map brought nothing above white too, as made); one
+    /// drawn meanwhile in standard range while it is made with HDR (its window moved onto a display that shows it) is
+    /// already the HDR it will be; one made without, while the setting was off, says Off until another file shows.
     var hdrBadge: PictureHDRBadge? {
         guard let header = versions.header, header.holdsHDR, let drawn else { return nil }
         if header.isRaw, badge?.isRaw != true { return nil }
+        guard displayShowsHDR() else { return .standardDisplay }
         let madeHDR = drawn.isHDR || (drawn.image === versions.rendered?.image && versions.madeHDR)
-        if madeHDR || versions.standsIn { return loader.showsHDR && !room().hdr ? .standardDisplay : .shown }
-        if !loader.showsHDR { return .off }
-        // Made while HDR was off, on a display that shows it: it stays so until another file shows.
-        return room().hdr ? .off : .standardDisplay
+        if madeHDR || (versions.standsIn && loader.showsHDR) { return .shown }
+        return .off
     }
 
     /// The RAW is being rendered, to show in place of its embedded JPEG, or of the picture rendered before the

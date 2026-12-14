@@ -506,13 +506,14 @@ final class PictureLoader {
     }
 
     /// Settings → Previews ▸ Show HDR photos in HDR: off, every picture is made in standard range, whatever its window's
-    /// display shows. Turned either way, every picture kept goes, as a picture made with HDR would otherwise do for one
-    /// asked for without (`PictureVersions.lacksLight`), and a file a slot waits for is asked for anew; what the slots
-    /// draw stays until another file shows, as they keep their own.
+    /// display shows. Turned off, every picture kept goes, as a picture made with HDR would otherwise do for one asked
+    /// for without (`PictureVersions.lacksLight`), and a file a slot waits for is asked for anew; what the slots draw
+    /// stays until another file shows, as they keep their own. Turned on, nothing goes: a picture made without HDR is
+    /// made again with it as it is asked for on a display that shows it, as for a window moved onto one.
     var showsHDR = true {
         didSet {
-            guard showsHDR != oldValue else { return }
-            if !showsHDR { shownWants?.wants.hdr = false }
+            guard showsHDR != oldValue, !showsHDR else { return }
+            shownWants?.wants.hdr = false
             // Forgotten as a file changed on disk is: work running is dropped as it ends, and work waiting that a slot
             // listens for is asked for again, the rest given up, as the viewers ask for the files ahead at their next step.
             let busy = Set(running.map(\.key)).union(pending.map(\.key))

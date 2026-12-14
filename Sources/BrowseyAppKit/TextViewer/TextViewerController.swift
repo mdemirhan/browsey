@@ -598,6 +598,7 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
             self.onSeveralLead(several.nextPage)
         }
         pictures.room = { [weak self] in self?.pictureRoom ?? (CGSize(width: 3840, height: 2160), false) }
+        pictures.displayShowsHDR = { [weak self] in Self.screenShowsHDR(self?.view.window?.screen) }
         filmstrip.onChoose = { [weak self] index, click in self?.onFilmstripChoice(index, click) }
         filmstrip.onMenu = { [weak self] index in self?.onFilmstripMenu(index) }
         filmstrip.onBackgroundMenu = { [weak self] in self?.onBackgroundMenu() }
@@ -3550,6 +3551,8 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         if let window = notification.object as? NSWindow, window !== view.window { return }
         guard view.window != nil else { return }
         pictures.screenChanged()
+        // The badge says whether this display shows HDR.
+        refreshChrome()
     }
 
     @objc private func fullScreenChanged(_ notification: Notification) {

@@ -1000,6 +1000,7 @@ private final class LightsAsked: @unchecked Sendable {
         let pictures = ViewerPictures(loader: loader)
         var displayShowsHDR = true
         pictures.room = { (Self.screen, displayShowsHDR && loader.showsHDR) }
+        pictures.displayShowsHDR = { displayShowsHDR }
         func showAgain() async {
             pictures.show("/other.heic", modified: nil, fit: .opening, scale: 1)
             _ = await waitUntil { pictures.main.path == "/other.heic" && pictures.main.drawn != nil }
@@ -1015,12 +1016,30 @@ private final class LightsAsked: @unchecked Sendable {
         await showAgain()
         #expect(pictures.hdrBadge == .off && pictures.main.drawn?.isHDR == false)
 
+        // On a display without HDR, the badge says so, with the setting off as well as on.
         displayShowsHDR = false
+        #expect(pictures.hdrBadge == .standardDisplay)
         loader.showsHDR = true
         await showAgain()
         #expect(pictures.hdrBadge == .standardDisplay && pictures.main.drawn?.isHDR == false)
         #expect(pictures.badge == nil)
         pictures.clear()
+    }
+
+    // Turning HDR on again lets go of nothing: a picture made without it is made again with it as it is asked for on a
+    // display that shows it, as for a window moved onto one, and the pictures kept of files without HDR stay.
+    @Test func turningHDROnAgainKeepsWhatWasMade() async throws {
+        let plain = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000))
+        let asked = LightsAsked()
+        let loader = PictureLoader(pressure: MemoryPressure(), work: lightWork(plain, asked: asked))
+        loader.showsHDR = false
+        loader.load(
+            "/plain.jpg", wants: PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: true),
+            ahead: false)
+        #expect(await loaded(loader, "/plain.jpg") { $0.renderTried } != nil)
+        loader.showsHDR = true
+        #expect(loader.versions(of: "/plain.jpg")?.renderTried == true)
+        #expect(asked.all == [false])
     }
 
     @Test func theHDRBadgeReadsAfterTheRAWBadge() {
