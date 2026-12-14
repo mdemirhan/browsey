@@ -158,9 +158,14 @@ What each reads best, for choosing one: Astra a design or an algorithm (a layout
   One ordinary event at any step (a power cut, a disk pulled out, another app writing) is a real case, not a contrived one, however short the window.
 - **Where more than one reviewed, each is given the others' findings to weigh**: `--resume` for a script's, a message to the same agent for Opus or Fable.
 - Blockers and findings to fix before a release are fixed, and so is anything a fix brought.
-  A second round, of the fixes only (`--base` at the commit after the first round), comes when the first round led to more than small fixes in one place;
-  there is never a third.
-  Once its blockers and findings to fix are fixed, a round whose other findings are all rare or contrived ends the reviews: the change is done, not unreviewed.
+  A further round comes when the last one led to fixing a blocker, or a finding a fix brought in;
+  small fixes to findings that can wait call for none (the owner, 2026-12-14).
+  It reviews the last round's fixes and what they reach (the callers of what changed, the state it changes, the paths that now behave differently), followed as far as the reviewer judges they lead, from `--base` at the commit before the fixes, told what earlier rounds left on purpose so it isn't raised again.
+  What it notices beyond that it lists a line each under "Outside the fixes", for the report;
+  nothing is fixed for those in the change unless one is a blocker.
+  Once its blockers and findings to fix are fixed, a round whose other findings are all rare, contrived or can wait ends the reviews: the change is done, not unreviewed.
+  Where a third such round still finds a blocker, the reviews stop and the owner is asked, as the change may need another design rather than another round.
+  Why: a fix's faults sit where the changed code meets code that didn't change, so a later round follows the fix there rather than reading only its lines; and every round finds something, so only what it fixed decides whether there is another.
 - **After the fixes, the affected tests and the hand checks run again.**
 
 ## Landing

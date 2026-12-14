@@ -23,6 +23,11 @@ How to report (docs/process/reviews.md has the whole of it):
 - Look at who else calls what changed: the subclasses and overrides of a changed method, and the callers of a
   function whose behavior changed. The brief names those it found; others may exist, and faults between parts often
   hide there.
+- In a later round (the brief says it reviews the last round's fixes): review those fixes and what they reach, the
+  callers of what changed, the state it changes and the paths that now behave differently, following them as far as
+  you judge they lead. Don't raise again what the brief says earlier rounds left on purpose. List what you notice
+  beyond that a line each under "Outside the fixes", for the owner; it is not fixed in this change unless it is a
+  blocker.
 - Give every blocker in full, and your most important other findings, five or so, most important first; give the
   rest a line each, still naming the file and line, the level and what goes wrong, so the ones that matter stand out.
 - End with what you looked at and found right, a line each, so the owner knows what was covered.
