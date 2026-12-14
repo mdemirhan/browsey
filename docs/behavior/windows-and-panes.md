@@ -52,10 +52,18 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
     A drag from one pane onto the other's list goes into the folder it shows, search results included, and the pane that takes it becomes active.
   - **New Window and New Tab open with one pane**;
     Duplicate Tab, Reopen Closed Tab, Move Tab to New Window and Merge All Windows keep both.
-  - **Merge All Windows leaves a window with a file edited and not saved where it is, and says so**: a notification, "A window with unsaved changes wasn't merged" ("2 windows with unsaved changes weren't merged"), as a beep alone would say only that something went wrong;
-    a beep with notifications off.
+  - **Merge All Windows leaves a window with a file edited and not saved where it is, and says so**: a notification, "A window with unsaved changes wasn't merged" ("2 windows with unsaved changes weren't merged"), as a beep alone would say only that something went wrong.
   - **A new tab is where you are**: New Tab and New Window open on the active pane's folder with its selection, the item leading it, and its scroll, in every view, and in the Viewer on the same file, Markdown as its Preview or its source as there;
     a second pane opened as a copy of the active one (⌘\ with none to bring back, Duplicate Pane) does the same.
+  - **Settings → General ▸ New windows and tabs open in: Current Folder (at first), Home or Other…**, as Finder's "New Finder windows show": the folder New Tab, the tab bar's +, and New Window open on, in a window, from the Dock's menu, while Settings has the keyboard, and with no window open (a click on the Dock icon, a second launch).
+    Current Folder is the new tab above; with no window open, the tab that was in front in the window closed last.
+    Home and a folder chosen with Other… open a new tab or window on that folder with the pane's view, as a folder opened in a new tab or window does, the folder's own view and Close the Viewer when opening another folder taking it from there, and the tab view for new tabs after them;
+    from that folder itself, as Current Folder.
+    A window opened with none open keeps the place, size and panels of the window closed last.
+    Other… shows the folder chosen by name above it, and keeps it while another choice is made; Cancel changes nothing.
+    A chosen folder that is gone (deleted, on a disk not connected) opens the home folder, in a new tab as in a new window, with no message, rather than the nearest folder above it, which for a disk is `/Volumes` (the owner, 2026-12-14: "Yes, open Home"): nothing reads the disk before the tab opens.
+    One value for the whole app, not each pane's (the owner, 2026-12-14: "an app wide value"), as it is where a pane starts, not how it shows its folder.
+    Opening the app is "Reopen windows and tabs when Browsey starts": on, its windows and tabs come back; off, one window in the home folder, whatever this says.
     Why: the Viewer shows the selection, so a new tab from it on nothing selected would come up empty;
     and switching views already keeps the selection and scroll, so a new tab in the same view keeps them too.
     Left behind: Back and Forward (a history of its own, as in Finder and browsers; Duplicate Tab copies it), the filter bar ("a new tab or window starts without" in [names-and-search.md](names-and-search.md)), a name typed and a search (over search results, the folder opens with nothing selected and at the top), a file being edited (it opens read), Follow (one pane has nothing to follow) and the second pane.
@@ -176,7 +184,7 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
     It opens in a new window;
     with ⌥, in place of this one.
   - **A tab view can be the one new tabs open with** (the Views window's Tab Views pane, None by default): New Tab and New Window take it once their tab is ready, New Window wherever it is chosen (in a window, from the Dock's menu, while Settings has the keyboard, with no window open).
-    With no window open New Window's tab is the one that was in front in the window closed last, with one pane, at that window's place and size, and it takes the new-tab view as any new tab;
+    With no window open New Window's tab is the one that was in front in the window closed last, with one pane, at that window's place and size, on the folder New windows and tabs open in names if it names one, and it takes the new-tab view as any new tab;
     a click on the Dock icon with no window open, and a second launch then, open the same.
     A place of the Go menu chosen with no window open brings that tab back as it was and goes to the place: a tab opened for a folder.
     Duplicate Tab, Reopen Closed Tab, Move Tab to New Window, a window view's tabs, windows at launch and a tab opened for a folder don't.

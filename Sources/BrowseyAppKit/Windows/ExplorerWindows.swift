@@ -221,6 +221,7 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
             store: store,
             createWindow: { [unowned self] record, launch in makeGroup(record, launch: launch) },
             workArea: { ScreenGeometry.workArea(for: $0) })
+        host.homePath = { [unowned self] in home }
         // The waiting tabs of every window a launch brings back are looked at together, side by side off the main
         // thread, before any window opens: a share that stopped answering holds the launch `keepsWaitingTabs`'s wait
         // once, not once for each window.
@@ -619,14 +620,12 @@ final class ExplorerWindows: ExplorerWindowHost, ExplorerWindowListing {
     }
 
     func tellTabLimit(in window: NSWindow?) {
-        guard store.preferences().notificationsEnabled else { return }
         showNotice(.tabLimit, window)
     }
 
-    /// Merge All Windows left `windows` windows where they are, for their files not saved: a notification says so,
-    /// or a beep with notifications off, as there is no other sign that some weren't merged.
+    /// Merge All Windows left `windows` windows where they are, for their files not saved: a notification says so, as
+    /// there is no other sign that some weren't merged.
     func tellNotMerged(windows: Int, in window: NSWindow?) {
-        guard store.preferences().notificationsEnabled else { return beep() }
         showNotice(.notMergedForUnsavedFiles(windows: windows), window)
     }
 

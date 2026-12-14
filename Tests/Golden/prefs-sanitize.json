@@ -87,7 +87,6 @@
           "viewerSidecars": "fold",
           "viewerFilmstrip": {"size": 64, "caption": "none"},
           "leavesViewerInAnotherFolder": true,
-          "notificationsEnabled": true,
           "markClipboardItems": true,
           "iconPreviewKindsOff": [],
           "previewFormatBadges": false,
@@ -209,6 +208,8 @@
           "tabViews": [],
           "windowViews": [],
           "newTabViewID": null,
+          "newWindowsOpenIn": "currentFolder",
+          "newWindowsFolder": null,
           "memoryForSpeed": "standard",
           "lastRunVersion": null
         },
@@ -358,7 +359,6 @@
           "viewerSidecars": "fold",
           "viewerFilmstrip": {"size": 64, "caption": "none"},
           "leavesViewerInAnotherFolder": true,
-          "notificationsEnabled": true,
           "markClipboardItems": true,
           "iconPreviewKindsOff": [],
           "previewFormatBadges": false,
@@ -480,6 +480,8 @@
           "tabViews": [],
           "windowViews": [],
           "newTabViewID": null,
+          "newWindowsOpenIn": "currentFolder",
+          "newWindowsFolder": null,
           "memoryForSpeed": "standard",
           "lastRunVersion": null
         },
@@ -4562,7 +4564,6 @@
           "detailColumnWidths": {"name": 201, "size": 240, "kind": 320, "permissions": 36},
           "searchColumnOrder": {"$remove": ["created", "size"], "$insert": [[null, "size"], ["size", "created"]]},
           "searchColumnWidths": {"kind": 152, "created": 80, "permissions": 201},
-          "notificationsEnabled": false,
           "fileActivationAction": "edit",
           "openItemLimit": 50,
           "searchPatternMode": "glob",
@@ -4858,7 +4859,6 @@
             "$insert": [[null, "size"], ["folder", "permissions"]]
           },
           "searchColumnWidths": {"name": 140, "folder": 80, "modified": 80, "size": 140, "kind": 60, "created": 80},
-          "notificationsEnabled": false,
           "openWithApplications": [{"id": "zed", "appPath": "/Applications/Zed.app", "appName": "Zed"}],
           "fileActivationAction": "edit",
           "diskImageOpensIn": "tab",
@@ -5226,7 +5226,6 @@
             "$insert": [[null, "size"], ["size", "kind"], ["kind", "created"]]
           },
           "searchColumnWidths": {"name": 152, "kind": 60, "created": 280, "permissions": 36},
-          "notificationsEnabled": false,
           "markClipboardItems": false,
           "topToolbarItems": [
             "foldersFirst",
@@ -5692,7 +5691,6 @@
             "$remove": ["created", "size", "permissions"],
             "$insert": [[null, "permissions"], ["permissions", "created"], ["created", "size"]]
           },
-          "notificationsEnabled": false,
           "topToolbarItems": [
             "trashSelection",
             "duplicateSelection",

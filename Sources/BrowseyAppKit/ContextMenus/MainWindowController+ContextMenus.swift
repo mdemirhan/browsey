@@ -17,8 +17,7 @@ extension MainWindowController {
             bars: { [weak self] in
                 guard let shell = self?.content.contentShell else { return [] }
                 return [shell.pathBarRow]
-            },
-            isEnabled: { [weak self] in self?.preferences.notificationsEnabled ?? true })
+            })
         notifications?.progress.currentPath = { [weak self] in self?.folderPath ?? "" }
         guard let window else { return }
         WindowEventRouting.add(window) { [weak self] event in self?.handleSpaceKey(event) ?? false }
@@ -69,11 +68,6 @@ extension MainWindowController {
             CFRunLoopWakeUp(main)
         }
         return true
-    }
-
-    /// "Show notifications" changed: those showing go when it is off.
-    func notificationsSettingChanged() {
-        notifications?.notificationsSettingChanged()
     }
 
     // MARK: Space and Quick Look

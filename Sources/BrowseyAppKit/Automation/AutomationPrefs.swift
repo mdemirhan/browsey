@@ -35,6 +35,14 @@
 
         static func hasHandler(_ key: PreferenceKey) -> Bool { handlers[key] != nil }
 
+        /// The scenarios' own keys, which no setting has (`AutomationNotificationPrefs`), by name.
+        private static var scenarioKeys: [String: Handler] = [:]
+
+        /// Registers the handler of a key of the scenarios' own.
+        static func registerScenarioKey(_ name: String, _ handler: @escaping Handler) {
+            scenarioKeys[name] = handler
+        }
+
         /// Takes back a handler registered for a while (a test's).
         static func unregister(_ key: PreferenceKey) {
             handlers[key] = defaultHandlers[key]
@@ -70,6 +78,14 @@
             var failed: [String] = []
             for name in prefs.keys.sorted() {
                 guard let value = prefs[name] else { continue }
+                if let handler = scenarioKeys[name] {
+                    switch handler(value, context) {
+                    case .applied: break
+                    case .unsupported(let what): unsupported.append(what)
+                    case .failed(let what): failed.append(what)
+                    }
+                    continue
+                }
                 guard let key = PreferenceKey(rawValue: name) else {
                     failed.append("\(name) is not a preference")
                     continue

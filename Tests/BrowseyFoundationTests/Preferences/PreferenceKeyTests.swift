@@ -23,7 +23,7 @@ struct PreferenceKeyTests {
                  "previewPointSizes": {"grid": 320, "rows": 320}, "previewLooks": {"grid": {"background": "black"}},
                  "searchCompactListWidth": 360, "searchIconSize": 80, "searchPreviewSizes": {"grid": 240, "rows": 240},
                  "searchPreviewLooks": {"grid": {"caption": "details"}},
-                 "notificationsEnabled": false, "markClipboardItems": false, "iconPreviewKindsOff": ["text", "sourceCode"],
+                 "markClipboardItems": false, "iconPreviewKindsOff": ["text", "sourceCode"],
                  "previewFormatBadges": true, "viewerZoomPhysicalPixels": true, "viewerShowsHDR": false,
                  "autoCalculateFolderSizes": false, "showAvailableSpace": true,
                  "folderTreeOpen": false, "propertiesOpen": true, "detailRowOpen": true,
@@ -60,14 +60,15 @@ struct PreferenceKeyTests {
                  "viewerFilmstrip": {"size": 112, "caption": "twoLines"}, "leavesViewerInAnotherFolder": false,
                  "tabViews": [{"id": "tab-1", "name": "Compare", "keeps": {"panes": 2}}],
                  "windowViews": [{"id": "window-1", "name": "Research", "tabs": ["tab-1", null]}],
-                 "newTabViewID": "tab-1", "memoryForSpeed": "more", "lastRunVersion": "2.9.0"}
+                 "newTabViewID": "tab-1", "newWindowsOpenIn": "home", "newWindowsFolder": "/Users/demo/Work",
+                 "memoryForSpeed": "more", "lastRunVersion": "2.9.0"}
                 """.utf8)),
         defaults: .defaults())
 
     @Test func namesEveryFieldOfThePreferencesOnce() throws {
         let encoded = try #require(try JSONNode.of(AppPreferences.defaults()).object)
         #expect(Set(encoded.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 90)
+        #expect(PreferenceKey.allCases.count == 91)
         #expect(PreferenceKey(\AppPreferences.theme) == .theme)
         #expect(PreferenceKey(\AppPreferences.terminalApp) == .terminalApp)
         #expect(PreferenceKey(\AppPreferences.detailColumnWidths.name) == nil)

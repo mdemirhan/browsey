@@ -81,6 +81,15 @@ struct StateFilesFrom300Tests {
             reason: "added in 3.3: whether the Viewer shows HDR photos with the display's extra brightness; on at first"
         ),
         Expected(
+            path: ["preferences", "newWindowsOpenIn"], kind: .added, reads: .string("currentFolder"),
+            reason: "added in 3.3: the folder New Tab and New Window open on; the folder they are opened from at first"),
+        Expected(
+            path: ["preferences", "newWindowsFolder"], kind: .added, reads: .null,
+            reason: "added in 3.3: the folder New windows and tabs open in ▸ Other… chose; none at first"),
+        Expected(
+            path: ["preferences", "notificationsEnabled"], kind: .vanished,
+            reason: "taken out in 3.3: notifications always show, so the switch that turned them off is gone"),
+        Expected(
             path: ["preferences", "lastRunVersion"], kind: .added, reads: .null,
             reason: "added in 3.1: the version that ran last, so a newer one says once what is new; none before"),
         Expected(
@@ -206,7 +215,11 @@ struct StateFilesFrom300Tests {
         let atDefault = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == defaults[$0] }
         #expect(atDefault == ["previewSidecars", "leavesViewerInAnotherFolder"])
         let missing = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == nil }
-        #expect(missing == ["viewerZoomPhysicalPixels", "viewerShowsHDR", "lastRunVersion"])
+        #expect(
+            missing == [
+                "viewerZoomPhysicalPixels", "viewerShowsHDR", "newWindowsOpenIn", "newWindowsFolder", "lastRunVersion",
+            ]
+        )
     }
 
     @Test func everyFolderViewThat300WritesIsReadBackAsItWasWritten() throws {

@@ -143,12 +143,15 @@ final class SettingsPageView: NSView {
 
         let behavior = section("Behavior")
         toggle(
-            behavior, "Reopen previous windows and tabs", "Otherwise Browsey opens one tab in your home folder.",
+            behavior, "Reopen windows and tabs when Browsey starts",
+            "The windows and tabs that were open when you quit come back. Otherwise one window opens in Home.",
             \.restoreSessionOnStartup)
-        toggle(
-            behavior, "Show notifications",
-            "Short messages in the window, such as when a copy, a move or a move to the Trash finishes.",
-            \.notificationsEnabled)
+        behavior.card.add(
+            row(
+                "New windows and tabs open in",
+                "Current Folder opens the folder you’re in. With no window open, it opens the folder that was in front "
+                    + "in the window you closed last.",
+                newWindowsPopup()))
         toggle(
             behavior, "Mark copied and cut items",
             "Items on the clipboard show a mark in the tree and the list.",
@@ -174,6 +177,31 @@ final class SettingsPageView: NSView {
                 + "to 2 GB of previews are kept on disk instead of 1 GB.",
             label: "Use more memory, disk and processor for speed",
             options: MemoryForSpeed.allCases.map { ($0, $0.label) }, \.memoryForSpeed)
+    }
+
+    /// New windows and tabs open in: a place chosen at once, Other… once a folder is picked.
+    private func newWindowsPopup() -> SettingsFolderPopup {
+        let popup = SettingsFolderPopup(
+            label: "New windows and tabs open in", choice: preferences.newWindowsOpenIn,
+            folder: preferences.newWindowsFolder)
+        popup.onPick = { [weak self] pick in
+            switch pick {
+            case .choice(let choice):
+                self?.update { $0.newWindowsOpenIn = choice }
+            case .chooseFolder:
+                Task { @MainActor [weak self] in
+                    guard let self, let host,
+                        let folder = await host.services.pickFolder(preferences.newWindowsFolder, host.pageWindow)
+                    else { return }
+                    update {
+                        $0.newWindowsOpenIn = .other
+                        $0.newWindowsFolder = folder
+                    }
+                }
+            }
+        }
+        onRefresh { popup.update(choice: $0.newWindowsOpenIn, folder: $0.newWindowsFolder) }
+        return popup
     }
 
     @objc private func restoreAppearance(_ sender: Any?) {

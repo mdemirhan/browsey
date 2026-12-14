@@ -99,16 +99,22 @@ extension ExplorerWindowlessTests {
 
         // (each goes after four seconds: ToastTimersTests; no more than three show: BrowseyFoundation's ToastsTests; the
         // cards follow the entries here and in the stack test)
-        @Test func noNotificationComesWhenTheyAreTurnedOffAndThoseShowingGo() async throws {
+        // Notifications always show, but for the capture tool's pictures: a scenario's `notificationsEnabled`, no
+        // setting, keeps them off in its window.
+        @Test func aCaptureScenarioKeepsNotificationsOffAndThoseShowingGo() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await opened(harness)
             let overlay = try overlay(tab)
             overlay.toasts.push(.info, title: "Showing")
-            tab.updatePreferences { $0.notificationsEnabled = false }
-            tab.preferencesChanged(PreferencesChange(keys: [.notificationsEnabled], senderID: nil))
-            #expect(await waitUntil { overlay.toasts.entries.isEmpty })
+            let window = try #require(tab.window)
+            let prefs: [String: Scenario.PrefValue] = ["notificationsEnabled": .bool(false)]
+            let outcome = AutomationPrefs.apply(
+                prefs, context: AutomationPrefs.Context(controller: tab, window: window, prefs: prefs))
+            #expect(outcome.status == .ok)
+            #expect(overlay.toasts.entries.isEmpty)
             #expect(overlay.toasts.push(.info, title: "Not shown") == nil)
             #expect(cards(overlay).isEmpty)
+            #expect(PreferenceKey(rawValue: "notificationsEnabled") == nil)
             await harness.close()
         }
 

@@ -890,6 +890,9 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     var startingPane = TabSnapshot.FocusedPane.content
     /// The tab was opened on a folder: its first folder can count as a visit for the Go To box.
     var opensAsArrival = false
+    /// New Tab on the folder New windows and tabs open in names: a first folder that is gone gives way to Home, as a
+    /// new window's does, not to the nearest folder above it (`/Volumes` for a disk not connected).
+    var firstFolderGivesWayToHome = false
     /// That folder was picked in the Go To box (⌘↩): the visit counts as Go To's, at once, as Return's does.
     var arrivesViaGoTo = false
 
@@ -2435,7 +2438,6 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
         }
         if areas.contains(.sidebar) { sidebar.applyPreferences() }
         if areas.contains(.columns) { refreshColumns() }
-        if areas.contains(.notifications) { notificationsSettingChanged() }
         if areas.contains(.clipboardMarks) { clipboardMarksChanged() }
         if areas.contains(.previews) {
             // The Previews view's budgets are the app's: the same in every window.

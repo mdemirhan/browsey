@@ -263,6 +263,13 @@ public enum FavoritesPlacement: String, Codable, CaseIterable, Sendable, Hashabl
     case integrated, separate
 }
 
+/// Settings → General ▸ New windows and tabs open in: the folder New Tab and New Window open on. Current Folder at
+/// first: the folder of the pane they are opened from, or with no window open, the tab in front in the window closed
+/// last; Home; or the folder chosen with Other… (`AppPreferences.newWindowsFolder`).
+public enum NewWindowsOpenIn: String, Codable, CaseIterable, Sendable, Hashable {
+    case currentFolder, home, other
+}
+
 /// Where a disk image's disk opens once it is mounted.
 public enum DiskImageOpensIn: String, Codable, CaseIterable, Sendable, Hashable {
     case window, tab
@@ -963,6 +970,29 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         alone.treeFilterMode = nil
         alone.keepsWaiting = nil
         return alone
+    }
+
+    /// This tab, of one pane (`activePaneAlone`), as a new tab or window opens it on `folder` (Settings ▸ New windows
+    /// and tabs open in): on its own folder, as it is; on another, with no favorite, and in the Viewer (its own, or its
+    /// folder's view's, `viewer` without the Viewer as its view) as on any folder gone to: the view it goes back to
+    /// with Close the Viewer when opening another folder on (`leavesViewer`), the Viewer with no file shown with it
+    /// off. A file kept would send the tab back to that file's folder as it opens. Its tree root is kept, and settled
+    /// against the folder as it opens (`StartupTabs.persistedRoot`).
+    public func opening(_ folder: String, leavesViewer: Bool) -> OpenTabPreference {
+        if let path, DiskPath(path) == DiskPath(folder) { return self }
+        var moved = self
+        moved.path = folder
+        moved.favoritePath = nil
+        guard viewMode == .viewer || viewer != nil else { return moved }
+        if leavesViewer {
+            if viewMode == .viewer { moved.viewMode = PaneViewResolution.paneViewAfterViewer(viewer?.before) }
+            moved.viewer = nil
+        } else {
+            let before = viewMode == .viewer ? viewer?.before : viewMode
+            moved.viewMode = .viewer
+            moved.viewer = ViewerPreference(path: nil, before: before)
+        }
+        return moved
     }
 }
 

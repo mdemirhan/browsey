@@ -83,6 +83,8 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
                 open()
             }
         public var scheduler: any FolderWatchScheduler
+        /// The home folder, where New windows and tabs open in ▸ Home opens them.
+        public var homePath: () -> String = { DiskPath.home.string }
 
         public init(
             store: AppStateStore, createWindow: @escaping (StoredExplorerWindow, ExplorerLaunchContext) -> W,
@@ -221,9 +223,10 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
     }
 
     /// `openNewWindowFromFront`: New Window from the Dock menu, with no window open, or while another window
-    /// (Settings) has the keyboard: a window with one new tab on the folder of the front window's tab. It is opened
-    /// here rather than by that window, which can't while a sheet is open in it. With none open, the tab is on the
-    /// folder that was in front in the window closed last, at that window's place and size and with its panels.
+    /// (Settings) has the keyboard: a window with one new tab on the folder of the front window's tab, or the folder
+    /// New windows and tabs open in names (`newWindowsPlace`). It is opened here rather than by that window, which can't
+    /// while a sheet is open in it. With none open, the tab is on the folder that was in front in the window closed
+    /// last, at that window's place and size and with its panels.
     public func openNewWindowFromFront() {
         guard !shuttingDown else { return }
         guard let front = openWindows().first else {
@@ -237,21 +240,51 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
             return
         }
         // One pane, the active one's, as New Window opens from the window itself.
-        let tab = tabs[min(preferences.activeTabIndex, tabs.count - 1)].activePaneAlone
+        let tab = newWindowsPlace().tab(tabs[min(preferences.activeTabIndex, tabs.count - 1)].activePaneAlone)
         openWindowFrom(front.windowID, tabs: [tab], activeTabIndex: 0, newTab: true)
     }
 
+    /// Where New windows and tabs open in sends a new window, as the preferences are now.
+    private struct NewWindowsPlace {
+        /// The folder it names, or nil for the folder the window would open on anyway
+        /// (`AppPreferences.newWindowsFolderPath`).
+        let folder: String?
+        let leavesViewer: Bool
+
+        /// A saved tab of one pane as the new window opens it: on the folder, or as it is.
+        func tab(_ tab: OpenTabPreference) -> OpenTabPreference {
+            folder.map { tab.opening($0, leavesViewer: leavesViewer) } ?? tab
+        }
+    }
+
+    /// Read before a window's record is made: `createRecord`'s change runs inside the store's lock, which reading the
+    /// preferences there would take again, and wait on for ever.
+    private func newWindowsPlace() -> NewWindowsPlace {
+        let preferences = host.store.preferences()
+        return NewWindowsPlace(
+            folder: preferences.newWindowsFolderPath(home: host.homePath()),
+            leavesViewer: preferences.leavesViewerInAnotherFolder)
+    }
+
     // A window opened with none to take a tab from (New Window, the Dock icon): the tab kept of the window closed
-    // last (the one in front), with one pane, as a new tab. Before any window has closed, the folder a first window
-    // opens on.
+    // last (the one in front), with one pane, as a new tab, on the folder New windows and tabs open in names if it
+    // names one. Before any window has closed, that folder, or the folder a first window opens on.
     private func openNewWindowFromLastClosed() {
         let lastClosed = host.store.lastClosedWindow()
+        let place = newWindowsPlace()
         let record = createRecord(lastClosed?.bounds ?? .default) { session in
-            guard let lastClosed else { return }
+            guard let lastClosed else {
+                // No tab to take: the app's tabs aren't this window's, and it opens one on the folder named.
+                if place.folder != nil {
+                    session.openTabs = []
+                    session.activeTabIndex = 0
+                }
+                return
+            }
             session = lastClosed.session
             let tabs = session.openTabs
             guard !tabs.isEmpty else { return }
-            let tab = tabs[min(max(0, session.activeTabIndex), tabs.count - 1)].activePaneAlone
+            let tab = place.tab(tabs[min(max(0, session.activeTabIndex), tabs.count - 1)].activePaneAlone)
             session.openTabs = [tab]
             session.activeTabIndex = 0
             session.lastVisitedPath = tab.path
@@ -259,9 +292,11 @@ public final class ExplorerWindowController<W: ExplorerWindowLike> {
             session.treeRootPath = tab.treeRootPath
         }
         host.store.addExplorerWindow(id: record.id, bounds: record.bounds, session: record.session)
+        let restoreTabs = !record.session.openTabs.isEmpty
         open(
             record,
-            launch: ExplorerLaunchContext(restoreTabs: !record.session.openTabs.isEmpty, newTab: true),
+            launch: ExplorerLaunchContext(
+                startupFolderPath: restoreTabs ? nil : place.folder, restoreTabs: restoreTabs, newTab: true),
             place: .front)
     }
 

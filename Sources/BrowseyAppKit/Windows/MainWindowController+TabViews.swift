@@ -32,7 +32,7 @@ extension MainWindowController {
         let replaced = withGoneFoldersReplaced(keeps)
         apply(replaced.keeps, titlesArrival: titlesArrival) { [weak self] in
             guard let self else { return }
-            if replaced.count > 0, preferences.notificationsEnabled {
+            if replaced.count > 0 {
                 let notice = WindowNotice.tabViewFoldersGone(panes: replaced.count, ownTab: ownTab)
                 showNotice(title: notice.title, message: notice.message ?? "")
             }

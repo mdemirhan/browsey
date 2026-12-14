@@ -116,7 +116,7 @@ final class ViewerPictures {
     /// zoom acts on among several shown, `zoomTarget`), or it moved: the bars say its zoom.
     var onZoomChange: () -> Void = {}
     /// What ⇧Z says finding no face and no subject, or ⇧A no focus point ("No focus point recorded"): a notification at
-    /// the bottom right of the window, kept up while the key is pressed again, or a beep with notifications off. A test
+    /// the bottom right of the window, kept up while the key is pressed again, or a beep where none can show. A test
     /// listens for it.
     lazy var tellNothingToZoomTo: (String) -> Void = { [weak self] text in
         if !NotificationOverlay.pushOnce(.info, title: text, in: self?.stage.window) { NSSound.beep() }

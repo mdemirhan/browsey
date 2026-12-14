@@ -491,11 +491,14 @@ final class BrowserPane {
         firstRead = .reading
         holdingTab { pane in
             let read: Bool
+            // The tab's first folder only: a pane opened in it later walks up as any other.
+            let givesWayToHome = pane.tab.firstFolderGivesWayToHome
+            pane.tab.firstFolderGivesWayToHome = false
             if pane.folderLetGo {
                 pane.showNoFolder()
                 if pane.drivesSidebar { pane.sidebar.refreshBranches() }
                 read = false
-            } else if pane.startsTheWindow {
+            } else if pane.startsTheWindow || givesWayToHome {
                 read = await pane.readStartupFolder()
             } else {
                 read = await pane.readFirstFolder()
@@ -550,8 +553,9 @@ final class BrowserPane {
         return carriedView.directoryError != nil ? .opens : .opensUnlessGone
     }
 
-    /// The pane on screen as its window opens: a saved favorite opens even if it can't be read, showing why; any other
-    /// folder that can't be read gives way to Home, with the tree at Home.
+    /// The pane on screen as its window opens, or as New Tab opens on the folder New windows and tabs open in names: a
+    /// saved favorite opens even if it can't be read, showing why; any other folder that can't be read gives way to
+    /// Home, with the tree at Home.
     private func readStartupFolder() async -> Bool {
         // Where a new window was started at in its folder (`start(at:)`); none at launch.
         if let open = openKeepingFavoriteRow() {

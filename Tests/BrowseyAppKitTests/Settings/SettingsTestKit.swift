@@ -15,6 +15,10 @@ final class SettingsRecorder {
     /// Each change Settings made: the keys it set, with their values as the file holds them.
     var patches: [[String: JSONNode]] = []
     var pickedApplication: ApplicationSelection?
+    /// The folder New windows and tabs open in ▸ Other… picks; nil for Cancel.
+    var pickedFolder: String?
+    /// The folder the folder picker was opened on, each time.
+    var folderPickerStarts: [String?] = []
     var pickerFails = false
     var missing: Set<String> = []
     var pickedColor: String?
@@ -54,6 +58,10 @@ enum SettingsTestKit {
         services.pickApplication = { _ in
             if recorder.pickerFails { throw PickerFailed() }
             return recorder.pickedApplication
+        }
+        services.pickFolder = { start, _ in
+            recorder.folderPickerStarts.append(start)
+            return recorder.pickedFolder
         }
         services.missingApps = { _ in recorder.missing }
         // No tag is known before Spotlight answers, as at the app's first start.

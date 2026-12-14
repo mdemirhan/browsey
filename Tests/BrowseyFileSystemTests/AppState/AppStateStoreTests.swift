@@ -105,7 +105,7 @@ struct AppStateStoreTests {
             let files = RecordingFileSystem()
             files.failWrites = RecordingFileSystem.Failure(message: "disk full")
             let store = Kit.store(path, fileSystem: files, onPersistError: { _ in })
-            store.update { $0.notificationsEnabled = false }
+            store.update { $0.autoCalculateFolderSizes = false }
             store.flush()
             #expect(files.renamed == 0)
 
@@ -113,21 +113,21 @@ struct AppStateStoreTests {
             store.flush()
 
             #expect(files.renamed == 1)
-            #expect(Kit.readFile(path)["preferences"]?["notificationsEnabled"] == .bool(false))
+            #expect(Kit.readFile(path)["preferences"]?["autoCalculateFolderSizes"] == .bool(false))
         }
     }
 
     @Test func writesADeliberateChangePromptly() throws {
         try Kit.withFolder { folder in
             let t = Timed(folder)
-            t.store.update { $0.notificationsEnabled = false }
+            t.store.update { $0.autoCalculateFolderSizes = false }
             t.store.update { $0.markClipboardItems = false }
             // A burst of changes is one write, a moment later; the next waits until 30 s after it.
             #expect(t.timer.pendingDelays == [1000])
             t.timer.run()
 
             #expect(t.files.written.count == 1)
-            #expect(Kit.readFile(t.path)["preferences"]?["notificationsEnabled"] == .bool(false))
+            #expect(Kit.readFile(t.path)["preferences"]?["autoCalculateFolderSizes"] == .bool(false))
 
             // Forgetting a folder Go To does not list changes nothing.
             t.store.forgetVisitedFolder("/Users/demo/gone")
@@ -298,7 +298,7 @@ struct AppStateStoreTests {
             let files = RecordingFileSystem()
             let now = LockedValue(0.0)
             let store = Kit.store(path, fileSystem: files, timer: timer, clock: { now.value })
-            store.update { $0.notificationsEnabled = false }
+            store.update { $0.autoCalculateFolderSizes = false }
             #expect(timer.pendingDelays == [1000])
             now.value = 1000
             timer.run()
@@ -307,17 +307,17 @@ struct AppStateStoreTests {
             now.value = 6000
             store.update { $0.markClipboardItems = false }
             now.value = 20_000
-            store.update { $0.notificationsEnabled = true }
+            store.update { $0.autoCalculateFolderSizes = true }
             #expect(timer.pendingDelays == [25_000])
             now.value = 31_000
             timer.run()
             #expect(files.written == ["app-state.json", "app-state.json"])
             // Long after, a change is written a moment later again.
             now.value = 100_000
-            store.update { $0.notificationsEnabled = false }
+            store.update { $0.autoCalculateFolderSizes = false }
             #expect(timer.pendingDelays == [1000])
             // Set back before it is written: the file's text is what was written last, and it isn't written again.
-            store.update { $0.notificationsEnabled = true }
+            store.update { $0.autoCalculateFolderSizes = true }
             timer.run()
             #expect(files.written.count == 2)
         }
@@ -568,7 +568,7 @@ struct AppStateStoreTests {
                 // Not a window's own: every window shares them. The List's column widths are each pane's, kept in
                 // its tab; the app's are those set last.
                 $0.detailColumnWidths = widened
-                $0.notificationsEnabled = false
+                $0.autoCalculateFolderSizes = false
             }
 
             let a = store.windowPreferences("window-a")
@@ -579,7 +579,7 @@ struct AppStateStoreTests {
             #expect(b.openTabs.isEmpty)
             #expect(!b.propertiesOpen)
             #expect(b.detailColumnWidths.name == 410)
-            #expect(!b.notificationsEnabled)
+            #expect(!b.autoCalculateFolderSizes)
             // The app keeps the values set last, for a window that opens without its own.
             #expect(store.preferences().detailColumnWidths.name == 410)
             #expect(store.createWindowSession().propertiesOpen)
@@ -685,7 +685,7 @@ struct AppStateStoreTests {
             t.store.updateWindow("window-a") { $0.treeWidth = 310 }
             #expect(t.timer.pendingDelays == [30_000])
             t.timer.run()
-            t.store.updateWindow("window-b") { $0.notificationsEnabled = false }
+            t.store.updateWindow("window-b") { $0.autoCalculateFolderSizes = false }
             #expect(t.timer.pendingDelays == [30_000])
         }
     }

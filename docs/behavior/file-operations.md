@@ -327,7 +327,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   Files there, copied in Browsey or another app, are Paste's: a toast says so with Paste's key ("Use ⌘V to paste copied files"), and nothing is written.
   - **⌘V with an image or text and no files points the other way**: Paste and Paste Selection, with nothing to paste and a folder to paste into, say what Paste as File would do with its key ("Use ⇧⌘V to save the copied image as a file"), the same toast kept up however often ⌘V is pressed, so a screenshot taken to the clipboard doesn't look as if it couldn't be pasted.
     What is there is told as the Edit menu tells it, from the clipboard's types, and its text read only when an image comes with it: nothing is read that the menu doesn't read.
-    Move Items Here, a clipboard with nothing on it, search results or the Trash, and the hint with notifications off still beep.
+    Move Items Here, a clipboard with nothing on it, search results or the Trash still beep.
     With no key for Paste as File, it names the Edit menu's item as the menu shows it ("Use Edit ▸ Paste Image as File to …").
   - **Not ⌥⌘V**, Finder's Move Item Here: pressed after ⌘C out of habit, it would write whatever the system's clipboard held.
   - **Plain text wins over an image**, as a copy from a document carries a picture of it too, unless the text is only an address (a browser's Copy Image) or only white space.

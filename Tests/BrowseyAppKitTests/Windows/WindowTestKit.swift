@@ -233,6 +233,7 @@ final class WindowSetup {
             return "window-new-\(windowCount)"
         }
         host.windowsChanged = { [unowned self] in windowsChanged += 1 }
+        host.homePath = { "/Users/demo" }
         controller = ExplorerWindowController(host: host, quit: quit)
     }
 

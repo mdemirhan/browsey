@@ -35,7 +35,6 @@ import Testing
         }
         #expect(keys(of: .sidebar) == sidebar)
         #expect(keys(of: .columns) == columns)
-        #expect(keys(of: .notifications) == [.notificationsEnabled])
         #expect(keys(of: .clipboardMarks) == [.markClipboardItems])
         #expect(
             keys(of: .previews) == [
@@ -61,9 +60,9 @@ import Testing
         #expect(PreferenceAreas.touched(by: widths, inWindow: 2) == .columns)
 
         let fromSettings = PreferencesChange(
-            keys: [.favorites, .notificationsEnabled], senderID: nil, written: [.favorites, .notificationsEnabled],
-            changed: [.favorites, .notificationsEnabled])
-        #expect(PreferenceAreas.touched(by: fromSettings, inWindow: 2) == [.sidebar, .notifications, .commands])
+            keys: [.favorites, .markClipboardItems], senderID: nil, written: [.favorites, .markClipboardItems],
+            changed: [.favorites, .markClipboardItems])
+        #expect(PreferenceAreas.touched(by: fromSettings, inWindow: 2) == [.sidebar, .clipboardMarks, .commands])
         // Settings has no window id: no tab is taken for the one that set it.
         #expect(PreferenceAreas.touched(by: sameValue.with(senderID: nil), inWindow: nil) == [])
     }
@@ -164,18 +163,13 @@ extension ExplorerWindowlessTests {
             await harness.close()
         }
 
-        // Notifications turned off, the marks of copied items and a preference the commands read each arrive in the
-        // other tab, without its tree built again.
+        // The marks of copied items and a preference the commands read each arrive in the other tab, without its tree
+        // built again.
         @Test func theOtherPartsHearTheirOwnChanges() async throws {
             let harness = try ExplorerHarness.windowless()
             let (first, second) = try await twoTabs(harness)
             let tree = second.sidebarController.preferencesAppliedCount
             let heard = hear(second)
-
-            let overlay = try #require(second.notifications)
-            overlay.toasts.push(.info, title: "Showing")
-            first.updatePreferences { $0.notificationsEnabled = false }
-            #expect(await waitUntil { overlay.toasts.entries.isEmpty })
 
             let copied = harness.folder.appending("note.txt").path
             harness.windows.clipboard.set(

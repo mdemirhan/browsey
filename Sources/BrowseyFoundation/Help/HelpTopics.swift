@@ -599,7 +599,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Next launch",
                             description:
-                                "Browsey reopens your windows, tabs and panes. Settings → General → Reopen previous windows and tabs turns this off."
+                                "Browsey reopens your windows, tabs and panes. Settings → General → Reopen windows and tabs when Browsey starts turns this off."
                         ),
                     ],
                     note:

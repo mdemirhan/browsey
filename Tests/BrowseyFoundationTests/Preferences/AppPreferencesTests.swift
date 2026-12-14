@@ -71,7 +71,8 @@ struct AppPreferencesTests {
         #expect(defaults.searchColumnWidths.name == 300)
         #expect(defaults.searchColumnWidths.folder == 240)
         #expect(defaults.restoreSessionOnStartup)
-        #expect(defaults.notificationsEnabled)
+        #expect(defaults.newWindowsOpenIn == .currentFolder)
+        #expect(defaults.newWindowsFolder == nil)
         #expect(defaults.markClipboardItems)
         #expect(defaults.autoCalculateFolderSizes)
         #expect(!defaults.propertiesOpen)
@@ -162,7 +163,7 @@ struct AppPreferencesTests {
         // Every preference key is listed.
         let preferenceKeys = (try? JSONNode.of(AppPreferences.defaults()))?.object ?? [:]
         #expect(Set(preferenceKeys.keys) == Set(PreferenceKey.allCases.map(\.rawValue)))
-        #expect(PreferenceKey.allCases.count == 90)
+        #expect(PreferenceKey.allCases.count == 91)
     }
 
     // Every kind shows its previews at first, as in Finder; the kinds turned off are read back known ones only, each

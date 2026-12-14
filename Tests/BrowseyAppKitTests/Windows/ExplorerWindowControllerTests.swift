@@ -194,6 +194,55 @@ import Testing
                 == ExplorerLaunchContext(restoreTabs: true, initialCommand: .goDesktop))
     }
 
+    // New windows and tabs open in names a folder: New Window with none open, from the Dock's menu and a click on the
+    // Dock icon open the tab of the window closed last on it, where that window was; with one open, the front window's
+    // tab on it. A place of the Go menu still opens that tab as it was.
+    @Test func aNewWindowOpensOnTheFolderNewWindowsAndTabsOpenInNames() throws {
+        let store = try makeStore()
+        var old = storedWindow(store, "window-old", ["/Users/demo/a", "/Users/demo/b"], x: 40, y: 60)
+        old.session.activeTabIndex = 1
+        add(store, old)
+        store.rememberClosedWindow("window-old")
+        store.removeExplorerWindow("window-old")
+        store.update { $0.newWindowsOpenIn = .home }
+        let setup = try WindowSetup(store: store)
+
+        setup.controller.openNewWindowFromFront()
+        let new = try #require(setup.windows.first)
+        let opened = setup.store.windowPreferences(new.recordID)
+        #expect(opened.openTabs.map(\.path) == ["/Users/demo"])
+        #expect(opened.lastVisitedPath == "/Users/demo")
+        #expect(opened.openTabs.first?.viewMode == .list)
+        #expect(setup.store.explorerWindows().first?.bounds == old.bounds)
+        #expect(setup.launches[new.recordID] == ExplorerLaunchContext(restoreTabs: true, newTab: true))
+
+        setup.controller.openDefaultWindow(initialCommand: .goDesktop)
+        #expect(setup.store.windowPreferences(setup.windows[1].recordID).openTabs.map(\.path) == ["/Users/demo/b"])
+
+        store.update {
+            $0.newWindowsOpenIn = .other
+            $0.newWindowsFolder = "/Users/demo/work"
+        }
+        // The window in front is the Go menu's: its tab gives way to the folder named.
+        setup.store.updateWindow(setup.windows[1].recordID) { $0.openTabs = [tab("/Users/demo/c")] }
+        setup.controller.openNewWindowFromFront()
+        let fromFront = setup.store.windowPreferences(setup.windows[2].recordID)
+        #expect(fromFront.openTabs.map(\.path) == ["/Users/demo/work"])
+        #expect(setup.launches[setup.windows[2].recordID] == ExplorerLaunchContext(restoreTabs: true, newTab: true))
+    }
+
+    // Before any window has closed, a window opened with none open is on the folder New windows and tabs open in names.
+    @Test func aFirstNewWindowOpensOnTheFolderNewWindowsAndTabsOpenInNames() throws {
+        let store = try makeStore()
+        store.update { $0.newWindowsOpenIn = .home }
+        let setup = try WindowSetup(store: store)
+
+        setup.controller.openDefaultWindow()
+
+        let new = try #require(setup.windows.first)
+        #expect(setup.launches[new.recordID] == ExplorerLaunchContext(startupFolderPath: "/Users/demo", newTab: true))
+    }
+
     // The window closed last keeps its front tab as it was, waiting for nothing: a window view's tab clicked as the
     // window closed, before it took what it waited for, doesn't send a window opened later for a place elsewhere.
     @Test func theWindowClosedLastKeepsItsFrontTabWaitingForNothing() throws {

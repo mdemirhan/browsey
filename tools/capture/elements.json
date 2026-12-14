@@ -469,6 +469,7 @@
     "settings row description": {"swift": "settings.row.description"},
     "settings popup": {"swift": "settings.popup", "labelled": true},
     "settings app popup": {"swift": "settings.appPopup", "labelled": true},
+    "settings folder popup": {"swift": "settings.folderPopup", "labelled": true},
     "settings number field": {"swift": "settings.numberField"},
     "settings checkbox": {"swift": "settings.checkbox"},
     "settings list": {"swift": "settings.list", "labelled": true},

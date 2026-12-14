@@ -838,7 +838,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   a picture fitted again since starts the walk over.
   Faces are found by Vision on the Mac (`FaceFinder`), from the picture drawn, the first time D (or ⇧Z) is pressed for the file, and kept with it.
   No face and no subject either (a blank or flat frame;
-  with no face it walks the subjects, below): a notification at the bottom right of the window, "No faces found", kept up while D (or ⇧Z) is pressed again, a beep only with notifications off, as a beep didn't say why.
+  with no face it walks the subjects, below): a notification at the bottom right of the window, "No faces found", kept up while D (or ⇧Z) is pressed again, not a beep, as a beep didn't say why.
   **Pressed before the picture is drawn** (just stepped to), it waits and zooms once the picture shows, the presses meanwhile adding up, rather than beeping for a picture a moment from showing;
   another picture acted on by then lets them go.
   **In Compare and over several, with Sync Pictures on, one count walks every picture** (with Sync Pictures off, the lead alone walks its faces): the walk's count starts at the first face and goes up by one each D (or ⇧Z), down each ⇧D.
@@ -877,7 +877,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     in Compare and over several each picture to its own with Sync Pictures on;
     pressed before the picture is drawn, it waits for it, as D / ⇧Z does.
     None: a notification in the status bar's words, "No focus point recorded", or "Focus point not read for this camera" for a camera whose point isn't read (a Nikon, a Fuji, a Canon CR3), as most of those files have none read and a beep on each said nothing of why.
-    It is kept up while ⇧A is pressed again, a beep only with notifications off.
+    It is kept up while ⇧A is pressed again.
     It is in the Picture menu after the tools, and in ⋯ with the picture's zooms;
     its button is in Show in Toolbar, unticked at first.
   - **Scores** is a picture tool kept per pane, off at first, its button in Show in Toolbar, unticked at first.

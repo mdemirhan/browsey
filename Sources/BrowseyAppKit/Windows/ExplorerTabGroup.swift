@@ -361,10 +361,25 @@ final class ExplorerTabGroup: ExplorerWindowLike {
 
     private var tabFrame: NSRect { selected?.window?.frame ?? normalFrame }
 
+    /// The folder New Tab and New Window open on from `tab` when Settings ▸ New windows and tabs open in names one
+    /// other than the active pane's (`AppPreferences.newWindowsFolderPath`); nil where they open on that pane's folder.
+    private func newWindowsFolder(from tab: MainWindowController) -> String? {
+        let home = host?.home ?? DiskPath.home.string
+        guard let folder = tab.preferences.newWindowsFolderPath(home: home),
+            !samePath(folder, tab.activePane.shownFolderPath)
+        else { return nil }
+        return folder
+    }
+
     /// `openNewTab` (⌘T): a tab on the folder on screen, with a history of its own and the view, selection and scroll
-    /// of the tab it came from, right after it.
+    /// of the tab it came from, right after it; or on the folder New windows and tabs open in names, as a folder opened
+    /// in a new tab is (`openTab(path:from:)`). Either takes the tab view for new tabs.
     func openNewTab(from tab: MainWindowController) {
         guard !isBlocked, hasRoomForTab() else { return }
+        if let folder = newWindowsFolder(from: tab) {
+            openTab(path: folder, from: tab, asNewTab: true)?.applyNewTabView()
+            return
+        }
         var snapshot = ExplorerTabs.newTab(
             from: tab.snapshot, overSearchResults: tab.activePane.showsSearchResults)
         // In the Viewer on its file where the active pane shows it, however it came there.
@@ -376,9 +391,14 @@ final class ExplorerTabGroup: ExplorerWindowLike {
     }
 
     /// `path` in a new tab after `tab`, with that tab's view and tree. `openedItem`: it opens for an
-    /// item from another app.
-    func openTab(path: String, from tab: MainWindowController, openedItem: OpenedItem? = nil) {
-        guard !isBlocked, !path.isEmpty, hasRoomForTab() else { return }
+    /// item from another app. `asNewTab`: New Tab's, on the folder New windows and tabs open in names rather than a
+    /// folder chosen: it counts as no visit for the Go To box, and a folder that is gone gives way to Home, as New
+    /// Window's does.
+    @discardableResult
+    func openTab(
+        path: String, from tab: MainWindowController, openedItem: OpenedItem? = nil, asNewTab: Bool = false
+    ) -> MainWindowController? {
+        guard !isBlocked, !path.isEmpty, hasRoomForTab() else { return nil }
         var startup = tab.startupTab
         startup.path = path
         startup.favoritePath = nil
@@ -388,12 +408,14 @@ final class ExplorerTabGroup: ExplorerWindowLike {
         startup.viewer = startup.viewMode == .viewer ? tab.activePane.viewerForNewPane : nil
         let opened = MainWindowController(tab: startup, frame: tabFrame, defersWindow: defersWindows)
         opened.startSidebar(like: tab)
-        opened.opensAsArrival = true
+        opened.opensAsArrival = !asNewTab
+        opened.firstFolderGivesWayToHome = asNewTab
         opened.arrivesViaGoTo = openedItem?.isGoTo == true
         // `focusContent`, `selectPath`: an item from another app gives the list the keyboard.
         if openedItem == nil { opened.startingPane = tab.snapshot.focusedPane }
         if let openedItem { opened.showOpenedItem(openedItem) }
         insert(opened, after: tab, select: true)
+        return opened
     }
 
     /// `reopenClosedTab` (⇧⌘T): the tab closed last, back where it was in the row (at the end when fewer tabs are left)
@@ -577,12 +599,15 @@ final class ExplorerTabGroup: ExplorerWindowLike {
 
     /// New Window (⌘N) on the folder on screen, or Open in New Window on `path`, with this tab's view and tree root.
     /// `openedItem`: what the new window's tab does once it has read its folder (an item selected in it).
-    func openNewWindow(from tab: MainWindowController, path: String?, openedItem: OpenedItem? = nil) {
+    func openNewWindow(from tab: MainWindowController, path asked: String?, openedItem: OpenedItem? = nil) {
         // A new window has one pane: the active one's.
         var preference = tab.activePaneTab
-        // New Window, not a folder opened in one: its tab is a new tab, where the pane is in the folder.
-        let newTab = path == nil && openedItem == nil
-        let place = newTab ? tab.activePane.placeForNewPane : nil
+        // New Window, not a folder opened in one: its tab is a new tab, where the pane is in the folder, or on the
+        // folder New windows and tabs open in names, as a folder opened in a new window is.
+        let newTab = asked == nil && openedItem == nil
+        let path = asked ?? (newTab ? newWindowsFolder(from: tab) : nil)
+        let copiesPane = newTab && path == nil
+        let place = copiesPane ? tab.activePane.placeForNewPane : nil
         // The window opens in the Viewer view where the pane shows it, going back to the view the pane goes back to: on
         // its file where it opens where the pane is; on another folder, as the setting to close the Viewer there says.
         let showsAnItem = openedItem?.showsAnItem ?? false
@@ -591,7 +616,7 @@ final class ExplorerTabGroup: ExplorerWindowLike {
             ?? tab.activePane.viewForNewPane
         preference.viewer =
             preference.viewMode != .viewer
-            ? nil : newTab ? tab.activePane.viewerForCopy : tab.activePane.viewerForNewPane
+            ? nil : copiesPane ? tab.activePane.viewerForCopy : tab.activePane.viewerForNewPane
         if let path {
             preference.path = path
             preference.favoritePath = nil

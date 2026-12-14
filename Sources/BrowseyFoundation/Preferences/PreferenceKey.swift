@@ -8,7 +8,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         searchPreviewSizes, searchPreviewLooks, previewSidecars, searchPreviewSidecars, viewerCaptions,
         viewerBackground,
         viewerSidecars, viewerFilmstrip, leavesViewerInAnotherFolder
-    case notificationsEnabled, markClipboardItems, iconPreviewKindsOff, previewFormatBadges, viewerZoomPhysicalPixels,
+    case markClipboardItems, iconPreviewKindsOff, previewFormatBadges, viewerZoomPhysicalPixels,
         viewerShowsHDR,
         autoCalculateFolderSizes,
         showAvailableSpace, folderTreeOpen, propertiesOpen
@@ -24,7 +24,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     case treeRootPath, lastVisitedPath, lastVisitedFavoritePath, favorites, favoritesPlacement, favoritesExpanded
     case locationsExpanded, favoritesInitialized, singleClickExpandTreeItems, folderTree, batchRenameSettings
     case batchRenamePresets, listFilterMatch, treeFilterMatch, convertImagesSettings, textViewerSettings
-    case tabViews, windowViews, newTabViewID, memoryForSpeed, lastRunVersion
+    case tabViews, windowViews, newTabViewID, newWindowsOpenIn, newWindowsFolder, memoryForSpeed, lastRunVersion
 
     /// Preferences this app had and took away: a file's are dropped at the next write, not kept as a newer version's
     /// settings would be (`AppState.unknownPreferences`), and none of these names is used again for something new.
@@ -34,6 +34,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
     /// `compactListWidths`, `iconSizes`, `searchCompactListWidths` and `searchIconSizes` were a size for each of two sets
     /// of sizes, `density` the set shown and the four `compact…View` switches the set before it.
     /// `detailRowOpen` was whether a window showed the Info Row.
+    /// `notificationsEnabled` turned the window's notifications off, each then a beep or nothing.
     /// Names retired below the top level, which nothing reads any more and nothing may take again either: a folder
     /// view's `size`; a pane's and a tab view's `previewSizes`, `previewLook`, `sidecars`, `iconSizes`,
     /// `compactListWidths` and `viewer`; a preview view's `look` and `sizes`; the picture tools' `liveText`; the
@@ -43,7 +44,7 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         "workspaces", "fileActivationAction", "previewSizes", "previewCounts", "searchPreviewCounts", "previewLook",
         "searchPreviewLook", "sidecars", "pictureBackground", "density", "compactListWidths", "iconSizes",
         "searchCompactListWidths", "searchIconSizes", "compactListView", "compactDetailsView", "compactIconView",
-        "compactTreeView", "detailRowOpen",
+        "compactTreeView", "detailRowOpen", "notificationsEnabled",
     ]
 
     /// The field of `AppPreferences` this key names. Every key has one: the switch is the one place that pairs them.
@@ -77,7 +78,6 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .viewerSidecars: .of(\.viewerSidecars)
         case .viewerFilmstrip: .of(\.viewerFilmstrip)
         case .leavesViewerInAnotherFolder: .of(\.leavesViewerInAnotherFolder)
-        case .notificationsEnabled: .of(\.notificationsEnabled)
         case .markClipboardItems: .of(\.markClipboardItems)
         case .iconPreviewKindsOff: .of(\.iconPreviewKindsOff)
         case .previewFormatBadges: .of(\.previewFormatBadges)
@@ -137,6 +137,8 @@ public enum PreferenceKey: String, CaseIterable, Sendable, Hashable {
         case .tabViews: .of(\.tabViews)
         case .windowViews: .of(\.windowViews)
         case .newTabViewID: .of(\.newTabViewID)
+        case .newWindowsOpenIn: .of(\.newWindowsOpenIn)
+        case .newWindowsFolder: .ofPath(\.newWindowsFolder)
         case .memoryForSpeed: .of(\.memoryForSpeed)
         case .lastRunVersion: .of(\.lastRunVersion)
         }

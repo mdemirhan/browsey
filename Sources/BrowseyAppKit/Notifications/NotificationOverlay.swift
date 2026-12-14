@@ -15,12 +15,9 @@ final class NotificationOverlay: NSView {
     private var cards: [String: ToastCardView] = [:]
     private let card: ProgressCardView
 
-    static func install(in host: NSView, bars: @escaping () -> [NSView], isEnabled: @escaping () -> Bool)
-        -> NotificationOverlay
-    {
+    static func install(in host: NSView, bars: @escaping () -> [NSView]) -> NotificationOverlay {
         let overlay = NotificationOverlay()
         overlay.bars = bars
-        overlay.toasts.isEnabled = isEnabled
         overlay.frame = host.bounds
         overlay.autoresizingMask = [.width, .height]
         host.addSubview(overlay)
@@ -45,7 +42,7 @@ final class NotificationOverlay: NSView {
     }
 
     /// Shows a notification of `title` alone in the window, or keeps the same one showing longer
-    /// (`ToastCenter.pushOnce`); false when none shows: no window can take one, or notifications are off.
+    /// (`ToastCenter.pushOnce`); false when none shows: no window can take one, or a capture scenario keeps them off.
     @discardableResult
     static func pushOnce(_ kind: ToastKind, title: String, in window: NSWindow?) -> Bool {
         guard let overlay = overlay(for: window) else { return false }
@@ -80,11 +77,6 @@ final class NotificationOverlay: NSView {
         guard !card.isHidden else { return nil }
         let hit = card.hitTest(local)
         return hit === card ? nil : hit
-    }
-
-    /// Notifications are turned off: those showing go (`notificationsEnabled`).
-    func notificationsSettingChanged() {
-        if !toasts.isEnabled() { toasts.clear() }
     }
 
     // MARK: Showing

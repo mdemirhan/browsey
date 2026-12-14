@@ -117,12 +117,13 @@ struct AppStateRoundTripTests {
             let original = try #require(Kit.json(Self.everyKey)["preferences"]?.object)
             let rewritten = try #require(Kit.readFile(path)["preferences"]?.object)
             let kept = original.filter { !PreferenceKey.retired.contains($0.key) }
-            #expect(kept.count == original.count - 1)
+            #expect(kept.count == original.count - 2)
             for (key, value) in kept where key != "batchRenameSettings" {
                 #expect(rewritten[key] == value, "\(key)")
             }
             #expect(Set(rewritten.keys).isSuperset(of: Set(kept.keys)))
             #expect(rewritten["detailRowOpen"] == nil)
+            #expect(rewritten["notificationsEnabled"] == nil)
             let windows = try #require(Kit.readFile(path)["windows"]?.array)
             #expect(
                 windows.first?["bounds"]

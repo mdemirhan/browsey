@@ -57,6 +57,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 - **Tabs**, up to 25 per window, each keeping its own folder, history, folder tree, view, sort order, and search.
   `⌘T` opens a tab on the folder you're in, with the same items selected and the list scrolled to the same place, and `⌘N` a window the same way; `⇧⌘T` reopens the last closed tab as you left it.
+  With *New windows and tabs open in* in Settings → General set to Home, or to a folder you choose with Other…, new tabs and windows open there instead.
 - **Two panes** in any tab (`⌘\`), each with its own folder, history, view, filter, and search.
   `⌃⌥C` (or `F5`) copies the selection to the other pane and `⌃⌥M` (or `F6`) moves it;
   `⌃⌘↓` opens the selected folder in a new tab, `⌥⌘↓` opens the selected folder in the other pane (or shows the selected file there in the Viewer), and `⌘U` swaps the two panes.
@@ -439,7 +440,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Customizable toolbar**: choose View ▸ Customize Toolbar (or right-click the toolbar) to drag controls in, reorder them, or remove them.
 - **Middle-truncating menus**: long names in menus truncate in the middle so menus stay compact and readable.
 - **Settings** has four pages: General, Previews, Files and Shortcuts.
-- **Everyday preferences**: choose your preferred text editor and terminal app, prioritize apps in Open With, configure double-click (Open with Its App or Show in Viewer) and Return (Rename or Show in Viewer) separately for the file views and the preview views, choose whether mounted disk images and extracted archives open in a new tab or window, limit how many items Open and Edit act on at once, and turn session restore, notifications and the marks on copied and cut items on or off.
+- **Everyday preferences**: choose your preferred text editor and terminal app, prioritize apps in Open With, configure double-click (Open with Its App or Show in Viewer) and Return (Rename or Show in Viewer) separately for the file views and the preview views, choose whether mounted disk images and extracted archives open in a new tab or window, limit how many items Open and Edit act on at once, choose where new windows and tabs open (the folder you're in, Home or a folder you choose), and turn reopening your windows and tabs at start and the marks on copied and cut items on or off.
 
 ## With the rest of the Mac
 

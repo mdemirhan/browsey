@@ -13,8 +13,6 @@ struct PreferenceAreas: OptionSet, Sendable {
     /// The panes' columns and sizes (`ListColumnState`), the keys the size slider names, and what a pane noted of the
     /// columns and sizes it changed.
     static let columns = PreferenceAreas(rawValue: 1 << 1)
-    /// The notifications on screen, which go when they are turned off.
-    static let notifications = PreferenceAreas(rawValue: 1 << 2)
     /// The marks of copied and cut items, in the lists and the tree.
     static let clipboardMarks = PreferenceAreas(rawValue: 1 << 3)
     /// What hears `ExplorerWindowChange.preferences`: the toolbar, the Info panel and the menus.
@@ -26,7 +24,7 @@ struct PreferenceAreas: OptionSet, Sendable {
     static let statusBar = PreferenceAreas(rawValue: 1 << 6)
 
     static let all: PreferenceAreas = [
-        .sidebar, .columns, .notifications, .clipboardMarks, .commands, .previews, .statusBar,
+        .sidebar, .columns, .clipboardMarks, .commands, .previews, .statusBar,
     ]
 
     /// What of a tab is done again for `change`. The tab of the window that made the change goes by every key it set,
@@ -64,8 +62,6 @@ extension PreferenceKey {
         case .shortcutOverrides:
             // The size slider names the keys of the size commands.
             [.columns, .commands]
-        case .notificationsEnabled:
-            [.notifications, .commands]
         case .markClipboardItems:
             [.clipboardMarks, .commands]
         case .memoryForSpeed, .viewerZoomPhysicalPixels, .viewerShowsHDR:
@@ -92,8 +88,8 @@ extension PreferenceKey {
             .treeWidth, .inspectorWidth, .restoreSessionOnStartup, .openTabs, .activeTabIndex, .treeRootPath,
             .lastVisitedPath, .lastVisitedFavoritePath, .favoritesExpanded, .locationsExpanded,
             .batchRenameSettings, .batchRenamePresets, .listFilterMatch, .treeFilterMatch, .convertImagesSettings,
-            .textViewerSettings, .tabViews, .windowViews, .newTabViewID, .leavesViewerInAnotherFolder,
-            .lastRunVersion:
+            .textViewerSettings, .tabViews, .windowViews, .newTabViewID, .newWindowsOpenIn, .newWindowsFolder,
+            .leavesViewerInAnotherFolder, .lastRunVersion:
             .commands
         }
     }

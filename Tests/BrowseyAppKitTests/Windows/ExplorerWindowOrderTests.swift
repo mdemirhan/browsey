@@ -101,7 +101,7 @@ import Testing
 
         let preferences = channel.update(from: 1) {
             $0.treeWidth = 345
-            $0.notificationsEnabled = false
+            $0.autoCalculateFolderSizes = false
         }
 
         #expect(preferences.treeWidth == 345)
@@ -110,8 +110,8 @@ import Testing
         #expect(
             changes.last?.change
                 == PreferencesChange(
-                    keys: [.notificationsEnabled], senderID: 1, written: [.treeWidth, .notificationsEnabled],
-                    changed: [.treeWidth, .notificationsEnabled]))
+                    keys: [.autoCalculateFolderSizes], senderID: 1, written: [.treeWidth, .autoCalculateFolderSizes],
+                    changed: [.treeWidth, .autoCalculateFolderSizes]))
 
         // From Settings: the app's preferences only.
         channel.update(from: 2) { $0.theme = .light }

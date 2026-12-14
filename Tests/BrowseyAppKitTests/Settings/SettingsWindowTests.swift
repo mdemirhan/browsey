@@ -121,7 +121,7 @@ import Testing
         let titles = views("settings.row.title", in: view).compactMap { ($0 as? NSTextField)?.stringValue }
         #expect(
             titles == [
-                "Theme", "Accent color", "Reopen previous windows and tabs", "Show notifications",
+                "Theme", "Accent color", "Reopen windows and tabs when Browsey starts", "New windows and tabs open in",
                 "Mark copied and cut items", "Calculate folder sizes automatically",
                 "Show available space in every folder", "Close the Viewer when opening another folder",
                 "Use more memory, disk and processor for speed",
@@ -263,25 +263,61 @@ import Testing
         let switches = views("settings.switch", in: controller.settingsView).compactMap { $0 as? SettingsSwitch }
         #expect(
             switches.map { $0.accessibilityLabel() ?? "" } == [
-                "Reopen previous windows and tabs", "Show notifications", "Mark copied and cut items",
+                "Reopen windows and tabs when Browsey starts", "Mark copied and cut items",
                 "Calculate folder sizes automatically", "Show available space in every folder",
                 "Close the Viewer when opening another folder",
             ])
         // On at first but the room left on the disk in every folder, which Finder too shows only when asked.
-        #expect(switches.map(\.isOn) == [true, true, true, true, false, true])
+        #expect(switches.map(\.isOn) == [true, true, true, false, true])
         #expect(switches.allSatisfy { $0.frame.size == SettingsMetrics.switchSize })
         for control in switches { Kit.click(control) }
         #expect(
             recorder.saved == [
-                "restoreSessionOnStartup": .bool(false), "notificationsEnabled": .bool(false),
+                "restoreSessionOnStartup": .bool(false),
                 "markClipboardItems": .bool(false), "autoCalculateFolderSizes": .bool(false),
                 "showAvailableSpace": .bool(true), "leavesViewerInAnotherFolder": .bool(false),
             ])
-        // No duration to set for notifications.
-        let notifications = try Kit.row("Show notifications", in: controller)
+        let reopen = try Kit.row("Reopen windows and tabs when Browsey starts", in: controller)
         #expect(
-            notifications.descriptionText?.stringValue
-                == "Short messages in the window, such as when a copy, a move or a move to the Trash finishes.")
+            reopen.descriptionText?.stringValue
+                == "The windows and tabs that were open when you quit come back. Otherwise one window opens in Home.")
+    }
+
+    @Test func choosesWhereNewWindowsAndTabsOpenFromItsPopUp() async throws {
+        let (controller, recorder) = Kit.make()
+        let popup = try Kit.control("New windows and tabs open in", SettingsFolderPopup.self, in: controller)
+        #expect(popup.itemTitles == ["Current Folder", "Home", "", "Other…"])
+        #expect(popup.titleOfSelectedItem == "Current Folder")
+        #expect(popup.itemArray[2].isSeparatorItem)
+        popup.choose(at: 1)
+        #expect(recorder.patches.last == ["newWindowsOpenIn": .string("home")])
+        #expect(popup.titleOfSelectedItem == "Home")
+        // Choosing what is chosen changes nothing.
+        let patches = recorder.patches.count
+        popup.choose(at: 1)
+        #expect(recorder.patches.count == patches)
+        // Other… picks a folder, which then shows by its name above Other….
+        recorder.pickedFolder = "/Users/someone/Work"
+        popup.choose(at: 3)
+        #expect(popup.titleOfSelectedItem == "Home")
+        await Kit.settle()
+        #expect(recorder.saved["newWindowsOpenIn"] == .string("other"))
+        #expect(recorder.saved["newWindowsFolder"] == .string("/Users/someone/Work"))
+        #expect(popup.itemTitles == ["Current Folder", "Home", "Work", "", "Other…"])
+        #expect(popup.titleOfSelectedItem == "Work")
+        #expect(recorder.folderPickerStarts == [nil])
+        // Back to Current Folder, the folder kept for Other.
+        popup.choose(at: 0)
+        #expect(recorder.saved["newWindowsOpenIn"] == .string("currentFolder"))
+        #expect(popup.itemTitles == ["Current Folder", "Home", "Work", "", "Other…"])
+        // A cancelled picker changes nothing, and starts where the folder chosen is.
+        recorder.pickedFolder = nil
+        let before = recorder.patches.count
+        popup.choose(at: 4)
+        await Kit.settle()
+        #expect(recorder.patches.count == before)
+        #expect(recorder.folderPickerStarts == [nil, "/Users/someone/Work"])
+        #expect(popup.titleOfSelectedItem == "Current Folder")
     }
 
     // MARK: Saving
@@ -294,15 +330,16 @@ import Testing
         // Each edit changes the app's preferences, with only what it changed.
         Kit.click(switches[1])
         Kit.click(switches[2])
-        #expect(recorder.patches == [["notificationsEnabled": .bool(false)], ["markClipboardItems": .bool(false)]])
+        #expect(recorder.patches == [["markClipboardItems": .bool(false)], ["autoCalculateFolderSizes": .bool(false)]])
         // Another window's change is shown and not written back.
-        recorder.current.autoCalculateFolderSizes = false
-        controller.preferencesChanged(PreferencesChange(keys: [.autoCalculateFolderSizes], senderID: 3))
         #expect(!switches[3].isOn)
+        recorder.current.showAvailableSpace = true
+        controller.preferencesChanged(PreferencesChange(keys: [.showAvailableSpace], senderID: 3))
+        #expect(switches[3].isOn)
         #expect(recorder.patches.count == 2)
         // The window's own change, told back to it, changes nothing.
         controller.preferencesChanged(PreferencesChange(keys: [.markClipboardItems], senderID: nil))
-        #expect(!switches[2].isOn)
+        #expect(!switches[1].isOn)
         #expect(recorder.patches.count == 2)
     }
 

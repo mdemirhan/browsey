@@ -1,14 +1,14 @@
 import BrowseyFoundation
 import Foundation
 
-/// The notifications of one window: at most three at once, each gone after four seconds. Nothing is kept while
-/// "Show notifications" is off.
+/// The notifications of one window: at most three at once, each gone after four seconds.
 @MainActor
 final class ToastCenter {
     private(set) var entries: [ToastEntry] = []
     /// Told when the list changed: `arrived` is the id of a notification that has just been added, if one was.
     var onChange: (_ arrived: String?) -> Void = { _ in }
-    /// Whether notifications are on (`notificationsEnabled`).
+    /// Whether notifications show: always, but for the capture tool's pictures, which a scenario keeps free of them
+    /// (`notificationsEnabled` in its `prefs`, `AutomationNotificationPrefs`). Nothing is kept while they don't.
     var isEnabled: () -> Bool = { true }
     /// The clock in milliseconds, and how a timer is made (tests give their own).
     var now: () -> Double = { Date().timeIntervalSinceReferenceDate * 1000 }
@@ -48,7 +48,7 @@ final class ToastCenter {
     }
 
     /// A notification of `title` alone, said again: the same one showing stays, its four seconds begun again, rather
-    /// than another of the same words stacked over it (a key pressed again, held down). Nil with notifications off.
+    /// than another of the same words stacked over it (a key pressed again, held down). Nil while none show (`isEnabled`).
     @discardableResult
     func pushOnce(_ kind: ToastKind, title: String) -> String? {
         guard isEnabled() else { return nil }

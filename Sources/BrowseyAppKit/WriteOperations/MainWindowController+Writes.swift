@@ -77,8 +77,8 @@ extension MainWindowController {
             // search results or the Trash. Move Items Here moves every item, as Finder's does after Copy.
             // What was copied last is pasted, in any app: files copied in Finder are taken in first.
             // With nothing on the clipboard, or nowhere to paste, the key beeps, as a key that can't act does. With
-            // an image or text instead of files, Paste and Paste Selection say Paste as File saves it, or beep with
-            // notifications off.
+            // an image or text instead of files, Paste and Paste Selection say Paste as File saves it, or beep where
+            // no notification can show.
             let moveAll = command == .moveItemsHere
             afterLookingAtSystemClipboard { [weak self] in
                 guard let self else { return }

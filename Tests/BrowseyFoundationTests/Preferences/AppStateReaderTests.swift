@@ -358,16 +358,16 @@ struct AppStateReaderTests {
     @Test func aWindowKeepsItsOwnSessionKeysOverTheApps() {
         let state = Self.read(
             """
-            {"preferences": {"treeWidth": 300, "notificationsEnabled": false, "propertiesOpen": false},
+            {"preferences": {"treeWidth": 300, "autoCalculateFolderSizes": false, "propertiesOpen": false},
              "windows": [{"id": "window-a", "session": {"treeWidth": 400, "propertiesOpen": true,
-                                                        "notificationsEnabled": true}}]}
+                                                        "autoCalculateFolderSizes": true}}]}
             """)
         let window = state.windows?.first
         #expect(window?.session.treeWidth == 400)
         #expect(window?.session.propertiesOpen == true)
-        // notificationsEnabled is not a session key: the window's copy is ignored.
+        // autoCalculateFolderSizes is not a session key: the window's copy is ignored.
         let merged = window?.session.applied(to: state.preferences ?? .defaults())
-        #expect(merged?.notificationsEnabled == false)
+        #expect(merged?.autoCalculateFolderSizes == false)
         #expect(merged?.treeWidth == 400)
         #expect(state.preferences?.treeWidth == 300)
     }

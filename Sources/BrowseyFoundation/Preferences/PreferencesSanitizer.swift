@@ -390,7 +390,6 @@ public enum PreferencesSanitizer {
             viewerFilmstrip: FilmstripLook.sanitize(record["viewerFilmstrip"], defaults.viewerFilmstrip),
             leavesViewerInAnotherFolder: bool(
                 record, "leavesViewerInAnotherFolder", defaults.leavesViewerInAnotherFolder),
-            notificationsEnabled: bool(record, "notificationsEnabled", defaults.notificationsEnabled),
             markClipboardItems: bool(record, "markClipboardItems", defaults.markClipboardItems),
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),
             previewFormatBadges: bool(record, "previewFormatBadges", defaults.previewFormatBadges),
@@ -459,6 +458,9 @@ public enum PreferencesSanitizer {
             // Read on its own, as every key is: one that names no tab view does nothing (`applyNewTabView`).
             newTabViewID: record["newTabViewID"] == nil
                 ? defaults.newTabViewID : nonEmptyString(record["newTabViewID"]),
+            newWindowsOpenIn: choice(record, "newWindowsOpenIn", defaults.newWindowsOpenIn),
+            newWindowsFolder: record["newWindowsFolder"] == nil
+                ? defaults.newWindowsFolder : nonEmptyString(record["newWindowsFolder"]),
             memoryForSpeed: choice(record, "memoryForSpeed", defaults.memoryForSpeed),
             // A record that doesn't hold it (a window's session read over the app's) keeps the one it has.
             lastRunVersion: record["lastRunVersion"] == nil

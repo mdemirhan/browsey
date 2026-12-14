@@ -55,7 +55,6 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// (Follow, Open in Other Pane, a link, a file opened from another app) keeping it; off, the Viewer going on into
     /// a folder with no view of its own.
     public var leavesViewerInAnotherFolder: Bool
-    public var notificationsEnabled: Bool
     /// Items that were copied or cut flash and keep a mark, in the folder tree and the file list.
     public var markClipboardItems: Bool
     /// The kinds of file whose previews the Icons view doesn't show, each file showing its kind's icon instead
@@ -150,6 +149,10 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     public var windowViews: [WindowView]
     /// The tab view New Tab and New Window open with; nil for none, and a new tab has one pane as before.
     @NullEncoded public var newTabViewID: String?
+    /// Settings → General ▸ New windows and tabs open in: Current Folder at first.
+    public var newWindowsOpenIn: NewWindowsOpenIn
+    /// The folder chosen with Other…, kept while another choice is made; nil before one is chosen.
+    @NullEncodedPath public var newWindowsFolder: String?
     /// Settings → General ▸ Use more memory, disk and processor for speed: how far the viewer and the Previews view read
     /// ahead and what their caches keep, in memory and on disk.
     public var memoryForSpeed: MemoryForSpeed
@@ -175,7 +178,6 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             searchPreviewSidecars: .defaults,
             viewerCaptions: ViewerKeeps.firstCaptions, viewerBackground: .window, viewerSidecars: .fold,
             viewerFilmstrip: .first, leavesViewerInAnotherFolder: true,
-            notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [], previewFormatBadges: false,
             viewerZoomPhysicalPixels: false, viewerShowsHDR: true,
             autoCalculateFolderSizes: true, showAvailableSpace: false, folderTreeOpen: true, propertiesOpen: false,
@@ -195,7 +197,8 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             batchRenameSettings: .defaults, batchRenamePresets: [], listFilterMatch: .fuzzy,
             treeFilterMatch: .fuzzy, convertImagesSettings: .defaults, textViewerSettings: .defaults, tabViews: [],
             windowViews: [],
-            newTabViewID: nil, memoryForSpeed: .standard, lastRunVersion: nil)
+            newTabViewID: nil, newWindowsOpenIn: .currentFolder, newWindowsFolder: nil, memoryForSpeed: .standard,
+            lastRunVersion: nil)
     }
 
     /// The tag each tag key puts on: chosen, set to None, or its default, named by `colorNames` as macOS names it.
@@ -213,6 +216,17 @@ extension AppPreferences {
     /// What a double-click on a file does in views of `views`.
     public func doubleClickAction(in views: OpeningViews) -> DoubleClickAction {
         views == .previews ? previewsDoubleClickAction : doubleClickAction
+    }
+
+    /// The folder New Tab and New Window open on (Settings ▸ New windows and tabs open in), `home` being the home
+    /// folder; nil where they open on the folder they would anyway: Current Folder, or Other before a folder is chosen.
+    /// Every way a new tab or window opens asks this and nothing else.
+    public func newWindowsFolderPath(home: String) -> String? {
+        switch newWindowsOpenIn {
+        case .currentFolder: nil
+        case .home: home
+        case .other: newWindowsFolder
+        }
     }
 
     /// Return renames in every view, in some of them (which), or in none.

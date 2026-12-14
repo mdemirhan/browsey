@@ -69,8 +69,8 @@ struct SavedPathsStateTests {
             let files = RecordingFileSystem()
             let store = Kit.store(Kit.statePath(folder), fileSystem: files)
             // Each file is changed and put back, so each is written: a file is written when it has been changed.
-            store.update { $0.notificationsEnabled = false }
-            store.update { $0.notificationsEnabled = true }
+            store.update { $0.autoCalculateFolderSizes = false }
+            store.update { $0.autoCalculateFolderSizes = true }
             store.updateFolderViews { $0.set(FolderView(path: "/tmp/x", keeps: FolderViewKeeps(view: .list))) }
             store.updateFolderViews { $0.remove("/tmp/x") }
             store.recordFolderVisit("/tmp/x", kind: .stay, now: 9_000)
