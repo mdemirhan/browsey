@@ -231,10 +231,24 @@ final class ReviewChoicePopUp: NSPopUpButton, ThemeApplying {
     private static var widths: [String: CGFloat] = [:]
     private var titlesKey = ""
 
+    /// Readies `preferredWidth` for these choices without filling the menu, where it was measured before: a row
+    /// measured for its height only.
+    func prepareWidth(_ choices: [CopyPasteChoice], blockedReason: String?) {
+        let key = Self.titlesKey(choices, blockedReason: blockedReason)
+        if Self.widths[key] != nil {
+            titlesKey = key
+        } else if let first = choices.first {
+            set(choices, selected: first, blockedReason: blockedReason, label: "")
+        }
+    }
+
+    private static func titlesKey(_ choices: [CopyPasteChoice], blockedReason: String?) -> String {
+        choices.map { ReviewSheetText.choiceTitle($0, blockedReason: blockedReason) }.joined(separator: "\u{1F}")
+    }
+
     /// Sets the items, and the one chosen.
     func set(_ choices: [CopyPasteChoice], selected: CopyPasteChoice, blockedReason: String?, label: String) {
-        titlesKey = choices.map { ReviewSheetText.choiceTitle($0, blockedReason: blockedReason) }
-            .joined(separator: "\u{1F}")
+        titlesKey = Self.titlesKey(choices, blockedReason: blockedReason)
         removeAllItems()
         for choice in choices {
             let item = NSMenuItem(

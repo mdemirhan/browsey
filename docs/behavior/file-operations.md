@@ -118,7 +118,8 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
   There, every line says what Replace deletes, and that the person is asked first, as the paste asks before deleting anything for good.
 - **The sheet grows with the window**: as wide as it less 48, up to 900 (the owner, 2026-12-14).
 - **Return presses the sheet's start button wherever the keyboard is in it**, the "For all conflicts" bar included, as in a macOS dialog (the owner, 2026-12-14), but a row's choice menu and a link, which take it themselves; never when the start replaces something, which takes a click.
-- **"Show all" draws every row at once**, after the first 300; each row's choice menu is measured once for each set of choices, as the system's measure took most of the time with thousands of rows.
+- **The list makes views only for the rows on screen** and a margin of 400 pt around them, reusing them as it scrolls; every row is measured, by a view kept out of the window, so the list is as long as all its rows. Thousands of row views held the main thread for seconds, and past 35 s with 5,000, as the window's layout engine takes longer for each frame set the more views it holds; with this, at 1,000 conflicts in a debug build, opening the sheet holds it 0.2 s and "Show all" 0.5 s, and at 5,000 "Show all" 2.1 s.
+  "Show all" lists the rest after the first 300. Tab from a row's choice goes to the next row's, scrolling it into view; the row with the keyboard keeps its view wherever it is scrolled to. A row's choice menu is measured once for each set of choices.
 - **One file already there is asked about in a wide alert**, as Finder asks: the same facts as lines, then what Keep Both and Replace do.
 - **What the review asks of the disk off the main thread**: whether the folder pasted into has a Trash, on a thread of its own beside the analysis; Cancel ends the review without waiting for it.
 

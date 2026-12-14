@@ -80,9 +80,27 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
     let bar: ReviewBarView?
     let cancelButton = SystemButton(title: "Cancel")
     let primaryButton = SystemButton(title: "")
-    private var rowViews: [String: ReviewRowView] = [:]
-    private var shownRows: [ReviewRowView] = []
     private let moreLink = SheetLink(title: "")
+    /// The rows listed: the first 300 until "Show all". Each is measured, and views are made only for those on screen
+    /// and a margin around them, as thousands of views held the main thread for seconds: the window's layout engine
+    /// takes longer for each frame set the more views it holds.
+    private var listedRows: [ReviewRow] = []
+    private var addsLabel = ""
+    /// Each listed row's top in the list and its height, at `measuredWidth`; measured again once the rows or the
+    /// width change.
+    private var rowTops: [CGFloat] = []
+    private var rowHeights: [CGFloat] = []
+    private var measuredWidth: CGFloat?
+    /// Bumped as the rows change: a view shows its row again when it shows an older one.
+    private var version = 0
+    /// The views on screen, by row, and those put by, hidden, for the rows a scroll brings.
+    private var liveViews: [Int: ReviewRowView] = [:]
+    private var spareViews: [ReviewRowView] = []
+    private var shown: [ObjectIdentifier: (index: Int, version: Int)] = [:]
+    /// Measures a row's height, never in the window.
+    private let measuringRow = ReviewRowView()
+    /// Rows made beyond what is visible, above and below, so a scroll finds them there.
+    private static let margin: CGFloat = 400
     /// Closes it, nothing started.
     var onClose: () -> Void = {}
     /// Starts with the choices on screen.
@@ -118,8 +136,17 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         moreLink.action = #selector(showAllPressed(_:))
         moreLink.setAccessibilityIdentifier("reviewSheet.showAll")
         list.addSubview(moreLink)
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(listScrolled(_:)), name: NSView.boundsDidChangeNotification,
+            object: scroll.contentView)
         model.onChange = { [weak self] in self?.update() }
         update()
+    }
+
+    @objc private func listScrolled(_ notification: Notification) {
+        guard let width = measuredWidth else { return }
+        placeVisibleRows(width: width)
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
@@ -136,26 +163,24 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         primaryButton.isDestructive = text.replacing
         note.set(text.note, warning: text.noteIsWarning)
         bar?.update()
-        var next: [String: ReviewRowView] = [:]
-        shownRows = model.visibleRows.map { row in
-            let view = rowViews[row.id] ?? ReviewRowView()
-            if view.superview !== list { list.addSubview(view) }
-            view.configure(row, addsLabel: text.addsLabel) { [weak self] choice in
-                self?.model.choose(choice, for: row.node)
-            }
-            next[row.id] = view
-            return view
-        }
-        for (id, view) in rowViews where next[id] == nil { view.removeFromSuperview() }
-        rowViews = next
+        listedRows = Array(model.visibleRows)
+        addsLabel = text.addsLabel
+        version += 1
+        measuredWidth = nil
         moreLink.title = ReviewSheetText.showAll(model.rows.count)
         moreLink.isHidden = model.hiddenRowCount == 0
         showsList = !model.rows.isEmpty
+        // The rows on screen show the change at once, as a choice changes them, not at the next layout.
+        if list.bounds.width > 0 {
+            measureRows(width: list.bounds.width)
+            placeVisibleRows(width: list.bounds.width)
+        }
         contentChanged()
         applyTheme(theme, throughSubviews: true)
     }
 
-    var rowViewsShown: [ReviewRowView] { shownRows }
+    /// The rows' views made now, in the list's order: those on screen and a margin around them.
+    var rowViewsShown: [ReviewRowView] { liveViews.sorted { $0.key < $1.key }.map(\.value) }
 
     // MARK: Layout
 
@@ -168,27 +193,19 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
     }
 
     override func layoutRows(width: CGFloat) -> CGFloat {
-        var y = listInsets.top
+        let line = CGFloat(CopyPasteSheetLayout.border)
+        if measuredWidth != width || rowHeights.count != listedRows.count { measureRows(width: width) }
+        // Each row after the first starts with its 1 pt line; a row marked Replace has its tint under it too.
         var separators: [CGFloat] = []
         var tintedSeparators: [CGFloat] = []
-        // Each row after the first starts with its 1 pt line.
-        let line = CGFloat(CopyPasteSheetLayout.border)
-        for (index, view) in shownRows.enumerated() {
-            if index > 0 {
-                separators.append(y)
-                // The line is the row's top border: a row marked Replace has its tint under it too.
-                if view.isReplacing { tintedSeparators.append(y) }
-                y += line
-            }
-            let height = view.height(forWidth: width)
-            let frame = NSRect(x: 0, y: y, width: width, height: height)
-            // The sheet lays out every row to measure itself, then again to place them: a frame set again unchanged
-            // still costs the window's layout engine, in proportion to the views already in it.
-            if view.frame != frame { view.frame = frame }
-            y += height
+        for index in listedRows.indices.dropFirst() {
+            let y = rowTops[index] - line
+            separators.append(y)
+            if listedRows[index].choice == .overwrite { tintedSeparators.append(y) }
         }
+        var y = listedRows.indices.last.map { rowTops[$0] + rowHeights[$0] } ?? listInsets.top
         if !moreLink.isHidden {
-            if !shownRows.isEmpty {
+            if !listedRows.isEmpty {
                 separators.append(y)
                 y += line
             }
@@ -201,7 +218,89 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         }
         list.separators = separators
         list.tintedSeparators = tintedSeparators
+        placeVisibleRows(width: width)
         return y - listInsets.top
+    }
+
+    /// Every listed row's height at `width`, by a view of its own that is never in the window.
+    private func measureRows(width: CGFloat) {
+        let line = CGFloat(CopyPasteSheetLayout.border)
+        var y = listInsets.top
+        rowTops = []
+        rowHeights = []
+        rowTops.reserveCapacity(listedRows.count)
+        rowHeights.reserveCapacity(listedRows.count)
+        for (index, row) in listedRows.enumerated() {
+            if index > 0 { y += line }
+            measuringRow.configure(row, addsLabel: addsLabel, measuring: true) { _ in }
+            let height = measuringRow.height(forWidth: width)
+            rowTops.append(y)
+            rowHeights.append(height)
+            y += height
+        }
+        measuredWidth = width
+    }
+
+    /// Makes views for the rows on screen and the margin around them, from those put by first, and puts by the rest.
+    /// The row that has the keyboard keeps its view wherever it is scrolled to.
+    private func placeVisibleRows(width: CGFloat) {
+        guard rowHeights.count == listedRows.count else { return }
+        let visible = scroll.contentView.bounds
+        let top = visible.minY - Self.margin
+        let bottom = top + max(visible.height, scroll.frame.height, 600) + 2 * Self.margin
+        // The first row ending below `top`.
+        var low = 0
+        var high = listedRows.count
+        while low < high {
+            let middle = (low + high) / 2
+            if rowTops[middle] + rowHeights[middle] < top { low = middle + 1 } else { high = middle }
+        }
+        var wanted = IndexSet()
+        var index = low
+        while index < listedRows.count, rowTops[index] <= bottom {
+            wanted.insert(index)
+            index += 1
+        }
+        let focused = window?.firstResponder as? NSView
+        for (index, view) in liveViews where !wanted.contains(index) {
+            if let focused, focused.isDescendant(of: view) {
+                wanted.insert(index)
+                continue
+            }
+            liveViews[index] = nil
+            view.isHidden = true
+            spareViews.append(view)
+        }
+        for index in wanted {
+            let view = liveViews[index] ?? takeView()
+            liveViews[index] = view
+            if shown[ObjectIdentifier(view)].map({ $0.index != index || $0.version != version }) ?? true {
+                let row = listedRows[index]
+                view.configure(row, addsLabel: addsLabel) { [weak self] choice in
+                    self?.model.choose(choice, for: row.node)
+                }
+                shown[ObjectIdentifier(view)] = (index, version)
+            }
+            let frame = NSRect(x: 0, y: rowTops[index], width: width, height: rowHeights[index])
+            if view.frame != frame { view.frame = frame }
+            if view.isHidden { view.isHidden = false }
+        }
+    }
+
+    /// A view put by, or a new one in the list.
+    private func takeView() -> ReviewRowView {
+        if let view = spareViews.popLast() { return view }
+        let view = ReviewRowView()
+        list.addSubview(view)
+        view.applyTheme(theme, throughSubviews: true)
+        return view
+    }
+
+    /// Scrolls row `index` into view and makes its view.
+    private func reveal(_ index: Int) {
+        guard rowTops.indices.contains(index), let width = measuredWidth else { return }
+        list.scrollToVisible(NSRect(x: 0, y: rowTops[index], width: width, height: rowHeights[index]))
+        placeVisibleRows(width: width)
     }
 
     // MARK: Keys
@@ -209,9 +308,28 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
     override func focusOrder() -> [NSView] {
         var order: [NSView] = []
         if let bar { order += bar.focusOrder() }
-        order += shownRows.compactMap { $0.popUp.isHidden ? nil : $0.popUp }
+        order += rowViewsShown.compactMap { $0.popUp.isHidden ? nil : $0.popUp }
         if !moreLink.isHidden { order.append(moreLink) }
         return order + buttons.filter(\.isEnabled)
+    }
+
+    /// Tab from one row's choice goes to the next row that has one, made and scrolled to where it is off screen, as
+    /// the rows on screen are all that have views; from the first and the last it leaves the list as the order says.
+    override func cycleFocus(backward: Bool) {
+        let focused = focusedControl
+        if let current = liveViews.first(where: { $0.value.popUp === focused })?.key {
+            let step = backward ? -1 : 1
+            var next = current + step
+            while listedRows.indices.contains(next), listedRows[next].choice == nil { next += step }
+            if listedRows.indices.contains(next) {
+                reveal(next)
+                if let popUp = liveViews[next]?.popUp {
+                    moveKeyboard(to: popUp)
+                    return
+                }
+            }
+        }
+        super.cycleFocus(backward: backward)
     }
 
     override var initialResponder: NSView? { primaryButton.isEnabled ? primaryButton : cancelButton }
@@ -496,7 +614,11 @@ final class ReviewRowView: NSView, ThemeApplying {
 
     override var isFlipped: Bool { true }
 
-    func configure(_ row: ReviewRow, addsLabel adds: String, onChoice: @escaping (CopyPasteChoice) -> Void) {
+    /// Shows `row`. `measuring`: only for its height, so its choice menu is sized, not filled.
+    func configure(
+        _ row: ReviewRow, addsLabel adds: String, measuring: Bool = false,
+        onChoice: @escaping (CopyPasteChoice) -> Void
+    ) {
         self.row = row
         self.onChoice = onChoice
         measured = nil
@@ -544,9 +666,13 @@ final class ReviewRowView: NSView, ThemeApplying {
         if let choice = row.choice {
             popUp.isHidden = false
             addsLabel.isHidden = true
-            popUp.set(
-                row.choices, selected: choice, blockedReason: row.replaceBlockedReason,
-                label: "Choice for \(row.relativePath)")
+            if measuring {
+                popUp.prepareWidth(row.choices, blockedReason: row.replaceBlockedReason)
+            } else {
+                popUp.set(
+                    row.choices, selected: choice, blockedReason: row.replaceBlockedReason,
+                    label: "Choice for \(row.relativePath)")
+            }
         } else {
             popUp.isHidden = true
             addsLabel.isHidden = false

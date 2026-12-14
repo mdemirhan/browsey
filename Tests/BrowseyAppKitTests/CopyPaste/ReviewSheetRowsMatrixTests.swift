@@ -130,17 +130,37 @@ extension ExplorerWindowlessTests {
             findViews("reviewSheet.showAll", in: sheet).first as? SheetLink
         }
 
-        // The link after the first rows draws the rest, once.
-        @Test func theLinkDrawsTheRestOfALongList() async throws {
+        // The link after the first rows lists the rest, once. Views are made for the rows on screen only: scrolling
+        // to the end shows the last, and Tab from one row's choice goes on to the next, off screen or not.
+        @Test func theLinkListsTheRestOfALongListAndOnlyTheRowsOnScreenHaveViews() async throws {
             let window = try await WritingWindow.open()
             try open((0..<301).map { node("f\($0).txt", conflict: true) }, on: window)
             let sheet = try #require(reviews.sheet)
-            #expect(sheet.rowViewsShown.count == 300)
+            #expect(sheet.model.visibleRows.count == 300)
+            #expect(sheet.rowViewsShown.count < 60)
+            #expect(sheet.rowViewsShown.first?.row?.name == "f0.txt")
             let link = try #require(showAll(in: sheet))
             #expect(link.title == "Show all 301")
             link.sendAction(link.action, to: link.target)
-            #expect(sheet.rowViewsShown.count == 301)
+            window.tab.window?.contentView?.layoutSubtreeIfNeeded()
+            #expect(sheet.model.visibleRows.count == 301)
             #expect(showAll(in: sheet) == nil)
+            #expect(sheet.rowViewsShown.count < 60)
+            // The end of the list.
+            sheet.list.scroll(NSPoint(x: 0, y: sheet.list.bounds.height))
+            #expect(sheet.rowViewsShown.contains { $0.row?.name == "f300.txt" })
+            #expect(!sheet.rowViewsShown.contains { $0.row?.name == "f0.txt" })
+            // Back at the top, Tab goes down the rows' choices past what was on screen.
+            sheet.list.scroll(.zero)
+            let first = try #require(sheet.rowViewsShown.first { $0.row?.name == "f0.txt" })
+            window.tab.window?.makeFirstResponder(first.popUp)
+            for _ in 0..<80 { sheet.cycleFocus(backward: false) }
+            let focused = try #require(window.tab.window?.firstResponder as? NSView)
+            let row = sheet.rowViewsShown.first { focused.isDescendant(of: $0) }
+            #expect(row?.row?.name == "f80.txt")
+            sheet.cycleFocus(backward: true)
+            let back = try #require(window.tab.window?.firstResponder as? NSView)
+            #expect(sheet.rowViewsShown.first { back.isDescendant(of: $0) }?.row?.name == "f79.txt")
             sheet.onClose()
             await window.close()
         }
