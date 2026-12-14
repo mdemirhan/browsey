@@ -80,5 +80,41 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // The same search run again (Search Again) after another app rewrote a result: the status bar says its size as
+        // it is now, and its details, read before, are read again as it is now.
+        @Test func searchAgainSaysTheSizeOfAResultRewrittenElsewhere() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = harness.folder.appending("Found")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let note = folder.appendingPathComponent("notes.txt")
+            try String(repeating: "a", count: 26).write(to: note, atomically: true, encoding: .utf8)
+            let window = try await WritingWindow.open(folder.path, in: harness)
+            let tab = window.tab
+            let bar = tab.content.contentShell.pathBarRow
+            let field = try #require(tab.searchField)
+            field.stringValue = "notes"
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay?.isRunning == false })
+            #expect(await waitUntil { tab.content.entries.contains { $0.name == "notes.txt" } })
+            tab.content.select(paths: [note.path])
+            tab.content.requestMetadata(for: [note.path])
+            #expect(await waitUntil { !tab.content.isReadingDetails })
+            #expect(await waitUntil { bar.statusLine.size == .size(sizeBytes: 26, canRefresh: false) })
+            try String(repeating: "b", count: 58).write(to: note, atomically: true, encoding: .utf8)
+            let run = tab.content.searchDisplay?.run
+            tab.search.session.rerun()
+            #expect(
+                await waitUntil(timeout: .seconds(30)) {
+                    tab.content.searchDisplay?.run != run && tab.content.searchDisplay?.isRunning == false
+                })
+            // A search run again starts with nothing selected.
+            tab.content.select(paths: [note.path])
+            #expect(
+                await waitUntil { bar.statusLine.size == .size(sizeBytes: 58, canRefresh: false) },
+                "\(String(describing: bar.statusLine.size))")
+            tab.content.requestMetadata(for: [note.path])
+            #expect(await waitUntil { tab.content.metadata(for: note.path)?.sizeBytes == 58 })
+            await window.close()
+        }
     }
 }

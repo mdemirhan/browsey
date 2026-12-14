@@ -43,7 +43,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   - For search results, dates, sizes and tags are read in the background, only the field needed and only while the results are ordered or grouped by it ("What the folder on screen needs is read for it" in [app.md](app.md)).
     The list is ordered and grouped again when the read ends and at most once a second while it goes on.
     Values read stay while the same folder is searched;
-    the same search run again reads them again.
+    the same search run again reads them again, and the details of the results read before (their sizes, dates and modes in the List, the status bar and the Info panel), with the short-lived cache of them let go of first, so a file another app changed shows as it is now.
 
 ## Columns and sizes
 

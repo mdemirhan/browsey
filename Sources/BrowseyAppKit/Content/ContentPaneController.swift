@@ -3280,6 +3280,13 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let resorted =
             !newList
             && searchDisplay.map { $0.sortBy != display.sortBy || $0.sortDirection != display.sortDirection } == true
+        // The same search run again finds the files as they are now: what was read of the results' details is read
+        // again, the short-lived cache of them let go of first so the read finds them as they are.
+        if runAgain {
+            let read = Dictionary(grouping: details.values.keys.lazy.map(\.string), by: NodePath.dirname)
+            for (folder, paths) in read { loaders.forgetCachedDetails(folder, paths) }
+            details.markChanged(nil)
+        }
         if searchDisplay.map({ DiskPath($0.rootPath) }) != DiskPath(display.rootPath) || runAgain {
             searchValues.reset()
         }
