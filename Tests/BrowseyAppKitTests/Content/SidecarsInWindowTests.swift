@@ -342,6 +342,26 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // Folding again after the selection moved off a kept sidecar keeps only what is selected alone then: the sidecar
+        // folds, and the selection stays where it is.
+        @Test func foldingAgainLetsGoOfASidecarNoLongerSelected() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            await show(tab, .viewAsDetails, .details)
+            window.select(["IMG_0001.xmp"])
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
+            #expect(names(tab).contains("IMG_0001.xmp"))
+            window.select(["IMG_0004.JPG"])
+            tab.perform(.sidecarsAsFiles)
+            #expect(await waitUntil { names(tab).contains("IMG_0002.JPG.xmp") })
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { !names(tab).contains("IMG_0002.JPG.xmp") })
+            #expect(!names(tab).contains("IMG_0001.xmp") && tab.content.sidecarsKeptShown.isEmpty, "\(names(tab))")
+            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0004.JPG"])
+            await window.close()
+        }
+
         // A result selected as the results close into a folder with nothing selected: whoever follows the selection (a
         // pane's Follow, the Info panel) is told the folder's empty one, rather than kept on the result.
         @Test func closingResultsTellsTheFoldersEmptySelection() async throws {
