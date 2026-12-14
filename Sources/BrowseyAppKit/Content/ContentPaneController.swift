@@ -1312,6 +1312,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         beforeBarFilters = []
         lastFiltered = nil
         sidecars = .none
+        sidecarsKeptShown = []
         entries = []
         entryPaths = []
         entryKeys = []
@@ -3402,7 +3403,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         hiddenItemCount = kept?.hiddenItemCount ?? 0
         startDetailsOver(keeping: kept?.details)
         reorder()
-        selection = selection.sanitized(entryCount: entryKeys.count, contains: { position(of: $0) != nil })
+        // The folder's own selection comes back once the results are put away (`SearchSession`): the results' is let
+        // go of first, so the folder's view, set up before it comes, keeps no sidecar the results had selected.
+        selection = .empty
         reloadPane(scrollToTop: false)
         if let scroll = kept?.scroll { pane?.scrollPosition = scroll }
         pane?.syncSelection()
@@ -3855,8 +3858,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         lookMayHaveChanged(viewerCaptions: captionsBefore, filmstrip: filmstripBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
+        // The fold that comes with a folder's or a tab view's options, after the view they show (search results closed
+        // into it): a sidecar selected alone stays shown, as the view coming would keep it.
         if foldsSidecars != foldedBefore {
-            sidecarsKeptShown = []
+            sidecarsKeptShown = foldsSidecars ? loneSidecarsSelected : []
             refold()
         }
     }
@@ -4632,7 +4637,7 @@ extension ContentPaneController {
         guard !sidecars.isEmpty else { return [] }
         let selectedSidecars = selection.paths.compactMap { path -> DiskPath? in
             let key = DiskPath(path)
-            return sidecars.picturesOf[key] == nil ? nil : key
+            return sidecars.foldsAway(key) ? key : nil
         }
         guard !selectedSidecars.isEmpty else { return [] }
         let selected = Set(selection.paths.lazy.map(DiskPath.init))

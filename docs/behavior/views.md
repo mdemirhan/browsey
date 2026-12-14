@@ -512,7 +512,8 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     a sidecar selected in another view with one of its pictures leaves the selection as a view that folds folds it away.
   - **A sidecar selected alone stays shown in a view that folds**, and stays selected: Space on an XMP selected in the List opens that XMP in the Viewer, rather than the item beside it, and Preview Grid and Preview Rows show it too, the other sidecars folded (`sidecarsKeptShown`).
     It stays shown with the selection moved off it and through the folder read again (a save of it in the Viewer, a rating written to it, another app writing it), so nothing shifts under the person.
-    It folds once the pane leaves the view (into one that shows sidecars as files, or into one that folds with it no longer selected), goes to another folder, shows or closes search results, or its sidecar choice changes.
+    It folds once the pane leaves the view (into one that shows sidecars as files, or into one that folds with it no longer selected), goes to another folder, shows or closes search results (closed, the folder's own selection comes back, the results' let go of first), or its sidecar choice is changed by View ▸ Sidecar Files or the status bar.
+    A fold that comes with a folder's or a tab view's options, after the view they show (a tab view applied over search results, whose Preview Grid folds), keeps a sidecar selected alone as the view coming keeps it.
     A sidecar selected with any of its pictures folds into them as the view comes, as it belongs to that picture.
   - **View ▸ Sidecar Files ▸ Show as Files, or Fold into Pictures, at first**, beside Hidden Files, checked;
     no keys;

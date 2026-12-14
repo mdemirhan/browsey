@@ -289,6 +289,61 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A sidecar selected alone among search results in the List folds as they close into the folder's Preview Grid,
+        // which folds sidecars: the folder's own selection comes back, and the results' keeps nothing shown.
+        @Test func aSidecarSelectedAloneInResultsFoldsAsTheyClose() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            try await search("IMG_0002", in: tab)
+            await show(tab, .viewAsDetails, .details)
+            #expect(await waitUntil { names(tab) == ["IMG_0002.JPG", "IMG_0002.JPG.xmp"] }, "\(names(tab))")
+            tab.content.select(paths: [path(window, "IMG_0002.JPG.xmp")])
+            tab.search.session.clearCommittedSearch()
+            #expect(await waitUntil { tab.content.searchDisplay == nil && tab.content.mode == .previewGrid })
+            #expect(tab.content.sidecarsKeptShown.isEmpty)
+            #expect(!names(tab).contains("IMG_0002.JPG.xmp") && tab.content.selection.isEmpty, "\(names(tab))")
+            await window.close()
+        }
+
+        // A result sidecar whose pictures the search didn't find folds into nothing: selected alone, it shows as it
+        // would anyway and isn't kept.
+        @Test func aResultSidecarThatFoldsIntoNothingIsNotKept() async throws {
+            let window = try await open()
+            let tab = window.tab
+            let engine = ScriptedEngine()
+            engine.items = [
+                path(window, "IMG_0001.xmp"), path(window, "IMG_0002.JPG"), path(window, "IMG_0002.JPG.xmp"),
+            ]
+            engine.companions = [path(window, "IMG_0001.JPG")]
+            engine.folders = [window.folder.path]
+            engine.done = true
+            tab.search.session.engine = engine
+            try await search("IMG", in: tab)
+            await foldResults(tab)
+            #expect(await waitUntil { names(tab) == ["IMG_0001.xmp", "IMG_0002.JPG"] }, "\(names(tab))")
+            await show(tab, .viewAsDetails, .details)
+            tab.content.select(paths: [path(window, "IMG_0001.xmp")])
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
+            #expect(names(tab) == ["IMG_0001.xmp", "IMG_0002.JPG"], "\(names(tab))")
+            #expect(tab.content.sidecarsKeptShown.isEmpty)
+            await window.close()
+        }
+
+        // The folder failing to read leaves nothing of what was kept: read again, its sidecars fold.
+        @Test func aFolderThatFailsToReadKeepsNoSidecarShown() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            await show(tab, .viewAsDetails, .details)
+            window.select(["IMG_0001.xmp"])
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
+            #expect(tab.content.sidecarsKeptShown == [DiskPath(path(window, "IMG_0001.xmp"))])
+            tab.content.showError(folder: tab.folderPath, error: FolderReadError(message: "gone", errnum: EIO))
+            #expect(tab.content.sidecarsKeptShown.isEmpty)
+            await window.close()
+        }
+
         // The viewer steps through the files the pane shows: without the sidecars from Previews folded, with them from
         // the List, whatever the pane's choice.
         @Test func theViewerStepsOverSidecarsOnlyFromPreviewsFolded() async throws {
