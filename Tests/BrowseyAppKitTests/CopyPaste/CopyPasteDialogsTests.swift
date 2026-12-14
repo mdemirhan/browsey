@@ -236,6 +236,30 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A click on a "For all conflicts" button leaves the keyboard with the bar; Return still pastes, as it presses
+        // a macOS dialog's default button wherever the keyboard is. A paste that replaces still takes a click.
+        @Test func returnPastesWhileTheForAllBarHasTheKeyboard() async throws {
+            let window = try await WritingWindow.open()
+            try write(window, "a.txt", "new a")
+            try write(window, "b.txt", "new b")
+            try write(window, "Alpha/a.txt", "old a")
+            try write(window, "Alpha/b.txt", "old b")
+            await paste(["a.txt", "b.txt"], into: "Alpha", window)
+            let sheet = try #require(await reviewSheet(window))
+            let control = try #require(sheet.bar?.control)
+            control.pick(.overwrite)
+            window.tab.window?.makeFirstResponder(control)
+            press(36, "\r", window)
+            #expect(!sheet.starting && sheet.window != nil)
+            control.pick(.keepAll)
+            window.tab.window?.makeFirstResponder(control)
+            #expect(window.tab.window?.firstResponder === control)
+            press(36, "\r", window)
+            #expect(await waitUntil { window.exists("Alpha/a copy.txt") && window.exists("Alpha/b copy.txt") })
+            #expect(await waitUntil { sheet.window == nil })
+            await window.close()
+        }
+
         // One file that already exists is asked about in an alert, as Finder does: what both are, Cancel aside, Replace
         // in red, Keep Both the default; Return keeps both.
         @Test func oneFileIsAskedAboutInAPlainAlertAndReturnKeepsBoth() async throws {

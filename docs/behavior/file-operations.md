@@ -117,6 +117,7 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
   Undo is named only where it can take the Replace back: not for a move to another disk, nor where the folder pasted into has no Trash.
   There, every line says what Replace deletes, and that the person is asked first, as the paste asks before deleting anything for good.
 - **The sheet grows with the window**: as wide as it less 48, up to 900 (the owner, 2026-12-14).
+- **Return presses the sheet's start button wherever the keyboard is in it**, the "For all conflicts" bar included, as in a macOS dialog (the owner, 2026-12-14), but a row's choice menu and a link, which take it themselves; never when the start replaces something, which takes a click.
 - **"Show all" draws every row at once**, after the first 300; each row's choice menu is measured once for each set of choices, as the system's measure took most of the time with thousands of rows.
 - **One file already there is asked about in a wide alert**, as Finder asks: the same facts as lines, then what Keep Both and Replace do.
 - **What the review asks of the disk off the main thread**: whether the folder pasted into has a Trash, on a thread of its own beside the analysis; Cancel ends the review without waiting for it.

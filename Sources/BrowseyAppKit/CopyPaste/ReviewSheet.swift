@@ -226,7 +226,8 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
             return false
         }
         let responder = window?.firstResponder
-        // Other controls (menus, Cancel, links) handle Return themselves.
+        // Other controls (menus, Cancel, links) handle Return themselves. The "For all conflicts" bar doesn't: Return
+        // presses the default button while it has the keyboard, as in a macOS dialog (the owner, 2026-12-14).
         if responder !== primaryButton {
             if let button = responder as? SystemButton {
                 button.perform()
@@ -236,7 +237,7 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
                 link.perform()
                 return true
             }
-            if responder is NSPopUpButton || responder is AllConflictsControl { return true }
+            if responder is NSPopUpButton { return true }
         }
         // Return starts the operation, unless it replaces something: that takes a click (or Space) on the red
         // button, so it never happens by reflex.
