@@ -112,7 +112,7 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                     self?.explorerWindows?.front as? MainWindowController
                 }
             }
-            _ = automation?.load()
+            if let scenario = automation?.load(), !scenario.front { AutomationFocus.stayBehind() }
             let start = (automation?.startFolder).map { DiskPath($0).asOnDisk().string } ?? requested
         #else
             let start = requested
@@ -134,7 +134,11 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
                 SecondInstance.arrived(shutdownInProgress: self.quit.shutdownInProgress, host: host)
             }
         }
-        if !StallLog.isOn { NSApp.activate() }
+        #if DEBUG
+            if !AutomationFocus.leavesTheFront { NSApp.activate() }
+        #else
+            if !StallLog.isOn { NSApp.activate() }
+        #endif
         if showsWelcome {
             pageWindows.openWelcome(over: explorerWindows.front?.window)
         } else if let updateNote {

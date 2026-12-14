@@ -1,5 +1,6 @@
 {
   "name": "viewer-raw-edits",
+  "front": true,
   "description": "A real RAW in the Viewer as the camera made it, then with the edits Capture One saved for it (RAW · Edits (C1)), and the two halves side by side",
   "setup": [
     "hideRaw",

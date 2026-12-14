@@ -1,5 +1,6 @@
 {
   "name": "cut-paste",
+  "front": true,
   "description": "Four files cut, with the clipboard list open",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

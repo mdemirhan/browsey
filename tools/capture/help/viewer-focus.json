@@ -1,5 +1,6 @@
 {
   "name": "viewer-focus",
+  "front": true,
   "description": "A fox in the Viewer with Focus Peaking marking it sharp against soft grass and water, then an owl with the camera's focus point on its eye and the Scores panel",
   "setup": [
     "hideRaw",

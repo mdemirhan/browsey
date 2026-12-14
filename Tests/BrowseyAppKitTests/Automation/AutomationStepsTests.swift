@@ -143,6 +143,8 @@
                 for scene in scenes {
                     let scenario = try Scenario.parse(Data(contentsOf: folder.appendingPathComponent(scene)))
                     #expect(!scenario.steps.isEmpty, "\(scene)")
+                    // Its pictures are the app as people see it, in front.
+                    #expect(scenario.front, "\(scene) is taken without \"front\": true")
                     for step in scenario.steps {
                         switch step {
                         case .click(let element, _, _, _, _):

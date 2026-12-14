@@ -1,5 +1,6 @@
 {
   "name": "viewer-pdf",
+  "front": true,
   "description": "The field guide, a PDF of text and one small photo, open in the Viewer",
   "setup": [
     "fieldGuide"

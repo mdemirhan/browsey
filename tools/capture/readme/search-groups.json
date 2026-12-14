@@ -1,5 +1,6 @@
 {
   "name": "search-groups",
+  "front": true,
   "description": "Search results for trip, grouped by the folder each is in",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

@@ -1,5 +1,6 @@
 {
   "name": "tree-filter",
+  "front": true,
   "description": "Typing tes in the folder tree: the folders whose names match, the folders above them dimmed, and the way to app/src/components, the folder on screen",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

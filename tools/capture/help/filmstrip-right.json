@@ -1,5 +1,6 @@
 {
   "name": "filmstrip-right",
+  "front": true,
   "description": "The same portrait photo in the Viewer, the filmstrip down the right side at 100 points",
   "setup": [
     "hideRaw"

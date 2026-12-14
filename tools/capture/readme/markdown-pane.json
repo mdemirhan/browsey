@@ -1,5 +1,6 @@
 {
   "name": "markdown-pane",
+  "front": true,
   "description": "The project's README shown as it reads in the other pane, beside the project folder's list",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

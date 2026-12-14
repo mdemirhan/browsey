@@ -1,5 +1,6 @@
 {
   "name": "viewer",
+  "front": true,
   "description": "A component's code shown with its colors in the other pane, beside the folder's list",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

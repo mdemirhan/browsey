@@ -1,5 +1,6 @@
 {
   "name": "settings-shortcuts",
+  "front": true,
   "description": "The Shortcuts section of Settings",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

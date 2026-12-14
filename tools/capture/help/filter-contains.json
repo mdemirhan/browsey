@@ -1,5 +1,6 @@
 {
   "name": "filter-contains",
+  "front": true,
   "description": "ta typed in the components folder with Contains matching",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

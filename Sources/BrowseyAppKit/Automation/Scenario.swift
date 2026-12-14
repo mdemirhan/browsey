@@ -11,6 +11,10 @@
         /// folder (`$BROWSEY_DEV_CACHE/fixtures`, by default `~/Library/Caches/browsey-dev/fixtures`).
         var root: String?
         var steps: [Step]
+        /// Whether the run takes the front, as a person's window has it: the keyboard, the active look in its
+        /// pictures, and the window uncovered for the steps that take their picture from the screen. Without it the
+        /// run leaves the front, and the keyboard, to whoever is at the Mac.
+        var front = false
 
         /// A logical element of `tools/capture/elements.json`, narrowed to one of several by its text or
         /// its place (top to bottom, then left to right).
@@ -106,6 +110,16 @@
             /// it does when it becomes the active app; "read" changes nothing. The message says what the system's
             /// clipboard holds and what Browsey's does.
             case systemClipboard(action: String, paths: [String], text: String?)
+
+            /// Whether the step takes its picture from the screen (`screencapture`), which shows the window only
+            /// when it is in front and uncovered.
+            var readsTheScreen: Bool {
+                switch self {
+                case .windowShot, .marqueeShot: true
+                case .picture(let action, _, _, _, _, _, _, _): action == "menuShot"
+                default: false
+                }
+            }
 
             /// The step's name as written in the file.
             var kind: String {
@@ -218,7 +232,13 @@
                 }
                 return try parseStep(step, index: index + 1)
             }
-            return Scenario(name: name, root: top["root"] as? String, steps: steps)
+            let front = top["front"] as? Bool ?? false
+            if !front, let (index, step) = steps.enumerated().first(where: { $0.element.readsTheScreen }) {
+                throw ParseError(
+                    description: "step \(index + 1) (\(step.kind)): takes its picture from the screen, which needs "
+                        + "the window in front: add \"front\": true to the scenario")
+            }
+            return Scenario(name: name, root: top["root"] as? String, steps: steps, front: front)
         }
 
         private static func parseStep(_ step: [String: Any], index: Int) throws -> Step {

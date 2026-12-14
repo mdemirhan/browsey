@@ -29,6 +29,12 @@ They are about the work, not the app: what the app does is decided only in [deci
 
 - **Hand checks are made by whoever does the work**, as principles.md says, in the built app driven by a scratch scenario ([tools/capture/README.md](../../tools/capture/README.md)).
   The owner checks by hand only when asked, and doesn't ask for before and after pictures of a control change.
+- **A hand check runs in the background unless it needs the front** (the owner, 2026-12-14), so the keyboard stays with whoever is at the Mac.
+  Its clicks and keys are made inside the app, and its `snapshot` has the app draw the window itself, so neither needs the front.
+  It is launched with `open -g`, or as the app's binary, as plain `open` brings the app forward as it starts; the app itself is never opened to look at something.
+  A scenario takes the front only with `"front": true`, which it needs for a picture taken from the screen (`windowShot`, `marqueeShot`, a menu's shot), for the active look, or for what the app does as it becomes or stops being the active app.
+  Whether the owner is asked first is `/change`'s QA option ([changes.md](changes.md), "Checking").
+  On 2026-12-07 a hand check took the front while the owner was typing: the keys went into the app and the scenario's steps failed.
 - **Goldens are expected results kept by hand.**
   A golden's expected outputs are edited by hand, never regenerated from the code's own output, as a regenerated golden tests nothing.
   Whoever makes a change updates the goldens it moves, without asking the owner (2026-11-20): each new value is checked against what the change should do, and one that doesn't follow from it is a bug to look into.

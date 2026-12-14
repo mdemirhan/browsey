@@ -8,7 +8,7 @@ What stands over it is in [principles.md](../principles.md); how a review is rep
 
 - **`/change`, then what is wanted, in the owner's words.**
   Options before the text set what the defaults below would otherwise choose:
-  `small` or `large`, `critical`, `design:` and `review:` with the reviewers, `default` or `none`, `qa` or `no-qa`, `stop` (don't land), and `away` (as `/away`).
+  `small` or `large`, `critical`, `design:` and `review:` with the reviewers, `default` or `none`, the QA option (`qa-noask`, `qa-ask`, `qa-background` or `no-qa`, "Checking"), `stop` (don't land), and `away` (as `/away`).
   `default` is the reviewer the table below picks, as leaving the option out is.
   A reviewer is `gemini` or `neon` for the newest Gemini Neon, `codex`, `chatgpt` or `astra` for the newest GPT Astra, `opus` for Claude Opus and `fable` for Claude Fable, with its effort when it isn't the reviewer's own (high for Neon, Astra and Opus, medium for Fable): `gemini-medium`, `chatgpt-xhigh`, `fable-high`;
   several are separated by commas, and `both` is Neon and Astra at high.
@@ -122,6 +122,18 @@ What each reads best, for choosing one: Astra a design or an algorithm (a layout
   They are run again after the review fixes.
 - **The QA agent gets the scenarios, the cases above and the bar, not the change's code**, and writes its own runs from them in the built app.
   What it finds is weighed like a review's findings.
+- **Hand checks and the QA agent's runs are in the background, and only the runs that need the front take it** (the owner, 2026-12-14): a picture from the screen, the active look, or what the app does as it becomes or stops being the active app ([code.md](code.md), "A hand check runs in the background unless it needs the front").
+  The QA option says what happens to those runs; it covers the hand checks of whoever makes the change as well as the QA agent's:
+
+  | Option | Runs in the background | Runs that need the front |
+  |---|---|---|
+  | `qa-noask` (or `qa`), the default where the table gives a QA agent | run | take the front without asking |
+  | `qa-ask` | run first | put to the owner together, in one message (how many, how long, what each checks), and run on the owner's yes |
+  | `qa-background` | run | not run: the report lists each, with what it would have checked |
+  | `no-qa` | no QA agent; the hand checks run as `qa-noask` | |
+
+  A run left out under `qa-background`, or by the owner's no under `qa-ask`, is reported as not checked, never as passed: what only the screen shows (a view that didn't redraw, a flash) is not covered.
+  `qa`, `qa-noask`, `qa-ask` or `qa-background` gives a small change a QA agent.
 - **Every QA run has a reason it can name** (the owner, 2026-12-13): a new case;
   the same case with one thing changed (light and dark, another view, two panes);
   a glitch run again to see whether it is real and how often;
@@ -130,7 +142,7 @@ What each reads best, for choosing one: Astra a design or an algorithm (a layout
   The agent plans its cases first, reads the scenario steps (`Sources/BrowseyAppKit/Automation/Scenario.swift`) before writing its runs, keeps each case to one run so a step that fails doesn't send it back to the start, and puts its runs where the tests are weakest: how it looks, focus, dark mode, limits.
   What the steps can't drive (holding a modifier key alone) it says at the start, rather than trying around it.
   It runs the build of the latest commit.
-  A rerun because its own scenario was wrong is what this rules out. A small change has no QA agent unless `qa` asks for one, and where the tests already cover its behavior one adds little.
+  A rerun because its own scenario was wrong is what this rules out. A small change has no QA agent unless a QA option asks for one, and where the tests already cover its behavior one adds little.
 - **Before the code reviews, one pass over the diff looks for what can be simpler** (`/simplify` in Claude Code).
 - **Before a review, the change is ready for one**: a full `scripts/ci.sh` passes, every commit builds on its own, and the subclasses, overrides and callers of a method whose behavior, signature or order of calls changed are found (`rg`) and named in the brief.
   A reviewer's time goes to what the tests can't show.
@@ -173,6 +185,7 @@ When something waits on the owner, or `stop` was given, the work stays on its br
   Otherwise, the choice is what is easiest to change later: closest to Finder and the system, the smaller change, no new setting.
 - **Each decision is written in the plan as it is made** (in the report, for a small change): the question as it would have been put, the answer taken and why, and the commit to revert for another.
 - **The GUI suites the change reaches are run**, as the screen is free.
+- **`qa-ask` is `qa-noask`**: the runs that need the front take it without asking (the owner, 2026-12-14). `qa-background` stays as it is, as the owner chose it.
 - **First, before anything else, the Mac is kept awake**: the desktop app's keep-awake for the session, so any approval it needs comes while the owner is still there.
 - **Where GUI suites or window shots will run, the display is kept on and the screen unlocked too**, as a locked screen fails them ([debugging.md](debugging.md)): `scripts/keep-screen-on.sh --while $PPID`, started in the background from the agent's shell, renews a minute at a time while the agent's CLI runs, for 12 hours at most, and is stopped once the work is done.
   Before each such run, whether the screen is locked is checked (`ioreg -n Root -d1 -a | grep -A1 CGSSessionScreenIsLocked`);
@@ -185,7 +198,7 @@ When something waits on the owner, or `stop` was given, the work stays on its br
 ## The report
 
 1. What was done, in a few lines.
-2. What was checked and how: the tests run and skipped, the hand checks and what they showed, speed before and after.
+2. What was checked and how: the tests run and skipped, the hand checks and what they showed, which runs took the front, and those left out under `qa-background` or by the owner's no, with what they would have checked; speed before and after.
 3. What might surprise the owner or someone using the app.
 4. Where the work departed from the plan, and why.
 5. Findings left, in the groups of reviews.md, each with a recommendation, and what was left on purpose.

@@ -1,5 +1,6 @@
 {
   "name": "ratings-filter",
+  "front": true,
   "description": "Preview Grid of photos with their star ratings, and the Filter Bar's Rating menu open on ★★★★★ and ★★★★",
   "setup": [
     "hideRaw",

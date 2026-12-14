@@ -1,5 +1,6 @@
 {
   "name": "command-palette",
+  "front": true,
   "description": "The command palette finding the commands for panes",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

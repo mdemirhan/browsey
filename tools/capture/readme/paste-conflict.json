@@ -1,5 +1,6 @@
 {
   "name": "paste-conflict",
+  "front": true,
   "description": "Pasting a folder where one of that name already is",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

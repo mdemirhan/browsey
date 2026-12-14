@@ -1,5 +1,6 @@
 {
   "name": "sidecars",
+  "front": true,
   "description": "Preview Grid with XMP sidecars shown as files, then folded into their photos",
   "setup": [
     "hideRaw",

@@ -1,5 +1,6 @@
 {
   "name": "dark-mode",
+  "front": true,
   "description": "Dark Mode with photos in Preview Rows and the Info panel showing full camera, lens, and exposure details",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

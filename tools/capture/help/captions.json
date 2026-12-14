@@ -1,5 +1,6 @@
 {
   "name": "captions",
+  "front": true,
   "description": "Preview Grid with no captions, the name, the details, and the details on top",
   "setup": [
     "hideRaw"

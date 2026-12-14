@@ -1,5 +1,6 @@
 {
   "name": "clip-follow",
+  "front": true,
   "description": "Follow: TripCard.swift selected in the list, opened in the other pane's Viewer with Open in Other Pane, and the Viewer showing each Swift file selected next",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

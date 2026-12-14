@@ -1,5 +1,6 @@
 {
   "name": "previews",
+  "front": true,
   "description": "A folder of photos in Preview Rows",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

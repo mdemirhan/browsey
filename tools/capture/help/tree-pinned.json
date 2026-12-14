@@ -1,5 +1,6 @@
 {
   "name": "tree-pinned",
+  "front": true,
   "description": "The folder tree scrolled down into Archive's twelve monthly folders, Lighthouse and Archive pinned at the top and a button back to app/src/components, the folder on screen",
   "setup": [
     "longFolders"

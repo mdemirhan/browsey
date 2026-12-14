@@ -1,5 +1,6 @@
 {
   "name": "tree-folded",
+  "front": true,
   "description": "The folder tree after visiting app/src/components, design and photos, with Fold Folders You’ve Left on",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

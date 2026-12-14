@@ -1,5 +1,6 @@
 {
   "name": "go-to",
+  "front": true,
   "description": "Go To finding the folders used lately from a few letters",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

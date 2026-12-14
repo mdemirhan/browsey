@@ -1,5 +1,6 @@
 {
   "name": "filter-fuzzy",
+  "front": true,
   "description": "ta typed in the components folder with Fuzzy matching",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

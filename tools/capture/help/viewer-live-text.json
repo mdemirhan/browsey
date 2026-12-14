@@ -1,5 +1,6 @@
 {
   "name": "viewer-live-text",
+  "front": true,
   "description": "Live Text over a trail sign, all its text selected with Command-A, and the right-click menu open on it with Copy",
   "setup": [
     "hideRaw",

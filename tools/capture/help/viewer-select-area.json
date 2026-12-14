@@ -1,5 +1,6 @@
 {
   "name": "viewer-select-area",
+  "front": true,
   "description": "Select Area drawn on a photo, with its handles and its size in the picture's pixels",
   "setup": [
     "hideRaw"

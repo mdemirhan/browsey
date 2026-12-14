@@ -1,5 +1,6 @@
 {
   "name": "two-panes",
+  "front": true,
   "description": "Two panes: photos in a list on the left, and the Portfolio folder in Preview Rows on the right where three were just copied with F5",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

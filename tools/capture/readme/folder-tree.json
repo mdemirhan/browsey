@@ -1,5 +1,6 @@
 {
   "name": "folder-tree",
+  "front": true,
   "description": "The folder tree after visiting app/src/components, photos, design and Archive/2024-06, with Fold Folders You’ve Left and Shorten Long Folders on",
   "setup": [
     "longFolders"

@@ -114,7 +114,7 @@
             AutomationFocus.activate()
             currentWindow?.makeKeyAndOrderFront(nil)
             await settle()
-            if !NSApp.isActive {
+            if !NSApp.isActive, !AutomationFocus.leavesTheFront {
                 FileHandle.standardError.write(Data("automation: the app did not come to the front\n".utf8))
             }
             let seeded = await seedPreferences()

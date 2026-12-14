@@ -1,5 +1,6 @@
 {
   "name": "clip-other-apps",
+  "front": true,
   "description": "Photos gathered from two shoots, then text copied after them (Pastes in Browsey only), then files copied in Finder in their place (Put Back's dot)",
   "setup": [
     "gather"

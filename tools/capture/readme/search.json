@@ -1,5 +1,6 @@
 {
   "name": "search",
+  "front": true,
   "description": "Search results for trip ext:swift under Lighthouse: a word and one condition",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

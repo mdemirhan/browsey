@@ -1,5 +1,6 @@
 {
   "name": "clip-gather",
+  "front": true,
   "description": "Photos cut in one shoot, more added from another, then pasted together into Keepers",
   "setup": [
     "gather"

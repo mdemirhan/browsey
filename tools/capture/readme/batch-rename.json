@@ -1,5 +1,6 @@
 {
   "name": "batch-rename",
+  "front": true,
   "description": "Rename sheet numbering 21 photos",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

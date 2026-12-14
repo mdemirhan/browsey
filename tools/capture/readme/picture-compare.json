@@ -1,5 +1,6 @@
 {
   "name": "picture-compare",
+  "front": true,
   "description": "Two consecutive shots of a coastal lighthouse side by side in Compare mode on black, with the filmstrip underneath",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

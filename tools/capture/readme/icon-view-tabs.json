@@ -1,5 +1,6 @@
 {
   "name": "icon-view-tabs",
+  "front": true,
   "description": "Photos in Icons, three tabs, a marquee over ten",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

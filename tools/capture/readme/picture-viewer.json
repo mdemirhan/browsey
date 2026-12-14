@@ -1,5 +1,6 @@
 {
   "name": "picture-viewer",
+  "front": true,
   "description": "A photo shown in the viewer on black, with its histogram, the camera's details over it and the filmstrip under it",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

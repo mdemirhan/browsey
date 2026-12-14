@@ -1,5 +1,6 @@
 {
   "name": "tab-view",
+  "front": true,
   "description": "Save Tab View sheet open over a two-pane code review tab, configuring panes, divider share, and per-pane settings",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

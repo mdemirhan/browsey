@@ -1,5 +1,6 @@
 {
   "name": "advanced-search",
+  "front": true,
   "description": "The Advanced Search sheet explaining a multi-condition query with live syntax tinting and clickable condition chips",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

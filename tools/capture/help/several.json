@@ -1,5 +1,6 @@
 {
   "name": "several",
+  "front": true,
   "description": "Three photos selected, side by side in the Viewer on black",
   "setup": [
     "hideRaw"

@@ -1,5 +1,6 @@
 {
   "name": "tree-shorten",
+  "front": true,
   "description": "The folder tree in Archive/2024-06, its twelve monthly folders listed whole and then with Shorten Long Folders on",
   "setup": [
     "longFolders"

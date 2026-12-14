@@ -22,12 +22,21 @@ by a scratch scenario:
 - Write a throwaway scenario on a scratch folder and run the app's binary with `--automation <scenario> --out <folder>
   --elements tools/capture/elements.json --user-data-dir <folder>`, with `CFFIXED_USER_HOME` set to a scratch home, as
   `scripts/readme-screenshots.sh` does. `report.json` in the out folder says how each step went.
+- A scenario runs in the background: the app never takes the front, so the keyboard stays with the app in use, and is
+  kept from App Nap (below). Its clicks, keys, typing and menu steps are made inside the app and work there, and its
+  snapshots draw the window in the inactive look (grey window buttons), which the report says of each. `"front": true`
+  at the top of the scenario takes the front, as a person's window has it, for what needs it: a picture from the
+  screen (`windowShot`, `marqueeShot`, a menu's shot, which a scenario without it refuses before it runs), the active
+  look, or what the app does as it becomes or stops being the active app. The README's and the guide's scenes all have
+  it. `docs/process/changes.md` ("Checking") says when one is run without asking.
 - The app's path flags (`--user-data-dir`, `--automation`, `--out`, `--elements`, `--snapshot`) take a relative path from
   the folder the app was started in. `open` starts it in `/`, so given through `open` (`open "build/check-app/Browsey.app"
   --args …`) each path is a full one, such as `--user-data-dir "$PWD/build/try-data"`: a relative one stops the app at
   launch, saying which.
 - Launch it as `scripts/readme-screenshots.sh` does: `open -W -n --env CFFIXED_USER_HOME=… --stdout … --stderr …`, after
-  waiting for no copy of that app to run, again until the out folder has `report.json`. The first launch after a
+  waiting for no copy of that app to run, again until the out folder has `report.json`. A scenario without `"front":
+  true` is launched with `-g` as well (or as the binary itself, below): `open` without it brings the app forward as it
+  starts, and the run gives the front back only after that, so keys typed in that moment go to it. The first launch after a
   rebuild can hand the scene to a copy Launch Services still counts as running: `open` says the app "was already
   running", the `--env` and output flags don't apply, and the scene never runs.
 - With an installed Browsey running (`/Applications`), `open -n` can hand the scene to it, as it shares the debug build's
@@ -156,7 +165,8 @@ the window, or once the command no longer applies, and says how many steps ran. 
 same builds.
 
 macOS naps an app in the background whose windows are covered, 30 s after it starts (App Nap): its threads then run at
-the lowest priority on the efficiency cores, and the main thread's work takes about five times as long. A run with
-`BROWSEY_STALLS_LOG` set, which leaves the front to whoever is at the Mac, keeps the app from being napped
-(`StallLog.start`); one without it takes the front at its first snapshot, or should be run with the window uncovered.
+the lowest priority on the efficiency cores, and the main thread's work takes about five times as long. A run that
+leaves the front to whoever is at the Mac (a scenario without `"front": true`, or `BROWSEY_STALLS_LOG` set) keeps the
+app from being napped (`AutomationFocus.stayBehind`, `StallLog.start`); one with `"front": true` has the front, where it
+is never napped.
 `log stream --predicate 'process == "runningboardd"'` says when an app is napped (`Set AppNap state: … active:Y`).

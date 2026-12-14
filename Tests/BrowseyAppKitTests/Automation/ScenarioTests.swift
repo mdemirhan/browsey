@@ -54,6 +54,24 @@
             #expect(scenario.steps.map(\.kind).first == "window")
         }
 
+        @Test func runsInTheBackgroundUnlessMarkedFront() throws {
+            let snapshot = #"{"step": "snapshot", "name": "a"}"#
+            #expect(try !parse(#"{"name": "x", "steps": [\#(snapshot)]}"#).front)
+            #expect(try parse(#"{"name": "x", "front": true, "steps": [\#(snapshot)]}"#).front)
+            // A picture from the screen shows the window only in front: a scenario without it fails before it runs.
+            let fromTheScreen = [
+                #"{"step": "windowShot", "name": "a"}"#,
+                #"{"step": "marqueeShot", "start": [10, 10], "end": [60, 60], "name": "a"}"#,
+                #"{"step": "picture", "action": "menuShot", "at": [10, 10], "name": "a"}"#,
+            ]
+            for step in fromTheScreen {
+                #expect(throws: Scenario.ParseError.self, "\(step)") {
+                    try parse(#"{"name": "x", "steps": [\#(step)]}"#)
+                }
+                #expect(try parse(#"{"name": "x", "front": true, "steps": [\#(step)]}"#).front, "\(step)")
+            }
+        }
+
         @Test func rejectsUnknownStepsAndMissingValues() {
             #expect(throws: Scenario.ParseError.self) { try parse(#"{"name": "x", "steps": [{"step": "fly"}]}"#) }
             #expect(throws: Scenario.ParseError.self) { try parse(#"{"name": "x", "steps": [{"step": "open"}]}"#) }

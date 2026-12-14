@@ -1,5 +1,6 @@
 {
   "name": "tree-plain",
+  "front": true,
   "description": "The folder tree after visiting app/src/components, design and photos, with the tree's options off",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

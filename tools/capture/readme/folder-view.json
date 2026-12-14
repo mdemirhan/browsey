@@ -1,5 +1,6 @@
 {
   "name": "folder-view",
+  "front": true,
   "description": "The project folder grouped by date modified, with Folder View Options keeping View, Group By, Sort By, and Apply to Subfolders",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

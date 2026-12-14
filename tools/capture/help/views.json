@@ -1,5 +1,6 @@
 {
   "name": "views",
+  "front": true,
   "description": "The photos folder in each of the five views, one picture each, and the same folder in the Viewer",
   "setup": [
     "hideRaw"

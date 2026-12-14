@@ -1,5 +1,6 @@
 {
   "name": "clip-copy",
+  "front": true,
   "description": "Two panes: three photos selected on the left and copied with F5 into Portfolio on the right",
   "setup": [
     "portfolio"

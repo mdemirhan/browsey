@@ -1,5 +1,6 @@
 {
   "name": "viewer-tools",
+  "front": true,
   "description": "A photo in the viewer on black, then with its histogram, its exposure warnings and the info over it, and the histogram with the exposure warnings together",
   "setup": [
     "hideRaw"

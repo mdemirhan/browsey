@@ -1,5 +1,6 @@
 {
   "name": "clip-filter",
+  "front": true,
   "description": "trtime typed one letter at a time, the list narrowing as it goes",
   "root": "/Users/Shared/Lighthouse",
   "steps": [

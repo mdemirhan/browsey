@@ -1,5 +1,6 @@
 {
   "name": "filmstrip-bottom",
+  "front": true,
   "description": "A portrait photo in the Viewer, the filmstrip along the bottom at its first size",
   "setup": [
     "hideRaw"

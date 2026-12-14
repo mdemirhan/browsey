@@ -1,5 +1,6 @@
 {
   "name": "backgrounds",
+  "front": true,
   "description": "A portrait photo in the Viewer on the window's background, a neutral grey and black",
   "setup": [
     "hideRaw"
