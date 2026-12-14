@@ -356,6 +356,49 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { shown(back) == titles }, "\(shown(back))")
         }
 
+        // Clicked for the first time, a tab not shown yet keeps the title of the folders it opens while it reads the one
+        // it started on and goes on to them: it never says the folder it started on, with one pane or two.
+        @Test(arguments: [false, true])
+        func aTabClickedTheFirstTimeKeepsItsTitleOnTheWayToItsFolders(twoPanes: Bool) async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept =
+                twoPanes
+                ? TabViewKeeps(
+                    panes: 2, left: PaneKeeps(folder: real(harness, "Beta")),
+                    right: PaneKeeps(folder: real(harness, "Alpha")))
+                : TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let title = twoPanes ? "Beta | Alpha" : "Beta"
+            var front = tab.openTab
+            front.keepsWaiting = nil
+            var waiting = front
+            waiting.keepsWaiting = kept
+            #expect(harness.windows.controller.openWindowFrom(nil, tabs: [front, waiting], activeTabIndex: 0))
+            #expect(await waitUntil { harness.windows.count == 2 })
+            let back = try #require(harness.windows.newestGroup)
+            let restored = back.tabs[1]
+            func titleNow() -> String {
+                back.refreshTitles()
+                return restored.window?.tab.title ?? ""
+            }
+            #expect(titleNow() == title)
+            // Right after the tab has taken what it waited for, its panes on their way.
+            var onTheWay: String?
+            restored.panes[0].whenFirstReadFinished { _ in onTheWay = titleNow() }
+            back.select(restored)
+            #expect(await waitUntil { onTheWay != nil })
+            #expect(onTheWay == title)
+            #expect(
+                await waitUntil {
+                    restored.panes[0].folderPath == self.real(harness, "Beta") && !restored.isNavigating
+                        && restored.keepsWaiting == nil
+                })
+            #expect(titleNow() == title)
+            #expect(
+                harness.store.windowPreferences(back.recordID).openTabs.map { $0.keepsWaiting == nil } == [true, true])
+        }
+
         // A tab not shown yet moved to a window of its own takes what it waited for there, shown at once.
         @Test func aTabNotShownMovedToANewWindowTakesWhatItWaitedFor() async throws {
             let harness = try ExplorerHarness.windowless()

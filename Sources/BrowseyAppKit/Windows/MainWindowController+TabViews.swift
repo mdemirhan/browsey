@@ -56,8 +56,23 @@ extension MainWindowController {
     func applyWhenReady(_ keeps: TabViewKeeps, ownTab: Bool = false) {
         keepsWaiting = keeps
         panes.first?.whenFirstReadFinished { [weak self] _ in
-            self?.keepsWaiting = nil
-            self?.applyNoticingGoneFolders(keeps, ownTab: ownTab)
+            guard let self else { return }
+            applyNoticingGoneFolders(keeps, ownTab: ownTab)
+            stopWaitingOnceArrived()
+        }
+    }
+
+    /// The tab has taken what it waited for: it stops waiting once each of its panes has arrived where it was sent, so
+    /// until then its title names the folders it goes to, not the one it started on, and a quit keeps it waiting.
+    private func stopWaitingOnceArrived() {
+        var going = panes.count
+        for pane in panes {
+            pane.whenNavigationSettles { [weak self] in
+                going -= 1
+                guard going == 0, let self else { return }
+                keepsWaiting = nil
+                group?.tabChanged(self)
+            }
         }
     }
 
