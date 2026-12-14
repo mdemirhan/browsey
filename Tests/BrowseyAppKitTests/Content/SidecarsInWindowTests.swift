@@ -306,6 +306,43 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A fold that comes with the options applied after the view (a tab view over search results, a folder's view)
+        // keeps a sidecar selected alone, as the view coming would.
+        @Test func aFoldFromTheOptionsKeepsASidecarSelectedAlone() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
+            #expect(await waitUntil { names(tab).contains("IMG_0001.xmp") })
+            window.select(["IMG_0001.xmp"])
+            var columns = tab.content.columnState
+            columns.previewSidecars.grid = .fold
+            tab.content.setColumns(columns)
+            #expect(names(tab).contains("IMG_0001.xmp") && !names(tab).contains("IMG_0002.JPG.xmp"), "\(names(tab))")
+            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0001.xmp"])
+            await window.close()
+        }
+
+        // A result selected as the results close into a folder with nothing selected: whoever follows the selection (a
+        // pane's Follow, the Info panel) is told the folder's empty one, rather than kept on the result.
+        @Test func closingResultsTellsTheFoldersEmptySelection() async throws {
+            let window = try await open()
+            let tab = window.tab
+            try await search("IMG_0002", in: tab)
+            #expect(await waitUntil { names(tab).contains("IMG_0002.JPG") }, "\(names(tab))")
+            tab.content.select(paths: [path(window, "IMG_0002.JPG")])
+            let told = OSAllocatedUnfairLock(initialState: [ContentSelection]())
+            let follow = tab.content.onSelectionChanged
+            tab.content.onSelectionChanged = { selection in
+                told.withLock { $0.append(selection) }
+                follow?(selection)
+            }
+            tab.search.session.clearCommittedSearch()
+            #expect(await waitUntil { tab.content.searchDisplay == nil })
+            #expect(tab.content.selection.isEmpty)
+            #expect(told.withLock { $0.last?.isEmpty } == true, "\(told.withLock { $0.map(\.paths) })")
+            await window.close()
+        }
+
         // A result sidecar whose pictures the search didn't find folds into nothing: selected alone, it shows as it
         // would anyway and isn't kept.
         @Test func aResultSidecarThatFoldsIntoNothingIsNotKept() async throws {

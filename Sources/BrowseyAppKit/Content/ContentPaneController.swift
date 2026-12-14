@@ -3027,7 +3027,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     }
 
     private func setSelection(_ next: ContentSelection, notify: Bool) {
-        guard updateSelectionModel(next) else { return }
+        guard updateSelectionModel(next) else {
+            // The same selection, but one let go of without a word since (search results put away) is told now.
+            if notify { announceOwedSelection() }
+            return
+        }
         // A list left undrawn for the keys waiting takes the selection as it's drawn, and tells it then.
         if pendingFilterRedraw == nil { pane?.syncSelection() }
         updateStatus()
@@ -3404,7 +3408,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         startDetailsOver(keeping: kept?.details)
         reorder()
         // The folder's own selection comes back once the results are put away (`SearchSession`): the results' is let
-        // go of first, so the folder's view, set up before it comes, keeps no sidecar the results had selected.
+        // go of first, so the folder's view, set up before it comes, keeps no sidecar the results had selected. Its
+        // news is owed until then, told even where the folder's own is empty too.
+        if !selection.isEmpty { selectionAnnouncementOwed = true }
         selection = .empty
         reloadPane(scrollToTop: false)
         if let scroll = kept?.scroll { pane?.scrollPosition = scroll }
@@ -3858,8 +3864,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         lookMayHaveChanged(viewerCaptions: captionsBefore, filmstrip: filmstripBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
-        // The fold that comes with a folder's or a tab view's options, after the view they show (search results closed
-        // into it): a sidecar selected alone stays shown, as the view coming would keep it.
+        // The fold that comes with a folder's or a tab view's options, after the view they show (a tab view applied over
+        // search results): a sidecar selected alone stays shown, as the view coming would keep it.
         if foldsSidecars != foldedBefore {
             sidecarsKeptShown = foldsSidecars ? loneSidecarsSelected : []
             refold()
