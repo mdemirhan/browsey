@@ -1,6 +1,6 @@
 # A setting to show HDR photos in standard range, and HDR shown where a photo has it
 
-Built on `claude/image-rerender-viewer-bug-fca15d`, reviewed and checked; not landed.
+Built, reviewed and checked; landed on `main` on 2026-12-14.
 
 ## Why
 
@@ -154,4 +154,4 @@ No blockers.
   find, status bar), the stall sample showing the main thread on other tests' layouts throughout, and the process then
   ended at `LatestReadTests.swift:88` reading `answers[1]` after its wait had given up (a test that crashes after a
   timeout, older than the change); the windowless processes failed 3 to 6 tests each, the same way. The load average was
-  20 to 25, another session's run starting as this one ended. A full run on a quiet Mac is still owed before landing.
+  20 to 25, another session's run starting as this one ended. A third full run, on the branch rebased on `main`, passed: 8,393 tests, none failing.
