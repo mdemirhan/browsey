@@ -85,6 +85,8 @@ public struct TabSnapshot: Equatable, Sendable {
     public var treeTidy: TreeTidy?
     /// How typing filters its tree, Fuzzy or Contains.
     public var treeFilterMode: NameMatchMode?
+    /// What a window view's tab not shown yet waits to take, for Reopen Closed Tab.
+    public var keepsWaiting: TabViewKeeps?
 
     public init(
         currentPath: String, historyPaths: [String], historyIndex: Int, viewMode: ExplorerViewMode = .icons,
@@ -312,6 +314,7 @@ public enum ExplorerTabs {
         // Its pane is a new one: it starts with the filter mode chosen last, and so does its tree.
         new.filterMode = nil
         new.treeFilterMode = nil
+        new.keepsWaiting = nil
         // In the Viewer view, as the active pane shows it, on its file and following nothing, going back to the view
         // that pane goes back to.
         let viewer = snapshot.activePane == 1 ? snapshot.secondPane?.pane.viewer : snapshot.viewer

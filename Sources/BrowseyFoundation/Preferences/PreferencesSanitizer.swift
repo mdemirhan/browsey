@@ -94,7 +94,8 @@ public enum PreferencesSanitizer {
                         secondPane == nil || secondPane?.viewer?.follows == true ? $0.unlinked : $0
                     },
                     filters: PaneFilters.sanitize(record["filters"]),
-                    treeFilterMode: filterMode(record["treeFilterMode"])))
+                    treeFilterMode: filterMode(record["treeFilterMode"]),
+                    keepsWaiting: try? record["keepsWaiting"]?.decode(TabViewKeeps.self)))
             if tabs.count == AppPreferenceLimits.openTabsLimit {
                 break
             }

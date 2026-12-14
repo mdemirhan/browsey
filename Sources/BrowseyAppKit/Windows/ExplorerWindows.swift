@@ -80,15 +80,16 @@ enum WindowNotice: Equatable {
     /// "A window can have up to 25 tabs".
     case tabLimit
     /// A tab view applied with folders that are gone.
-    case tabViewFoldersGone(panes: Int)
+    /// A tab view's folders, or those a window view's tab keeps of its own (`ownTab`), were gone.
+    case tabViewFoldersGone(panes: Int, ownTab: Bool = false)
     /// Merge All Windows left windows where they are, for files edited in them and not saved.
     case notMergedForUnsavedFiles(windows: Int)
 
     var title: String {
         switch self {
         case .tabLimit: "A window can have up to \(AppPreferenceLimits.openTabsLimit) tabs"
-        case .tabViewFoldersGone(let panes):
-            panes == 1 ? "The tab view\u{2019}s folder is gone" : "The tab view\u{2019}s folders are gone"
+        case .tabViewFoldersGone(let panes, let ownTab):
+            "The \(ownTab ? "tab" : "tab view")\u{2019}s " + (panes == 1 ? "folder is gone" : "folders are gone")
         case .notMergedForUnsavedFiles(let windows):
             windows == 1
                 ? "A window with unsaved changes wasn\u{2019}t merged"
@@ -99,7 +100,7 @@ enum WindowNotice: Equatable {
     /// The line under the title, where the notice has one.
     var message: String? {
         switch self {
-        case .tabViewFoldersGone(let panes):
+        case .tabViewFoldersGone(let panes, _):
             panes == 1 ? "Showing the folder above it" : "Showing folders above them"
         case .tabLimit, .notMergedForUnsavedFiles: nil
         }

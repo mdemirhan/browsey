@@ -22,7 +22,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
     private let saved: [TabView]
     /// A saved tab view over this tab, for one chosen by its name.
     private let load: (TabView) -> TabViewDraft
-    /// Whether the sheet is for a tab view being edited: Columns then reads "as saved".
+    /// Whether the sheet is for a tab view being edited, or a window view's tab: Columns then reads "as saved" (or "as
+    /// kept").
     private let editing: Bool
 
     /// The pane whose parts show, and which of its parts; or the tab's own part.
@@ -79,9 +80,15 @@ final class TabViewOptionsSheet: SavedViewSheet {
         return row(indented(lines), nil, height: 50)
     }()
     private lazy var tabCard = card([panesRow.view, forgetRow, dividerRow.view, hiddenRow.view])
-    private static let tabPageNote =
-        "What the tab view sets for the tab. Rows left unchecked stay as the tab has them."
-    private lazy var tabPage = page(Self.tabPageNote, [(tabCard, 0)])
+    /// What the Tab part is for: a tab view's, or a window view's tab's own (the sheet with no Name).
+    private var tabPageNote: String {
+        named
+            ? "What the tab view sets for the tab. Rows left unchecked stay as the tab has them."
+            : "What the window view keeps of this tab. Rows left unchecked come from the pane you open it from."
+    }
+    private lazy var tabPage = page(tabPageNote, [(tabCard, 0)])
+    /// Where values come from when kept: the tab view being edited, or the window view's tab.
+    private var keptWords: String { named ? "as saved." : "as kept." }
 
     private lazy var dividerPopUp = popUp(label: "Divider", id: "divider") { [weak self] index in
         guard let self, dividerChoices.indices.contains(index) else { return }
@@ -658,10 +665,11 @@ final class TabViewOptionsSheet: SavedViewSheet {
     // MARK: Made once
 
     /// `startsOn`: the pane shown first while two are kept, the pane the keyboard is in. `load`: a saved tab view over
-    /// this tab, for one chosen by its name.
+    /// this tab, for one chosen by its name. `named` false: a window view's tab's own settings, with no Name and no
+    /// All Tab Views…, its Done giving them back to Window View Options under it.
     init(
         draft: TabViewDraft, saved: [TabView], subtitle: String,
-        startsOn: TabViewDraft.PaneGroup = .left, load: @escaping (TabView) -> TabViewDraft
+        startsOn: TabViewDraft.PaneGroup = .left, named: Bool = true, load: @escaping (TabView) -> TabViewDraft
     ) {
         self.draft = draft
         self.saved = saved
@@ -670,16 +678,20 @@ final class TabViewOptionsSheet: SavedViewSheet {
         shownGroup = draft.paneGroups.contains(startsOn) ? startsOn : draft.paneGroups[0]
         super.init(
             identifierPrefix: "tabViewOptions", kind: "tab view", names: saved.map(\.name), name: draft.name,
-            placeholder: "Tab view name")
+            placeholder: "Tab view name", named: named)
         self.subtitle.stringValue = subtitle
-        addHeaderWithName(symbol: "rectangle.split.2x1", title: "Tab View Options", subtitle: self.subtitle)
+        if named {
+            addHeaderWithName(symbol: "rectangle.split.2x1", title: "Tab View Options", subtitle: self.subtitle)
+        } else {
+            addHeaderAlone(symbol: "rectangle.split.2x1", title: "Tab View Options", subtitle: self.subtitle)
+        }
         add(body, after: Self.bodyGap)
         addSummary()
         let reset = ClosureButton(title: "Reset") { [weak self] in self?.change { $0.reset() } }
         reset.bezelStyle = .push
         reset.toolTip = "Unchecks everything"
         reset.setAccessibilityIdentifier("tabViewOptions.reset")
-        setFooter(manageTitle: "All Tab Views\u{2026}", leading: [reset])
+        setFooter(manageTitle: named ? "All Tab Views\u{2026}" : nil, leading: [reset])
         refresh()
         applyTheme(theme)
     }
@@ -696,7 +708,10 @@ final class TabViewOptionsSheet: SavedViewSheet {
     }
 
     override var takenName: String? { takenBy?.name }
-    override var canSave: Bool { !SavedViewNames.clean(draft.name).isEmpty && !draft.keeps.isEmpty }
+    override var canSave: Bool { (!named || !SavedViewNames.clean(draft.name).isEmpty) && !draft.keeps.isEmpty }
+
+    /// With no Name, the keyboard starts in the sidebar.
+    override var initialResponder: NSView? { named ? nameBox : sidebar.list }
 
     override func nameTyped(_ name: String) { change { $0.name = name } }
 
@@ -808,8 +823,9 @@ final class TabViewOptionsSheet: SavedViewSheet {
         if let line = tabPage.arrangedSubviews.first as? NSTextField {
             let activePane =
                 draft.paneGroups.contains(.activePane)
-                ? " The active pane is whichever pane is active when the tab view is applied." : ""
-            Self.set(line, Self.tabPageNote + activePane)
+                ? " The active pane is whichever pane is active when the \(named ? "tab view is applied" : "tab opens")."
+                : ""
+            Self.set(line, tabPageNote + activePane)
         }
         panesPopUp.selectItem(at: draft.panes == 2 ? 1 : 0)
         panesRow.show(kept: draft.keepsPanes)
@@ -822,13 +838,23 @@ final class TabViewOptionsSheet: SavedViewSheet {
             (.shareNow, "As Now: \(SavedViewText.dividerText(.share(draft.shareNow)))"),
             (.widthNow, "As Now: \(SavedViewText.dividerText(.leftWidth(draft.widthNow)).capitalizedFirst)"),
         ]
+        // Saved where it isn't one shown now already, which then stands for it: a window view's tab kept as it is keeps
+        // the share it has now.
+        var shownAs: TabViewDraft.Divider?
         if let saved = draft.savedDivider, saved != .even {
-            choices.append((.saved, "Saved: \(SavedViewText.dividerText(saved).capitalizedFirst)"))
+            if saved == .share(draft.shareNow) {
+                shownAs = .shareNow
+            } else if saved == .leftWidth(draft.widthNow) {
+                shownAs = .widthNow
+            } else {
+                let source = named ? "Saved" : "Kept"
+                choices.append((.saved, "\(source): \(SavedViewText.dividerText(saved).capitalizedFirst)"))
+            }
         }
         choices.append((.custom, "Custom"))
         dividerChoices = choices.map(\.0)
-        Self.show(
-            dividerPopUp, titles: choices.map(\.1), selected: dividerChoices.firstIndex(of: draft.divider) ?? 1)
+        let chosen = draft.divider == .saved ? shownAs ?? .saved : draft.divider
+        Self.show(dividerPopUp, titles: choices.map(\.1), selected: dividerChoices.firstIndex(of: chosen) ?? 1)
         let custom = draft.divider == .custom
         let width: CGFloat = custom ? 120 : FolderViewPopover.popUpWidth
         if dividerWidth?.constant != width { dividerWidth?.constant = width }
@@ -865,7 +891,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         Self.set(
             filtersDetail,
             "The bar shown or hidden and what is chosen in it: \(now), "
-                + (editing && pane.keepsFilters ? "as saved." : "as this pane has it now."))
+                + (editing && pane.keepsFilters ? keptWords : "as this pane has it now."))
         filtersDetail.textColor = pane.keepsFilters ? .secondaryLabelColor : .tertiaryLabelColor
     }
 
@@ -928,7 +954,8 @@ final class TabViewOptionsSheet: SavedViewSheet {
         let columns = values.columns
         Self.set(columnsNames, columns.map(FolderViewText.columnNames) ?? "Name")
         let keepsColumns = pane.kept.contains(.columns)
-        Self.set(columnsSource, editing && keepsColumns ? "As saved" : "As this pane has them now")
+        Self.set(
+            columnsSource, editing && keepsColumns ? (named ? "As saved" : "As kept") : "As this pane has them now")
         columnsNames.textColor = keepsColumns ? .labelColor : .secondaryLabelColor
         let shown = chosenView(of: shownGroup)
         var kept: [ExplorerViewMode: NSControl.StateValue] = [:]
@@ -1024,7 +1051,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         if let line = searchPage.arrangedSubviews.first as? NSTextField {
             Self.set(
                 line,
-                "How \(Self.paneWords(shownGroup)) shows search results. The tab view keeps all of these settings or none of them."
+                "How \(Self.paneWords(shownGroup)) shows search results. The \(named ? "tab view" : "tab") keeps all of these settings or none of them."
             )
         }
         let state: NSControl.StateValue = pane.keepsSearchResults ? .on : .off
@@ -1032,7 +1059,7 @@ final class TabViewOptionsSheet: SavedViewSheet {
         Self.set(
             searchResultsDetail,
             "View, sort, groups, columns and sizes, "
-                + (editing && pane.keepsSearchResults ? "as saved." : "as results show in this pane now."))
+                + (editing && pane.keepsSearchResults ? keptWords : "as results show in this pane now."))
         searchResultsDetail.textColor = pane.keepsSearchResults ? .secondaryLabelColor : .tertiaryLabelColor
     }
 

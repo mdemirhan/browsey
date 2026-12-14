@@ -160,11 +160,16 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
     A folder with a view of its own shows it over what a tab view gave the pane, as in any pane.
     Not built: a choice in each pane of whether the folder's view or the tab view comes first, as it held only in the folder the pane was on yet read as lasting, and changing the folder's own view covers the case.
     A tab view saved with such a choice reads without it.
-  - **A window view is a number of tabs, the tab view each opens with (or none), the tab in front, and, if checked, the window's size (as now, typed between the smallest an explorer window can be and the screen's room, Maximized, or Full Screen), folder tree and Info panel.**
+  - **A window view is a number of tabs, what each opens with (the settings it keeps of its own, a tab view, or nothing), the tab in front, and, if checked, the window's size (as now, typed between the smallest an explorer window can be and the screen's room, Maximized, or Full Screen), folder tree and Info panel.**
     A size kept on a larger screen is held to the room of the screen it opens on.
     It refers to its tab views by name, so a tab view changed shows in every window view that uses it;
     one removed leaves its tabs plain new tabs, and asks first, naming them.
-    Each tab starts as a new tab from the pane you are in, then takes its tab view as it is first shown.
+    A tab's own settings are kept in the window view alone, as a tab view keeps them, and no tab view is made for them.
+    Each tab starts as a new tab from the pane you are in, then takes its tab view or its own settings as it is first shown, a folder that is gone opening the nearest folder above it, with the notice a tab view gives.
+    A tab not shown yet is saved and edited as it will be (Save Window View…, Edit…), and what it waits to take is kept with it at quit (`keepsWaiting` in the tab's saved state), however many times the app quits before it is clicked: brought back unread, it takes it as it is first shown.
+    Merge All Windows and Move Tab to New Window hand it over waiting; a new window started from the tab doesn't take it.
+    In `app-state.json` a tab's own settings are kept apart, under `windowViewTabs` by window view, the tab `null` in its window view's `tabs`: 3.1 and 3.2, which read a tab only as a tab view's id, open it as a plain new tab and write the apart ones back as they read them.
+    Reading puts each back where its tab is `null` still; one for a tab or a window view an earlier release changed in between is dropped at the next write.
     It opens in a new window;
     with ⌥, in place of this one.
   - **A tab view can be the one new tabs open with** (the Views window's Tab Views pane, None by default): New Tab and New Window take it once their tab is ready, New Window wherever it is chosen (in a window, from the Dock's menu, while Settings has the keyboard, with no window open).
@@ -189,6 +194,13 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
   - **Tab View Options and Window View Options have a sidebar, and keep one height**.
     The Name is in the header;
     the sidebar lists the parts (for a tab view: Tab, then each pane's Folder, View and Search Results, under Left Pane and Right Pane, The Pane or The Active Pane; for a window view: Tabs and Window), and one part's rows show beside it, as Xcode's scheme editor does.
+  - **Window View Options' tabs: each tab's pop-up offers As It Is Now, Its Own Settings, None (a plain new tab), then the tab views**.
+    As It Is Now is the window's tab at that place with every row of Tab View Options checked: the panes, the divider (with two), hidden files, and in each pane its folder, every setting and line of every view, Follow, Text, search results and filters.
+    Saving from a window starts every tab As It Is Now; the tab view applied to a tab earlier isn't offered for it, as the tab may have changed since.
+    As It Is Now is offered for each tab the window has, the window the sheet is over when a window view is edited; Its Own Settings where the tab keeps settings that aren't the tab as it is now (a window view's being edited, or Edit…'s), kept while another choice is made, until the tab is taken away.
+    Edit… beside each tab, dimmed unless the tab keeps its own settings, opens Tab View Options over the sheet for them, over the window's tab at that place: no Name and no All Tab Views…, its button Done, dimmed while it keeps nothing.
+    Done puts what it keeps in the tab, Cancel nothing; nothing is saved until Window View Options' Save, and nothing is added to Tab Views.
+    The list of window views names such a tab by its folders ("1: Pictures, Desktop"), "its own settings" where it keeps none.
     A pane's View has Starts In, with Closes To beside it where it is the Viewer (each name over its pop-up, as Folder View Options' View);
     In Every View (Group By, Sort By, Folders First);
     and Each View's Options, as Folder View Options has them, one view at a time so the page isn't too tall.

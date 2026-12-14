@@ -893,6 +893,9 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
     /// How typing filters its folder tree, Fuzzy or Contains; nil in a file saved before the tree was filtered, and
     /// for a tab a new window starts from: the tree then starts with the mode chosen last in any tree.
     public var treeFilterMode: NameMatchMode?
+    /// What a window view's tab not shown yet takes once it is first shown: kept with it at quit, so it still takes
+    /// it after the next launch. Nil for every other tab.
+    public var keepsWaiting: TabViewKeeps?
 
     public init(
         path: String?, treeRootPath: String?, favoritePath: String?, viewMode: ExplorerViewMode,
@@ -901,7 +904,8 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         secondPane: OpenPanePreference? = nil, activePane: Int? = nil, paneSplit: Double? = nil,
         viewSizes: PaneViewSizes? = nil, filterMode: NameMatchMode? = nil, groupBy: GroupByPreference? = nil,
         searchGroupBy: GroupByPreference? = nil, groupReversed: Bool = false, searchGroupReversed: Bool = false,
-        viewer: ViewerPreference? = nil, filters: PaneFilters? = nil, treeFilterMode: NameMatchMode? = nil
+        viewer: ViewerPreference? = nil, filters: PaneFilters? = nil, treeFilterMode: NameMatchMode? = nil,
+        keepsWaiting: TabViewKeeps? = nil
     ) {
         self.path = path
         self.treeRootPath = treeRootPath
@@ -926,6 +930,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         self.viewer = viewer
         self.filters = filters?.isKept == true ? filters : nil
         self.treeFilterMode = treeFilterMode
+        self.keepsWaiting = keepsWaiting?.isEmpty == false ? keepsWaiting : nil
     }
 
     /// The tab with its active pane alone, as a new window starts from it: that pane's folder, view, order and sizes.
@@ -956,6 +961,7 @@ public struct OpenTabPreference: Codable, Equatable, Sendable {
         alone.filterMode = nil
         alone.filters = nil
         alone.treeFilterMode = nil
+        alone.keepsWaiting = nil
         return alone
     }
 }

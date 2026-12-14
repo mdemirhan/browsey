@@ -69,6 +69,7 @@ The hand check of section F was done in a debug build driven by key presses and 
 5. The folder tree and the Info panel are the window's, so only a window view keeps them.
    A tab view doesn't.
 6. A window view is built from tab views and doesn't repeat their settings.
+   Replaced on 2026-12-14: a window view's tab can keep its own settings, as it is, beside a tab view ([window-view-own-tabs.md](../records/window-view-own-tabs.md)).
 7. The Tab View and Window View sheets are consistent with Folder View Options (its words, its groups, its rows and their order, the fifth row that follows the view, Reset and All … Views…), without copying it where it doesn't fit: a tab view needs a name, so it is a sheet, not a popover.
 8. Group By, Sort By, Folders First, the columns and the sizes offer exactly what Folder View Options offers today, from the same lists in the code.
 9. The divider can be kept as even, as the share shown now, as the left pane's width shown now, or as a share typed in.
@@ -130,7 +131,7 @@ public struct WindowView: Codable, Equatable, Sendable {
 }
 
 // AppPreferences: tabViews: [TabView], windowViews: [WindowView], newTabViewID: String?
-// OpenTabPreference: lastTabViewID: String? (only to fill in Save Window View; never shown, never a link)
+// OpenTabPreference: lastTabViewID: String? (only to fill in Save Window View; never shown, never a link; gone 2026-12-14)
 ```
 
 - `PaneKeeps.view` is `FolderViewKeeps` unchanged, so its reading, its cleaning of a damaged file, its "a missing part takes its default", and `differences(from:)` are reused, not written again.
@@ -302,6 +303,7 @@ editing a saved one, each control starts at the saved value, and the "as now" ch
   Info Panel (Shown, Hidden).
 - Saving from a window fills in the tabs: as many as the window has, each with the tab view last applied to it, if one was and it is still saved;
   otherwise None.
+  Since 2026-12-14 each starts As It Is Now instead ([window-view-own-tabs.md](../records/window-view-own-tabs.md)).
   Changing the number of tabs keeps the choices of the tabs that remain.
 - Buttons: All Window Views…, Cancel, Save.
 

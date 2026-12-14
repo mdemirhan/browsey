@@ -194,6 +194,22 @@ import Testing
                 == ExplorerLaunchContext(restoreTabs: true, initialCommand: .goDesktop))
     }
 
+    // The window closed last keeps its front tab as it was, waiting for nothing: a window view's tab clicked as the
+    // window closed, before it took what it waited for, doesn't send a window opened later for a place elsewhere.
+    @Test func theWindowClosedLastKeepsItsFrontTabWaitingForNothing() throws {
+        let store = try makeStore()
+        var old = storedWindow(store, "window-old", ["/Users/demo/a", "/Users/demo/b"])
+        old.session.activeTabIndex = 1
+        old.session.openTabs[0].keepsWaiting = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: "/Users/demo/x"))
+        old.session.openTabs[1].keepsWaiting = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: "/Users/demo/y"))
+        add(store, old)
+        #expect(store.windowPreferences("window-old").openTabs.map { $0.keepsWaiting != nil } == [true, true])
+        store.rememberClosedWindow("window-old")
+        let closed = try #require(store.lastClosedWindow())
+        #expect(closed.session.openTabs.map(\.path) == ["/Users/demo/b"])
+        #expect(closed.session.openTabs[0].keepsWaiting == nil)
+    }
+
     @Test func bringsTheWindowInFrontForwardForASecondLaunchOrOpensOne() throws {
         let setup = try WindowSetup()
         setup.controller.bringToFront()

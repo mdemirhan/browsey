@@ -34,6 +34,8 @@ public struct StartupTab: Equatable, Sendable {
     public var filters: PaneFilters? = nil
     /// How typing filters its folder tree; nil for a new tab, which starts with the mode chosen last in any tree.
     public var treeFilterMode: NameMatchMode? = nil
+    /// What a window view's tab not shown yet takes once it is first shown, brought back from the last launch.
+    public var keepsWaiting: TabViewKeeps? = nil
 
     /// The tab as it is saved between launches.
     public var openTab: OpenTabPreference {
@@ -45,7 +47,7 @@ public struct StartupTab: Equatable, Sendable {
             activePane: activePane, paneSplit: paneSplit, viewSizes: viewSizes, filterMode: filterMode,
             groupBy: groupBy, searchGroupBy: searchGroupBy, groupReversed: groupReversed,
             searchGroupReversed: searchGroupReversed, viewer: viewer, filters: filters,
-            treeFilterMode: treeFilterMode)
+            treeFilterMode: treeFilterMode, keepsWaiting: keepsWaiting)
     }
 }
 
@@ -86,6 +88,7 @@ public enum StartupTabs {
         start.viewer = tab.viewer
         start.filters = tab.filters
         start.treeFilterMode = tab.treeFilterMode
+        start.keepsWaiting = tab.keepsWaiting
         return start
     }
 
@@ -126,12 +129,31 @@ public enum StartupTabs {
         return tabs.map { tab in
             let first = kept[next]
             next += 1
-            guard secondPanePath(of: tab) != nil else { return first ? tab : nil }
-            let second = kept[next]
-            next += 1
+            var second = false
+            if secondPanePath(of: tab) != nil {
+                second = kept[next]
+                next += 1
+            }
             if first { return tab }
-            return second ? onSecondPane(tab, homePath: homePath) : nil
+            if second { return onSecondPane(tab, homePath: homePath) }
+            return waitingAtHome(tab, homePath: homePath)
         }
+    }
+
+    /// A window view's tab not shown yet, its folder gone, waits at Home for the folders it takes once shown, which
+    /// aren't that one; one that takes no folders of its own is let go, as any tab whose folder is gone.
+    static func waitingAtHome(_ tab: StartupTab, homePath: String) -> StartupTab? {
+        guard let keeps = tab.keepsWaiting, !keeps.folders.isEmpty else { return nil }
+        var home = tab
+        home.path = homePath
+        home.rootPath = homePath
+        home.favoritePath = nil
+        home.secondPane = nil
+        home.activePane = nil
+        home.paneSplit = nil
+        // Its Viewer view shows no file at Home, and goes back to the view it went back to.
+        home.viewer = tab.viewer.map { ViewerPreference(path: nil, before: $0.before) }
+        return home
     }
 
     /// A tab of two panes with its second pane alone: that pane's folder, shown as the pane showed it, its Viewer view
@@ -146,7 +168,8 @@ public enum StartupTabs {
             locationsExpanded: tab.locationsExpanded, viewSizes: second.viewSizes, filterMode: second.filterMode,
             groupBy: second.groupBy ?? .none, searchGroupBy: second.searchGroupBy ?? .none,
             groupReversed: second.groupReversed == true, searchGroupReversed: second.searchGroupReversed == true,
-            viewer: second.viewer?.unlinked, filters: second.filters, treeFilterMode: tab.treeFilterMode)
+            viewer: second.viewer?.unlinked, filters: second.filters, treeFilterMode: tab.treeFilterMode,
+            keepsWaiting: tab.keepsWaiting)
     }
 
     /// A tab saved on a favorite removed since opens as the folder it is, so a row is selected and the tree follows it.
@@ -200,7 +223,10 @@ public enum StartupTabs {
         var tabs = preferences.openTabs.map { startupTab($0, homePath: homePath) }
         var activeIndex = min(preferences.activeTabIndex, tabs.count - 1)
         if let startupFolderPath, !startupFolderPath.isEmpty {
-            if let existing = tabs.firstIndex(where: { DiskPath($0.path) == DiskPath(startupFolderPath) }) {
+            // A window view's tab not shown yet isn't on its folder: it goes elsewhere once shown.
+            if let existing = tabs.firstIndex(where: {
+                $0.keepsWaiting == nil && DiskPath($0.path) == DiskPath(startupFolderPath)
+            }) {
                 activeIndex = existing
             } else {
                 tabs.append(

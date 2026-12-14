@@ -198,6 +198,72 @@ import Testing
         #expect(StartupTabs.askedPaths(tabs) == asked)
     }
 
+    // MARK: A window view's tab not shown yet
+
+    private static let waitsFor = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: "/Users/demo/Pictures"))
+
+    // What a tab not shown yet waits to take goes with it from its saved state to the tab the window starts with, and
+    // back; with its second pane alone too.
+    @Test func whatATabWaitsForGoesWithItBothWays() {
+        let saved = Self.savedTab("/Users/demo/work") {
+            $0.keepsWaiting = Self.waitsFor
+            $0.secondPane = OpenPanePreference(
+                path: "/Users/demo/Projects", viewMode: .icons, searchViewMode: .list, sortBy: .name,
+                sortDirection: .asc, includeHidden: false, foldersFirst: true)
+        }
+        let start = StartupTabs.startupTab(saved, homePath: Self.home)
+        #expect(start.keepsWaiting == Self.waitsFor)
+        #expect(start.openTab.keepsWaiting == Self.waitsFor)
+        #expect(StartupTabs.onSecondPane(start, homePath: Self.home)?.keepsWaiting == Self.waitsFor)
+        #expect(StartupTabs.startupTab(Self.savedTab("/Users/demo/work"), homePath: Self.home).keepsWaiting == nil)
+    }
+
+    // A tab not shown yet whose folder is gone by the next launch isn't on its folder: it waits at Home for the folders
+    // it takes once shown. One that takes no folders of its own is let go, as any tab whose folder is gone.
+    @Test func aTabNotShownYetWhoseFolderIsGoneWaitsAtHome() throws {
+        func start(_ keeps: TabViewKeeps?, second: String? = nil) -> StartupTab {
+            StartupTabs.startupTab(
+                Self.savedTab("/Users/demo/gone") {
+                    $0.keepsWaiting = keeps
+                    $0.favoritePath = "/Users/demo/gone"
+                    $0.viewMode = .viewer
+                    $0.viewer = ViewerPreference(path: "/Users/demo/gone/a.jpg", before: .details)
+                    if let second {
+                        $0.secondPane = OpenPanePreference(
+                            path: second, viewMode: .icons, searchViewMode: .list, sortBy: .name, sortDirection: .asc,
+                            includeHidden: false, foldersFirst: true)
+                        $0.activePane = 1
+                    }
+                }, homePath: Self.home)
+        }
+        let tabs = [
+            start(Self.waitsFor), start(TabViewKeeps(panes: 2)), start(nil),
+            start(Self.waitsFor, second: "/Users/demo/gone"),
+        ]
+        let kept = StartupTabs.waitingTabs(tabs, homePath: Self.home) { paths in
+            paths.map { $0 != "/Users/demo/gone" }
+        }
+        let home = try #require(kept[0])
+        #expect(home.path == Self.home && home.rootPath == Self.home && home.favoritePath == nil)
+        #expect(home.keepsWaiting == Self.waitsFor)
+        // In the Viewer view on no file, going back to the view it went back to.
+        #expect(home.viewMode == .viewer && home.viewer?.path == nil && home.viewer?.before == .details)
+        #expect(kept[1] == nil && kept[2] == nil)
+        let both = try #require(kept[3])
+        #expect(both.path == Self.home && both.secondPane == nil && both.activePane == nil)
+    }
+
+    // A folder the app is launched with is shown in a tab of its own, not by a tab not shown yet that started there: it
+    // goes elsewhere once shown.
+    @Test func theLaunchFolderIsntATabNotShownYet() {
+        var preferences = Self.preferences
+        preferences.openTabs[0].keepsWaiting = Self.waitsFor
+        let resolved = resolve(preferences, startupFolder: "/Users/demo/work")
+        #expect(resolved.tabs.count == 4 && resolved.activeIndex == 3)
+        #expect(resolved.tabs[3].path == "/Users/demo/work" && resolved.tabs[3].keepsWaiting == nil)
+        #expect(resolved.tabs[0].keepsWaiting == Self.waitsFor)
+    }
+
     // MARK: The tabs a window starts with
 
     private static func savedTab(_ path: String?, _ change: (inout OpenTabPreference) -> Void = { _ in })

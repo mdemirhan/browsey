@@ -6,7 +6,7 @@ import Foundation
 enum AppStateJSON {
     /// The state as the file's text, with the settings this version doesn't know written back as they were read.
     static func serialize(_ state: AppState) throws -> String {
-        stringify(state.addingUnknown(to: try JSONNode.of(state)), context: "", indent: "") + "\n"
+        stringify(try state.fileNode(), context: "", indent: "") + "\n"
     }
 
     // MARK: Key order
@@ -15,7 +15,7 @@ enum AppStateJSON {
         "path", "treeRootPath", "favoritePath", "viewMode", "searchViewMode", "sortBy", "sortDirection",
         "includeHidden", "foldersFirst", "favoritesExpanded", "locationsExpanded", "secondPane", "activePane",
         "paneSplit", "viewSizes", "filterMode", "groupBy", "searchGroupBy", "groupReversed",
-        "searchGroupReversed",
+        "searchGroupReversed", "keepsWaiting",
     ]
     private static let windowKeys = ["id", "bounds", "session"]
     private static let paneKeepsKeys = ["folder", "view"]
@@ -25,7 +25,10 @@ enum AppStateJSON {
 
     private static let orders: [String: [String]] = [
         "": ["preferences", "windows", "lastClosedWindow"],
-        "preferences": PreferenceKey.allCases.map(\.rawValue),
+        // A window view's tabs with settings of their own, kept apart, after the window views.
+        "preferences": PreferenceKey.allCases.map(\.rawValue).flatMap {
+            $0 == PreferenceKey.windowViews.rawValue ? [$0, WindowViews.ownTabsKey] : [$0]
+        },
         "windows": windowKeys,
         "lastClosedWindow": windowKeys,
         "bounds": ["width", "height", "maximized", "x", "y"],
@@ -68,6 +71,7 @@ enum AppStateJSON {
         "tabViews": ["id", "name", "keeps"],
         "windowViews": ["id", "name", "tabs", "frontTab", "size", "folderTreeOpen", "propertiesOpen"],
         "keeps": ["panes", "divider", "includeHidden", "left", "right", "pane"],
+        "keepsWaiting": ["panes", "divider", "includeHidden", "left", "right", "pane"],
         "left": paneKeepsKeys,
         "right": paneKeepsKeys,
         "pane": paneKeepsKeys,

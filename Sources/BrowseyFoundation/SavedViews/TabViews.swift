@@ -495,9 +495,13 @@ public enum TabViews {
                 // The viewer opens over the pane's own list, starting as the pane's Follow and Read or Edit now say;
                 // where it shows is settled below, once every pane's is known. The list behind it takes the rest.
                 viewers[index] = tab.panes[index].viewerDefaults
-            } else if let view = paneKeeps.view.view, view != .viewer, tab.panes[index].viewer != nil {
-                tab.panes[index].viewer = nil
-                viewersClosed.append(index)
+            } else if let view = paneKeeps.view.view, view != .viewer {
+                // A view of the folder: no Viewer, following or on the pane's own selection.
+                if tab.panes[index].viewer != nil {
+                    tab.panes[index].viewer = nil
+                    viewersClosed.append(index)
+                }
+                tab.panes[index].viewerInPlace = false
             }
             if let folder = paneKeeps.folder, tab.panes[index].folder.map({ DiskPath($0) }) != DiskPath(folder) {
                 tab.panes[index].folder = folder
@@ -509,6 +513,17 @@ public enum TabViews {
             if let sizes = paneKeeps.sizes {
                 tab.panes[index].settings.sizes = sizes.applied(to: tab.panes[index].settings.sizes)
             }
+            // The rest of the pane's own, as the pane takes them: the tab as it is after is the whole of it.
+            if let results = paneKeeps.searchResults { tab.panes[index].searchResults = results }
+            if let filters = paneKeeps.filters { tab.panes[index].filters = filters }
+            if let tools = paneKeeps.pictureTools {
+                tab.panes[index].pictureTools = tools.with(pointer: tab.panes[index].pictureTools.pointer)
+            }
+            if let pointer = paneKeeps.pointerTool {
+                tab.panes[index].pictureTools = tab.panes[index].pictureTools.with(pointer: pointer)
+            }
+            if let raw = paneKeeps.rawFiles { tab.panes[index].rawFiles = raw }
+            if let text = paneKeeps.viewerText { tab.panes[index].viewerText = text }
         }
         // A Viewer view that follows shows what the other pane selects; any other its own pane's selection. One pane
         // follows the other at most: where both would, the one that isn't active does, the active one in place.

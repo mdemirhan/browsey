@@ -79,6 +79,17 @@ public struct AppState: Codable, Equatable, Sendable {
     /// could be several, which is read once and written as `windows`.
     static let knownKeys: Set<String> = ["preferences", "windows", "lastClosedWindow", "window"]
 
+    /// The state as the file holds it: the window views' tabs with settings of their own kept apart
+    /// (`WindowViews.ownTabsKey`), and what this version doesn't know added back where the file had it.
+    public func fileNode() throws -> JSONNode {
+        var node = try JSONNode.of(self)
+        if case .object(var top) = node, let preferences = top["preferences"] {
+            top["preferences"] = WindowViews.movingOwnTabsOut(of: preferences)
+            node = .object(top)
+        }
+        return addingUnknown(to: node)
+    }
+
     /// `node`, the state as JSON, with what this version doesn't know added back where the file had it: never in
     /// place of a setting the app wrote.
     public func addingUnknown(to node: JSONNode) -> JSONNode {
@@ -104,7 +115,9 @@ public enum AppStateReader {
     /// way (`read(data:)` throws for it).
     public static func read(_ parsed: JSONNode, defaults: AppPreferences) -> AppState {
         guard let file = parsed.object else { return AppState() }
-        let preferences = PreferencesSanitizer.sanitize(file["preferences"], defaults: defaults)
+        // The window views' tabs with settings of their own are kept apart in the file: back in their window views.
+        let preferences = PreferencesSanitizer.sanitize(
+            file["preferences"].map(WindowViews.movingOwnTabsIn), defaults: defaults)
         let lastClosedWindow = sanitizeWindows(
             JSONNode.array([file["lastClosedWindow"] ?? .null]), preferences: preferences)?.first
         let windows: [StoredExplorerWindow]
@@ -126,6 +139,7 @@ public enum AppStateReader {
             unknown: file.filter { !AppState.knownKeys.contains($0.key) },
             unknownPreferences: (file["preferences"]?.object ?? [:]).filter { key, _ in
                 PreferenceKey(rawValue: key) == nil && !PreferenceKey.retired.contains(key)
+                    && key != WindowViews.ownTabsKey
             })
     }
 

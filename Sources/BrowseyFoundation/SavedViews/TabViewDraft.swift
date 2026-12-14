@@ -49,6 +49,11 @@ public struct TabViewDraft: Equatable, Sendable {
             folder = keeps?.folder ?? state.folder
             let view = keeps?.view ?? FolderViewKeeps()
             var values = state.settings
+            // A pane in the Viewer, as a tab view applied leaves it, its view the one under the Viewer: in the Viewer,
+            // as a pane on screen says it.
+            if state.viewer != nil || state.viewerInPlace, values.view != .viewer {
+                values.setView(.viewer, closingTo: values.view)
+            }
             for setting in view.kept { values.take(setting, from: view) }
             // Every view's size and options, as the pane has them, with those kept over them.
             values.sizes = (keeps?.sizes ?? ViewSizesKeeps()).applied(
@@ -343,6 +348,32 @@ public struct TabViewDraft: Equatable, Sendable {
             divider: two && keepsDivider ? dividerKept : nil,
             includeHidden: keepsHidden ? hidden : nil, left: two ? left.keeps : nil, right: two ? right.keeps : nil,
             pane: two ? nil : active.keeps)
+    }
+
+    /// Every row checked, each value as it shows: the panes, the divider (with two), hidden files, and in each pane the
+    /// folder, every setting, every line of every view's options, the Viewer's Follow and Text, search results and
+    /// filters.
+    public mutating func keepEverything() {
+        keepsPanes = true
+        keepsDivider = panes == 2
+        keepsHidden = true
+        for group in [PaneGroup.left, .right, .activePane] {
+            var pane = self[group]
+            pane.keepsFolder = pane.folder != nil
+            pane.kept.formUnion(FolderViewSetting.allCases)
+            pane.keepsFollows = true
+            pane.keepsText = true
+            pane.keepsSearchResults = true
+            pane.keepsFilters = true
+            self[group] = pane
+        }
+    }
+
+    /// `tab` as it is, all of it: what a window view keeps of a tab saved As It Is Now.
+    public static func asItIs(_ tab: TabState, columnWidth: Double) -> TabViewKeeps {
+        var draft = TabViewDraft(tab: tab, columnWidth: columnWidth)
+        draft.keepEverything()
+        return draft.keeps
     }
 
     /// Reset: nothing kept, each value left as it shows.

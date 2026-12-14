@@ -22,12 +22,17 @@ extension MainWindowController {
     /// Applies `view` to this tab: its folders that are gone open the nearest folder above, with a notice once it is
     /// applied (after the question about a file's edits, nothing on Cancel).
     func apply(_ view: TabView) {
-        let replaced = withGoneFoldersReplaced(view.keeps)
+        applyNoticingGoneFolders(view.keeps)
+    }
+
+    /// Applies `keeps`, a tab view's or a window view's tab's own: its folders that are gone open the nearest folder
+    /// above, with a notice once they are applied (after the question about a file's edits, nothing on Cancel).
+    func applyNoticingGoneFolders(_ keeps: TabViewKeeps, ownTab: Bool = false) {
+        let replaced = withGoneFoldersReplaced(keeps)
         apply(replaced.keeps) { [weak self] in
             guard let self else { return }
-            lastTabViewID = view.id
             if replaced.count > 0, preferences.notificationsEnabled {
-                let notice = WindowNotice.tabViewFoldersGone(panes: replaced.count)
+                let notice = WindowNotice.tabViewFoldersGone(panes: replaced.count, ownTab: ownTab)
                 showNotice(title: notice.title, message: notice.message ?? "")
             }
         }
@@ -46,10 +51,14 @@ extension MainWindowController {
         applyTabViewWhenReady { [weak self] in self?.preferences.newTabViewID }
     }
 
-    /// `view`, applied once the tab's first folder is read (at once when it has been): each tab of a window view, as
-    /// it is first shown.
-    func applyTabViewWhenReady(_ view: TabView) {
-        panes.first?.whenFirstReadFinished { [weak self] _ in self?.apply(view) }
+    /// `keeps`, applied once the tab's first folder is read (at once when it has been): each tab of a window view, its
+    /// tab view's or its own, as it is first shown.
+    func applyWhenReady(_ keeps: TabViewKeeps, ownTab: Bool = false) {
+        keepsWaiting = keeps
+        panes.first?.whenFirstReadFinished { [weak self] _ in
+            self?.keepsWaiting = nil
+            self?.applyNoticingGoneFolders(keeps, ownTab: ownTab)
+        }
     }
 
     /// The tab view `id` names, applied once the tab's first folder is read (at once when it has been): a new tab's.
@@ -133,7 +142,6 @@ extension MainWindowController {
             }
             preferences.tabViews = list
         }
-        lastTabViewID = id
     }
 
     // MARK: Window View Options
@@ -149,7 +157,7 @@ extension MainWindowController {
             draft: draft, saved: saved, tabViews: tabViews,
             load: { [weak window] view in
                 WindowViewDraft(
-                    editing: view, sizeNow: draft.sizeNow, folderTreeOpen: folderTreeOpen,
+                    editing: view, tabsNow: draft.tabsNow, sizeNow: draft.sizeNow, folderTreeOpen: folderTreeOpen,
                     propertiesOpen: propertiesOpen, largestSize: WindowView.room(on: window))
             })
         let scrim = DialogScrim(panel: sheet, placement: .sheet)
@@ -168,6 +176,38 @@ extension MainWindowController {
             scrim?.dismiss()
             self.saveWindowView(draft)
         }
+        sheet.editTab = { [weak self] index, keeps, done in
+            self?.presentOwnTabOptions(index: index, keeps: keeps, done: done)
+        }
+        scrim.present(in: window)
+    }
+
+    /// Edit… of a window view's tab kept with settings of its own: Tab View Options over Window View Options, with no
+    /// Name, showing `keeps` over the window's tab at `index` (this one, where the window has none there). Done gives
+    /// what it keeps to `done`; nothing is saved here.
+    private func presentOwnTabOptions(index: Int, keeps: TabViewKeeps, done: @escaping (TabViewKeeps) -> Void) {
+        guard let window else { return }
+        let tabs = group?.tabs ?? [self]
+        let tab = tabs.indices.contains(index) ? tabs[index] : self
+        // The width of this tab's panes, shown: a tab not shown yet has never been laid out.
+        let draft = TabViewDraft(
+            tab: tab.tabViewStateAsItWillBe, columnWidth: workspace.paneColumnWidth,
+            editing: TabView(id: "", name: "", keeps: keeps))
+        let sheet = TabViewOptionsSheet(
+            draft: draft, saved: [], subtitle: "Tab \(index + 1) of the window view",
+            startsOn: tab.showsTwoPanes && tab.activePaneIndex == 1 ? .right : .left, named: false,
+            load: { _ in draft })
+        let scrim = DialogScrim(panel: sheet, placement: .sheet)
+        scrim.setAccessibilityIdentifier("tabViewOptions.scrim")
+        sheet.onCancel = { [weak scrim] in scrim?.dismiss() }
+        sheet.chooseFolder = { [weak tab, weak window] choose in
+            let start = tab?.shownFolderPath
+            Task { @MainActor in choose(await Self.pickDirectory(start, window)) }
+        }
+        sheet.onSave = { [weak scrim] draft in
+            scrim?.dismiss()
+            done(draft.keeps)
+        }
         scrim.present(in: window)
     }
 
@@ -175,7 +215,8 @@ extension MainWindowController {
     func editWindowView(_ view: WindowView) {
         guard let window else { return }
         let draft = WindowViewDraft(
-            editing: view, sizeNow: WindowView.Size(width: Int(window.frame.width), height: Int(window.frame.height)),
+            editing: view, tabsNow: group?.tabs.map(\.asItIs) ?? [asItIs],
+            sizeNow: WindowView.Size(width: Int(window.frame.width), height: Int(window.frame.height)),
             folderTreeOpen: preferences.folderTreeOpen, propertiesOpen: preferences.propertiesOpen,
             largestSize: WindowView.room(on: window))
         presentWindowViewOptions(draft, saved: preferences.windowViews, tabViews: tabViews)
@@ -234,6 +275,23 @@ extension MainWindowController {
     /// window.
     func manageViews(_ pane: ViewsWindowPane) {
         ViewsWindowController.show(pane, folderViews: services.folderViews, explorer: self)
+    }
+
+    /// The tab as it is, all of it: what a window view keeps of it As It Is Now.
+    var asItIs: TabViewKeeps { TabViewDraft.asItIs(tabViewStateAsItWillBe, columnWidth: paneRoom) }
+
+    /// The room the tab's panes share: the tab in front's, as every tab of a window has the same and one in the
+    /// background may not have been laid out (a tab not shown yet), or not since the window changed.
+    var paneRoom: Double {
+        let front = group?.selected?.workspace.paneColumnWidth ?? 0
+        return front > 0 ? front : workspace.paneColumnWidth
+    }
+
+    /// The tab as a tab view sees it, with what it waits to take once its first folder is read applied: a window view's
+    /// tab not shown yet is what it will be, not the new tab it is until then.
+    var tabViewStateAsItWillBe: TabState {
+        guard let keepsWaiting else { return tabViewState }
+        return TabViews.applying(keepsWaiting, to: tabViewState, columnWidth: paneRoom).tab
     }
 
     /// The tab as a tab view sees it: its panes, the active one, the divider, hidden files and the pane ⌘\ would bring

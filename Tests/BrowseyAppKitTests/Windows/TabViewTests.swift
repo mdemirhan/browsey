@@ -74,7 +74,6 @@ extension ExplorerWindowlessTests {
             #expect(pane.navigationHistory.paths == back)
             #expect(pane.viewMode == .details && pane.content.mode == .details)
             #expect(pane.sortBy == .size && pane.sortDirection == .desc && !pane.foldersFirst)
-            #expect(tab.lastTabViewID == "tv-1")
         }
 
         @Test func aFolderKeptMovesThePaneAndBackComesBack() async throws {
@@ -259,7 +258,8 @@ extension ExplorerWindowlessTests {
                     TabViewKeeps(
                         panes: 1,
                         pane: PaneKeeps(
-                            folder: real(harness, "Alpha"), view: FolderViewKeeps(view: .list), opensViewer: true)),
+                            folder: real(harness, "Alpha"), view: FolderViewKeeps(view: .list),
+                            opensViewer: true)),
                     to: tab)
                 #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
                 #expect(await waitUntil { pane.viewMode == .viewer }, "from \(opensFrom)")

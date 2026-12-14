@@ -311,8 +311,10 @@ public final class AppStateStore: @unchecked Sendable {
         locked {
             guard let window = windows.first(where: { Self.sameID($0.id, windowID) }) else { return }
             var session = window.session
-            let front =
+            var front =
                 session.openTabs.indices.contains(session.frontTabIndex) ? session.openTabs[session.frontTabIndex] : nil
+            // A window opened from it starts where the tab was, waiting for nothing.
+            front?.keepsWaiting = nil
             session.openTabs = front.map { [$0] } ?? []
             session.activeTabIndex = 0
             let closed = StoredExplorerWindow(id: window.id, bounds: window.bounds, session: session)

@@ -178,6 +178,11 @@ Unless `no-land` was given, the change lands once all of these hold:
   one that passed already counts when `main` hasn't moved since and only Markdown files have changed (no test reads the repository's Markdown), so it isn't run again for a fix to the docs (the owner, 2026-12-14);
 - the GUI suites the owner said to run have passed.
 
+Before it lands, the branch's commits are squashed into one for the change, and one for each fix found on the way that stands on its own (older than the change, or one that changes behavior apart from it) (the owner, 2026-12-14).
+Each review round's fixes go into the commit they fix;
+the plan, moved to [records/](../records/), keeps each round's findings.
+Each commit is then built on its own (`swift build --build-tests`), as the history was rewritten;
+the tests are not run again where the last commit's tree is the one tested, but for Markdown.
 `main` then moves to the branch by fast-forward, and nothing is pushed.
 A test that fails on `main` as well isn't fixed in the change;
 the report says so.

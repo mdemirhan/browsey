@@ -616,7 +616,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Window views",
                             description:
-                                "Layout ▸ Save Window View… saves this window’s tabs as a named window view. The Layout menu opens it in a new window, or, with Option held, in place of this window."
+                                "Layout ▸ Save Window View… saves this window’s tabs as a named window view, each as it is now or with a tab view. The Layout menu opens it in a new window, or, with Option held, in place of this window."
                         ),
                         HelpRow(
                             label: "The Views window",
@@ -1170,7 +1170,7 @@ extension HelpContent {
         HelpShortcutItem(group: .tabs, .command(.applyTabView5), "Apply the fifth tab view to this tab"),
         HelpShortcutItem(
             group: .tabs, .command(.saveWindowView),
-            "Save this window’s tabs, each with its tab view, as a named window view"),
+            "Save this window’s tabs, as they are or with tab views, as a window view"),
         HelpShortcutItem(group: .tabs, .command(.openWindowView1), "Open the first window view in a new window"),
         HelpShortcutItem(group: .tabs, .command(.openWindowView2), "Open the second window view in a new window"),
         HelpShortcutItem(group: .tabs, .command(.openWindowView3), "Open the third window view in a new window"),

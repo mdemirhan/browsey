@@ -23,7 +23,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.updatePreferences {
                 $0.tabViews = [TabView(id: "t", name: "Ab", keeps: TabViewKeeps(panes: 1))]
-                $0.windowViews = [WindowView(id: "w", name: "Work", tabs: [nil])]
+                $0.windowViews = [WindowView(id: "w", name: "Work", tabs: [.plain])]
             }
             tab.perform(.saveTabView)
             let sheet = try SheetInput.tabSheet(tab)
@@ -219,7 +219,8 @@ extension ExplorerWindowlessTests {
             #expect(
                 SheetInput.tabOrder(windowSheet) == [
                     "windowViewOptions.name", "windowViewOptions.parts", "windowViewOptions.count",
-                    "windowViewOptions.tab1", "windowViewOptions.front", "windowViewOptions.manage",
+                    "windowViewOptions.tab1", "windowViewOptions.edit1", "windowViewOptions.front",
+                    "windowViewOptions.manage",
                     "windowViewOptions.cancel",
                 ])
             windowSheet.showPartForTesting(.window)
@@ -235,13 +236,63 @@ extension ExplorerWindowlessTests {
             #expect(SheetInput.tabOrder(windowSheet).last == "windowViewOptions.save")
         }
 
+        // Each tab's pop-up offers As It Is Now, None and the tab views; Edit… opens Tab View Options over the sheet for
+        // a tab kept as it is, with no Name and Done, which puts what it keeps in that tab; Cancel changes nothing.
+        @Test func editOpensTabViewOptionsWithoutANameAndDoneKeepsItsChangesInTheTab() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            tab.updatePreferences {
+                $0.tabViews = [TabView(id: "t", name: "Compare", keeps: TabViewKeeps(panes: 2))]
+            }
+            tab.perform(.saveWindowView)
+            let sheet = try SheetInput.windowSheet(tab)
+            let popup = try #require(SheetInput.control("windowViewOptions.tab1", in: sheet, as: NSPopUpButton.self))
+            #expect(popup.itemTitles == ["As It Is Now", "None (a plain new tab)", "", "Compare"])
+            #expect(popup.titleOfSelectedItem == "As It Is Now")
+            let edit = try #require(SheetInput.control("windowViewOptions.edit1", in: sheet, as: NSButton.self))
+            #expect(edit.isEnabled)
+
+            // Cancel: nothing changes.
+            edit.performClick(nil)
+            var inner = try #require(tab.dialogs.lazy.compactMap { $0.panel as? TabViewOptionsSheet }.first)
+            #expect(!inner.named && inner.saveButton.title == "Done" && inner.saveButton.isEnabled)
+            #expect(SheetInput.control("tabViewOptions.manage", in: inner) == nil)
+            #expect(inner.draft.keeps == sheet.draft.tabs[0].ownKeeps)
+            inner.onCancel()
+            #expect(await waitUntil { tab.dialogs.count == 1 })
+            #expect(sheet.draft.choice(at: 0) == .asItIsNow)
+
+            // Done: the tab keeps what was left checked, and reads Its Own Settings.
+            edit.performClick(nil)
+            inner = try #require(tab.dialogs.lazy.compactMap { $0.panel as? TabViewOptionsSheet }.first)
+            inner.changeForTesting { $0[.onePane].keepsFolder = false }
+            inner.save()
+            #expect(await waitUntil { tab.dialogs.count == 1 })
+            #expect(sheet.draft.choice(at: 0) == .ownSettings)
+            #expect(sheet.draft.tabs[0].ownKeeps?.pane?.folder == nil)
+            #expect(popup.itemTitles == ["As It Is Now", "Its Own Settings", "None (a plain new tab)", "", "Compare"])
+            #expect(popup.titleOfSelectedItem == "Its Own Settings")
+
+            // A tab view or None: Edit… is dimmed.
+            try SheetInput.choose("Compare", in: "windowViewOptions.tab1", of: sheet)
+            #expect(sheet.draft.tabs == [.tabView("t")] && !edit.isEnabled)
+            try SheetInput.choose("None (a plain new tab)", in: "windowViewOptions.tab1", of: sheet)
+            #expect(sheet.draft.tabs == [.plain] && !edit.isEnabled)
+            try SheetInput.choose("Its Own Settings", in: "windowViewOptions.tab1", of: sheet)
+            #expect(sheet.draft.tabs[0].ownKeeps?.pane?.folder == nil && edit.isEnabled)
+            sheet.onCancel()
+            // Nothing is added to the tab views.
+            #expect(tab.preferences.tabViews.map(\.id) == ["t"])
+        }
+
         // Return saves once there is a name, and does nothing without one; Escape and ⌘. cancel. While the name list
         // is open, Return and Escape are the list's own.
         @Test func returnSavesEscapeCancelsAndTheOpenListKeepsBoth() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            tab.updatePreferences { $0.windowViews = [WindowView(id: "w", name: "Work", tabs: [nil])] }
+            tab.updatePreferences { $0.windowViews = [WindowView(id: "w", name: "Work", tabs: [.plain])] }
             tab.perform(.saveWindowView)
             let sheet = try SheetInput.windowSheet(tab)
             try SheetInput.press(["Return"], in: tab.window)
@@ -323,7 +374,9 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             tab.updatePreferences {
-                $0.windowViews = [WindowView(id: "w", name: "Work", tabs: [nil, nil], frontTab: 1, sizing: .maximized)]
+                $0.windowViews = [
+                    WindowView(id: "w", name: "Work", tabs: [.plain, .plain], frontTab: 1, sizing: .maximized)
+                ]
             }
             tab.perform(.saveWindowView)
             let sheet = try SheetInput.windowSheet(tab)
@@ -344,7 +397,8 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.updatePreferences {
                 $0.windowViews = [
-                    WindowView(id: "w", name: "Work", tabs: [nil]), WindowView(id: "h", name: "Home", tabs: [nil]),
+                    WindowView(id: "w", name: "Work", tabs: [.plain]),
+                    WindowView(id: "h", name: "Home", tabs: [.plain]),
                 ]
             }
             tab.perform(.saveWindowView)
@@ -651,7 +705,7 @@ extension ExplorerWindowlessTests {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
-            let view = WindowView(id: "w", name: "Work", tabs: [nil], size: .init(width: 900, height: 600))
+            let view = WindowView(id: "w", name: "Work", tabs: [.plain], size: .init(width: 900, height: 600))
             tab.updatePreferences { $0.windowViews = [view] }
             tab.editWindowView(view)
             let sheet = try SheetInput.windowSheet(tab)

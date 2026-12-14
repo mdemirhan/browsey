@@ -78,7 +78,9 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   A tab view can also preserve the settings of every view (not only the active one; each view can be included or left out separately) and how search results display. A pane can start in the Viewer; closing the Viewer then shows the view you choose.
   Unchecked attributes stay as the target tab already has them.
   Any tab view can be set as the default for new tabs.
-- **Window views**: save a multi-tab window where each tab opens with a tab view, optionally keeping window size and panels.
+- **Window views**: save a multi-tab window, optionally keeping window size and panels.
+  Each tab is kept as it is (its panes, folders, views, filters and divider, saved in the window view alone, with no tab view made for it), opens with a tab view, or opens as a plain new tab.
+  Edit… changes what a tab kept as it is keeps, in Tab View Options.
   Layout opens a window view in a new window, or with `⌥` in place of the current window;
   the first five can be given keys in Settings → Shortcuts.
   The Views window manages folder views, tab views, and window views in one place to reorder, rename, edit, or delete them.

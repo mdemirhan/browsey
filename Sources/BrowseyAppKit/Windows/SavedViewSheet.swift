@@ -47,6 +47,8 @@ class SavedViewSheet: DialogPanelView {
     private var footerHeight = 0.0
 
     let nameBox: SheetNameBox
+    /// Whether the sheet has a Name and saves under it; without, its button is Done.
+    let named: Bool
     /// Under the name while another saved view has it: Save replaces that one.
     let nameNote = NSTextField(wrappingLabelWithString: "")
     /// What the saved view keeps, a part for each, under the rows.
@@ -59,10 +61,14 @@ class SavedViewSheet: DialogPanelView {
     /// All Tab Views… or All Window Views….
     var onManage: () -> Void = {}
 
-    /// `names`: the saved views' names, offered in the name's list; `placeholder`: the name's prompt.
-    init(identifierPrefix: String, kind: String, names: [String], name: String, placeholder: String) {
+    /// `names`: the saved views' names, offered in the name's list; `placeholder`: the name's prompt. `named` false: a
+    /// sheet with no Name, whose Done gives what it shows back to the sheet under it, saving nothing.
+    init(
+        identifierPrefix: String, kind: String, names: [String], name: String, placeholder: String, named: Bool = true
+    ) {
         self.identifierPrefix = identifierPrefix
         self.kind = kind
+        self.named = named
         nameBox = SheetNameBox(names: names)
         super.init(cornerRadius: GlassSurface.sheetRadius)
         setAccessibilityElement(true)
@@ -106,7 +112,7 @@ class SavedViewSheet: DialogPanelView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    override var initialResponder: NSView? { nameBox }
+    override var initialResponder: NSView? { named ? nameBox : nil }
 
     // MARK: What each sheet says
 
@@ -204,16 +210,20 @@ class SavedViewSheet: DialogPanelView {
 
     // MARK: Size and layout
 
-    /// The buttons along the sheet's foot, outside what scrolls: All… and `leading` at the left, Cancel and Save at
-    /// the right. Set once.
-    func setFooter(manageTitle: String, leading: [NSView] = []) {
-        let manage = ClosureButton(title: manageTitle) { [weak self] in self?.onManage() }
-        manage.bezelStyle = .push
-        manage.setAccessibilityIdentifier("\(identifierPrefix).manage")
+    /// The buttons along the sheet's foot, outside what scrolls: All… (where `manageTitle` gives one) and `leading` at
+    /// the left, Cancel and Save at the right. Set once.
+    func setFooter(manageTitle: String?, leading: [NSView] = []) {
+        var left = leading
+        if let manageTitle {
+            let manage = ClosureButton(title: manageTitle) { [weak self] in self?.onManage() }
+            manage.bezelStyle = .push
+            manage.setAccessibilityIdentifier("\(identifierPrefix).manage")
+            left.append(manage)
+        }
         let row = NSStackView()
         row.orientation = .horizontal
         row.spacing = 8
-        row.setViews(leading + [manage], in: .leading)
+        row.setViews(left, in: .leading)
         row.setViews([cancelButton, saveButton], in: .trailing)
         footerView = row
         addSubview(row)
@@ -268,6 +278,11 @@ class SavedViewSheet: DialogPanelView {
 
     /// The name's line and Save as the name is now: Replace while another saved view has it.
     func refreshName(_ name: String) {
+        guard named else {
+            if saveButton.title != "Done" { saveButton.title = "Done" }
+            if saveButton.isEnabled != canSave { saveButton.isEnabled = canSave }
+            return
+        }
         nameBox.show(name)
         let note = takenName.map { "A \(kind) called \u{201C}\($0)\u{201D} exists. Saving replaces it." }
         Self.set(nameNote, note ?? "")
@@ -405,6 +420,11 @@ class SavedViewSheet: DialogPanelView {
     /// Rows with a hairline between each two shown, as Folder View Options groups them.
     func card(_ rows: [NSView]) -> SheetCard {
         SheetCard(rows: rows, width: rowsWidth)
+    }
+
+    /// The header alone, for a sheet with no Name.
+    func addHeaderAlone(symbol: String, title: String, subtitle: NSTextField) {
+        add(header(symbol: symbol, title: title, subtitle: subtitle), after: 10)
     }
 
     /// The header with the Name at its end, and under it the line saying a name is taken: for a sheet with a sidebar.

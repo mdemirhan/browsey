@@ -313,12 +313,12 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// Where the second pane was when it was last closed, for ⌘\ to open it there again, with what it had on screen.
     /// It is the tab's while it is open: Reopen Closed Tab and Duplicate Tab don't bring it.
     var closedSecondPane: (start: StartupTab, history: NavigationHistory, view: TabViewState?)?
-    /// The tab view applied to this tab last, if any: what Save Window View offers for it. Never shown, and never a
-    /// link: the tab is not kept like the tab view.
-    var lastTabViewID: String?
     /// Counts tab views applied to this tab: a step that waits (a viewer for its list) goes on only if no other was
     /// applied meanwhile.
     var tabViewApplyNumber = 0
+    /// What a window view's tab takes once its first folder is read, while it waits for that (`applyWhenReady`): what
+    /// it is saved and edited as meanwhile, as it will be (`tabViewStateAsItWillBe`).
+    var keepsWaiting: TabViewKeeps?
     /// The folder watch of a second pane just closed, for the window's watches to let go of.
     var closedPaneWatchID: Int?
     /// Counts a Viewer view's following of the other pane, so only the last selection of a run is followed.
@@ -585,6 +585,8 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             restoreSecondPane(second, history: nil, active: tab.activePane == 1, split: tab.paneSplit)
         }
         updateTitle()
+        // A window view's tab not shown before the last quit takes what it waited for as it is first shown.
+        if let keeps = tab.keepsWaiting { applyWhenReady(keeps, ownTab: true) }
         if loadNow { ensureLoaded() }
     }
 
@@ -601,7 +603,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             locationsExpanded: snapshot.locationsExpanded, viewSizes: snapshot.viewSizes,
             filterMode: snapshot.filterMode, groupBy: snapshot.groupBy, searchGroupBy: snapshot.searchGroupBy,
             groupReversed: snapshot.groupReversed, searchGroupReversed: snapshot.searchGroupReversed,
-            viewer: snapshot.viewer, treeFilterMode: snapshot.treeFilterMode)
+            viewer: snapshot.viewer, treeFilterMode: snapshot.treeFilterMode, keepsWaiting: snapshot.keepsWaiting)
         self.init(
             tab: startup, history: (snapshot.historyPaths, snapshot.historyIndex), frame: frame,
             defersWindow: defersWindow)
@@ -652,6 +654,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             tab.activePane = activePaneIndex == 1 ? 1 : nil
             tab.paneSplit = workspace.paneSplit
         }
+        tab.keepsWaiting = keepsWaiting
         return tab
     }
 
@@ -818,6 +821,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             snapshot.activePane = activePaneIndex
             snapshot.paneSplit = workspace.paneSplit
         }
+        snapshot.keepsWaiting = keepsWaiting
         return snapshot
     }
 

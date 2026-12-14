@@ -1,8 +1,59 @@
 import Foundation
 
-/// A window saved by name, made of tab views: how many tabs it opens, the tab view each one is opened with, which is in
-/// front, and the window's own settings, each kept only if checked.
+/// A window saved by name: how many tabs it opens, what each one opens with (a tab view, the settings it keeps of its
+/// own, or nothing), which is in front, and the window's own settings, each kept only if checked.
 public struct WindowView: Codable, Equatable, Sendable, NamedSavedView {
+    /// What one of its tabs opens with.
+    public enum Tab: Equatable, Sendable, ExpressibleByStringLiteral {
+        /// A plain new tab, as New Tab opens it.
+        case plain
+        /// The tab view with this id; a plain new tab once it is removed.
+        case tabView(String)
+        /// Settings of its own, kept as a tab view keeps them, in the window view alone: a tab saved as it was.
+        case own(TabViewKeeps)
+
+        /// An id that is empty is no tab view, and settings that keep nothing are none.
+        public init(_ tab: Tab) {
+            switch tab {
+            case .tabView(let id) where id.isEmpty: self = .plain
+            case .own(let keeps) where keeps.isEmpty: self = .plain
+            default: self = tab
+            }
+        }
+
+        public init(stringLiteral id: String) { self = .tabView(id) }
+
+        /// The tab view's id, for a tab opened with one.
+        public var tabViewID: String? {
+            if case .tabView(let id) = self { id } else { nil }
+        }
+
+        /// The settings of its own, for a tab that keeps them.
+        public var ownKeeps: TabViewKeeps? {
+            if case .own(let keeps) = self { keeps } else { nil }
+        }
+
+        /// As a window view's `tabs` holds it: `null`, a tab view's id, or `{"keeps": {…}}`.
+        public var node: JSONNode {
+            switch self {
+            case .plain: .null
+            case .tabView(let id): .string(id)
+            case .own(let keeps): .object(["keeps": (try? JSONNode.of(keeps)) ?? .null])
+            }
+        }
+
+        /// One of `tabs` read as `node` writes it; anything else is a plain new tab.
+        public init(node: JSONNode) {
+            if let id = node.string {
+                self.init(.tabView(id))
+            } else if let keeps = try? node.object?["keeps"]?.decode(TabViewKeeps.self) {
+                self.init(.own(keeps))
+            } else {
+                self = .plain
+            }
+        }
+    }
+
     /// A window's size: never its place on screen.
     public struct Size: Codable, Equatable, Sendable {
         public var width: Int
@@ -24,8 +75,8 @@ public struct WindowView: Codable, Equatable, Sendable, NamedSavedView {
 
     public var id: String
     public var name: String
-    /// A tab view's id for each tab, in order; nil: a plain new tab, as New Tab opens it.
-    public var tabs: [String?]
+    /// What each tab opens with, in order.
+    public var tabs: [Tab]
     public var frontTab: Int
     /// Nil: a new window's size, as a new window has.
     public var size: Size?
@@ -38,13 +89,13 @@ public struct WindowView: Codable, Equatable, Sendable, NamedSavedView {
     /// What makes sense is kept: at least one tab and at most the tab limit, the front tab one of them, a size of a
     /// window at least `minimumSize`, and no size with `sizing`.
     public init(
-        id: String, name: String, tabs: [String?], frontTab: Int = 0, size: Size? = nil, sizing: Sizing? = nil,
+        id: String, name: String, tabs: [Tab], frontTab: Int = 0, size: Size? = nil, sizing: Sizing? = nil,
         folderTreeOpen: Bool? = nil, propertiesOpen: Bool? = nil
     ) {
         self.id = id
         self.name = name
-        var tabs = Array(tabs.prefix(AppPreferenceLimits.openTabsLimit)).map { $0?.isEmpty == true ? nil : $0 }
-        if tabs.isEmpty { tabs = [nil] }
+        var tabs = Array(tabs.prefix(AppPreferenceLimits.openTabsLimit)).map(Tab.init)
+        if tabs.isEmpty { tabs = [.plain] }
         self.tabs = tabs
         self.frontTab = tabs.indices.contains(frontTab) ? frontTab : 0
         self.sizing = sizing
@@ -65,7 +116,7 @@ public struct WindowView: Codable, Equatable, Sendable, NamedSavedView {
 
     public init(from decoder: any Decoder) throws {
         let container = try decoder.container(keyedBy: CodingKeys.self)
-        let tabs = (try? container.decode([JSONNode].self, forKey: .tabs))?.map(\.string) ?? []
+        let tabs = (try? container.decode([JSONNode].self, forKey: .tabs))?.map(Tab.init(node:)) ?? []
         self.init(
             id: try container.decode(String.self, forKey: .id),
             name: try container.decode(String.self, forKey: .name),
@@ -77,9 +128,32 @@ public struct WindowView: Codable, Equatable, Sendable, NamedSavedView {
             propertiesOpen: try? container.decode(Bool.self, forKey: .propertiesOpen))
     }
 
-    /// The tab views it opens tabs with, by id: one that names no tab view in `tabViews` is a plain new tab.
-    public func resolvedTabs(in tabViews: [TabView]) -> [TabView?] {
-        tabs.map { id in id.flatMap { id in SavedViewNames.index(id: id, in: tabViews).map { tabViews[$0] } } }
+    private enum CodingKeys: String, CodingKey {
+        case id, name, tabs, frontTab, size, sizing, folderTreeOpen, propertiesOpen
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(id, forKey: .id)
+        try container.encode(name, forKey: .name)
+        try container.encode(tabs.map(\.node), forKey: .tabs)
+        try container.encode(frontTab, forKey: .frontTab)
+        try container.encodeIfPresent(size, forKey: .size)
+        try container.encodeIfPresent(sizing, forKey: .sizing)
+        try container.encodeIfPresent(folderTreeOpen, forKey: .folderTreeOpen)
+        try container.encodeIfPresent(propertiesOpen, forKey: .propertiesOpen)
+    }
+
+    /// What each tab opens with, as a tab view keeps it: its tab view's (nil for one that names no tab view in
+    /// `tabViews`), its own, or nil for a plain new tab.
+    public func resolvedTabs(in tabViews: [TabView]) -> [TabViewKeeps?] {
+        tabs.map { tab in
+            switch tab {
+            case .plain: nil
+            case .tabView(let id): SavedViewNames.index(id: id, in: tabViews).map { tabViews[$0].keeps }
+            case .own(let keeps): keeps
+            }
+        }
     }
 
     /// A size held between `minimumSize` and `visible`, the room the screen gives a window (no upper limit when
@@ -117,7 +191,7 @@ public enum WindowViews {
 
     /// The window views that open a tab with the tab view `id`.
     public static func using(_ id: String, in views: [WindowView]) -> [WindowView] {
-        views.filter { view in view.tabs.contains { $0.map { $0.utf16.elementsEqual(id.utf16) } ?? false } }
+        views.filter { view in view.tabs.contains { $0.tabViewID?.utf16.elementsEqual(id.utf16) == true } }
     }
 
     /// `views` with every tab that opened with the tab view `id` made a plain new tab: what is left once it is
@@ -125,9 +199,59 @@ public enum WindowViews {
     public static func forgetting(_ id: String, in views: [WindowView]) -> [WindowView] {
         views.map { view in
             var view = view
-            view.tabs = view.tabs.map { tab in tab.map { $0.utf16.elementsEqual(id.utf16) } == true ? nil : tab }
+            view.tabs = view.tabs.map { tab in tab.tabViewID?.utf16.elementsEqual(id.utf16) == true ? .plain : tab }
             return view
         }
+    }
+
+    // MARK: In the file
+
+    /// The preference the file keeps the tabs with settings of their own in, by window view: `{"<id>": [null,
+    /// {"keeps": {…}}, …]}`, a place for each tab. They are kept out of the window views' `tabs`, where they are `null`,
+    /// so a 3.1 or 3.2 release, which reads a tab only as a tab view's id and writes back what it can't read as `null`,
+    /// opens them as plain new tabs and writes this preference back as it was read, as it does every one it doesn't
+    /// know: nothing is lost.
+    public static let ownTabsKey = "windowViewTabs"
+
+    /// The preferences, as written, with each window view's tabs that keep settings of their own moved out of its
+    /// `tabs` into `ownTabsKey`.
+    public static func movingOwnTabsOut(of preferences: JSONNode) -> JSONNode {
+        guard var record = preferences.object, let views = record[PreferenceKey.windowViews.rawValue]?.array else {
+            return preferences
+        }
+        var own: [String: JSONNode] = [:]
+        let written = views.map { view -> JSONNode in
+            guard var fields = view.object, let id = fields["id"]?.string, let tabs = fields["tabs"]?.array,
+                tabs.contains(where: { $0.object != nil })
+            else { return view }
+            own[id] = .array(tabs.map { $0.object == nil ? .null : $0 })
+            fields["tabs"] = .array(tabs.map { $0.object == nil ? $0 : .null })
+            return .object(fields)
+        }
+        record[PreferenceKey.windowViews.rawValue] = .array(written)
+        record[ownTabsKey] = own.isEmpty ? nil : .object(own)
+        return .object(record)
+    }
+
+    /// The preferences, as read, with the tabs `ownTabsKey` keeps put back in their window views' `tabs`: each only
+    /// where that tab is `null` still, as a release that doesn't know them may have changed the window view since.
+    public static func movingOwnTabsIn(to preferences: JSONNode) -> JSONNode {
+        guard var record = preferences.object, let own = record.removeValue(forKey: ownTabsKey)?.object else {
+            return preferences
+        }
+        guard let views = record[PreferenceKey.windowViews.rawValue]?.array else { return .object(record) }
+        record[PreferenceKey.windowViews.rawValue] = .array(
+            views.map { view -> JSONNode in
+                guard var fields = view.object, let id = fields["id"]?.string, let kept = own[id]?.array,
+                    let tabs = fields["tabs"]?.array
+                else { return view }
+                fields["tabs"] = .array(
+                    tabs.enumerated().map { index, tab in
+                        tab == .null && kept.indices.contains(index) && kept[index].object != nil ? kept[index] : tab
+                    })
+                return .object(fields)
+            })
+        return .object(record)
     }
 
     /// Window views from a file, kept as far as they make sense: one with no id, an id or a name another has, or no

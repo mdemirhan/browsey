@@ -36,7 +36,9 @@ extension ExplorerWindowlessTests {
             let beta = opens(harness, "Beta")
             tab.updatePreferences {
                 $0.tabViews = [alpha, beta]
-                $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [alpha.id, nil, beta.id])]
+                $0.windowViews = [
+                    WindowView(id: "w1", name: "Work", tabs: [.tabView(alpha.id), .plain, .tabView(beta.id)])
+                ]
             }
             harness.windows.openWindowView(slot: 1)
             harness.windows.openWindowView(slot: 4, inPlaceOf: tab)
@@ -51,13 +53,318 @@ extension ExplorerWindowlessTests {
             let front = try #require(opened.selected)
             #expect(await waitUntil { front.activePane.folderPath == real(harness, "Alpha") })
             #expect(front.activePane.viewMode == .details)
-            #expect(front.lastTabViewID == alpha.id)
             // A tab with no tab view opens where the window it was opened from is.
             #expect(opened.tabs[1].panes[0].folderPath == tab.activePane.folderPath)
             // The others take theirs as they are first shown.
             opened.select(opened.tabs[2])
             opened.tabs[2].ensureLoaded()
             #expect(await waitUntil { opened.tabs[2].activePane.folderPath == real(harness, "Beta") })
+        }
+
+        // A tab kept as it is opens as it was: its folder, its view and its order, with no tab view.
+        @Test func aTabKeptAsItIsOpensAsItWas() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let alpha = opens(harness, "Alpha")
+            tab.updatePreferences { $0.tabViews = [alpha] }
+            tab.applyTabView(id: alpha.id)
+            #expect(await waitUntil { tab.activePane.folderPath == real(harness, "Alpha") })
+            tab.activePane.sort(by: .size)
+            let kept = tab.asItIs
+            tab.updatePreferences {
+                $0.tabViews = []
+                $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.own(kept), .plain])]
+            }
+            tab.go(to: harness.folder.path)
+            #expect(await waitUntil { tab.activePane.folderPath == real(harness) && !tab.isNavigating })
+            harness.windows.openWindowView(id: "w1")
+            #expect(await waitUntil { harness.windows.count == 2 })
+            let opened = try #require(harness.windows.newestGroup)
+            let front = try #require(opened.selected)
+            #expect(await waitUntil { front.activePane.folderPath == real(harness, "Alpha") })
+            #expect(front.activePane.viewMode == .details && front.activePane.sortBy == .size)
+            #expect(front.asItIs == kept)
+            #expect(opened.tabs[1].panes[0].folderPath == tab.activePane.folderPath)
+        }
+
+        // A window view's tab not shown yet is saved, and edited, as it will be once shown, with what it waits to take:
+        // not as the new tab it is until then.
+        @Test func aTabNotShownYetIsSavedAsItWillBe() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let beta = TabViewKeeps(
+                panes: 2, divider: .leftWidth(300), left: PaneKeeps(folder: real(harness, "Beta")),
+                right: PaneKeeps(folder: real(harness, "Alpha")))
+            tab.updatePreferences {
+                $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(beta)])]
+            }
+            harness.windows.openWindowView(id: "w1")
+            #expect(await waitUntil { harness.windows.count == 2 })
+            let opened = try #require(harness.windows.newestGroup)
+            let front = try #require(opened.selected)
+            #expect(await waitUntil { front.loaded && !front.isNavigating })
+            // Saved once the window is laid out and shown, as it is before anyone can save it.
+            #expect(opened.tabs[1].keepsWaiting == beta)
+            #expect(await waitUntil { front.workspace.paneColumnWidth > 0 })
+            #expect(opened.tabs[1].panes[0].folderPath != real(harness, "Beta"))
+            front.perform(.saveWindowView)
+            let sheet = try #require(front.dialogs.lazy.compactMap { $0.panel as? WindowViewOptionsSheet }.first)
+            #expect(sheet.draft.tabsNow[1].left?.folder == real(harness, "Beta"))
+            #expect(sheet.draft.tabsNow[1].right?.folder == real(harness, "Alpha"))
+            // Its divider kept as a width is measured in the window's panes, as the tab shown has them.
+            let width = front.workspace.paneColumnWidth
+            #expect(width > 0)
+            #expect(
+                sheet.draft.tabsNow[1].divider == .share(PaneSplit.share(leftWidth: 300, columnWidth: width)))
+            #expect(sheet.draft.tabsNow[0].pane?.folder == front.activePane.folderPath)
+            sheet.onCancel()
+        }
+
+        /// The window's tabs written as the state file has them at quit and read back as the next launch reads them.
+        private func quitAndLaunch(_ tabs: [OpenTabPreference]) throws -> [OpenTabPreference] {
+            var preferences = AppPreferences.defaults()
+            preferences.openTabs = tabs
+            let file = try AppState(preferences: preferences).fileNode()
+            return try #require(AppStateReader.read(file, defaults: .defaults()).preferences).openTabs
+        }
+
+        /// The harness's folder watches, which watch nothing on disk: which pane watches which folder.
+        private func fakeWatches(_ harness: ExplorerHarness) -> FolderWatches {
+            let watches = FolderWatches(
+                FolderWatches.Dependencies(
+                    watchFolder: { _, _, _, _ in {} }, readModifiedTime: { _ in nil }, onFolderChanged: { _, _ in },
+                    forgetCachedListings: { _, _ in }))
+            harness.windows.folderWatches = watches
+            return watches
+        }
+
+        /// What each of `tab`'s panes watches.
+        private func watched(_ tab: MainWindowController, _ watches: FolderWatches) -> [String?] {
+            tab.panes.map { watches.watchedPaths[$0.watchID].map { resolved($0) } }
+        }
+
+        /// `path` with its links resolved, as `real` gives a folder of the harness.
+        private func resolved(_ path: String) -> String {
+            guard let real = Darwin.realpath(path, nil) else { return path }
+            defer { free(real) }
+            return String(cString: real)
+        }
+
+        // A window view's tab not shown yet keeps what it waits to take through every quit and launch while it isn't
+        // clicked, restored unread each time, whether it keeps settings of its own or a tab view's. Clicked at last,
+        // after the fourth launch, it opens as kept and is the tab on screen as any tab is: its panes watch their
+        // folders, and the tab it came in front of watches nothing, keeping what it shows for when it is back; each
+        // the other way round when that one is clicked again. From then on it is saved as it is.
+        @Test(arguments: [false, true])
+        func aTabNotShownKeepsWhatItWaitsForThroughQuitsUntilItIsClicked(byTabView: Bool) async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept = TabViewKeeps(
+                panes: 2, divider: .share(0.3),
+                left: PaneKeeps(
+                    folder: real(harness, "Beta"),
+                    view: FolderViewKeeps(view: .details, sort: FolderViewSort(by: .size, direction: .desc))),
+                right: PaneKeeps(folder: real(harness, "Alpha")))
+            tab.updatePreferences {
+                $0.tabViews = [TabView(id: "t", name: "Compare", keeps: kept)]
+                $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, byTabView ? "t" : .own(kept)])]
+            }
+            harness.windows.openWindowView(id: "w1")
+            #expect(await waitUntil { harness.windows.count == 2 })
+            let opened = try #require(harness.windows.newestGroup)
+            #expect(opened.tabs[1].keepsWaiting == kept)
+            var saved = opened.tabs.map(\.openTab)
+            #expect(saved.map(\.keepsWaiting) == [nil, kept])
+            // A new window started from the tab doesn't wait for it; Merge All Windows hands it over waiting.
+            #expect(opened.tabs[1].activePaneTab.keepsWaiting == nil)
+            #expect(opened.mergeAnswer.tabs.map(\.keepsWaiting) == [nil, kept])
+
+            // Four quits and launches with the tab never clicked.
+            let home = FileManager.default.homeDirectoryForCurrentUser.path
+            for _ in 1...4 {
+                saved = try quitAndLaunch(saved)
+                // Unread, as a launch brings back the tabs at the back.
+                let restored = saved.map {
+                    MainWindowController(tab: StartupTabs.startupTab($0, homePath: home), frame: nil, loadNow: false)
+                }
+                #expect(restored[1].keepsWaiting == kept && !restored[1].panes[0].loaded)
+                #expect(restored[0].keepsWaiting == nil)
+                saved = restored.map(\.openTab)
+            }
+
+            // The window brought back as a launch brings it back, its front tab shown and watching its folder, the
+            // other unread and watching nothing.
+            let watches = fakeWatches(harness)
+            #expect(harness.windows.controller.openWindowFrom(nil, tabs: saved, activeTabIndex: 0))
+            #expect(await waitUntil { harness.windows.count == 3 })
+            let back = try #require(harness.windows.newestGroup)
+            let first = back.tabs[0]
+            let waiting = back.tabs[1]
+            #expect(await waitUntil { first.loaded && !first.isNavigating })
+            let firstFolder = resolved(first.activePane.folderPath)
+            #expect(await waitUntil { self.watched(first, watches) == [firstFolder] })
+            #expect(waiting.keepsWaiting == kept && !waiting.panes[0].loaded)
+            #expect(watched(waiting, watches).allSatisfy { $0 == nil })
+
+            // The first click: it reads its folder, takes what it waited for, and is the tab on screen.
+            back.select(waiting)
+            #expect(back.selected === waiting)
+            #expect(
+                await waitUntil {
+                    waiting.panes.count == 2 && waiting.panes[0].folderPath == real(harness, "Beta")
+                        && waiting.panes[1].folderPath == real(harness, "Alpha") && !waiting.isNavigating
+                })
+            #expect(waiting.panes[0].viewMode == .details && waiting.panes[0].sortBy == .size)
+            #expect(waiting.panes[0].content.sortBy == .size && waiting.panes[0].sortDirection == .desc)
+            #expect(abs(waiting.workspace.paneSplit - 0.3) < 0.01)
+            #expect(waiting.panes.allSatisfy { $0.loaded })
+            #expect(
+                await waitUntil {
+                    self.watched(waiting, watches) == [self.real(harness, "Beta"), self.real(harness, "Alpha")]
+                })
+            // The tab it came in front of watches nothing, and keeps what it shows.
+            #expect(watched(first, watches) == [nil])
+            #expect(first.loaded && resolved(first.activePane.folderPath) == firstFolder)
+            // Clicked, it waits for nothing: the next quit saves it as it is, and so does the window's session.
+            #expect(waiting.keepsWaiting == nil && waiting.openTab.keepsWaiting == nil)
+            #expect(try quitAndLaunch(back.tabs.map(\.openTab)).map(\.keepsWaiting) == [nil, nil])
+            #expect(
+                await waitUntil {
+                    harness.store.windowPreferences(back.recordID).openTabs.map(\.keepsWaiting) == [nil, nil]
+                })
+
+            // The first tab clicked again: it watches its folder, and the other watches nothing, still as kept.
+            back.select(first)
+            #expect(await waitUntil { self.watched(first, watches) == [firstFolder] })
+            #expect(watched(waiting, watches) == [nil, nil])
+            #expect(waiting.panes[0].folderPath == real(harness, "Beta") && waiting.panes[0].viewMode == .details)
+        }
+
+        // A tab not shown yet, closed and reopened with Reopen Closed Tab, still waits, and takes what it waited for as
+        // it is shown; a new tab started from it doesn't.
+        @Test func aTabNotShownClosedAndReopenedStillWaits() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            tab.updatePreferences {
+                $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(kept), .plain])]
+            }
+            harness.windows.openWindowView(id: "w1")
+            #expect(await waitUntil { harness.windows.count == 2 })
+            let opened = try #require(harness.windows.newestGroup)
+            let front = try #require(opened.selected)
+            #expect(await waitUntil { front.loaded && !front.isNavigating })
+            #expect(ExplorerTabs.newTab(from: opened.tabs[1].snapshot).keepsWaiting == nil)
+            opened.closeTab(opened.tabs[1])
+            #expect(await waitUntil { opened.tabs.count == 2 })
+            opened.reopenClosedTab(from: front)
+            #expect(await waitUntil { opened.tabs.count == 3 })
+            let reopened = try #require(opened.selected)
+            #expect(reopened !== front)
+            #expect(reopened.keepsWaiting == kept)
+            #expect(
+                await waitUntil { reopened.activePane.folderPath == real(harness, "Beta") && !reopened.isNavigating })
+            #expect(reopened.keepsWaiting == nil)
+        }
+
+        // A folder a tab not shown yet waits for, gone by the next launch, opens the nearest folder above it when the
+        // tab is first clicked.
+        @Test func aFolderATabWaitsForGoneByTheNextLaunchOpensTheNearestAbove() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let gone = real(harness, "Beta") + "/Gone since"
+            var front = tab.openTab
+            front.keepsWaiting = nil
+            var waiting = front
+            waiting.keepsWaiting = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: gone))
+            #expect(harness.windows.controller.openWindowFrom(nil, tabs: [front, waiting], activeTabIndex: 0))
+            #expect(await waitUntil { harness.windows.count == 2 })
+            let back = try #require(harness.windows.newestGroup)
+            let restored = back.tabs[1]
+            #expect(restored.keepsWaiting != nil && !restored.panes[0].loaded)
+            back.select(restored)
+            #expect(
+                await waitUntil { restored.activePane.folderPath == real(harness, "Beta") && !restored.isNavigating })
+            #expect(restored.keepsWaiting == nil)
+        }
+
+        // A window view opened from a window whose folder is gone opens all its tabs, at Home, each taking its own:
+        // none is let go for the folder they would have started on.
+        @Test func aWindowViewOpenedFromAGoneFolderOpensEveryTab() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            _ = fakeWatches(harness)
+            let doomed = harness.folder.appending("Doomed")
+            try FileManager.default.createDirectory(at: doomed, withIntermediateDirectories: false)
+            tab.go(to: doomed.path)
+            #expect(await waitUntil { tab.activePane.folderPath == self.real(harness, "Doomed") && !tab.isNavigating })
+            try FileManager.default.removeItem(at: doomed)
+            let alpha = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Alpha")))
+            let beta = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            tab.updatePreferences {
+                $0.windowViews = [
+                    WindowView(id: "w1", name: "Work", tabs: [.own(alpha), .own(beta), .plain], frontTab: 1)
+                ]
+            }
+            harness.windows.openWindowView(id: "w1", inPlaceOf: nil)
+            #expect(await waitUntil { harness.windows.count == 2 })
+            let opened = try #require(harness.windows.newestGroup)
+            #expect(opened.tabs.count == 3)
+            // The tab in front takes its own once its first folder is read; the others wait for theirs.
+            #expect(opened.tabs[0].keepsWaiting == alpha && opened.tabs[2].keepsWaiting == nil)
+            let front = try #require(opened.selected)
+            #expect(front === opened.tabs[1])
+            #expect(
+                await waitUntil { front.activePane.folderPath == self.real(harness, "Beta") && !front.isNavigating })
+            #expect(opened.tabs[2].panes[0].folderPath == harness.windows.home)
+        }
+
+        // A tab not shown yet moved to a window of its own takes what it waited for there, shown at once.
+        @Test func aTabNotShownMovedToANewWindowTakesWhatItWaitedFor() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            tab.updatePreferences { $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(kept)])] }
+            harness.windows.openWindowView(id: "w1")
+            #expect(await waitUntil { harness.windows.count == 2 })
+            let opened = try #require(harness.windows.newestGroup)
+            #expect(await waitUntil { opened.tabs[1].keepsWaiting == kept })
+            opened.moveTabToNewWindow(opened.tabs[1])
+            #expect(await waitUntil { harness.windows.count == 3 })
+            let moved = try #require(harness.windows.newestGroup?.selected)
+            #expect(await waitUntil { moved.activePane.folderPath == real(harness, "Beta") && !moved.isNavigating })
+            #expect(moved.keepsWaiting == nil)
+        }
+
+        // What a window view's tabs wait to take is in the window's saved session from the moment the window view
+        // opens, whatever its front tab is, so a quit then keeps it; once a tab takes it, the session holds it no more.
+        @Test func theSavedSessionHoldsWhatTheTabsWaitForUntilTheyTakeIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            tab.updatePreferences { $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .own(kept)])] }
+            harness.windows.openWindowView(id: "w1")
+            #expect(await waitUntil { harness.windows.count == 2 })
+            let opened = try #require(harness.windows.newestGroup)
+            func saved() -> [TabViewKeeps?] {
+                harness.store.windowPreferences(opened.recordID).openTabs.map(\.keepsWaiting)
+            }
+            #expect(await waitUntil { saved() == [nil, kept] })
+            let front = try #require(opened.selected)
+            #expect(await waitUntil { front.loaded && !front.isNavigating })
+            #expect(saved() == [nil, kept])
+            opened.select(opened.tabs[1])
+            opened.tabs[1].ensureLoaded()
+            #expect(await waitUntil { opened.tabs[1].activePane.folderPath == real(harness, "Beta") })
+            #expect(await waitUntil { saved() == [nil, nil] })
         }
 
         @Test func theFrontTabThePanelsAndTheSizeAreTheWindowViewsWhereKept() async throws {
@@ -68,7 +375,8 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences {
                 $0.windowViews = [
                     WindowView(
-                        id: "w1", name: "Work", tabs: [nil, nil], frontTab: 1, size: .init(width: 900, height: 620),
+                        id: "w1", name: "Work", tabs: [.plain, .plain], frontTab: 1,
+                        size: .init(width: 900, height: 620),
                         folderTreeOpen: false)
                 ]
             }
@@ -89,7 +397,9 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let first = try #require(tab.group)
-            tab.updatePreferences { $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [nil, nil, nil])] }
+            tab.updatePreferences {
+                $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: [.plain, .plain, .plain])]
+            }
             harness.windows.openWindowView(id: "w1", inPlaceOf: tab)
             #expect(await waitUntil { harness.windows.newestGroup !== first && harness.windows.count == 1 })
             #expect(harness.windows.newestGroup?.tabs.count == 3)
@@ -105,7 +415,6 @@ extension ExplorerWindowlessTests {
             let front = try #require(harness.windows.newestGroup?.selected)
             #expect(await waitUntil { front.loaded && !front.isNavigating })
             #expect(front.activePane.folderPath == tab.activePane.folderPath)
-            #expect(front.lastTabViewID == nil)
         }
 
         // MARK: Saving a tab view
@@ -138,7 +447,6 @@ extension ExplorerWindowlessTests {
             #expect(kept[0].keeps == draft.keeps)
             #expect(tab.preferences.windowViews[0].tabs == ["other"])
             #expect(tab.preferences.newTabViewID == "other")
-            #expect(tab.lastTabViewID == "other")
         }
 
         @Test func editingATabViewKeepsItsPlaceAndItsId() async throws {
@@ -242,7 +550,7 @@ extension ExplorerWindowlessTests {
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
             let kept = (0..<(SavedViewNames.limit - 2)).map {
-                WindowView(id: "w\($0)", name: "Kept \($0)", tabs: [nil])
+                WindowView(id: "w\($0)", name: "Kept \($0)", tabs: [.plain])
             }
             tab.updatePreferences { $0.windowViews = kept }
             let views = ViewsWindowController(views: SharedFolderViews(), open: { _ in })
@@ -260,7 +568,7 @@ extension ExplorerWindowlessTests {
 
         // MARK: Saving a window view
 
-        @Test func saveWindowViewStartsFromTheWindowsTabsAndTheTabViewsLastAppliedToThem() async throws {
+        @Test func saveWindowViewStartsWithEachOfTheWindowsTabsAsItIsNow() async throws {
             let harness = try ExplorerHarness.windowless()
             defer { Task { await harness.close() } }
             let tab = try await harness.open()
@@ -268,10 +576,16 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.tabViews = [alpha] }
             tab.applyTabView(id: alpha.id)
             #expect(await waitUntil { tab.activePane.folderPath == real(harness, "Alpha") })
+            // Changed by hand after the tab view: saved as it is now, not as the tab view.
+            tab.activePane.sort(by: .size)
             tab.perform(.saveWindowView)
             let sheet = try #require(tab.dialogs.lazy.compactMap { $0.panel as? WindowViewOptionsSheet }.first)
             var draft = sheet.draft
-            #expect(draft.tabs == [alpha.id])
+            let now = tab.asItIs
+            #expect(draft.tabs == [.own(now)])
+            #expect(draft.choice(at: 0) == .asItIsNow)
+            #expect(now.pane?.folder == real(harness, "Alpha"))
+            #expect(now.pane?.view.sort?.by == .size)
             #expect(draft.front == 0)
             #expect(!draft.keepsSize && !draft.keepsFolderTree && !draft.keepsInfoPanel)
             draft.name = "Research"
@@ -281,9 +595,11 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.preferences.windowViews.isEmpty })
             let saved = try #require(tab.preferences.windowViews.first)
             #expect(saved.name == "Research")
-            #expect(saved.tabs == [alpha.id, nil, nil])
+            #expect(saved.tabs == [.own(now), .plain, .plain])
             #expect(saved.folderTreeOpen == tab.preferences.folderTreeOpen)
             #expect(saved.size == nil)
+            // Nothing is added to the tab views.
+            #expect(tab.preferences.tabViews == [alpha])
         }
 
         // MARK: The Views window
@@ -339,7 +655,7 @@ extension ExplorerWindowlessTests {
             tab.updatePreferences { $0.newTabViewID = "c" }
             pane.forget(["c"])
             #expect(tab.preferences.tabViews.map(\.name) == ["Alpha", "Alpha copy", "B"])
-            #expect(tab.preferences.windowViews[0].tabs == ["b", nil])
+            #expect(tab.preferences.windowViews[0].tabs == ["b", .plain])
             #expect(tab.preferences.newTabViewID == nil)
         }
 
@@ -372,7 +688,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.updatePreferences {
                 $0.tabViews = [TabView(id: "a", name: "Compare", keeps: TabViewKeeps(panes: 2))]
-                $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: ["a", nil], frontTab: 1)]
+                $0.windowViews = [WindowView(id: "w1", name: "Work", tabs: ["a", .plain], frontTab: 1)]
                 // Window views have no keys to begin with; the list shows the one given.
                 $0.shortcutOverrides = ["openWindowView1": ["Ctrl+Cmd+1"]]
             }
@@ -419,7 +735,7 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.updatePreferences {
                 $0.windowViews = ["Work", "Home", "Play"].map {
-                    WindowView(id: $0.lowercased(), name: $0, tabs: [nil])
+                    WindowView(id: $0.lowercased(), name: $0, tabs: [.plain])
                 }
             }
             let views = ViewsWindowController(views: SharedFolderViews(), open: { _ in })
@@ -455,8 +771,8 @@ extension ExplorerWindowlessTests {
             let tab = try await harness.open()
             tab.updatePreferences {
                 $0.windowViews = [
-                    WindowView(id: "m", name: "Max", tabs: [nil], sizing: .maximized),
-                    WindowView(id: "big", name: "Big", tabs: [nil], size: .init(width: 9000, height: 9000)),
+                    WindowView(id: "m", name: "Max", tabs: [.plain], sizing: .maximized),
+                    WindowView(id: "big", name: "Big", tabs: [.plain], size: .init(width: 9000, height: 9000)),
                 ]
             }
             harness.windows.openWindowView(id: "m", inPlaceOf: tab)

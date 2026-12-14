@@ -1,12 +1,13 @@
-// Window View Options: the sheet that saves a window view, made of tab views
+// Window View Options: the sheet that saves a window view, its tabs kept as they are or opened with tab views
 import AppKit
 import BrowseyFoundation
 
 /// The sheet over a window that saves it as a window view, its two parts in a sidebar as Tab View Options has them:
-/// Tabs (how many, the tab view each opens with, or none, and the tab in front) and Window (the window's size, as now,
-/// saved, typed, maximized or full screen, its folder tree and Info panel, each kept only if checked). What a tab
-/// looks like is its tab view's: the sheet doesn't repeat Tab View Options. Its controls are made once; `refresh`
-/// shows the draft in them.
+/// Tabs (how many, what each opens with: the tab as it is now, the settings it keeps of its own, a plain new tab or a
+/// tab view; and the tab in front) and Window (the window's size, as now, saved, typed, maximized or full screen, its
+/// folder tree and Info panel, each kept only if checked). A tab's own settings are changed in Tab View Options, which
+/// Edit… opens over this sheet: the sheet doesn't repeat its rows. Its controls are made once; `refresh` shows the
+/// draft in them.
 @MainActor
 final class WindowViewOptionsSheet: SavedViewSheet {
     override class var width: Double { 640 }
@@ -17,12 +18,15 @@ final class WindowViewOptionsSheet: SavedViewSheet {
     private let tabViews: [TabView]
     /// A saved window view's settings, as the sheet shows them, for the one chosen by name.
     private let load: (WindowView) -> WindowViewDraft
-    /// Each tab pop-up's items: no tab view, then the tab views; and where each tab view is among them.
-    private let tabViewIDs: [String?]
-    private let tabViewPlaces: [String: Int]
+    /// What each tab's pop-up offers now, in its order, the separator before the tab views as nil.
+    private var tabItems: [[WindowViewDraft.TabChoice?]] = []
 
     /// Save, with the name typed and what is kept.
     var onSave: (WindowViewDraft) -> Void = { _ in }
+    /// Edit… of a tab kept with settings of its own: Tab View Options over this sheet for tab `index`, showing `keeps`;
+    /// `done` takes what it keeps once Done is pressed, and isn't called on Cancel.
+    var editTab: (_ index: Int, _ keeps: TabViewKeeps, _ done: @escaping (TabViewKeeps) -> Void) -> Void = { _, _, _ in
+    }
 
     /// The tabs shown before their list scrolls.
     static let tabsShown = 6
@@ -47,7 +51,7 @@ final class WindowViewOptionsSheet: SavedViewSheet {
         return sidebar
     }()
     private lazy var tabsPage = page(
-        "How many tabs the window opens with, the tab view each takes, and the tab in front.",
+        "How many tabs the window opens with, what each one opens with, and the tab in front.",
         [(card([plainRow("Number of Tabs", countPopUp), tabScroll, plainRow("Front Tab", frontPopUp)]), 0)])
     private lazy var windowPage = page(
         "What the window keeps of its own. What isn\u{2019}t checked comes from the window you open it from.",
@@ -62,17 +66,22 @@ final class WindowViewOptionsSheet: SavedViewSheet {
     ) { [weak self] index in
         self?.change { $0.setTabCount(index + 1) }
     }
-    /// A row for every tab the window can have, made once: the ones past the number of tabs are hidden.
-    private lazy var tabRows: [(row: NSView, popup: ClosurePopUp)] = {
-        let titles = ["None (a plain new tab)"] + tabViews.map { MenuName.shortened($0.name) }
-        return (0..<AppPreferenceLimits.openTabsLimit).map { index in
-            let popup = popUp(titles, label: "Tab \(index + 1)", width: 220, id: "tab\(index + 1)") {
-                [weak self] picked in
-                guard let self else { return }
-                let id = tabViewIDs[picked]
-                change { $0.setTab(index, to: id) }
+    /// A row for every tab the window can have, made once: the ones past the number of tabs are hidden. Each has its
+    /// pop-up and Edit…, which opens Tab View Options for a tab kept with settings of its own.
+    private lazy var tabRows: [(row: NSView, popup: ClosurePopUp, edit: ClosureButton)] = {
+        (0..<AppPreferenceLimits.openTabsLimit).map { index in
+            let popup = popUp(label: "Tab \(index + 1)", width: 190, id: "tab\(index + 1)") { [weak self] picked in
+                guard let self, tabItems.indices.contains(index), tabItems[index].indices.contains(picked),
+                    let choice = tabItems[index][picked]
+                else { return }
+                change { $0.setTab(index, to: choice) }
             }
-            return (plainRow("Tab \(index + 1)", popup), popup)
+            let edit = ClosureButton(title: "Edit\u{2026}") { [weak self] in self?.editTab(at: index) }
+            edit.bezelStyle = .push
+            edit.setAccessibilityIdentifier("windowViewOptions.edit\(index + 1)")
+            edit.setAccessibilityLabel("Edit Tab \(index + 1)")
+            edit.toolTip = "Change what this tab keeps"
+            return (plainRow("Tab \(index + 1)", pair(popup, edit)), popup, edit)
         }
     }()
     private lazy var tabList = card(tabRows.map(\.row))
@@ -166,9 +175,6 @@ final class WindowViewOptionsSheet: SavedViewSheet {
         self.saved = saved
         self.tabViews = tabViews
         self.load = load
-        tabViewIDs = [nil] + tabViews.map(\.id)
-        tabViewPlaces = Dictionary(
-            tabViews.enumerated().map { ($1.id, $0 + 1) }, uniquingKeysWith: { first, _ in first })
         super.init(
             identifierPrefix: "windowViewOptions", kind: "window view", names: saved.map(\.name), name: draft.name,
             placeholder: "Window view name")
@@ -218,6 +224,12 @@ final class WindowViewOptionsSheet: SavedViewSheet {
         refresh()
     }
 
+    /// Edit… of tab `index`: Tab View Options for the settings it keeps of its own; Done puts them in the draft.
+    private func editTab(at index: Int) {
+        guard draft.tabs.indices.contains(index), let keeps = draft.tabs[index].ownKeeps else { return }
+        editTab(index, keeps) { [weak self] edited in self?.change { $0.setOwnSettings(index, edited) } }
+    }
+
     // MARK: Showing the draft
 
     /// Every control shows the draft. Nothing is made or taken away; a field being typed in keeps what is typed.
@@ -245,8 +257,23 @@ final class WindowViewOptionsSheet: SavedViewSheet {
     private func refreshTabs() {
         let count = draft.tabs.count
         countPopUp.selectItem(at: count - 1)
+        let tabViewItems = tabViews.isEmpty ? [] : [nil] + tabViews.map { WindowViewDraft.TabChoice.tabView($0.id) }
+        tabItems = (0..<count).map { index in draft.choices(at: index) as [WindowViewDraft.TabChoice?] + tabViewItems }
         for (index, tab) in tabRows.enumerated() where index < count {
-            tab.popup.selectItem(at: draft.tabs[index].flatMap { tabViewPlaces[$0] } ?? 0)
+            let items = tabItems[index]
+            let chosen = draft.choice(at: index)
+            Self.show(
+                tab.popup, titles: items.map(title),
+                selected: items.firstIndex(of: chosen) ?? items.firstIndex(of: .plain) ?? 0
+            ) { popup in
+                // The tab views go under a separator.
+                if let separator = items.firstIndex(of: nil) {
+                    popup.menu?.removeItem(at: separator)
+                    popup.menu?.insertItem(.separator(), at: separator)
+                }
+            }
+            let editable = draft.tabs[index].ownKeeps != nil
+            if tab.edit.isEnabled != editable { tab.edit.isEnabled = editable }
         }
         Self.show(frontPopUp, titles: (1...count).map { "Tab \($0)" }, selected: draft.front)
         guard count != tabsLaidOut else { return }
@@ -259,6 +286,18 @@ final class WindowViewOptionsSheet: SavedViewSheet {
         tabScrollHeight.constant = shown * FolderViewPopover.rowHeight + shown - 1
         tabDocument.frame = NSRect(x: 0, y: 0, width: rowsWidth, height: listHeight)
         tabList.frame = tabDocument.bounds
+    }
+
+    /// A tab pop-up's item as it reads.
+    private func title(_ choice: WindowViewDraft.TabChoice?) -> String {
+        switch choice {
+        case .asItIsNow?: "As It Is Now"
+        case .ownSettings?: "Its Own Settings"
+        case .plain?: "None (a plain new tab)"
+        case .tabView(let id)?:
+            SavedViewNames.index(id: id, in: tabViews).map { MenuName.shortened(tabViews[$0].name) } ?? "New tab"
+        case nil: ""
+        }
     }
 
     private func refreshSize() {
