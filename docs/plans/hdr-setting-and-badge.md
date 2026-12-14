@@ -1,6 +1,6 @@
 # A setting to show HDR photos in standard range, and HDR shown where a photo has it
 
-Under way on `claude/image-rerender-viewer-bug-fca15d`.
+Built on `claude/image-rerender-viewer-bug-fca15d`; reviews and checks under way.
 
 ## Why
 
@@ -92,8 +92,23 @@ with the HEIC shown (it stays), then a step away and back (standard range, "HDR 
 
 ## Reviews
 
-None yet.
+### The design, by Gemini's Neon (gemini-4-neon-high), read only, before the code was written
+
+| # | Finding | Checked in the code | Done |
+|---|---|---|---|
+| 1 | Blocker: the setting would miss a viewer opened before any viewer exists (the first photo after launch) and a change made with no window open, if wired only as the zoom setting is. | Real for viewer-only wiring. | The setting goes to the shared loader from `AppDelegate`, at launch and on every change; `pictureRoom(on:showsHDR:)` takes it as a parameter, the opening passing the loader's. |
+| 2 | Emptying the cache while work runs (or with the file shown's wants kept) could write an HDR picture back. | Real for a bare `removeAll()`: `finished` asks again with the job's and `shownWants`' `hdr`, and a waiting job a slot listens for would be dropped. | The loader clamps `hdr` in `load` and `schedule`, clears it in `shownWants`, and forgets each busy file as a file changed on disk is, so a slot waiting is asked for again. Tested: `turningHDROffWhileAPictureIsMadeWithItMakesItWithout`. |
+| 3 | The badge read from what is drawn and the setting alone says "this display" on an XDR display after the setting is turned on again; edge cases. | Real. | `HDR · Off` for a picture made plainly on a display that shows HDR, whatever the setting is now; `HDR` with the display's tooltip for one made with HDR on a display without; `madeHDR` counts as well as `isHDR`; tooltips on separate lines; none for an embedded JPEG or before a picture is drawn. |
+| 4 | Asking for the gain map decodes it (every HDR photo in the Info panel, the viewer, Convert Images). | Measured: 50 ms for the TamBoy HEIC, against 7 ms to read the file's list of auxiliary pictures. | `PictureGainMap.has`, shared by the three: the list where ImageIO gives one, the old call otherwise (a JPEG; next to nothing without a gain map). |
+| 5 | Zooming in on the photo kept on screen after the setting changes makes it again the new way. | Real. | Left, as Neon recommended: the owner's "ok to keep the photo being displayed as is" allows it, and guarding it would key the cache by HDR. Written in behavior/views.md. |
+| — | `main.badge == .embedded` must keep working; ProRAW read from the raw make; an iPhone DNG from another app counts as ProRAW (as the viewer already treats it). | Read. | The HDR part is a type of its own beside `PictureBadge`, which is unchanged; the Info row reads the TIFF make. The iPhone DNG case is older than the change and left. |
+
+## Where the work departed from the plan
+
+- The HDR part of the badge is its own type (`PictureHDRBadge`), joined with the RAW's in the bar, rather than a case of `PictureBadge`, which other code compares (`.embedded`).
+- The gain-map check reads the file's list of auxiliary pictures first (finding 4).
+- The setting reaches the loader from `AppDelegate`, not from each viewer (finding 1).
 
 ## What was checked
 
-Nothing yet.
+To be filled in as the checks run.

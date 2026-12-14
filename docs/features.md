@@ -389,7 +389,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
     From any other view, `⌃⌘Y` (View ▸ Compare) switches to the Viewer in Compare.
     `S` makes the candidate the new select and moves on to the next shot (at the last shot, it stays there as the candidate), and `⇧S` swaps the two, so a burst is culled to its best in one pass.
   - `L`: **Sync Pictures** (above).
-- **Filmstrip, culling and HDR**: a filmstrip runs along the bottom, or down the right side, for jumping directly to any shot (`F` hides or shows it). `⌘⌫` moves what is selected to the Trash and shows the next. HDR images render with display headroom. The background can be Window, Neutral Gray or Black; over gray and black, the viewer's bars and status bar turn dark so the photo isn't framed in glare.
+- **Filmstrip, culling and HDR**: a filmstrip runs along the bottom, or down the right side, for jumping directly to any shot (`F` hides or shows it). `⌘⌫` moves what is selected to the Trash and shows the next. HDR photos (with a gain map, or ProRAW) show with the display's extra brightness, and the viewer's bar says HDR; *Show HDR photos in HDR* in Settings → Previews shows them in standard range instead. The background can be Window, Neutral Gray or Black; over gray and black, the viewer's bars and status bar turn dark so the photo isn't framed in glare.
   Each pane remembers its active viewer tools with its tab, and new panes inherit the last used set.
 
 ## Sizes and information
@@ -407,7 +407,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
   finished rows stay dimmed in place while the popover is open so *Stop* never shifts under your pointer.
 - **The Info panel (`⌘I`)**: docked in the window or in a window of its own (Show Info Panel in Its Own Window) that describes the frontmost Browsey window, with foldable sections that remember their state.
   Shows kind, exact bytes and on-disk size, location (with a one-click path copy button), tags, dates, permissions, download origin, and format-specific details:
-  - **Photos**: dimensions, color profile, camera, lens, focal length (and 35 mm equivalent), exposure, compensation, mode, metering, white balance, flash, date taken, location, embedded RAW preview details, plus **All Metadata…** listing every EXIF, TIFF, GPS, and IPTC field with per-row Copy and a filter that finds a field by its name or value.
+  - **Photos**: dimensions, color profile, HDR (gain map or ProRAW), camera, lens, focal length (and 35 mm equivalent), exposure, compensation, mode, metering, white balance, flash, date taken, location, embedded RAW preview details, plus **All Metadata…** listing every EXIF, TIFF, GPS, and IPTC field with per-row Copy and a filter that finds a field by its name or value.
   - **Other files**: movie length, PDF page count, app version and code-signing identity, disk format, disk image format/file system/capacity/encryption without mounting, and alias or symlink targets.
   - **Multi-item selection**: summarized cleanly on one line per section.
   - **Copy anything**: every value stays on one line, reveals in full on hover, and copies whole via right-click Copy (exact byte counts, full download URLs).
