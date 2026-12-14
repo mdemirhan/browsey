@@ -1122,6 +1122,8 @@ final class ViewerPictures {
 
     /// The bar's badge: the select's, or the lead's among several shown.
     var badge: PictureBadge? { showsSeveral ? leadSlot?.badge : main.badge }
+    /// The bar's badge's HDR part, of the same picture.
+    var hdrBadge: PictureHDRBadge? { showsSeveral ? leadSlot?.hdrBadge : main.hdrBadge }
     /// A RAW is being rendered: the select or the candidate, or any among several shown.
     var isRendering: Bool {
         showsSeveral ? severalPictures.contains { $0.isRendering } : slots.contains { $0.isRendering }

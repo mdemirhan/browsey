@@ -93,7 +93,7 @@ final class ViewerHeaderView: NSView {
         var on: Set<PictureTool>
         var enabled: Set<PictureTool>
         /// "Embedded JPEG", "RAW", "RAW · Edits (LR)" (or ACR, C1: whose edits), "RAW · Auto", "Not supported by
-        /// macOS"; nil for a picture that isn't a RAW.
+        /// macOS", then "HDR" or "HDR · Off" for a picture with HDR ("RAW · HDR"); nil for a picture that is neither.
         var badge: String?
         /// What the badge's tooltip says (whose edits are applied); nil for none.
         var badgeTooltip: String?

@@ -991,6 +991,46 @@ private final class LightsAsked: @unchecked Sendable {
         loader.stopListening("/bright.heic", token)
     }
 
+    // The bar's badge says how a photo with HDR is drawn: "HDR" with the display's extra brightness; kept so after
+    // Show HDR photos in HDR is turned off, until the photo is shown again, then "HDR · Off"; and "HDR" with a tooltip
+    // on a display that can't show it. A photo without HDR has none.
+    @Test func theBadgeSaysHowAPhotoWithHDRIsDrawn() async throws {
+        let bright = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000), hasGainMap: true)
+        let loader = PictureLoader(pressure: MemoryPressure(), work: lightWork(bright, asked: LightsAsked()))
+        let pictures = ViewerPictures(loader: loader)
+        var displayShowsHDR = true
+        pictures.room = { (Self.screen, displayShowsHDR && loader.showsHDR) }
+        func showAgain() async {
+            pictures.show("/other.heic", modified: nil, fit: .opening, scale: 1)
+            _ = await waitUntil { pictures.main.path == "/other.heic" && pictures.main.drawn != nil }
+            pictures.show("/bright.heic", modified: nil, fit: .opening, scale: 1)
+            _ = await waitUntil { pictures.main.path == "/bright.heic" && pictures.main.drawn != nil }
+        }
+        pictures.show("/bright.heic", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { pictures.main.drawn != nil })
+        #expect(pictures.hdrBadge == .shown && pictures.main.drawn?.isHDR == true)
+
+        loader.showsHDR = false
+        #expect(pictures.hdrBadge == .shown && pictures.main.drawn?.isHDR == true)
+        await showAgain()
+        #expect(pictures.hdrBadge == .off && pictures.main.drawn?.isHDR == false)
+
+        displayShowsHDR = false
+        loader.showsHDR = true
+        await showAgain()
+        #expect(pictures.hdrBadge == .standardDisplay && pictures.main.drawn?.isHDR == false)
+        #expect(pictures.badge == nil)
+        pictures.clear()
+    }
+
+    @Test func theHDRBadgeReadsAfterTheRAWBadge() {
+        #expect(PictureHDRBadge.shown.text == "HDR" && PictureHDRBadge.shown.tooltip == nil)
+        #expect(PictureHDRBadge.off.text == "HDR · Off")
+        #expect(PictureHDRBadge.off.tooltip?.contains("Show HDR photos in HDR") == true)
+        #expect(PictureHDRBadge.standardDisplay.text == "HDR")
+        #expect(PictureHDRBadge.standardDisplay.tooltip == "This display shows it in standard range.")
+    }
+
     // Two windows showing one photo with a gain map, one on a display with light above white and one on a display
     // without, each asking again as it hears of the picture (as a slot does): it is made with the light once, and
     // shared, never made again for each in turn.

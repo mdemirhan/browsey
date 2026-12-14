@@ -225,9 +225,12 @@ extension TextViewerController {
             if pictures.isOn(tool) { on.insert(tool) }
             if pictureCommandApplies(tool.command) { enabled.insert(tool) }
         }
+        // The RAW's part, then the HDR's: "RAW · Edits (Lightroom) · HDR".
+        let texts = [pictures.badge?.text, pictures.hdrBadge?.text].compactMap { $0 }
+        let tooltips = [pictures.badge?.tooltip, pictures.hdrBadge?.tooltip].compactMap { $0 }
         return ViewerHeaderView.PictureBar(
-            on: on, enabled: enabled, badge: pictures.badge?.text, badgeTooltip: pictures.badge?.tooltip,
-            rendering: pictures.isRendering)
+            on: on, enabled: enabled, badge: texts.isEmpty ? nil : texts.joined(separator: " · "),
+            badgeTooltip: tooltips.isEmpty ? nil : tooltips.joined(separator: " "), rendering: pictures.isRendering)
     }
 
     /// Every tool of the Picture menu and ⋯ and the bar, dimmed where it doesn't apply, checked where it is on.

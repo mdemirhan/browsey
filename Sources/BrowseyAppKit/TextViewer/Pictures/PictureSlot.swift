@@ -41,6 +41,32 @@ enum PictureBadge: Equatable {
     }
 }
 
+/// What the bar's badge says of a picture with HDR (a gain map, a ProRAW) shown, after the RAW's part where it has one.
+enum PictureHDRBadge: Equatable {
+    /// Drawn with the display's extra brightness.
+    case shown
+    /// Drawn in standard range, made while Settings → Previews ▸ Show HDR photos in HDR was off.
+    case off
+    /// Drawn in standard range, as its display can't show HDR.
+    case standardDisplay
+
+    var text: String {
+        switch self {
+        case .shown, .standardDisplay: "HDR"
+        case .off: "HDR · Off"
+        }
+    }
+
+    var tooltip: String? {
+        switch self {
+        case .shown: nil
+        case .off:
+            "Shown in standard range, as Show HDR photos in HDR was off in Settings → Previews when it was opened."
+        case .standardDisplay: "This display shows it in standard range."
+        }
+    }
+}
+
 /// One picture shown in a panel: the file, which of its versions is drawn (a RAW's embedded JPEG or the RAW rendered,
 /// any other decoded), the part made at its own pixels once it is zoomed past the size it was made at, and the
 /// histogram and exposure warnings of what is drawn, each made off the main thread for the file shown only.
@@ -881,6 +907,17 @@ final class PictureSlot {
             return .raw(versions.develop?.applied ?? .nothing)
         }
         return .embedded
+    }
+
+    /// What the bar's badge says of the picture's HDR, as it is drawn: nil for a picture without, and for a RAW's
+    /// embedded JPEG, which has none. One drawn meanwhile in standard range while it is made with HDR (its window moved
+    /// onto a display that shows it) is already the HDR it will be.
+    var hdrBadge: PictureHDRBadge? {
+        guard let header = versions.header, header.holdsHDR, let drawn else { return nil }
+        if header.isRaw, badge?.isRaw != true { return nil }
+        if drawn.isHDR || versions.standsIn { return .shown }
+        if !loader.showsHDR { return .off }
+        return room().hdr ? .off : .standardDisplay
     }
 
     /// The RAW is being rendered, to show in place of its embedded JPEG, or of the picture rendered before the
