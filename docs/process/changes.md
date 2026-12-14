@@ -11,7 +11,7 @@ What stands over it is in [principles.md](../principles.md); how a review is rep
   `small` or `large`, `critical`, `design:` and `review:` with the reviewers, `default` or `none`, the QA option (`qa-noask`, `qa-ask`, `qa-background` or `no-qa`, "Checking"), `stop` (don't land), and `away` (as `/away`).
   `default` is the reviewer the table below picks, as leaving the option out is.
   A reviewer is `gemini` or `neon` for the newest Gemini Neon, `codex`, `chatgpt` or `astra` for the newest GPT Astra, `opus` for Claude Opus and `fable` for Claude Fable, with its effort when it isn't the reviewer's own (high for Neon, Astra and Opus, medium for Fable): `gemini-medium`, `chatgpt-xhigh`, `fable-high`;
-  several are separated by commas, and `both` is Neon and Astra at high.
+  several are separated by commas (`review:neon,astra`).
   Each review script picks the newest of its model from its CLI's list and takes the effort as `--effort`;
   it falls back to the model it names when the list holds none, and refuses to run when the newest hasn't the effort asked for.
   `--model` names a model outright, for anything else.
