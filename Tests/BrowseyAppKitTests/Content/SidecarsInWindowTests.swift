@@ -268,10 +268,13 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { !tab.content.entries.contains { $0.name == "IMG_0001.xmp" } })
             #expect(tab.content.entries.contains { $0.name == "IMG_0003.xmp" })
             #expect(tab.content.selection.paths.map(DiskPath.init) == [DiskPath(shared)])
-            // Another option changed with the selection moved off it (the background): it stays; leaving the view folds it.
+            // Another option the window gives (the background) with the selection moved off it: it stays; leaving the view
+            // folds it.
             window.select(["IMG_0004.JPG"])
-            tab.perform(.pictureBackgroundBlack)
-            #expect(await waitUntil { tab.content.pictureBackground == .black })
+            var columns = tab.content.columnState
+            columns.viewerBackground = .black
+            tab.content.setColumns(columns)
+            #expect(tab.content.pictureBackground == .black)
             #expect(tab.content.entries.contains { $0.name == "IMG_0003.xmp" })
             await show(tab, .viewAsDetails, .details)
             await show(tab, .viewAsViewer, .viewer)
