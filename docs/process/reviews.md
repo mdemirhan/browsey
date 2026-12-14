@@ -120,8 +120,10 @@ Each names the model it ran, and why that one, in the first line of `<out>.progr
 ## Reviews by Claude models
 
 A review by Claude Opus or Claude Fable runs as an agent of the session, with no script: the `Agent` tool with `model` `opus` or `fable`, and `effort` high for Opus and medium for Fable unless `/change` named another (`opus-xhigh`, `fable-high`).
-Its prompt is the brief, then `scripts/lib/review-rules.md` as it stands, then the commit to review from (where the branch left `main`, or the `--base` a second round would get): it reads the change with `git diff`, `rg` and the files themselves, committed or not, as the scripts' models do, and is handed no diff.
-It reads the checkout itself and is told to write nothing, build nothing and run no tests, so the checkout isn't edited while it reads, as for Codex.
+Its prompt is the brief, then `scripts/lib/review-rules.md` as it stands, then the commit to review from (where the branch left `main`, or the `--base` a second round would get): it reads the change with `git diff`, `rg` and the files themselves, as the scripts' models do, and is handed no diff.
+It works in a worktree of its own (the `Agent` tool's `isolation: "worktree"`), so the checkout goes on being worked in while it reads (changes.md, "The code reviews and the QA agent run side by side").
+Such a worktree can start at an older commit, so the agent is told to begin with `git checkout --detach <commit>`, the change's last commit, and to write nothing, build nothing and run no tests there.
+What isn't committed isn't in its worktree: the change is committed before the review.
 Its report is its last message; whoever started it keeps it as a script's `--out` would be kept, and asks about it, or hands it other reviewers' findings to weigh, by a message to the same agent rather than a new one.
 The report names the model as the agent ran it (its exact id and effort).
 What it reports is checked against the code like any other reviewer's.

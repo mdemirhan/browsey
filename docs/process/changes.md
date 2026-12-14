@@ -144,11 +144,14 @@ What each reads best, for choosing one: Astra a design or an algorithm (a layout
   It runs the build of the latest commit.
   A rerun because its own scenario was wrong is what this rules out. A small change has no QA agent unless a QA option asks for one, and where the tests already cover its behavior one adds little.
 - **Before the code reviews, one pass over the diff looks for what can be simpler** (`/simplify` in Claude Code).
-- **Before a review, the change is ready for one**: a full `scripts/ci.sh` passes, every commit builds on its own, and the subclasses, overrides and callers of a method whose behavior, signature or order of calls changed are found (`rg`) and named in the brief.
+- **Before a review, the change is ready for one**: it is committed, it builds, `scripts/ci.sh --affected` passes, and the subclasses, overrides and callers of a method whose behavior, signature or order of calls changed are found (`rg`) and named in the brief.
   A reviewer's time goes to what the tests can't show.
-- **The code reviews run side by side** where more than one is asked (`scripts/codex-review.sh`, `scripts/gemini-review.sh`, an Opus or Fable agent).
-  Each is told what reviews.md's "What a reviewer is told" says: the scripts, or the agent's prompt, give the rules for reporting, and the brief the plan, the parts at risk, the owner's decisions and the bar above.
-  The checkout isn't edited while Codex reads it.
+- **The full `scripts/ci.sh` runs while the reviews read, not before them** (the owner, 2026-12-14): it takes minutes, and a review 5 to 15, so it ends first, and a failure is fixed with the review's findings.
+- **Each commit is built on its own again only after the history was rewritten** (a squash, or a rebase that edited commits): otherwise each part was built and tested as it was committed.
+- **The code reviews and the QA agent run side by side** (the owner, 2026-12-14): where more than one review is asked (`scripts/codex-review.sh`, `scripts/gemini-review.sh`, an Opus or Fable agent), they read the code at once, and the QA agent works in the built app meanwhile.
+  Each reviewer is told what reviews.md's "What a reviewer is told" says: the scripts, or the agent's prompt, give the rules for reporting, and the brief the plan, the parts at risk, the owner's decisions and the bar above.
+  Findings are checked and fixed in the checkout as they come, while the others still read: Gemini reads a copy of its own, and Opus and Fable worktrees of their own (reviews.md).
+  Only while Codex reads is the checkout left unedited, as Codex reads the checkout itself; the work meanwhile is what doesn't edit it (the QA agent's runs, checking findings, the report).
 - **Each finding is checked against the code before anything is fixed.**
   A real one gets a test that fails without its fix, written before the fix.
   One that can't be made concrete, or needs several unusual things at once, goes to the owner unfixed, with what its fix would add (state, a lock, a queue, a retry, another round), unless its guard costs next to nothing, as the bar above says: principles.md's signs of a guard built too far are not passed for a reviewer's finding.
@@ -167,6 +170,7 @@ Unless `no-land` was given, the change lands once all of these hold:
 - nothing waits on the owner;
 - the reviews have nothing left to fix;
 - the branch is rebased on the latest `main`, and a full `scripts/ci.sh` passes on it;
+  one that passed already counts when `main` hasn't moved since and only Markdown files have changed (no test reads the repository's Markdown), so it isn't run again for a fix to the docs (the owner, 2026-12-14);
 - the GUI suites the owner said to run have passed.
 
 `main` then moves to the branch by fast-forward, and nothing is pushed.
