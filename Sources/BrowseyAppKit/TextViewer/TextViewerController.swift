@@ -3337,16 +3337,28 @@ final class TextViewerController: NSViewController, NSTextViewDelegate {
         refreshChrome()
     }
 
-    /// Long lines wrap at the visible width, or run on with a horizontal scroller. The text view's width is the
-    /// scroll view's to set (`tile`), beside the line numbers: one set by hand ran under them.
+    /// Long lines wrap at the visible width, or run on with a horizontal scroller. Wrapped, the text view is as wide as
+    /// the scroll view shows beside the line numbers (`tile` sets that room), not the clip view's whole width, which
+    /// runs under them. Wrapping again after running on brings it back to that width: left as wide as its longest
+    /// line, the lines wrapped at that and still ran past the edge.
     private func setWrapping(_ wraps: Bool) {
         guard let container = textView.textContainer else { return }
         scrollView.hasHorizontalScroller = !wraps
         textView.isHorizontallyResizable = !wraps
         textView.autoresizingMask = wraps ? [.width] : []
         container.widthTracksTextView = wraps
-        container.containerSize = NSSize(
-            width: wraps ? textView.bounds.width : CGFloat.greatestFiniteMagnitude, height: .greatestFiniteMagnitude)
+        var lineWidth = CGFloat.greatestFiniteMagnitude
+        if wraps {
+            scrollView.tile()
+            let clip = scrollView.contentView
+            let shown = clip.bounds.width - clip.contentInsets.left - clip.contentInsets.right
+            if shown > 0, abs(textView.frame.width - shown) > 0.5 {
+                textView.setFrameSize(NSSize(width: shown, height: textView.frame.height))
+            }
+            // What tracking the text view's width gives, set here too: a width already right moves nothing to track.
+            lineWidth = max(0, textView.bounds.width - textView.textContainerInset.width * 2)
+        }
+        container.containerSize = NSSize(width: lineWidth, height: .greatestFiniteMagnitude)
         scrollView.tile()
     }
 
