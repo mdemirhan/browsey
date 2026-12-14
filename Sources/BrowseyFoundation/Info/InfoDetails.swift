@@ -130,6 +130,8 @@ public struct InfoDetails: Equatable, Sendable {
         public var longitude: Double?
         /// A camera RAW, whose picture is rendered from its sensor's data.
         public var isRaw = false
+        /// What holds its light above white, for an HDR photo: "Gain map", or "ProRAW"; nil for any other picture.
+        public var hdr: String?
         /// The largest picture the file keeps beside its own: a RAW's embedded JPEG, a JPEG's or a HEIC's thumbnail.
         public var embedded: Size?
         /// ImageIO read the file's own header, so All Metadata… has its fields to list; not for what Spotlight said

@@ -911,12 +911,15 @@ final class PictureSlot {
 
     /// What the bar's badge says of the picture's HDR, as it is drawn: nil for a picture without, and for a RAW's
     /// embedded JPEG, which has none. One drawn meanwhile in standard range while it is made with HDR (its window moved
-    /// onto a display that shows it) is already the HDR it will be.
+    /// onto a display that shows it) is already the HDR it will be; one made with HDR whose gain map brought nothing
+    /// above white is drawn as it was made. On a display that can't show HDR it says so, however it was made.
     var hdrBadge: PictureHDRBadge? {
         guard let header = versions.header, header.holdsHDR, let drawn else { return nil }
         if header.isRaw, badge?.isRaw != true { return nil }
-        if drawn.isHDR || versions.standsIn { return .shown }
+        let madeHDR = drawn.isHDR || (drawn.image === versions.rendered?.image && versions.madeHDR)
+        if madeHDR || versions.standsIn { return loader.showsHDR && !room().hdr ? .standardDisplay : .shown }
         if !loader.showsHDR { return .off }
+        // Made while HDR was off, on a display that shows it: it stays so until another file shows.
         return room().hdr ? .off : .standardDisplay
     }
 

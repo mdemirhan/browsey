@@ -230,7 +230,7 @@ extension TextViewerController {
         let tooltips = [pictures.badge?.tooltip, pictures.hdrBadge?.tooltip].compactMap { $0 }
         return ViewerHeaderView.PictureBar(
             on: on, enabled: enabled, badge: texts.isEmpty ? nil : texts.joined(separator: " · "),
-            badgeTooltip: tooltips.isEmpty ? nil : tooltips.joined(separator: " "), rendering: pictures.isRendering)
+            badgeTooltip: tooltips.isEmpty ? nil : tooltips.joined(separator: "\n"), rendering: pictures.isRendering)
     }
 
     /// Every tool of the Picture menu and ⋯ and the bar, dimmed where it doesn't apply, checked where it is on.

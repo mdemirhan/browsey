@@ -241,6 +241,14 @@ public enum InfoDetailsReader {
             image.longitude = (gps[kCGImagePropertyGPSLongitudeRef] as? String) == "W" ? -lon : lon
         }
         image.isRaw = CGImageSourceGetType(source).flatMap { UTType($0 as String) }?.conforms(to: .rawImage) == true
+        // An HDR photo's light above white: a ProRAW's (an Apple camera's RAW, as the viewer renders it with its HDR),
+        // or a gain map's.
+        if image.isRaw {
+            let make = (properties[kCGImagePropertyTIFFDictionary] as? [CFString: Any])?[kCGImagePropertyTIFFMake]
+            if (make as? String)?.hasPrefix("Apple") == true { image.hdr = "ProRAW" }
+        } else if PictureGainMap.has(source, at: 0) {
+            image.hdr = "Gain map"
+        }
         image.embedded = embedded(source, path: path, isRaw: image.isRaw)
     }
 

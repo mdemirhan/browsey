@@ -5,6 +5,7 @@ import BrowseyTestSupport
 import Foundation
 import ImageIO
 import Testing
+import UniformTypeIdentifiers
 
 @testable import BrowseyFileSystem
 
@@ -80,6 +81,62 @@ struct PictureDetailsTests {
             let image = try #require(InfoDetailsReader.read(path)?.image)
             #expect(!image.isRaw)
             #expect((image.embedded?.width ?? 0) > 0)
+        }
+    }
+
+    /// A small picture with light above white written as `type` with an ISO gain map, as an HDR photo keeps it.
+    static func writeHDR(_ path: String, type: UTType) -> Bool {
+        let space = CGColorSpace(name: CGColorSpace.extendedLinearDisplayP3)!
+        let info =
+            CGImageAlphaInfo.premultipliedLast.rawValue | CGBitmapInfo.floatComponents.rawValue
+            | CGBitmapInfo.byteOrder16Little.rawValue
+        guard
+            let context = CGContext(
+                data: nil, width: 64, height: 48, bitsPerComponent: 16, bytesPerRow: 0, space: space, bitmapInfo: info)
+        else { return false }
+        context.setFillColor(CGColor(colorSpace: space, components: [0.3, 0.3, 0.3, 1])!)
+        context.fill(CGRect(x: 0, y: 0, width: 64, height: 48))
+        context.setFillColor(CGColor(colorSpace: space, components: [4, 4, 4, 1])!)
+        context.fill(CGRect(x: 0, y: 0, width: 32, height: 24))
+        guard let image = context.makeImage(),
+            let destination = CGImageDestinationCreateWithURL(
+                URL(fileURLWithPath: path) as CFURL, type.identifier as CFString, 1, nil)
+        else { return false }
+        let options = [kCGImageDestinationEncodeRequest: kCGImageDestinationEncodeToISOGainmap] as CFDictionary
+        CGImageDestinationAddImage(destination, image, options)
+        return CGImageDestinationFinalize(destination)
+    }
+
+    // An HDR photo, a HEIC (whose contents list its gain map) or a JPEG (asked for its gain map), has an HDR row
+    // after Color; the shared check finds the gain map in both, and none in a picture without.
+    @Test func anHDRPhotoHasAnHDRRowAfterColor() throws {
+        try withTemporaryDirectory { folder in
+            for (name, type) in [("bright.heic", UTType.heic), ("bright.jpg", .jpeg)] {
+                let path = folder.appending(name).path
+                #expect(Self.writeHDR(path, type: type), "\(name)")
+                let rows = try Self.rows(path)
+                let color = try #require(rows.firstIndex { $0.hasPrefix("Color: ") }, "\(rows)")
+                #expect(rows.dropFirst(color + 1).first == "HDR: Gain map", "\(name): \(rows)")
+                let source = try #require(CGImageSourceCreateWithURL(URL(fileURLWithPath: path) as CFURL, nil))
+                #expect(PictureGainMap.has(source, at: 0), "\(name)")
+            }
+            let plain = folder.appending("plain.jpg").path
+            #expect(TestPictures.write(plain, type: "public.jpeg", width: 64, height: 48))
+            #expect(!(try Self.rows(plain)).contains { $0.hasPrefix("HDR: ") })
+            let source = try #require(CGImageSourceCreateWithURL(URL(fileURLWithPath: plain) as CFURL, nil))
+            #expect(!PictureGainMap.has(source, at: 0))
+        }
+    }
+
+    // An Apple camera's RAW is a ProRAW, whose HDR the viewer renders: its row says so. Another camera's RAW has none.
+    @Test func aProRAWHasAnHDRRow() throws {
+        try withTemporaryDirectory { folder in
+            let proRaw = folder.appending("IMG_0001.DNG").path
+            try TestPictures.writeDNG(proRaw, make: "Apple")
+            #expect(try Self.rows(proRaw).contains("HDR: ProRAW"))
+            let other = folder.appending("DSCF0001.DNG").path
+            try TestPictures.writeDNG(other)
+            #expect(!(try Self.rows(other)).contains { $0.hasPrefix("HDR: ") })
         }
     }
 

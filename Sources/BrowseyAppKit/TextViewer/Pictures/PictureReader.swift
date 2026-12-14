@@ -93,9 +93,7 @@ enum PictureReader {
         if header.isRaw {
             header.isProRaw = header.facts.make?.hasPrefix("Apple") == true
         } else {
-            header.hasGainMap =
-                CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeISOGainMap) != nil
-                || CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, 0, kCGImageAuxiliaryDataTypeHDRGainMap) != nil
+            header.hasGainMap = PictureGainMap.has(source, at: 0)
             let animates = type.map { [UTType.gif, .png, .webP].contains(where: $0.conforms) } ?? false
             if animates { header.frames = CGImageSourceGetCount(source) }
         }

@@ -23,7 +23,7 @@ public enum ImageConverter {
         guard let source = openSource(path), let header = header(source, path: path) else { return nil }
         return ImageInfo(
             size: uprightSize(header), hasAlpha: header.properties[kCGImagePropertyHasAlpha] as? Bool ?? false,
-            hasGainMap: hasGainMap(source, header.index), frameCount: CGImageSourceGetCount(source))
+            hasGainMap: PictureGainMap.has(source, at: header.index), frameCount: CGImageSourceGetCount(source))
     }
 
     /// The infos of many pictures, in order, read on a queue of their own: a slow disk then holds none of Swift's
@@ -54,7 +54,7 @@ public enum ImageConverter {
         if !format.keepsTransparency {
             properties[kCGImageDestinationBackgroundColor] = CGColor(gray: 1, alpha: 1)
         }
-        let hdr = format.keepsHDR && hasGainMap(source, header.index)
+        let hdr = format.keepsHDR && PictureGainMap.has(source, at: header.index)
         // AVIF keeps no orientation: an upright copy is written instead, or a portrait photo comes out on its side.
         // An HDR photo is decoded to its full range and its gain map made again, as ImageIO's own carrying of a gain
         // map from one format to another loses an ISO one (HEIC to JPEG).
@@ -170,11 +170,6 @@ public enum ImageConverter {
         (5...8).contains(header.orientation)
             ? PixelSize(width: header.height, height: header.width)
             : PixelSize(width: header.width, height: header.height)
-    }
-
-    private static func hasGainMap(_ source: CGImageSource, _ index: Int) -> Bool {
-        CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, index, kCGImageAuxiliaryDataTypeISOGainMap) != nil
-            || CGImageSourceCopyAuxiliaryDataInfoAtIndex(source, index, kCGImageAuxiliaryDataTypeHDRGainMap) != nil
     }
 
     // MARK: The picture

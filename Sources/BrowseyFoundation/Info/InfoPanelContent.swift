@@ -316,6 +316,7 @@ extension InfoPanelModel {
                 texts.full == texts.short
                     ? row(label, texts.full) : fitting(label, texts.full, shorter: [texts.short]))
         }
+        add("HDR", image.hdr)
         add("Camera", image.camera)
         add("Lens", image.lens)
         add("Focal length", InfoText.focalLengthTexts(image.focalLength, equivalent: image.focalLength35mm))

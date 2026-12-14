@@ -72,15 +72,18 @@ public enum TestPictures {
     }
 
     /// A DNG as a camera writes one, small: a 64 × 48 thumbnail first, the sensor's data (640 × 480, one colour a
-    /// pixel), and an embedded JPEG preview of `preview`, with the camera's EXIF. ImageIO reads it as a RAW.
-    public static func writeDNG(_ path: String, preview: (width: Int, height: Int) = (480, 320)) throws {
+    /// pixel), and an embedded JPEG preview of `preview`, with the camera's EXIF, its make `make`. ImageIO reads it as a
+    /// RAW.
+    public static func writeDNG(
+        _ path: String, preview: (width: Int, height: Int) = (480, 320), make: String = "FUJIFILM"
+    ) throws {
         var file = TIFFFile()
         let (thumbWidth, thumbHeight) = (64, 48)
         let (rawWidth, rawHeight) = (640, 480)
         let identity: [(Int32, Int32)] = (0..<9).map { $0 % 4 == 0 ? (1, 1) : (0, 1) }
         let first = file.directory([
             (254, .long([1])), (256, .long([UInt32(thumbWidth)])), (257, .long([UInt32(thumbHeight)])),
-            (258, .short([8, 8, 8])), (259, .short([1])), (262, .short([2])), (271, .ascii("FUJIFILM")),
+            (258, .short([8, 8, 8])), (259, .short([1])), (262, .short([2])), (271, .ascii(make)),
             (272, .ascii("X-T5")), (273, .long([0])), (277, .short([3])), (278, .long([UInt32(thumbHeight)])),
             (279, .long([UInt32(thumbWidth * thumbHeight * 3)])), (284, .short([1])), (330, .long([0, 0])),
             (34665, .long([0])), (50706, .byte([1, 4, 0, 0])), (50707, .byte([1, 1, 0, 0])),
