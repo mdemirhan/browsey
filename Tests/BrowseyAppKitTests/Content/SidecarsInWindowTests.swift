@@ -245,7 +245,8 @@ extension ExplorerWindowlessTests {
         }
 
         // Space on a sidecar selected alone opens it in the Viewer, which folds the others: the sidecar a RAW and its
-        // JPEG share, neither of them selected. Another sidecar choice folds it as the others.
+        // JPEG share, neither of them selected. Shown as files and folded again by View ▸ Sidecar Files, it stays shown
+        // and selected while the others fold; leaving the view folds it.
         @Test func theViewerShowsASidecarSelectedAlone() async throws {
             let window = try await open()
             let tab = window.tab
@@ -264,7 +265,39 @@ extension ExplorerWindowlessTests {
             tab.perform(.sidecarsAsFiles)
             #expect(await waitUntil { tab.content.entries.contains { $0.name == "IMG_0001.xmp" } })
             tab.perform(.sidecarsFolded)
-            #expect(await waitUntil { !tab.content.entries.contains { Self.sidecars.contains($0.name) } })
+            #expect(await waitUntil { !tab.content.entries.contains { $0.name == "IMG_0001.xmp" } })
+            #expect(tab.content.entries.contains { $0.name == "IMG_0003.xmp" })
+            #expect(tab.content.selection.paths.map(DiskPath.init) == [DiskPath(shared)])
+            // Another option changed with the selection moved off it (the background): it stays; leaving the view folds it.
+            window.select(["IMG_0004.JPG"])
+            tab.perform(.pictureBackgroundBlack)
+            #expect(await waitUntil { tab.content.pictureBackground == .black })
+            #expect(tab.content.entries.contains { $0.name == "IMG_0003.xmp" })
+            await show(tab, .viewAsDetails, .details)
+            await show(tab, .viewAsViewer, .viewer)
+            #expect(!tab.content.entries.contains { Self.sidecars.contains($0.name) }, "\(names(tab))")
+            await window.close()
+        }
+
+        // In Preview Grid, Fold into Pictures chosen in the status bar or View ▸ Sidecar Files and in Folder View
+        // Options (the options the window gives) keep a sidecar selected alone alike.
+        @Test func everyWayToFoldKeepsASidecarSelectedAlone() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
+            #expect(await waitUntil { names(tab).contains("IMG_0001.xmp") })
+            window.select(["IMG_0001.xmp"])
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { !names(tab).contains("IMG_0002.JPG.xmp") }, "\(names(tab))")
+            #expect(names(tab).contains("IMG_0001.xmp"))
+            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0001.xmp"])
+            tab.perform(.sidecarsAsFiles)
+            #expect(await waitUntil { names(tab).contains("IMG_0002.JPG.xmp") })
+            var columns = tab.content.columnState
+            columns.previewSidecars.grid = .fold
+            tab.content.setColumns(columns)
+            #expect(names(tab).contains("IMG_0001.xmp") && !names(tab).contains("IMG_0002.JPG.xmp"), "\(names(tab))")
+            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0001.xmp"])
             await window.close()
         }
 
@@ -303,22 +336,6 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { tab.content.searchDisplay == nil && tab.content.mode == .previewGrid })
             #expect(tab.content.sidecarsKeptShown.isEmpty)
             #expect(!names(tab).contains("IMG_0002.JPG.xmp") && tab.content.selection.isEmpty, "\(names(tab))")
-            await window.close()
-        }
-
-        // A fold that comes with the options applied after the view (a tab view over search results, a folder's view)
-        // keeps a sidecar selected alone, as the view coming would.
-        @Test func aFoldFromTheOptionsKeepsASidecarSelectedAlone() async throws {
-            let window = try await open()
-            let tab = window.tab
-            await show(tab, .viewAsPreviewGrid, .previewGrid)
-            #expect(await waitUntil { names(tab).contains("IMG_0001.xmp") })
-            window.select(["IMG_0001.xmp"])
-            var columns = tab.content.columnState
-            columns.previewSidecars.grid = .fold
-            tab.content.setColumns(columns)
-            #expect(names(tab).contains("IMG_0001.xmp") && !names(tab).contains("IMG_0002.JPG.xmp"), "\(names(tab))")
-            #expect(tab.content.selection.paths.map { NodePath.basename($0) } == ["IMG_0001.xmp"])
             await window.close()
         }
 

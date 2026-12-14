@@ -716,12 +716,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let placeLeft = mode == .viewer ? placeBeforeViewer : nil
         if mode == .viewer { placeBeforeViewer = nil }
         mode = newMode
-        // A sidecar selected alone stays shown in a view that folds, and stays selected; one no longer selected folds.
-        let keptBefore = sidecarsKeptShown
-        sidecarsKeptShown = foldsSidecars ? loneSidecarsSelected : []
-        // Only the Previews view folds sidecars: the folder's items are taken again from the listing as it was read,
-        // with or without them, before the new view draws them.
-        let refolds = (foldsSidecars != foldedBefore || sidecarsKeptShown != keptBefore) && canRefold
+        // Only the preview views and the Viewer view fold sidecars: the folder's items are taken again from the listing
+        // as it was read, with or without them, before the new view draws them.
+        let refolds = keepSidecarsShown(foldedBefore: foldedBefore, viewChanged: true)
         let previousPaths = entryPaths
         if refolds {
             invalidateListedIndex()
@@ -3864,12 +3861,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         lookMayHaveChanged(viewerCaptions: captionsBefore, filmstrip: filmstripBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
-        // The fold that comes with a folder's or a tab view's options, after the view they show (a tab view applied over
-        // search results): a sidecar selected alone stays shown, as the view coming would keep it.
-        if foldsSidecars != foldedBefore {
-            sidecarsKeptShown = foldsSidecars ? loneSidecarsSelected : []
-            refold()
-        }
+        if keepSidecarsShown(foldedBefore: foldedBefore, viewChanged: false) { refold() }
     }
 
     // MARK: Details of the rows on screen
@@ -4637,6 +4629,20 @@ extension ContentPaneController {
         return sidecars.foldsAway(key) && !sidecarsKeptShown.contains(key)
     }
 
+    /// The sidecars kept shown, decided again where folding may have come or gone: one rule for every way it does, the
+    /// view switched (`setMode`, `viewChanged`), View ▸ Sidecar Files and the status bar (`sidecarModeChanged`), and the
+    /// options the window gives, a folder's view, a tab view, Folder View Options (`setColumns`). Where the view folds,
+    /// the sidecars selected alone are kept, so folding never makes the selection give way to the item beside it;
+    /// where it shows them as files, none is. A view switched also lets go of those no longer selected; other options
+    /// changed keep them as they are. Returns whether the items shown are to be taken again.
+    private func keepSidecarsShown(foldedBefore: Bool, viewChanged: Bool) -> Bool {
+        let keptBefore = sidecarsKeptShown
+        if viewChanged || foldsSidecars != foldedBefore {
+            sidecarsKeptShown = foldsSidecars ? loneSidecarsSelected : []
+        }
+        return (foldsSidecars != foldedBefore || sidecarsKeptShown != keptBefore) && canRefold
+    }
+
     /// The sidecars selected without any of their pictures: kept shown as the pane comes into a view that folds them,
     /// so what is selected stays selected rather than giving way to the item beside it.
     fileprivate var loneSidecarsSelected: Set<DiskPath> {
@@ -4708,10 +4714,7 @@ extension ContentPaneController {
             guard mode != columnState.viewerSidecars else { return }
             let foldedBefore = foldsSidecars
             columnState.viewerSidecars = mode
-            if foldsSidecars != foldedBefore {
-                sidecarsKeptShown = []
-                refold()
-            }
+            if keepSidecarsShown(foldedBefore: foldedBefore, viewChanged: false) { refold() }
             if foldsSidecars { narrowSharedSidecars() }
             syncSizeSlider()
             onViewerSidecarsChanged?(mode)
@@ -4721,10 +4724,7 @@ extension ContentPaneController {
         guard mode != columnState.previewSidecars[layout] else { return }
         let foldedBefore = foldsSidecars
         columnState.previewSidecars[layout] = mode
-        if foldsSidecars != foldedBefore {
-            sidecarsKeptShown = []
-            refold()
-        }
+        if keepSidecarsShown(foldedBefore: foldedBefore, viewChanged: false) { refold() }
         syncSizeSlider()
         onSidecarModeChanged?(layout, mode)
     }
