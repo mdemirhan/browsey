@@ -60,7 +60,9 @@ extension ExplorerWindows {
             StoredWindowState(width: Double($0.width), height: Double($0.height), maximized: false)
         }
         let tabKeeps = view.resolvedTabs(in: preferences.tabViews)
-        var opened: ExplorerTabGroup?
+        // Weak: the window keeps the closure below until it closes, so the closure mustn't keep the window. The window
+        // controller holds it while it is open.
+        weak var opened: ExplorerTabGroup?
         let fullScreen = view.sizing == .fullScreen
         // `opened` is set before the window can be shown: `readyToShow` waits for the first folder's read.
         let shownAndSized: () -> Void = {
