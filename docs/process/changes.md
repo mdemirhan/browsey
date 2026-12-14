@@ -100,6 +100,8 @@ What each reads best, for choosing one: Astra a design or an algorithm (a layout
 - A large change is built in parts;
   each part builds, passes its tests and is committed.
 - A test is never loosened, and no wait is added, to make it pass.
+- A change to when a piece of state is set or cleared first lists everything that reads it (`rg`), and the brief names them (the owner, 2026-12-14).
+- A test of what is saved reads the store, not the object in memory (the owner, 2026-12-14).
 - The cases to try are those that apply, with one line in the report on any left out and why:
   a folder of thousands of items;
   a folder changed by another app while it is shown;
