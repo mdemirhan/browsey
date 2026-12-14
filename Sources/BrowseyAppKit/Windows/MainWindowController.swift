@@ -857,15 +857,31 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// What the tab bar calls the tab; with two panes, its label names both (`twoPaneLabel`).
     var tabDescription: TabDescription {
-        guard let session = searchStore?.session else {
+        guard let session = searchStore?.session, keepsWaiting == nil else {
             return ExplorerTabs.describe(
-                currentPath: shownFolderPath, searchVisible: false, searchQuery: "", searchRootPath: "",
+                currentPath: titleFolderPath, searchVisible: false, searchQuery: "", searchRootPath: "",
                 searchRunning: false, homePath: trashHomePath, startupDiskName: services.startupDisk.name)
         }
         return ExplorerTabs.describe(
             currentPath: shownFolderPath, searchVisible: session.resultsVisible, searchQuery: session.committedQuery,
             searchRootPath: session.rootPath, searchRunning: session.isRunning, homePath: trashHomePath,
             startupDiskName: services.startupDisk.name)
+    }
+
+    /// The folder the tab's title names: the one it shows, or for a window view's tab not shown yet, the one its active
+    /// pane will show (`titleFolders`).
+    var titleFolderPath: String {
+        guard let waiting = titleFolders else { return shownFolderPath }
+        return waiting.panes[waiting.active]
+    }
+
+    /// A window view's tab not shown yet, as it will be once shown: its panes' folders, and which is active. Its title
+    /// names those, not the folder it starts on. Nil for any other tab.
+    var titleFolders: (panes: [String], active: Int)? {
+        guard keepsWaiting != nil else { return nil }
+        let state = tabViewStateAsItWillBe
+        let folders = state.panes.map { $0.folder ?? "" }
+        return (folders, min(max(0, state.active), folders.count - 1))
     }
 
     /// A folder has been on screen in this tab.

@@ -501,8 +501,15 @@ extension MainWindowController {
 
     /// The tab bar's label while the tab shows two panes: both folders, left first. Nil with one pane.
     var twoPaneLabel: String? {
-        guard showsTwoPanes else { return nil }
         let disk = services.startupDisk.name
+        // A window view's tab not shown yet names the folders it opens.
+        if let waiting = titleFolders {
+            guard waiting.panes.count == 2 else { return nil }
+            return waiting.panes.map {
+                ExplorerTabs.folderDisplayName($0, homePath: trashHomePath, startupDiskName: disk)
+            }.joined(separator: " | ")
+        }
+        guard showsTwoPanes else { return nil }
         let names = panes.map { pane -> String in
             if let session = pane.searchStore?.session, session.resultsVisible {
                 return ExplorerTabs.describe(

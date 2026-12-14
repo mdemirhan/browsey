@@ -82,6 +82,8 @@ extension ExplorerWindows {
                 guard let keeps else { continue }
                 tab.applyWhenReady(keeps, ownTab: saved.ownKeeps != nil)
             }
+            // Each tab is titled with the folders it opens.
+            opened.refreshTitles()
             opened.saveSession()
         }
         if view.sizing == .maximized { opened?.maximizeBeforeShowing() }

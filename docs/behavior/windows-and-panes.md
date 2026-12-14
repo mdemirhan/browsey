@@ -168,6 +168,7 @@ Two panes, tabs, saved views, the toolbar, the menus and their keys, Back and Fo
     Each tab starts as a new tab from the pane you are in, then takes its tab view or its own settings as it is first shown, a folder that is gone opening the nearest folder above it, with the notice a tab view gives.
     A tab not shown yet is saved and edited as it will be (Save Window View…, Edit…), and what it waits to take is kept with it at quit (`keepsWaiting` in the tab's saved state), however many times the app quits before it is clicked: brought back unread, it takes it as it is first shown.
     Merge All Windows and Move Tab to New Window hand it over waiting; a new window started from the tab doesn't take it.
+    Until it is shown, its title, its tooltip and its name in the Window menu are the folders it opens ("Beta | Alpha" for two panes), not the one it starts on.
     In `app-state.json` a tab's own settings are kept apart, under `windowViewTabs` by window view, the tab `null` in its window view's `tabs`: 3.1 and 3.2, which read a tab only as a tab view's id, open it as a plain new tab and write the apart ones back as they read them.
     Reading puts each back where its tab is `null` still; one for a tab or a window view an earlier release changed in between is dropped at the next write.
     It opens in a new window;
