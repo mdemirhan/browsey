@@ -27,8 +27,8 @@ struct ContentLoaders {
     var values: @MainActor (_ paths: [String], _ field: ItemValueField) async -> [ItemValue] = { paths, _ in
         paths.map { _ in .number(nil) }
     }
-    /// Forgets what the response cache keeps of `paths`' details in the folder `folder`, so a read of them reads the
-    /// disk: a read of the folder found they changed, though no change named them.
+    /// Forgets what the response cache keeps of `paths`' details, so a read of them reads the disk: a read of their
+    /// folder found they changed though no change named them, or the same search ran again.
     var forgetCachedDetails: @MainActor (_ paths: [String]) -> Void = { _ in }
     /// Reads the filter bar's dates the listing didn't give (Date Taken, Date Last Opened, a link's dates) off the
     /// main thread with cooperative cancel.
@@ -3915,6 +3915,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         for flight in flights {
             flight.task.cancel()
             details.cancel(flight.paths, from: flight.generation)
+            // A read asked for to stay (`durableMetadataPaths`) that waited on this one is asked for anew, not kept.
+            durableMetadataPaths.subtract(flight.pathSet)
         }
     }
 

@@ -13,10 +13,11 @@ public struct DetailsNow: Sendable {
         self.changed = changed
     }
 
-    /// One detail as it is now: what was read since the item last changed, else the listing's (`listed`, read with any
-    /// change), else what was read before the change, where the listing says nothing.
+    /// One detail as it is now: what was read since the item last changed, even where it is nothing (a file read as
+    /// gone has no size, whatever the listing had); else, read before a change, the listing's (`listed`, read with
+    /// the change), or what was read where the listing says nothing; never read, the listing's.
     public func value<Value>(_ field: (EntryMetadata) -> Value?, listed: Value?) -> Value? {
         guard let read else { return listed }
-        return (changed ? nil : field(read)) ?? listed ?? field(read)
+        return changed ? listed ?? field(read) : field(read)
     }
 }

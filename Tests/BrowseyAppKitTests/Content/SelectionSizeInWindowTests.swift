@@ -107,6 +107,31 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A file gone since the folder was read, read again and found gone: the Info panel's total of several items
+        // doesn't count the size the listing had for it, as the List's Size column shows none.
+        @Test func theInfoPanelCountsNoSizeForAFileReadAsGone() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = harness.folder.appending("Gone")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let a = folder.appendingPathComponent("a.txt")
+            let b = folder.appendingPathComponent("b.txt")
+            try String(repeating: "a", count: 100).write(to: a, atomically: true, encoding: .utf8)
+            try String(repeating: "b", count: 50).write(to: b, atomically: true, encoding: .utf8)
+            let window = try await WritingWindow.open(folder.path, in: harness)
+            let tab = window.tab
+            let info = try #require(tab.infoController)
+            tab.perform(.viewAsIcons)
+            #expect(await waitUntil { tab.content.mode == .icons })
+            // Gone with no word of it to the pane, as before its folder is read again.
+            try FileManager.default.removeItem(at: a)
+            tab.services.directoryService.cache.clear()
+            tab.content.requestMetadata(for: [a.path, b.path])
+            #expect(await waitUntil { !tab.content.isReadingDetails })
+            window.select(["a.txt", "b.txt"])
+            #expect(info.selectionSizeShown?.totalBytes != 150, "\(String(describing: info.selectionSizeShown))")
+            await window.close()
+        }
+
         // The same search run again (Search Again) after another app rewrote a result: the status bar says its size as
         // it is now, and its details, read before, are read again as it is now.
         @Test func searchAgainSaysTheSizeOfAResultRewrittenElsewhere() async throws {
