@@ -19,6 +19,15 @@ private func node(_ name: String, conflict: Bool, blocked: String? = nil) -> Cop
         keepBothDestinationPath: conflict ? "/dest/\(name) copy" : nil, replaceBlockedReason: blocked)
 }
 
+private func folder(_ name: String, _ children: [CopyPasteAnalysisNode]) -> CopyPasteAnalysisNode {
+    let directory = NodeFingerprint(exists: true, kind: .directory)
+    return CopyPasteAnalysisNode(
+        id: name, sourcePath: "/src/\(name)", destinationPath: "/dest/\(name)", sourceKind: .directory,
+        destinationKind: .directory, conflictClass: .directoryConflict, sourceFingerprint: directory,
+        destinationFingerprint: directory, children: children, totalNodeCount: 1 + children.count,
+        conflictNodeCount: 1 + children.count, keepBothDestinationPath: "/dest/\(name) copy", replaceBlockedReason: nil)
+}
+
 private func report(_ nodes: [CopyPasteAnalysisNode]) -> CopyPasteAnalysisReport {
     CopyPasteAnalysisReport(
         analysisId: "analysis-1", mode: .copy, sourcePaths: nodes.map(\.sourcePath),
@@ -161,6 +170,105 @@ extension ExplorerWindowlessTests {
             sheet.cycleFocus(backward: true)
             let back = try #require(window.tab.window?.firstResponder as? NSView)
             #expect(sheet.rowViewsShown.first { back.isDescendant(of: $0) }?.row?.name == "f79.txt")
+            sheet.onClose()
+            await window.close()
+        }
+
+        /// The row whose view holds the keyboard, and whether that view is on screen.
+        private func focusedRow(_ sheet: CopyPasteReviewSheet) -> (name: String?, shown: Bool)? {
+            guard let focused = sheet.window?.firstResponder as? NSView else { return nil }
+            let row = sheet.rowViewsShown.first { focused.isDescendant(of: $0) }
+            return (row?.row?.name, !focused.isHiddenOrHasHiddenAncestor)
+        }
+
+        // A list that gets shorter under the keyboard (a merged folder set back to Skip) doesn't keep a row that is
+        // no longer there: the keyboard goes back to the start button.
+        @Test func aListThatShrinksUnderTheKeyboardGivesItBack() async throws {
+            let window = try await WritingWindow.open()
+            try open(
+                [folder("Shared", [node("Shared/a.txt", conflict: true), node("Shared/b.txt", conflict: true)])],
+                on: window)
+            let sheet = try #require(reviews.sheet)
+            let shared = try #require(sheet.model.review.nodes.first)
+            sheet.model.choose(.merge, for: shared)
+            window.tab.window?.contentView?.layoutSubtreeIfNeeded()
+            #expect(sheet.rowViewsShown.map { $0.row?.name } == ["Shared", "a.txt", "b.txt"])
+            window.tab.window?.makeFirstResponder(sheet.rowViewsShown[2].popUp)
+            sheet.model.choose(.skip, for: shared)
+            window.tab.window?.contentView?.layoutSubtreeIfNeeded()
+            #expect(sheet.rowViewsShown.map { $0.row?.name } == ["Shared"])
+            #expect(
+                sheet.window?.firstResponder === sheet.primaryButton,
+                "\(String(describing: sheet.window?.firstResponder)) primary enabled \(sheet.primaryButton.isEnabled)")
+            sheet.onClose()
+            await window.close()
+        }
+
+        // Rows coming in above the one with the keyboard (new items shown) leave the keyboard with that row.
+        @Test func theKeyboardStaysWithItsRowAsRowsComeInAbove() async throws {
+            let window = try await WritingWindow.open()
+            try open(
+                [node("new.txt", conflict: false), node("a.txt", conflict: true), node("b.txt", conflict: true)],
+                on: window)
+            let sheet = try #require(reviews.sheet)
+            let a = try #require(sheet.rowViewsShown.first { $0.row?.name == "a.txt" })
+            window.tab.window?.makeFirstResponder(a.popUp)
+            sheet.model.showNewItems = true
+            window.tab.window?.contentView?.layoutSubtreeIfNeeded()
+            #expect(sheet.rowViewsShown.map { $0.row?.name } == ["new.txt", "a.txt", "b.txt"])
+            let focused = try #require(focusedRow(sheet))
+            #expect(focused.name == "a.txt" && focused.shown)
+            sheet.onClose()
+            await window.close()
+        }
+
+        // Tab into the list from the bar lands on the first row's choice, Shift-Tab from the buttons on the last's,
+        // wherever the list is scrolled.
+        @Test func tabEntersTheListAtItsEnds() async throws {
+            let window = try await WritingWindow.open()
+            try open((0..<100).map { node("f\($0).txt", conflict: true) }, on: window)
+            let sheet = try #require(reviews.sheet)
+            window.tab.window?.makeFirstResponder(sheet.cancelButton)
+            sheet.cycleFocus(backward: true)
+            #expect(focusedRow(sheet)?.name == "f99.txt")
+            #expect(focusedRow(sheet)?.shown == true)
+            sheet.cycleFocus(backward: false)
+            #expect(sheet.window?.firstResponder === sheet.cancelButton)
+            sheet.list.scroll(NSPoint(x: 0, y: sheet.list.bounds.height))
+            window.tab.window?.makeFirstResponder(sheet.bar?.control)
+            sheet.cycleFocus(backward: false)
+            #expect(focusedRow(sheet)?.name == "f0.txt")
+            sheet.cycleFocus(backward: true)
+            #expect(sheet.window?.firstResponder === sheet.bar?.control)
+            sheet.onClose()
+            await window.close()
+        }
+
+        // A window made taller shows the rows the list now has room for, without a scroll.
+        @Test func aTallerWindowShowsTheRowsItHasRoomFor() async throws {
+            let window = try await WritingWindow.open()
+            try open((0..<60).map { node("f\($0).txt", conflict: true) }, on: window)
+            let sheet = try #require(reviews.sheet)
+            let tabWindow = try #require(window.tab.window)
+            tabWindow.setContentSize(NSSize(width: 1100, height: 2400))
+            tabWindow.contentView?.layoutSubtreeIfNeeded()
+            let bottom = sheet.scroll.contentView.bounds.maxY
+            #expect(bottom > 1000)
+            #expect((sheet.rowViewsShown.last?.frame.maxY ?? 0) >= bottom)
+            sheet.onClose()
+            await window.close()
+        }
+
+        // Return on "Show all" lists the rest, and the keyboard goes back to the start button: the link is gone.
+        @Test func returnOnShowAllGivesTheKeyboardBack() async throws {
+            let window = try await WritingWindow.open()
+            try open((0..<301).map { node("f\($0).txt", conflict: true) }, on: window)
+            let sheet = try #require(reviews.sheet)
+            let link = try #require(showAll(in: sheet))
+            window.tab.window?.makeFirstResponder(link)
+            DialogKeys.press(36, "\r", in: window.tab.window)
+            #expect(sheet.model.visibleRows.count == 301)
+            #expect(sheet.window?.firstResponder === sheet.primaryButton)
             sheet.onClose()
             await window.close()
         }

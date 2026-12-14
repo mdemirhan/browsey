@@ -85,10 +85,7 @@ class DialogPanelView: NSView, DialogPanel, ThemeApplying {
     /// Tab and ⇧Tab go round `focusOrder()`, wrapping at either end. From the first Tab on, the panel's buttons show
     /// their focus ring.
     func cycleFocus(backward: Bool) {
-        if !keyboardMoved {
-            keyboardMoved = true
-            showFocusRings(in: self)
-        }
+        noteKeyboardMoved()
         let order = focusOrder()
         guard window != nil, !order.isEmpty else { return }
         let focused = focusedControl
@@ -100,6 +97,13 @@ class DialogPanelView: NSView, DialogPanel, ThemeApplying {
                 current.map { $0 == order.count - 1 ? 0 : $0 + 1 } ?? 0
             }
         moveKeyboard(to: order[next])
+    }
+
+    /// The keyboard was moved, by Tab: the panel's buttons show their focus ring from now on.
+    func noteKeyboardMoved() {
+        guard !keyboardMoved else { return }
+        keyboardMoved = true
+        showFocusRings(in: self)
     }
 
     private func showFocusRings(in view: NSView) {

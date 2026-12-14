@@ -140,6 +140,11 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         NotificationCenter.default.addObserver(
             self, selector: #selector(listScrolled(_:)), name: NSView.boundsDidChangeNotification,
             object: scroll.contentView)
+        // The list's view grows with the window too, which moves no bounds: the rows it now has room for are made.
+        scroll.contentView.postsFrameChangedNotifications = true
+        NotificationCenter.default.addObserver(
+            self, selector: #selector(listScrolled(_:)), name: NSView.frameDidChangeNotification,
+            object: scroll.contentView)
         model.onChange = { [weak self] in self?.update() }
         update()
     }
@@ -163,6 +168,8 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         primaryButton.isDestructive = text.replacing
         note.set(text.note, warning: text.noteIsWarning)
         bar?.update()
+        let focusedRow = focusedRowId
+        let hadKeyboard = (window?.firstResponder as? NSView)?.isDescendant(of: self) ?? false
         listedRows = Array(model.visibleRows)
         addsLabel = text.addsLabel
         version += 1
@@ -175,6 +182,7 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
             measureRows(width: list.bounds.width)
             placeVisibleRows(width: list.bounds.width)
         }
+        restoreKeyboard(to: focusedRow, hadKeyboard: hadKeyboard)
         contentChanged()
         applyTheme(theme, throughSubviews: true)
     }
@@ -263,7 +271,7 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         }
         let focused = window?.firstResponder as? NSView
         for (index, view) in liveViews where !wanted.contains(index) {
-            if let focused, focused.isDescendant(of: view) {
+            if let focused, focused.isDescendant(of: view), listedRows.indices.contains(index) {
                 wanted.insert(index)
                 continue
             }
@@ -296,6 +304,31 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         return view
     }
 
+    /// The row whose choice has the keyboard.
+    private var focusedRowId: String? {
+        guard let focused = window?.firstResponder as? NSView else { return nil }
+        return liveViews.values.first { focused.isDescendant(of: $0) }?.row?.id
+    }
+
+    /// After the rows changed: the keyboard stays with its row, wherever the row now is; where the row is gone or
+    /// has no choice now, or the keyboard was on a view now hidden ("Show all"), which AppKit hands it to the window
+    /// for, it goes back to the start button.
+    private func restoreKeyboard(to id: String?, hadKeyboard: Bool) {
+        guard let window, hadKeyboard else { return }
+        if let id, let index = listedRows.firstIndex(where: { $0.id == id && $0.choice != nil }) {
+            reveal(index)
+            if let popUp = liveViews[index]?.popUp {
+                if window.firstResponder !== popUp { moveKeyboard(to: popUp) }
+                return
+            }
+        }
+        let focused = window.firstResponder as? NSView
+        let kept = focused.map { $0.isDescendant(of: self) && !$0.isHiddenOrHasHiddenAncestor } ?? false
+        if id != nil || !kept, let start = initialResponder {
+            window.makeFirstResponder(start)
+        }
+    }
+
     /// Scrolls row `index` into view and makes its view.
     private func reveal(_ index: Int) {
         guard rowTops.indices.contains(index), let width = measuredWidth else { return }
@@ -313,23 +346,51 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         return order + buttons.filter(\.isEnabled)
     }
 
-    /// Tab from one row's choice goes to the next row that has one, made and scrolled to where it is off screen, as
-    /// the rows on screen are all that have views; from the first and the last it leaves the list as the order says.
+    /// Tab goes round the bar, the rows' choices, "Show all" and the buttons. The rows' choices go by the list, not by
+    /// the views on screen: Tab into the list lands on the first row's, Shift-Tab into it on the last's, and from one
+    /// row's to the next's, each made and scrolled to where it is off screen.
     override func cycleFocus(backward: Bool) {
+        noteKeyboardMoved()
+        let before = bar?.focusOrder() ?? []
+        let after: [NSView] = (moreLink.isHidden ? [] : [moreLink]) + buttons.filter(\.isEnabled)
+        let choices = listedRows.indices.filter { listedRows[$0].choice != nil }
         let focused = focusedControl
-        if let current = liveViews.first(where: { $0.value.popUp === focused })?.key {
-            let step = backward ? -1 : 1
-            var next = current + step
-            while listedRows.indices.contains(next), listedRows[next].choice == nil { next += step }
-            if listedRows.indices.contains(next) {
-                reveal(next)
-                if let popUp = liveViews[next]?.popUp {
-                    moveKeyboard(to: popUp)
-                    return
-                }
-            }
+        enum Stop {
+            case view(NSView)
+            case row(Int)
         }
-        super.cycleFocus(backward: backward)
+        func first() -> Stop? {
+            before.first.map(Stop.view) ?? choices.first.map(Stop.row) ?? after.first.map(Stop.view)
+        }
+        func last() -> Stop? { after.last.map(Stop.view) ?? choices.last.map(Stop.row) ?? before.last.map(Stop.view) }
+        let next: Stop?
+        if let row = liveViews.first(where: { $0.value.popUp === focused })?.key {
+            next =
+                backward
+                ? (choices.last { $0 < row }.map(Stop.row) ?? before.last.map(Stop.view) ?? last())
+                : (choices.first { $0 > row }.map(Stop.row) ?? after.first.map(Stop.view) ?? first())
+        } else if let index = before.firstIndex(where: { $0 === focused }) {
+            next =
+                backward
+                ? (index > 0 ? .view(before[index - 1]) : last())
+                : (index < before.count - 1
+                    ? .view(before[index + 1]) : choices.first.map(Stop.row) ?? after.first.map(Stop.view))
+        } else if let index = after.firstIndex(where: { $0 === focused }) {
+            next =
+                backward
+                ? (index > 0
+                    ? .view(after[index - 1]) : choices.last.map(Stop.row) ?? before.last.map(Stop.view) ?? last())
+                : (index < after.count - 1 ? .view(after[index + 1]) : first())
+        } else {
+            next = backward ? last() : first()
+        }
+        switch next {
+        case .view(let view): moveKeyboard(to: view)
+        case .row(let index):
+            reveal(index)
+            if let popUp = liveViews[index]?.popUp { moveKeyboard(to: popUp) }
+        case nil: break
+        }
     }
 
     override var initialResponder: NSView? { primaryButton.isEnabled ? primaryButton : cancelButton }
@@ -365,7 +426,10 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
 
     @objc private func cancelPressed(_ sender: Any?) { onClose() }
     @objc private func primaryPressed(_ sender: Any?) { onStart() }
-    @objc private func showAllPressed(_ sender: Any?) { model.showAllRows = true }
+    @objc private func showAllPressed(_ sender: Any?) {
+        guard !model.showAllRows else { return }
+        model.showAllRows = true
+    }
 }
 
 /// "For all conflicts:", its buttons, the new items' link and the hint.

@@ -220,12 +220,16 @@ final class SheetListContent: NSView, ThemeApplying {
     override func draw(_ dirtyRect: NSRect) {
         let height = CGFloat(CopyPasteSheetLayout.border)
         let border = theme.palette.borderLight
+        // Only the lines in the part drawn: a review lists thousands.
+        let drawn = (dirtyRect.minY - height)...(dirtyRect.maxY + height)
         NSColor(theme.palette.danger.withAlpha(CopyPasteSheetLayout.replacingAlpha)).setFill()
-        for y in tintedSeparators {
+        for y in tintedSeparators where drawn.contains(y) {
             NSRect(x: 0, y: y, width: bounds.width, height: height).fill(using: .sourceOver)
         }
         NSColor(border.withAlpha(border.alpha * CopyPasteSheetLayout.rowSeparatorAlpha)).setFill()
-        for y in separators { NSRect(x: 0, y: y, width: bounds.width, height: height).fill(using: .sourceOver) }
+        for y in separators where drawn.contains(y) {
+            NSRect(x: 0, y: y, width: bounds.width, height: height).fill(using: .sourceOver)
+        }
         NSColor(border).setFill()
         for y in sectionLines { NSRect(x: 0, y: y, width: bounds.width, height: height).fill(using: .sourceOver) }
     }
