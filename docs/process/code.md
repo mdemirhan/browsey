@@ -25,6 +25,20 @@ They are about the work, not the app: what the app does is decided only in [deci
   Rewording of comments or docs goes in one commit for a module or an area, and bookkeeping (an item of a plan ticked off) goes into the commit that did the work.
   A plan once landed in 401 commits, some 115 of them comments alone: too many to read.
 
+## Writing code
+
+- **Each thing is decided and done in one place** (the owner, 2026-12-14).
+  A change that adds to or alters logic decided in several places (two methods deciding the same thing, paths that must agree), or that would write work already done elsewhere (a helper, a check, a format), looks for the other copies first: those of what it changes, not a survey of the code.
+  A helper about to be written is looked for before it is written, and used where it exists.
+  Copies that agree are brought into one in the same change when that is small (the deciding code or the shared work, not the callers around it, with tests on each path), and the report says so.
+  Work done twice moves into one function at its second copy, never ahead of a second user, in the lowest module both callers can reach: `BrowseyFoundation` for plain logic, `BrowseyFileSystem` for reading the disk, `BrowseyOperations` for writes, `BrowseyAppKit` for windows and views.
+  The owner is asked first where the copies disagree and making them one picks a behavior, and the change takes a critical change's checks where the code is critical ([changes.md](changes.md)).
+  Where bringing them together would be larger than the change, reach into another area or need a plan, the change keeps the copies agreeing as they are, and the report proposes the refactor with its size and risk;
+  one the owner leaves goes into [tech-debt.md](../state/tech-debt.md).
+  Copies that differ on purpose stay apart, with a comment saying why.
+  Duplication seen outside what the change touches goes into the report, not the change.
+  Why: a sidecar change once added its rule to three copies of the code that decides whether a view folds sidecars, and within the same change they came to disagree (View ▸ Sidecar Files folded a selected sidecar where Folder View Options kept it); a fix that reaches one copy of a helper and not the other drifts the same way.
+
 ## Testing
 
 - **Hand checks are made by whoever does the work**, as principles.md says, in the built app driven by a scratch scenario ([tools/capture/README.md](../../tools/capture/README.md)).

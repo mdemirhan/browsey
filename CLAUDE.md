@@ -48,6 +48,7 @@ A native macOS file browser and professional photo viewer in Swift and AppKit. I
 ## Working in this repository
 
 - Never commit to `main` until the owner says so; `/change` says so unless given `no-land` (`docs/process/changes.md`, "Landing"). Work in a worktree of its own (`.claude/worktrees/<name>`, branch `claude/<name>`), never in the main checkout, and commit there. When the owner says to land it, it goes onto local `main` by fast-forward or rebase, with no pull requests and no merge commits. Nothing is pushed unless the owner asks (`docs/process/code.md`).
+- Each thing is decided and done in one place: a change that touches logic decided in several places, or would write work already done elsewhere, looks for the other copies first and brings them into one when that is small, asking the owner where they disagree on a behavior (`docs/process/code.md`, "Writing code").
 - A commit message is a short subject (about 72 characters at most) saying what is now true, a blank line, then the detail in the body (`docs/process/code.md`).
 - A request to delete worktrees or branches covers the ones this session made, however it is worded: others that look idle or merged may be another session's work. List them and ask.
 
