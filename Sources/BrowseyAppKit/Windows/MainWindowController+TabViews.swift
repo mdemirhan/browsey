@@ -27,7 +27,8 @@ extension MainWindowController {
 
     /// Applies `keeps`, a tab view's or a window view's tab's own: its folders that are gone open the nearest folder
     /// above, with a notice once they are applied (after the question about a file's edits, nothing on Cancel).
-    /// `titlesArrival`: each pane it sends to a folder is titled with it while it goes there (`BrowserPane.arriving`).
+    /// `titlesArrival`: each pane it sends to a folder is titled with it while it goes there
+    /// (`BrowserPane.go(to:titlesArrival:)`, `arrivingFolder`).
     func applyNoticingGoneFolders(_ keeps: TabViewKeeps, ownTab: Bool = false, titlesArrival: Bool = false) {
         let replaced = withGoneFoldersReplaced(keeps)
         apply(replaced.keeps, titlesArrival: titlesArrival) { [weak self] in
@@ -91,7 +92,8 @@ extension MainWindowController {
     func presentTabViewOptions(editing: TabView? = nil) {
         guard let window = canPresentSavedViewSheet else { return }
         AppMenuPresenter.shared.close()
-        let label = tabDescription.label
+        // Named for what the tab shows, its search included: not what its title names while it waits or is on its way.
+        let label = description(of: shownFolderPath).label
         let tab = tabViewState
         let columnWidth = workspace.paneColumnWidth
         let draft = TabViewDraft(tab: tab, columnWidth: columnWidth, editing: editing, name: label)
@@ -402,8 +404,7 @@ extension MainWindowController {
                 // to show a file does: Close the Viewer when opening another folder is for folders gone to from it.
                 let opensViewer = applied.viewers[index] != nil
                 if opensViewer { pane.showingFileIn = DiskPath(folder) }
-                pane.go(to: folder, cause: .command)
-                if titlesArrival { pane.arriving(at: folder) }
+                pane.go(to: folder, titlesArrival: titlesArrival, cause: .command)
                 if opensViewer { pane.whenNavigationSettles { [weak pane] in pane?.showingFileIn = nil } }
             } else {
                 pane.showTabViewSettings(orderBefore: before)

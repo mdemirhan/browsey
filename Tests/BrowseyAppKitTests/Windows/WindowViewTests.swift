@@ -9,6 +9,42 @@ import Testing
 
 @testable import BrowseyAppKit
 
+/// Holds the listing of one folder, once read, until the test lets it go, as a slow disk would: a pane sent there is
+/// on its way for as long as the test needs.
+private final class HeldListing: ExplorerFileSystem, @unchecked Sendable {
+    private let held: String
+    private let real = NativeFileSystem()
+    private let condition = NSCondition()
+    private var isHeld = true
+    private var reads = 0
+
+    init(_ held: String) { self.held = held }
+
+    /// How many reads of the folder held have begun.
+    var readsOfHeld: Int { condition.withLock { reads } }
+
+    func letGo() {
+        condition.withLock {
+            isHeld = false
+            condition.broadcast()
+        }
+    }
+
+    func readDirectory(_ path: String) throws -> [DirectoryRecord] {
+        let records = try real.readDirectory(path)
+        guard (try? real.realpath(path)) == held else { return records }
+        condition.withLock {
+            reads += 1
+            while isHeld { condition.wait() }
+        }
+        return records
+    }
+
+    func stat(_ path: String) throws -> FileStats { try real.stat(path) }
+    func lstat(_ path: String) throws -> FileStats { try real.lstat(path) }
+    func realpath(_ path: String) throws -> String { try real.realpath(path) }
+}
+
 extension ExplorerWindowlessTests {
     @MainActor
     @Suite struct WindowViewTests {
@@ -415,10 +451,126 @@ extension ExplorerWindowlessTests {
             return (group, group.tabs[1])
         }
 
-        /// `restored`'s title as the tab bar shows it now.
+        /// `restored`'s title as the tab bar shows it now, as the app left it.
         private func title(of restored: MainWindowController, in group: ExplorerTabGroup) -> String {
-            group.refreshTitles()
-            return restored.window?.tab.title ?? ""
+            restored.window?.tab.title ?? ""
+        }
+
+        /// `tab` reads its folders through `files`.
+        private func reading(_ files: HeldListing, _ tab: MainWindowController, _ harness: ExplorerHarness) {
+            tab.servicesOverride = ExplorerServices(
+                directoryService: DirectoryService(fileSystem: files), iconStore: TestServices.icons,
+                clipboard: harness.windows.clipboard, preferences: harness.channel)
+        }
+
+        // Clicked the first time, a tab of two panes is titled with both folders it opens while the second is still on
+        // its way, as the second pane its first read and the one it goes to begin together.
+        @Test func aTabOfTwoPanesIsTitledWithBothFoldersWhileTheSecondIsOnItsWay() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept = TabViewKeeps(
+                panes: 2, left: PaneKeeps(folder: real(harness, "Beta")),
+                right: PaneKeeps(folder: real(harness, "Alpha")))
+            let (group, restored) = try await restoredWaiting(harness, tab, kept)
+            let files = HeldListing(real(harness, "Alpha"))
+            defer { files.letGo() }
+            reading(files, restored, harness)
+            #expect(await waitUntil { self.title(of: restored, in: group) == "Beta | Alpha" })
+            group.select(restored)
+            #expect(
+                await waitUntil {
+                    restored.panes.count == 2 && restored.panes[0].folderPath == self.real(harness, "Beta")
+                        && !restored.panes[0].isNavigating && files.readsOfHeld > 0
+                })
+            await settle()
+            #expect(title(of: restored, in: group) == "Beta | Alpha")
+            #expect(restored.panes[1].arrivingFolder == real(harness, "Alpha"))
+            files.letGo()
+            #expect(await waitUntil { restored.panes[1].folderPath == self.real(harness, "Alpha") })
+            #expect(await waitUntil { self.title(of: restored, in: group) == "Beta | Alpha" })
+            #expect(restored.panes.allSatisfy { $0.arrivingFolder == nil })
+        }
+
+        // A tab whose Hidden Files the window view's tab sets otherwise is titled with the folder it opens while it is
+        // on its way, though setting Hidden Files reads the folder it started on again first.
+        @Test func aTabThatSetsHiddenFilesIsTitledWithItsFolderOnTheWay() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept = TabViewKeeps(
+                panes: 1, includeHidden: !tab.includeHidden, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let (group, restored) = try await restoredWaiting(harness, tab, kept)
+            let files = HeldListing(real(harness, "Beta"))
+            defer { files.letGo() }
+            reading(files, restored, harness)
+            group.select(restored)
+            #expect(await waitUntil { files.readsOfHeld > 0 && restored.includeHidden != tab.includeHidden })
+            await settle()
+            #expect(title(of: restored, in: group) == "Beta")
+            // What the title is made of, not only what it shows now: any refresh while it is on its way reads it.
+            #expect(restored.panes[0].arrivingFolder == real(harness, "Beta"))
+            restored.group?.refreshTitles()
+            #expect(title(of: restored, in: group) == "Beta")
+            files.letGo()
+            #expect(await waitUntil { restored.panes[0].folderPath == self.real(harness, "Beta") })
+            #expect(await waitUntil { self.title(of: restored, in: group) == "Beta" })
+            #expect(restored.panes[0].arrivingFolder == nil)
+        }
+
+        // A click on a folder that can't be read, while the tab first shown is on its way to its own: the title leaves
+        // the folder it was going to at once, though that read is still held.
+        @Test func aClickOnAFolderThatCantBeReadOnTheWayLeavesTheTitleOfTheFolderLeft() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let locked = harness.folder.appending("Locked")
+            try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: false)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let (group, restored) = try await restoredWaiting(harness, tab, kept)
+            let files = HeldListing(real(harness, "Beta"))
+            defer { files.letGo() }
+            reading(files, restored, harness)
+            group.select(restored)
+            #expect(await waitUntil { files.readsOfHeld > 0 })
+            await settle()
+            #expect(title(of: restored, in: group) == "Beta")
+            let start = restored.panes[0].folderPath
+            restored.go(to: real(harness, "Locked"))
+            #expect(await waitUntil { restored.panes[0].arrivingFolder == nil })
+            #expect(await waitUntil { self.title(of: restored, in: group) != "Beta" })
+            #expect(restored.panes[0].folderPath == start || restored.panes[0].folderPath == real(harness, "Locked"))
+            // The read of Beta, let go now, comes back superseded: the pane and its title stay.
+            let shown = title(of: restored, in: group)
+            let folder = restored.panes[0].folderPath
+            files.letGo()
+            #expect(await waitUntil { restored.panes.allSatisfy { !$0.isNavigating } })
+            await settle()
+            #expect(restored.panes[0].folderPath == folder && title(of: restored, in: group) == shown)
+        }
+
+        // Save Tab View… opened while the tab first shown is on its way is named for the folder it shows, as the tab
+        // view it saves is of that folder: not for the one it is going to.
+        @Test func saveTabViewOnTheWayIsNamedForTheFolderShown() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let (group, restored) = try await restoredWaiting(harness, tab, kept)
+            let files = HeldListing(real(harness, "Beta"))
+            defer { files.letGo() }
+            reading(files, restored, harness)
+            group.select(restored)
+            #expect(await waitUntil { files.readsOfHeld > 0 })
+            await settle()
+            #expect(title(of: restored, in: group) == "Beta")
+            restored.perform(.saveTabView)
+            let sheet = try #require(restored.dialogs.lazy.compactMap { $0.panel as? TabViewOptionsSheet }.first)
+            let shown = NodePath.basename(restored.panes[0].folderPath)
+            #expect(sheet.draft.name == shown && shown != "Beta")
+            sheet.onCancel()
         }
 
         // A folder a tab not shown yet waits for, gone: on its way, the tab is titled with the folder above it, which it

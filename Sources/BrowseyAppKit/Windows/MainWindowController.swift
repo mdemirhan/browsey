@@ -857,19 +857,30 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
 
     /// What the tab bar calls the tab; with two panes, its label names both (`twoPaneLabel`).
     var tabDescription: TabDescription {
-        guard let session = searchStore?.session, keepsWaiting == nil else {
-            return ExplorerTabs.describe(
+        // A tab not shown yet shows no search.
+        keepsWaiting == nil
+            ? description(of: titleFolderPath)
+            : ExplorerTabs.describe(
                 currentPath: titleFolderPath, searchVisible: false, searchQuery: "", searchRootPath: "",
+                searchRunning: false, homePath: trashHomePath, startupDiskName: services.startupDisk.name)
+    }
+
+    /// The tab described as on `folder`, with its search where it has one.
+    func description(of folder: String) -> TabDescription {
+        guard let session = searchStore?.session else {
+            return ExplorerTabs.describe(
+                currentPath: folder, searchVisible: false, searchQuery: "", searchRootPath: "",
                 searchRunning: false, homePath: trashHomePath, startupDiskName: services.startupDisk.name)
         }
         return ExplorerTabs.describe(
-            currentPath: titleFolderPath, searchVisible: session.resultsVisible, searchQuery: session.committedQuery,
+            currentPath: folder, searchVisible: session.resultsVisible, searchQuery: session.committedQuery,
             searchRootPath: session.rootPath, searchRunning: session.isRunning, homePath: trashHomePath,
             startupDiskName: services.startupDisk.name)
     }
 
-    /// The folder the tab's title names: the one it shows, or for a window view's tab not shown yet, the one its active
-    /// pane will show (`titleFolders`).
+    /// The folder the tab's title names: the one it shows; for a window view's tab not shown yet, the one its active
+    /// pane will show (`titleFolders`); for one first shown, the one its active pane is on its way to
+    /// (`BrowserPane.arrivingFolder`).
     var titleFolderPath: String {
         guard let waiting = titleFolders else { return activePane.arrivingFolder ?? shownFolderPath }
         return waiting.panes[waiting.active]

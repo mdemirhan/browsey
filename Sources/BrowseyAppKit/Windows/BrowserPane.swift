@@ -991,14 +991,25 @@ final class BrowserPane {
 
     /// Opens the folder at `path` (`navigate`). The path may spell the folder any way that leads to it (through a link,
     /// with an accent encoded either way): the pane knows the folder by the path its listing gives.
+    /// `titlesArrival`: the tab's title names `path` for the pane until this navigation is over, or another of the
+    /// pane's has begun (`arrivingFolder`).
     func go(
         to path: String, history: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
-        cause: NavigationCause
+        titlesArrival: Bool = false, cause: NavigationCause
     ) {
         navigationsAsked += 1
+        var arrivalID: Int?
+        if titlesArrival {
+            arrivals += 1
+            arrivalID = arrivals
+            arrival = (id: arrivals, folder: path, started: false)
+        }
         holdingTab { pane in
-            await pane.navigate(to: path, history: history, open: open, keepingSearch: keepingSearch, cause: cause)
+            await pane.navigate(
+                to: path, history: history, open: open, keepingSearch: keepingSearch, arrivalID: arrivalID,
+                cause: cause)
             pane.navigationsAsked -= 1
+            if let arrivalID { pane.endArrival(arrivalID) }
             pane.navigationSettledIfSo()
         }
     }
@@ -1130,10 +1141,11 @@ final class BrowserPane {
     @discardableResult
     func navigate(
         to path: String, history move: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
-        goToFailure: ((String) -> Void)? = nil, cause: NavigationCause
+        goToFailure: ((String) -> Void)? = nil, arrivalID: Int? = nil, cause: NavigationCause
     ) async -> Bool {
         let outcome = await attemptNavigation(
-            to: path, history: move, open: open, keepingSearch: keepingSearch, goToFailure: goToFailure, cause: cause)
+            to: path, history: move, open: open, keepingSearch: keepingSearch, goToFailure: goToFailure,
+            arrivalID: arrivalID, cause: cause)
         if case .opened = outcome { return true }
         return false
     }
@@ -1195,7 +1207,7 @@ final class BrowserPane {
         to path: String, history move: HistoryMove = .push, open: SidebarOpen = .other, keepingSearch: Bool = false,
         goToFailure: ((String) -> Void)? = nil, readFailure: ReadFailure? = nil, quiet: Bool = false,
         keepingSelection: Bool = false, reordered: Bool = false, restoringView: Bool = false, arrives: Bool = false,
-        cause: NavigationCause
+        arrivalID: Int? = nil, cause: NavigationCause
     ) async -> NavigationOutcome {
         // A pane sent somewhere before it was first read takes this as its first read.
         if !loaded {
@@ -1204,7 +1216,7 @@ final class BrowserPane {
             let outcome = await attemptNavigation(
                 to: path, history: move, open: open, keepingSearch: keepingSearch, goToFailure: goToFailure,
                 readFailure: readFailure, quiet: quiet, keepingSelection: keepingSelection, reordered: reordered,
-                restoringView: restoringView, arrives: arrives, cause: cause)
+                restoringView: restoringView, arrives: arrives, arrivalID: arrivalID, cause: cause)
             finishFirstRead(outcome.didOpen)
             return outcome
         }
@@ -1220,6 +1232,14 @@ final class BrowserPane {
         }
         navigationToken += 1
         let token = navigationToken
+        // The navigation a window view's tab sent the pane on has begun; another one after it ends its title at once.
+        if let current = arrival {
+            if current.id == arrivalID {
+                arrival?.started = true
+            } else if current.started {
+                endArrival(current.id)
+            }
+        }
         isNavigating = true
         navigationTarget = path
         defer {
@@ -1526,28 +1546,22 @@ final class BrowserPane {
     /// A link to a folder was looked up: nothing has opened in the pane since `token` was taken.
     var navigationCount: Int { navigationToken }
 
-    /// Where a window view's tab sent the pane as the tab was first shown, and the navigation taking it there.
-    private var arrival: (folder: String, navigation: Int)?
+    /// Where a window view's tab, first shown, sent the pane, by the `go` that sends it (`id`), and whether that
+    /// navigation has begun. Navigations queued before it (a second pane's first read, Hidden Files reading the folder
+    /// again) don't end it; one begun after it does.
+    private var arrival: (id: Int, folder: String, started: Bool)?
+    private var arrivals = 0
 
     /// The folder the pane is on its way to for a window view's tab first shown: what the tab's title names for the pane
-    /// meanwhile, not the folder it started on. Nil once it is there, once another navigation has begun (a click
-    /// elsewhere, by any way), or once its own has ended without arriving. Only the title reads it.
-    var arrivingFolder: String? {
-        guard let arrival, navigationToken <= arrival.navigation, DiskPath(folderPath) != DiskPath(arrival.folder)
-        else { return nil }
-        return arrival.folder
-    }
+    /// meanwhile, not the folder it started on. Nil once that navigation is over, arrived or not, and once another of
+    /// the pane's has begun after it, by any way. Only the title reads it.
+    var arrivingFolder: String? { arrival?.folder }
 
-    /// Right after the pane was sent to `folder` (`go`), whose navigation is the next to begin: the title names it
-    /// until it settles.
-    func arriving(at folder: String) {
-        let navigation = navigationToken + 1
-        arrival = (folder, navigation)
-        whenNavigationSettles { [weak self] in
-            guard let self, arrival?.navigation == navigation else { return }
-            arrival = nil
-            tab.group?.refreshTitles()
-        }
+    /// The arrival `id` is over: the title names what the pane shows.
+    private func endArrival(_ id: Int) {
+        guard arrival?.id == id else { return }
+        arrival = nil
+        tab?.group?.refreshTitles()
     }
 
     // MARK: How the folder is shown
