@@ -42,5 +42,43 @@ extension ExplorerWindowlessTests {
                 "\(String(describing: bar.statusLine.size))")
             await window.close()
         }
+
+        // A folder changed by another app (a file written inside it) while several items are selected, the Info panel
+        // open: the panel's dates are the folder's as it is now, though what was read of it before the change is kept.
+        @Test func theInfoPanelSaysTheDatesOfAFolderChangedElsewhere() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = harness.folder.appending("Parent")
+            let changed = folder.appendingPathComponent("A")
+            for name in ["A", "B"] {
+                try FileManager.default.createDirectory(
+                    at: folder.appendingPathComponent(name), withIntermediateDirectories: true)
+            }
+            let before = Date(timeIntervalSince1970: 1_600_000_000)
+            try FileManager.default.setAttributes([.modificationDate: before], ofItemAtPath: changed.path)
+            let window = try await WritingWindow.open(folder.path, in: harness)
+            let tab = window.tab
+            let info = try #require(tab.infoController)
+            // Their details read, as the List's rows on screen read them.
+            tab.content.requestMetadata(for: [changed.path, folder.appendingPathComponent("B").path])
+            #expect(await waitUntil { !tab.content.isReadingDetails })
+            #expect(tab.content.metadata(for: changed.path)?.modifiedAt == before)
+            // The Icons view, whose items on screen read no details.
+            tab.perform(.viewAsIcons)
+            #expect(await waitUntil { tab.content.mode == .icons })
+            // A file written inside it: the change names the file, not the folder, whose date changes with it.
+            let written = changed.appendingPathComponent("new.txt")
+            try "new".write(to: written, atomically: true, encoding: .utf8)
+            let after = Date(timeIntervalSince1970: 1_700_000_000)
+            try FileManager.default.setAttributes([.modificationDate: after], ofItemAtPath: changed.path)
+            tab.services.directoryService.cache.clear()
+            window.harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [written.path]))
+            #expect(await waitUntil { tab.content.listedEntry(at: changed.path)?.listedModifiedAt == after })
+            window.select(["A", "B"])
+            let facts = try #require(info.selectionFactsShown)
+            #expect(facts.modified.contains(after) && !facts.modified.contains(before), "\(facts.modified)")
+            await window.close()
+        }
+
     }
 }

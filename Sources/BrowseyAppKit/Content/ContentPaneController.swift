@@ -3486,6 +3486,19 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func metadata(for path: String) -> EntryMetadata? { details[path] }
 
+    /// One of an item's details as it is now: what was read of it since it last changed, else the listing's (read with
+    /// any change, `listed`), else what was read before the change, where the listing says nothing. `changed` says what
+    /// was read is from before a change, to be read again where the listing has nothing. The one rule for every reader
+    /// that shows details where no row on screen reads them again (the status bar's size, the Info panel's facts of
+    /// several items).
+    func detailNow<Value>(
+        at key: DiskPath, _ field: (EntryMetadata) -> Value?, listed: Value?
+    ) -> (value: Value?, changed: Bool) {
+        guard let read = details.values[key] else { return (listed, false) }
+        let changed = details.stale.contains(key)
+        return ((changed ? nil : field(read)) ?? listed ?? field(read), changed)
+    }
+
     func folderSizeEntry(_ path: String) -> FolderSizeEntry { folderSizes.entry(path) }
 
     /// Bars show only while the folder is sorted by size; the largest size among all of its entries, not
@@ -4574,15 +4587,11 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             items,
             fileSizeAt: { [weak self] index, item in
                 guard let self else { return nil }
-                // What was read of it since it last changed, else the listing's, read with the change, so a view with
-                // no rows on screen to read it again (the Viewer view) says the size as it is now; what was read before
-                // the change only where neither has a size, and then it is read again. One lookup an item: most of a
-                // large selection was never read.
-                let key = DiskPath(item.path)
-                let read = self.details.values[key]
+                // As it is now, so a view with no rows on screen to read it again (the Viewer view) says the size of a
+                // file changed since it was read; read again where the listing has no size. One lookup an item: most
+                // of a large selection was never read.
                 let listed = selected[index].sizeBytes
-                let changed = read != nil && self.details.stale.contains(key)
-                let size = (changed ? nil : read?.sizeBytes) ?? listed ?? read?.sizeBytes
+                let (size, changed) = self.detailNow(at: DiskPath(item.path), \.sizeBytes, listed: listed)
                 if size == nil || (changed && listed == nil) { unread.append(item.path) }
                 return size
             },

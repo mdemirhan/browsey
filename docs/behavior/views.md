@@ -813,6 +813,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     on the left, in place of the path, only what the item on screen is (a picture's pixels and zoom, a PDF's page, a text's line and format), giving way first;
     with nothing said of it, the path, as in every view.
     The selection's size is as the file is now: one another app rewrote since its details were read takes the size the folder read again gives, though the Viewer view has no rows on screen to read its details again as the List's do; one the listing gives no size (a link) has its details read again.
+    The Info panel's facts of several items (their kinds, dates and modes) follow the same rule (`detailNow`, one for both), so a folder another app wrote into shows its new date though no row on screen reads it again.
   - **Memory, RAWs and reading ahead**: each picture among several is made at its place's size, made again larger if its place grows, and at the screen's once it shows alone;
     a RAW shows its embedded JPEG until zoomed;
     nothing is read ahead while several show, the next page neither.

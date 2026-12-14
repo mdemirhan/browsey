@@ -699,6 +699,9 @@ final class InfoController {
         content.selectedEntries.filter { content.position(of: $0.path) != nil }
     }
 
+    /// What the panel sums up of several items selected, as it would show them: a test seam.
+    var selectionFactsShown: InfoSelectionFacts? { selectionDetails()?.facts }
+
     private func requestFileDetails(_ entries: [DirectoryEntry]) {
         content.requestMetadata(for: entries.filter { !$0.isFolderSizeEligible })
     }
@@ -811,16 +814,22 @@ final class InfoController {
     /// What the panel sums up of several items, from the listing: their kinds, dates and modes.
     private func selectionFacts(_ entries: [DirectoryEntry]) -> InfoSelectionFacts {
         var facts = InfoSelectionFacts()
+        // As they are now: an item changed since its details were read (a folder another app wrote into) has the
+        // listing's, read with the change, as no row on screen reads it again here.
         for entry in entries {
-            let metadata = content.metadata(for: entry.path)
+            let key = DiskPath(entry.path)
             facts.kindLabels.append(
-                metadata?.kindLabel
+                content.detailNow(at: key, \.kindLabel, listed: nil).value
                     ?? InfoPreview.fallbackKindLabel(
                         kind: BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other,
                         fileExtension: entry.fileExtension))
-            if let date = metadata?.createdAt ?? entry.listedCreatedAt { facts.created.append(date) }
-            if let date = metadata?.modifiedAt ?? entry.listedModifiedAt { facts.modified.append(date) }
-            facts.modes.append(metadata?.permissionMode ?? entry.permissionMode)
+            if let date = content.detailNow(at: key, \.createdAt, listed: entry.listedCreatedAt).value {
+                facts.created.append(date)
+            }
+            if let date = content.detailNow(at: key, \.modifiedAt, listed: entry.listedModifiedAt).value {
+                facts.modified.append(date)
+            }
+            facts.modes.append(content.detailNow(at: key, \.permissionMode, listed: entry.permissionMode).value)
         }
         return facts
     }
