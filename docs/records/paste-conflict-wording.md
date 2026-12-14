@@ -160,6 +160,8 @@ While it was built, 2026-12-14:
 - **The one-file alert is wide**: "in this replace dialog with a single item, can it be made wider? it is very thin and lines keep wrapping so quickly." It takes the wide form (520, opaque), as the alert during a paste does.
 - **A row's facts are two cards with their tags beside their labels**: after mocks of three layouts and a fourth, "the challenge with option a is to see which one is newer requires me looking into two lines and distinguish pasting vs already there. with this, it is visible quickly." Each card is the label ("Pasting", "Already there") with its tags as small pills beside it ("newer", "larger" in green, "same size and date" in gray), then what the item is. The two sit side by side while each has 170 pt, else one above the other. The outcome line has a symbol and a color by its choice: Replace red with a trash can, Merge a blue merge symbol over the text's own color (words in the accent read as a link), Keep Both green, what is left out gray. The glyph and the choice are centered on the cards ("the icon and button placement/alignment looks odd for the top folder").
 
+At the report, 2026-12-14: the slower sheet with hundreds of conflicts (opening 0.7 s → 1.4 s, "Show all" 1.6 s → 3.9 s at 1,000 in the debug build) is accepted, "Yes, land it", until a list that builds only the rows on screen is made apart.
+
 ## Review findings
 
 Design, by Gemini Neon (`design-neon`, 2026-12-14). Each was read against the code before the plan changed.
