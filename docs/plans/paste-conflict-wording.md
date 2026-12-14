@@ -37,9 +37,9 @@ The examples paste five items from "Downloads" into "Photos": "IMG_0412.jpg" (yo
 
 1. **Skip shows what the files are.** The sheet opens with Skip selected. "IMG_0412.jpg" reads, under its name: "Pasting 2.1 MB · today, 14:02 · newer and larger", "Already there 1.8 MB · Dec 3", then "Not pasted. The one already there stays." Choosing Keep Both or Replace changes only the last line.
 2. **A folder says what is inside both.** "Trip" reads "Pasting Folder · 15 items", "Already there Folder · 5 items", "Inside: 12 new · 3 with the same name · 2 only in the one already there". With Skip: "Not pasted, not even the 12 new items inside. The folder already there stays as it is."
-3. **Replace says what is lost.** "Trip" with Replace: "Yours takes its place. The folder already there goes to the Trash with all 5 items in it, including 2 only it has (“map.pdf” and 1 more)." in red. The footer: "3 items in “Photos” will go to the Trash, 1 of them a folder with 5 items. Undo puts them back."
+3. **Replace says what is lost.** "Trip" with Replace: "Yours takes its place. The folder already there goes to the Trash with the 5 items in it. 2 of them aren’t in yours (“map.pdf” and 1 more)." in red. The footer: "3 items in “Photos” will go to the Trash, 1 of them a folder with 5 items. Undo puts them back."
 4. **The "For all conflicts" buttons say what they do.** Skip, Add New Only, Keep Both, Replace if Newer, Replace All, each with the line under the bar (see "Words"), naming the folder pasted into.
-5. **The count line.** With two or more files of the same name, the message ends "Of the 20 files with the same name, 12 look the same, 5 of yours are newer and 3 are older."
+5. **The count line.** With two or more files of the same name, the message ends "Of the 20 files with the same name, 12 look the same, 5 of yours are newer and 3 are older." (plain files only).
 6. **Files that look the same.** "Pasting 1.8 MB · Dec 3 · same size and date".
 7. **The one-file alert.** "“IMG_0412.jpg” already exists in “Photos”", then the two lines of scenario 1, then "Keep Both pastes yours as “IMG_0412 copy.jpg”. Replace moves the one already there to the Trash. Undo puts it back." Buttons as today: Cancel, Replace, Keep Both (Return).
 8. **A move.** The lines say "Moving" for "Pasting"; Skip reads "Not moved: it stays in “Downloads”. The one already there stays too."; the footer says "moved".
@@ -53,52 +53,56 @@ What stays as it is: what every choice does to files; which choices are offered 
 
 A row of a conflict has, under its name (and the "in a/b" line of a row nested deeper than the indent):
 
-- **Two fact lines**, the same for every choice. The label ("Pasting", "Copying", "Moving", "Duplicating"; "Already there") in the secondary color, the facts after it in the primary.
-  - A file: size and date. A symbolic link: "Symbolic link · date". A package: "Package · date". A folder: "Folder · N items" (yours: `totalNodeCount − 1`; the one there: `destinationTotalNodeCount`, left out when unknown).
-  - After the facts, on the side it applies to: "newer", "larger", "newer and larger", by more than a second and by any byte; on the pasting line "same size and date" when both match. No word when dates or sizes are missing.
-- **A contents line**, for a folder over a folder: "Inside: 12 new · 3 with the same name · 2 only in the one already there", each part only when not zero.
-- **The outcome line**, by choice. Copy wording; a move says "moved" and adds where it stays.
+- **Two fact lines**, the same for every choice. The label ("Pasting", "Copying", "Moving", "Duplicating", by the row's own action as a paste of both decides it; "Already there") in the secondary color, the facts after it in the primary. They wrap where the row is narrow, as the outcome does.
+  - A file: size and date. A symbolic link: "Symbolic link · date". A package: "Package · date". A folder: "Folder · N items" (yours: `totalNodeCount − 1`; the one there: `destinationTotalNodeCount`, left out when unknown), no date.
+  - **Tags only between two plain files** (`fileConflict`, both `file`): after the facts, on the side it applies to, "newer", "larger", "newer and larger"; on the pasting line "same size and date" when both match. Newer means later by more than the paste's own tolerance (`newerToleranceMs`, the one Replace if Newer uses; a second where dates aren't compared), so a tag and Replace if Newer never disagree. Larger means more bytes. No tag where a size or date is missing.
+- **A contents line**, for a folder over a folder (`directoryConflict` only): "Inside: 12 new · 3 with the same name · 2 only in the one already there", each part only when not zero.
+- **The outcome line**, by choice, in the row's verb ("pasted", "copied", "moved", "duplicated"). Every outcome is gated by `conflictClass`, never by `sourceKind`.
 
 | Case | Outcome |
 |---|---|
 | Skip, any item | "Not pasted. The one already there stays." Move: "Not moved: it stays in “Downloads”. The one already there stays too." |
-| Skip, folder with new items inside | "Not pasted, not even the 12 new items inside. The folder already there stays as it is." |
-| Left by Replace if Newer, not newer | "Not pasted: yours isn’t newer. The one already there stays." |
-| Left by Replace if Newer, a package | "Not pasted: Replace if Newer doesn’t compare packages. The one already there stays." |
-| Left by Replace if Newer, a clash of kinds | "Not pasted: one is a folder and the other isn’t. The one already there stays." |
-| Keep Both | "Both kept: yours is pasted as “IMG_0412 copy.jpg”." (the "→ new name" after the row's name goes, as the line says it) |
-| Keep Both, folder | "Both kept: yours is pasted as “Trip copy”. The folder already there stays as it is." |
-| Merge | "Merged: the 12 new items go in, the 3 with the same name are listed below, and the 2 only in the one already there stay." (parts only when not zero) |
+| Skip, folder over folder with new items inside | "Not pasted, not even the 12 new items inside. The folder already there stays as it is." Move: "Not moved: it stays in “Downloads”, with the 12 new items inside. The folder already there stays as it is." |
+| Left by Replace if Newer, not newer | "Not pasted: yours isn’t newer. The one already there stays." Move: "Not moved: yours isn’t newer. Both stay where they are." |
+| Left by Replace if Newer, a package | "Not pasted: Replace if Newer doesn’t compare packages. The one already there stays." Move: "Not moved: … Both stay where they are." |
+| Left by Replace if Newer, a clash of kinds | "Not pasted: they aren’t the same kind of item. The one already there stays." Move as above. |
+| Keep Both | "Both kept: yours is pasted as “IMG_0412 copy.jpg”." Move: "Both kept: yours is moved here as “IMG_0412 copy.jpg”." Without a name worked out: "Both kept: yours is pasted with a new name." The "→ new name" after the row's name goes, as the line says it. |
+| Keep Both, folder over folder | as Keep Both, then "The folder already there stays as it is." |
+| Merge | "Merged: 12 new items go in, the 3 with the same name are listed below, and the 2 only in the one already there stay." Singular where one ("the 1 with the same name is listed below"); parts only when not zero. The new items are counted as the choices make them: a folder inside set to Skip or Replace takes its own new items with it. |
 | Replace, file, link or package | "Yours takes its place. The one already there goes to the Trash." red |
-| Replace, folder there | "Yours takes its place. The folder already there goes to the Trash with all 5 items in it, including 2 only it has (“map.pdf” and 1 more)." / "…with all 5 items in it, all of them also in yours." / "…with everything in it." when not counted / "The empty folder already there goes to the Trash." |
-| Replace can't be done | the outcome, then "Can’t replace: it is a disk mounted here." as today |
+| Replace, a folder there (folder over folder, or a file or link over a folder) | "Yours takes its place. The folder already there goes to the Trash with the 5 items in it." then, where some are only there and yours is a folder: "2 of them aren’t in yours (“map.pdf” and 1 more)." / where none are: "All of them are also in yours." / count unknown: "…goes to the Trash with everything in it." / empty: "Yours takes its place. The empty folder already there goes to the Trash." |
+| Replace can't be done | after any outcome above, Replace if Newer's included: " Can’t replace: it is a disk mounted here." |
 
-The bar's line, by choice ("folders" parts only where a folder is among the conflicts):
+The bar is two rows: "For all conflicts:" and the buttons, then the line saying what the selected one does, with "Show 2 new items" at that line's right (the line wraps before it). Where the buttons don't fit beside the label, the label goes above them.
+
+The bar's line, by choice; "folder" parts only where a folder is among the conflicts (a file over a folder counts for Replace All):
 
 | Button | Line |
 |---|---|
-| Skip | "Nothing with the same name is pasted, and everything in “Photos” stays as it is. A folder with the same name is left out whole, with what’s new inside it." |
+| Skip | "Nothing with the same name is pasted. Everything already in “Photos” stays as it is." + "A folder with the same name is left out whole, with what’s new inside it." |
 | Add New Only | "Only what “Photos” doesn’t have yet is pasted, inside folders too. Nothing already there changes." |
-| Keep Both | "Everything is pasted. Where a name is taken, yours gets a “copy” name. Folders with the same name are merged. Nothing already there changes." |
-| Replace if Newer | "Folders with the same name are merged. A file replaces the one already there only if yours is newer, and the older one goes to the Trash." (+ "Packages are left as they are." as today) |
-| Replace All | "Everything with the same name is replaced. What was there goes to the Trash, a folder with everything in it." |
+| Keep Both | "Everything is pasted." + "Folders with the same name are merged." + "Where a file’s name is taken, yours gets a “copy” name. Nothing already there changes." |
+| Replace if Newer | "Folders with the same name are merged." + "A file replaces the one already there only if yours is newer, and the older one goes to the Trash." (+ "Packages are left as they are." as today) |
+| Replace All | "Everything with the same name is replaced, and what was there goes to the Trash" + ", a folder with everything in it" + "." |
 | (mixed) | "Set separately for some items below." |
 
-A move says "moved" for "pasted"; the verb follows the action as the title does.
+Each in the paste's verb ("pasted", "copied", "moved").
 
-The footer: "14 items will be pasted, 5 with a “copy” name, 1 folder merged, 3 left out" (the parts as today, "added" → "pasted" or "moved", "kept as copies" → "with a “copy” name", "skipped" → "left out"). Replacing: "3 items in “Photos” will go to the Trash, 1 of them a folder with 5 items." then " Undo puts them back." where scenario 11 allows; the button stays "Replace 3 and Paste".
+The footer: "14 items will be pasted, 5 with a “copy” name, 1 folder merged, 3 left out". The first part always has its verb: "5 items will be pasted with a “copy” name" when nothing new leads, "1 folder will be merged, 5 pasted with a “copy” name". ("added" → the paste's verb, "kept as copies" → "with a “copy” name", "skipped" → "left out".)
 
-The message: "Nothing is replaced unless you choose Replace. The other 2 items will be pasted." then the count line of scenario 5 when two or more file-like conflicts (files, links, packages; at any depth, merged or not) exist. Its parts: look the same (size and date within a second), newer, older, and "N others differ only in size" or "can’t be compared" (no date) when any; each part only when not zero.
+Replacing, the footer counts what goes to the Trash, walking the choices as the summary does (inside merged folders, stopping at what is replaced): "3 items in “Photos” will go to the Trash." then, for the replaced folders among them (a package is an item, not a folder), "1 of them a folder with 5 items" / "2 of them folders with 8 items in all" / "1 of them an empty folder" / "1 of them a folder" when a count is unknown; then " Undo puts them back." where scenario 11 allows. The button stays "Replace 3 and Paste".
+
+The message: "Nothing is replaced unless you choose Replace. The other 2 items will be pasted." then the count line of scenario 5, over the plain files of the same name at any depth (both `file`, `fileConflict`), when there are two or more: "Of the 20 files with the same name, 12 look the same, 5 of yours are newer, 2 are older and 1 can’t be compared." Look the same: equal size and dates within the tolerance. Newer and older: by the tolerance. Can't be compared: a date missing, or equal dates and different sizes ("differ only in size" when that is all there is of it). Each part only when not zero; the parts add up to the total.
 
 ## Design
 
 - `CopyPasteReview.rows` takes the action (`CopyLikeAction`, default `.paste`) and gives each conflict row `facts` (two `ReviewFact`s: label, text, tag), `contents` (String?) and `detail` (the outcome, as before) with its tone. A new item's row keeps its detail and has no facts. `describe` and `formatSummary` take the verb as `ReviewSheetText` already does.
-- `ReviewSheetText` gains the count line (`CopyPasteReview.sameNameCounts`, one walk of the report) and the Trash count (replaced top-level items, and for each replaced folder there its `destinationTotalNodeCount`), and an `undoable` input for scenario 11.
-- `ReviewFingerprint` gains `dev` (optional), taken from the analysis's `NodeFingerprint`, which already has it (`CopyPasteDialogs.swift`). The sheet's presenter works out `undoable`: the coordinator's `canBeTrashed(in:)` for the destination folder, and every moved top-level item on the destination's disk (`dev`).
-- `ReviewRowView` draws the two fact lines and the contents line as one label of fixed lines between the name and the outcome; its height is the sum of its lines. Tags in the medium weight.
-- The one-file alert's message is built by `ReviewSheetText.singleConflictMessage` from the same facts (the alert stays plain text on glass, as Finder's is).
-- `RuntimeConflictText` puts the "Pasting" card first and labels it by `CopyLikeVerb` ("Pasting", not "Being pasted").
-- `CopyPasteResultText`: "Left out" for the paste's section label and its reasons, with the new names.
+- `CopyPasteReview.trashCount(report, policy, overrides)` walks as `summarize` does; `sameNameCounts(report)` walks every conflict. `ReviewSheetText` takes both, and `undoable`.
+- The analysis puts two facts of the destination folder on its report, worked out where it already reads the destination's `dev` (`ReportBuilder.build`), off the main thread: `destinationDev` and `destinationHasTrash` (`canBeTrashed(in:)`'s check, `makeDiskHasTrash`). `ReviewReport` takes both; `ReviewFingerprint` gains `dev`. Undo can take a Replace back when the destination has a Trash and every moved top-level item (`node.mode ?? report.mode == .cut`) has a known `dev` equal to `destinationDev`; else no Undo sentence.
+- `ReviewRowView` draws the facts and contents as one wrapping label between the name and the outcome, measured as the outcome is (`reviewSheet.row.facts`).
+- The one-file alert's message is built by `ReviewSheetText.singleConflictMessage(node, action:, mode:, undoable:, now:, dates:)` from the same facts: the two lines, then "Keep Both pastes yours as “x copy.jpg”." and, unless Replace can't be done, "Replace moves the one already there to the Trash." (a folder there: "…the folder already there, with the 5 items in it, …") and "Undo puts it back." where allowed. In the paste's verb. The alert stays plain text on glass, as Finder's is.
+- `RuntimeConflictText` puts the "Pasting" card first, labelled by the operation's verb as the event's mode makes it (a Cut and Paste says "Moving"), and its facts say "Symbolic link" and "Package" as the sheet does.
+- `CopyPasteResultText`: the paste's section "Skipped" becomes "Left out", with its reasons and its summary sentence in the same words; Batch Rename keeps "Skipped".
 - Help (`HelpTopics.swift`), the guide's copy-and-move page, `docs/features.md`, `docs/app-store-listing.md` and `docs/behavior/file-operations.md` ("Replace Older" heading and lines) take the new names. Comments that name a button take the new name; identifiers and golden case names don't change. Release notes are history and keep the old names.
 
 ## Parts
@@ -116,7 +120,18 @@ Each part builds, passes its tests and is committed.
 
 ## Speed
 
-Rows get taller (three to five lines from two) and carry one more label. "Show all" on a paste of 5,000 conflicts is timed before and after on this Mac (the main thread's time to show the rows, from an automation scenario), and the sheet's scrolling looked at. A cost someone would notice goes to the owner.
+Rows get taller (three to five lines from two) and carry one more label. "Show all" is timed before and after on this Mac (the main thread's blocks from `BROWSEY_STALLS_LOG`, in the debug app, from an automation scenario), and the sheet's scrolling looked at. A cost someone would notice goes to the owner.
+
+Before, in today's debug build: with 1,000 conflicts (300 shown, then 700 added by "Show all"), the main thread is held 2.0 s and then 0.5 s; with 5,000 it is held past the automation's 35 s watchdog. A sample of the 5,000 run (8 s) has the main thread in `CopyPasteSheetView.panelSize` → `listHeight` → `ReviewRowView.height(forWidth:)` → `trailingWidth` → `ReviewChoicePopUp.preferredWidth` → `NSButtonCell.cellSize`, which on this macOS sizes the pop-up through a SwiftUI layout: 2,593 of 4,336 samples. Every row asks for it on every layout pass, and each pass of the sheet lays out every row. The pop-ups of rows with the same choices are as wide as each other, so the width can be worked out once per set of choices and kept. This is found outside the change, and the change makes each row heavier: a question for the checkpoint.
+
+## Resizing the sheet
+
+Asked by the owner during the design: "make this dialog resizable. is that a lot of work, or the layout should just work fine with of course min size limits?"
+
+The sheet is a panel drawn inside the window (`DialogPanelView`, placed by `DialogScrim`), not a window of its own: 680 wide or the window's width less 48, and as tall as its content up to the window's height less 60 above and 24 below. Its height already follows the window. No panel of the app can be dragged to resize today. Two ways, for the checkpoint:
+
+- **The sheet follows the window**: wider with a wider window, up to a limit, and taller as now. Every part of it is laid out from its width already (rows wrap, the bar wraps), so it is a change of `panelSize` and a minimum width for the bar's five buttons. Small.
+- **The sheet's edges drag**, as a resizable system sheet's do: a new control for the in-window panels (pointer shapes, tracking, a minimum size), and the size kept for next time is a new saved value, which is the owner's to place (the pane's or the app's). Larger, and new to the app.
 
 ## Checks
 
@@ -131,7 +146,32 @@ Rows get taller (three to five lines from two) and carry one more label. "Show a
 
 ## Review findings
 
-(as they come)
+Design, by Gemini Neon (`design-neon`, 2026-12-14). Each was read against the code before the plan changed.
+
+| # | Finding | Level | Confirmed | Done |
+|---|---|---|---|---|
+| 1 | The renamed buttons and "Show 2 new items" don't fit one row of 632 pt: the link draws over "Replace All" and takes its clicks | blocker | read: the bar is one row that never wraps (`ReviewBarView.layout`) | bar in two rows, the link beside the line; label above the buttons where they don't fit |
+| 2 | The Trash count missed what is replaced inside merged folders, and called a package a folder | blocker | read: `summarize` walks into merges, `destinationTotalNodeCount` is set for packages | walk as `summarize`; packages are items; every wording case written out |
+| 3 | Tags and the count line on links, packages and folders compare dates with no size, or dates that mean nothing | should fix | read | plain files only; buckets add up |
+| 4 | The report has no `dev` for the destination folder; the one-file alert lacked verb, Undo and blocked Replace | should fix | read: `dev` is local to `ReportBuilder.build`; the alert drops Replace when blocked | `destinationDev` and `destinationHasTrash` on the report; the alert takes all of them |
+| 5 | Facts as fixed lines clip at depth or in narrow windows | should fix | read | one wrapping label |
+| 6 | "5 items will be with a “copy” name" | should fix | read: `formatSummary` builds the lead from the first part | the first part keeps its verb |
+| 7 | Outcomes keyed on `sourceKind` say "folder" of a file or a package; "one is a folder" of a link over a file | should fix | read | gated by `conflictClass`; "they aren’t the same kind of item" |
+| 8 | A 1 s tag disagrees with Replace if Newer's tolerance (1 ms on APFS, 2 s on SMB) | owner's choice (Neon) | read | the tolerance of the paste, as Replace if Newer: no cost to anyone, so not asked |
+| 9 | The golden rewritten by a script of rules from the plan | owner's choice (Neon) | — | the script reads only the old expected values and inputs; every distinct pattern of new value is read by hand, not a sample (Neon's way a); in the checkpoint |
+| 10 | "goes to the Trash" on a disk known to have none | owner's choice | read: the alert during the paste asks before deleting | in the checkpoint |
+| 11 | Replace of a folder with none of its items in yours repeats the count; no empty-folder "Yours takes its place" | should fix | read | rewritten |
+| 12 | A Cut and Paste labels the card "Pasting"; cards say "Folder" of a package | should fix | read: `CopyLikeVerb(event.action)` | by the event's mode; kinds as the sheet |
+| 13 | "Left out" must not change Batch Rename; the summary sentence and the other reasons too | should fix | read | scoped |
+| 14 | Move wording for every outcome; Keep Both without a name | should fix | — | written out |
+| 15 | "Can’t replace" dropped after Replace if Newer's outcomes | should fix | read: `leftByReplaceOlder` bypasses `describeRow` | after every outcome |
+| 16 | Merge's counts static when a folder inside is set to Skip or Replace; singular | should fix | read | counted from the choices |
+| 17 | Bar wording: Replace All's folder part for a file over a folder; Skip's "already in"; Keep Both's order | can wait | — | taken |
+| 18 | The one-file alert is 272 pt wide; fact lines may wrap | can wait | — | looked at in the hand checks |
+| 19 | A package inside a merged folder counts its inner files as new items; a file over a folder inside one counts twice | can wait, older than the change | read | left, in the report |
+| 20 | `canBeTrashed` on the main thread does `realpath` | can wait | read | worked out in the analysis, off the main thread |
+| 21 | An accessibility id for the facts label | can wait | — | `reviewSheet.row.facts` |
+| 22 | The guide's picture keeps the old names until it is taken again | can wait | — | in the report: the owner's run |
 
 ## What was checked
 
