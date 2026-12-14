@@ -1,6 +1,6 @@
 # A setting to show HDR photos in standard range, and HDR shown where a photo has it
 
-Built on `claude/image-rerender-viewer-bug-fca15d`; reviews and checks under way.
+Built on `claude/image-rerender-viewer-bug-fca15d`, reviewed and checked; not landed.
 
 ## Why
 
@@ -146,3 +146,12 @@ No blockers.
   with the HEIC selected shows "HDR: Gain map" after Color; the Viewer's bar says "HDR"; switched off, the photo shown
   keeps "HDR"; the JPEG before it has no badge; back on the HEIC, "HDR · Off"; switched on with it shown, it keeps
   "HDR · Off"; away and back, "HDR"; the light theme reads the same. What HDR looks like can't be seen in a snapshot.
+- The hand check again after the code review's fixes (`out-after-review`): the same, picture by picture.
+- After the review and QA fixes, the suites they touch, scoped (PictureLoader, PictureWholeSlot, RawAdjustments, the
+  viewer's header, Compare, PictureDetails, Convert Images): all pass, with a test for each fix that failed before it.
+- A second full `scripts/ci.sh` on the last commit (14:14) failed under load, not from the change: in the app bundle's
+  plain process 60 waits gave up across some 30 suites, most outside the change (filmstrip, folder sizes, path bar, web
+  find, status bar), the stall sample showing the main thread on other tests' layouts throughout, and the process then
+  ended at `LatestReadTests.swift:88` reading `answers[1]` after its wait had given up (a test that crashes after a
+  timeout, older than the change); the windowless processes failed 3 to 6 tests each, the same way. The load average was
+  20 to 25, another session's run starting as this one ended. A full run on a quiet Mac is still owed before landing.
