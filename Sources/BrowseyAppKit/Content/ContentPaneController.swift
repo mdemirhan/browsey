@@ -4574,13 +4574,16 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             items,
             fileSizeAt: { [weak self] index, item in
                 guard let self else { return nil }
-                // What was read of it since it last changed, else the listing's, read with the change; what was read
-                // before the change only where neither has a size. One changed since it was read is read again, as the
-                // rows on screen read theirs, so a view with no rows (the Viewer view) says the size as it is now.
-                let read = self.details[item.path]
-                let current = self.details.current(item.path)
-                let size = current?.sizeBytes ?? selected[index].sizeBytes ?? read?.sizeBytes
-                if size == nil || (read != nil && current == nil) { unread.append(item.path) }
+                // What was read of it since it last changed, else the listing's, read with the change, so a view with
+                // no rows on screen to read it again (the Viewer view) says the size as it is now; what was read before
+                // the change only where neither has a size, and then it is read again. One lookup an item: most of a
+                // large selection was never read.
+                let key = DiskPath(item.path)
+                let read = self.details.values[key]
+                let listed = selected[index].sizeBytes
+                let changed = read != nil && self.details.stale.contains(key)
+                let size = (changed ? nil : read?.sizeBytes) ?? listed ?? read?.sizeBytes
+                if size == nil || (changed && listed == nil) { unread.append(item.path) }
                 return size
             },
             folderSize: { [folderSizes] in folderSizes.entryNow($0) })
