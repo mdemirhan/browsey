@@ -694,6 +694,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Where the folder keeps no view, or keeps the Viewer, or keeps only other settings, the Viewer view goes on as the pane's view.
     **A folder whose own view keeps another view shows it, as over any view**: the pane's Viewer view is left as Esc leaves it, the pane going back to the view it had before the Viewer, so the Viewer doesn't come back in the next folder (`BrowserPane.attemptNavigation`).
     ⌘6 or Space in that folder brings the Viewer back over its view.
+    **A tab view that sends a pane to a folder and opens the Viewer there shows the Viewer in that folder**, whatever the folder's own view keeps and with Close the Viewer when opening another folder on: the pane goes there as one sent to show a file does (`showingFileIn`), as the Viewer is what was asked for there.
     The Viewer a folder's own view brought goes on as the pane's view where the next folder keeps no view, by the same rule.
     **Search results' Viewer view is theirs alone**: a folder gone to from results in the Viewer view shows the view it would show from results in any other view (its own view's, else the pane's), and so does the folder they cover once the search is cleared, the view it had before the search;
     the results' own view stays the Viewer, so Back brings them back in it and the next search opens in it.

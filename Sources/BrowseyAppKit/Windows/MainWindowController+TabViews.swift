@@ -336,7 +336,12 @@ extension MainWindowController {
                 pane.refreshColumns()
                 pane.content.setMode(pane.shownViewMode)
                 pane.showOrder()
+                // A pane the tab view opens the Viewer in keeps it in the folder it sends the pane to, as one sent there
+                // to show a file does: Close the Viewer when opening another folder is for folders gone to from it.
+                let opensViewer = applied.viewers[index] != nil
+                if opensViewer { pane.showingFileIn = DiskPath(folder) }
                 pane.go(to: folder, cause: .command)
+                if opensViewer { pane.whenNavigationSettles { [weak pane] in pane?.showingFileIn = nil } }
             } else {
                 pane.showTabViewSettings(orderBefore: before)
             }

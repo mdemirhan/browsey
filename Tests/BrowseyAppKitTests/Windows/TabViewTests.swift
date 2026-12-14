@@ -240,6 +240,34 @@ extension ExplorerWindowlessTests {
             #expect(pane.content.pictureBackground == .black)
         }
 
+        // A tab view that sends the pane to another folder and opens the Viewer there shows the Viewer in that folder,
+        // with Close the Viewer when opening another folder on, as it is to begin with: the folder is the tab view's,
+        // not one gone to from the Viewer.
+        @Test func aTabViewOpeningTheViewerInAFolderOfItsOwnShowsItThere() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            #expect(tab.preferences.leavesViewerInAnotherFolder)
+            for opensFrom in [ExplorerViewMode.icons, .viewer] {
+                await go(tab, harness, "")
+                if opensFrom == .viewer {
+                    pane.content.select(paths: [harness.folder.appending("note.txt").path])
+                    tab.perform(.viewAsViewer)
+                    #expect(await waitUntil { pane.viewer != nil })
+                }
+                await apply(
+                    TabViewKeeps(
+                        panes: 1,
+                        pane: PaneKeeps(
+                            folder: real(harness, "Alpha"), view: FolderViewKeeps(view: .list), opensViewer: true)),
+                    to: tab)
+                #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
+                #expect(await waitUntil { pane.viewMode == .viewer }, "from \(opensFrom)")
+                #expect(pane.viewBeforeViewer == .list)
+            }
+            await harness.close()
+        }
+
         @Test func aDividerKeptAsAWidthGivesTheLeftPaneThatWidth() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()
