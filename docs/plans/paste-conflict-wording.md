@@ -142,7 +142,16 @@ The sheet is a panel drawn inside the window (`DialogPanelView`, placed by `Dial
 
 ## Owner's answers
 
-(at the checkpoint)
+At the checkpoint, 2026-12-14:
+
+- **Resizing: "Follows the window."** The sheet is as wide as the window less 48, up to 900 pt (680 today); the bar's label goes above the buttons where both don't fit. No drag handle and nothing saved.
+- **Show all: "Fix it here."** A row's pop-up width is worked out once for each set of choices and titles, and kept by the sheet.
+- **No Trash: "Say so up front."** Where the folder pasted into is on a disk without a Trash (`destinationHasTrash` false), what Replace takes is said to be deleted, and that the person is asked first, wherever "goes to the Trash" would be said:
+  - a row: "Yours takes its place. The one already there is deleted, as this disk has no Trash. You’ll be asked first." (a folder: "The folder already there is deleted with the 5 items in it, as …");
+  - the footer: "3 items in “Photos” will be deleted, 1 of them a folder with 5 items. This disk has no Trash, so you’ll be asked first.";
+  - the bar's lines of Replace if Newer and Replace All: "…is deleted (this disk has no Trash, and you’ll be asked first)";
+  - the one-file alert: "Replace deletes the one already there, as this disk has no Trash. You’ll be asked first."
+- The golden's update as the checkpoint said it (a script of the plan's rules over the old expected values, every distinct new value read by hand): no objection.
 
 ## Review findings
 
