@@ -252,6 +252,8 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 - **Background Behind Pictures** (View menu, status-bar options, toolbar view menu): choose Window, Neutral Gray (18% gray), or Black per preview mode;
   the Viewer has its own.
 - **Sidecar Files** (View menu, status-bar options, toolbar view menu): show editor sidecars (XMP, Lightroom's ACR, AAE, and related formats) as separate files, or fold them into their paired photos. Preview Grid, Preview Rows and the Viewer's filmstrip each have their own choice (Fold into Pictures at first in all three).
+  A sidecar you select on its own in the List stays in view when you switch to one of those views: press Space on an XMP to open that XMP in the Viewer.
+  It folds away when you leave the view or go to another folder.
   Folded photos display an XMP badge and automatically carry their sidecars when copied, moved, renamed, moved to the Trash, or dragged out to Finder or another app.
   A sidecar shared by a RAW and its JPEG stays with whichever is left: moving or renaming only one of them takes a copy of the sidecar with it, and moving one to the Trash leaves the sidecar with the other.
   Search results have their own Sidecar Files choice. When sidecars are folded, each picture found brings its sidecars with it, even though they didn't match the search.

@@ -233,6 +233,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
     /// results show, which have no sidecars folded.
     private(set) var listedWhole: [DirectoryEntry] = []
     private(set) var sidecars = ListingSidecars.none
+    /// Sidecars selected alone as the pane came into a view that folds them, shown as items there until the pane
+    /// leaves the view, goes to another folder or search results, or the sidecar choice changes: through refreshes, and
+    /// with the selection moved off them, so nothing shifts under the person.
+    private(set) var sidecarsKeptShown: Set<DiskPath> = []
     /// The pictures of a folder read again whose sidecars changed: those of each sidecar among `changedPaths` (nil:
     /// every sidecar's) before and now, and those whose sidecars came or went, of `among` alone where it is given (the
     /// only pictures whose pairing may have changed).
@@ -712,9 +716,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let placeLeft = mode == .viewer ? placeBeforeViewer : nil
         if mode == .viewer { placeBeforeViewer = nil }
         mode = newMode
+        // A sidecar selected alone stays shown in a view that folds, and stays selected; one no longer selected folds.
+        let keptBefore = sidecarsKeptShown
+        sidecarsKeptShown = foldsSidecars ? loneSidecarsSelected : []
         // Only the Previews view folds sidecars: the folder's items are taken again from the listing as it was read,
         // with or without them, before the new view draws them.
-        let refolds = foldsSidecars != foldedBefore && canRefold
+        let refolds = (foldsSidecars != foldedBefore || sidecarsKeptShown != keptBefore) && canRefold
         let previousPaths = entryPaths
         if refolds {
             invalidateListedIndex()
@@ -758,7 +765,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             revealCount += 1
         }
         if refolds {
-            // A sidecar selected in another view leaves the selection as Previews folds it away.
+            // A sidecar selected in another view with its picture leaves the selection as the view folds it away.
             resanitizeSelection(previousPaths: previousPaths)
             closeRenameIfItemLeft()
             refreshState()
@@ -908,6 +915,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         tagNamesChangedHere = [:]
         if !sameFolder {
             setActivelyScrolling(false)
+            sidecarsKeptShown = []
             tagNamesAwaited = []
             cancelAllViewportTags()
             durableTagPaths.removeAll()
@@ -2438,9 +2446,8 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             // the sidecars folded into their pictures.
             let shown =
                 foldsInView && !sidecars.isEmpty
-                ? searchDisplay.results.filter {
-                    !SidecarIndex.extensions.contains($0.fileExtension) || !sidecars.foldsAway(DiskPath($0.path))
-                } : searchDisplay.results
+                ? searchDisplay.results.filter { !foldedAway($0.path, fileExtension: $0.fileExtension) }
+                : searchDisplay.results
             let pool = narrowing ? lastFiltered?.results ?? shown : shown
             let filtered = ListFilter.filterSearchResults(pool, query: filter, mode: filterMode, cache: foldedNames)
             lastFiltered = filter.isEmpty ? nil : (filter, filterMode, sourceVersion, filtered)
@@ -3251,7 +3258,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         dateMenuOpenedFolder = nil
         forgetFilterDates()
         let newList = entering || searchDisplay.map { NameKeys.Exact($0.viewKey) } != NameKeys.Exact(display.viewKey)
-        if newList { restoredScroll = nil }
+        if newList {
+            restoredScroll = nil
+            sidecarsKeptShown = []
+        }
         if entering {
             endLoading()
             keptFolder = KeptFolder(
@@ -3369,6 +3379,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         searchDisplay = nil
         search = nil
         keptFolder = nil
+        sidecarsKeptShown = []
         if !filter.isEmpty {
             listFilter.clear()
             onFilterChanged?(filter)
@@ -3844,7 +3855,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         lookMayHaveChanged(viewerCaptions: captionsBefore, filmstrip: filmstripBefore, background: backgroundBefore)
         pane?.columnsChanged()
         syncSizeSlider()
-        if foldsSidecars != foldedBefore { refold() }
+        if foldsSidecars != foldedBefore {
+            sidecarsKeptShown = []
+            refold()
+        }
     }
 
     // MARK: Details of the rows on screen
@@ -4598,9 +4612,31 @@ extension ContentPaneController {
         mode == .viewer ? columnState.viewerSidecars : columnState.previewSidecars[shownLayout]
     }
 
-    /// The folder's items as the pane shows them: without their sidecars while it folds them.
+    /// The folder's items as the pane shows them: without their sidecars while it folds them, but for those kept shown.
     fileprivate var foldedListing: [DirectoryEntry] {
-        foldsInView && !sidecars.isEmpty ? sidecars.folded : listedWhole
+        guard foldsInView, !sidecars.isEmpty else { return listedWhole }
+        guard !sidecarsKeptShown.isEmpty else { return sidecars.folded }
+        return listedWhole.filter { !foldedAway($0.path, fileExtension: $0.fileExtension) }
+    }
+
+    /// Whether the item at `path` is a sidecar folded into a picture shown, and not one kept shown.
+    fileprivate func foldedAway(_ path: String, fileExtension: String) -> Bool {
+        guard SidecarIndex.extensions.contains(fileExtension) else { return false }
+        let key = DiskPath(path)
+        return sidecars.foldsAway(key) && !sidecarsKeptShown.contains(key)
+    }
+
+    /// The sidecars selected without any of their pictures: kept shown as the pane comes into a view that folds them,
+    /// so what is selected stays selected rather than giving way to the item beside it.
+    fileprivate var loneSidecarsSelected: Set<DiskPath> {
+        guard !sidecars.isEmpty else { return [] }
+        let selectedSidecars = selection.paths.compactMap { path -> DiskPath? in
+            let key = DiskPath(path)
+            return sidecars.picturesOf[key] == nil ? nil : key
+        }
+        guard !selectedSidecars.isEmpty else { return [] }
+        let selected = Set(selection.paths.lazy.map(DiskPath.init))
+        return Set(selectedSidecars.filter { sidecars.picturesOf[$0]?.contains(where: selected.contains) == false })
     }
 
     /// A folder's listing, read, with sidecars in it: what shows can be taken again from it with or without them.
@@ -4661,7 +4697,10 @@ extension ContentPaneController {
             guard mode != columnState.viewerSidecars else { return }
             let foldedBefore = foldsSidecars
             columnState.viewerSidecars = mode
-            if foldsSidecars != foldedBefore { refold() }
+            if foldsSidecars != foldedBefore {
+                sidecarsKeptShown = []
+                refold()
+            }
             if foldsSidecars { narrowSharedSidecars() }
             syncSizeSlider()
             onViewerSidecarsChanged?(mode)
@@ -4671,7 +4710,10 @@ extension ContentPaneController {
         guard mode != columnState.previewSidecars[layout] else { return }
         let foldedBefore = foldsSidecars
         columnState.previewSidecars[layout] = mode
-        if foldsSidecars != foldedBefore { refold() }
+        if foldsSidecars != foldedBefore {
+            sidecarsKeptShown = []
+            refold()
+        }
         syncSizeSlider()
         onSidecarModeChanged?(layout, mode)
     }

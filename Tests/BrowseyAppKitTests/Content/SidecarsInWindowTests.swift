@@ -202,6 +202,93 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // A sidecar selected alone in the List stays shown and selected as Previews folds the others: with the selection
+        // moved off it and through the folder read again, until the pane leaves the view or goes to another folder.
+        @Test func aSidecarSelectedAloneStaysShownInPreviews() async throws {
+            let window = try await open()
+            let tab = window.tab
+            await fold(window)
+            func shown(_ name: String) -> Bool { tab.content.entries.contains { $0.name == name } }
+            func selected() -> [String] { tab.content.selection.paths.map { NodePath.basename($0) } }
+            await show(tab, .viewAsDetails, .details)
+            window.select(["IMG_0001.xmp"])
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
+            #expect(selected() == ["IMG_0001.xmp"])
+            #expect(shown("IMG_0001.xmp") && !shown("IMG_0002.JPG.xmp") && !shown("IMG_0003.xmp"), "\(names(tab))")
+            // The selection moved off it: it stays.
+            window.select(["IMG_0004.JPG"])
+            #expect(shown("IMG_0001.xmp"))
+            // The folder read again, a file come: it stays.
+            try "x".write(to: window.folder.appendingPathComponent("IMG_0005.JPG"), atomically: true, encoding: .utf8)
+            tab.services.directoryService.cache.clear()
+            window.harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [path(window, "IMG_0005.JPG")])
+            )
+            #expect(await waitUntil { shown("IMG_0005.JPG") })
+            #expect(shown("IMG_0001.xmp") && selected() == ["IMG_0004.JPG"])
+            // Back into the view with it no longer selected: it folds.
+            await show(tab, .viewAsDetails, .details)
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
+            #expect(!shown("IMG_0001.xmp") && selected() == ["IMG_0004.JPG"], "\(names(tab))")
+            // Kept again, then another folder and back: it folds.
+            await show(tab, .viewAsDetails, .details)
+            window.select(["IMG_0001.xmp"])
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
+            #expect(shown("IMG_0001.xmp"))
+            let shoot = tab.folderPath
+            await tab.navigate(to: NodePath.dirname(shoot))
+            #expect(await waitUntil { !tab.isNavigating })
+            await tab.navigate(to: shoot)
+            #expect(await waitUntil { !tab.isNavigating && shown("IMG_0005.JPG") })
+            #expect(!shown("IMG_0001.xmp"), "\(names(tab))")
+            await window.close()
+        }
+
+        // Space on a sidecar selected alone opens it in the Viewer, which folds the others: the sidecar a RAW and its
+        // JPEG share, neither of them selected. Another sidecar choice folds it as the others.
+        @Test func theViewerShowsASidecarSelectedAlone() async throws {
+            let window = try await open()
+            let tab = window.tab
+            window.select(["IMG_0001.JPG"])
+            await show(tab, .viewAsViewer, .viewer)
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { !tab.content.entries.contains { Self.sidecars.contains($0.name) } })
+            await show(tab, .viewAsDetails, .details)
+            let shared = path(window, "IMG_0003.xmp")
+            window.select(["IMG_0003.xmp"])
+            await show(tab, .viewAsViewer, .viewer)
+            #expect(tab.content.selection.paths.map(DiskPath.init) == [DiskPath(shared)])
+            func steps() -> [String] { tab.viewerStrip(of: tab.activePane).files.map { NodePath.basename($0) } }
+            #expect(steps().contains("IMG_0003.xmp") && !steps().contains("IMG_0001.xmp"), "\(steps())")
+            #expect(await waitUntil { tab.activePane.viewer?.path.map(DiskPath.init) == DiskPath(shared) })
+            tab.perform(.sidecarsAsFiles)
+            #expect(await waitUntil { tab.content.entries.contains { $0.name == "IMG_0001.xmp" } })
+            tab.perform(.sidecarsFolded)
+            #expect(await waitUntil { !tab.content.entries.contains { Self.sidecars.contains($0.name) } })
+            await window.close()
+        }
+
+        // A sidecar selected alone among search results stays shown as their preview view folds them, and the folder's
+        // own view comes back folded once the results close.
+        @Test func aSidecarSelectedAloneInResultsStaysShown() async throws {
+            let window = try await open()
+            let tab = window.tab
+            try await search("IMG_0002", in: tab)
+            await foldResults(tab)
+            #expect(await waitUntil { names(tab) == ["IMG_0002.JPG"] }, "\(names(tab))")
+            await show(tab, .viewAsDetails, .details)
+            #expect(await waitUntil { names(tab) == ["IMG_0002.JPG", "IMG_0002.JPG.xmp"] }, "\(names(tab))")
+            let sidecar = path(window, "IMG_0002.JPG.xmp")
+            tab.content.select(paths: [sidecar])
+            await show(tab, .viewAsPreviewGrid, .previewGrid)
+            #expect(names(tab) == ["IMG_0002.JPG", "IMG_0002.JPG.xmp"])
+            #expect(tab.content.selection.paths.map(DiskPath.init) == [DiskPath(sidecar)])
+            tab.search.session.clearCommittedSearch()
+            #expect(await waitUntil { tab.content.searchDisplay == nil })
+            #expect(tab.content.sidecarsKeptShown.isEmpty)
+            await window.close()
+        }
+
         // The viewer steps through the files the pane shows: without the sidecars from Previews folded, with them from
         // the List, whatever the pane's choice.
         @Test func theViewerStepsOverSidecarsOnlyFromPreviewsFolded() async throws {

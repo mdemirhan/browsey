@@ -509,7 +509,11 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     Other views are about files, and hiding XMPs there would be surprising.
     In the Icons view, the List and the Compact List every sidecar shows as a file, whatever the pane's choice, which is kept: back in a preview view or the Viewer view they fold again.
     Switching views takes the items shown again from the listing as it was read, with or without its sidecars, and reads nothing again;
-    a sidecar selected in another view leaves the selection as a view that folds folds it away.
+    a sidecar selected in another view with one of its pictures leaves the selection as a view that folds folds it away.
+  - **A sidecar selected alone stays shown in a view that folds**, and stays selected: Space on an XMP selected in the List opens that XMP in the Viewer, rather than the item beside it, and Preview Grid and Preview Rows show it too, the other sidecars folded (`sidecarsKeptShown`).
+    It stays shown with the selection moved off it and through the folder read again (a save of it in the Viewer, a rating written to it, another app writing it), so nothing shifts under the person.
+    It folds once the pane leaves the view (into one that shows sidecars as files, or into one that folds with it no longer selected), goes to another folder, shows or closes search results, or its sidecar choice changes.
+    A sidecar selected with any of its pictures folds into them as the view comes, as it belongs to that picture.
   - **View ▸ Sidecar Files ▸ Show as Files, or Fold into Pictures, at first**, beside Hidden Files, checked;
     no keys;
     dimmed outside the preview views and the Viewer view.
