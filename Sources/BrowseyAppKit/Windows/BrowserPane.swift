@@ -1755,6 +1755,14 @@ final class BrowserPane {
         folderViewChanged()
     }
 
+    /// The content pane takes the pane's order, grouping, Folders First and hidden files, for the folder it lists next:
+    /// read again in place (`viewChanged`), or another one gone to.
+    func showOrder() {
+        content.setView(
+            sortBy: shownSortBy, direction: shownSortDirection, foldersFirst: shownFoldersFirst,
+            includeHidden: includeHidden, groupBy: shownGroupBy, groupReversed: shownGroupReversed)
+    }
+
     /// The pane's order, Folders First or hidden files changed: the content pane shows it, the folder is read again in
     /// place and the choice is saved with the tab.
     /// `keepingTree`: the tree sees to itself, and the folder read again leaves it alone.
@@ -1762,9 +1770,7 @@ final class BrowserPane {
     /// place, or the top with nothing selected; not (Hidden Files), the same items but for the hidden ones, the list
     /// staying where it was scrolled with the lead still in view if it was.
     func viewChanged(keepingTree: Bool = false, reordered: Bool = true) {
-        content.setView(
-            sortBy: shownSortBy, direction: shownSortDirection, foldersFirst: shownFoldersFirst,
-            includeHidden: includeHidden, groupBy: shownGroupBy, groupReversed: shownGroupReversed)
+        showOrder()
         tab.paneChanged(.view, in: self)
         tab.group?.tabChanged(tab)
         // No folder to read again (`toggleHiddenFiles` with an empty currentPath).

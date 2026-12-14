@@ -88,6 +88,25 @@ extension ExplorerWindowlessTests {
             #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
         }
 
+        // A folder kept with an order: the folder arrives listed in that order, not the one the pane had.
+        @Test func aFolderKeptWithAnOrderIsListedInIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let tab = try await harness.open()
+            let pane = tab.activePane
+            pane.sort(by: .size)
+            #expect(await waitUntil { pane.content.sortBy == .size && !pane.isNavigating })
+            await apply(
+                TabViewKeeps(
+                    pane: PaneKeeps(
+                        folder: real(harness, "Alpha"),
+                        view: FolderViewKeeps(view: .details, sort: FolderViewSort(by: .name, direction: .asc)))),
+                to: tab)
+            #expect(await waitUntil { pane.folderPath == real(harness, "Alpha") && !pane.isNavigating })
+            #expect(pane.sortBy == .name && pane.sortDirection == .asc)
+            #expect(pane.content.sortBy == .name && pane.content.sortDirection == .asc)
+            await harness.close()
+        }
+
         @Test func twoPanesOpenTheSecondWhereItWasClosedAndOnePaneClosesTheOneNotActive() async throws {
             let harness = try ExplorerHarness.windowless()
             let tab = try await harness.open()

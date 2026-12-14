@@ -335,6 +335,7 @@ extension MainWindowController {
                 // its own shows nothing new by itself.
                 pane.refreshColumns()
                 pane.content.setMode(pane.shownViewMode)
+                pane.showOrder()
                 pane.go(to: folder, cause: .command)
             } else {
                 pane.showTabViewSettings(orderBefore: before)
