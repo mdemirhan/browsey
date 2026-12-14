@@ -29,7 +29,7 @@ struct ContentLoaders {
     }
     /// Forgets what the response cache keeps of `paths`' details in the folder `folder`, so a read of them reads the
     /// disk: a read of the folder found they changed, though no change named them.
-    var forgetCachedDetails: @MainActor (_ folder: String, _ paths: [String]) -> Void = { _, _ in }
+    var forgetCachedDetails: @MainActor (_ paths: [String]) -> Void = { _ in }
     /// Reads the filter bar's dates the listing didn't give (Date Taken, Date Last Opened, a link's dates) off the
     /// main thread with cooperative cancel.
     var filterDates:
@@ -945,7 +945,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             keptFolder = kept
             if !onDisk.isEmpty {
                 tags.markChanged(onDisk)
-                loaders.forgetCachedDetails(path, onDisk)
+                loaders.forgetCachedDetails(onDisk)
             }
             readAgainIfReadInAnotherZone(path, reads)
             // The folder's movies' dates are kept by path: those that changed go, as for the folder on screen.
@@ -1023,7 +1023,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             details.markChanged(changedOrFound)
             if changedPaths != nil, !found.isEmpty {
                 tags.markChanged(found)
-                loaders.forgetCachedDetails(path, found)
+                loaders.forgetCachedDetails(found)
             }
             // A picture or a sidecar in iCloud only may have come down since: its date taken and its rating are asked
             // for again, once.
@@ -1754,7 +1754,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
         let links = listed.lazy.filter(\.isSymlink).map(\.path)
         if !links.isEmpty {
             details.markChanged(Array(links))
-            loaders.forgetCachedDetails(folderPath, Array(links))
+            loaders.forgetCachedDetails(Array(links))
         }
         // Under search results, the folder's own, kept for when they close.
         if searchDisplay != nil, var kept = keptFolder {
@@ -1762,7 +1762,7 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             let keptLinks = Array(kept.listedWhole.lazy.filter(\.isSymlink).map(\.path))
             if !keptLinks.isEmpty {
                 kept.details.markChanged(keptLinks)
-                loaders.forgetCachedDetails(folderPath, keptLinks)
+                loaders.forgetCachedDetails(keptLinks)
             }
             keptFolder = kept
         }
@@ -3281,10 +3281,12 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
             !newList
             && searchDisplay.map { $0.sortBy != display.sortBy || $0.sortDirection != display.sortDirection } == true
         // The same search run again finds the files as they are now: what was read of the results' details is read
-        // again, the short-lived cache of them let go of first so the read finds them as they are.
+        // again, the short-lived cache of them let go of first so the read finds them as they are, and so are those
+        // being read, so an answer from before keeps nothing; the reads for the rows on screen then stop, as the rows
+        // come again with the new run's results and ask anew.
         if runAgain {
-            let read = Dictionary(grouping: details.values.keys.lazy.map(\.string), by: NodePath.dirname)
-            for (folder, paths) in read { loaders.forgetCachedDetails(folder, paths) }
+            loaders.forgetCachedDetails((details.values.keys.map(\.string)) + details.reading.map(\.string))
+            cancelAllViewportMetadata()
             details.markChanged(nil)
         }
         if searchDisplay.map({ DiskPath($0.rootPath) }) != DiskPath(display.rootPath) || runAgain {
@@ -3493,17 +3495,10 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
 
     func metadata(for path: String) -> EntryMetadata? { details[path] }
 
-    /// One of an item's details as it is now: what was read of it since it last changed, else the listing's (read with
-    /// any change, `listed`), else what was read before the change, where the listing says nothing. `changed` says what
-    /// was read is from before a change, to be read again where the listing has nothing. The one rule for every reader
-    /// that shows details where no row on screen reads them again (the status bar's size, the Info panel's facts of
-    /// several items).
-    func detailNow<Value>(
-        at key: DiskPath, _ field: (EntryMetadata) -> Value?, listed: Value?
-    ) -> (value: Value?, changed: Bool) {
-        guard let read = details.values[key] else { return (listed, false) }
-        let changed = details.stale.contains(key)
-        return ((changed ? nil : field(read)) ?? listed ?? field(read), changed)
+    /// What is known of an item's details, to take each as it is now (`DetailsNow.value`), in one lookup.
+    func detailsNow(at key: DiskPath) -> DetailsNow {
+        guard let read = details.values[key] else { return DetailsNow(read: nil, changed: false) }
+        return DetailsNow(read: read, changed: details.stale.contains(key))
     }
 
     func folderSizeEntry(_ path: String) -> FolderSizeEntry { folderSizes.entry(path) }
@@ -4598,8 +4593,9 @@ final class ContentPaneController: NSViewController, ContentPaneHost {
                 // file changed since it was read; read again where the listing has no size. One lookup an item: most
                 // of a large selection was never read.
                 let listed = selected[index].sizeBytes
-                let (size, changed) = self.detailNow(at: DiskPath(item.path), \.sizeBytes, listed: listed)
-                if size == nil || (changed && listed == nil) { unread.append(item.path) }
+                let now = self.detailsNow(at: DiskPath(item.path))
+                let size = now.value(\.sizeBytes, listed: listed)
+                if size == nil || (now.changed && listed == nil) { unread.append(item.path) }
                 return size
             },
             folderSize: { [folderSizes] in folderSizes.entryNow($0) })

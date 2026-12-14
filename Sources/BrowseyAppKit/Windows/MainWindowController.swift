@@ -1586,7 +1586,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
             guard let service = self?.services.directoryService else { return paths.map { _ in .number(nil) } }
             return await service.values(of: paths, field: field)
         }
-        content.loaders.forgetCachedDetails = { [weak self] _, paths in
+        content.loaders.forgetCachedDetails = { [weak self] paths in
             self?.services.directoryService.cache.forgetDetails(of: paths)
         }
         content.loaders.filterDates = { [weak self] paths, field, timeZone, cancel in

@@ -702,6 +702,9 @@ final class InfoController {
     /// What the panel sums up of several items selected, as it would show them: a test seam.
     var selectionFactsShown: InfoSelectionFacts? { selectionDetails()?.facts }
 
+    /// The total size the panel shows of several items selected: a test seam.
+    var selectionSizeShown: SelectionSize? { selectionDetails()?.size }
+
     private func requestFileDetails(_ entries: [DirectoryEntry]) {
         content.requestMetadata(for: entries.filter { !$0.isFolderSizeEligible })
     }
@@ -712,13 +715,12 @@ final class InfoController {
         guard entries.count > 1 else { return nil }
         requestFileDetails(entries)
         let items = entries.map { SelectionItem(path: $0.path, isFolderSizeEligible: $0.isFolderSizeEligible) }
+        // Each file's size as it is now, as the status bar's: what was read since it changed, else the listing's.
         let size = SelectionSizing.summarize(
             items,
-            fileSize: { [content] path in
-                if let metadata = content.metadata(for: path) {
-                    return metadata.sizeStatus == .ready ? metadata.sizeBytes : nil
-                }
-                return nil
+            fileSizeAt: { [content] index, item in
+                content.detailsNow(at: DiskPath(item.path)).value(
+                    { $0.sizeStatus == .ready ? $0.sizeBytes : nil }, listed: entries[index].sizeBytes)
             },
             folderSize: { [folderSizes = host.folderSizes] in folderSizes.entryNow($0) })
         return SelectionDetails(entries: entries, size: size, facts: selectionFacts(entries))
@@ -817,19 +819,15 @@ final class InfoController {
         // As they are now: an item changed since its details were read (a folder another app wrote into) has the
         // listing's, read with the change, as no row on screen reads it again here.
         for entry in entries {
-            let key = DiskPath(entry.path)
+            let now = content.detailsNow(at: DiskPath(entry.path))
             facts.kindLabels.append(
-                content.detailNow(at: key, \.kindLabel, listed: nil).value
+                now.value(\.kindLabel, listed: entry.kindLabel)
                     ?? InfoPreview.fallbackKindLabel(
                         kind: BrowseyFoundation.EntryKind(rawValue: entry.kind.rawValue) ?? .other,
                         fileExtension: entry.fileExtension))
-            if let date = content.detailNow(at: key, \.createdAt, listed: entry.listedCreatedAt).value {
-                facts.created.append(date)
-            }
-            if let date = content.detailNow(at: key, \.modifiedAt, listed: entry.listedModifiedAt).value {
-                facts.modified.append(date)
-            }
-            facts.modes.append(content.detailNow(at: key, \.permissionMode, listed: entry.permissionMode).value)
+            if let date = now.value(\.createdAt, listed: entry.listedCreatedAt) { facts.created.append(date) }
+            if let date = now.value(\.modifiedAt, listed: entry.listedModifiedAt) { facts.modified.append(date) }
+            facts.modes.append(now.value(\.permissionMode, listed: entry.permissionMode))
         }
         return facts
     }

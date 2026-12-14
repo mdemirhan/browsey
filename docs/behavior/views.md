@@ -43,7 +43,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
   - For search results, dates, sizes and tags are read in the background, only the field needed and only while the results are ordered or grouped by it ("What the folder on screen needs is read for it" in [app.md](app.md)).
     The list is ordered and grouped again when the read ends and at most once a second while it goes on.
     Values read stay while the same folder is searched;
-    the same search run again reads them again, and the details of the results read before (their sizes, dates and modes in the List, the status bar and the Info panel), with the short-lived cache of them let go of first, so a file another app changed shows as it is now.
+    the same search run again reads them again, and the details of the results read before (their sizes, dates and modes in the List, the status bar and the Info panel), with the short-lived cache of them let go of first (those being read too, whose reads for the rows on screen stop, as the rows ask anew with the new run), so a file another app changed shows as it is now.
 
 ## Columns and sizes
 
@@ -813,7 +813,7 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
     on the left, in place of the path, only what the item on screen is (a picture's pixels and zoom, a PDF's page, a text's line and format), giving way first;
     with nothing said of it, the path, as in every view.
     The selection's size is as the file is now: one another app rewrote since its details were read takes the size the folder read again gives, though the Viewer view has no rows on screen to read its details again as the List's do; one the listing gives no size (a link) has its details read again.
-    The Info panel's facts of several items (their kinds, dates and modes) follow the same rule (`detailNow`, one for both), so a folder another app wrote into shows its new date though no row on screen reads it again.
+    The Info panel's facts and total of several items (their kinds, dates, modes and sizes) follow the same rule (`DetailsNow`, one for all of them), so a folder another app wrote into shows its new date, and a file rewritten its new size, though no row on screen reads them again.
   - **Memory, RAWs and reading ahead**: each picture among several is made at its place's size, made again larger if its place grows, and at the screen's once it shows alone;
     a RAW shows its embedded JPEG until zoomed;
     nothing is read ahead while several show, the next page neither.

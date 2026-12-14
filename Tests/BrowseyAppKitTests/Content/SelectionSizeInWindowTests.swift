@@ -80,6 +80,33 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
+        // Several files selected in the Icons view, the Info panel open, one of them rewritten by another app: the
+        // panel's total is of the files as they are now, as the status bar's is.
+        @Test func theInfoPanelSaysTheTotalOfFilesRewrittenElsewhere() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = harness.folder.appending("Two")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let a = folder.appendingPathComponent("a.txt")
+            let b = folder.appendingPathComponent("b.txt")
+            try String(repeating: "a", count: 26).write(to: a, atomically: true, encoding: .utf8)
+            try String(repeating: "b", count: 10).write(to: b, atomically: true, encoding: .utf8)
+            let window = try await WritingWindow.open(folder.path, in: harness)
+            let tab = window.tab
+            let info = try #require(tab.infoController)
+            tab.content.requestMetadata(for: [a.path, b.path])
+            #expect(await waitUntil { !tab.content.isReadingDetails })
+            tab.perform(.viewAsIcons)
+            #expect(await waitUntil { tab.content.mode == .icons })
+            try String(repeating: "c", count: 58).write(to: a, atomically: true, encoding: .utf8)
+            tab.services.directoryService.cache.clear()
+            window.harness.windows.folderChanged(
+                windowID: tab.windowID, FolderChange(path: tab.folderPath, changedPaths: [a.path]))
+            #expect(await waitUntil { tab.content.listedEntry(at: a.path)?.sizeBytes == 58 })
+            window.select(["a.txt", "b.txt"])
+            #expect(info.selectionSizeShown?.totalBytes == 68, "\(String(describing: info.selectionSizeShown))")
+            await window.close()
+        }
+
         // The same search run again (Search Again) after another app rewrote a result: the status bar says its size as
         // it is now, and its details, read before, are read again as it is now.
         @Test func searchAgainSaysTheSizeOfAResultRewrittenElsewhere() async throws {
