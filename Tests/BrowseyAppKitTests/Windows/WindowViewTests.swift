@@ -215,7 +215,8 @@ extension ExplorerWindowlessTests {
             #expect(
                 await waitUntil {
                     waiting.panes.count == 2 && waiting.panes[0].folderPath == real(harness, "Beta")
-                        && waiting.panes[1].folderPath == real(harness, "Alpha") && !waiting.isNavigating
+                        && waiting.panes[1].folderPath == real(harness, "Alpha")
+                        && waiting.panes.allSatisfy { !$0.isNavigating } && waiting.keepsWaiting == nil
                 })
             #expect(waiting.panes[0].viewMode == .details && waiting.panes[0].sortBy == .size)
             #expect(waiting.panes[0].content.sortBy == .size && waiting.panes[0].sortDirection == .desc)
@@ -397,6 +398,91 @@ extension ExplorerWindowlessTests {
             #expect(titleNow() == title)
             #expect(
                 harness.store.windowPreferences(back.recordID).openTabs.map { $0.keepsWaiting == nil } == [true, true])
+        }
+
+        /// A window brought back with a tab in front and one not shown yet waiting for `kept`: the window and that tab.
+        private func restoredWaiting(
+            _ harness: ExplorerHarness, _ tab: MainWindowController, _ kept: TabViewKeeps
+        ) async throws -> (group: ExplorerTabGroup, tab: MainWindowController) {
+            var front = tab.openTab
+            front.keepsWaiting = nil
+            var waiting = front
+            waiting.keepsWaiting = kept
+            let before = harness.windows.count
+            #expect(harness.windows.controller.openWindowFrom(nil, tabs: [front, waiting], activeTabIndex: 0))
+            #expect(await waitUntil { harness.windows.count == before + 1 })
+            let group = try #require(harness.windows.newestGroup)
+            return (group, group.tabs[1])
+        }
+
+        /// `restored`'s title as the tab bar shows it now.
+        private func title(of restored: MainWindowController, in group: ExplorerTabGroup) -> String {
+            group.refreshTitles()
+            return restored.window?.tab.title ?? ""
+        }
+
+        // A folder a tab not shown yet waits for, gone: on its way, the tab is titled with the folder above it, which it
+        // opens, not the gone one or the one it started on.
+        @Test func aTabOnItsWayToAGoneFolderIsTitledWithTheOneAboveIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta") + "/Gone since"))
+            let (group, restored) = try await restoredWaiting(harness, tab, kept)
+            #expect(title(of: restored, in: group) == "Gone since")
+            var onTheWay: String?
+            restored.panes[0].whenFirstReadFinished { _ in onTheWay = self.title(of: restored, in: group) }
+            group.select(restored)
+            #expect(await waitUntil { onTheWay != nil })
+            #expect(onTheWay == "Beta")
+            #expect(
+                await waitUntil { restored.panes[0].folderPath == self.real(harness, "Beta") && !restored.isNavigating }
+            )
+            #expect(title(of: restored, in: group) == "Beta")
+        }
+
+        // A folder a tab not shown yet waits for that can't be read: its title isn't left naming it once the read has
+        // failed.
+        @Test func aTabWhoseFolderCantBeReadIsntLeftTitledWithIt() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let locked = harness.folder.appending("Locked")
+            try FileManager.default.createDirectory(at: locked, withIntermediateDirectories: false)
+            try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: locked.path)
+            defer { try? FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: locked.path) }
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Locked")))
+            let (group, restored) = try await restoredWaiting(harness, tab, kept)
+            group.select(restored)
+            #expect(await waitUntil { restored.panes[0].navigationCount > 1 && !restored.panes[0].isNavigating })
+            #expect(await waitUntil { restored.panes[0].arrivingFolder == nil })
+            #expect(
+                title(of: restored, in: group) != "Locked" || restored.panes[0].folderPath == real(harness, "Locked"))
+        }
+
+        // A click elsewhere while a tab first shown is on its way to its folder ends its title for that folder at once,
+        // whichever way the pane is sent: the tab is titled, kept and saved as where it went.
+        @Test func aClickElsewhereOnTheWayEndsTheTitleOfTheFolderLeft() async throws {
+            let harness = try ExplorerHarness.windowless()
+            defer { Task { await harness.close() } }
+            let tab = try await harness.open()
+            let kept = TabViewKeeps(panes: 1, pane: PaneKeeps(folder: real(harness, "Beta")))
+            let (group, restored) = try await restoredWaiting(harness, tab, kept)
+            // Right after it has taken what it waited for, on its way to Beta: sent to Gamma instead.
+            restored.panes[0].whenFirstReadFinished { _ in restored.go(to: self.real(harness, "Gamma")) }
+            group.select(restored)
+            #expect(
+                await waitUntil {
+                    restored.panes[0].folderPath == self.real(harness, "Gamma") && !restored.panes[0].isNavigating
+                })
+            #expect(restored.panes[0].arrivingFolder == nil && restored.keepsWaiting == nil)
+            #expect(title(of: restored, in: group) == "Gamma")
+            #expect(
+                await waitUntil {
+                    let saved = harness.store.windowPreferences(group.recordID).openTabs
+                    return saved.count == 2 && saved[1].keepsWaiting == nil
+                        && saved[1].path.map { self.resolved($0) } == self.real(harness, "Gamma")
+                })
         }
 
         // A tab not shown yet moved to a window of its own takes what it waited for there, shown at once.

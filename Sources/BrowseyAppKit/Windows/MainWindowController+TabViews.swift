@@ -27,9 +27,10 @@ extension MainWindowController {
 
     /// Applies `keeps`, a tab view's or a window view's tab's own: its folders that are gone open the nearest folder
     /// above, with a notice once they are applied (after the question about a file's edits, nothing on Cancel).
-    func applyNoticingGoneFolders(_ keeps: TabViewKeeps, ownTab: Bool = false) {
+    /// `titlesArrival`: each pane it sends to a folder is titled with it while it goes there (`BrowserPane.arriving`).
+    func applyNoticingGoneFolders(_ keeps: TabViewKeeps, ownTab: Bool = false, titlesArrival: Bool = false) {
         let replaced = withGoneFoldersReplaced(keeps)
-        apply(replaced.keeps) { [weak self] in
+        apply(replaced.keeps, titlesArrival: titlesArrival) { [weak self] in
             guard let self else { return }
             if replaced.count > 0, preferences.notificationsEnabled {
                 let notice = WindowNotice.tabViewFoldersGone(panes: replaced.count, ownTab: ownTab)
@@ -53,26 +54,14 @@ extension MainWindowController {
 
     /// `keeps`, applied once the tab's first folder is read (at once when it has been): each tab of a window view, its
     /// tab view's or its own, as it is first shown.
+    /// It stops waiting as it takes them; while its panes go on to their folders, its title names those, not the one
+    /// it started on (`titlesArrival`), and nothing else reads that title.
     func applyWhenReady(_ keeps: TabViewKeeps, ownTab: Bool = false) {
         keepsWaiting = keeps
         panes.first?.whenFirstReadFinished { [weak self] _ in
             guard let self else { return }
-            applyNoticingGoneFolders(keeps, ownTab: ownTab)
-            stopWaitingOnceArrived()
-        }
-    }
-
-    /// The tab has taken what it waited for: it stops waiting once each of its panes has arrived where it was sent, so
-    /// until then its title names the folders it goes to, not the one it started on, and a quit keeps it waiting.
-    private func stopWaitingOnceArrived() {
-        var going = panes.count
-        for pane in panes {
-            pane.whenNavigationSettles { [weak self] in
-                going -= 1
-                guard going == 0, let self else { return }
-                keepsWaiting = nil
-                group?.tabChanged(self)
-            }
+            keepsWaiting = nil
+            applyNoticingGoneFolders(keeps, ownTab: ownTab, titlesArrival: true)
         }
     }
 
@@ -328,7 +317,7 @@ extension MainWindowController {
     /// `keeps` applied: the second pane opened or closed as ⌘\ does, the divider, hidden files, then each pane given
     /// settings takes them and goes to its folder where the tab view keeps one, and its viewer opens where it keeps
     /// one. `then` runs once it is applied: not on Cancel to a question about a file's edits.
-    func apply(_ keeps: TabViewKeeps, then: (() -> Void)? = nil) {
+    func apply(_ keeps: TabViewKeeps, titlesArrival: Bool = false, then: (() -> Void)? = nil) {
         let applied = TabViews.applying(keeps, to: tabViewState, columnWidth: workspace.paneColumnWidth)
         // A pane whose Viewer view shows a file with edits not saved, given another view or folder: they are asked
         // about before either changes; Cancel applies nothing. A tab view that keeps the Viewer view there (the same
@@ -362,7 +351,7 @@ extension MainWindowController {
             }
             return false
         })?.0 {
-            afterLeavingViewer(of: panes[live(index)]) { $0.apply(keeps, then: then) }
+            afterLeavingViewer(of: panes[live(index)]) { $0.apply(keeps, titlesArrival: titlesArrival, then: then) }
             return
         }
         if case .closed(let index)? = applied.secondPane, panes.indices.contains(index),
@@ -370,7 +359,7 @@ extension MainWindowController {
         {
             // A pane with a file's edits not saved closes only once they are saved or dropped; Cancel applies
             // nothing.
-            afterLeavingViewer(of: panes[index]) { $0.apply(keeps, then: then) }
+            afterLeavingViewer(of: panes[index]) { $0.apply(keeps, titlesArrival: titlesArrival, then: then) }
             return
         }
         switch applied.secondPane {
@@ -414,6 +403,7 @@ extension MainWindowController {
                 let opensViewer = applied.viewers[index] != nil
                 if opensViewer { pane.showingFileIn = DiskPath(folder) }
                 pane.go(to: folder, cause: .command)
+                if titlesArrival { pane.arriving(at: folder) }
                 if opensViewer { pane.whenNavigationSettles { [weak pane] in pane?.showingFileIn = nil } }
             } else {
                 pane.showTabViewSettings(orderBefore: before)

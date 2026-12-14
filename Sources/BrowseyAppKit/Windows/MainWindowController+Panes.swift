@@ -518,7 +518,8 @@ extension MainWindowController {
                     homePath: trashHomePath, startupDiskName: disk
                 ).label
             }
-            return ExplorerTabs.folderDisplayName(pane.shownFolderPath, homePath: trashHomePath, startupDiskName: disk)
+            return ExplorerTabs.folderDisplayName(
+                pane.arrivingFolder ?? pane.shownFolderPath, homePath: trashHomePath, startupDiskName: disk)
         }
         return names.joined(separator: " | ")
     }

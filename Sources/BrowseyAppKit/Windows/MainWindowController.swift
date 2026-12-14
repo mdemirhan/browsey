@@ -863,7 +863,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
                 searchRunning: false, homePath: trashHomePath, startupDiskName: services.startupDisk.name)
         }
         return ExplorerTabs.describe(
-            currentPath: shownFolderPath, searchVisible: session.resultsVisible, searchQuery: session.committedQuery,
+            currentPath: titleFolderPath, searchVisible: session.resultsVisible, searchQuery: session.committedQuery,
             searchRootPath: session.rootPath, searchRunning: session.isRunning, homePath: trashHomePath,
             startupDiskName: services.startupDisk.name)
     }
@@ -871,7 +871,7 @@ final class MainWindowController: NSWindowController, NSWindowDelegate {
     /// The folder the tab's title names: the one it shows, or for a window view's tab not shown yet, the one its active
     /// pane will show (`titleFolders`).
     var titleFolderPath: String {
-        guard let waiting = titleFolders else { return shownFolderPath }
+        guard let waiting = titleFolders else { return activePane.arrivingFolder ?? shownFolderPath }
         return waiting.panes[waiting.active]
     }
 

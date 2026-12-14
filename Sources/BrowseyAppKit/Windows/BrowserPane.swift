@@ -1522,6 +1522,30 @@ final class BrowserPane {
     /// A link to a folder was looked up: nothing has opened in the pane since `token` was taken.
     var navigationCount: Int { navigationToken }
 
+    /// Where a window view's tab sent the pane as the tab was first shown, and the navigation taking it there.
+    private var arrival: (folder: String, navigation: Int)?
+
+    /// The folder the pane is on its way to for a window view's tab first shown: what the tab's title names for the pane
+    /// meanwhile, not the folder it started on. Nil once it is there, once another navigation has begun (a click
+    /// elsewhere, by any way), or once its own has ended without arriving. Only the title reads it.
+    var arrivingFolder: String? {
+        guard let arrival, navigationToken <= arrival.navigation, DiskPath(folderPath) != DiskPath(arrival.folder)
+        else { return nil }
+        return arrival.folder
+    }
+
+    /// Right after the pane was sent to `folder` (`go`), whose navigation is the next to begin: the title names it
+    /// until it settles.
+    func arriving(at folder: String) {
+        let navigation = navigationToken + 1
+        arrival = (folder, navigation)
+        whenNavigationSettles { [weak self] in
+            guard let self, arrival?.navigation == navigation else { return }
+            arrival = nil
+            tab.group?.refreshTitles()
+        }
+    }
+
     // MARK: How the folder is shown
 
     /// The folder on screen is let go of: the file list shows nothing.
