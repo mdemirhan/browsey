@@ -77,6 +77,10 @@ struct StateFilesFrom300Tests {
                 "added in 3.1: whether picture zoom in the Viewer scales by physical screen pixels on Retina; off at first"
         ),
         Expected(
+            path: ["preferences", "viewerShowsHDR"], kind: .added, reads: .bool(true),
+            reason: "added in 3.3: whether the Viewer shows HDR photos with the display's extra brightness; on at first"
+        ),
+        Expected(
             path: ["preferences", "lastRunVersion"], kind: .added, reads: .null,
             reason: "added in 3.1: the version that ran last, so a newer one says once what is new; none before"),
         Expected(
@@ -202,7 +206,7 @@ struct StateFilesFrom300Tests {
         let atDefault = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == defaults[$0] }
         #expect(atDefault == ["previewSidecars", "leavesViewerInAnotherFolder"])
         let missing = PreferenceKey.allCases.map(\.rawValue).filter { wrote[$0] == nil }
-        #expect(missing == ["viewerZoomPhysicalPixels", "lastRunVersion"])
+        #expect(missing == ["viewerZoomPhysicalPixels", "viewerShowsHDR", "lastRunVersion"])
     }
 
     @Test func everyFolderViewThat300WritesIsReadBackAsItWasWritten() throws {

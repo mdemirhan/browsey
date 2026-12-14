@@ -68,10 +68,10 @@ extension PreferenceKey {
             [.notifications, .commands]
         case .markClipboardItems:
             [.clipboardMarks, .commands]
-        case .memoryForSpeed, .viewerZoomPhysicalPixels:
-            // How far the viewer reads ahead, which it reads at each step, what its pictures make and keep and how
-            // their zoom scales on Retina displays, which follow at once, and Settings shows them; the Previews view's
-            // budgets and how far it reads ahead, which follow at once.
+        case .memoryForSpeed, .viewerZoomPhysicalPixels, .viewerShowsHDR:
+            // How far the viewer reads ahead, which it reads at each step, what its pictures make and keep, whether
+            // with HDR, and how their zoom scales on Retina displays, which follow at once, and Settings shows them;
+            // the Previews view's budgets and how far it reads ahead, which follow at once.
             [.previews, .commands]
         case .iconPreviewKindsOff, .previewFormatBadges:
             // Nothing of the toolbar or the menus reads them.

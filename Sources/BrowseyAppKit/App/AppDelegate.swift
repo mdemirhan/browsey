@@ -88,6 +88,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         let (explorerWindows, pageWindows) = startServices()
         // The Previews view's budgets, and the walk of its cache on disk a while later.
         PreviewThumbnails.start(preferences.memoryForSpeed)
+        // Whether the viewer's pictures are made with HDR, the app's, before any window asks for one.
+        PictureLoader.shared.showsHDR = preferences.viewerShowsHDR
         followWindowVisibility()
         buildMenus(explorerWindows)
         let flagValues = Set(
@@ -540,6 +542,8 @@ public final class AppDelegate: NSObject, NSApplicationDelegate {
         appearance.preferencesChanged(preferences, change)
         // The Previews view's budgets are the app's, followed with no window open too.
         if change.keys.contains(.memoryForSpeed) { PreviewThumbnails.apply(preferences.memoryForSpeed) }
+        // So is whether the viewer's pictures are made with HDR, which every viewer shares.
+        if change.keys.contains(.viewerShowsHDR) { PictureLoader.shared.showsHDR = preferences.viewerShowsHDR }
         explorerWindows?.preferencesChanged(preferences, change)
         pageWindows?.preferencesChanged(preferences, change)
         if change.keys.contains(.shortcutOverrides) || change.keys.contains(.defaultTextEditor)

@@ -14,17 +14,19 @@ extension TextViewerController {
     }
 
     /// The screen the viewer is on, in pixels, which pictures are made for, and whether it shows light above white.
-    var pictureRoom: (size: CGSize, hdr: Bool) { Self.pictureRoom(on: view.window?.screen) }
+    var pictureRoom: (size: CGSize, hdr: Bool) {
+        Self.pictureRoom(on: view.window?.screen, showsHDR: pictures.showsHDR)
+    }
 
     /// The room a picture is made for on `screen` (the main one where it is nil): its pixels, and whether it shows the
-    /// light above white.
-    static func pictureRoom(on screen: NSScreen?) -> (size: CGSize, hdr: Bool) {
+    /// light above white, never where HDR is turned off (`showsHDR`, Settings → Previews ▸ Show HDR photos in HDR).
+    static func pictureRoom(on screen: NSScreen?, showsHDR: Bool) -> (size: CGSize, hdr: Bool) {
         guard let screen = screen ?? NSScreen.main else {
             return (CGSize(width: 3840, height: 2160), false)
         }
         let scale = screen.backingScaleFactor
         let size = CGSize(width: screen.frame.width * scale, height: screen.frame.height * scale)
-        return (size, screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1)
+        return (size, showsHDR && screen.maximumPotentialExtendedDynamicRangeColorComponentValue > 1)
     }
 
     /// Whether a picture shows now.

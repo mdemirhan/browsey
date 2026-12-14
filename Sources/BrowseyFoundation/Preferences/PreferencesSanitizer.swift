@@ -394,6 +394,7 @@ public enum PreferencesSanitizer {
             iconPreviewKindsOff: choices(record["iconPreviewKindsOff"], defaults.iconPreviewKindsOff),
             previewFormatBadges: bool(record, "previewFormatBadges", defaults.previewFormatBadges),
             viewerZoomPhysicalPixels: bool(record, "viewerZoomPhysicalPixels", defaults.viewerZoomPhysicalPixels),
+            viewerShowsHDR: bool(record, "viewerShowsHDR", defaults.viewerShowsHDR),
             autoCalculateFolderSizes: bool(record, "autoCalculateFolderSizes", defaults.autoCalculateFolderSizes),
             showAvailableSpace: bool(record, "showAvailableSpace", defaults.showAvailableSpace),
             folderTreeOpen: bool(record, "folderTreeOpen", defaults.folderTreeOpen),

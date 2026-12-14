@@ -199,6 +199,10 @@ final class SettingsPageView: NSView {
             "On a Retina display, 100% shows one photo pixel on each screen pixel. When this is off, 100% shows each "
                 + "photo pixel as 2×2 screen pixels.",
             \.viewerZoomPhysicalPixels)
+        toggle(
+            viewer, "Show HDR photos in HDR",
+            "When this is off, HDR photos show in standard range, without the display’s extra brightness.",
+            \.viewerShowsHDR)
         // The format on the pictures comes above the longer list of the kinds of the icon previews.
         let pictures = section("Preview Grid and Preview Rows")
         toggle(

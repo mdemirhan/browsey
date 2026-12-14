@@ -67,6 +67,9 @@ public struct AppPreferences: Codable, Equatable, Sendable {
     /// On a Retina display, picture zoom in the Viewer maps one picture pixel to one physical screen pixel at 100%
     /// (matching Capture One and Lightroom); off at first, matching macOS Preview's display points (Settings → Previews).
     public var viewerZoomPhysicalPixels: Bool
+    /// The Viewer shows a photo with HDR (a gain map, a ProRAW) with the display's extra brightness where the display
+    /// has it; off, in standard range (Settings → Previews). On at first.
+    public var viewerShowsHDR: Bool
     /// With the Info panel open, the one folder selected in the home folder is measured by itself.
     public var autoCalculateFolderSizes: Bool
     /// The room left on the disk in every folder's status bar; off, only at a disk's top folder and for a disk
@@ -174,7 +177,7 @@ public struct AppPreferences: Codable, Equatable, Sendable {
             viewerFilmstrip: .first, leavesViewerInAnotherFolder: true,
             notificationsEnabled: true,
             markClipboardItems: true, iconPreviewKindsOff: [], previewFormatBadges: false,
-            viewerZoomPhysicalPixels: false,
+            viewerZoomPhysicalPixels: false, viewerShowsHDR: true,
             autoCalculateFolderSizes: true, showAvailableSpace: false, folderTreeOpen: true, propertiesOpen: false,
             infoPanelPoppedOut: false, infoPanelPopOutShown: false, infoFoldedSections: [.more],
             topToolbarItems: ToolbarItems.defaultTopItems, terminalApp: nil,

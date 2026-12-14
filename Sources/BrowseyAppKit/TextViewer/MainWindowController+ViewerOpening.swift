@@ -163,7 +163,7 @@ extension MainWindowController {
         if Self.isPictureFile(entry) {
             opening.waitsForPicture = true
             let rawFiles = pane.viewerSettings(preferences).rawFiles
-            let room = TextViewerController.pictureRoom(on: window.screen)
+            let room = TextViewerController.pictureRoom(on: window.screen, showsHDR: PictureLoader.shared.showsHDR)
             // As the viewer will ask for it (`PictureSlot.currentWants`), at the screen's size and whole where More
             // makes one with the picture, so what is made now is what it draws, not made again.
             let shows = rawFiles.show

@@ -505,6 +505,25 @@ final class PictureLoader {
         fitParts()
     }
 
+    /// Settings → Previews ▸ Show HDR photos in HDR: off, every picture is made in standard range, whatever its window's
+    /// display shows. Turned either way, every picture kept goes, as a picture made with HDR would otherwise do for one
+    /// asked for without (`PictureVersions.lacksLight`), and a file a slot waits for is asked for anew; what the slots
+    /// draw stays until another file shows, as they keep their own.
+    var showsHDR = true {
+        didSet {
+            guard showsHDR != oldValue else { return }
+            if !showsHDR { shownWants?.wants.hdr = false }
+            // Forgotten as a file changed on disk is: work running is dropped as it ends, and work waiting that a slot
+            // listens for is asked for again, the rest given up, as the viewers ask for the files ahead at their next step.
+            let busy = Set(running.map(\.key)).union(pending.map(\.key))
+            cache.removeAll()
+            wholes.removeAll()
+            wholesRefused.removeAll()
+            for key in busy { forget(key) }
+            fitParts()
+        }
+    }
+
     /// Settings → General ▸ Use more memory, disk and processor for speed: how many pictures are made at once, and what they may keep.
     func use(_ next: MemoryForSpeed) {
         guard atOnce != next.picturesAtOnce || (level != nil && level != next) else { return }
@@ -681,6 +700,7 @@ final class PictureLoader {
         sidecars: [DirectoryEntry]? = nil, onChange: ((PictureVersions) -> Void)? = nil
     ) -> Int? {
         var wants = wants
+        if !showsHDR { wants.hdr = false }
         let key = PictureKey(DiskPath(path), wants.adjustments)
         // What the file shown asks for now (J may ask for the other kind), which its work begun ahead goes on to.
         if !ahead { shownWants = (key, wants) }
@@ -913,6 +933,9 @@ final class PictureLoader {
     private func schedule(
         _ path: String, wants: PictureWants, ahead: Bool, starts: Bool = true, sidecars: [DirectoryEntry]? = nil
     ) {
+        // Asked for before HDR was turned off (work running then, going on to the file shown's): made without it now.
+        var wants = wants
+        if !showsHDR { wants.hdr = false }
         let key = PictureKey(DiskPath(path), wants.adjustments)
         let kept = cache.peek(key)
         let step: Step?

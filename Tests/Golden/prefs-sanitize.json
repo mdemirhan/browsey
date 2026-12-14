@@ -92,6 +92,7 @@
           "iconPreviewKindsOff": [],
           "previewFormatBadges": false,
           "viewerZoomPhysicalPixels": false,
+          "viewerShowsHDR": true,
           "autoCalculateFolderSizes": true,
           "showAvailableSpace": false,
           "folderTreeOpen": true,
@@ -362,6 +363,7 @@
           "iconPreviewKindsOff": [],
           "previewFormatBadges": false,
           "viewerZoomPhysicalPixels": false,
+          "viewerShowsHDR": true,
           "autoCalculateFolderSizes": true,
           "showAvailableSpace": false,
           "folderTreeOpen": true,
@@ -6503,6 +6505,18 @@
       "name": "328: viewer zoom physical pixels that isn't true or false is off",
       "base": "0: empty object",
       "input": {"defaultTheme": null, "text": "{\"preferences\":{\"viewerZoomPhysicalPixels\":\"yes\"}}"},
+      "changes": {}
+    },
+    {
+      "name": "329: HDR turned off in the viewer is kept",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"viewerShowsHDR\":false}}"},
+      "changes": {"preferences": {"viewerShowsHDR": false}}
+    },
+    {
+      "name": "330: viewer HDR that isn't true or false is on",
+      "base": "0: empty object",
+      "input": {"defaultTheme": null, "text": "{\"preferences\":{\"viewerShowsHDR\":0}}"},
       "changes": {}
     }
   ]

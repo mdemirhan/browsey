@@ -151,6 +151,9 @@ final class ViewerPictures {
     /// files ahead.
     var listedSidecars: (String) -> [DirectoryEntry]? = { _ in nil }
 
+    /// Whether its pictures are made with HDR where the display shows it: the loader's, which every viewer shares.
+    var showsHDR: Bool { loader.showsHDR }
+
     init(loader: PictureLoader = .shared) {
         self.loader = loader
         main = PictureSlot(panel: stage.main, loader: loader)

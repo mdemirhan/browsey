@@ -935,6 +935,62 @@ private final class LightsAsked: @unchecked Sendable {
         loader.stopListening("/bright.heic", token)
     }
 
+    // Show HDR photos in HDR turned off: the picture kept with the light goes, the slot showing it hears nothing (it
+    // keeps drawing what it has until another file shows), and asked for again on a display with the light it is made
+    // without it. Turned on again, it is made with it once more, as for a window moved onto such a display.
+    @Test func turningHDROffLetsGoOfPicturesMadeWithItAndMakesThemWithout() async throws {
+        let bright = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000), hasGainMap: true)
+        let asked = LightsAsked()
+        let loader = PictureLoader(pressure: MemoryPressure(), work: lightWork(bright, asked: asked))
+        let wants = PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: true)
+        var heard: [PictureVersions] = []
+        let token = loader.load("/bright.heic", wants: wants, ahead: false) { heard.append($0) }
+        #expect(await waitUntil { heard.last?.madeHDR == true })
+        let heardBefore = heard.count
+
+        loader.showsHDR = false
+        #expect(loader.versions(of: "/bright.heic") == nil)
+        await drainMainQueue()
+        #expect(heard.count == heardBefore)
+        #expect(asked.all == [true])
+
+        loader.load("/bright.heic", wants: wants, ahead: false)
+        #expect(await waitUntil { heard.count > heardBefore && heard.last?.renderTried == true })
+        #expect(heard.last?.madeHDR == false && heard.last?.rendered?.isHDR == false)
+        #expect(asked.all == [true, false])
+
+        loader.showsHDR = true
+        loader.load("/bright.heic", wants: wants, ahead: false)
+        #expect(await waitUntil { heard.last?.madeHDR == true }, "\(heard.map(\.madeHDR))")
+        #expect(asked.all == [true, false, true])
+        loader.stopListening("/bright.heic", token)
+    }
+
+    // Turned off while the file shown is being made with the light: what that work makes is dropped as it ends, and the
+    // file is made without the light for the slot waiting for it, which is never handed the picture with it.
+    @Test func turningHDROffWhileAPictureIsMadeWithItMakesItWithout() async throws {
+        let bright = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000), hasGainMap: true)
+        let asked = LightsAsked()
+        let held = Gate()
+        let loader = PictureLoader(
+            pressure: MemoryPressure(), work: lightWork(bright, asked: asked, holdAt: 1, held: held))
+        var heard: [PictureVersions] = []
+        let token = loader.load(
+            "/bright.heic", wants: PictureWants(embedded: true, rendered: true, room: Self.screen, hdr: true),
+            ahead: false
+        ) { heard.append($0) }
+        #expect(await waitUntil { asked.all.count == 1 })
+        loader.showsHDR = false
+        held.open()
+        #expect(await waitUntil { heard.last?.renderTried == true }, "\(asked.all)")
+        #expect(await waitUntil { loader.workCount == 0 })
+        await drainMainQueue()
+        #expect(asked.all == [true, false])
+        #expect(!heard.contains { $0.madeHDR })
+        #expect(loader.versions(of: "/bright.heic")?.madeHDR == false)
+        loader.stopListening("/bright.heic", token)
+    }
+
     // Two windows showing one photo with a gain map, one on a display with light above white and one on a display
     // without, each asking again as it hears of the picture (as a slot does): it is made with the light once, and
     // shared, never made again for each in turn.

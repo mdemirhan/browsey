@@ -359,6 +359,17 @@ import Testing
         #expect(recorder.saved["viewerZoomPhysicalPixels"] == .bool(false))
     }
 
+    // Show HDR photos in HDR is in the Viewer group, on at first.
+    @Test func showHDRPhotosInHDRIsOnAtFirst() throws {
+        let (controller, recorder) = Kit.make(tab: .previews)
+        let control = try Kit.control("Show HDR photos in HDR", SettingsSwitch.self, in: controller)
+        #expect(control.isOn)
+        Kit.click(control)
+        #expect(recorder.saved["viewerShowsHDR"] == .bool(false))
+        Kit.click(control)
+        #expect(recorder.saved["viewerShowsHDR"] == .bool(true))
+    }
+
     // The Viewer group comes first on the page, then Preview Grid and Preview Rows, then Icon Previews, 20 apart as
     // every group.
     @Test func theFormatOnPicturesComesAboveTheIconPreviews() throws {
