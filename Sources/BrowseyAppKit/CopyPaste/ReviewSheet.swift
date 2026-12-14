@@ -81,11 +81,15 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
     let cancelButton = SystemButton(title: "Cancel")
     let primaryButton = SystemButton(title: "")
     private let moreLink = SheetLink(title: "")
+    /// "What happens", "From …" and "In …" over the rows' second lines.
+    let headings = ReviewColumnHeadings()
     /// The rows listed: the first 300 until "Show all". Each is measured, and views are made only for those on screen
     /// and a margin around them, as thousands of views held the main thread for seconds: the window's layout engine
     /// takes longer for each frame set the more views it holds.
     private var listedRows: [ReviewRow] = []
-    private var addsLabel = ""
+    /// The width the listed rows keep at the right for their choices and chips: the widest of them, so the columns
+    /// of every row line up with the headings.
+    private var choiceReserve: CGFloat = 0
     /// Each listed row's top in the list and its height, at `measuredWidth`; measured again once the rows or the
     /// width change.
     private var rowTops: [CGFloat] = []
@@ -125,6 +129,8 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
                 self.model.showNewItems.toggle()
             }
         }
+        addSubview(headings)
+        headings.set(CopyPasteReview.columnTitles(model.review, action: model.action), conflicts: model.hasConflicts)
         cancelButton.target = self
         cancelButton.action = #selector(cancelPressed(_:))
         cancelButton.setAccessibilityIdentifier("reviewSheet.cancel")
@@ -171,12 +177,12 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         let focusedRow = focusedRowId
         let hadKeyboard = (window?.firstResponder as? NSView)?.isDescendant(of: self) ?? false
         listedRows = Array(model.visibleRows)
-        addsLabel = text.addsLabel
         version += 1
         measuredWidth = nil
         moreLink.title = ReviewSheetText.showAll(model.rows.count)
         moreLink.isHidden = model.hiddenRowCount == 0
         showsList = !model.rows.isEmpty
+        headings.isHidden = !showsList
         // The rows on screen show the change at once, as a choice changes them, not at the next layout.
         if list.bounds.width > 0 {
             measureRows(width: list.bounds.width)
@@ -193,11 +199,15 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
     // MARK: Layout
 
     override func barHeight(forWidth width: CGFloat) -> CGFloat {
-        bar?.height(forWidth: width) ?? 0
+        (bar?.height(forWidth: width) ?? 0) + (headings.isHidden ? 0 : headings.height)
     }
 
+    /// The bar, then the headings over the list.
     override func layoutBar(in rect: NSRect) {
-        bar?.frame = rect
+        let headingsHeight = headings.isHidden ? 0 : headings.height
+        bar?.frame = NSRect(x: rect.minX, y: rect.minY, width: rect.width, height: rect.height - headingsHeight)
+        headings.frame = NSRect(
+            x: rect.minX, y: rect.maxY - headingsHeight, width: rect.width, height: headingsHeight)
     }
 
     override func layoutRows(width: CGFloat) -> CGFloat {
@@ -238,15 +248,19 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
         rowHeights = []
         rowTops.reserveCapacity(listedRows.count)
         rowHeights.reserveCapacity(listedRows.count)
+        var reserve: CGFloat = 0
         for (index, row) in listedRows.enumerated() {
             if index > 0 { y += line }
-            measuringRow.configure(row, addsLabel: addsLabel, measuring: true) { _ in }
+            measuringRow.configure(row, measuring: true) { _ in }
             let height = measuringRow.height(forWidth: width)
+            reserve = max(reserve, measuringRow.trailingWidth)
             rowTops.append(y)
             rowHeights.append(height)
             y += height
         }
         measuredWidth = width
+        choiceReserve = reserve
+        headings.reserve = reserve
     }
 
     /// Makes views for the rows on screen and the margin around them, from those put by first, and puts by the rest.
@@ -284,12 +298,13 @@ final class CopyPasteReviewSheet: CopyPasteSheetView {
             liveViews[index] = view
             if shown[ObjectIdentifier(view)].map({ $0.index != index || $0.version != version }) ?? true {
                 let row = listedRows[index]
-                view.configure(row, addsLabel: addsLabel) { [weak self] choice in
+                view.configure(row) { [weak self] choice in
                     self?.model.choose(choice, for: row.node)
                 }
                 shown[ObjectIdentifier(view)] = (index, version)
             }
             let frame = NSRect(x: 0, y: rowTops[index], width: width, height: rowHeights[index])
+            view.choiceReserve = choiceReserve
             if view.frame != frame { view.frame = frame }
             if view.isHidden { view.isHidden = false }
         }
@@ -623,32 +638,42 @@ final class ReviewIntentChip: NSView {
     }
 }
 
-/// One item of the review: its glyph, name ("→ new name" when kept next to the existing one),
-/// where it is when nested deeper than the indent, what will happen to it, and its choice (or "Adds"); in a paste of
-/// both, whether it is moved or copied before that.
+/// One item of the review, in two lines: its glyph and name (with the folder it is in when nested deeper than the
+/// indent, or the name Keep Both gives), then what happens to it and what the two sides are, under the list's
+/// headings; a third where the choice has more to say (where a merge adds, what Replace takes). Its choice at the right; in a
+/// paste of both, whether it is moved or copied before that.
 @MainActor
 final class ReviewRowView: NSView, ThemeApplying {
     let glyph = SheetGlyphView(.file)
     let nameLabel = ThemedText { _ in NSAttributedString() }
+    /// Where both are kept, "→ notes copy.txt" after the name: the arrow, and the name it gets in blue.
+    let arrowLabel = ThemedText { _ in NSAttributedString() }
+    let newNameLabel = ThemedText { _ in NSAttributedString() }
     let pathLabel = ThemedText { _ in NSAttributedString() }
-    /// "Pasting" and "Already there", side by side, or one above the other where the row is narrow.
-    let factCards = [ReviewFactCard(), ReviewFactCard()]
-    /// A folder's "Inside: 12 new · 3 with the same name · 2 only in the one already there".
-    let contentsLabel: ThemedText
-    /// What the choice does: its symbol, then its words, in the color of what happens.
-    let outcomeSymbol = NSImageView()
+    /// "Skipping", "Replacing" in the color of what happens.
+    let actionLabel = ThemedText { _ in NSAttributedString() }
+    /// The side being pasted and the one already there, under "From …" and "In …".
+    let fromLabel = ThemedText { _ in NSAttributedString() }
+    let intoLabel = ThemedText { _ in NSAttributedString() }
     let detailLabel: ThemedText
     let popUp = ReviewChoicePopUp()
-    let addsLabel = ThemedText { _ in NSAttributedString() }
     let intent = ReviewIntentChip()
     private(set) var row: ReviewRow?
+    /// The width kept at the right for the choices and chips of every row, so the columns of all rows and the
+    /// headings line up.
+    var choiceReserve: CGFloat = 0 {
+        didSet { if choiceReserve != oldValue { needsLayout = true } }
+    }
     private var onChoice: (CopyPasteChoice) -> Void = { _ in }
     private var theme = AppearanceModel.shared.theme
-    private static let font = ThemeFonts.sans(DesignTokens.typeScale.body)
-    private static let nameFont = ThemeFonts.sans(DesignTokens.typeScale.body, .medium)
+    static let nameFont = ThemeFonts.sans(DesignTokens.typeScale.body, .medium)
+    static let smallFont = ThemeFonts.sans(DesignTokens.typeScale.small)
+    static let actionFont = ThemeFonts.sans(DesignTokens.typeScale.small, .semibold)
+    /// The name's line and the small lines under it: the fonts' natural lines.
+    private static let nameLine = ThemeFonts.normalLineHeight(nameFont)
+    static let smallLine = ThemeFonts.normalLineHeight(smallFont)
 
     init() {
-        contentsLabel = ThemedText(wrapping: true) { _ in NSAttributedString() }
         detailLabel = ThemedText(wrapping: true) { _ in NSAttributedString() }
         super.init(frame: .zero)
         setAccessibilityElement(true)
@@ -657,14 +682,16 @@ final class ReviewRowView: NSView, ThemeApplying {
         nameLabel.lineBreakMode = .byTruncatingMiddle
         pathLabel.lineBreakMode = .byTruncatingTail
         nameLabel.setAccessibilityIdentifier("reviewSheet.row.name")
-        detailLabel.setAccessibilityIdentifier("reviewSheet.row.detail")
-        contentsLabel.setAccessibilityIdentifier("reviewSheet.row.contents")
-        outcomeSymbol.setAccessibilityElement(false)
-        outcomeSymbol.imageScaling = .scaleProportionallyDown
+        newNameLabel.setAccessibilityIdentifier("reviewSheet.row.newName")
+        arrowLabel.setAccessibilityElement(false)
         pathLabel.setAccessibilityIdentifier("reviewSheet.row.path")
-        addsLabel.setAccessibilityIdentifier("reviewSheet.row.adds")
-        for view in [glyph, nameLabel, pathLabel] + factCards + [
-            contentsLabel, outcomeSymbol, detailLabel, popUp, addsLabel, intent,
+        actionLabel.setAccessibilityIdentifier("reviewSheet.row.action")
+        fromLabel.setAccessibilityIdentifier("reviewSheet.row.from")
+        intoLabel.setAccessibilityIdentifier("reviewSheet.row.into")
+        detailLabel.setAccessibilityIdentifier("reviewSheet.row.detail")
+        for view in [
+            glyph, nameLabel, arrowLabel, newNameLabel, pathLabel, actionLabel, fromLabel, intoLabel, detailLabel,
+            popUp, intent,
         ]
             as [NSView]
         {
@@ -679,57 +706,56 @@ final class ReviewRowView: NSView, ThemeApplying {
     override var isFlipped: Bool { true }
 
     /// Shows `row`. `measuring`: only for its height, so its choice menu is sized, not filled.
-    func configure(
-        _ row: ReviewRow, addsLabel adds: String, measuring: Bool = false,
-        onChoice: @escaping (CopyPasteChoice) -> Void
-    ) {
+    func configure(_ row: ReviewRow, measuring: Bool = false, onChoice: @escaping (CopyPasteChoice) -> Void) {
         self.row = row
         self.onChoice = onChoice
         measured = nil
         glyph.shape = row.kind == .folder ? .folder : .file
         let name = row.name
-        // Cut in the middle, as Finder cuts a name, so its end and its extension stay.
-        nameLabel.content = { theme in
-            let text = NSMutableAttributedString(
-                attributedString: singleLineText([(name, Self.nameFont, theme.palette.textPrimary)]))
-            let paragraph = NSMutableParagraphStyle()
-            paragraph.lineBreakMode = .byTruncatingMiddle
-            text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
-            return text
+        let newName = row.keepBothName
+        // Cut in the middle, as Finder cuts a name, so its end and its extension stay. Kept next to the one there,
+        // the name it gets follows it: "notes.txt → notes copy.txt".
+        nameLabel.content = { theme in Self.name(name, Self.nameFont, NSColor(theme.palette.textPrimary)) }
+        arrowLabel.isHidden = newName == nil
+        newNameLabel.isHidden = newName == nil
+        arrowLabel.content = { theme in singleLineText([("\u{2192}", Self.nameFont, theme.palette.textSecondary)]) }
+        newNameLabel.content = { theme in
+            Self.name(newName ?? "", Self.nameFont, ReviewActionLook.keepingBoth.color(theme))
         }
-        for (card, fact) in zip(factCards, row.facts) { card.set(fact) }
-        for card in factCards { card.isHidden = row.facts.count != factCards.count }
-        let contents = row.contents
-        contentsLabel.isHidden = contents == nil
-        let contentsStyle = TextStyle(
-            font: Self.font, color: { $0.palette.textSecondary },
-            lineHeight: Double(Self.lineHeight) / Double(Self.font.pointSize))
-        contentsLabel.content = { contentsStyle.string(contents ?? "", $0) }
-        nameLabel.toolTip = row.relativePath
+        nameLabel.toolTip = newName.map { "\(row.relativePath) \u{2192} \($0)" } ?? row.relativePath
+        newNameLabel.toolTip = nameLabel.toolTip
         let hint = ReviewSheetText.folderHint(row, maxIndentDepth: CopyPasteSheetLayout.maxIndentDepth)
-        pathLabel.isHidden = hint == nil
-        pathLabel.toolTip = hint
-        pathLabel.content = { theme in
-            singleLineText(
-                [(hint ?? "", Self.font, theme.palette.textSecondary)])
+        // Where both are kept, the new name takes the rest of the line; the name's tooltip still says where it is.
+        pathLabel.isHidden = hint == nil || newName != nil
+        pathLabel.toolTip = pathLabel.isHidden ? nil : hint
+        pathLabel.content = { theme in singleLineText([(hint ?? "", Self.smallFont, theme.palette.textSecondary)]) }
+        let look = ReviewActionLook(row)
+        let action = row.action
+        actionLabel.content = { theme in
+            NSAttributedString(
+                string: action, attributes: [.font: Self.actionFont, .foregroundColor: look.color(theme)])
         }
+        let facts = row.facts
+        fromLabel.content = { theme in facts.first.map { Self.factText($0, theme) } ?? NSAttributedString() }
+        intoLabel.content = { theme in facts.count > 1 ? Self.factText(facts[1], theme) : NSAttributedString() }
+        // The tooltip and VoiceOver say the column and the tag in words: "From “Downloads”: 2.1 MB · today · newer".
+        fromLabel.toolTip = facts.first?.line
+        intoLabel.toolTip = facts.count > 1 ? facts[1].line : nil
+        fromLabel.setAccessibilityLabel(facts.first?.line)
+        intoLabel.setAccessibilityLabel(facts.count > 1 ? facts[1].line : nil)
         let detail = row.detail
-        let look = ReviewOutcomeLook(row.choice)
-        outcome = look
-        outcomeSymbol.isHidden = look.symbol == nil
+        detailLabel.isHidden = detail == nil
         detailLabel.content = { theme in
             let paragraph = NSMutableParagraphStyle()
             paragraph.lineBreakMode = .byWordWrapping
-            paragraph.minimumLineHeight = Self.lineHeight
-            paragraph.maximumLineHeight = Self.lineHeight
             return NSAttributedString(
-                string: detail,
-                attributes: [.font: Self.font, .foregroundColor: look.textColor(theme), .paragraphStyle: paragraph])
+                string: detail ?? "",
+                attributes: [
+                    .font: Self.smallFont, .foregroundColor: look.detailColor(theme), .paragraphStyle: paragraph,
+                ])
         }
-        showOutcomeSymbol()
         if let choice = row.choice {
             popUp.isHidden = false
-            addsLabel.isHidden = true
             if measuring {
                 popUp.prepareWidth(row.choices, blockedReason: row.replaceBlockedReason)
             } else {
@@ -739,99 +765,85 @@ final class ReviewRowView: NSView, ThemeApplying {
             }
         } else {
             popUp.isHidden = true
-            addsLabel.isHidden = false
-            addsLabel.content = { theme in
-                singleLineText([(adds, Self.font, theme.palette.textSecondary)])
-            }
         }
         intent.isHidden = row.mode == nil
         if let mode = row.mode { intent.set(mode) }
+        let renamed = newName.map { "Kept as \u{201C}\($0)\u{201D}" }
+        let said = ([action, renamed].compactMap { $0 } + facts.map(\.line) + [detail].compactMap { $0 })
+            .joined(separator: ". ")
         setAccessibilityLabel(row.relativePath)
+        setAccessibilityHelp(said)
         needsLayout = true
         needsDisplay = true
     }
 
+    /// A name on one line, cut in the middle.
+    private static func name(_ name: String, _ font: NSFont, _ color: NSColor) -> NSAttributedString {
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingMiddle
+        return NSAttributedString(
+            string: name, attributes: [.font: font, .foregroundColor: color, .paragraphStyle: paragraph])
+    }
+
+    /// The widths of two names sharing `room`: each whole where both fit; else the shorter whole up to half, and the
+    /// longer the rest.
+    static func share(_ room: CGFloat, _ first: CGFloat, _ second: CGFloat) -> (CGFloat, CGFloat) {
+        guard first + second > room else { return (first, second) }
+        if first <= second {
+            let kept = min(first, room / 2)
+            return (kept, max(0, room - kept))
+        }
+        let kept = min(second, room / 2)
+        return (max(0, room - kept), kept)
+    }
+
+    /// "2.1 MB · today, 9:02 AM ↑": the side's text, with a green arrow where it is the newer, or a gray "=" where
+    /// the two look the same.
+    private static func factText(_ fact: ReviewFact, _ theme: Theme) -> NSAttributedString {
+        let text = NSMutableAttributedString(
+            attributedString: singleLineText([(fact.text, smallFont, theme.palette.textPrimary)]))
+        switch fact.tag {
+        case ReviewFact.newerTag?:
+            text.append(
+                NSAttributedString(
+                    string: " \u{2191}",
+                    attributes: [.font: actionFont, .foregroundColor: ReviewActionLook.adding.color(theme)]))
+        case ReviewFact.sameTag?:
+            text.append(singleLineText([(" =", actionFont, theme.palette.textSecondary)]))
+        default: break
+        }
+        let paragraph = NSMutableParagraphStyle()
+        paragraph.lineBreakMode = .byTruncatingTail
+        text.addAttribute(.paragraphStyle, value: paragraph, range: NSRange(location: 0, length: text.length))
+        return text
+    }
+
     var isReplacing: Bool { row?.choice == .overwrite }
 
-    private var leftPadding: CGFloat {
+    /// Where the name starts: indented by the row's depth, up to the deepest indent.
+    private var nameX: CGFloat {
         let layout = CopyPasteSheetLayout.self
         let depth = min(row?.depth ?? 0, layout.maxIndentDepth)
-        return CGFloat(layout.rowHorizontal + Double(depth) * layout.indent)
+        return CGFloat(layout.rowHorizontal + layout.glyphColumn + layout.rowColumnGap + Double(depth) * layout.indent)
     }
 
-    private var trailingWidth: CGFloat {
-        popUp.isHidden ? addsLabel.naturalWidth : popUp.preferredWidth
+    /// This row's choice and chip, with the gaps before them.
+    var trailingWidth: CGFloat {
+        let gap = CGFloat(CopyPasteSheetLayout.rowColumnGap)
+        var width: CGFloat = 0
+        if !popUp.isHidden { width += popUp.preferredWidth + gap }
+        if !intent.isHidden { width += intent.naturalSize.width + gap }
+        return width
     }
 
-    /// The chip's width with its gap, when the row has one.
-    private var intentWidth: CGFloat {
-        intent.isHidden ? 0 : intent.naturalSize.width + CGFloat(CopyPasteSheetLayout.rowColumnGap)
-    }
-
-    private func textWidth(_ width: CGFloat) -> CGFloat {
+    /// The lines under the name start where a top-level item's name does, and the third goes to the row's right.
+    private func detailWidth(_ width: CGFloat) -> CGFloat {
         let layout = CopyPasteSheetLayout.self
-        return max(
-            0,
-            width - leftPadding - CGFloat(layout.glyphColumn) - 2 * CGFloat(layout.rowColumnGap) - trailingWidth
-                - intentWidth - CGFloat(layout.rowHorizontal))
+        return max(1, width - CGFloat(layout.rowHorizontal) - ReviewColumns.textX)
     }
 
-    /// A line of the row's text: the font's natural line, 15 at 13 pt.
-    private static let lineHeight = ThemeFonts.normalLineHeight(font)
-
-    private var outcome = ReviewOutcomeLook.none
-
-    /// The outcome's symbol in its color, drawn again with the theme.
-    private func showOutcomeSymbol() {
-        guard let name = outcome.symbol else { return }
-        let size = CGFloat(CopyPasteSheetLayout.outcomeSymbolSize)
-        let configuration = NSImage.SymbolConfiguration(pointSize: size - 2, weight: .regular)
-            .applying(NSImage.SymbolConfiguration(paletteColors: [outcome.color(theme)]))
-        outcomeSymbol.image = NSImage(systemSymbolName: name, accessibilityDescription: nil)?
-            .withSymbolConfiguration(configuration)
-    }
-
-    /// The cards side by side while each has room, else one above the other.
-    private func cardsSideBySide(_ inner: CGFloat) -> Bool {
-        let layout = CopyPasteSheetLayout.self
-        return inner >= 2 * CGFloat(layout.factCardMinWidth) + CGFloat(layout.factCardGap)
-    }
-
-    private func cardsHeight(_ inner: CGFloat) -> CGFloat {
-        let gap = CGFloat(CopyPasteSheetLayout.factCardGap)
-        if cardsSideBySide(inner) {
-            let width = (inner - gap) / 2
-            return factCards.map { $0.height(forWidth: width) }.max() ?? 0
-        }
-        return factCards.reduce(0) { $0 + $1.height(forWidth: inner) } + gap / 2
-    }
-
-    /// The outcome's width: the line less its symbol, where it has one.
-    private func outcomeWidth(_ inner: CGFloat) -> CGFloat {
-        guard !outcomeSymbol.isHidden else { return inner }
-        let layout = CopyPasteSheetLayout.self
-        return max(1, inner - CGFloat(layout.outcomeSymbolSize + layout.outcomeSymbolGap))
-    }
-
-    /// The detail's height: it wraps where it is long, each line at `lineHeight`.
-    private func detailHeight(_ inner: CGFloat) -> CGFloat {
-        max(Self.lineHeight, ceil(detailLabel.height(forWidth: outcomeWidth(inner))))
-    }
-
-    private func contentsHeight(_ inner: CGFloat) -> CGFloat {
-        max(Self.lineHeight, ceil(contentsLabel.height(forWidth: inner)))
-    }
-
-    private var showsCards: Bool { !(factCards.first?.isHidden ?? true) }
-
-    private func textHeight(_ inner: CGFloat) -> CGFloat {
-        let gap = CGFloat(CopyPasteSheetLayout.rowTextGap)
-        var height = Self.lineHeight
-        if !pathLabel.isHidden { height += gap + Self.lineHeight }
-        if showsCards { height += 2 * gap + cardsHeight(inner) }
-        if !contentsLabel.isHidden { height += gap + contentsHeight(inner) }
-        if showsCards { height += gap }
-        return height + gap + detailHeight(inner)
+    private func detailHeight(_ width: CGFloat) -> CGFloat {
+        detailLabel.isHidden ? 0 : ceil(detailLabel.height(forWidth: detailWidth(width)))
     }
 
     /// The height last measured, and the width it was for: the sheet asks twice for each layout.
@@ -840,94 +852,85 @@ final class ReviewRowView: NSView, ThemeApplying {
     func height(forWidth width: CGFloat) -> CGFloat {
         if let measured, measured.width == width { return measured.height }
         let layout = CopyPasteSheetLayout.self
-        let content = max(
-            textHeight(textWidth(width)), CGFloat(layout.glyphSize), CGFloat(DesignTokens.controlHeights.regular))
-        let height = content + 2 * CGFloat(layout.rowVertical)
+        var content = Self.nameLine + CGFloat(layout.rowTextGap) + Self.smallLine
+        if !detailLabel.isHidden { content += CGFloat(layout.rowTextGap) + detailHeight(width) }
+        let height = max(content, CGFloat(DesignTokens.controlHeights.regular)) + 2 * CGFloat(layout.rowVertical)
         measured = (width, height)
         return height
     }
 
     func applyTheme(_ theme: Theme) {
         self.theme = theme
-        showOutcomeSymbol()
         needsDisplay = true
     }
 
     override func layout() {
         super.layout()
         let layout = CopyPasteSheetLayout.self
-        let height = bounds.height
-        let glyphX = leftPadding
-        let x = glyphX + CGFloat(layout.glyphColumn + layout.rowColumnGap)
-        // The glyph, the choice and the chip are centered on the cards where the row has them, so a folder's row,
-        // whose "Inside" line lies under its cards, lines up as a file's does; else on the row.
-        var middle = height / 2
-        let inner = textWidth(bounds.width)
         let gap = CGFloat(layout.rowTextGap)
-        // Each line takes 15; the labels keep their own height, so no descender is cut.
-        var y = (height - textHeight(inner)) / 2
-        let nameHeight = ceil(nameLabel.height(forWidth: 10_000))
-        nameLabel.frame = NSRect(x: x, y: y, width: inner, height: nameHeight)
-        y += Self.lineHeight + gap
-        if !pathLabel.isHidden {
-            let pathHeight = ceil(pathLabel.height(forWidth: 10_000))
-            pathLabel.frame = NSRect(x: x, y: y, width: inner, height: pathHeight)
-            y += Self.lineHeight + gap
-        }
-        if showsCards {
-            y += gap
-            let cardGap = CGFloat(layout.factCardGap)
-            if cardsSideBySide(inner) {
-                let width = (inner - cardGap) / 2
-                let height = cardsHeight(inner)
-                for (index, card) in factCards.enumerated() {
-                    card.frame = NSRect(x: x + CGFloat(index) * (width + cardGap), y: y, width: width, height: height)
-                }
-                middle = y + height / 2
-                y += height + gap
-            } else {
-                let top = y
-                for card in factCards {
-                    let height = card.height(forWidth: inner)
-                    card.frame = NSRect(x: x, y: y, width: inner, height: height)
-                    y += height + cardGap / 2
-                }
-                middle = (top + y - cardGap / 2) / 2
-                y += gap - cardGap / 2
-            }
-        }
-        if !contentsLabel.isHidden {
-            let height = contentsHeight(inner)
-            contentsLabel.frame = NSRect(x: x, y: y, width: inner, height: height + 1)
-            y += height + gap
-        }
-        if showsCards { y += gap }
-        var detailX = x
-        if !outcomeSymbol.isHidden {
-            let size = CGFloat(layout.outcomeSymbolSize)
-            outcomeSymbol.frame = NSRect(x: x, y: y + (Self.lineHeight - size) / 2, width: size, height: size)
-            detailX += size + CGFloat(layout.outcomeSymbolGap)
-        }
-        detailLabel.frame = NSRect(x: detailX, y: y, width: outcomeWidth(inner), height: detailHeight(inner) + 1)
-        let glyphSize = CGFloat(layout.glyphSize)
-        glyph.frame = NSRect(
-            x: glyphX + (CGFloat(layout.glyphColumn) - glyphSize) / 2, y: middle - glyphSize / 2, width: glyphSize,
-            height: glyphSize)
-        let trailing = trailingWidth
+        let columnGap = CGFloat(layout.rowColumnGap)
         let right = bounds.width - CGFloat(layout.rowHorizontal)
-        if popUp.isHidden {
-            let addsHeight = ceil(addsLabel.height(forWidth: 10_000))
-            addsLabel.frame = NSRect(
-                x: right - trailing, y: middle - addsHeight / 2, width: trailing, height: addsHeight)
+        var y = CGFloat(layout.rowVertical)
+        // Line 1: the glyph, the name and where it is, as far as the choice.
+        let nameRight = right - trailingWidth
+        let glyphSize = CGFloat(layout.glyphSize)
+        let glyphX = nameX - columnGap - CGFloat(layout.glyphColumn)
+        glyph.frame = NSRect(
+            x: glyphX + (CGFloat(layout.glyphColumn) - glyphSize) / 2, y: y + (Self.nameLine - glyphSize) / 2,
+            width: glyphSize, height: glyphSize)
+        let room = max(0, nameRight - nameX)
+        let nameHeight = ceil(nameLabel.height(forWidth: 10_000))
+        if !newNameLabel.isHidden {
+            // The name and the name it gets share the line, around the arrow.
+            let arrowWidth = arrowLabel.naturalWidth + 1
+            let space = columnGap / 2
+            // Where the line is too short even for the arrow, it shows none of it rather than run into the choice.
+            arrowLabel.isHidden = room < arrowWidth + 2 * space
+            let (oldWidth, newWidth) = Self.share(
+                max(0, room - arrowWidth - 2 * space), nameLabel.naturalWidth + 1, newNameLabel.naturalWidth + 1)
+            nameLabel.frame = NSRect(x: nameX, y: y, width: oldWidth, height: nameHeight)
+            arrowLabel.frame = NSRect(x: nameX + oldWidth + space, y: y, width: arrowWidth, height: nameHeight)
+            newNameLabel.frame = NSRect(
+                x: arrowLabel.frame.maxX + space, y: y, width: newWidth, height: nameHeight)
+        } else if pathLabel.isHidden {
+            nameLabel.frame = NSRect(x: nameX, y: y, width: room, height: nameHeight)
         } else {
-            let popHeight = CGFloat(DesignTokens.controlHeights.regular)
-            popUp.frame = NSRect(x: right - trailing, y: middle - popHeight / 2, width: trailing, height: popHeight)
+            // The name keeps at least half the line; where it is in fills what is left.
+            let nameWidth = min(nameLabel.naturalWidth + 1, max(room / 2, room - pathLabel.naturalWidth - columnGap))
+            nameLabel.frame = NSRect(x: nameX, y: y, width: nameWidth, height: nameHeight)
+            let pathHeight = ceil(pathLabel.height(forWidth: 10_000))
+            let pathX = nameX + nameWidth + columnGap / 2
+            pathLabel.frame = NSRect(
+                x: pathX, y: y + (Self.nameLine - pathHeight) / 2 + 1, width: max(0, nameRight - pathX),
+                height: pathHeight)
+        }
+        let linesMiddle = y + (Self.nameLine + gap + Self.smallLine) / 2
+        y += Self.nameLine + gap
+        // Line 2: what happens, and the two sides, in the columns the headings have.
+        let columns = ReviewColumns(width: bounds.width, reserve: choiceReserve)
+        for (label, column) in [(actionLabel, columns.action), (fromLabel, columns.from), (intoLabel, columns.into)] {
+            let height = ceil(label.height(forWidth: 10_000))
+            label.frame = NSRect(x: column.minX, y: y, width: column.width, height: height)
+        }
+        y += Self.smallLine + gap
+        // Line 3: what the choice does, across the row.
+        if !detailLabel.isHidden {
+            detailLabel.frame = NSRect(
+                x: ReviewColumns.textX, y: y, width: detailWidth(bounds.width), height: detailHeight(bounds.width) + 1)
+        }
+        // The choice and the chip, by the first two lines.
+        var x = right
+        if !popUp.isHidden {
+            let width = popUp.preferredWidth
+            let height = CGFloat(DesignTokens.controlHeights.regular)
+            x -= width
+            popUp.frame = NSRect(x: x, y: linesMiddle - height / 2, width: width, height: height)
+            x -= columnGap
         }
         if !intent.isHidden {
             let size = intent.naturalSize
             intent.frame = NSRect(
-                x: right - trailing - CGFloat(layout.rowColumnGap) - size.width, y: middle - size.height / 2,
-                width: size.width, height: size.height)
+                x: x - size.width, y: linesMiddle - size.height / 2, width: size.width, height: size.height)
         }
     }
 

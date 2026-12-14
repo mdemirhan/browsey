@@ -29,8 +29,8 @@ import Testing
         var choices: [CopyPasteChoice]
         var keepBothName: String?
         var facts: [ReviewFact]?
-        var contents: String?
-        var detail: String
+        var action: String
+        var detail: String?
         var tone: ReviewTone
         var replaceBlockedReason: String?
     }
@@ -73,7 +73,7 @@ import Testing
                             id: $0.id, depth: $0.depth, kind: $0.kind.rawValue, name: $0.name,
                             relativePath: $0.relativePath, choice: $0.choice, choices: $0.choices,
                             keepBothName: $0.keepBothName, facts: $0.facts.isEmpty ? nil : $0.facts,
-                            contents: $0.contents, detail: $0.detail, tone: $0.tone,
+                            action: $0.action, detail: $0.detail, tone: $0.tone,
                             replaceBlockedReason: $0.replaceBlockedReason)
                     }, summary: summary, allConflictsChoices: CopyPasteReview.allConflictsChoices(report),
                     current: CopyPasteReview.currentAllConflictsChoice(report, variant.policy, variant.overrides),

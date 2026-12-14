@@ -71,18 +71,17 @@ extension ExplorerWindowlessTests {
                 sheet.bar?.hint.stringValue
                     == "Nothing with the same name is pasted. Everything already in \u{201C}Alpha\u{201D} stays as it is."
             )
-            // Every row says what both items are, whatever the choice.
+            // Every row says what both items are, whatever the choice, under the headings.
+            #expect(sheet.headings.fromLabel.stringValue.hasPrefix("From \u{201C}"))
+            #expect(sheet.headings.intoLabel.stringValue == "In \u{201C}Alpha\u{201D}")
             #expect(
                 sheet.rowViewsShown.allSatisfy { row in
-                    row.factCards.map(\.label.stringValue) == ["Pasting", "Already there"]
-                        && row.factCards.allSatisfy { $0.value.stringValue.hasPrefix("5 B \u{B7} ") }
+                    row.fromLabel.stringValue.hasPrefix("5 B \u{B7} ")
+                        && row.intoLabel.stringValue.hasPrefix("5 B \u{B7} ")
                 })
-            // Skipped, in the secondary color with its symbol.
-            #expect(sheet.rowViewsShown.allSatisfy { !$0.outcomeSymbol.isHidden })
-            #expect(
-                sheet.rowViewsShown.map { $0.detailLabel.stringValue } == [
-                    "Not pasted. The one already there stays.", "Not pasted. The one already there stays.",
-                ])
+            // Skipped, in a word, with nothing more to say.
+            #expect(sheet.rowViewsShown.map { $0.actionLabel.stringValue } == ["Skipping", "Skipping"])
+            #expect(sheet.rowViewsShown.allSatisfy { $0.detailLabel.isHidden })
             #expect(sheet.bar?.link.title == "Show 1 new item")
             #expect(sheet.note.text == "1 item will be pasted, 2 left out")
             #expect(sheet.primaryButton.title == "Paste")
@@ -100,11 +99,11 @@ extension ExplorerWindowlessTests {
             #expect(window.tab.dragDrop.isBlocked)
             #expect(group.isBlocked)
             #expect(group.mergeAnswer.busy)
-            // Return on the "Show 1 new item" link is the link's: the new item is listed, "Adds" on its right.
+            // Return on the "Show 1 new item" link is the link's: the new item is listed, "Adding".
             window.tab.window?.makeFirstResponder(sheet.bar?.link)
             press(36, "\r", window)
             #expect(sheet.rowViewsShown.map { $0.row?.name } == ["a.txt", "b.txt", "c.txt"])
-            #expect(sheet.rowViewsShown.last?.addsLabel.stringValue == "Adds")
+            #expect(sheet.rowViewsShown.last?.actionLabel.stringValue == "Adding")
             #expect(sheet.bar?.link.title == "Hide new items")
             window.tab.window?.makeFirstResponder(sheet.primaryButton)
             press(36, "\r", window)
@@ -138,7 +137,7 @@ extension ExplorerWindowlessTests {
             #expect(sheet.rowViewsShown.allSatisfy { $0.isReplacing })
             #expect(
                 sheet.rowViewsShown.first?.detailLabel.stringValue
-                    == "Yours takes its place. The one already there goes to the Trash.")
+                    == "The one in \u{201C}Alpha\u{201D} goes to the Trash.")
             #expect(sheet.note.isWarning)
             #expect(sheet.note.text == "2 items in \u{201C}Alpha\u{201D} will go to the Trash. Undo puts them back.")
             #expect(sheet.primaryButton.title == "Replace 2 and Paste")
@@ -270,11 +269,11 @@ extension ExplorerWindowlessTests {
             let alert = try #require(reviews.alert)
             #expect(alert.titleLabel.stringValue == "\u{201C}note.txt\u{201D} already exists in \u{201C}Gamma\u{201D}")
             let message = try #require(alert.messageLabel?.stringValue)
-            #expect(message.hasPrefix("Pasting: "))
-            #expect(message.contains("\nAlready there: 3 B "))
+            #expect(message.hasPrefix("From \u{201C}"))
+            #expect(message.contains("\nIn \u{201C}Gamma\u{201D}: 3 B "))
             #expect(
                 message.hasSuffix(
-                    "\n\nKeep Both pastes yours as \u{201C}note copy.txt\u{201D}. Replace moves the one already there to the Trash. Undo puts it back."
+                    "\n\nKeep Both pastes it as \u{201C}note copy.txt\u{201D}. Replace moves the one already there to the Trash. Undo puts it back."
                 ))
             #expect(alert.asideButton?.title == "Cancel")
             #expect(alert.buttons.map(\.title) == ["Replace", "Keep Both"])

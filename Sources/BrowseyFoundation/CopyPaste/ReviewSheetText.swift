@@ -12,8 +12,6 @@ public struct ReviewSheetText: Equatable, Sendable {
     public var note: String
     /// Whether the note is the warning, with its glyph.
     public var noteIsWarning: Bool
-    /// "Adds", or "Moves" for a move: what a new row says on its right.
-    public var addsLabel: String
     /// The new top-level items, for "Show N new items".
     public var showNewItemsLabel: String?
     /// The sheet lists conflicts and has the "For all conflicts" bar.
@@ -54,7 +52,11 @@ public struct ReviewSheetText: Equatable, Sendable {
                         ? "The other item will be \(addedVerb)."
                         : "The other \(ReviewCount.pluralize(summary.newTopLevelCount, "item")) will be \(addedVerb).")
             }
-            if let counted = CopyPasteReview.sameNameLine(CopyPasteReview.sameNameCounts(report)) {
+            let folders = Set(report.nodes.map { CopyPasteReview.dirname($0.sourcePath) })
+            let from = folders.count == 1 ? folders.first.map(CopyPasteReview.leafName) : nil
+            if let counted = CopyPasteReview.sameNameLine(
+                CopyPasteReview.sameNameCounts(report), from: from, into: destination)
+            {
                 sentences.append(counted)
             }
             message = sentences.joined(separator: " ")
@@ -74,8 +76,6 @@ public struct ReviewSheetText: Equatable, Sendable {
         } else {
             note = CopyPasteReview.formatSummary(summary, verb: verb)
         }
-        // In a paste of both, each row says whether it is moved; a new item is added either way.
-        addsLabel = verb == "Move" && !report.isMixed ? "Moves" : "Adds"
         showNewItemsLabel =
             summary.newTopLevelCount > 0 ? "Show \(ReviewCount.pluralize(summary.newTopLevelCount, "new item"))" : nil
     }

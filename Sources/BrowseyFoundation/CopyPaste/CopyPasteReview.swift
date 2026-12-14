@@ -184,13 +184,14 @@ public struct ReviewRow: Equatable, Sendable {
     public var choices: [CopyPasteChoice]
     /// The name the item gets when kept next to the existing one.
     public var keepBothName: String?
-    /// What the item being pasted and the one already there are: two lines, the same whatever the choice. None for a
-    /// new item.
+    /// What the item being pasted and the one already there are, under the columns' titles, the same whatever the
+    /// choice; only the first for a new item.
     public var facts: [ReviewFact] = []
-    /// For a folder over a folder: "Inside: 12 new · 3 with the same name · 2 only in the one already there".
-    public var contents: String? = nil
-    /// What the choice does to it; for a new item, what it is.
-    public var detail: String
+    /// What happens to it, in a word or two: "Skipping", "Keeping both", "Merging", "Replacing", "Adding".
+    public var action: String = ""
+    /// What the choice does, where it says more than the action: where a merge adds, what Replace takes, what Skip
+    /// leaves of a folder. Nil where the action says it all (Keep Both's name is `keepBothName`, beside the name).
+    public var detail: String?
     public var tone: ReviewTone
     public var replaceBlockedReason: String?
     /// In a paste that copies some items and moves others, what this row's item does; nil when they all do one thing.

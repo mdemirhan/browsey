@@ -64,13 +64,16 @@ extension ExplorerWindowlessTests {
             #expect(sheet.scroll.frame.height >= sheet.list.frame.height)
             let rows = sheet.rowViewsShown
             #expect(rows.map(\.row?.name) == ["Shared", "icons", "star.svg", "notes.txt"])
-            #expect(rows.map(\.frame.height) == [119, 119, 102, 102])
-            #expect(rows.allSatisfy { $0.factCards.allSatisfy { $0.frame.height == 48 } })
-            // The glyph and the choice are centered on the cards, a folder's as a file's, its "Inside" line below.
+            // Two lines where the word says it all; the merged folders' third says where their files go.
+            let heights = rows.map(\.frame.height)
+            #expect(heights[0] == heights[1] && heights[2] == heights[3] && heights[0] > heights[2])
+            #expect(heights[2] < 50)
+            #expect(rows.map { $0.detailLabel.isHidden } == [false, false, true, true])
+            // The glyph is on the name's line, the choice centered on the first two lines, a folder's as a file's.
             for row in rows {
-                let cards = row.factCards[0].frame
-                #expect(abs(row.glyph.frame.midY - cards.midY) < 0.5)
-                #expect(abs(row.popUp.frame.midY - cards.midY) < 0.5)
+                #expect(abs(row.glyph.frame.midY - row.nameLabel.frame.midY) < 2)
+                let lines = (row.nameLabel.frame.minY + row.actionLabel.frame.maxY) / 2
+                #expect(abs(row.popUp.frame.midY - lines) < 2)
             }
             for (above, below) in zip(rows, rows.dropFirst()) { #expect(below.frame.minY == above.frame.maxY + 1) }
             #expect(sheet.list.separators.count == 3)
@@ -112,42 +115,66 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // A conflict's two cards sit side by side with their tags beside their labels ("newer", "larger" on the side
-        // they are true of), and one above the other where the row is too narrow for both.
-        @Test func theCardsSayWhichSideIsNewerAndStackWhereTheRowIsNarrow() async throws {
+        // A row's second line says what happens and what both sides are, in the headings' columns, an arrow after the
+        // newer; where both are kept, the name it gets follows the name, the two sharing the line.
+        @Test func theSecondLineLinesUpWithTheHeadingsAndKeepBothShowsTheNewName() async throws {
             let window = try await WritingWindow.open()
             try write(window, "big.txt", String(repeating: "n", count: 40))
             try write(window, "Alpha/big.txt", "old")
             let older = Date(timeIntervalSinceNow: -86_400)
             try FileManager.default.setAttributes(
                 [.modificationDate: older], ofItemAtPath: window.folder.appendingPathComponent("Alpha/big.txt").path)
-            try write(window, "other.txt", "x")
-            try write(window, "Alpha/other.txt", "y")
-            await paste(["big.txt", "other.txt"], into: "Alpha", window)
+            let long = String(repeating: "a long name ", count: 12) + "end.txt"
+            try write(window, long, "x")
+            try write(window, "Alpha/\(long)", "y")
+            await paste(["big.txt", long], into: "Alpha", window)
             let sheet = try #require(await reviewSheet(window))
             let tabWindow = try #require(window.tab.window)
             tabWindow.setContentSize(NSSize(width: 1200, height: 700))
             tabWindow.contentView?.layoutSubtreeIfNeeded()
             let row = try #require(sheet.rowViewsShown.first { $0.row?.name == "big.txt" })
-            let pasting = row.factCards[0]
-            let there = row.factCards[1]
-            #expect(pasting.tags.map(\.text) == ["newer", "larger"])
-            #expect(pasting.tags.allSatisfy { $0.good })
-            #expect(there.tags.isEmpty)
-            #expect(pasting.frame.minY == there.frame.minY)
-            #expect(pasting.frame.maxX < there.frame.minX)
-            // The values of the two cards line up, tags or not.
-            #expect(pasting.value.frame.minY == there.value.frame.minY)
-            // The tags follow the label, and stay inside the card.
-            let first = try #require(pasting.tags.first)
-            #expect(first.frame.minX > pasting.label.frame.maxX)
-            #expect(pasting.tags.allSatisfy { $0.frame.maxX <= pasting.bounds.maxX })
+            #expect(row.actionLabel.stringValue == "Skipping")
+            #expect(row.fromLabel.stringValue.hasSuffix(" \u{2191}"))
+            #expect(!row.intoLabel.stringValue.contains("\u{2191}"))
+            // One line, in the headings' columns, clear of the choice.
+            #expect(row.actionLabel.frame.minY == row.fromLabel.frame.minY)
+            #expect(row.fromLabel.frame.minY == row.intoLabel.frame.minY)
+            #expect(row.actionLabel.frame.minY > row.nameLabel.frame.minY)
+            for (label, heading) in [
+                (row.actionLabel, sheet.headings.actionLabel), (row.fromLabel, sheet.headings.fromLabel),
+                (row.intoLabel, sheet.headings.intoLabel),
+            ] {
+                #expect(label.frame.minX == heading.frame.minX)
+            }
+            #expect(row.intoLabel.frame.maxX <= row.popUp.frame.minX)
+            // Two lines: no third where the word says it all.
+            #expect(row.detailLabel.isHidden)
+            // Keep Both: the name it gets follows the name, cut to share the line when both are long.
+            sheet.bar?.control.pick(.keepAll)
+            tabWindow.contentView?.layoutSubtreeIfNeeded()
+            let kept = try #require(sheet.rowViewsShown.first { $0.row?.name == "big.txt" })
+            #expect(!kept.newNameLabel.isHidden)
+            #expect(kept.newNameLabel.stringValue == "big copy.txt")
+            #expect(kept.nameLabel.frame.maxX < kept.arrowLabel.frame.minX)
+            #expect(kept.arrowLabel.frame.maxX < kept.newNameLabel.frame.minX)
+            #expect(kept.detailLabel.isHidden)
+            let longRow = try #require(sheet.rowViewsShown.first { $0.row?.name == long })
+            #expect(longRow.newNameLabel.frame.maxX <= longRow.popUp.frame.minX)
+            #expect(abs(longRow.nameLabel.frame.width - longRow.newNameLabel.frame.width) < 2)
             tabWindow.setContentSize(NSSize(width: 560, height: 700))
             tabWindow.contentView?.layoutSubtreeIfNeeded()
-            #expect(there.frame.minY > pasting.frame.maxY)
-            #expect(pasting.frame.width == there.frame.width)
+            #expect(longRow.newNameLabel.frame.maxX <= longRow.popUp.frame.minX)
+            #expect(longRow.intoLabel.frame.maxX <= longRow.popUp.frame.minX)
             DialogKeys.press(53, "\u{1b}", in: tabWindow)
             await window.close()
+        }
+
+        // Two names share the line: each whole where both fit, else the shorter whole up to half.
+        @Test func twoNamesShareTheLine() {
+            #expect(ReviewRowView.share(100, 30, 40) == (30, 40))
+            #expect(ReviewRowView.share(100, 30, 200) == (30, 70))
+            #expect(ReviewRowView.share(100, 200, 30) == (70, 30))
+            #expect(ReviewRowView.share(100, 80, 90) == (50, 50))
         }
 
         // The sheet opens on its start button with no focus ring (it is marked by its fill); the ring comes once Tab

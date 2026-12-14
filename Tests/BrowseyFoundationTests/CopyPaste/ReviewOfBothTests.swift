@@ -35,8 +35,8 @@ struct ReviewOfBothTests {
         #expect(!report([clash("1", "/a/x", mode: .cut), clash("2", "/b/y", mode: .cut)]).isMixed)
     }
 
-    /// Skipped, a moved item stays where it was and says so; a copied one isn't pasted. Each row's first line names
-    /// what it does.
+    /// Skipped, a moved item stays where it was and says so; a copied one says no more. Each row's chip names what it
+    /// does; the column says where the items come from, here several folders.
     @Test func eachRowSaysWhatItsItemDoesAndWhatSkippingItLeaves() {
         let review = report([clash("1", "/a/x", mode: .copy), clash("2", "/b/y", mode: .cut)])
         let rows = CopyPasteReview.rows(
@@ -45,10 +45,10 @@ struct ReviewOfBothTests {
         #expect(rows.map(\.mode) == [.copy, .cut])
         #expect(
             rows.map(\.detail) == [
-                "Not pasted. The one already there stays.",
-                "Not moved: it stays in \u{201C}b\u{201D}. The one already there stays too.",
+                nil,
+                "It stays in \u{201C}b\u{201D}.",
             ])
-        #expect(rows.map { $0.facts.first?.label } == ["Pasting", "Moving"])
+        #expect(rows.map { $0.facts.first?.label } == ["Being pasted", "Being pasted"])
     }
 
     /// What is inside a merged folder goes as the folder does.
@@ -62,7 +62,7 @@ struct ReviewOfBothTests {
             showNewItems: false, now: 0)
         #expect(rows.map(\.id) == ["1", "1.1", "2"])
         #expect(rows.map(\.mode) == [.cut, .cut, .copy])
-        #expect(rows[1].detail == "Not moved: it stays in \u{201C}F\u{201D}. The one already there stays too.")
+        #expect(rows[1].detail == "It stays in \u{201C}F\u{201D}.")
     }
 
     @Test func aReviewOfOneIntentHasNoRowIntents() {
@@ -92,7 +92,6 @@ struct ReviewOfBothTests {
         let policy = CopyPastePolicy(file: .skip, directory: .skip, mismatch: .skip)
         let text = ReviewSheetText(
             review, action: .paste, summary: CopyPasteReview.summarize(review, policy: policy, overrides: [:]))
-        #expect(text.addsLabel == "Adds")
         #expect(text.title == "1 of 2 items already exists in \u{201C}d\u{201D}")
     }
 }

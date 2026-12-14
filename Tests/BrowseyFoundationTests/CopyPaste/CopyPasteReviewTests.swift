@@ -83,7 +83,7 @@ private func rows(
 private struct Triple: Equatable {
     var name: String
     var choice: CopyPasteChoice?
-    var detail: String
+    var detail: String?
 }
 
 @Suite struct CopyPasteReviewTests {
@@ -92,12 +92,11 @@ private struct Triple: Equatable {
         let listed = rows(all, CopyPasteReview.safePolicy)
         #expect(
             listed.map { Triple(name: $0.name, choice: $0.choice, detail: $0.detail) } == [
-                Triple(name: "notes.txt", choice: .skip, detail: "Not pasted. The one already there stays."),
-                Triple(
-                    name: "photos", choice: .skip,
-                    detail: "Not pasted, not even the 1 new item inside. The folder already there stays as it is."),
-                Triple(name: "config", choice: .skip, detail: "Not pasted. The one already there stays."),
+                Triple(name: "notes.txt", choice: .skip, detail: nil),
+                Triple(name: "photos", choice: .skip, detail: "Nothing in it is pasted, not even the 1 new item."),
+                Triple(name: "config", choice: .skip, detail: nil),
             ])
+        #expect(listed.map(\.action) == ["Skipping", "Skipping", "Skipping"])
         let summary = CopyPasteReview.summarize(all, policy: CopyPasteReview.safePolicy, overrides: [:])
         #expect(summary.added == 1 && summary.skipped == 3 && summary.merged == 0)
         #expect(CopyPasteReview.currentAllConflictsChoice(all, CopyPasteReview.safePolicy, [:]) == .skip)
@@ -123,18 +122,19 @@ private struct Triple: Equatable {
         let listed = rows(hfs, policy)
         #expect(listed.map(\.name) == ["notes.txt", "photos", "a.jpg", "config"])
         #expect(listed.map(\.choice) == [.overwrite, .merge, .skip, .skip])
-        #expect(listed[2].detail == "Not pasted: yours isn\u{2019}t newer. The one already there stays.")
+        #expect(listed[2].action == "Skipping")
+        #expect(listed[2].detail == "The one already there is as new or newer.")
         #expect(listed[2].tone == .muted)
         // Half a second apart is no newer on HFS+: the tag says the same as Replace if Newer.
         #expect(listed[2].facts.first?.tag == "same size and date")
         #expect(
-            listed[3].detail == "Not pasted: they aren\u{2019}t the same kind of item. The one already there stays.")
+            listed[3].detail == "They aren\u{2019}t the same kind of item.")
         let summary = CopyPasteReview.summarize(hfs, policy: policy, overrides: [:])
         #expect(summary.replaced == 1 && summary.skipped == 2 && summary.merged == 1)
         #expect(CopyPasteReview.currentAllConflictsChoice(hfs, policy, [:]) == .replaceOlder)
         #expect(
             CopyPasteReview.describe(.replaceOlder, hfs)
-                == "Folders with the same name are merged. A file replaces the one already there only if yours is newer, and the older one goes to the Trash."
+                == "Folders with the same name are merged. A file replaces the one already there only if it is newer, and the older one goes to the Trash."
         )
         // Set back to what Replace if Newer chose, a row has no choice of its own.
         let apfs = report([notes, photos, config], newerToleranceMs: 1)
@@ -184,11 +184,11 @@ private struct Triple: Equatable {
         )
         #expect(
             CopyPasteReview.describe(.keepAll, withFolder)
-                == "Everything is pasted. Folders with the same name are merged. Where a file\u{2019}s name is taken, yours gets a \u{201C}copy\u{201D} name. Nothing already there changes."
+                == "Everything is pasted. Folders with the same name are merged. Where a file\u{2019}s name is taken, the one being pasted gets a \u{201C}copy\u{201D} name. Nothing already there changes."
         )
         #expect(
             CopyPasteReview.describe(.keepAll, report([notes]))
-                == "Everything is pasted. Where a name is taken, yours gets a \u{201C}copy\u{201D} name. Nothing already there changes."
+                == "Everything is pasted. Where a name is taken, the one being pasted gets a \u{201C}copy\u{201D} name. Nothing already there changes."
         )
         #expect(
             CopyPasteReview.describe(.overwrite, withFolder)
@@ -217,38 +217,39 @@ private struct Triple: Equatable {
         #expect(listed.map(\.choice) == [.keepBoth, .merge, .keepBoth, .keepBoth])
         #expect(listed.map(\.depth) == [0, 0, 1, 0])
         #expect(listed[0].keepBothName == "notes copy.txt")
-        #expect(listed[0].detail == "Both kept: yours is pasted as \u{201C}notes copy.txt\u{201D}.")
+        // The name it gets is beside the name, so the row says no more.
+        #expect(listed[0].action == "Keeping both" && listed[0].detail == nil)
         #expect(
             listed[0].facts == [
-                ReviewFact(label: "Pasting", text: "1.5 KB \u{B7} today, 1:59 PM", tag: "newer and larger"),
-                ReviewFact(label: "Already there", text: "10 B \u{B7} Jan 1"),
+                ReviewFact(label: "From \u{201C}src\u{201D}", text: "1.5 KB \u{B7} today, 1:59 PM", tag: "newer"),
+                ReviewFact(label: "In \u{201C}dest\u{201D}", text: "10 B \u{B7} Jan 1"),
             ])
+        #expect(listed[1].action == "Merging")
         #expect(
             listed[1].detail
-                == "Merged: 1 new item goes in, the 1 with the same name is listed below, and the 1 only in the one already there stays."
+                == "Adds 1 file to \u{201C}dest/photos\u{201D} and keeps its 1 other item. 1 with the same name is below."
         )
         #expect(
             listed[1].facts == [
-                ReviewFact(label: "Pasting", text: "Folder \u{B7} 2 items"),
-                ReviewFact(label: "Already there", text: "Folder"),
+                ReviewFact(label: "From \u{201C}src\u{201D}", text: "Folder \u{B7} 2 items"),
+                ReviewFact(label: "In \u{201C}dest\u{201D}", text: "Folder"),
             ])
-        #expect(
-            listed[1].contents == "Inside: 1 new \u{B7} 1 with the same name \u{B7} 1 only in the one already there")
         // Half a second apart is the same time for people, where the disks give no measure of their own.
         #expect(listed[2].facts.first?.tag == "same size and date")
         #expect(listed[2].facts.last?.tag == nil)
-        #expect(listed[3].detail == "Both kept: yours is pasted as \u{201C}config copy\u{201D}.")
+        #expect(listed[3].detail == nil)
         #expect(
             listed[3].facts == [
-                ReviewFact(label: "Pasting", text: "File \u{B7} 1.5 KB \u{B7} today, 1:59 PM"),
-                ReviewFact(label: "Already there", text: "Folder \u{B7} 1 item"),
+                ReviewFact(label: "From \u{201C}src\u{201D}", text: "File \u{B7} 1.5 KB \u{B7} today, 1:59 PM"),
+                ReviewFact(label: "In \u{201C}dest\u{201D}", text: "Folder \u{B7} 1 item"),
             ])
-        #expect(listed[3].contents == nil)
     }
 
     @Test func doesntCountWhatIsInAFolderMovedByRenamingItWhichWasntRead() {
         let project = node("item-project", "/src/Project", sourceKind: .directory, renameOnly: true)
-        #expect(rows(report([project], .cut), keepAll, showNewItems: true).map(\.detail) == ["New folder"])
+        let listed = rows(report([project], .cut), keepAll, showNewItems: true)
+        #expect(listed.map(\.action) == ["Adding"])
+        #expect(listed.map { $0.facts.map(\.text) } == [["Folder"]])
     }
 
     @Test func spellsOutWhatReplaceDeletes() {
@@ -257,9 +258,9 @@ private struct Triple: Equatable {
         #expect(listed.map(\.tone) == [.danger, .danger, .danger])
         #expect(
             listed.map(\.detail) == [
-                "Yours takes its place. The one already there goes to the Trash.",
-                "Yours takes its place. The folder already there goes to the Trash with everything in it. \u{201C}d.jpg\u{201D} isn\u{2019}t in yours.",
-                "Yours takes its place. The folder already there goes to the Trash with the 1 item in it.",
+                "The one in \u{201C}dest\u{201D} goes to the Trash.",
+                "The folder in \u{201C}dest\u{201D} goes to the Trash with everything in it. \u{201C}d.jpg\u{201D} isn\u{2019}t in the one being pasted.",
+                "The folder in \u{201C}dest\u{201D} goes to the Trash with its 1 item.",
             ])
     }
 
@@ -270,16 +271,15 @@ private struct Triple: Equatable {
             destinationFingerprint: fingerprint(.directory, nil, jan1), keepBothDestinationPath: "/dest/Foo copy.app")
         let replaced = rows(report([app]), CopyPasteReview.policy(for: .overwrite))[0]
         #expect(replaced.choices == [.keepBoth, .overwrite, .skip])
-        #expect(replaced.detail == "Yours takes its place. The one already there goes to the Trash.")
+        #expect(replaced.detail == "The one in \u{201C}dest\u{201D} goes to the Trash.")
         #expect(
             replaced.facts == [
-                ReviewFact(label: "Pasting", text: "Package \u{B7} today, 1:59 PM"),
-                ReviewFact(label: "Already there", text: "Package \u{B7} Jan 1"),
+                ReviewFact(label: "From \u{201C}src\u{201D}", text: "Package \u{B7} today, 1:59 PM"),
+                ReviewFact(label: "In \u{201C}dest\u{201D}", text: "Package \u{B7} Jan 1"),
             ])
-        #expect(replaced.contents == nil)
         let kept = rows(report([app]), keepAll)[0]
         #expect(kept.keepBothName == "Foo copy.app")
-        #expect(kept.detail == "Both kept: yours is pasted as \u{201C}Foo copy.app\u{201D}.")
+        #expect(kept.detail == nil)
     }
 
     // Replace if Newer leaves a package that clashes with one there, newer by its outer date or not, and its row says
@@ -297,7 +297,7 @@ private struct Triple: Equatable {
         let all = report([sameDate, newerOutside, notes], newerToleranceMs: 1)
         let policy = CopyPasteReview.policy(for: .replaceOlder, toleranceMs: 1)
         let listed = rows(all, policy)
-        let notCompared = "Not pasted: Replace if Newer doesn\u{2019}t compare packages. The one already there stays."
+        let notCompared = "Replace if Newer doesn\u{2019}t compare packages."
         #expect(
             listed.map { Triple(name: $0.name, choice: $0.choice, detail: $0.detail) } == [
                 Triple(name: "Work.sparsebundle", choice: .skip, detail: notCompared),
@@ -305,7 +305,7 @@ private struct Triple: Equatable {
                 Triple(name: "notes.txt", choice: .overwrite, detail: listed[2].detail),
             ])
         #expect(listed[0].tone == .muted && listed[1].tone == .muted)
-        #expect(listed[2].detail.hasPrefix("Yours takes its place."))
+        #expect(listed[2].detail == "The one in \u{201C}dest\u{201D} goes to the Trash.")
         #expect(listed[0].choices == [.keepBoth, .overwrite, .skip])
         let summary = CopyPasteReview.summarize(all, policy: policy, overrides: [:])
         #expect(summary.replaced == 1 && summary.skipped == 2)
@@ -313,28 +313,28 @@ private struct Triple: Equatable {
         // The line under the buttons says so too, only where a package clashes, at any depth.
         #expect(
             CopyPasteReview.describe(.replaceOlder, all)
-                == "A file replaces the one already there only if yours is newer, and the older one goes to the Trash. Packages are left as they are."
+                == "A file replaces the one already there only if it is newer, and the older one goes to the Trash. Packages are left as they are."
         )
         #expect(
             CopyPasteReview.describe(.replaceOlder, report([notes], newerToleranceMs: 1))
-                == "A file replaces the one already there only if yours is newer, and the older one goes to the Trash.")
+                == "A file replaces the one already there only if it is newer, and the older one goes to the Trash.")
 
         // The row's own Replace wins, and the bar then says items were set separately.
         let own = CopyPasteReview.overrides(setting: .overwrite, for: newerOutside, policy: policy, overrides: [:])
         #expect(own == ["item-app": .overwrite])
         let chosen = rows(all, policy, own)
         #expect(chosen.map(\.choice) == [.skip, .overwrite, .overwrite])
-        #expect(chosen[1].detail == "Yours takes its place. The one already there goes to the Trash.")
+        #expect(chosen[1].detail == "The one in \u{201C}dest\u{201D} goes to the Trash.")
         #expect(chosen[1].tone == .danger)
         #expect(CopyPasteReview.currentAllConflictsChoice(all, policy, own) == nil)
         // A row set to Skip by hand is the person's Skip, not Replace if Newer's.
-        #expect(rows(all, policy, ["item-vm": .skip])[0].detail == "Not pasted. The one already there stays.")
+        #expect(rows(all, policy, ["item-vm": .skip])[0].detail == nil)
 
         // A move says the package stays where it was, as it says of a file that isn't newer.
         let moved = rows(report([sameDate], .cut, newerToleranceMs: 1), policy)
         #expect(
             moved.map(\.detail) == [
-                "Not moved: Replace if Newer doesn\u{2019}t compare packages. Both stay where they are."
+                "Replace if Newer doesn\u{2019}t compare packages. It stays in \u{201C}src\u{201D}."
             ])
 
         // Plain Replace still replaces a package whole.
@@ -351,35 +351,37 @@ private struct Triple: Equatable {
             replaced.destinationHasTrash = trash
             return rows(replaced, CopyPasteReview.policy(for: .overwrite)).first?.detail
         }
-        let lead = "Yours takes its place. The folder already there"
+        let lead = "The folder in \u{201C}dest\u{201D}"
+        let pasted = "the one being pasted"
         #expect(
             describe(5, ReviewDestinationOnly(count: 3, samplePaths: ["d.jpg", "raw"]))
-                == "\(lead) goes to the Trash with the 5 items in it. 3 of them aren\u{2019}t in yours (\u{201C}d.jpg\u{201D} and 2 more)."
+                == "\(lead) goes to the Trash with its 5 items. 3 of them aren\u{2019}t in \(pasted) (\u{201C}d.jpg\u{201D} and 2 more)."
         )
         #expect(
             describe(2, ReviewDestinationOnly(count: 1, samplePaths: []))
-                == "\(lead) goes to the Trash with the 2 items in it. 1 of them isn\u{2019}t in yours.")
+                == "\(lead) goes to the Trash with its 2 items. 1 of them isn\u{2019}t in \(pasted).")
         #expect(
             describe(1_500, ReviewDestinationOnly(count: 1_500, samplePaths: []))
-                == "\(lead) goes to the Trash with the 1,500 items in it. None of them are in yours.")
+                == "\(lead) goes to the Trash with its 1,500 items. None of them are in \(pasted).")
         #expect(
             describe(1, ReviewDestinationOnly(count: 0, samplePaths: []))
-                == "\(lead) goes to the Trash with the 1 item in it. It is also in yours.")
+                == "\(lead) goes to the Trash with its 1 item. It is also in \(pasted).")
         #expect(
             describe(nil, ReviewDestinationOnly(count: 1_201, samplePaths: ["d.jpg"]))
-                == "\(lead) goes to the Trash with everything in it. \u{201C}d.jpg\u{201D} and 1,200 more aren\u{2019}t in yours."
+                == "\(lead) goes to the Trash with everything in it. \u{201C}d.jpg\u{201D} and 1,200 more aren\u{2019}t in \(pasted)."
         )
         #expect(
             describe(0, ReviewDestinationOnly(count: 0, samplePaths: []))
-                == "Yours takes its place. The empty folder already there goes to the Trash.")
+                == "The empty folder in \u{201C}dest\u{201D} goes to the Trash.")
         // A disk without a Trash: deleted, and asked first.
         #expect(
             describe(5, ReviewDestinationOnly(count: 3, samplePaths: ["d.jpg", "raw"]), trash: false)
-                == "\(lead) is deleted with the 5 items in it, as this disk has no Trash. 3 of them aren\u{2019}t in yours (\u{201C}d.jpg\u{201D} and 2 more). You\u{2019}ll be asked first."
+                == "\(lead) is deleted with its 5 items, as this disk has no Trash. 3 of them aren\u{2019}t in \(pasted) (\u{201C}d.jpg\u{201D} and 2 more). You\u{2019}ll be asked first."
         )
     }
 
-    @Test func saysWhatMergingKeepsWithOrWithoutASampleName() {
+    // A merge says what goes into the folder already there, and what of it stays: only what is directly inside.
+    @Test func saysWhatAMergeAddsAndKeeps() {
         func describe(_ only: ReviewDestinationOnly) -> String? {
             var folder = photos
             folder.destinationOnly = only
@@ -387,11 +389,23 @@ private struct Triple: Equatable {
         }
         #expect(
             describe(ReviewDestinationOnly(count: 3, samplePaths: ["d.jpg"]))
-                == "Merged: 1 new item goes in, the 1 with the same name is listed below, and the 3 only in the one already there stay."
+                == "Adds 1 file to \u{201C}dest/photos\u{201D} and keeps its 3 other items. 1 with the same name is below."
         )
         #expect(
             describe(ReviewDestinationOnly(count: 0, samplePaths: []))
-                == "Merged: 1 new item goes in and the 1 with the same name is listed below.")
+                == "Adds 1 file to \u{201C}dest/photos\u{201D}. 1 with the same name is below.")
+        // A new folder inside is named when it is the only one; nothing new says so.
+        var withFolder = photos
+        withFolder.children = [photoA, node("item-2/Day2", "/src/photos/Day2", sourceKind: .directory)]
+        #expect(
+            rows(report([withFolder]), keepAll).first?.detail
+                == "Adds the folder \u{201C}Day2\u{201D} to \u{201C}dest/photos\u{201D} and keeps its 1 other item. 1 with the same name is below."
+        )
+        withFolder.children = [photoA]
+        #expect(
+            rows(report([withFolder]), keepAll).first?.detail
+                == "Nothing new goes into \u{201C}dest/photos\u{201D}, which keeps its 1 other item. 1 with the same name is below."
+        )
     }
 
     @Test func fallsBackToTheSafeChoiceWhereReplaceIsntPossibleAndSaysWhy() {
@@ -405,8 +419,8 @@ private struct Triple: Equatable {
         let listed = rows(all, policy)
         #expect(listed.map(\.name) == ["photos", "a.jpg", "notes.txt", "config"])
         #expect(listed.map(\.choice) == [.merge, .overwrite, .keepBoth, .overwrite])
-        #expect(listed[0].detail.contains("Can’t replace: It contains the item being copied or moved."))
-        #expect(listed[2].detail.contains("Can’t replace: It is the item being copied or moved."))
+        #expect(listed[0].detail?.contains("Can’t replace: It contains the item being copied or moved.") == true)
+        #expect(listed[2].detail == "Can’t replace: It is the item being copied or moved.")
         let summary = CopyPasteReview.summarize(all, policy: policy, overrides: [:])
         #expect(summary.replaced == 2 && summary.merged == 1 && summary.keptBoth == 1)
         // The menu still reads Replace: that is what it does wherever it can.
@@ -421,14 +435,8 @@ private struct Triple: Equatable {
         let listed = rows(report([notes, photos], .cut), keepAll, ["item-1": .skip, "item-2": .keepBoth])
         #expect(
             listed.map { Triple(name: $0.name, choice: $0.choice, detail: $0.detail) } == [
-                Triple(
-                    name: "notes.txt", choice: .skip,
-                    detail: "Not moved: it stays in \u{201C}src\u{201D}. The one already there stays too."),
-                Triple(
-                    name: "photos", choice: .keepBoth,
-                    detail:
-                        "Both kept: yours is moved here as \u{201C}photos copy\u{201D}. The folder already there stays as it is."
-                ),
+                Triple(name: "notes.txt", choice: .skip, detail: "It stays in \u{201C}src\u{201D}."),
+                Triple(name: "photos", choice: .keepBoth, detail: nil),
             ])
     }
 
@@ -436,8 +444,8 @@ private struct Triple: Equatable {
         let listed = rows(report([notes, photos], .cut), keepAll, ["item-2/a.jpg": .skip])
         #expect(
             listed.first { $0.name == "a.jpg" }?.detail
-                == "Not moved: it stays in \u{201C}photos\u{201D}. The one already there stays too.")
-        #expect(listed.first { $0.name == "a.jpg" }?.facts.first?.label == "Moving")
+                == "It stays in \u{201C}photos\u{201D}.")
+        #expect(listed.first { $0.name == "a.jpg" }?.facts.first?.label == "From \u{201C}src\u{201D}")
     }
 
     @Test func showsNewItemsOnRequest() {

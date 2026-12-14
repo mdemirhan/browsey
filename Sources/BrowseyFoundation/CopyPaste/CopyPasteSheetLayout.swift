@@ -37,11 +37,11 @@ public enum CopyPasteSheetLayout {
 
     /// The list: 4 above and below.
     public static let listVertical = 4.0
-    /// A row: a 20 glyph column, the text and the choice, 12 apart; 8 above and below and 24 at the sides. The line
+    /// A row: a 20 glyph column, the text and the choice, 12 apart; 6 above and below and 24 at the sides. The line
     /// between rows is the light border at 60%.
     public static let glyphColumn = 20.0
     public static let rowColumnGap = 12.0
-    public static let rowVertical = 8.0
+    public static let rowVertical = 6.0
     public static let rowHorizontal = 24.0
     public static let rowSeparatorAlpha = 0.6
     /// A row that replaces an item: the danger color at 7%.
@@ -76,19 +76,10 @@ public enum CopyPasteSheetLayout {
     /// A row of the result: 6 above and below.
     public static let resultRowVertical = 6.0
 
-    /// A review row's two cards ("Pasting", "Already there"): 8 apart, 8 inside at the sides and 5 above and below;
-    /// side by side while each is at least 205 wide (its label and two tags, "Already there newer larger"), else one
-    /// above the other. Their tags: 16 tall, 5 inside, 4 apart.
-    public static let factCardGap = 8.0
-    public static let factCardPaddingX = 8.0
-    public static let factCardPaddingY = 5.0
-    public static let factCardMinWidth = 205.0
-    public static let tagHeight = 16.0
-    public static let tagPaddingX = 5.0
-    public static let tagGap = 4.0
-    /// The outcome line's symbol: 14 square, 5 before the words.
-    public static let outcomeSymbolSize = 14.0
-    public static let outcomeSymbolGap = 5.0
+    /// A review row's second line: "What happens" 96 wide, then the two sides. The headings over them 5 above and
+    /// below.
+    public static let actionColumn = 96.0
+    public static let headingsVertical = 5.0
 
     /// The conflict alert's cards: two columns 12 apart; each card 12 inside, its lines 4 apart, a 1 pt light border.
     public static let cardGap = 12.0

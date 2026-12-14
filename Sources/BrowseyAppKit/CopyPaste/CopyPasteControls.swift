@@ -267,10 +267,17 @@ final class ReviewChoicePopUp: NSPopUpButton, ThemeApplying {
         (selectedItem?.representedObject as? String).flatMap(CopyPasteChoice.init(rawValue:))
     }
 
-    /// As wide as the system makes it for its longest item, at least 112 (as a `select` is).
+    /// As wide as the system makes it for its longest item it can show, at least 112 (as a `select` is): a disabled
+    /// Replace with its reason widens only the open menu, as the row's third line gives the reason too.
     var preferredWidth: CGFloat {
         if let known = Self.widths[titlesKey] { return known }
-        let width = max(CGFloat(CopyPasteSheetLayout.choiceMinWidth), ceil(cell?.cellSize.width ?? 0))
+        func titleWidth(_ item: NSMenuItem) -> CGFloat {
+            (item.title as NSString).size(withAttributes: [.font: Self.font]).width
+        }
+        let widest = itemArray.map(titleWidth).max() ?? 0
+        let shown = itemArray.filter(\.isEnabled).map(titleWidth).max() ?? widest
+        let width = max(
+            CGFloat(CopyPasteSheetLayout.choiceMinWidth), ceil((cell?.cellSize.width ?? 0) - widest + shown))
         Self.widths[titlesKey] = width
         return width
     }

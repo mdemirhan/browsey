@@ -515,6 +515,8 @@ private struct NodeWalker<FileSystem: AnalysisFileSystem> {
             let entryPath = joinChildPath(destinationPath, entry)
             let counterpart = sourceByName[cache.pathKey(entry)]
             if let counterpart, counterpart.sourceKind == .directory && counterpart.destinationKind == .directory {
+                // A package on both sides is one item, kept or replaced whole: nothing inside it is only there.
+                if counterpart.conflictClass == .fileConflict { continue }
                 // Nested folders are analyzed first; reuse their summary instead of walking again.
                 if let nested = counterpart.destinationOnly {
                     summary.count += nested.count

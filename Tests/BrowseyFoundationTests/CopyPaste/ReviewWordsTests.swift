@@ -67,30 +67,46 @@ private func report(
         #expect(counts.same == 1 && counts.newer == 1 && counts.older == 1)
         #expect(counts.sizeOnly == 1 && counts.unknown == 1)
         #expect(
-            CopyPasteReview.sameNameLine(counts)
-                == "Of the 5 files with the same name, counting those inside folders, 1 looks the same, 1 of yours is newer, 1 is older, 1 differs only in size and 1 can\u{2019}t be compared."
+            CopyPasteReview.sameNameLine(counts, from: "Downloads", into: "Photos")
+                == "Of the 5 files with the same name, counting those inside folders, 1 looks the same, 1 is newer in \u{201C}Downloads\u{201D}, 1 is newer in \u{201C}Photos\u{201D}, 1 differs only in size and 1 can\u{2019}t be compared."
         )
         // On APFS, half a second is newer, as Replace if Newer takes it.
         #expect(CopyPasteReview.sameNameCounts(report([same], tolerance: 1)).newer == 1)
         // Fewer than two: no line.
-        #expect(CopyPasteReview.sameNameLine(CopyPasteReview.sameNameCounts(report([same]))) == nil)
+        #expect(
+            CopyPasteReview.sameNameLine(CopyPasteReview.sameNameCounts(report([same])), from: "A", into: "B") == nil)
         var two = SameNameCounts()
         two.total = 20
         two.same = 12
         two.newer = 5
         two.older = 3
         #expect(
-            CopyPasteReview.sameNameLine(two)
-                == "Of the 20 files with the same name, 12 look the same, 5 of yours are newer and 3 are older.")
+            CopyPasteReview.sameNameLine(two, from: "Downloads", into: "Photos")
+                == "Of the 20 files with the same name, 12 look the same, 5 are newer in \u{201C}Downloads\u{201D} and 3 are newer in \u{201C}Photos\u{201D}."
+        )
+        // From several folders, the pasted side is said by where they come from.
+        #expect(
+            CopyPasteReview.sameNameLine(two, from: nil, into: "Photos")
+                == "Of the 20 files with the same name, 12 look the same, 5 are newer where they come from and 3 are newer in \u{201C}Photos\u{201D}."
+        )
+        // Two folders of the same name: the pasted side is said by where it comes from.
+        #expect(
+            CopyPasteReview.sameNameLine(two, from: "Photos", into: "Photos")
+                == "Of the 20 files with the same name, 12 look the same, 5 are newer where they come from and 3 are newer in \u{201C}Photos\u{201D}."
+        )
         // All of one kind.
         var alike = SameNameCounts()
         alike.total = 2
         alike.same = 2
-        #expect(CopyPasteReview.sameNameLine(alike) == "Of the 2 files with the same name, both look the same.")
+        #expect(
+            CopyPasteReview.sameNameLine(alike, from: "A", into: "B")
+                == "Of the 2 files with the same name, both look the same.")
         alike.total = 5
         alike.same = 0
         alike.newer = 5
-        #expect(CopyPasteReview.sameNameLine(alike) == "Of the 5 files with the same name, all 5 of yours are newer.")
+        #expect(
+            CopyPasteReview.sameNameLine(alike, from: "Downloads", into: "Photos")
+                == "Of the 5 files with the same name, all 5 are newer in \u{201C}Downloads\u{201D}.")
     }
 
     // What Replace takes is counted as the summary counts it: into merged folders, a package as one item.
@@ -186,12 +202,12 @@ private func report(
         let message = CopyPasteReview.singleConflictMessage(
             notes, report: report([notes], dev: 1), action: .paste, now: now, dates: dates)
         let lines = message.components(separatedBy: "\n")
-        #expect(lines.first?.hasPrefix("Pasting: 2.1 MB \u{B7} ") == true)
-        #expect(lines.first?.hasSuffix(" \u{B7} newer and larger") == true)
-        #expect(lines[1].hasPrefix("Already there: 1.8 MB \u{B7} ") == true)
+        #expect(lines.first?.hasPrefix("From \u{201C}src\u{201D}: 2.1 MB \u{B7} ") == true)
+        #expect(lines.first?.hasSuffix(" \u{B7} newer") == true)
+        #expect(lines[1].hasPrefix("In \u{201C}dest\u{201D}: 1.8 MB \u{B7} ") == true)
         #expect(
             lines.last
-                == "Keep Both pastes yours as \u{201C}notes copy.txt\u{201D}. Replace moves the one already there to the Trash. Undo puts it back."
+                == "Keep Both pastes it as \u{201C}notes copy.txt\u{201D}. Replace moves the one already there to the Trash. Undo puts it back."
         )
         // A move to another disk: moves, and no Undo.
         var across = notes
@@ -199,17 +215,17 @@ private func report(
         across.sourceFingerprint.dev = 2
         let moved = CopyPasteReview.singleConflictMessage(
             across, report: report([across], dev: 1), action: .paste, now: now, dates: dates)
-        #expect(moved.hasPrefix("Moving: "))
+        #expect(moved.hasPrefix("From \u{201C}src\u{201D}: "))
         #expect(
             moved.components(separatedBy: "\n").last
-                == "Keep Both moves yours as \u{201C}notes copy.txt\u{201D}. Replace moves the one already there to the Trash."
+                == "Keep Both moves it as \u{201C}notes copy.txt\u{201D}. Replace moves the one already there to the Trash."
         )
         // No Trash.
         let noTrash = CopyPasteReview.singleConflictMessage(
             notes, report: report([notes], trash: false), action: .paste, now: now, dates: dates)
         #expect(
             noTrash.components(separatedBy: "\n").last
-                == "Keep Both pastes yours as \u{201C}notes copy.txt\u{201D}. Replace deletes the one already there, as this disk has no Trash. You\u{2019}ll be asked first."
+                == "Keep Both pastes it as \u{201C}notes copy.txt\u{201D}. Replace deletes the one already there, as this disk has no Trash. You\u{2019}ll be asked first."
         )
         // Replace can't be done: no Replace sentence, the reason instead.
         let blocked = clash(
@@ -218,13 +234,13 @@ private func report(
             blocked, report: report([blocked]), action: .paste, now: now, dates: dates)
         #expect(
             why.components(separatedBy: "\n").last
-                == "Keep Both pastes yours as \u{201C}self copy.txt\u{201D}. Can\u{2019}t replace: It is the item being copied or moved."
+                == "Keep Both pastes it as \u{201C}self copy.txt\u{201D}. Can\u{2019}t replace: It is the item being copied or moved."
         )
         #expect(why.contains("same size and date"))
     }
 
-    // What a folder set to Replace inside a merged one takes isn't said to stay: the merged folder's line counts
-    // only what is left of what is only there.
+    // A merged folder's line counts only what is directly inside it: what is only in a folder inside it is that
+    // folder's to say, merged or replaced, so a Replace inside it is never promised to stay.
     @Test func aMergedFolderDoesntPromiseWhatAReplaceInsideItTakes() {
         let sub = folder("Trip/Sub", children: [], inside: 2, only: 2)
         let fresh = ReviewNode(
@@ -240,14 +256,9 @@ private func report(
                 report([trip]), policy: keepBoth, overrides: overrides, showNewItems: false, now: now, dates: dates
             ).first?.detail
         }
-        #expect(
-            merged([:])
-                == "Merged: 1 new item goes in, the 1 with the same name is listed below, and the 3 only in the one already there stay."
-        )
-        #expect(
-            merged(["Trip/Sub": .overwrite])
-                == "Merged: 1 new item goes in, the 1 with the same name is listed below, and the 1 only in the one already there stays."
-        )
+        let line = "Adds 1 file to \u{201C}dest/Trip\u{201D} and keeps its 1 other item. 1 with the same name is below."
+        #expect(merged([:]) == line)
+        #expect(merged(["Trip/Sub": .overwrite]) == line)
     }
 
     // A file over a folder, alone: no stray commas, whatever the disk.
@@ -264,39 +275,40 @@ private func report(
         }
         #expect(
             last(true)
-                == "Keep Both pastes yours as \u{201C}x copy\u{201D}. Replace moves the folder already there to the Trash with the 5 items in it. Undo puts it back."
+                == "Keep Both pastes it as \u{201C}x copy\u{201D}. Replace moves the folder already there to the Trash with the 5 items in it. Undo puts it back."
         )
         #expect(
             last(false)
-                == "Keep Both pastes yours as \u{201C}x copy\u{201D}. Replace deletes the folder already there with the 5 items in it, as this disk has no Trash. You\u{2019}ll be asked first."
+                == "Keep Both pastes it as \u{201C}x copy\u{201D}. Replace deletes the folder already there with the 5 items in it, as this disk has no Trash. You\u{2019}ll be asked first."
         )
     }
 
-    // In a move that copies some items (a sidecar a picture left behind still needs), a copied row says it is copied,
-    // as its chip does.
+    // In a move that copies some items (a sidecar a picture left behind still needs), a copied row's chip says it is
+    // copied; the column says where they come from.
     @Test func aCopiedItemOfAMoveSaysItIsCopied() {
         let copied = clash("sidecar", yours: file(10, now), theirs: file(10, now - day), mode: .copy)
         let moved = clash("picture", yours: file(10, now), theirs: file(10, now - day), mode: .cut)
         let listed = CopyPasteReview.rows(
             report([copied, moved]), policy: CopyPasteReview.safePolicy, overrides: [:], showNewItems: false, now: now,
             dates: dates, action: .moveTo)
-        #expect(listed.map { $0.facts.first?.label } == ["Copying", "Moving"])
-        #expect(listed.first?.detail == "Not copied. The one already there stays.")
+        #expect(listed.map(\.mode) == [.copy, .cut])
+        #expect(listed.map { $0.facts.first?.label } == ["From \u{201C}src\u{201D}", "From \u{201C}src\u{201D}"])
+        #expect(listed.first?.action == "Skipping" && listed.first?.detail == nil)
     }
 
-    // With none newer, "older" still says whose.
-    @Test func olderSaysWhoseWhenNoneIsNewer() {
+    // Where the newer ones are is said by the folder they are in.
+    @Test func newerSaysWhichFolder() {
         var counts = SameNameCounts()
         counts.total = 5
         counts.same = 2
         counts.older = 3
         #expect(
-            CopyPasteReview.sameNameLine(counts)
-                == "Of the 5 files with the same name, 2 look the same and 3 of yours are older.")
+            CopyPasteReview.sameNameLine(counts, from: "Downloads", into: "Photos")
+                == "Of the 5 files with the same name, 2 look the same and 3 are newer in \u{201C}Photos\u{201D}.")
         counts.older = 1
         counts.total = 3
         #expect(
-            CopyPasteReview.sameNameLine(counts)
-                == "Of the 3 files with the same name, 2 look the same and 1 of yours is older.")
+            CopyPasteReview.sameNameLine(counts, from: "Downloads", into: "Photos")
+                == "Of the 3 files with the same name, 2 look the same and 1 is newer in \u{201C}Photos\u{201D}.")
     }
 }

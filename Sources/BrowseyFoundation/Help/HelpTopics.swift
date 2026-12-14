@@ -464,7 +464,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Replace if Newer",
                             description:
-                                "Merges folders, and replaces a file only if yours is newer, to bring a copy up to date. Not offered on FAT disks such as most USB sticks."
+                                "Merges folders, and replaces a file only if the one being pasted is newer, to bring a copy up to date. Not offered on FAT disks such as most USB sticks."
                         ),
                         HelpRow(label: "Nothing is lost", description: "Replaced items go to the Trash."),
                     ]

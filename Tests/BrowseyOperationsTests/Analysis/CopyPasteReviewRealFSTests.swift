@@ -192,6 +192,26 @@ struct CopyPastePackageReviewTests {
         }
     }
 
+    // A package inside a folder being merged is one item, kept or replaced whole: what is only in the one there,
+    // deep inside or directly in it, isn't counted as only in the folder, which a merge would promise to keep.
+    @Test func whatIsInsideAPackageIsntCountedAsOnlyInTheFolderAroundIt() throws {
+        try withTemporaryDirectory(prefix: "browsey-packages") { directory in
+            let source = directory.path + "/src"
+            let destination = directory.path + "/dst"
+            try makeApp(source + "/Apps", "v2", "new.png")
+            try makeApp(destination + "/Apps", "v1", "old.png")
+            try write(destination + "/Apps/Foo.app/only-there.txt", "x")
+            try write(destination + "/Apps/readme.txt", "x")
+
+            let report = try analyze([source + "/Apps"], into: destination)
+
+            #expect(report.nodes.first?.conflictClass == .directoryConflict)
+            #expect(
+                report.nodes.first?.destinationOnly
+                    == CopyPasteDestinationOnlySummary(count: 1, samplePaths: ["readme.txt"]))
+        }
+    }
+
     @Test func isPackageFolderAsksMacOSAndKnowsAFolderWithoutAPackageExtensionIsntOne() throws {
         try withTemporaryDirectory(prefix: "browsey-packages") { directory in
             try makeFolder(directory.path + "/Foo.app")

@@ -86,7 +86,7 @@ navTitle: Copying & Moving
 <p>Drag and drop works with Finder and other apps in both directions, with Finder's rules. Dropping on an alias or a symbolic link of a folder puts the items in the folder it leads to, such as the Applications link beside an app on a disk image.</p>
 
 <h2 id="when-names-collide">When names collide</h2>
-<p>Before anything is overwritten, Browsey shows you every conflict and asks. Each item shows the size and date of the one you're pasting and of the one already there, and says what your choice does to it. A folder shows how many items it has, and how many of yours are new to the folder already there.</p>
+<p>Before anything is overwritten, Browsey shows you every conflict and asks. Each item takes two lines: its name, then what happens to it in a colored word, with the size and date of the one being pasted and of the one already there. An arrow follows the newer one's date. Where both are kept, the new name follows the name. A merged folder says what goes into the folder already there, and a replaced one what goes to the Trash with it.</p>
 <shot name="paste-conflict" alt="The paste conflict dialog for a screens folder that already exists in mobile, with For all conflicts set to Skip and the choices Add New Only, Keep Both, Replace if Newer and Replace All" caption="A folder named screens is already there."></shot>
 <table class="wrap">
   <thead><tr><th>Choice</th><th>What happens</th></tr></thead>
@@ -103,8 +103,8 @@ navTitle: Copying & Moving
   <tbody>
     <tr><td><strong>Skip</strong></td><td>Nothing with the same name is pasted. A folder with the same name is left out whole, with what's new inside it.</td></tr>
     <tr><td><strong>Add New Only</strong></td><td>Only what the destination doesn't have yet is pasted, inside folders too. Nothing already there changes.</td></tr>
-    <tr><td><strong>Keep Both</strong></td><td>Everything is pasted. Folders with the same name are merged. Where a file's name is taken, yours gets a "copy" name.</td></tr>
-    <tr><td><strong>Replace if Newer</strong></td><td>Folders with the same name are merged. A file replaces the one already there only if yours is newer. Use it to bring a backup up to date.</td></tr>
+    <tr><td><strong>Keep Both</strong></td><td>Everything is pasted. Folders with the same name are merged. Where a file's name is taken, the one being pasted gets a "copy" name.</td></tr>
+    <tr><td><strong>Replace if Newer</strong></td><td>Folders with the same name are merged. A file replaces the one already there only if it is newer. Use it to bring a backup up to date.</td></tr>
     <tr><td><strong>Replace All</strong></td><td>Everything with the same name is replaced. What was there goes to the Trash, a folder with everything in it.</td></tr>
   </tbody>
 </table>

@@ -273,13 +273,13 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // An operation without conflicts has no "For all", and its rows say "Adds".
+        // An operation without conflicts has no "For all", and its rows say "Adding".
         @Test func anOperationWithoutConflictsListsWhatItAdds() async throws {
             let window = try await WritingWindow.open()
             try open((0..<2).map { node("f\($0).txt", conflict: false) }, on: window)
             let sheet = try #require(reviews.sheet)
             #expect(sheet.bar == nil)
-            #expect(sheet.rowViewsShown.first?.addsLabel.stringValue == "Adds")
+            #expect(sheet.rowViewsShown.first?.actionLabel.stringValue == "Adding")
             #expect(showAll(in: sheet) == nil)
             sheet.onClose()
             await window.close()
@@ -298,6 +298,9 @@ extension ExplorerWindowlessTests {
             let replace = try #require(blocked.itemArray.first { $0.title.hasPrefix("Replace") })
             #expect(replace.title == "Replace (contains the pasted item)")
             #expect(!replace.isEnabled)
+            // The closed menu is as wide as what it can show: the reason widens only the open menu, so the columns
+            // of every row keep their room.
+            #expect(blocked.preferredWidth < 150)
             let plain = try #require(rows.first { $0.row?.name == "plain" }?.popUp)
             let offered = try #require(plain.itemArray.first { $0.title.hasPrefix("Replace") })
             #expect(offered.title == "Replace")
