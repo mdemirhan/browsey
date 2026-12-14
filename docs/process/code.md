@@ -38,6 +38,10 @@ They are about the work, not the app: what the app does is decided only in [deci
   Copies that differ on purpose stay apart, with a comment saying why.
   Duplication seen outside what the change touches goes into the report, not the change.
   Why: a sidecar change once added its rule to three copies of the code that decides whether a view folds sidecars, and within the same change they came to disagree (View ▸ Sidecar Files folded a selected sidecar where Folder View Options kept it); a fix that reaches one copy of a helper and not the other drifts the same way.
+- **Before changing what a piece of code does, find what depends on it, and test where the result lands** (the owner, 2026-12-14).
+  Its readers and callers are found by `rg` before the change is written, and a review's brief names them;
+  a test checks the result where it ends up (the file written, the store, what is on screen), not a value on the way there.
+  Why: a fix that kept a tab marked as waiting longer, to keep its title, didn't look at what else read that mark (saving, Save Window View…, a quit), and a test that checked the tab in memory passed while the store held something else.
 
 ## Testing
 
