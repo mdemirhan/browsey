@@ -1515,7 +1515,10 @@ The List, Icons, Compact List, Preview Grid, Preview Rows and Viewer views, thei
       **The bar's badge says HDR for a picture that holds it**, after a RAW's part where it has one (`RAW · HDR`, `RAW · Edits (LR) · HDR`): `HDR` drawn with the light above white;
       `HDR · Off` drawn without it as the setting was off when it was made (its tooltip saying so), which it says until another file shows, the setting turned on again or not;
       and `HDR` on a display that can't show it, however it was made and whatever the setting, its tooltip saying the display shows it in standard range, the bar following the window to another display.
-      A RAW's embedded JPEG, which holds none, says only `Embedded JPEG`; with several shown, the lead's, as the RAW's part is. The status bar doesn't say HDR (the owner, 2026-12-14, "Let's just do badge and info panel. not status").
+      A RAW's embedded JPEG, which holds none, says only `Embedded JPEG`.
+      **The badge, its RAW part and its HDR part, is the picture's the bar names**: the candidate's in Compare (where it was the select's, so a plain candidate beside an HDR select said HDR), the lead's with several shown.
+      In a bar too narrow for it the badge is left out, as it is for a RAW: "HDR · Off" goes sooner than "HDR".
+      With two panes or windows on the same photo, the photo made again for one (stepped away from and back to after the setting changed) is drawn in the other too, as it is the same file's. The status bar doesn't say HDR (the owner, 2026-12-14, "Let's just do badge and info panel. not status").
     - **Full screen is the system's (⌃⌘F)**: with a picture shown in a pane alone, the viewer's bar and the filmstrip hide until the pointer nears the top or the foot (the right, for a strip there), and the window's toolbar hides with the menu bar, as the system hides them;
       the keys work as ever.
       With two panes a picture doesn't hide the window's toolbar.

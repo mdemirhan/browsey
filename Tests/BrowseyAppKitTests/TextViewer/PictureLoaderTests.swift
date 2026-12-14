@@ -1042,6 +1042,40 @@ private final class LightsAsked: @unchecked Sendable {
         #expect(asked.all == [false])
     }
 
+    // In Compare the bar names the candidate, so its badge is the candidate's: a plain photo beside an HDR select has
+    // none, and an HDR candidate beside a plain select says HDR.
+    @Test func inCompareTheBadgeIsTheCandidates() async throws {
+        let picture = TestPictures.image(width: 8, height: 6, color: .red)
+        let work: PictureLoader.Work = { job in
+            let bright = job.path.hasSuffix(".heic")
+            let header = PictureHeader(pixelSize: CGSize(width: 4000, height: 3000), hasGainMap: bright)
+            var made = job.kept
+            made.header = header
+            made.headerTried = true
+            made.longestSide = PictureDecodeSize.longestSide(of: header.pixelSize, room: job.wants.room)
+            made.rendered = picture.map { DecodedPicture(image: $0, isHDR: header.madeHDR(job.wants.hdr)) }
+            made.madeHDR = header.madeHDR(job.wants.hdr)
+            made.renderTried = true
+            return PictureMade(made)
+        }
+        let loader = PictureLoader(pressure: MemoryPressure(), work: work)
+        let pictures = ViewerPictures(loader: loader)
+        pictures.room = { (Self.screen, true) }
+        pictures.displayShowsHDR = { true }
+        pictures.show("/bright.heic", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { pictures.main.drawn != nil })
+        pictures.beginCompare(candidate: "/plain.jpg")
+        #expect(await waitUntil { pictures.candidate.drawn != nil })
+        #expect(pictures.hdrBadge == nil)
+
+        pictures.show("/plain.jpg", modified: nil, fit: .opening, scale: 1)
+        #expect(await waitUntil { pictures.main.path == "/plain.jpg" && pictures.main.drawn != nil })
+        pictures.beginCompare(candidate: "/bright.heic")
+        #expect(await waitUntil { pictures.candidate.path == "/bright.heic" && pictures.candidate.drawn != nil })
+        #expect(pictures.hdrBadge == .shown)
+        pictures.clear()
+    }
+
     @Test func theHDRBadgeReadsAfterTheRAWBadge() {
         #expect(PictureHDRBadge.shown.text == "HDR" && PictureHDRBadge.shown.tooltip == nil)
         #expect(PictureHDRBadge.off.text == "HDR · Off")

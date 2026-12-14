@@ -118,6 +118,16 @@ No blockers.
 | — | The Info panel reads the file's properties twice for a HEIC (about 7 ms more, off the main thread). | Read. | Left: one item at a time, not noticed. | Real, negligible |
 | — | Tests miss some badge cases and the bar's joined text. | Read. | The display-without-HDR case with the setting off is now tested; the joined text was checked by hand. | Partly |
 
+### The QA agent (Claude Opus 5.5, general-purpose), on the build before the code review's fixes
+
+| # | Finding | Checked | Done | Real? |
+|---|---|---|---|---|
+| 1 | In Compare the badge was the select's while the bar names the candidate: a plain candidate beside an HDR select said HDR, and an HDR candidate beside a plain select said nothing. Older than the change for the RAW part. | Reproduced in a test that failed (`inCompareTheBadgeIsTheCandidates`). | The badge, both parts, is the picture's the bar names (`namedSlot`, which the bar's notes already used). | Real |
+| 2 | With two panes or windows on the same HDR photo, stepping away and back in one after the setting changed redraws the photo in the other too. | Read: both slots listen for the same file, and the picture made again is handed to both. | Left, and written in behavior/views.md: the photo is the same file's, and keeping each pane's own would key the cache by pane. | Real, by design |
+| 3 | In a narrow bar "HDR · Off" is left out where "HDR" fits. | Read: the bar leaves out its badge when short of room, as for a RAW. | Left, written in behavior/views.md. | Real, as the bar works |
+| 4 | With two panes the badge sits after Follow. | Read: where the RAW badge has always been. | Left. | Older than the change |
+| — | The first click on a Settings switch after opening Settings with no Viewer open did nothing, in automation (the zoom switch too). | Not looked into: outside the change, maybe the automation's. | Reported. | Unknown |
+
 ## Where the work departed from the plan
 
 - The HDR part of the badge is its own type (`PictureHDRBadge`), joined with the RAW's in the bar, rather than a case of `PictureBadge`, which other code compares (`.embedded`).
