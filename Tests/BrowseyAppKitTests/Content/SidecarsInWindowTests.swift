@@ -1969,7 +1969,9 @@ private final class WalkEngine: SearchEngine {
 /// A search engine whose one job finds what a test gives it, poll by poll: its items, then what lies beside them and
 /// the folders listed whole, and ends when told.
 @MainActor
-private final class ScriptedEngine: SearchEngine {
+/// A search whose results, companions and folders listed whole a test sets as it goes: each poll gives what was added
+/// since, running until `done`. Shared by the window tests that drive search results.
+final class ScriptedEngine: SearchEngine {
     var items: [String] = []
     var companions: [String] = []
     var folders: [String] = []

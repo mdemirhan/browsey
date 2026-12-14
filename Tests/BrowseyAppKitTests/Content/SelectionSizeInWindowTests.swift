@@ -6,6 +6,7 @@ import BrowseyFoundation
 import BrowseyTestSupport
 import Foundation
 import Testing
+import os
 
 @testable import BrowseyAppKit
 
@@ -166,6 +167,91 @@ extension ExplorerWindowlessTests {
                 "\(String(describing: bar.statusLine.size))")
             tab.content.requestMetadata(for: [note.path])
             #expect(await waitUntil { tab.content.metadata(for: note.path)?.sizeBytes == 58 })
+            await window.close()
+        }
+
+        // More results of the same run coming in (another poll) is not the search run again: what was read of the
+        // results' details stays as read, not marked changed, so the rows on screen don't read it again at every poll.
+        @Test func anotherPollOfTheSameRunKeepsTheDetailsRead() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = harness.folder.appending("Polled")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let first = folder.appendingPathComponent("first.txt")
+            let second = folder.appendingPathComponent("second.txt")
+            for file in [first, second] { try "x".write(to: file, atomically: true, encoding: .utf8) }
+            let window = try await WritingWindow.open(folder.path, in: harness)
+            let tab = window.tab
+            let reads = OSAllocatedUnfairLock(initialState: 0)
+            let read = tab.content.loaders.metadata
+            tab.content.loaders.metadata = { folder, paths, added, kinds in
+                if paths.contains(where: { DiskPath($0) == DiskPath(first.path) }) { reads.withLock { $0 += 1 } }
+                return await read(folder, paths, added, kinds)
+            }
+            let engine = ScriptedEngine()
+            engine.items = [first.path]
+            tab.search.session.engine = engine
+            let field = try #require(tab.searchField)
+            field.stringValue = "txt"
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            #expect(await waitUntil { tab.content.entries.count == 1 })
+            tab.content.requestMetadata(for: [first.path])
+            #expect(await waitUntil { !tab.content.isReadingDetails })
+            #expect(tab.content.metadata(for: first.path) != nil)
+            let readsBefore = reads.withLock { $0 }
+            let run = tab.content.searchDisplay?.run
+            engine.items.append(second.path)
+            #expect(await waitUntil { tab.content.entries.count == 2 })
+            #expect(tab.content.searchDisplay?.run == run)
+            #expect(!tab.content.detailsNow(at: DiskPath(first.path)).changed)
+            // Nothing read again for it, now or a moment later as the rows ask.
+            try await Task.sleep(for: .milliseconds(300))
+            #expect(reads.withLock { $0 } == readsBefore, "\(reads.withLock { $0 }) reads, \(readsBefore) before")
+            engine.done = true
+            await window.close()
+        }
+
+        // A read of a result's details still under way as the same search runs again answers with what it found before
+        // another app rewrote the file: that answer keeps nothing, and the file is read again as it is now.
+        @Test func aReadUnderWayAsSearchRunsAgainIsReadAgain() async throws {
+            let harness = try ExplorerHarness.windowless()
+            let folder = harness.folder.appending("InFlight")
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            let note = folder.appendingPathComponent("notes.txt")
+            try String(repeating: "a", count: 26).write(to: note, atomically: true, encoding: .utf8)
+            let window = try await WritingWindow.open(folder.path, in: harness)
+            let tab = window.tab
+            // Each read of it finds what is on disk then, and is held until let go, as a read on a slow disk would be.
+            let held = OSAllocatedUnfairLock(initialState: true)
+            let read = tab.content.loaders.metadata
+            tab.content.loaders.metadata = { folder, paths, added, kinds in
+                let found = await read(folder, paths, added, kinds)
+                if paths.contains(where: { DiskPath($0) == DiskPath(note.path) }) {
+                    while held.withLock({ $0 }) { try? await Task.sleep(for: .milliseconds(10)) }
+                }
+                return found
+            }
+            let field = try #require(tab.searchField)
+            field.stringValue = "notes"
+            tab.search.controlTextDidChange(Notification(name: NSControl.textDidChangeNotification, object: field))
+            #expect(await waitUntil(timeout: .seconds(30)) { tab.content.searchDisplay?.isRunning == false })
+            #expect(await waitUntil { tab.content.entries.contains { $0.name == "notes.txt" } })
+            tab.content.requestMetadata(for: [note.path])
+            // Under way, and nothing read of it yet.
+            #expect(await waitUntil { tab.content.isReadingDetails })
+            #expect(tab.content.metadata(for: note.path) == nil)
+            try String(repeating: "b", count: 58).write(to: note, atomically: true, encoding: .utf8)
+            let run = tab.content.searchDisplay?.run
+            tab.search.session.rerun()
+            #expect(
+                await waitUntil(timeout: .seconds(30)) {
+                    tab.content.searchDisplay?.run != run && tab.content.searchDisplay?.isRunning == false
+                })
+            held.withLock { $0 = false }
+            #expect(
+                await waitUntil {
+                    tab.content.metadata(for: note.path)?.sizeBytes == 58
+                        && !tab.content.detailsNow(at: DiskPath(note.path)).changed
+                }, "\(String(describing: tab.content.metadata(for: note.path)?.sizeBytes))")
             await window.close()
         }
     }
