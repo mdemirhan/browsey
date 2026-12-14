@@ -8,7 +8,7 @@ What stands over it is in [principles.md](../principles.md); how a review is rep
 
 - **`/change`, then what is wanted, in the owner's words.**
   Options before the text set what the defaults below would otherwise choose:
-  `small` or `large`, `critical`, `design:` and `review:` with the reviewers, `default` or `none`, the QA option (`qa-noask`, `qa-ask`, `qa-background` or `no-qa`, "Checking"), `stop` (don't land), and `away` (as `/away`).
+  `small` or `large`, `critical`, `design:` and `review:` with the reviewers, `default` or `none`, the QA option (`qa-noask`, `qa-ask`, `qa-background` or `no-qa`, "Checking"), `no-land` (leave it on its branch), and `away` (as `/away`).
   `default` is the reviewer the table below picks, as leaving the option out is.
   A reviewer is `gemini` or `neon` for the newest Gemini Neon, `codex`, `chatgpt` or `astra` for the newest GPT Astra, `opus` for Claude Opus and `fable` for Claude Fable, with its effort when it isn't the reviewer's own (high for Neon, Astra and Opus, medium for Fable): `gemini-medium`, `chatgpt-xhigh`, `fable-high`;
   several are separated by commas (`review:neon,astra`).
@@ -162,7 +162,7 @@ What each reads best, for choosing one: Astra a design or an algorithm (a layout
 
 ## Landing
 
-Unless `stop` was given, the change lands once all of these hold:
+Unless `no-land` was given, the change lands once all of these hold:
 
 - nothing waits on the owner;
 - the reviews have nothing left to fix;
@@ -172,7 +172,7 @@ Unless `stop` was given, the change lands once all of these hold:
 `main` then moves to the branch by fast-forward, and nothing is pushed.
 A test that fails on `main` as well isn't fixed in the change;
 the report says so.
-When something waits on the owner, or `stop` was given, the work stays on its branch and the report says why.
+When something waits on the owner, or `no-land` was given, the work stays on its branch and the report says why.
 
 ## While the owner is away
 
@@ -218,7 +218,7 @@ Show the folder's item count in the path bar.
 ```
 
 ```text
-/change large design:astra review:neon,opus stop
+/change large design:astra review:neon,opus no-land
 Tags in the sidebar, each one listing the files that have it.
 ```
 
