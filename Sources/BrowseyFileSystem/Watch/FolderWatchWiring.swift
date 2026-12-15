@@ -2,6 +2,9 @@ import BrowseyFoundation
 import Foundation
 
 extension FolderWatches.Dependencies {
+    /// The folders' times being read: one at a time for each folder.
+    static let timeReads = FolderTurns()
+
     /// The folder watches as the app has them: an FSEvents stream per folder, the folder's modification time
     /// read with `stat`, and `cache` let go of what a change made outside the app touched before the window
     /// is told, so it reads the folder again rather than being handed the listing it had. The Trash is watched on
@@ -27,10 +30,13 @@ extension FolderWatches.Dependencies {
                 }
             },
             readModifiedTime: { path in
-                // A disk read, which may wait on its disk.
-                await BlockingWork.run(qos: .utility) {
-                    // Added up with the Trash's other folders, as a listing's own time is.
-                    FolderModifiedTime.read(path, alsoListing: trash.listedWith(path), fileSystem)
+                // A disk read, which may wait on its disk: in the watches' lane, beside their starts, one at a time for
+                // each folder, so a folder on a share that stopped holds one place however often its time is asked.
+                await FolderWatches.Dependencies.timeReads.run(path) {
+                    await BlockingWork.runForWatches {
+                        // Added up with the Trash's other folders, as a listing's own time is.
+                        FolderModifiedTime.read(path, alsoListing: trash.listedWith(path), fileSystem)
+                    }
                 }
             },
             onFolderChanged: onFolderChanged,

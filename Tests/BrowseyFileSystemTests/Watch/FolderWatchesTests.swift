@@ -355,9 +355,59 @@ struct FolderWatchesTests {
         #expect(harness.changes.last?.change == FolderChange(path: "/a", changedPaths: ["/a/new.txt"]))
     }
 
-    // Two comparisons under way, the window brought to the front twice: the one begun first reads the folder earlier,
-    // and ending last it doesn't put its older time in place of the baseline the later one took.
-    @Test func aComparisonEndingLateDoesNotReplaceANewerBaseline() async {
+    // The window brought to the front again and again while its folder's time is still being read (a share that
+    // stopped answering): one read at a time, and one more once it ends, so the folder holds one of the watches' few
+    // places, not one for each time.
+    @Test func oneComparisonAtATimeAndOneMoreOnceItEnds() async {
+        let harness = Harness()
+        harness.modifiedTimes["/a"] = 100
+        harness.watches.watch(windowID: 1, path: "/a")
+        await drain()
+        harness.holdReadsForAnswers()
+        for _ in 0..<5 {
+            harness.watches.checkForMissedChanges(windowID: 1)
+            await drain()
+        }
+        #expect(harness.unansweredReads?.count == 1)
+        // It ends unchanged: the one asked for meanwhile reads the folder as it is then.
+        harness.answerRead(0, with: 100)
+        await drain()
+        #expect(harness.unansweredReads?.count == 2)
+        harness.answerRead(1, with: 100)
+        await drain()
+        // None was asked for since: no more.
+        #expect(harness.unansweredReads?.count == 2)
+        #expect(harness.changes.isEmpty)
+        harness.unansweredReads = nil
+    }
+
+    // A watch still starting (on a share that stopped answering, its stream not yet running) when its window comes
+    // back: its folder's time is read once it runs, not as the window comes back, so it holds no more of the watches'
+    // places meanwhile.
+    @Test func aWatchStillStartingReadsItsFolderOnceItRunsNotWhenItsWindowComesBack() async {
+        let harness = Harness()
+        harness.holdsStarts = true
+        harness.modifiedTimes["/a"] = 100
+        harness.watches.watch(windowID: 1, path: "/a")
+        await drain()
+        harness.holdReadsForAnswers()
+        harness.watches.checkForMissedChanges(windowID: 1)
+        await drain()
+        harness.watches.checkForMissedChanges(windowID: 1)
+        await drain()
+        #expect(harness.unansweredReads?.count == 0)
+        harness.run("/a")
+        await drain()
+        #expect(harness.unansweredReads?.count == 1)
+        harness.answerRead(0, with: 100)
+        await drain()
+        #expect(harness.changes.isEmpty)
+        harness.unansweredReads = nil
+    }
+
+    // The window brought back while its first comparison waits, with no baseline yet: the first takes the baseline,
+    // and the one asked for meanwhile, reading the folder later, tells of the change it finds.
+    @Test func theComparisonAskedForMeanwhileReadsTheFolderAsItIsThen() async {
         let harness = Harness()
         // The folder's time can't be read as the watch starts: there is no baseline yet.
         harness.watches.watch(windowID: 1, path: "/a")
@@ -367,24 +417,20 @@ struct FolderWatchesTests {
         await drain()
         harness.watches.checkForMissedChanges(windowID: 1)
         await drain()
-        #expect(harness.unansweredReads?.count == 2)
-        // The later read ends first, then the earlier one, which read the folder before it changed.
-        harness.answerRead(1, with: 200)
-        await drain()
+        #expect(harness.unansweredReads?.count == 1)
         harness.answerRead(0, with: 100)
         await drain()
-        harness.unansweredReads = nil
-
-        // The baseline is the later time: the folder, unchanged since, isn't read again.
-        harness.modifiedTimes["/a"] = 200
-        harness.watches.checkForMissedChanges(windowID: 1)
-        await drain()
         #expect(harness.changes.isEmpty)
+        #expect(harness.unansweredReads?.count == 2)
+        harness.answerRead(1, with: 200)
+        await drain()
+        #expect(harness.changes.count == 1)
+        harness.unansweredReads = nil
     }
 
-    // A comparison that ends after another told of a change and took a new baseline tells of nothing: the change was
-    // told once.
-    @Test func aComparisonEndingAfterAChangeWasToldDoesNotTellAgain() async {
+    // A comparison asked for while another finds a change waits for the time read once that change was told of, and
+    // compares with it: the change is told once.
+    @Test func aComparisonAfterAChangeWasToldDoesNotTellItAgain() async {
         let harness = Harness()
         harness.modifiedTimes["/a"] = 100
         harness.watches.watch(windowID: 1, path: "/a")
@@ -394,18 +440,18 @@ struct FolderWatchesTests {
         await drain()
         harness.watches.checkForMissedChanges(windowID: 1)
         await drain()
+        #expect(harness.unansweredReads?.count == 1)
+        harness.answerRead(0, with: 200)
+        await drain()
+        #expect(harness.changes.count == 1)
+        // The time read once the change was told of is the baseline; the comparison asked for waits for it.
         #expect(harness.unansweredReads?.count == 2)
         harness.answerRead(1, with: 200)
         await drain()
-        #expect(harness.changes.count == 1)
-        // The earlier read, of a time between the two, ends after the change was told of.
-        harness.answerRead(0, with: 150)
-        await drain()
-        #expect(harness.changes.count == 1)
-        // The time read once the change was told of is the baseline.
         #expect(harness.unansweredReads?.count == 3)
         harness.answerRead(2, with: 200)
         await drain()
+        #expect(harness.changes.count == 1)
         harness.unansweredReads = nil
         harness.modifiedTimes["/a"] = 200
         harness.watches.checkForMissedChanges(windowID: 1)

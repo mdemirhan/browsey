@@ -7,6 +7,9 @@ import os
 
 @testable import BrowseyFoundation
 
+// Serialized: two of these tests fill the app's own lane of what may wait, each counting its own work in it, and side by
+// side they would share it out and neither would see it full.
+@Suite(.serialized)
 struct BlockingWorkTests {
     /// Waits until `condition`, 20 s at most: false when it never came.
     private func reached(_ condition: @Sendable () -> Bool) async -> Bool {
@@ -82,6 +85,32 @@ struct BlockingWorkTests {
         // Let go, every one of them runs, in turn.
         for _ in 0..<count { release.signal() }
         let all = await reached { ended.withLock { $0 } == count }
+        #expect(all)
+    }
+
+    // A share that stopped answering holds every place of the lane of what may wait (the rows' details and tags). The
+    // folder watches' work still runs beside it, in a lane of its own: a watch's start, and its folder's time read when
+    // its window comes back, for a folder on another disk.
+    @Test func theFolderWatchesWorkRunsWhileWhatMayWaitIsHeld() async {
+        let limit = BlockingWork.limit(for: .utility)
+        let started = OSAllocatedUnfairLock(initialState: 0)
+        let ended = OSAllocatedUnfairLock(initialState: 0)
+        let release = DispatchSemaphore(value: 0)
+        for _ in 0..<limit {
+            Task {
+                await BlockingWork.run(qos: .utility) {
+                    started.withLock { $0 += 1 }
+                    release.wait()
+                    ended.withLock { $0 += 1 }
+                }
+            }
+        }
+        let full = await reached { started.withLock { $0 } == limit }
+        #expect(full)
+        #expect(await BlockingWork.runForWatches { 7 } == 7)
+        #expect(await BlockingWork.runForWatchesUnlessCancelled { 8 } == 8)
+        for _ in 0..<limit { release.signal() }
+        let all = await reached { ended.withLock { $0 } == limit }
         #expect(all)
     }
 

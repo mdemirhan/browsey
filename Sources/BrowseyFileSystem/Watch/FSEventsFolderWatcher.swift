@@ -10,6 +10,9 @@ public enum FSEventsFolderWatcher {
     /// How long FSEvents may collect events before handing them over: the watches settle on their own.
     static let latencySeconds = 0.25
 
+    /// The streams being started: one at a time for each folder.
+    private static let starts = FolderTurns()
+
     /// Starts watching `path` without blocking the caller: the path is resolved and the stream started off the
     /// main actor (either can stall on a network volume), and the callbacks run on the main actor. Returns at
     /// once a function that stops, also when the stream is not started yet. `onFail` is called as well when
@@ -22,17 +25,21 @@ public enum FSEventsFolderWatcher {
         onFail: @escaping @MainActor () -> Void, onStart: (@MainActor () -> Void)? = nil
     ) -> @Sendable () -> Void {
         let start = DeferredStart()
-        // Finding the folder's real path reads the disk, which may not answer: in the lane for calls that may block
-        // (`BlockingWork`), so folders on a share that stopped hold its threads, not the system's. A watch stopped
-        // before its turn never starts; one stopped as it starts is stopped as its stream is there, on the worker, so
-        // no event of it is told after.
+        // Finding the folder's real path reads the disk, which may not answer: in the watches' own lane of calls that
+        // may block (`BlockingWork.runForWatches`), so folders on a share that stopped hold its threads, not the
+        // system's, and the rows' reads from it don't hold up the watches of other folders; and one start at a time
+        // for each folder (`starts`), so a folder whose start hangs holds one place, however often its watch is started
+        // again. A watch stopped before its turn never starts; one stopped as it starts is stopped as its stream is
+        // there, on the worker, so no event of it is told after.
         let opening = Task {
-            let opened = await BlockingWork.runUnlessCancelled(qos: .utility) { () -> Bool in
-                guard !start.isCancelled,
-                    let stop = openStream(path: path, onDisk: disk, onChange: onChange, onFail: onFail)
-                else { return false }
-                start.attach(stop)
-                return true
+            let opened = await starts.run(path) {
+                await BlockingWork.runForWatchesUnlessCancelled { () -> Bool in
+                    guard !start.isCancelled,
+                        let stop = openStream(path: path, onDisk: disk, onChange: onChange, onFail: onFail)
+                    else { return false }
+                    start.attach(stop)
+                    return true
+                }
             }
             guard let opened, !start.isCancelled else { return }
             if opened {

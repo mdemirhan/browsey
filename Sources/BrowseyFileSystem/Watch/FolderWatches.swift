@@ -101,6 +101,11 @@ public final class FolderWatches {
         // The comparisons of the folder's time begun (`compareModifiedTime`): of two under way, only the one begun last
         // may answer, as its `stat` is the later.
         var comparisonCount = 0
+        // A comparison of the folder's time is under way, and whether another was asked for meanwhile: one runs at a
+        // time, and one more once it ends, so a folder on a share that stopped answering holds one read, not one for
+        // each time its window came back.
+        var comparing = false
+        var comparesAgain = false
         // The folder's time when the listing on screen was read, until it is compared with the time once the watch
         // runs.
         var listedModifiedTime: Double?
@@ -184,7 +189,21 @@ public final class FolderWatches {
                 return
             }
         }
-        Task { await compareModifiedTime(windowID, watch) }
+        // Still starting: its folder's time is read once it runs (`firstRead`), and a read now, with nothing to
+        // compare it to, would only hold one more of the watches' places on a share that stopped answering.
+        if watch.awaitsFirstRead { return }
+        if watch.comparing {
+            watch.comparesAgain = true
+            return
+        }
+        watch.comparing = true
+        Task {
+            repeat {
+                watch.comparesAgain = false
+                await compareModifiedTime(windowID, watch)
+            } while watch.comparesAgain && watches[windowID] === watch
+            watch.comparing = false
+        }
     }
 
     /// Single recovery path for retrying a failed or previously unwatchable stream from either `watch(...)` or

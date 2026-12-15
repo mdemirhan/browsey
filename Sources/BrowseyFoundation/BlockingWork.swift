@@ -23,7 +23,13 @@ public enum BlockingWork {
     public static func run<T: Sendable, Failure: Error>(
         qos: DispatchQoS.QoSClass = .userInitiated, _ work: @escaping @Sendable () throws(Failure) -> T
     ) async throws(Failure) -> T {
-        let lane = lane(for: qos)
+        try await run(in: lane(for: qos), qos: qos, work)
+    }
+
+    /// `run` in `lane`: the app's, or a test's own.
+    static func run<T: Sendable, Failure: Error>(
+        in lane: Lane, qos: DispatchQoS.QoSClass, _ work: @escaping @Sendable () throws(Failure) -> T
+    ) async throws(Failure) -> T {
         let result: Result<T, Failure> = await withCheckedContinuation { continuation in
             lane.run(qos: qos) {
                 continuation.resume(returning: Result { () throws(Failure) -> T in try work() })
@@ -39,6 +45,24 @@ public enum BlockingWork {
         qos: DispatchQoS.QoSClass = .userInitiated, _ work: @escaping @Sendable () throws(Failure) -> T
     ) async throws(Failure) -> T? {
         try await runUnlessCancelled(in: lane(for: qos), qos: qos, work)
+    }
+
+    /// `run` for the folder watches: starting one, and reading a watched folder's time. They have a lane of their own,
+    /// so a share that stopped answering while the rows' details and tags were read from it (which fill the lane of
+    /// what may wait) can't keep the watch of a folder on another disk from starting, or its time from being compared.
+    /// A watched folder on such a share holds its own place here, and at most one time read at once
+    /// (`FolderWatches`).
+    public static func runForWatches<T: Sendable, Failure: Error>(
+        _ work: @escaping @Sendable () throws(Failure) -> T
+    ) async throws(Failure) -> T {
+        try await run(in: watches, qos: .utility, work)
+    }
+
+    /// `runUnlessCancelled` in the folder watches' lane (`runForWatches`).
+    public static func runForWatchesUnlessCancelled<T: Sendable, Failure: Error>(
+        _ work: @escaping @Sendable () throws(Failure) -> T
+    ) async throws(Failure) -> T? {
+        try await runUnlessCancelled(in: watches, qos: .utility, work)
     }
 
     /// `runUnlessCancelled` in `lane`: the app's, or a test's own.
@@ -150,13 +174,17 @@ public enum BlockingWork {
     public static var counts: String {
         let (nowRunning, nowWaiting) = now.counts
         let (laterRunning, laterWaiting) = later.counts
+        let (watchesRunning, watchesWaiting) = watches.counts
         return "now \(nowRunning) running, \(nowWaiting) waiting; "
-            + "later \(laterRunning) running, \(laterWaiting) waiting"
+            + "later \(laterRunning) running, \(laterWaiting) waiting; "
+            + "watches \(watchesRunning) running, \(watchesWaiting) waiting"
     }
 
     /// Those asked for now run at once up to the cores and a few more, or 32; those that may wait, 16.
     private static let now = Lane(limit: max(32, ProcessInfo.processInfo.activeProcessorCount + 8))
     private static let later = Lane(limit: 16)
+    /// Starting the folder watches and reading their folders' times: a watch is one per pane on screen, so a few.
+    private static let watches = Lane(limit: 8)
 
     private static func lane(for qos: DispatchQoS.QoSClass) -> Lane {
         switch qos {
