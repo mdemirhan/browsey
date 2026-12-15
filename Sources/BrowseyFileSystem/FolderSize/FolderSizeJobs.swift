@@ -264,7 +264,9 @@ public final class FolderSizeJobs {
     }
 
     fileprivate func forget(changedPaths: [String], removedItems: [RemovedItem]) {
-        cache.forgetAffected(changedPaths)
+        // A write the windows aren't told of (a tag) leaves no size a window shows that the store forgot.
+        let forgotten = cache.forgetAffected(changedPaths)
+        if !forgotten.isEmpty { onForgotten?(forgotten) }
         forgetStoredDuringWrite(removedItems)
         FolderSizeAdjust.adjustForRemovals(
             cache, removedItems, HomeTrash(path: homeTrashPath, counted: homeTrashCounted))

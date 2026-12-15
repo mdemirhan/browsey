@@ -182,7 +182,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   Calculate Size on a second folder waits for the first: both were asked for, and Finder measures both.
   Only Stop, closing the window or quitting end it early.
   A write by the app under it lets it finish;
-  the folders that hold the change are given their size but not kept, and are measured again when next asked for.
+  the folders that hold the change are given their size but not kept, and are measured again when next asked for: one the app measured by itself is asked about again as it ends, so it isn't taken as known, and the Info panel measures it again.
   Asking again for a folder being measured or waiting, Recalculate included, joins that measurement, whose answer is as fresh as a new one's;
   only an automatic one that is taking sizes stored inside (below) is stopped instead, and the folder walked whole.
   At most 10 asked requests wait for the whole app, a run of several folders counting as one;
@@ -196,7 +196,7 @@ How folders are measured, as planned and built, is in [records/folder-sizes.md](
   A size asked for (Calculate Size, the refresh buttons, Calculate where a size is missing) gives the walk nothing to take: it walks everything, is never answered by a walk that took stored sizes, and stops one of the same folder that is under way.
   A walk that took stored sizes answers only the measurements the app makes by itself, and, once it ends whole, what it took joins its measurement, so a delete under it is still taken off the folders above.
   An automatic walk that gave way takes what it stored before it stopped.
-  A measurement that forgets the folders above it (it couldn't give them the difference) has every window ask for them again, so none goes on showing a size the store no longer has.
+  A size the store forgets, by a measurement that couldn't give the folders above it the difference or by a write (a tag on a disk that keeps it in a "._" file, which the windows aren't told of as a write), has every window ask for it again, so none goes on showing a size the store no longer has.
 - **The status bar measures folders only when asked, from the size's place.**
   Where a size isn't known, "Calculate size" in the accent stands where the size will be ("17 items · Calculate size"), so the line is no wider than once it is measured: it measures what is missing, the folder on screen with nothing selected, else the selected folders.
   A size with a measured folder in it has a small grey refresh button after it ("Calculate Size Again"), which measures them all again.

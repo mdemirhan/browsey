@@ -1607,4 +1607,18 @@ extension FolderSizeJobsTests {
         await settle()
         #expect(jobs.getStatus(jobId: asked.jobId).sizeBytes == 1300)
     }
+
+    // A write forgets sizes the windows may show (a tag, which they aren't told of as a write): it says which.
+    @Test func aWriteSaysWhichSizesItForgot() async {
+        let native = MockNative()
+        var forgotten: [[String]] = []
+        let jobs = make(native, onForgotten: { forgotten.append($0) })
+        start(jobs, "/r")
+        native.resolveActive(result(1000, 2000, 30, 6, dirs: ["/r/a": [100, 200, 3, 0]]))
+        await settle()
+
+        FolderSizeWrites.forget(changedPaths: ["/r/a/f.txt"])
+
+        #expect(forgotten == [["/r/a", "/r"]])
+    }
 }

@@ -252,15 +252,20 @@ public final class FolderSizeCache {
 
     /// The sizes a change at `changedPaths` may have made wrong: of the folders holding one, and of what is
     /// at or inside one (as `WriteEffects.isAffectedByChange`). Each folder holding a change is looked at
-    /// once, and only the sizes inside a change are walked.
-    public func forgetAffected(_ changedPaths: [String]) {
+    /// once, and only the sizes inside a change are walked. Returns the folders holding a change, and the changes,
+    /// whose sizes were forgotten.
+    @discardableResult
+    public func forgetAffected(_ changedPaths: [String]) -> [String] {
         var looked = Set<PathKey>()
+        var forgotten: [String] = []
         for changed in changedPaths {
             Self.forEachHolder(of: changed, looked: &looked) { holder in
-                _ = delete(holder)
+                if delete(holder) { forgotten.append(holder) }
             }
+            if has(changed) { forgotten.append(changed) }
             forgetAtOrInsideOne(changed)
         }
+        return forgotten
     }
 
     /// Every size let go, as when macOS is very short of memory: each folder is measured again when next asked for. A

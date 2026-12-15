@@ -426,6 +426,7 @@ final class WindowFolderSizes {
         let result = backend.getStatus(jobId: jobId)
         switch result.status {
         case .ready where result.sizeBytes != nil:
+            let madeByItself = askedJobs[path] == nil
             stopPolling(path)
             let size = result.sizeBytes ?? 0
             updateEntry(
@@ -436,6 +437,11 @@ final class WindowFolderSizes {
                 partial: result.partial)
             // Known sizes inside are asked about too: they may have changed.
             askAgainInside(path, includeKnown: true)
+            // A write by the app landed under it as it was walked: the size is given but not kept. One the app
+            // measured by itself is asked about again, so it isn't shown as known and is measured again by itself.
+            if madeByItself, result.partial.contains(.changed) {
+                queueProbes([path], .refresh)
+            }
         case .error:
             stopPolling(path)
             updateEntry(path, .error(message: result.error ?? "Unknown error"))

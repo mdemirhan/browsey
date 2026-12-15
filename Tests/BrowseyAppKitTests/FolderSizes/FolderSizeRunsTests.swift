@@ -224,6 +224,23 @@ struct FolderSizeRunsTests {
         #expect(sizes.cachedEntry("/h/a") != nil)
     }
 
+    // A write by the app landed under a measurement the window made by itself: its size is shown, and, not kept,
+    // asked about again, so it isn't taken as known and is measured again; one asked for is kept as given.
+    @Test func aSizeMeasuredByItselfThatAWriteChangedIsntKeptAsKnown() async {
+        sizes.calculate("/auto", automatic: true)
+        sizes.calculate("/asked")
+        for path in ["/auto", "/asked"] {
+            jobs.states[OneAtATimeJobs.job(path)] = FolderSizeJob(
+                jobId: OneAtATimeJobs.job(path), path: path, status: .ready, sizeBytes: 9, diskBytes: 9, fileCount: 1,
+                folderCount: 0, partial: .changed)
+            sizes.settled(jobId: OneAtATimeJobs.job(path))
+        }
+        await settle()
+
+        #expect(sizes.cachedEntry("/auto") == nil)
+        #expect(sizes.cachedEntry("/asked") != nil)
+    }
+
     // Stop on the selection cancels the one being measured and starts no more.
     @Test func stoppingTheRunCancelsTheRunningFolderAndStartsNoMore() {
         sizes.calculate(["/a", "/b", "/c"])
