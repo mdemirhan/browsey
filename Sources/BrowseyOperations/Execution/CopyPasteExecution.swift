@@ -23,7 +23,7 @@ func executeCopyPasteFromAnalysisHere(_ run: CopyPasteRun) {
         undo: UndoRecorder(ownNodeIds: Set(run.resolvedNodes.map { NameKeys.Exact($0.node.id) })))
     let context = ExecutionContext(
         run, destinationDev: destinationFingerprint.dev, totalItemCount: countExecutableSteps(run.resolvedNodes),
-        // What will be written: items skipped (an Add New Only merge's existing ones) don't count. Unknown when a
+        // What will be written: items skipped (an Add Missing merge's existing ones) don't count. Unknown when a
         // folder is renamed whole: what it holds wasn't read.
         totalBytes: run.resolvedNodes.contains { $0.node.renameOnly } ? nil : sumSubtreeBytes(run.resolvedNodes),
         shared: shared)
@@ -365,7 +365,7 @@ func emitProgress(
 
 // MARK: One item, with what changed since the review
 
-/// Why the plan skips an item: the choice made for it or for all conflicts, or Replace if Newer's or Add New Only's own
+/// Why the plan skips an item: the choice made for it or for all conflicts, or Replace if Newer's or Add Missing's own
 /// reason.
 /// The reason the first item that failed gives, for a result whose failures came item by item (inside folders, or
 /// originals that stayed once their copies were made), so its `error` is never empty while an item failed.

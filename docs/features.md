@@ -174,7 +174,7 @@ How to use Browsey, with pictures, is in [the guide](https://browsey.app/) (Help
 
 ### Conflicts, safety and Undo
 
-- **Clear conflict resolution**: before overwriting anything, choose per item (*Skip*, *Keep Both*, *Replace*, or *Merge* for folders) or for all conflicts (*Skip*, *Add New Only* (which pastes only what the destination doesn't have yet), *Keep Both*, *Replace if Newer*, or *Replace All*).
+- **Clear conflict resolution**: before overwriting anything, choose per item (*Skip*, *Keep Both*, *Replace*, or *Merge* for folders) or for all conflicts (*Skip*, *Add Missing* (which pastes only what the destination doesn't have yet), *Keep Both*, *Replace if Newer*, or *Replace All*).
   Each item takes two lines: its name, then what happens to it in a colored word (Adding, Skipping, Keeping both, Merging, Replacing) and the size and date of the one being pasted and of the one already there, whatever you choose, with an arrow after the newer one.
   Where both are kept, the new name follows the name ("notes.txt → notes copy.txt").
   A merged folder says what goes into the folder already there, and a replaced one what goes to the Trash with it.

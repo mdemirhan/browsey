@@ -31,7 +31,7 @@ public struct CopyPastePolicy: Codable, Equatable, Sendable {
     /// milliseconds (`CopyPasteChoices.newerToleranceMs`, how far the disks blur a date); the others are skipped. It
     /// doesn't touch a choice made for one item.
     public var replaceOlderToleranceMs: Double?
-    /// Set for Add New Only, and nil for any other answer: the result says Add New Only left what it left, where the
+    /// Set for Add Missing, and nil for any other answer: the result says Add Missing left what it left, where the
     /// same choices made another way (Retry's, which merges folders and skips files too) are a Skip.
     public var addMissing: Bool?
 
@@ -130,8 +130,8 @@ public enum CopyPasteChoices {
         }
     }
 
-    /// Add New Only leaves the item: a file, or a clash of kinds, already there, with no choice of its own. The person
-    /// chose Add New Only and not Skip, and the result says so.
+    /// Add Missing leaves the item: a file, or a clash of kinds, already there, with no choice of its own. The person
+    /// chose Add Missing and not Skip, and the result says so.
     public static func addMissingLeaves(
         conflictClass: ConflictClass, policy: CopyPastePolicy, override: CopyPasteChoice?
     ) -> Bool {

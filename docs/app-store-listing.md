@@ -73,7 +73,7 @@ TWO FOLDERS, ONE WINDOW
 TRUE CUT AND PASTE
 • Command-X cuts and Command-V moves.
 • Gather files from many folders onto one clipboard, then copy and move them all in a single paste.
-• Choose what happens on a name clash: Skip, Keep Both, Replace, Add New Only, or Replace if Newer to bring a backup up to date.
+• Choose what happens on a name clash: Skip, Keep Both, Replace, Add Missing, or Replace if Newer to bring a backup up to date.
 • Anything replaced goes to the Trash, moves to another disk are verified before the original is removed, and one Undo reverses the whole paste.
 
 READ AND EDIT IN PLACE

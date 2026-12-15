@@ -25,7 +25,7 @@ public struct ResolvedCopyPasteNode: Equatable, Sendable {
     /// Skipped by Replace if Newer, and why: the item there is as new or newer, or the two are packages, which it
     /// doesn't compare.
     public var replaceOlderSkip: ReplaceOlderSkip?
-    /// Skipped by Add New Only: it was already there.
+    /// Skipped by Add Missing: it was already there.
     public var leftByAddMissing: Bool
 
     public init(

@@ -20,7 +20,7 @@ public enum WriteSkipReason: String, Sendable, Equatable {
     case packageNotCompared = "package_not_compared"
     /// Replace if Newer left it: a clash of kinds, a file where a folder of that name is or the other way round.
     case differentKind = "different_kind"
-    /// Add New Only left it: it was already there.
+    /// Add Missing left it: it was already there.
     case addMissing = "add_missing"
 }
 

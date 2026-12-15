@@ -18,7 +18,7 @@ public struct ResultItem: Equatable, Sendable {
     public var skippedAsPackageNotCompared: Bool
     /// Skipped by Replace if Newer: a clash of kinds, a file where a folder of that name is or the other way round.
     public var skippedAsDifferentKind: Bool
-    /// Skipped by Add New Only: it was already there.
+    /// Skipped by Add Missing: it was already there.
     public var leftByAddMissing: Bool
     public var childFailureCount: Int?
     public var note: Bool
@@ -238,8 +238,8 @@ public struct CopyPasteResultText: Equatable, Sendable {
                 if item.skippedAsDifferentKind {
                     return "Left out: the one there is a different kind of item (Replace if Newer)"
                 }
-                // The person chose Add New Only, not Skip.
-                if item.leftByAddMissing { return "Left out: an item of that name is there (Add New Only)" }
+                // The person chose Add Missing, not Skip.
+                if item.leftByAddMissing { return "Left out: an item of that name is there (Add Missing)" }
                 return item.skippedAfterChange
                     ? "Left out after it changed during \(actionName)"
                     : "Left out: an item of that name is there (Skip)"

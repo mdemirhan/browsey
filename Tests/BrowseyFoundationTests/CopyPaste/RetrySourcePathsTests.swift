@@ -17,7 +17,7 @@ import Testing
         #expect(CopyPasteResultText.retrySourcePaths(items) == ["/src/photos", "/src/c.txt", "/src/d.txt"])
     }
 
-    // What the result's Skipped section says of each kind of skip: Replace if Newer's three and Add New Only's, beside
+    // What the result's Skipped section says of each kind of skip: Replace if Newer's three and Add Missing's, beside
     // the person's own.
     // A clash of kinds Replace if Newer left says so, and not that the person chose Skip.
     @Test func saysWhyEachSkippedItemWasLeft() {
@@ -48,7 +48,7 @@ import Testing
                 "Left out: the one there is a package, which isn\u{2019}t compared (Replace if Newer)",
                 "Left out: the one there is a different kind of item (Replace if Newer)",
                 "Left out: an item of that name is there (Skip)",
-                "Left out: an item of that name is there (Add New Only)",
+                "Left out: an item of that name is there (Add Missing)",
                 "Left out after it changed during the paste",
             ])
         #expect(text.retryLabel == nil)

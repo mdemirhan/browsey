@@ -48,7 +48,7 @@ struct WriteEndMatrixTests {
         #expect(WriteEndNotices.isExpectedPlannedSkip(planned))
         #expect(!WriteEndNotices.needsResultSheet(planned))
         // What Replace if Newer left, a file no newer, a package it doesn't compare or a clash of kinds, was planned too,
-        // and so was what Add New Only left.
+        // and so was what Add Missing left.
         for reason in [WriteSkipReason.notNewer, .packageNotCompared, .differentKind, .addMissing] {
             #expect(WriteEndNotices.isExpectedPlannedSkip(skipped(reason)))
             #expect(!WriteEndNotices.needsResultSheet(skipped(reason)))

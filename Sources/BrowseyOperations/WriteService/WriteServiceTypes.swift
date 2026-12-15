@@ -320,7 +320,7 @@ public struct CopyPasteItemResult: Codable, Equatable, Sendable {
         case packageNotCompared = "package_not_compared"
         /// Replace if Newer left the item there: a clash of kinds, which it doesn't replace.
         case differentKind = "different_kind"
-        /// Add New Only left the item there: it was already there.
+        /// Add Missing left the item there: it was already there.
         case addMissing = "add_missing"
     }
 

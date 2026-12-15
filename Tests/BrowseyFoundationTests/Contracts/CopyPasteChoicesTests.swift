@@ -56,8 +56,8 @@ struct CopyPasteChoicesTests {
 
     // A clash of kinds (a file where a folder of that name is) is left by Replace if Newer and told as its doing; a Skip
     // chosen on the row is the person's own, and the other answers for all conflicts give no reason of Replace
-    // Older's: Skip and Add New Only skip the clash as they skip a file, Keep Both and Replace All don't skip it at all.
-    // Add New Only leaves a file or a clash of kinds already there, and the result says Add New Only left it; a row
+    // Older's: Skip and Add Missing skip the clash as they skip a file, Keep Both and Replace All don't skip it at all.
+    // Add Missing leaves a file or a clash of kinds already there, and the result says Add Missing left it; a row
     // with a choice of its own, a folder (merged), and the same choices made another way (Skip for all, Retry's) are
     // not its doing.
     @Test func whatAddMissingLeavesIsToldAsItsDoing() {

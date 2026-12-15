@@ -235,7 +235,7 @@ public enum AllConflictsChoice: String, Codable, CaseIterable, Equatable, Sendab
     public var label: String {
         switch self {
         case .skip: "Skip"
-        case .addMissing: "Add New Only"
+        case .addMissing: "Add Missing"
         case .keepAll: "Keep Both"
         case .replaceOlder: "Replace if Newer"
         case .overwrite: "Replace All"
@@ -297,7 +297,7 @@ public enum CopyPasteReview {
         ModifiedDates(sourceMs: node.sourceFingerprint.mtimeMs, destinationMs: node.destinationFingerprint.mtimeMs)
     }
 
-    /// What a "For all conflicts" choice does: Add New Only, Keep Both and Replace if Newer merge folders, so what is inside
+    /// What a "For all conflicts" choice does: Add Missing, Keep Both and Replace if Newer merge folders, so what is inside
     /// gets the same treatment; Skip and Replace apply to the folder as a whole. Replace if Newer replaces only files
     /// newer than the ones there by more than `toleranceMs` (the paste's `newerToleranceMs`); without it, none.
     public static func policy(for choice: AllConflictsChoice, toleranceMs: Double? = nil) -> CopyPastePolicy {
@@ -313,7 +313,7 @@ public enum CopyPasteReview {
         }
     }
 
-    /// Add New Only only differs from Skip when a folder already exists, and a move leaves it
+    /// Add Missing only differs from Skip when a folder already exists, and a move leaves it
     /// out: it would split the folder between both places. Replace if Newer is offered only where the disks keep dates
     /// that can be compared (`newerToleranceMs`), for a copy or a move.
     public static func allConflictsChoices(_ report: ReviewReport) -> [AllConflictsChoice] {

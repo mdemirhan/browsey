@@ -24,10 +24,12 @@ The renames, of the "For all conflicts" buttons only (a row's own menu keeps Ski
 | Today | Now |
 |---|---|
 | Skip | Skip |
-| Add Missing | Add New Only |
+| Add Missing | Add Missing |
 | Keep All | Keep Both |
 | Replace Older | Replace if Newer |
 | Replace | Replace All |
+
+Add Missing was first renamed Add New Only, then kept as it was (the owner, 2026-12-14: "add new only might mean look into dates/times"): beside Replace if Newer, "New" reads as a date.
 
 The raw values (`skip`, `add_missing`, `keep_all`, `replace_older`, `overwrite`) and the Swift names stay, as they are stored and matched in goldens.
 
@@ -38,16 +40,16 @@ The examples paste five items from "Downloads" into "Photos": "IMG_0412.jpg" (yo
 1. **Skip shows what the files are.** The sheet opens with Skip selected. "IMG_0412.jpg" reads, under its name: "Pasting 2.1 MB · today, 14:02 · newer and larger", "Already there 1.8 MB · Dec 3", then "Not pasted. The one already there stays." Choosing Keep Both or Replace changes only the last line.
 2. **A folder says what is inside both.** "Trip" reads "Pasting Folder · 15 items", "Already there Folder · 5 items", "Inside: 12 new · 3 with the same name · 2 only in the one already there". With Skip: "Not pasted, not even the 12 new items inside. The folder already there stays as it is."
 3. **Replace says what is lost.** "Trip" with Replace: "Yours takes its place. The folder already there goes to the Trash with the 5 items in it. 2 of them aren’t in yours (“map.pdf” and 1 more)." in red. The footer: "3 items in “Photos” will go to the Trash, 1 of them a folder with 5 items. Undo puts them back."
-4. **The "For all conflicts" buttons say what they do.** Skip, Add New Only, Keep Both, Replace if Newer, Replace All, each with the line under the bar (see "Words"), naming the folder pasted into.
+4. **The "For all conflicts" buttons say what they do.** Skip, Add Missing, Keep Both, Replace if Newer, Replace All, each with the line under the bar (see "Words"), naming the folder pasted into.
 5. **The count line.** With two or more files of the same name, the message ends "Of the 20 files with the same name, 12 look the same, 5 of yours are newer and 3 are older." (plain files only).
 6. **Files that look the same.** "Pasting 1.8 MB · Dec 3 · same size and date".
 7. **The one-file alert.** "“IMG_0412.jpg” already exists in “Photos”", then the two lines of scenario 1, then "Keep Both pastes yours as “IMG_0412 copy.jpg”. Replace moves the one already there to the Trash. Undo puts it back." Buttons as today: Cancel, Replace, Keep Both (Return).
 8. **A move.** The lines say "Moving" for "Pasting"; Skip reads "Not moved: it stays in “Downloads”. The one already there stays too."; the footer says "moved".
 9. **The alert during a paste.** Its two cards read "Pasting" (or Copying, Moving, Duplicating) first, then "In “Photos” now", as in the sheet's order.
-10. **The result sheet.** Items left read "Left out: an item of that name is there (Skip)", "(Add New Only)", "Left out: the one there is as new or newer (Replace if Newer)", under "Left out".
+10. **The result sheet.** Items left read "Left out: an item of that name is there (Skip)", "(Add Missing)", "Left out: the one there is as new or newer (Replace if Newer)", under "Left out".
 11. **Undo is named only where it can take the Replace back**: not for a move to another disk, nor where the folder pasted into is on a disk without a Trash.
 
-What stays as it is: what every choice does to files; which choices are offered where (Add New Only only for copies with a folder conflict, Replace if Newer only where dates compare); the defaults; the keys; "Show all" after 300 rows; a new item's row ("New · 13 bytes, today", "Adds" or "Moves").
+What stays as it is: what every choice does to files; which choices are offered where (Add Missing only for copies with a folder conflict, Replace if Newer only where dates compare); the defaults; the keys; "Show all" after 300 rows; a new item's row ("New · 13 bytes, today", "Adds" or "Moves").
 
 ## Words
 
@@ -80,7 +82,7 @@ The bar's line, by choice; "folder" parts only where a folder is among the confl
 | Button | Line |
 |---|---|
 | Skip | "Nothing with the same name is pasted. Everything already in “Photos” stays as it is." + "A folder with the same name is left out whole, with what’s new inside it." |
-| Add New Only | "Only what “Photos” doesn’t have yet is pasted, inside folders too. Nothing already there changes." |
+| Add Missing | "Only what “Photos” doesn’t have yet is pasted, inside folders too. Nothing already there changes." |
 | Keep Both | "Everything is pasted." + "Folders with the same name are merged." + "Where a file’s name is taken, yours gets a “copy” name. Nothing already there changes." |
 | Replace if Newer | "Folders with the same name are merged." + "A file replaces the one already there only if yours is newer, and the older one goes to the Trash." (+ "Packages are left as they are." as today) |
 | Replace All | "Everything with the same name is replaced, and what was there goes to the Trash" + ", a folder with everything in it" + "." |
@@ -212,7 +214,7 @@ QA agent (cut off once by the outage; the second read the first's runs and ran t
 
 | Finding | Confirmed | Done |
 |---|---|---|
-| Add New Only, then a click on Paste in a scenario, pastes nothing and the sheet stays | the same on `main`'s build (`check-app-before`); a unit test (`addNewOnlyPastesWhatIsntThereYet`) choosing it and pressing Return pastes | not this change's: in the report, to look into apart |
+| Add Missing, then a click on Paste in a scenario, pastes nothing and the sheet stays | the same on `main`'s build (`check-app-before`); a unit test (`addMissingPastesWhatIsntThereYet`) choosing it and pressing Return pastes | not this change's: in the report, to look into apart |
 | Return does nothing once a "For all conflicts" button has been clicked | read: `CopyPasteReviewSheet` leaves Return to the bar when it has the keyboard, as before | not this change's: in the report |
 | A merged folder's line with a Replace inside | as Neon 2 | fixed |
 | The window can't be made narrower than 760 while the sheet is open | the same on `main`'s build | not this change's |

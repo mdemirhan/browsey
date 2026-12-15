@@ -464,7 +464,7 @@ extension HelpContent {
                         HelpRow(
                             label: "Each item or all",
                             description:
-                                "For each item already there, choose Skip, Keep Both or Replace, or Merge for a folder. To answer for all of them at once, choose Skip, Add New Only, Keep Both or Replace All. Each row shows the size and date of both items."
+                                "For each item already there, choose Skip, Keep Both or Replace, or Merge for a folder. To answer for all of them at once, choose Skip, Add Missing, Keep Both or Replace All. Each row shows the size and date of both items."
                         ),
                         HelpRow(
                             label: "Replace if Newer",

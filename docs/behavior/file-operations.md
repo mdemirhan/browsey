@@ -109,7 +109,7 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
   A third line, across the row, says what the choice does where the word doesn't: where a merge puts what is new ("Adds 4 files and the folder “Day2” to “Photos/Trip” and keeps its 2 other items. 2 with the same name are below.", counting what it adds directly inside it, a new folder named only when it is the only one, and what it keeps as everything only there, nested items included, less what a folder inside of the same name says on its own row (a package on both sides is one item, nothing inside it counted)), what Replace takes, in red ("The folder in “Photos” goes to the Trash with its 5 items. 2 of them aren’t in the one being pasted (“kept.txt” and 1 more)."), what Skip leaves of a folder, why Replace if Newer leaves an item, where a moved item left out stays, and why Replace isn't offered.
   A row being replaced is tinted red. Its choice is at the right, by the first two lines.
   The words and every case are in [records/paste-conflict-wording.md](../records/paste-conflict-wording.md) ("Words").
-- **The "For all conflicts" buttons are Skip, Add New Only, Keep Both, Replace if Newer and Replace All**, each with a line under them saying what it does, naming the folder pasted into.
+- **The "For all conflicts" buttons are Skip, Add Missing, Keep Both, Replace if Newer and Replace All**, each with a line under them saying what it does, naming the folder pasted into.
   The line has "Show N new items" at its right; where the label and the buttons don't fit on one line, the label goes above them.
 - **The top counts how the files of the same name compare** ("Of the 20 files with the same name, 12 look the same, 5 are newer in “Downloads” and 3 are newer in “Photos”.", "newer where they come from" when the items come from several folders), at any depth ("counting those inside folders"), with two or more; "both" or "all 5" where all are of one kind.
 - **The footer's first number is everything pasted**: "14 items will be pasted, 6 of them with a “copy” name, 1 folder merged".
@@ -137,7 +137,7 @@ Copy, move and Replace, what protects files while they run, Undo, folder sizes, 
     A package's date is its outer folder's, which stays as it was when something deeper inside changes, so a virtual machine or a Photos library changed in place would look no newer.
     Such a package is left as it is, with "Not pasted: Replace if Newer doesn’t compare packages.", and a move leaves the source package where it was;
     Replace can still be chosen on its row.
-  - **A clash of kinds is left as well**, and the result says "Left out: the one there is as new or newer (Replace if Newer)", as what Add New Only leaves says "Left out: an item of that name is there (Add New Only)", not "you chose Skip".
+  - **A clash of kinds is left as well**, and the result says "Left out: the one there is as new or newer (Replace if Newer)", as what Add Missing leaves says "Left out: an item of that name is there (Add Missing)", not "you chose Skip".
   - It decides per file, inside merged folders too, and goes through Replace's own checks;
     a choice made for one row wins.
     What it replaces inside merged folders is undone as any Replace is.

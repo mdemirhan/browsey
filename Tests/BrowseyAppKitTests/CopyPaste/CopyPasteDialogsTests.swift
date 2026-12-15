@@ -164,8 +164,8 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // One folder that already exists is reviewed in the sheet, to show what is inside: Add New Only (only for a
-        // copy with a folder) merges it, listing its conflicts nested under it; a move leaves Add New Only out.
+        // One folder that already exists is reviewed in the sheet, to show what is inside: Add Missing (only for a
+        // copy with a folder) merges it, listing its conflicts nested under it; a move leaves Add Missing out.
         @Test func oneFolderIsReviewedInTheSheetAndMergesWithAddMissing() async throws {
             let window = try await WritingWindow.open()
             try FileManager.default.createDirectory(
@@ -189,7 +189,7 @@ extension ExplorerWindowlessTests {
                 sheet.bar?.hint.stringValue
                     == "Only what \u{201C}Beta\u{201D} doesn\u{2019}t have yet is pasted, inside folders too. Nothing already there changes."
             )
-            // Keep Both on the file inside does what Keep Both for all does; Skip again, what Add New Only gives it, is no choice of
+            // Keep Both on the file inside does what Keep Both for all does; Skip again, what Add Missing gives it, is no choice of
             // its own.
             sheet.rowViewsShown[2].popUp.selectItem(withTitle: "Keep Both")
             sheet.rowViewsShown[2].popUp.sendAction(sheet.rowViewsShown[2].popUp.action, to: sheet.rowViewsShown[2])
@@ -199,7 +199,7 @@ extension ExplorerWindowlessTests {
             #expect(sheet.bar?.control.value == .addMissing)
             #expect(sheet.model.overrides.isEmpty)
             press(53, "\u{1b}", window)
-            // The same folder moved: no Add New Only.
+            // The same folder moved: no Add Missing.
             await paste(["Alpha"], into: "Beta", window, cut: true)
             let move = try #require(await reviewSheet(window))
             #expect(move.bar?.control.segments.map(\.choice) == [.skip, .keepAll, .replaceOlder, .overwrite])
@@ -208,8 +208,8 @@ extension ExplorerWindowlessTests {
             await window.close()
         }
 
-        // Add New Only pastes what the folder doesn't have yet, inside folders too, and leaves the rest.
-        @Test func addNewOnlyPastesWhatIsntThereYet() async throws {
+        // Add Missing pastes what the folder doesn't have yet, inside folders too, and leaves the rest.
+        @Test func addMissingPastesWhatIsntThereYet() async throws {
             let window = try await WritingWindow.open()
             try FileManager.default.createDirectory(
                 at: window.folder.appendingPathComponent("Beta/Alpha"), withIntermediateDirectories: true)

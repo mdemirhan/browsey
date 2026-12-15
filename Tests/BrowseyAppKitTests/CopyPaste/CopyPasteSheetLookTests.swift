@@ -37,7 +37,7 @@ extension ExplorerWindowlessTests {
             tab.perform(.pasteSelection)
         }
 
-        // Add New Only lists the merged folder's conflicts under it: the sheet grows to show them all, its footer below
+        // Add Missing lists the merged folder's conflicts under it: the sheet grows to show them all, its footer below
         // the last row. Each row after the first starts with its 1 pt line. A file's row is its name (15), its two cards
         // side by side (48: a line of 16 for the label and its tags, 4, a line of 16, 6 inside above and below), what
         // happens to it (15), 4 around the cards, 2 between the other lines and 8 above and below: 102. A folder's has

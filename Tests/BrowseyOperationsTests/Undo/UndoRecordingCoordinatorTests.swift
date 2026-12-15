@@ -485,7 +485,7 @@ struct UndoRecordingCoordinatorTests {
     }
 
     @Test func leavesTheHistoryAsItWasAfterAPasteThatChangedNothing() async throws {
-        // Add New Only where every item is there already: nothing is written, so what came before can still be undone.
+        // Add Missing where every item is there already: nothing is written, so what came before can still be undone.
         try await withUndoFolder { root, trashDir in
             try UndoDisk.write("\(root)/a.txt", "a")
             try UndoDisk.mkdir("\(root)/src/Folder")

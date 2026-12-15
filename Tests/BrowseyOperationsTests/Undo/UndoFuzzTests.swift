@@ -483,7 +483,7 @@ final class UndoFuzzCase {
             }
         case .merge:
             // A folder into one of its name already there (copied there first when none is), moved or copied: its
-            // items go in one by one, each replacing the one of its name, kept beside it, or left (Add New Only).
+            // items go in one by one, each replacing the one of its name, kept beside it, or left (Add Missing).
             func isMergeable(_ folder: String, into destination: String) -> Bool {
                 let there = "\(destination)/\(NodePath.basename(folder))"
                 return destination != folder && !destination.hasPrefix("\(folder)/")

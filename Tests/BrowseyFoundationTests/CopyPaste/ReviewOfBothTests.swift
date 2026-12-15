@@ -73,7 +73,7 @@ struct ReviewOfBothTests {
         #expect(rows.map(\.mode) == [nil])
     }
 
-    /// Add New Only would split a moved folder between both places, as it would in a move.
+    /// Add Missing would split a moved folder between both places, as it would in a move.
     @Test func addMissingIsLeftOutWhenAFolderMovedClashes() {
         let moved = report([clash("1", "/b/F", mode: .cut, folder: true), clash("2", "/a/x", mode: .copy)])
         #expect(!CopyPasteReview.allConflictsChoices(moved).contains(.addMissing))

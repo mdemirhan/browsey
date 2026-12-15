@@ -9,7 +9,7 @@ import os
 let addMissing = CopyPastePolicy(file: .skip, directory: .merge, mismatch: .skip)
 
 struct CopyPasteExecutionTests {
-    // Add New Only leaves the files already there: progress runs to what is copied, not to the size of everything
+    // Add Missing leaves the files already there: progress runs to what is copied, not to the size of everything
     // picked.
     @Test func countsOnlyWhatAnAddMissingMergeCopiesTowardTheBytesToGo() async throws {
         let fileSystem = MockWriteServiceFileSystem([
@@ -171,7 +171,7 @@ struct CopyPasteExecutionTests {
         #expect(events.last?.result?.items.map(\.skipReason) == [.plannedConflictPolicy])
     }
 
-    // Add New Only leaves a file already there and says it was Add New Only; a row the person set to Skip is theirs.
+    // Add Missing leaves a file already there and says it was Add Missing; a row the person set to Skip is theirs.
     @Test func whatAddMissingLeavesSaysSoAndARowsOwnSkipDoesNot() async throws {
         let fileSystem = MockWriteServiceFileSystem([
             ("/source", .directory()), ("/source/kept.txt", .file(size: 5)), ("/source/own.txt", .file(size: 5)),

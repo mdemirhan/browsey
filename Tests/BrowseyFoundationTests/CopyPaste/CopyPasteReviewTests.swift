@@ -497,7 +497,7 @@ private struct Triple: Equatable {
         let nodes = report([notes, photos, config])
         #expect(CopyPasteReview.currentAllConflictsChoice(nodes, keepAll, [:]) == .keepAll)
         #expect(CopyPasteReview.currentAllConflictsChoice(nodes, CopyPasteReview.safePolicy, [:]) == .skip)
-        // Merging a folder and skipping what is inside is Add New Only.
+        // Merging a folder and skipping what is inside is Add Missing.
         #expect(
             CopyPasteReview.currentAllConflictsChoice(nodes, CopyPasteReview.safePolicy, ["item-2": .merge])
                 == .addMissing)
