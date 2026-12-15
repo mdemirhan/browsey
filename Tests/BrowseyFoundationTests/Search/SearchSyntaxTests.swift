@@ -672,8 +672,9 @@ import Testing
         #expect(query("modified:2026-03..2026-01").conditions == query("modified:2026-01..2026-03").conditions)
         #expect(
             query("modified:2026-03-10..2026-03-01").conditions == query("modified:2026-03-01..2026-03-10").conditions)
+        // The chip words its days in the Mac's own time zone, so they are read in it too, as the app reads them.
         #expect(
-            query("modified:2026-03..2026-01").conditions.first.map { SearchConditionText.chip($0) }
+            SearchQuery("modified:2026-03..2026-01").conditions.first.map { SearchConditionText.chip($0) }
                 == "Modified between Jan 1, 2026 and Mar 31, 2026")
     }
 
