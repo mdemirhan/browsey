@@ -19,7 +19,9 @@
 # photo in docs), portfolio (a Portfolio folder of six photos, as two-panes has), guidePhotos (the guide's own photos in
 # photos: an owl with a focus point on its eye and a trail sign, from tools/capture/help/photos), ratings (XMP sidecars
 # rating eight photos, one rejected), rawEdits (a real RAW in photos, the owner's, with its XMP sidecar and the Capture
-# One session settings that hold its edits, copied from $cache/guide-raw: tools/capture/help/photos/SOURCES.md). When
+# One session settings that hold its edits, copied from $cache/guide-raw: tools/capture/help/photos/SOURCES.md),
+# pasteConflict (an Export folder of photos and a raw folder, to paste into a Backup that has some of them: one older and
+# smaller, one newer, one the same, and a raw folder with half of its RAWs). When
 # the UI changes, run this again and every picture is taken again; a
 # scene whose step no longer works fails by name. At the end it names any picture README.md, docs/features.md or the
 # guide on the web (site/pages) shows that no scene makes, and any picture in docs/screenshots that none of them shows.
@@ -250,6 +252,24 @@ PY
             cp -pR "$cache/guide-raw/." "$project/photos/"
         fi
     fi
+    # Export is pasted into Backup: Fjord morning is newer and larger in Export, Cape Point newer in Backup, Lake Wanaka
+    # the same in both, Vik beach and Night ridge only in Export, and Backup's raw has two of Export's four RAWs.
+    if has pasteConflict; then
+        touch -r "$project" "$out/project-time"
+        mkdir -p "$project/Export/raw" "$project/Backup/raw"
+        for name in "Fjord morning" "Cape Point" "Lake Wanaka" "Vik beach" "Night ridge"; do
+            cp -p "$project/photos/$name.jpg" "$project/Export/"
+        done
+        touch -t 202610121530 "$project/Export/Fjord morning.jpg"
+        cp -p "$project/photos/Valley mist.jpg" "$project/Backup/Fjord morning.jpg"
+        cp -p "$project/photos/Cape Point.jpg" "$project/photos/Lake Wanaka.jpg" "$project/Backup/"
+        touch -t 202610101200 "$project/Backup/Cape Point.jpg"
+        for name in IMG_0412 IMG_0413 IMG_0414 IMG_0415; do cp -p "$project/photos/raw/$name.dng" "$project/Export/raw/"; done
+        for name in IMG_0412 IMG_0413; do cp -p "$project/photos/raw/$name.dng" "$project/Backup/raw/"; done
+        touch -r "$project/photos/raw" "$project/Export/raw" "$project/Backup/raw"
+        touch -t 202610121530 "$project/Export"
+        touch -t 202610101200 "$project/Backup"
+    fi
     # By `open`, so that macOS asks about Screen Recording for this app, not for whatever started the script.
     # Launch Services can refuse while the scene before is still going away, or, as the first launch after the app is
     # signed again, hand the scene to a copy it still counts as running: `open` then says the app "was already
@@ -276,6 +296,10 @@ PY
     fi
     if has gather; then
         rm -rf "$project/Shoots" "$project/Keepers"
+        touch -r "$out/project-time" "$project"
+    fi
+    if has pasteConflict; then
+        rm -rf "$project/Export" "$project/Backup"
         touch -r "$out/project-time" "$project"
     fi
     if has fieldGuide; then

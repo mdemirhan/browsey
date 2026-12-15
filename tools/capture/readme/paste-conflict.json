@@ -1,13 +1,16 @@
 {
   "name": "paste-conflict",
   "front": true,
-  "description": "Pasting a folder where one of that name already is",
+  "description": "Pasting photos and a raw folder into a backup that has some of them, with Replace if Newer chosen",
   "root": "/Users/Shared/Lighthouse",
+  "setup": [
+    "pasteConflict"
+  ],
   "steps": [
     {
       "step": "window",
       "width": 1000,
-      "height": 625
+      "height": 680
     },
     {
       "step": "prefs",
@@ -26,16 +29,17 @@
     },
     {
       "step": "open",
-      "path": "design"
+      "path": "Export"
     },
     {
       "step": "wait",
       "ms": 300
     },
     {
-      "step": "select",
-      "names": [
-        "screens"
+      "step": "key",
+      "key": "a",
+      "modifiers": [
+        "cmd"
       ]
     },
     {
@@ -51,7 +55,7 @@
     },
     {
       "step": "open",
-      "path": "mobile"
+      "path": "Backup"
     },
     {
       "step": "wait",
@@ -67,6 +71,15 @@
     {
       "step": "expectSheet",
       "name": "review sheet"
+    },
+    {
+      "step": "wait",
+      "ms": 500
+    },
+    {
+      "step": "click",
+      "element": "review choice",
+      "text": "Replace if Newer"
     },
     {
       "step": "wait",
