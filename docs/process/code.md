@@ -114,6 +114,17 @@ They are about the work, not the app: what the app does is decided only in [deci
   Replaced notes area by area, which ran to twenty points of how sizes wait and rows stay put: unreadable.
   - **Plain sentences, as you would tell someone who uses the app**: what they can now do, or what used to go wrong and no longer does.
     No strings of keys joined by slashes and semicolons.
+  - **Short sentences in everyday words, read in one go** (the owner, 2026-12-14, after "a Date menu that fits each folder" and "puts the paste dialog in plain words" had to be explained).
+    One idea a sentence, and no phrase the reader has to stop and work out.
+    The guide's rules in `site/README.md` ("Writing") hold for the notes too.
+    - The opening is two or three short sentences naming the main changes, never one sentence that lists them all.
+    - A heading says plainly what people can now do or what is fixed: "Filter by year, month or day", "Sorting keeps your selection".
+      Not a phrase of our own: "A Date filter that fits the folder", "HDR photos, your way", "holds up nothing else".
+    - Something new comes with an example of what people see: "A folder of photos from 2022 to 2024 shows those three years".
+    - Everyday words: cursor, not caret; "isn't responding", not "stops answering"; "the bottom of the dialog", not "the footer".
+    - What changed is said with "now", "no longer" and "before": "Before, they showed the date the file was created."
+    - No semicolons, no dash joining two thoughts, and no clause turned around ("Turned off, the next photo is made…").
+    - Each sentence is read once as someone new to the app would: one that needs a second reading is split or reworded.
   - **A command is named where people find it** (Edit ▸ Add to Copied Items).
     A key goes beside it only where people will press it often, one a point at most.
   - **The use, not the mechanics**: an example of what it is for ("your photos always as large icons"), not its buttons and steps.
@@ -132,7 +143,8 @@ They are about the work, not the app: what the app does is decided only in [deci
   The tags up to 2.3.1 keep their notes, and `docs/releases` was filled from what people saw: each GitHub release's text, which for 1.0.0 to 1.4.0 was rewritten after its tag, and the tag's for the releases before 1.0.0, whose GitHub releases were deleted.
   A tag pushed to GitHub is never rewritten.
 - **What's New groups the releases by their first number, each under a short overview** (2026-12-05): `docs/releases/series/N.md`, a few lines on what that series brought, shown only there, so the many small releases read as three stories rather than thirty-six lists.
-  Each release keeps its own notes as they went out; none is merged into another.
+  Each release keeps its own notes, none merged into another.
+  An earlier release's notes are reworded only when the owner asks (2026-12-14, the 3.x notes put in plain sentences): the facts stay, and the file goes on its release again and the guide is published again, as for a correction.
   A release that changes what its series' overview says updates it, and the first of a new series writes one: the site build fails without it.
 - **A release is made by an agent as `docs/process/releases.md` says** (2026-12-05), started by `/release` or the owner's "release".
   The owner's ask is the go to push main and start the run; the agent asks at the start, in one message, the version, whether the owner reads the notes first (they do unless they say the agent approves them), whether the screenshots are taken again (and takes them if so), and whether to publish when ready.

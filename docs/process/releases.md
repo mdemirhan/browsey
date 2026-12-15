@@ -59,5 +59,5 @@ Tell the owner what went out, with the release's and What's New's addresses, and
 
 - Pick a version other than minor without being told, or publish without the owner's yes.
 - Edit a release's text on GitHub's page. A correction is made to `docs/releases/X.Y.Z.md`, landed and pushed, then `scripts/release.sh notes X.Y.Z` and `scripts/help-site.sh publish`.
-- Change an earlier release's notes, or a tag already on GitHub.
+- Change an earlier release's notes unless the owner asks (then as a correction: the file, `scripts/release.sh notes X.Y.Z`, `scripts/help-site.sh publish`), or a tag already on GitHub.
 - Run a failed release again without finding out why it failed.
