@@ -355,6 +355,11 @@ extension HelpContent {
                                 "{toggleFilterBar} shows the Filter Bar, which narrows the folder by tags, rating, category, date or extension. What you choose in it stays as you go to other folders."
                         ),
                         HelpRow(
+                            label: "Dates",
+                            description:
+                                "Date lists the years, months or days the folder’s dates fall in: → opens a year or month and ← closes it. The menu at its top chooses which date it reads, such as Date Taken."
+                        ),
+                        HelpRow(
                             label: "Keep a name",
                             description:
                                 "{togglePinFilter}, the + beside a name you typed, keeps it as a filter in every folder."
