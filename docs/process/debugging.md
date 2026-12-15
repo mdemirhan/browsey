@@ -55,6 +55,10 @@ Eight causes found so far, worth a look first:
   Tests make their events from a source of their own (`systemKeyEvent`, `systemWheelEvent`).
   Where the pointer is counts too: the folder tree read it (`mouseLocationOutsideOfEventStream`) to know whether to tidy, and a test's window, never shown but placed at the bottom left of the screen, had the pointer of whoever rested it there over its tree, which then never tidied and drew nothing settling (`theRowsAreDrawnSettlingIntoPlace`, 2026-12-04).
   A window not on screen has no pointer over it (`SidebarListView.isPointerInside`, as the viewer's pictures already had it); the test puts its window under the pointer, wherever it is, and fails without that.
+  The system's own menu takes the pointer and the keys too: `aTrackedMenuTakesNewRowsAndClosesFromTheApp` puts the highlight on a row once, through `highlightItem:`, and input while the menu is open moves it, so the test waits 30 s for a highlight that never comes.
+  It failed in two release runs of 3.3.0 (2026-12-14) while the owner was using the Mac, the main thread idle in the stall samples, and passed in 13 runs with the Mac left alone: alone, after the window test before it, with every core busy, with another app taking the front, and in the release's own command for all 37 tests of real windows.
+  The release run that then passed logged the seconds since the last keyboard or mouse input every half second (`HIDIdleTime` from `ioreg -c IOHIDSystem`) and saw none.
+  A failure of this test in a release while the Mac is in use is this cause; with the Mac left alone it would be something else.
 - **Swift's shared threads held by work that blocks.**
   Tests that held a stand-in disk on those threads stalled a whole bundle for 60 s.
   Work that can block goes through `BlockingWork.run`.
